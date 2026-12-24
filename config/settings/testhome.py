@@ -4,6 +4,8 @@ import json
 import shutil
 from pathlib import Path
 
+import testnet
+
 ROOT = Path(__file__).resolve().parents[2]
 QUIET = "#!/bin/sh\nexit 0\n"
 # The qs that runs the window, but for what a setting opens in the desktop's shell, which it writes down
@@ -149,7 +151,7 @@ STAND_INS = {"config/quickshell/prefs/OpenApps.qml": OPEN_APPS}
 # What would open in a terminal, written down
 TERMINAL = '#!/bin/sh\necho "$@" >> "$0.asked"\n'
 
-STUBS = {"qs": QS, "wpctl": WPCTL, "pw-dump": '#!/bin/sh\ncat "$HOME/dump.json"\n',
+STUBS = {**testnet.STUBS, "qs": QS, "wpctl": WPCTL, "pw-dump": '#!/bin/sh\ncat "$HOME/dump.json"\n',
          "brightnessctl": BRIGHTNESSCTL, "busctl": BUSCTL, "upower": UPOWER, "systemctl": SYSTEMCTL, "hostnamectl": HOSTNAMECTL,
          "xdg-open": '#!/bin/sh\necho "$@" >> "$HOME/opened"\n',
          # the file picker: a picture picked in it
@@ -167,10 +169,10 @@ def screens(home, there=SCREENS):
         scripts.unlink()
         scripts.mkdir()
         for f in (ROOT / "config/hypr/scripts").iterdir():
-            if f.name not in ("arrange", "display", "terminal", "remote-login"):
+            if f.name not in ("arrange", "display", "terminal", "remote-login", *testnet.SCRIPTS):
                 (scripts / f.name).symlink_to(f)
     (scripts / "arrange.json").write_text(json.dumps(there))
-    for name, text in (("arrange", ARRANGE), ("display", DISPLAY), ("terminal", TERMINAL), ("remote-login", REMOTE_LOGIN)):
+    for name, text in (("arrange", ARRANGE), ("display", DISPLAY), ("terminal", TERMINAL), ("remote-login", REMOTE_LOGIN), *testnet.SCRIPTS.items()):
         (scripts / name).write_text(text)
         (scripts / name).chmod(0o755)
 
@@ -204,11 +206,12 @@ def machine(home, env):
 def fill(home, env):
     screens(home)
     machine(home, env)
+    testnet.fill(home)
     (home / "open-apps").write_text("slack\norg.keepassxc.keepassxc\norg.gnome.gedit\n")
     (home / "dump.json").write_text(json.dumps(DUMP))
     cache = home / ".cache/nightdrive"
     cache.mkdir(parents=True, exist_ok=True)
-    (cache / "plugins").write_text("deck\nnotes\ncontacts\ntasks\n")
+    (cache / "plugins").write_text("deck\nnotes\ncontacts\ntasks\ntailscale\n")
     # Not the user's own choices, which testwin's home has for the look: every setting at its default
     settings = home / ".config/nightdrive/settings"
     shutil.rmtree(settings, ignore_errors=True)

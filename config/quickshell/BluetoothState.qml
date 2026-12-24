@@ -1,10 +1,11 @@
 import QtQuick
 import Quickshell
+import qs.prefs
 import "BluetoothDevices.js" as Bt
 
-// Bluetooth as the top bar's BluetoothMenu and the launcher's Settings › Bluetooth (BluetoothLevels) both read it: the
-// radio, the devices and the scan. Read only while `active`. Uses bluetoothctl. What a click on a device does is each
-// one's own: the menu shows a pairing's passkey, the launcher only how it ended.
+// Bluetooth as the top bar's BluetoothMenu, the launcher's Settings › Bluetooth (BluetoothLevels) and Settings' window all
+// read it: the radio, the devices and the scan. Read only while `active`. Uses bluetoothctl. What a click on a device does
+// is not here: the menu shows a pairing's passkey, the others only how it ended (prefs/BluetoothConnect.qml).
 // A value is set only when it changed, and changing() comes first: the launcher builds its rows anew from it and keeps its
 // selection over that. (A Repeater needs neither: the same plain data leaves its rows as they are.)
 Scope {
@@ -15,6 +16,7 @@ Scope {
 
     property bool powered: LastState.bluetooth
     onPoweredChanged: LastState.bluetooth = powered
+    property bool seen: false        // the radio was read: until then `powered` is only the last known
     property var devices: []         // [{ mac, connected, paired, bonded, battery, named, icon, name }] (BluetoothDevices.js)
     property var order: ({})         // when each device not paired was first listed, which keeps its row in place (Bt.parse)
     // Nameless devices (Bt.isHidden) are listed only with "Show hidden devices"
@@ -38,7 +40,17 @@ Scope {
     function refresh() { powerProc.running = true; listProc.running = true }
     function toggle() {
         powered = !powered
-        Quickshell.execDetached(["bluetoothctl", "power", powered ? "on" : "off"])
+        message = ""
+        turnProc.write(["timeout", "10", "bluetoothctl", "power", powered ? "on" : "off"])     // without bluetoothd it may hang
+    }
+    property string message: ""      // why the radio didn't turn
+    Writes {
+        id: turnProc
+        name: "bluetooth-radio"
+        onWritten: (job, text, code) => {
+            if (code !== 0) s.message = text.replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").pop() || "Bluetooth didn't answer"
+            if (!busy) { powerProc.reread(); listProc.reread() }
+        }
     }
     function scan() {
         if (scanning || !powered) return
@@ -50,7 +62,8 @@ Scope {
         id: powerProc
         // Without bluetoothd (the sandbox, a VM) bluetoothctl aborts or hangs
         script: 'systemctl is-active -q bluetooth 2>/dev/null && bluetoothctl show'
-        onResult: text => s.put({ powered: /Powered:\s*yes/.test(text) })
+        // Not one from before a switch just turned here
+        onResult: text => { if (!turnProc.busy) { s.put({ powered: /Powered:\s*yes/.test(text) }); s.seen = true } }
     }
     Sh {
         id: listProc

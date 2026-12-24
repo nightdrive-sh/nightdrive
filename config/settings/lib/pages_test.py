@@ -20,7 +20,8 @@ ROWS = [(page, row) for page, p in RAW.items() for s in p["sections"] for row in
 
 # The launcher's pages whose settings are the window's own now (../moved_test.py)
 MOVED = ("theme", "topbar", "screensaver", "sounds", "launcherprefs", "mousescroll", "region",
-         "display", "bottombar", "battery", "gamemode", "channel", "claudeaccess", "claudeaccounts", "askclaudeprefs", "crashreports", "compname", "remotelogin", "claudewrite")
+         "display", "bottombar", "battery", "gamemode", "channel", "claudeaccess", "claudeaccounts", "askclaudeprefs", "crashreports", "compname", "remotelogin", "claudewrite",
+         "wifi", "places", "tailscale", "bluetooth")
 
 
 def launcher():

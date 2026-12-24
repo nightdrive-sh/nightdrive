@@ -55,7 +55,7 @@ Item {
             opacity: icon.visible ? 0 : 1
             textFormat: Text.PlainText
             x: root.c.rowPad; anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g((root.control && root.control.glyph) || root.row.glyph); font.family: Icons.familyLight; font.pixelSize: 17
+            text: Icons.g((root.control && root.control.glyph) || root.row.glyph || ""); font.family: Icons.familyLight; font.pixelSize: 17
             color: root.selected ? root.c.accent : root.c.dim
         }
         Image {     // an app's own, where it has one

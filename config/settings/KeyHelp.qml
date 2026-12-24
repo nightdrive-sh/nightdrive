@@ -44,6 +44,7 @@ QtObject {
             Shared.line("move"),
             Shared.line("ends"),
             Shared.line("open", "Turn it on or off, open its choices, or write it"),
+            Shared.line("copy", "Copy an address (⏎ too)"),
             ["←  →", "A slider down, up (⏎ mutes)"],
             Shared.line("delete", "Remove the row, where it has a bin, or a picture of yours (asks first)"),
             Shared.line("search", "Search every setting (Esc: back to the page)")] },

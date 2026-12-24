@@ -9,7 +9,9 @@ import Quickshell
 //         before that one is picked, or null
 //   { kind: "slider", value (0…1), set(value), muted, toggle(), step(±1) }     step: ← → by its own steps, not 5 %
 //   { kind: "info", text, danger }                      only to read; danger: the text in red
-//   { kind: "list", rows: [{ id, name, glyph, detail, on, pick() }], none }     rows in the row's place; none: without any
+//   { kind: "copy", copy, text }                        ⏎ copies `copy` (an address); "": nothing yet
+//   { kind: "list", rows: [{ id, name, glyph, detail, on, pick() }], none }     rows in the row's place, each a check but for
+//         one that names its kind (as a page's below); none: without any
 //   { kind: "page", text, rows: [{ id, name, title, glyph, icon, section, … }] }     a page of its own: each row a switch
 //         { …, on, set(on), move(±1) }, but for one that names its kind, any here but "list", "view" and "grid"; a "page"
 //         opens further, and closes by itself once its row is gone. section: a heading over the rows that share it
@@ -22,11 +24,17 @@ import Quickshell
 //   { kind: "action", run(), ask, opens }              opens: ↗, it opens outside the window
 //   { kind: "terminal", run: [command, …], ask }        runs it in a terminal, and the row says so
 //         ask, on both: { question, detail, action, glyph } to answer first
-// }, each with note (over the row's own in the JSON) and off (greyed: it does nothing just now), and any with remove:
-// { question, detail, action, glyph, run() }, a bin at its end that asks first, as d does.
+// }, each with note (over the row's own in the JSON) and off (greyed: it does nothing just now), any with mark: a
+// glyph at its end in its kind's place (a lock), and any with remove: { question, detail, action, glyph, run() }, a bin at
+// its end that asks first, as d does.
+// Rows may come, go and change places as they are read: the pick stays on its row by its id, so an id is what the row is
+// (a network's name), never its place. comes: true on one that comes and goes by itself (a network, a device): as it goes
+// nothing is picked, rather than the next one.
 Scope {
     property bool active: false             // the page shows: read what others may have changed, and go on reading
+    property string inside: ""              // the row whose own page is open: what only that shows is read only then
     property var controls: ({})
+    signal said(string text, bool danger)   // told in passing (a toast): what failed on a row that may be gone
     function read() {}
     onActiveChanged: if (active) read()
 }

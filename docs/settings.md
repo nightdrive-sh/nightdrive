@@ -3,7 +3,7 @@
 Every setting of the desktop in one window: the pages in a sidebar, and a search over them all. Hyper S opens it, or
 `settings` in a terminal, or *Settings window* in the Launcher.
 
-Appearance, Displays, Sound, Behaviour, Region, Claude and most of System are set here, and so are
+Appearance, Displays, Sound, Network, Bluetooth, Behaviour, Region, Claude and most of System are set here, and so are
 [Arrange displays](#arrange-displays) and [Claude's access](claude.md#settings--claude--access). The others are on their
 way: a setting with an arrow (↗) opens elsewhere, in the Launcher's Settings or an app's own. The Launcher's Settings stays as it was, and both change the
 same settings.
@@ -18,6 +18,11 @@ same settings.
 - **A row with a bin** (an instruction, an app Claude writes leaves out) goes with `d`, Enter or a click on the bin, after a question.
 - **Update channel** asks first, then switches and updates in a terminal.
 - **Computer name and Remote login** may ask for your password; cancelled, they stay as they were.
+- **Wi-Fi** lists the networks: Enter joins one, and asks for the password of a new one. The one in use opens to its addresses
+  (Enter or `c` copies one), Disconnect and Forget; `d` forgets any saved one, its password too.
+- **[Places](reminders.md#places)** names the network you are on, and a place opens to its networks.
+- **Tailscale**: Enter on a machine copies its address.
+- **Bluetooth**: Enter connects a device, disconnects a connected one, or pairs a new one that Scan for devices found.
 - **Background**: your own pictures come first; `d` moves one of them to the trash.
 - **Region** sets how dates and times are written, and the week's first day. The language stays.
 

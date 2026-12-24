@@ -1,22 +1,22 @@
 import QtQuick
 import Quickshell
+import qs.prefs
 
 // The launcher's Settings › Places (Dashboard #3281, part 6 of #3275): names for Wi-Fi networks (work = "Feature"),
 // which Remind and Schedule can wait for arriving at or leaving. Places lists them; "This network (SSID) is…" puts the
 // Wi-Fi now in a place, an old one or one named there; a place's own level lists its networks, each forgotten with Enter
-// twice, and removes the place. hypr/scripts/places does the work (`--json`, its file ~/.config/nightdrive/places.json);
-// this keeps no copy of its rules. RemindLevels and ScheduleLevels read `places` here for their arrive and leave rows
-// (eventRows, eventLabel), so the list is read when one of the three is entered, not at every launcher open.
+// twice, and removes the place. prefs/PlacesPrefs.qml reads and changes them, as for Settings' window. RemindLevels and
+// ScheduleLevels read `places` here for their arrive and leave rows (eventRows, eventLabel), so the list is read when one
+// of the three is entered, not at every launcher open.
 // Launcher.qml asks it like its other level files (levels, titles, parents, items, activate, footer, entered,
 // deleteSelected).
 Item {
     id: r
     property var launcher: null
 
-    readonly property string cmdPath: Quickshell.env("HOME") + "/.config/hypr/scripts/places"
-    property var places: []         // places list --json: [{ name, wifi: [SSIDs], here, phone, centre: { lat, lon, radius } | null }]
-    property var wifi: []           // the SSIDs now (usually one)
-    property bool loaded: false     // read once: until then "…" rather than "no places"
+    readonly property alias places: prefs.places
+    readonly property alias wifi: prefs.wifi
+    readonly property alias loaded: prefs.loaded
     property string current: ""     // the place open in its own level
 
     readonly property var levels: ["places", "place", "placehere"]
@@ -24,13 +24,10 @@ Item {
     readonly property var titles: ({ places: "Settings › Places", place: "Places › " + current, placehere: "Places › " + ssid() + " is…" })
     readonly property var parents: ({ places: "settings", place: "places", placehere: "places" })
 
-    function ssid() { return wifi.length ? wifi[0] : "" }
-    function find(name) { return places.find(p => p.name.toLowerCase() === name.toLowerCase()) || null }
-    function nets(p) {
-        const all = p.wifi.concat(p.centre ? ["phone within " + p.centre.radius + " m"] : [])
-        return all.length ? all.join(", ") : "no networks"
-    }
-    function refresh() { listProc.reread() }
+    function ssid() { return prefs.ssid }
+    function find(name) { return prefs.find(name) }
+    function nets(p) { return prefs.nets(p) }
+    function refresh() { prefs.read() }
 
     // For RemindLevels and ScheduleLevels: what an event is called on a row, and the rows of every place
     function eventLabel(when, place) {
@@ -126,15 +123,15 @@ Item {
         const l = launcher
         if (it.kind === "placeopen") { current = it.place; l.go("place"); return true }
         if (it.kind === "placeadd") {
-            run(["add", it.place, it.ssid])
+            prefs.add(it.place, it.ssid)
             if (l.level === "placehere") l.go("places", true)
             else l.go("place", true)   // the typed network cleared
             return true
         }
-        if (it.kind === "placeforget") { if (arm(it.armKey)) run(["forget", current, it.ssid]); return true }
+        if (it.kind === "placeforget") { if (arm(it.armKey)) prefs.forget(current, it.ssid); return true }
         if (it.kind === "placeremove") {
             if (!arm(it.armKey)) return true
-            run(["remove", current])
+            prefs.remove(current)
             l.go("places", true)
             return true
         }
@@ -145,7 +142,7 @@ Item {
         const l = launcher
         if ((l.level !== "places" && l.level !== "place") || l.query !== "") return false
         const it = l.results[l.selIndex]
-        if (it && it.kind === "placeopen") { if (arm(it.armKey)) run(["remove", it.place]); return true }
+        if (it && it.kind === "placeopen") { if (arm(it.armKey)) prefs.remove(it.place); return true }
         if (it && it.kind === "placeforget") { activate(it); return true }
         l.shakeNow()
         return true
@@ -157,24 +154,9 @@ Item {
     }
     Timer { id: disarmTimer; interval: 4000; onTriggered: if (r.launcher) r.launcher.armed = "" }
 
-    // A change, then the list read again once the last is written; one at a time, so a quick second one isn't lost
-    // (#4755). Its error (stderr is in the text) is said in a notification, as the row it came from may be gone by then
-    function run(args) { changeProc.run([cmdPath].concat(args, ["--json"])) }
-    ShQueue {
-        id: changeProc
-        onDone: (job, text) => {
-            try { JSON.parse(text) }
-            catch (e) { Quickshell.execDetached(["notify-send", "-a", "Places", "Places", text.trim() || "places failed"]) }
-            if (!busy) r.refresh()
-        }
-    }
-    Sh {
-        id: listProc
-        command: [r.cmdPath, "list", "--json"]
-        onResult: text => {
-            try { const d = JSON.parse(text); r.places = d.places || []; r.wifi = d.wifi || [] }
-            catch (e) { r.places = []; r.wifi = [] }
-            r.loaded = true
-        }
+    PlacesPrefs {
+        id: prefs
+        // In a notification: the row it came from may be gone by then
+        onFailed: why => Quickshell.execDetached(["notify-send", "-a", "Places", "Places", why])
     }
 }

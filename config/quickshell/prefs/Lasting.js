@@ -7,4 +7,6 @@
 // It runs "$@": in Sh's script after `set -- COMMAND ARGS`, or as command() for ShQueue.
 var RUN = 'f=$(mktemp) && exec 3>"$f" 4<"$f" && rm -f "$f"\n' +
           'setsid "$@" >&3 2>&3 3>&- 4<&- & wait $!; r=$?; cat <&4; (exit $r)'
+// A script of one's own for Sh, which keeps its environment (a password); no ' in it
+function script(text) { return "set -- bash -c '" + text + "'\n" + RUN }
 function command(argv) { return ["bash", "-c", RUN, "_"].concat(argv) }

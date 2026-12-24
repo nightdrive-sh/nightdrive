@@ -258,7 +258,7 @@ class After(unittest.TestCase):
 class Data(unittest.TestCase):
     def test_every_row_is_someones(self):
         """A row opens elsewhere (level, run) or its page's file says what it does: one or the other, not neither."""
-        for page in ("appearance", "behaviour", "sound", "region", "displays", "claude", "system"):
+        for page in ("appearance", "behaviour", "sound", "region", "displays", "claude", "system", "network", "bluetooth"):
             qml = (ROOT / "config/settings" / (page.capitalize() + "Page.qml")).read_text()
             mine = set(re.findall(r'^\s+"([a-z-]+)": ', qml, re.M))
             raw = json.loads((pages.PAGES / (page + ".json")).read_text())

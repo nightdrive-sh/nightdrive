@@ -29,7 +29,7 @@ Plugins add menus of their own.
 
 - **The list keeps its order** while it is open, so a row picked with the keys stays put: paired mice, keyboards and
   controllers first, then sound, then the rest, by name; connecting only changes a row's check. Devices a scan finds
-  come below, each new one last. The launcher's Bluetooth page is the same.
+  come below, each new one last. The Bluetooth page of Settings and of the launcher is the same.
 - **A device that connects** shows a notification with **Disconnect**, for headphones that join every computer they
   know. It disconnects them from this one and keeps them paired.
 - **A keyboard's code** to type shows in the menu, or as a notification while the menu is closed.
@@ -106,7 +106,7 @@ There is none when you turn Wi-Fi off, or right after waking up. It follows Netw
 Launcher › Settings › Notifications › Internet connection turns it off.
 
 When the Wi-Fi chip's firmware stops answering (seen on a Mac after moving between access points: no networks found,
-and turning Wi-Fi off and on doesn't help), the Wi-Fi menu and Settings › Wi-Fi offer **Reset Wi-Fi**. It starts the
+and turning Wi-Fi off and on doesn't help), the Wi-Fi menu and Settings › Network › Wi-Fi offer **Reset Wi-Fi**. It starts the
 chip's driver again, which asks for your password, instead of a restart. `nightdrive network wifi reset` does the same.
 
 ## Sound

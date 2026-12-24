@@ -157,7 +157,7 @@ there and opened with `nightdrive demo NAME` (`docs/demos/README.md`); the PM as
   listed in `qmldir` and in `exts` in `Launcher.qml`; the row that opens it goes in `rootItems`/`statics` there.
 - *Settings page* (Settings' window, `config/settings`): its rows (name, icon, search words) in `pages/<id>.json`, what they
   show and change in `<Name>Page.qml` (the kinds of control: `SettingsPage.qml`: a switch, a choice, a slider, a text or
-  password to write, a page whose rows act, open further or are removed, a command in a terminal …), listed in `Moved.qml`; a
+  password to write, a value to copy, a page whose rows act, open further or are removed, a command in a terminal …), listed in `Moved.qml`; a
   removal, or an act that can't be undone, asks first (`remove`, `ask`). The reading and
   writing go in a part of `config/quickshell/prefs/`, which the launcher's level uses too: never a second copy.
 - *Keybinding:* `hypr/bindings.lua`, and the same entry in `hypr/SHORTCUTS.md` (the launcher reads that file). An app opens

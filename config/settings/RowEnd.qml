@@ -24,9 +24,9 @@ Item {
     }
     readonly property bool binned: !!control && !!control.remove
     readonly property real binX: bin.x
-    readonly property string glyph: kind === "action" && control.opens ? "arrow-up-right"
+    readonly property string glyph: control && control.mark ? control.mark : kind === "action" && control.opens ? "arrow-up-right"
         : kind === "text" && control.value === undefined && !control.secret ? ""        // it adds: there is nothing to edit
-        : ({ elsewhere: "arrow-up-right", choice: "chevrons-up-down", page: "chevron-right", grid: "chevron-right", view: "chevron-right", text: "pencil", terminal: "square-terminal",
+        : ({ elsewhere: "arrow-up-right", choice: "chevrons-up-down", page: "chevron-right", grid: "chevron-right", view: "chevron-right", text: "pencil", copy: "copy", terminal: "square-terminal",
                                        check: control && control.on ? "check" : "" })[kind] || ""
     readonly property bool glyphRoom: glyph !== "" || kind === "check"      // the unchecked keep the check's place
     implicitWidth: line.width

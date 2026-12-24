@@ -86,11 +86,11 @@ class Search(unittest.TestCase):
         self.assertEqual((self.page(s), appkeys_case.row_pick(s)), ("Sound", 0))
 
     def test_opens_the_launcher(self):
-        self.app.call("settings", "openAt", "network", "wifi")
+        self.app.call("settings", "openAt", "apps", "startup")
         self.app.press("Return", quiet=300)
         called = self.app.home / "called"
         self.app.until(lambda s: called.exists(), 5)
-        self.assertIn("ipc call launcher openLevel wifi", called.read_text())
+        self.assertIn("ipc call launcher openLevel startup", called.read_text())
 
     def test_ipc_before_the_pages_are_read(self):
         # `settings night-light` starting the window: it answers before pages.py has

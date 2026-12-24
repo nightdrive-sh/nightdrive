@@ -8,7 +8,7 @@ Nightdrive on a tablet or a phone: your Claude Code sessions, Tasks, Notes, Inbo
 
 You need the computer running Nightdrive, an iPad or iPhone, and [Tailscale](https://tailscale.com) on both, logged in as the same user. Nothing goes through a server of ours: the device talks to your computer inside your own tailnet.
 
-1. **Tailscale on the computer:** Settings › Tailscale (it comes with Nightdrive), logged in. In Tailscale's admin console › DNS, *MagicDNS* and *HTTPS Certificates* must be on (they are for a new tailnet).
+1. **Tailscale on the computer:** Settings › Network › Tailscale (it comes with Nightdrive), logged in. In Tailscale's admin console › DNS, *MagicDNS* and *HTTPS Certificates* must be on (they are for a new tailnet).
 2. **Companion on:** **Settings › Companion** (or `nightdrive companion on`). It shows the address, `https://<computer>.<tailnet>.ts.net:8443`; Enter copies it, and `nightdrive companion url` prints it.
 3. **Tailscale on the device:** the Tailscale app from the App Store, logged in as the same user, connected.
 4. **Open Companion there**, either way:

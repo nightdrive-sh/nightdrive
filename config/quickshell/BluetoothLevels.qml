@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.prefs
 import "BluetoothDevices.js" as Bt
 
 // The launcher's Settings › Bluetooth: the top bar's BluetoothMenu as launcher rows, so the launcher doesn't hand over to
@@ -27,7 +28,7 @@ Item {
     }
     function opened() {}
     function entered(level) {
-        if (level === "bluetooth") { btMessage = ""; bt.refresh() }
+        if (level === "bluetooth") { act.clear(); bt.refresh() }
     }
     function shiftActivate(item) {}
 
@@ -43,7 +44,7 @@ Item {
             bt.toggle()
             return true
         }
-        if (it.kind === "btdev") { sel(); btActivate(it.dev); return true }
+        if (it.kind === "btdev") { sel(); act.activate(it.dev); return true }
         if (it.kind === "bthidden") { sel(); bt.showHidden = !bt.showHidden; return true }
         if (it.kind === "btscan") { sel(); bt.scan(); return true }
         return false
@@ -51,17 +52,7 @@ Item {
 
     // ================= Bluetooth (BluetoothState.qml, as BluetoothMenu) =================
     BluetoothState { id: bt; active: s.shown && s.level === "bluetooth"; onChanging: s.sel() }
-    property string btBusy: ""
-    property string btMessage: ""
-    function btActivate(d) {
-        if (btBusy !== "") return
-        // A device paired without bonding is paired anew (bt-pair --again), as in the menu; meanwhile the hint says how
-        const again = Bt.needsRepair(d)
-        btBusy = d.mac; btMessage = again ? Bt.repairHint(d) : ""
-        actProc.environment = { "MAC": d.mac, "PAIR": bt.pairScript,
-                                "MODE": again ? "again" : d.connected ? "disconnect" : (d.paired ? "connect" : "pair") }
-        actProc.running = true
-    }
+    BluetoothConnect { id: act; radio: bt; onChanging: s.sel() }
     function btRows() {
         const r = [{ kind: "systoggle", key: "bluetooth", name: "Bluetooth", glyph: bt.powered ? "bluetooth" : "bluetooth-off", switchOn: bt.powered }]
         if (!bt.powered) return r
@@ -70,34 +61,18 @@ Item {
         for (const d of bt.shown) {
             const broken = Bt.needsRepair(d)   // connected but without its key: not shown as working
             r.push({ kind: "btdev", name: d.name, glyph: Bt.iconFor(d), dev: d, connected: d.connected, paired: d.paired,
-                     summary: btBusy === d.mac ? "…" : broken ? "pair again" : d.battery !== "" ? Bt.batteryText(d)
+                     summary: act.busy === d.mac ? "…" : broken ? "pair again" : d.battery !== "" ? Bt.batteryText(d)
                             : !d.paired ? "not paired" : undefined,
-                     trailGlyph: d.connected && !broken && btBusy !== d.mac ? "check" : undefined })
+                     trailGlyph: d.connected && !broken && act.busy !== d.mac ? "check" : undefined })
         }
-        if (bt.broken.length > 0 && btBusy === "" && btMessage === "")
+        if (bt.broken.length > 0 && act.busy === "" && act.message === "")
             r.push({ kind: "hint", name: bt.broken[0].name + " is paired, but its key wasn't saved, so it can't connect: Enter pairs it again" })
-        if (btMessage !== "") r.push({ kind: "hint", name: btMessage })
+        if (act.message !== "") r.push({ kind: "hint", name: act.message })
         r.push({ kind: "header", name: "More" })
         if (bt.hidden.length > 0)
             r.push({ kind: "bthidden", name: bt.hiddenLabel, glyph: bt.showHidden ? "eye-off" : "eye" })
         r.push({ kind: "btscan", name: "Scan for devices", glyph: "bluetooth-searching", summary: bt.scanning ? "scanning…" : undefined, extra: "pair new add" },
                { kind: "action", name: "Bluetooth settings…", glyph: "settings", cmd: ["blueman-manager"] })
         return r
-    }
-    Sh {
-        id: actProc
-        script: 'case "$MODE" in\n' +
-                '  disconnect) bluetoothctl disconnect "$MAC" ;;\n' +
-                '  connect) bluetoothctl connect "$MAC" ;;\n' +
-                '  pair) "$PAIR" "$MAC" ;;\n' +
-                '  again) "$PAIR" "$MAC" --again ;;\n' +
-                'esac'
-        onResult: text => {
-            s.sel()
-            s.btBusy = ""
-            const lines = text.trim().split("\n")
-            s.btMessage = actProc.exitCode !== 0 ? lines[lines.length - 1] : ""   // the pairing-mode hint goes too
-            bt.refresh()
-        }
     }
 }

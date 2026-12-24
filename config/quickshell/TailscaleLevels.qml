@@ -57,7 +57,7 @@ Item {
     function machine(p) {
         return { kind: "tsmachine", name: p.host, ip: p.ip, copy: p.ip, dimmed: !p.online,
                  extra: p.ip + " " + p.os + " " + p.hostname,   // its own name finds it too
-                 glyph: /mac|ios/i.test(p.os) ? "laptop" : /android/i.test(p.os) ? "smartphone" : "server",
+                 glyph: /mac/i.test(p.os) ? "laptop" : /ios|android/i.test(p.os) ? "smartphone" : "server",
                  summary: copied === p.ip ? "copied" : p.ip }
     }
     function tsRows() {
@@ -81,8 +81,6 @@ Item {
     }
     // Logging in: the plugin's ./login; the rows follow tailscale status until it's done
     function tsLogin() {
-        const menu = TopBar.plugin.menus.tailscale || ""
-        if (menu === "") ts.message = "Turn the Tailscale plugin on to log in here, or run tailscale up in a terminal"
-        else ts.login(menu.replace(/[^/]*$/, "login"))
+        ts.logIn(TopBar.plugin.menus.tailscale || "")
     }
 }

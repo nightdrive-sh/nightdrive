@@ -2,13 +2,13 @@
 
 // The rows a page shows, from its rows in pages/<id>.json and what its page says of them (SettingsPage's controls). They
 // are plain data and change only when a row comes or goes: how each stands is asked by control(), so a slider being
-// dragged isn't made anew by its own value.
+// dragged isn't made anew by its own value, nor a network by its signal (a part's glyph is its control's).
 // A part, a row of a list's or of a page inside the page, knows its way there: of, the JSON row's id, and path, the ids
 // from it down. id is both together, so it is one row's alone.
 
 function part(row, r, section, listed) {
     return { id: row.id + ":" + r.id, of: row.of || row.id, path: (row.path || []).concat([r.id]), listed: listed,
-             name: r.name, title: r.title, glyph: r.glyph, icon: r.icon, section: section }
+             name: r.name, title: r.title, icon: r.icon, section: section, comes: r.comes }
 }
 
 // A list's rows stand in its row's place; without any the row itself says so
@@ -43,4 +43,6 @@ function find(rows, id) {
     const i = rows.findIndex(r => r.id === id)
     return i >= 0 ? i : rows.findIndex(r => r.listed && r.of === String(id).split(":")[0])
 }
+// Where the picked row is now. A part only as itself: another device in its place isn't it
+function follow(rows, was) { return was.path ? rows.findIndex(r => r.id === was.id) : find(rows, was.id) }
 function at(rows, id) { return Math.max(0, find(rows, id)) }

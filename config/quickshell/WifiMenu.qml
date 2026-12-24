@@ -12,6 +12,7 @@ Column {
     WifiState {
         id: wifi
         wired: true
+        onTurned: TopBar.refresh("wifi")
         onPasswordNeeded: ssid => askFor = askFor === ssid ? "" : ssid
     }
     Component.onCompleted: wifi.open()

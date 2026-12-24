@@ -57,7 +57,7 @@ ShellRoot {
         // the search's hits are over it
         readonly property var viewed: { const k = innerRow ? Rows.control(innerRow, moved.controls) : null; return k && k.kind === "view" ? k : null }
         readonly property Item view: viewed && !searching ? pane.item : null
-        Moved { id: moved; page: win.page; shows: win.visible }
+        Moved { id: moved; page: win.page; shows: win.visible; inside: win.trail[0]?.id || ""; onSaid: (text, danger) => toast.show(text, danger ? { danger: true } : undefined) }
         Connections {       // the pictures read: on the one in use, unless the keys have moved already
             target: moved.appearance.walls
             function onDone(first) { if (win.grid && win.index === 0) win.pick(Rows.at(win.shown, target.current)) }
@@ -67,13 +67,41 @@ ShellRoot {
             : grid ? tiles : viewed ? [] : innerRow ? Rows.inside(innerRow, moved.controls) : Rows.expand(current.rows, moved.controls)
         // Only a real change: the same rows again would draw each anew, and end a slider's drag
         property var shown: []
+        property string lost: ""            // the picked row that went by itself, while there is no pick (index -1)
+        property string rowsOf: ""          // the page shown is of
+        property bool moving: false         // ⌥↑ ⌥↓: the list follows the row
         onFoundChanged: {
             if (JSON.stringify(found) === JSON.stringify(shown)) return
-            const on = shown[index]?.id
+            const was = shown[index], on = was?.id, seen = grid || view ? null : inView(on)
             shown = found
+            if (index < 0 && lost !== "") { index = shown.findIndex(r => r.id === lost); return }
             // The pick stays on its row as rows come and go around it (an output found)
-            const at = on && !searching ? Rows.find(shown, on) : -1        // one that went (a trashed picture): the next in its place
-            index = at >= 0 ? at : Math.max(0, Math.min(shown.length - 1, index))
+            const at = on && !searching ? Rows.follow(shown, was) : -1
+            // One that went by itself (a network out of range): no pick until it is back or the keys move, as ⏎ would act on
+            // another. One taken away (a trashed picture): the next in its place
+            if (at < 0 && was?.comes && !searching && page === rowsOf) { lost = on; index = -1 }
+            else index = at >= 0 ? at : Math.max(0, Math.min(shown.length - 1, index))
+            rowsOf = page
+            if (moving) { moving = false; Qt.callLater(inSight) }
+            else if (seen) backInView(seen)
+        }
+        // New rows start the list from its top: networks found every few seconds would take it from under a reader. A row that
+        // shows, the picked one if it does, stays where it was in the window
+        function inView(id) {
+            const top = list.contentY, shows = i => i && i.y + i.height > top && i.y < top + list.height
+            let at = shown.findIndex(r => r.id === id)
+            if (!shows(list.itemAtIndex(at))) at = list.indexAt(list.width / 2, top + 30)
+            const item = at >= 0 ? list.itemAtIndex(at) : null
+            return item && top > list.originY ? { id: shown[at].id, y: item.y - top, page: page, depth: trail.length } : null
+        }
+        function backInView(was) {
+            const at = shown.findIndex(r => r.id === was.id)
+            if (at < 0 || was.page !== page || was.depth !== trail.length || searching) return
+            list.forceLayout()
+            list.positionViewAtIndex(at, ListView.Beginning)
+            const item = list.itemAtIndex(at)
+            if (item) list.contentY = item.y - was.y
+            list.returnToBounds()
         }
         readonly property var tiles: [{ id: "", name: "Add…", glyph: "image-plus" }].concat(moved.appearance.walls.list
             .map(w => ({ id: w.path, name: w.name, thumb: w.thumb, own: w.own })))
@@ -126,6 +154,7 @@ ShellRoot {
             case "check": if (!control.on) control.pick(); break
             case "slider": if (control.toggle) control.toggle(); break
             case "action": first(control, control.run); break
+            case "copy": copy(row, control); break
             case "terminal": first(control, () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/terminal",
                 "--class", "floating-tui", "--wait", "--"].concat(control.run))); break
             case "text": asking.ask(row.name, control); break
@@ -133,6 +162,11 @@ ShellRoot {
             case "choice": menu.show(list.itemAtIndex(index).ground, row); break
             case "page": case "grid": case "view": enter(row)
             }
+        }
+        function copy(row, control) {
+            if (!control.copy) return
+            clip.copy(control.copy)
+            toast.show(row.name + " copied")
         }
         // ← → on a slider: a step down, up. false: the row isn't one
         function step(dir) {
@@ -145,7 +179,7 @@ ShellRoot {
         // ⌥↑ ⌥↓ in Top bar's Items and Dictation's microphones: the row one place on, the pick with it
         function move(dir) {
             const row = shown[index], control = row && !searching && !grid ? Rows.control(row, moved.controls) : null
-            if (control && control.move) control.move(dir)
+            if (control && control.move) { moving = true; control.move(dir) }
         }
 
         // A question before act(): { question, detail, action, glyph }
@@ -203,6 +237,10 @@ ShellRoot {
                 }
                 does: ({
                     open: row => win.view ? win.view.open() : win.open(row),
+                    copy: () => {
+                        const row = win.view || win.searching || win.grid ? null : win.shown[win.index], control = row && Rows.control(row, moved.controls)
+                        return control && control.kind === "copy" ? win.copy(row, control) : pass
+                    },
                     move: d => win.grid ? upDown(d) : pass,
                     back: () => win.innerRow ? win.leave() : pass,
                     close: () => win.innerRow && !win.searching ? win.leave() : pass,
@@ -301,6 +339,7 @@ ShellRoot {
                     clip: true
                     model: win.grid ? [] : win.shown
                     currentIndex: win.index
+                    highlightFollowsCurrentItem: false      // pick() scrolls to it: a pick that moves by itself doesn't
                     delegate: SettingRow {
                         required property var modelData
                         required property int index
@@ -342,6 +381,7 @@ ShellRoot {
         TextPanel { id: asking; c: win.look; behind: content; onClosed: keys.toList() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.of(win.viewed ? win.viewed.view : "") }
         AppToast { id: toast; c: win.look }
+        ClipCopy { id: clip }
     }
 
     AppKeep {
