@@ -9,10 +9,16 @@ import { data, dueLabel, isoDay, overdue, ticked } from "./taskdata.js";
 export const Status = await import("./shared/Status.js").catch(() => null);
 export const Kinds = await import("./shared/Kinds.js").catch(() => null);
 
-// The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it).
+// The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it), once
+// it hasn't for GONE_MS: one request that fails (the phone waking, the server starting again) took Needs you's rows away
+// until the next, and a home scrolled down went up with them (#5890).
 // No quick: Quick tasks (taskquick.js) is the computer's alone, a view only while it answers
 const NONE = { sessions: [], runs: {}, seen: {}, last: {}, last_before: {}, lands: {}, uncommitted: {} };
+const GONE_MS = 10000;     // as off.js: this long without an answer is the computer gone, not a blip
 export let live = NONE;
+let failing = 0;           // since when it hasn't answered (epoch ms); 0 while it does
+// The time away isn't time it didn't answer: a look that failed as the phone locked would make the first after it the last
+globalThis.document?.addEventListener("visibilitychange", () => { failing = 0; });
 export let liveAt = 0;
 const liveListeners = [];
 // Drawn again when the computer's part comes (the home's Tasks tile, #4283: tasks.js asks for it on the home too)
@@ -24,8 +30,10 @@ export async function loadLive() {
     if (!r.ok) throw new Error(String(r.status));
     live = { ...NONE, ...await r.json() };
     liveAt = Date.now();
+    failing = 0;
   } catch {
-    live = NONE;
+    failing ||= Date.now();
+    if (Date.now() - failing >= GONE_MS) live = NONE;
   }
   for (const fn of liveListeners) fn(live);
 }

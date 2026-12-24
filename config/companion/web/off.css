@@ -1,5 +1,5 @@
 /* The computer off or out of reach (off.js): its parts dim and can't be pressed, with no words over them (#4391): the
-   computer pill's red dot says it */
+   home's badge says it with its red dot, a phone's view with a mark by its name */
 body.machine-off :is(.sessions, .dictate, .actions) > * { opacity: .3; pointer-events: none; transition: opacity .3s; }
 body.machine-off .sessions .empty { visibility: hidden; }   /* "No sessions" isn't known with the computer off */
 /* The home's card of an app that needs the computer (home.js): dimmed, its state (the last one heard) gone, and a tap

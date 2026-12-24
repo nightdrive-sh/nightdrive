@@ -85,7 +85,9 @@ class _Request:
         if self.late:           # a redirect followed after the deadline: no new connection
             raise Error("Too slow")
         sock = socket.create_connection(address, *args, **kw)
-        self.socks.append(sock)
+        # A second handle on the same connection: TLS takes the first one over (wrap_socket detaches it), and cutting
+        # that would do nothing
+        self.socks.append(sock.dup())
         if self.late:           # made while the deadline passed: cut() didn't see it
             sock.close()
             raise Error("Too slow")
@@ -106,6 +108,10 @@ class _Request:
                 sock.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
+
+    def close(self):
+        for sock in self.socks:
+            sock.close()
 
 
 def _conn(cls, req, host, **kw):
@@ -181,6 +187,8 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", l
         raise (Unreachable if unreachable(e) else Error)(why)
     finally:
         timer.cancel()
+        timer.join()            # a cut under way ends before its sockets are closed
+        rq.close()
     if rq.late:                 # cut off: what came may be only a part
         raise Error("Too slow")
     enc = headers.get("content-encoding", "")

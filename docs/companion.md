@@ -31,7 +31,7 @@ The home has a tile for each app, beside the dictation button and the actions.
 - **Layout:** wider than a phone, two tiles in a row, the low ones three in a row on a wide screen once there are more than six, so they fit on one screen. A phone has one column that scrolls.
 - **Computer off** (the red dot by its name): Sessions, Now playing, Ask Claude, Desktop, Studio and Reader are dimmed, and a tap only says it is off. The rest show what was last read.
 - **Going back:** the arrow in the top left corner, a swipe from the left edge, or a browser's Back. Views and their pages slide in from the right as an iPhone app's do; on a page the swipe goes back one step, to its list. With *Reduce motion* on nothing slides.
-- **Top bar:** the computer's name in the middle (tap it to pick another), *Away* (the moon) and the usage at the right. Wider than a phone it stays over every app's view. On a phone it is on the home only, and a view has its own ← and a dot for the connection.
+- **Top bar:** the Nightdrive badge in the middle, *Away* (the moon) and the usage at the right. The badge has the computer's name and a dot for the connection (green, red when it is lost); in the iOS app a tap on it opens Companion's settings (the computers, the Hub, notifications). Wider than a phone it stays over every app's view. On a phone it is on the home only, and a view has its own ←.
 - **Panel button** (top right): shows and hides Dictate and Actions beside every page. On an iPad they are open at the computer and closed while *Away*, so a conversation has the whole width; the choice is kept for each of the two. On a phone they slide in over the page, and a tap beside them closes them.
 - **Times** everywhere are written as the computer's Settings › Region has them (*13:00* or *1:00 PM*), whatever the phone's language.
 - **Colours** follow your theme.
@@ -47,7 +47,8 @@ A tile for each Claude Code session, in places that stay put: project managers' 
 - **Show** opens the session on the whole screen, as it goes:
   - Another session's message (a task's report to its project manager) is a card, one line high until tapped.
   - What it did before its newest text is one line, *14 steps, 3 notes · Bash, Read, Edit*, that a tap opens. The newest step shows while it works; a failed or denied one is counted in red.
-  - Scrolled back, a round ↓ glides to the newest and follows again.
+  - A new answer longer than the screen stops at its first line; the round ↓ goes to its end. The same in a task's, a project manager's and Ask Claude's conversation.
+  - Scrolled back, the ↓ glides to the newest and follows again.
 - **Writing:** *Answer* to hold and talk, *Write* (or a tap on *Answer*) to type in a field under the conversation (a tap on the conversation puts it away, your words kept); ⌘ or Ctrl + Enter sends from a keyboard. While *Away* the field is there at once with *Stop* inside it, and *End* is at the top. *End* closes the session's window on the computer.
 - **A field to Claude** (a session's, a task's, a project manager's, Ask Claude's) is two lines tall and grows with your words, its buttons under them: *+* adds pictures, the round one at the right is the microphone while the field is empty and Send once it has words.
 - **The microphone in a field:** tap and talk, and the words come into the field to check; hold it, and they go when you let go. What you send shows at once, faded until the session has it; words that don't get there have *Send again*.
@@ -65,14 +66,14 @@ The view is [Tasks](../plugins/tasks/README.md) as the desktop's window shows it
 
 - **Sidebar:** *Needs you*, *Running*, *Today*, *Upcoming*, the projects, *Done*. On a phone it is a menu (tap the list's name); on an upright iPad a drawer (its button, or drag right on the list).
 - **Rows** have the desktop's marks. Tap the ring to mark a task done (a done one's check opens it again). One with tasks inside has a ring of segments that fill as they are done, and takes a tap only once all are. A turn at work and *Your turn* aren't taps.
-- **A task's page:** its title, number, type, state and due date, the note as Markdown (tap a box to tick it, a #number to open that task), the tasks inside it (*Add a task inside*) and Claude's conversation with a field to message it. On a phone the note and *Claude* take turns.
+- **A task's page:** its title, number, type, state and due date, the note as Markdown (tap a box to tick it, a #number to open that task), the tasks inside it (*Add a task inside*) and Claude's conversation with a field to message it. On a phone the note and *Claude* take turns. While you write there, the title makes way and the conversation stays at its end over the keyboard.
 - **Its buttons**, as its state allows: *Edit*, *Later*, the project's *Land* (*Land in dev* in Nightdrive), *Accept plan*, *Done* (which asks first about your own steps not ticked, and tasks inside). With the computer off, those only it can do are dimmed.
 - **Editing:** tap the title, the due date or *Edit* by the note, for a sheet with *Cancel* and *Save*. A note changed elsewhere meanwhile keeps both: lines changed in both come back in both versions to tidy up.
 - **New task:** its title, with the due date, project and type as buttons under it; Enter or *Add*. *Picture* gives it pictures (photos, camera, files, or pasted), which become its attachments. A photo is scaled to 2560 pixels first, a screenshot goes as it is. It reads *new* until a computer gives it its number.
 - **Project Manager:** the robot in a project's head opens its manager in the list's place, with its conversation and a field (the first line starts it); *Stop* while it works. What it asks, a question or a permission, is over the field to answer there, as in a task's conversation.
 - **Quick tasks**, under *Needs you* while the computer answers: notifications put off with *Later* and your steps on tasks. ✓ clears one, a step opens its task.
 - **Computer off:** *Needs you* has what the tasks' files say; a task's conversation is the last one read on this device, read only.
-- **With a [Hub](hub.md)** (the iOS app), Tasks is the app's own copy: it works with the computer off and no network. The line at the top says how the sync stands (*Synced 14:05*, *Offline · 2 waiting*, *Syncing…*). A task changed on two devices merges as [the Hub](hub.md) says.
+- **With a [Hub](hub.md)** (the iOS app), Tasks is the app's own copy: it works with the computer off and no network. The line under the view's name says how the sync stands (*Synced 14:05*, *Offline · 2 waiting*, *Syncing…*); a phone has only a mark after the name, when it needs a look. A task changed on two devices merges as [the Hub](hub.md) says.
 
 ## Notes
 
@@ -111,10 +112,10 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 
 ## Claude
 
-- **Ask Claude:** the round button at the bottom right of every view (or the home's card) opens the desktop's [Ask Claude](claude.md) in a drawer over the page, the same conversation as its toast: each step, the answer as it is written, and what it found.
-  - Hold the round button and talk, from any view: let go and it is sent, and the drawer opens with it.
-  - Pull the drawer down, tap beside it or go Back to close it: the page under it is as you left it, and the drawer opens again where you were, with the words you were writing.
-  - The button makes way for the keyboard, a question's card and Studio's Control. With the computer off it is dimmed, unless the Hub's Ask Claude is there.
+- **Ask Claude:** the round button at the home's bottom right (or the home's card) opens the desktop's [Ask Claude](claude.md) in a drawer over the page, the same conversation as its toast: each step, the answer as it is written, and what it found.
+  - Hold the round button and talk: let go and it is sent, and the drawer opens with it.
+  - Pull the drawer down, tap beside it or go Back to close it: the drawer opens again where you were, with the words you were writing.
+  - With the computer off the button is dimmed, unless the Hub's Ask Claude is there.
   - In the drawer, hold *Ask* (*Answer* once there is a conversation) and talk; let go and it is sent. *Write* types instead.
   - *Stop* ends a request; *New* starts a new chat, as does a request after 15 minutes.
   - Claude has Nightdrive's tools and your Access, as at the desk. A dictated request it wasn't sure of, or one that failed, shows its answer large with the field open.
@@ -166,7 +167,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
   - Nothing from Mail, Calendar or other apps (the phone has its own), nothing in Do not disturb, and a permission's notification never shows the command.
   - They are end-to-end encrypted: the relay (`notify.nightdrive.sh`) can't read them.
   - A print's comes from the computer that started it, once it is awake to see the end. One the printer's computer began at its time comes from there when the other sleeps, if the phone has that computer in Companion too.
-- **On a phone** a view's head has only ← and its name; the dot after the name is the connection. In Inbox and Notes it turns amber when their sync needs a look (*Offline · 2 waiting*, *No Hub set*) and red on an error: tap it to see why.
+- **On a phone** a view's head has only ← and its name while all is well. A crossed-out cloud after the name is red when the connection is lost or on an error, and amber when the sync of Tasks, Inbox or Notes needs a look (*Offline · 2 waiting*, *No Hub set*): tap it to see why.
 
 ## The app
 

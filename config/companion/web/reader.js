@@ -12,6 +12,7 @@
 // the view asks the computer for a fetch when the newest is older than the window's half hour, and the head's ↻ does now.
 // The view and a story open over it are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc, store } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
@@ -168,8 +169,8 @@ function render() {
   pageTo(el.querySelector(".af-main"), !!view.open, () => el.classList.toggle("reading", !!view.open),
          { swap: full(), was: el.classList.contains("reading") });
   const side = sideHtml(), rows = !list.length ? emptyHtml() : isFront ? cardsHtml(list) : rowsHtml(list);
-  if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
-  if (rows !== shown.list) el.querySelector(".rd-list").innerHTML = rows;
+  if (side !== shown.side) rewrite(el.querySelector(".af-rows"), side);
+  if (rows !== shown.list) rewrite(el.querySelector(".rd-list"), rows);
   shown = { side, list: rows };
   const name = SOURCES.find(s => s.key === view.source)?.name || feedName(view.source) || "Reader";
   // The computer's Reader reached no feed at its last fetch: its kept stories read as ever, and it fetches once back

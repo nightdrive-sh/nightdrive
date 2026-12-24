@@ -176,6 +176,29 @@ def demo_of(ses):
     ses.answer, ses.reply = then_end(answer), then_end(reply)
 
 
+def in_webkit(port, script):
+    """What script (an async function's body) returns, as JSON, in the page at port: WebKit, 390x844 on Broadway"""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        os.chmod(tmp, 0o700)
+        # nothing of the user's session, its bus and screen included
+        env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS")
+               and not k.startswith("XDG_")}
+        env.update(HOME=tmp, XDG_RUNTIME_DIR=tmp, GDK_BACKEND="broadway", BROADWAY_DISPLAY=":6",
+                   GSETTINGS_BACKEND="memory", GTK_A11Y="none")
+        under = subprocess.Popen([BROADWAY, "--address", "127.0.0.1", "--port", str(free_port()), ":6"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        try:
+            time.sleep(0.5)
+            p = subprocess.run([sys.executable, "-c", WEBKIT, str(port), script],
+                               capture_output=True, text=True, timeout=120, env=env)
+        finally:
+            under.terminate()
+            under.wait(10)
+    if p.returncode:
+        raise AssertionError(p.stderr)
+    return json.loads(p.stdout.strip().splitlines()[-1])
+
+
 @unittest.skipUnless(WEBKITGTK, "needs WebKitGTK 6.0 and gtk4-broadwayd")
 class WorkingLineTest(unittest.TestCase):
     @classmethod
@@ -197,25 +220,7 @@ class WorkingLineTest(unittest.TestCase):
 
     @classmethod
     def drive(cls):
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            os.chmod(tmp, 0o700)
-            # nothing of the user's session, its bus and screen included
-            env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS")
-                   and not k.startswith("XDG_")}
-            env.update(HOME=tmp, XDG_RUNTIME_DIR=tmp, GDK_BACKEND="broadway", BROADWAY_DISPLAY=":6",
-                       GSETTINGS_BACKEND="memory", GTK_A11Y="none")
-            under = subprocess.Popen([BROADWAY, "--address", "127.0.0.1", "--port", str(free_port()), ":6"],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
-            try:
-                time.sleep(0.5)
-                p = subprocess.run([sys.executable, "-c", WEBKIT, str(cls.port), SCRIPT],
-                                   capture_output=True, text=True, timeout=120, env=env)
-            finally:
-                under.terminate()
-                under.wait(10)
-        if p.returncode:
-            raise AssertionError(p.stderr)
-        return json.loads(p.stdout.strip().splitlines()[-1])
+        return in_webkit(cls.port, SCRIPT)
 
     def under_the_log(self, s):
         self.assertTrue(s["order"], s)              # the log, then it, then the field

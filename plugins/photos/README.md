@@ -10,7 +10,7 @@ Your photos in `~/Pictures`, by the day each was taken. The folders are the real
 - **The months** are bars at the right edge, higher the more photos they have. Point at them for a month and its picture; click or drag to go there.
 - **The sidebar** has the timeline, your folders, `Screenshots`, `Wallpapers` and Trash. A folder shows the photos in the folders in it too; the arrow beside it unfolds them.
 - **A photo open** fills the window. Pinch, ⌘ and the wheel or `z` zoom in it, a drag moves it, and two fingers sideways go to the next one. `i` shows when it was taken, the camera, its size and its folder.
-- **A right click** on a photo or a folder has what can be done to it. `s`, a ctrl click or a shift click marks several photos, and what you do is then done to them all. Nearly everything can be undone (`⌘Z`).
+- **A right click** on a photo or a folder (or a finger held on a folder) has what can be done to it. `s`, a ctrl click or a shift click marks several photos, and what you do is then done to them all. Nearly everything can be undone (`⌘Z`).
 
 | Keys | |
 | --- | --- |

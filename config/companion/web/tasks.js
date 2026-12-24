@@ -6,8 +6,9 @@
 // tasks inside under it. A project's head has its manager's robot, which opens it in the list's place (taskpm.js, #4982).
 // A task no computer has numbered yet (added on the phone) reads "new" until one does. In the app the tasks are its
 // own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
-// line at the top says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
+// head says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
 import { ask, esc, subscribe, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
 import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
@@ -20,7 +21,7 @@ import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
 import { app, onApp, openApp } from "./home.js";
-import { homeButton } from "./viewhead.js";
+import { homeButton, linkTrouble, syncTrouble } from "./viewhead.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
 const KEEP_MORE = "nightdrive.tasks.more";    // More's projects shown
@@ -35,13 +36,12 @@ const NewTask = await import("./shared/NewTask.js").catch(() => null);
 const box = document.querySelector("section.tasks");
 box.innerHTML = frameHtml({
   title: "Tasks", label: "Views and projects", cls: "tk-app", back: homeButton(glyph("chevron-left")),
-  status: `<span class="tk-sync"></span>`,
   actions: `<button class="pill quiet tk-pmbtn" aria-label="Project Manager" title="Project Manager">${glyph("bot")}</button>`
     + `<button class="pill main af-add tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>`,
   body: `<div class="af-list"></div><div class="tk-page"></div><div class="tk-pm"></div>`,
 });
 const root = box.querySelector(".tk-app"), rowsBox = box.querySelector(".af-rows");
-const list = box.querySelector(".af-list"), sync = box.querySelector(".tk-sync");
+const list = box.querySelector(".af-list");
 const nameBox = box.querySelector(".af-name"), countBox = box.querySelector(".af-count");
 const showDrawer = frame(root, { narrowPx: NARROW_PX });
 const page = taskPage(box.querySelector(".tk-page"), {
@@ -59,7 +59,7 @@ let view = VIEWS.includes(kept) ? { kind: kept } : { kind: "list", id: kept };
 const fold = { open: localStorage.getItem(KEEP_MORE) === "1", keep: "" };
 const opened = {};              // tasks opened to show their tasks inside: {id: true}
 let places = [];                // Needs you's rows as last shown, in their places while it stays open (#4195)
-let shownHtml = { side: "", list: "", sync: "", head: "" };
+let shownHtml = { side: "", list: "", head: "" };
 
 function setView(id) {
   view = VIEWS.includes(id) ? { kind: id } : { kind: "list", id };
@@ -73,19 +73,13 @@ function setView(id) {
   list.scrollTop = 0;
 }
 
-// "Synced 14:32", "2 to send", "Offline · 2 waiting", "No Hub": the app's sync; nothing in a browser
+// "Synced 14:32", "2 to send", "Offline · 2 waiting", "No Hub set": the app's sync, after the count under the view's name
+// as in Notes and Inbox; nothing in a browser. A phone's head has no such line: what is wrong is a mark there (render)
 function syncLine() {
-  if (data.error) return `<span class="bad">${esc(data.error)}</span>`;
+  if (data.error) return data.error;
   const s = data.sync;
-  if (!s) return "";
-  const time = s.last ? clock(new Date(s.last)) : "";
-  const waiting = s.pending ? `${s.pending} waiting` : "";
-  if (s.reach === "noHub") return `${glyph("cloud-off")}<span>No Hub set</span>`;
-  if (s.reach === "offline") return `${glyph("cloud-off")}<span>Offline${waiting ? " · " + waiting : ""}</span>`;
-  if (s.pending) return `${glyph("cloud")}<span>${s.pending} to send</span>`;
-  // the copy is being brought up to date: what shows waits for it (synchold.js, #5239)
-  if (s.syncing) return `${glyph("cloud")}<span>Syncing…</span>`;
-  return time ? `${glyph("cloud")}<span>Synced ${time}</span>` : "";
+  // syncing: the copy is being brought up to date, and what shows waits for it (synchold.js, #5239)
+  return s ? syncTrouble(s) || (s.syncing ? "Syncing…" : s.last ? `Synced ${clock(new Date(s.last))}` : "") : "";
 }
 
 // TaskList.qml's words for an empty view
@@ -129,16 +123,18 @@ function render() {
   if (view.kind === "needs") places = rows.map(r => r.id);
   const n = quick ? quick.length : rows.filter(r => !r.depth).length;
   const noun = quick ? " quick task" : " task";
-  const head = (theList ? projectTag(theList) : esc(here?.name || (view.kind === "quick" ? "Quick tasks" : ""))) + `|${n ? n + noun + (n === 1 ? "" : "s") : ""}`;
+  const head = (theList ? projectTag(theList) : esc(here?.name || (view.kind === "quick" ? "Quick tasks" : "")));
   const l = view.kind !== "quick" ? listHtml(m, rows) : quick ? quickHtml(quick)
           : `<div class="tk-empty">Quick tasks are the computer's: they show while it answers.</div>`;
   const s = sideHtml(srcs, view), y = syncLine();
-  if (s !== shownHtml.side) rowsBox.innerHTML = s;
-  if (head !== shownHtml.head) { const [a, b] = head.split("|"); nameBox.innerHTML = a; countBox.textContent = b; }
-  if (l !== shownHtml.list) list.innerHTML = l;
-  if (y !== shownHtml.sync) sync.innerHTML = y;
-  sync.classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
-  shownHtml = { side: s, list: l, sync: y, head };
+  const count = [n ? n + noun + (n === 1 ? "" : "s") : "", y].filter(Boolean).join(" · ");
+  if (s !== shownHtml.side) rewrite(rowsBox, s);
+  if (head !== shownHtml.head) nameBox.innerHTML = head;
+  if (count !== countBox.textContent) countBox.textContent = count;
+  if (l !== shownHtml.list) rewrite(list, l);
+  const why = data.error || syncTrouble(data.sync);
+  linkTrouble(root, why && `Tasks: ${why}`, !!data.error);
+  shownHtml = { side: s, list: l, head };
   pmButton.style.display = theList ? "" : "none";       // a project's own, as the desktop list's toggle
   if (page.isOpen()) page.render(m);
   if (pm.isOpen()) pm.render();
@@ -187,7 +183,6 @@ box.addEventListener("click", e => {
     return l ? pm.open(l) : null;
   }
   if (e.target.closest(".tk-add")) return openAdd({ list: view.kind === "list" ? view.id : null, due: newDue() });
-  if (e.target.closest(".tk-sync.tappable")) return window.nightdrive.settings();
   const q = e.target.closest(".tk-quick");
   if (q) return quickTap(q.dataset.quick, !!e.target.closest(".tk-quick-done"));
   const r = e.target.closest(".tk-row");
