@@ -1,0 +1,110 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// An app's place kept past the app itself (#5904): the page of the sidebar, the picked row, what is open and the
+// scroll, so an update, a restart or a crash doesn't lose where you were. AppKeep has it over a reload of the app's
+// files; this has that too (it holds an AppKeep) and writes the place to ~/.local/state/<name>/place.json as well.
+//
+// The app says what its place is, never how it is kept:
+//   state   where it is now, as plain values (ids, a scroll): what a start after any exit but the user's own close gets
+//   rest    what stays after the user closed the window themselves: the sidebar's choice, nothing open
+// and puts back what `loaded(kept)` gives: the state, the rest, or null on a first start. What is gone meanwhile (a
+// removed article) is the app's to tell: it opens the list it was in, and without that the first page.
+//
+// The two exits are the app's to tell apart, as only it knows whose they are: `close()` before its Qt.quit() when the
+// window was closed or ⌘Q pressed, `leave()` when it was asked over IPC (kit/app.sh's restart). Any other end (a
+// crash, a kill, the session's) says nothing, which is why the place on the disk counts as open until told otherwise.
+Scope {
+    id: root
+    required property string name
+    property var state: null
+    property var rest: null
+    // As AppKeep's: the place comes back later (rows read first), and the app calls done() then. Nothing is written
+    // before, so a start cut short leaves the last place as it was
+    property bool wait: false
+    readonly property bool live: keep.live
+
+    signal loaded(var kept)
+
+    function done() { keep.done(); put(); settled.restart() }
+    // The user's own close, or an exit that isn't. The first one said holds: quitting takes the window down, which can
+    // say "closed" once more
+    function close() { end(true) }
+    function leave() { end(false) }
+
+    // A place that takes the app down as it opens would do so on every start. A start is counted on the disk until the
+    // window has stood settleMs, and after maxTries in a row that didn't, the next one gets only the rest
+    readonly property int settleMs: 5000
+    readonly property int maxTries: 2
+    property int _tries: 0
+    property var _last: null        // what the file has: { closed, tries, rest, place }
+    property string _written: ""
+    property bool _ended: false
+
+    function plain(v) { return v === undefined ? null : v }
+    function write(d, now) {
+        const text = JSON.stringify(d)
+        if (text === _written) return
+        _written = text
+        _last = d
+        // Before a quit the write is waited for, after the one under way, which would otherwise end up over it. Else
+        // it goes on beside: a write waits for the disk, and a scroll with it
+        if (now) { file.waitForJob(); file.blockWrites = true }
+        file.setText(text + "\n")
+    }
+    function put() {
+        if (live && !_ended) write({ closed: false, tries: _tries, rest: plain(rest), place: plain(state) }, false)
+    }
+    function end(closed) {
+        if (_ended) return
+        _ended = true
+        saver.stop()
+        _tries = 0
+        // Closed before it was all back: the last place's own rest and state
+        if (live) write({ closed: closed, tries: 0, rest: plain(rest), place: plain(state) }, true)
+        else if (_last) write(Object.assign({}, _last, { closed: closed || _last.closed, tries: 0 }), true)
+    }
+    // At most a write a second, while something changes all the time too (a scroll): a crash loses that second
+    onStateChanged: if (live && !_ended && !saver.running) saver.start()
+    onRestChanged: if (live && !_ended && !saver.running) saver.start()
+    Timer { id: saver; interval: 1000; onTriggered: root.put() }
+    Timer { id: settled; interval: root.settleMs; onTriggered: { root._tries = 0; root.put() } }
+
+    FileView {
+        id: file
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/" + root.name + "/place.json"
+        blockLoading: true          // before the app's first rows are laid out
+        atomicWrites: true          // written beside and renamed: a crash meanwhile leaves the last one whole
+        printErrors: false          // there is none on a first start
+        onSaveFailed: e => console.warn("AppPlace: " + file.path + " isn't written: " + FileViewError.toString(e))
+    }
+    function read() {
+        let d = null
+        try { d = JSON.parse(file.text()) } catch (e) { return null }
+        return d && typeof d === "object" && !Array.isArray(d) ? d : null
+    }
+
+    AppKeep {
+        id: keep
+        name: "appPlace:" + root.name
+        wait: true
+        state: root.state
+        onLoaded: kept => {
+            if (!kept) {
+                const d = root.read()
+                if (d) {
+                    const tries = Number.isInteger(d.tries) ? d.tries : 0
+                    kept = root.plain(d.closed || tries >= root.maxTries ? d.rest : d.place)
+                    root._tries = tries + 1
+                    root.write(Object.assign({}, d, { tries: root._tries }), false)
+                }
+            }
+            root.loaded(kept)
+            if (!root.wait) root.done()
+        }
+    }
+
+    // `<app> quit` (kit/app.sh) is the user's close: said before it asks the app to go
+    IpcHandler { target: "place"; function close(): void { root.close() } }
+}

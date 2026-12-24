@@ -24,7 +24,7 @@ ShellRoot {
         implicitWidth: 1280
         implicitHeight: 860
         color: c.bg
-        onClosed: win.quit()
+        onClosed: win.quit(true)
 
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as the other apps' (#5898)
@@ -111,7 +111,7 @@ ShellRoot {
         }
         // `reader quit` and `restart` (the kit's app.sh) ask this first: the book's place is written before it goes,
         // where `qs kill` would lose the last turns (LibraryStore writes a place 1.5 s after a turn)
-        IpcHandler { target: "leave"; function quit(): void { win.quit() } }
+        IpcHandler { target: "leave"; function quit(): void { win.quit(false) } }
 
         // Settings: the text size; kept in ~/.config/reader/settings.json (lib/books.py reads its "library" there)
         // The user edits it by hand too: it is read again when it changes, and one that doesn't parse isn't written over
@@ -132,8 +132,10 @@ ShellRoot {
             const s = Object.assign({}, settings); s[key] = value; settings = s
             if (!settingsBroken) settingsFile.setText(JSON.stringify(s, null, 2) + "\n")
         }
-        // A book's place, written a moment after a turn, is written before the window goes
-        function quit() {
+        // A book's place, written a moment after a turn, is written before the window goes. own: the user closed it, and
+        // the next start has nothing open; asked to leave (a restart), it comes back to where it was (ReaderPlace.qml)
+        function quit(own) {
+            if (own) place.close(); else place.leave()
             if (book) (book.format === "pdf" ? pdfView : bookView).keep()
             library.flushDetached()
             Qt.quit()
@@ -143,7 +145,7 @@ ShellRoot {
         Store {
             id: store
             // The feeds' order is taken here, not bound: a story read doesn't move its feed in the sidebar meanwhile
-            onReloaded: { win.feedOrder = FeedOrder.order(store.feeds); win.filter(); win.openPending() }
+            onReloaded: { win.feedOrder = FeedOrder.order(store.feeds); win.filter(); place.putBack(); win.openPending() }
             onAdded: feed => { win.wantFeed = feed.id }
         }
         LibraryStore { id: library; onBooksChanged: Qt.callLater(win.filter) }   // once the sidebar's rows have them
@@ -204,6 +206,7 @@ ShellRoot {
         property bool feedsPage: false
         property bool fromFeeds: false      // the feed open came from the page: Esc goes back there
         function openFeeds() {
+            place.drop()
             const from = fromFeeds && sourceKind === "feed" ? sourceKey : ""
             reading = null; if (book) book = null
             feedsPage = true; fromFeeds = false
@@ -267,6 +270,7 @@ ShellRoot {
         }
         function pickSource(i) {
             if (i < 0 || i >= sources.length) return
+            place.drop()
             closeAll()
             feedsPage = false; fromFeeds = false
             source = i
@@ -294,6 +298,15 @@ ShellRoot {
             markRead(st, true)
             article.show(st)
             article.forceActiveFocus()
+        }
+        // The article open as Reader went, at its line (at, ReaderPlace.qml): not read once more. One no longer in the
+        // source's list (read to its end in Read later) goes on with [ ] from where it was, row
+        function reopen(st, at, row) {
+            const i = stories.findIndex(x => x.id === st.id)
+            reading = i >= 0 ? stories[i] : st
+            readingIndex = i >= 0 ? i : Math.min(row, stories.length) - 1
+            article.resume = at || null
+            article.show(reading)
         }
         // Opened, or picked in the list beside the story's pane (Front.qml): read, and it stays on New dimmed. Only an
         // open counts for its feed in New's ranking (`opened`); a pick, where the keyboard merely rests, is `seen`.
@@ -563,6 +576,7 @@ ShellRoot {
         }
         AppToast { id: toast; c: win.look }
     }
+    ReaderPlace { id: place; win: win; front: front; article: article; feedsView: feedsView; shelf: shelfView; store: store; library: library }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

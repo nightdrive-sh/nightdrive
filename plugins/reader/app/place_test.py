@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Reader's place over a crash, a restart and the user's close (ReaderPlace.qml, #5904; kit/placeapp.py runs it): the
+feed, the story picked, the list's scroll away from it, and the article open at a page in its middle; the pane beside
+the list; the Feeds page; a book. An article or a feed gone meanwhile leaves the list, or New."""
+import json
+import shutil
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(HERE)]
+import mousenav_test  # noqa: E402
+import placeapp  # noqa: E402
+from placeapp import until  # noqa: E402
+
+STORIES = 40
+# Three feeds of forty stories, their titles of one line and of two, each story's text kept as a fetch keeps it
+MAKE = r"""
+import json, os, sys, time
+sys.path.insert(0, sys.argv[1])
+import store
+store.save_feeds([{"url": "https://feed%d.example/rss" % i, "title": "Feed %d" % i} for i in range(3)])
+now, items = int(time.time()), {}
+for i, f in enumerate(store.feeds()):
+    for n in range(int(sys.argv[2])):
+        iid = store.item_id(f["id"], "story%d" % n)
+        pub = now - 3600 * (i + 3 * n + 1)
+        items[iid] = {"id": iid, "feed": f["id"], "title": "Story %d.%d" % (i, n) + " and more of its long headline" * (n % 3),
+                      "link": "https://feed%d.example/%d" % (i, n), "author": "", "published": pub, "added": pub,
+                      "summary": "Words.", "image": None, "words": 3000, "partial": False}
+        store.save(store.content_path(iid), {"blocks": [{"t": "p", "h": ("Paragraph %d. " % b) + "Some words of it. " * 30} for b in range(60)], "partial": False})
+store.save(store.ITEMS, items)
+store.save(store.STATE, {"read": {}})
+"""
+# reader.py's commands that go to the network do nothing
+STUB = """#!/bin/sh
+for a in "$@"; do case "$a" in fetch|offline|add) exit 0;; esac; done
+exec %s "$@"
+"""
+
+
+class Data(placeapp.Base):
+    name = "reader"
+    layout = "list"
+    go = ""
+
+    @property
+    def fields(self):
+        return """
+            function read(): string {
+                const a = article.place(), p = front.preview.place()
+                return JSON.stringify({ ready: store.loaded && library.loaded && !place.kept, source: win.sourceName, count: win.stories.length,
+                    story: (win.stories[front.current] || {}).title || "", top: front.listTop(), page: front.page,
+                    open: win.reading ? win.reading.title : "", index: win.readingIndex, at: win.reading && a ? [a.b, a.start, article.page] : null,
+                    pane: front.split && p ? [p.b, p.dy] : null, feeds: win.feedsPage ? feedsView.current : -1, fromFeeds: win.fromFeeds,
+                    book: win.book ? win.book.title : "", loading: article.loading, sideKeys: win.sideKeyed })
+            }
+            function go(): void { """ + self.go + """ }
+            function page(n: int): void { for (let i = 0; i < n; i++) article.turn(1) }
+            function scroll(y: real): void { front.listAt(y) }
+            function pane(n: int): void { for (let i = 0; i < n; i++) front.preview.forth(1) }
+            function closeAll(): void { win.closeAll() }
+            function shut(): void { win.closed() }"""
+
+    def make(self):
+        self.plugin("reader")
+        self.probe()
+        # The list's own scroll, as the wheel gives it: the keys' story stays behind
+        self.put_in("Front.qml", "    function listTop()", "    function listAt(y) { storyList.contentY = y }\n")
+        stub = self.root / "stub/python3"
+        stub.parent.mkdir()
+        stub.write_text(STUB % shutil.which("python3"))
+        stub.chmod(0o755)
+        self.env.update(PATH=f"{stub.parent}:{self.env['PATH']}", XDG_CACHE_HOME=str(self.root / "home/cache"))
+        (self.root / "home/config/reader").mkdir(parents=True)
+        (self.root / "home/config/reader/settings.json").write_text(json.dumps({"scale": 1.0, "layout": self.layout}))
+        books = self.root / "home/Documents/Books"
+        books.mkdir(parents=True)
+        mousenav_test.make_epub(books / "winter.epub")
+        self.data(MAKE, str(STORIES))
+
+    def data(self, code, *args):
+        subprocess.run([shutil.which("python3"), "-I", "-c", code, str(ROOT / "plugins/reader/lib"), *args],
+                       env=self.env, check=True, timeout=60)
+
+    def there(self, now):
+        return True
+
+    def went(self):
+        super().went()
+        self.settle()
+        return self.still()
+
+    def settle(self):
+        pass
+
+
+class Article(Data, placeapp.Case):
+    """The list scrolled away from its story, an article open at its fourth page"""
+    go = "win.pickSource(win.sourceOf(store.feeds[1].id)); win.open(5)"
+
+    def there(self, now):
+        return now["open"].startswith("Story 1.5") and not now["loading"]
+
+    def settle(self):
+        self.ipc("scroll", "1200")
+        self.assertTrue(until(lambda: self.read()["top"]["row"] > 8), self.read())
+        self.ipc("page", "3")
+        self.assertTrue(until(lambda: self.read()["at"][2] == 3), self.read())
+
+    def rest(self, now):
+        return (now["source"], now["open"], now["top"]["row"], now["top"]["dy"], now["count"]) == ("Feed 1", "", 0, 0, STORIES) \
+            and now["story"].startswith("Story 1.0")
+
+    def test_the_list_under_it(self):
+        was = self.went()
+        self.restart()
+        self.back(was)
+        self.ipc("closeAll")
+        now = self.still()
+        self.assertEqual((now["open"], now["top"], now["story"]), ("", was["top"], was["story"]))
+
+    def test_a_removed_article_leaves_its_list(self):
+        was = self.went()
+        self.restart()
+        self.data("""
+import sys
+sys.path.insert(0, sys.argv[1])
+import store
+items = store.load(store.ITEMS, {})
+store.save(store.ITEMS, {i: x for i, x in items.items() if not x["title"].startswith("Story 1.5")})
+""")
+        self.start()
+        now = self.still()
+        self.assertEqual((now["source"], now["open"], now["count"]), ("Feed 1", "", STORIES - 1))
+        self.assertTrue(now["story"].startswith("Story 1.6"), now)      # the one at its row
+        self.assertEqual((now["top"]["id"], now["top"]["dy"]), (was["top"]["id"], was["top"]["dy"]))
+
+    def test_a_removed_feed_leaves_new(self):
+        self.went()
+        self.restart()
+        self.data("""
+import sys
+sys.path.insert(0, sys.argv[1])
+import store
+store.save_feeds([f for f in store.feeds() if f["title"] != "Feed 1"])
+items = store.load(store.ITEMS, {})
+store.save(store.ITEMS, {i: x for i, x in items.items() if not x["title"].startswith("Story 1.")})
+""")
+        self.start()
+        now = self.still()
+        self.assertEqual((now["source"], now["open"], now["top"]["row"]), ("New", "", 0))
+
+
+class Pane(Data, placeapp.Case):
+    """New, its list with the story beside it scrolled down: what was read this time stays in it, dimmed"""
+    go = "win.pickSource(0); front.step(7)"
+
+    def there(self, now):
+        return now["source"] == "New" and now["pane"] is None and until(lambda: self.kept().get("place", {}).get("read"))
+
+    def settle(self):
+        time.sleep(0.5)
+        self.ipc("pane", "2")
+        self.assertTrue(until(lambda: (self.read()["pane"] or [0])[0] > 1), self.read())
+
+    def rest(self, now):
+        return now["source"] == "New" and now["top"]["row"] == 0 and now["pane"] is None
+
+
+class Cards(Data, placeapp.Case):
+    """The front page's cards, turned on"""
+    layout = "front"
+    go = "win.pickSource(win.sourceOf(store.feeds[2].id)); front.turn(1); front.turn(1)"
+
+    def there(self, now):
+        return now["source"] == "Feed 2" and now["page"] == 2
+
+    def went(self):
+        self.start()
+        self.ipc("source", "5", target="reader")        # its pages are laid out a moment after the feed is picked
+        until(lambda: self.read()["source"] == "Feed 2")
+        time.sleep(0.5)
+        self.ipc("go")
+        time.sleep(0.5)
+        for _ in range(2):
+            if self.read()["page"] < 2:
+                self.ipc("turn", "1", target="reader")
+        self.assertTrue(until(lambda: self.there(self.read())), self.read())
+        return self.still()
+
+    def rest(self, now):
+        return (now["source"], now["page"]) == ("Feed 2", 0) and now["story"].startswith("Story 2.0")
+
+
+class Feeds(Data, placeapp.Case):
+    """The Feeds page, its second feed picked: the sidebar's More, which stays after the user's close too"""
+    go = "win.openFeeds(); feedsView.pick(1)"
+
+    def there(self, now):
+        return now["feeds"] == 1
+
+    def rest(self, now):
+        return now["feeds"] == 0
+
+
+class Book(Data, placeapp.Case):
+    """A book from the shelf, which comes once the library has been read"""
+    go = 'win.pickSource(win.sourceOf("books")); win.openBook(win.shelf[0])'
+
+    def there(self, now):
+        return now["book"] == "Winter"
+
+    def rest(self, now):
+        return (now["source"], now["book"]) == ("Books", "")
+
+
+if __name__ == "__main__":
+    unittest.main()

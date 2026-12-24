@@ -30,6 +30,11 @@ FocusScope {
         currentId = feeds[current] ? feeds[current].id : ""
         Qt.callLater(() => view.positionViewAtIndex(current, ListView.Contain))
     }
+    // The page as it was before Reader went (ReaderPlace.qml): the feed picked and the scroll
+    function resume(id, y) {
+        show(id)
+        Qt.callLater(() => { view.forceLayout(); view.contentY = view.originY + Math.max(0, Math.min(y, view.contentHeight - view.height)) })
+    }
     function pick(i) {
         current = Math.max(0, Math.min(feeds.length - 1, i))
         view.positionViewAtIndex(current, ListView.Contain)

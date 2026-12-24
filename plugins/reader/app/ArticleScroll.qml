@@ -43,6 +43,19 @@ Flickable {
     function toTop() { keyGlide.stop(); contentY = 0 }
     function toEnd() { scroll(contentHeight) }
 
+    // The block at the top and how far past its own top, for the next start (ArticleView.place); null at the text's top
+    function anchor() {
+        if (contentY <= 0) return null
+        const y = contentY - body.y, block = y > 0 ? body.childAt(body.width / 2, y) : null
+        return { b: block ? block.index : 0, dy: Math.round(block ? y - block.y : y) }
+    }
+    function toAnchor(at) {
+        body.forceLayout()
+        const block = blockItems.itemAt(at.b)
+        keyGlide.stop()
+        contentY = Math.max(0, Math.min(body.y + (block ? block.y : 0) + at.dy, contentHeight - height))
+    }
+
     // The mouse selects the text, from the headline on (#5411); a drag held at the top or the bottom scrolls on
     readonly property TextSelect sel: TextSelect { app: view.app }
     onBlocksChanged: sel.deselect()
@@ -68,6 +81,7 @@ Flickable {
         y: opening.height
         width: view.colW
         Repeater {
+            id: blockItems
             model: view.blocks
             delegate: Item {
                 id: block

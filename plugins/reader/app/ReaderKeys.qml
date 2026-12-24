@@ -46,7 +46,7 @@ AppKeys {
         reload: () => win.refresh(),
         settings: () => win.feedsPage ? win.leaveFeeds() : win.openFeeds(),
         sidebar: () => win.sidebarChoice = !win.sidebarShown,
-        quit: () => win.quit()
+        quit: () => win.quit(true)
     })
     // From the page a row's number and Ctrl ↑ ↓ take the keys to the row's page
     does: Object.assign({

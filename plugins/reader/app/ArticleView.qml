@@ -25,6 +25,7 @@ FocusScope {
 
     function show(st) {
         story = st
+        if (resume && resume.id !== st.id) resume = null
         error = ""
         // The feed's summary at once, the text when lib/reader.py has it (often at once too: the fetch kept it)
         text.openAt(null)
@@ -65,8 +66,25 @@ FocusScope {
             // The text's bigger copy of the picture became the story's (lib/samepic.py, #5413): the top shows it now
             if (data.image && view.story.image && data.image.path !== view.story.image.path)
                 view.story = Object.assign({}, view.story, { image: data.image })
-            if (data.blocks && data.blocks.length) { text.openAt(null); view.setBlocks(data.blocks) }
+            const at = view.resume
+            view.resume = null
+            if (data.blocks && data.blocks.length) {
+                view.setBlocks(data.blocks)
+                text.openAt(at && !view.preview ? { b: view.placeOf(at.b), start: at.start || 0 } : null)
+                if (at && view.preview) scroller.toAnchor({ b: view.placeOf(at.b), dy: at.dy || 0 })
+            }
         }
+    }
+    // Where the text is, for the next start (ReaderPlace.qml, #5904): the line the page opens with, or how far the pane
+    // is scrolled, by the text's own blocks, as the picture among them comes and goes with the window's width. Put in
+    // resume before the story is shown, it opens there once its text has come; until then it is still the place
+    property var resume: null
+    readonly property int heroAt: blocks.length > given.length ? given.findIndex(b => b.t === "p") + 1 : -1
+    function placeOf(b) { return heroAt >= 0 && b >= heroAt ? b + 1 : b }
+    function place() {
+        if (resume || loading || !story.id) return resume
+        const at = preview ? scroller.anchor() : text.held && text.held.b !== undefined ? text.held : text.anchor()
+        return at ? Object.assign({}, at, { id: story.id, b: heroAt >= 0 && at.b > heroAt ? at.b - 1 : at.b }) : null
     }
     function turn(d) { text.turn(d) }
 

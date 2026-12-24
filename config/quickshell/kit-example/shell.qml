@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs
 import qs.kit
 
@@ -15,7 +16,7 @@ ShellRoot {
         implicitWidth: 1000
         implicitHeight: 640
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: { place.close(); Qt.quit() }      // the user's own close: nothing open at the next start
 
         AppLook { id: c; compact: win.width < 900 }
         KeyHelp { id: keyHelp }
@@ -178,5 +179,20 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
     }
 
+    // Where it is, over a restart, an update or a crash: which box, which thing. `rest` is what stays after the user's own
+    // close. The things are here from the start; an app that reads its rows first sets wait, and calls done() after
+    AppPlace {
+        id: place
+        name: "example"
+        state: ({ box: win.box, thing: win.shown[win.index] ? win.shown[win.index].id : 0 })
+        rest: ({ box: win.box })
+        onLoaded: kept => {
+            if (!kept) return
+            win.box = Math.max(0, Math.min(win.boxes.length - 1, kept.box || 0))
+            win.index = Math.max(0, win.shown.findIndex(t => t.id === kept.thing))      // gone meanwhile: the first
+        }
+    }
+    // `example restart` (kit/app.sh) asks this first: the place is written, and comes back whole
+    IpcHandler { target: "leave"; function quit(): void { place.leave(); Qt.quit() } }
     AppReload {}
 }

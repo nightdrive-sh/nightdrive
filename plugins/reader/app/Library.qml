@@ -23,6 +23,13 @@ FocusScope {
     readonly property int sideMargin: width >= 880 ? 40 : 24
 
     function step(d) { current = Math.max(0, Math.min(books.length - 1, current + d)); grid.positionViewAtIndex(current, GridView.Contain) }
+    // The shelf as it was before Reader went (ReaderPlace.qml): the book picked and the scroll
+    readonly property real scrolled: grid.contentY - grid.originY
+    function resume(id, y) {
+        current = Math.max(0, books.findIndex(b => b.id === id))
+        grid.forceLayout()
+        grid.contentY = grid.originY + Math.max(0, Math.min(y, grid.contentHeight - grid.height))
+    }
     function row(d) { step(d * Math.max(1, Math.floor(grid.width / grid.cellWidth))) }
 
     // The kit's page header, as the front page's: the shelf's name alone (an empty shelf says where its folder is)

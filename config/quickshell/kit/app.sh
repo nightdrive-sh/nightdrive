@@ -57,6 +57,10 @@ stop() {
   return 1
 }
 
+# `quit` is the user's own close, as the window's: the next start opens on the sidebar's choice with nothing open. A
+# restart isn't, and comes back to all of it (AppPlace, #5904). An app without a place has no such target and says so.
+closed_by_user() { if running && settle; then timeout 2 qs ipc -p "$QS_DIR" call place close >/dev/null 2>&1 || :; fi; }
+
 # A window just started answers over IPC once it has loaded: wait for that (3 s at most).
 ready() {
   for _ in $(seq 30); do loaded && return 0; sleep 0.1; done
@@ -166,7 +170,7 @@ app_command() {
   case ${1:-open} in
     open)     open_window ;;
     restart)  stop || { echo "$APP_TITLE is still quitting: try again in a moment." >&2; return 1; }; start ;;
-    quit)     stop ;;
+    quit)     closed_by_user; stop ;;
     log)      running || { echo "$APP_TITLE is not running." >&2; return 1; }; qs log -p "$QS_DIR" -f ;;
     settings) open_ready; ipc openSettings ;;
     *)        return 2 ;;

@@ -64,14 +64,30 @@ FocusScope {
         const keep = currentId
         pages = Layout.pages(stories, cols, cellW / Math.max(1, cellH), rows)
         const i = keep ? stories.findIndex(s => s.id === keep) : -1
+        storyList.still = true
         current = i >= 0 ? i : 0
+        storyList.still = false
         currentId = stories[current] ? stories[current].id : ""
         if (split) previewTimer.restart()       // current may be the same index with another story at it
         pager.positionViewAtIndex(Layout.pageOf(pages, current), ListView.Beginning)
         pager.currentIndex = Layout.pageOf(pages, current)
-        // The list resets to its top when the number of stories changes (a fetch), its current binding unmoved: back
-        // to the keyboard's story
-        if (listMode) storyList.positionViewAtIndex(current, ListView.Contain)
+        // The list keeps its rows where they were (StoryList); the keyboard's story stays in sight if it was
+        if (listMode && (storyList.saw || !listLaid)) storyList.positionViewAtIndex(current, ListView.Contain)
+        listLaid = listMode
+        storyList.again()
+    }
+    property bool listLaid: false           // false as the pages turn to the list, which then starts at their story
+    // Where it was before Reader went (ReaderPlace.qml): the keyboard's story, or the one now at its row; the list's
+    // scroll and the pane's
+    function listTop() { return listMode ? storyList.top() : null }
+    function resume(id, row, top, pane) {
+        const i = stories.findIndex(s => s.id === id)
+        storyList.still = true
+        current = i >= 0 ? i : Math.max(0, Math.min(row, stories.length - 1))
+        storyList.still = false
+        currentId = stories[current] ? stories[current].id : ""
+        if (listMode && top) { listLaid = true; storyList.resume(top) }
+        previewView.resume = pane || null
     }
     // Once things have settled: new stories, the window's size (how many columns and rows, and the cells' shape, which
     // decides a little which picture fits where)
@@ -191,7 +207,7 @@ FocusScope {
         height: front.height - y - 12
         c: front.c; app: front.app
         stories: front.stories
-        current: front.current
+        current: front.current; currentId: front.currentId
         active: front.activeFocus && !previewView.activeFocus
         split: front.split
         onOpen: i => { front.current = i; front.open(i) }

@@ -15,6 +15,7 @@ ListView {
     required property var app               // the window: feedName(), ago()
     property var stories: []
     property int current: 0                 // the keyboard's story, an index into stories (Front's, which moves it)
+    property string currentId: ""           // its id: stories may already be others
     property bool active: false             // the keys are here: the current row has the kit's frame
     property bool split: false              // the story shows beside the list: a click picks, a double click opens
     signal open(int index)
@@ -25,10 +26,50 @@ ListView {
     clip: true
     spacing: 2
     boundsBehavior: Flickable.StopAtBounds
-    model: stories
     currentIndex: current
     highlightFollowsCurrentItem: false
-    onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+    // The keys' story comes in sight as they move it. Not when only its number changed, as a fetch put stories above it
+    // (Front.relayout): a list scrolled away from it stays where it was
+    property bool still: false
+    onCurrentIndexChanged: if (!still) positionViewAtIndex(currentIndex, ListView.Contain)
+
+    // New stories, or one read, start a ListView over from its top: the row at the top goes back there, by its story and
+    // how far it was scrolled past, as the rows aren't all as high. Also how the place is kept (ReaderPlace.qml, #5904)
+    onStoriesChanged: {
+        const at = top(), was = model || []
+        saw = sees(was.findIndex(s => s.id === currentId))
+        model = stories
+        if (at) toTop(at, was)
+    }
+    Component.onCompleted: if (!model) model = stories
+    property bool saw: false                // the keys' story was in sight before the last new stories
+    // A place put back holds while the window gets its size: its rows' heights come from the width
+    property var held: null
+    function resume(at) { held = at; saw = false; toTop(at, null); holdTimer.restart() }
+    function again() { if (held) toTop(held, null) }
+    Timer { id: holdTimer; interval: 1500; onTriggered: list.held = null }
+    function top() {
+        const i = count ? indexAt(width / 2, contentY) : -1
+        // Between two rows: the one after the gap
+        const n = i >= 0 ? i : count ? indexAt(width / 2, contentY + spacing) : -1
+        const row = n >= 0 ? itemAtIndex(n) : null
+        return row && model[n] ? { id: model[n].id, dy: Math.round(contentY - row.y), row: n } : null
+    }
+    // at: from top(); was: the stories then, when known. One that is gone gives its place to the next that isn't
+    function toTop(at, was) {
+        let i = stories.findIndex(s => s.id === at.id), dy = at.dy
+        for (let n = at.row + 1; i < 0 && was && n < was.length; n++) { i = stories.findIndex(s => s.id === was[n].id); dy = 0 }
+        if (i < 0) { i = Math.min(at.row, stories.length - 1); dy = 0 }
+        if (i < 0) return
+        forceLayout()
+        positionViewAtIndex(i, ListView.Beginning)
+        // The end of the list holds the row lower than it was
+        contentY = Math.max(originY, Math.min(contentY + dy, originY + Math.max(0, contentHeight - height)))
+    }
+    function sees(i) {
+        const row = itemAtIndex(i)
+        return !!row && row.y + row.height > contentY && row.y < contentY + height
+    }
     // A page of rows for PgUp PgDn and ← →: as many as show
     readonly property int perPage: Math.max(1, Math.floor(height / 80))
 
