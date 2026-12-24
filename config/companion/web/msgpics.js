@@ -38,7 +38,8 @@ export function filesHTML(files) {
     `<span>${esc(f.name)}</span></span>`).join("")}</span>`;
 }
 
-// The pictures of a message field: row is the field's row (the thumbnails go first in it, a line of their own),
+// The pictures of a message field: row is what holds the field (writerow.js's box, the Answer box's buttons' row): the
+// thumbnails go first in it, a line of their own,
 // button the Picture button in it, field the textarea a paste goes to; to() says where they go ("task:N",
 // "session:ID", "ask"), changed() is called as they come and go (the row grows). Returns { count(), busy(),
 // send() → [{name, path}] (sends the ones not sent yet; throws with why not), clear() }
@@ -73,12 +74,14 @@ export function messagePictures(row, button, field, { to, changed = () => {} }) 
       }
       pending--;
       draw();
+      strip.scrollLeft = strip.scrollWidth;     // where they are one row scrolling sideways: the one just added
     }
   };
   button.addEventListener("click", () => input.click());
   // Pressed, the button would take the focus and the keyboard would drop: the field keeps it (writebar.js's Send too)
   button.addEventListener("pointerdown", e => e.preventDefault());
   input.addEventListener("change", () => { take(input.files); input.value = ""; });
+  strip.addEventListener("pointerdown", e => e.preventDefault());     // a picture taken out keeps the keyboard up too
   strip.addEventListener("click", e => {
     const b = e.target.closest("[data-drop]");
     if (!b) return;
