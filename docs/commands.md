@@ -206,3 +206,18 @@ the rules ([Making a plugin](../plugins/README.md)).
 
 `demo [NAME]` opens a web demo from `docs/demos` in the browser, a look or motion drawn on the desk to agree on before
 it is built ([Demos](demos/README.md)); without a name it lists them.
+
+`bench [ITEM…]` times how fast everything opens, to its first frame: each app (cold: the first start in a new home;
+warm: the next ones), the shell, the launcher and the menus. `bench --list` has the items, `apps` and `desktop` name
+all of either.
+
+- It prints the median, the spread and the change since the last run on this machine, kept in
+  `~/.local/state/nightdrive/bench.json` (`--no-save` leaves it as it was). All of it takes about 10 minutes;
+  `--rounds N` and `--cold N` set the starts of each.
+- Run it on an idle machine: a game or a build in the background makes the times worthless.
+- The apps open out of sight in a throwaway home, so without your data, and the rest in a sandbox. `--desk` measures the
+  shell, the launcher and the menus on your desktop itself, without Podman: it restarts the shell and opens them there,
+  so leave the keyboard alone meanwhile.
+- `bench --budget [APP…]` checks what loading each app costs (processor time, against the smallest app on the kit)
+  against `config/hypr/scripts/bench-budget.json`, and exits 1 for one over it. CI runs it for every app and `verify`
+  for the changed ones. `--set-budget` writes the present costs, and 30 %, as the budgets.

@@ -135,6 +135,7 @@ usage() {
   row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots, whether it needs a review), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
   row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, record, keys, close, list, check)"
+  row "bench [ITEM…]"            "How fast the apps, the launcher, the menus and the shell open, and the change since the last time (--json, --list)"
   row "demo [NAME]"              "A web demo of a look or motion, from docs/demos, in the browser (--print: its address); without a name, the list"
   row "software-catalog"         "Rebuild Install › Software's lists from Flathub"
   row "agent-warn [\"WHAT\"]"    "For coding agents: warn before the Launcher or a menu opens"
@@ -188,6 +189,7 @@ case ${1:-} in
   verify) exec "$scripts/verify" "${@:2}" ;;                          # its --help; AGENTS.md
   sandbox) exec "$repo/config/sandbox/sandbox" "${@:2}" ;;             # docs/sandbox.md
   testwin) exec "$scripts/testwin" "${@:2}" ;;                        # docs/sandbox.md, AGENTS.md
+  bench) exec "$scripts/bench" "${@:2}" ;;                            # docs/commands.md
   demo) demo "${@:2}" ;;                                              # docs/demos/README.md
   minimal) exec "$repo/config/minimal/minimal" "${@:2}" ;;             # docs/install.md › From Fedora KDE to Minimal
   # topbar adjust: config/topbar/local.adjust.conf over adjust.conf; software-catalog: config/quickshell/data/software.json

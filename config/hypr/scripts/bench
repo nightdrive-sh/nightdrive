@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""nightdrive bench: how fast everything opens, and what changed since the last time (#5925).
+
+    nightdrive bench [--rounds N] [--cold N] [--desk] [--no-save] [--json] [ITEM…]
+    nightdrive bench --list
+    nightdrive bench --budget [--json] [APP…]      # exit 1 when an app's load costs more than its budget
+    nightdrive bench --set-budget [APP…]
+
+ITEM is an app (notes, mail …, settings), shell (Quickshell's start), launcher, menu-NAME, or apps or desktop for all of
+those; everything without one. Each is timed to its first frame. The apps open on testwin's screen out of sight, the
+rest in a sandbox (with --desk on this desktop itself: it restarts the shell and opens the launcher and the menus).
+A cold app start is the first in a new home, a cold open the first after the shell's start.
+
+The checkout the command is run in is measured, else the one it comes from. The numbers are kept per machine in
+~/.local/state/nightdrive/bench.json, and the next run prints the change; --no-save for a try. They are worth little
+on a busy machine: it says so.
+"""
+import argparse
+import datetime
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+ME = "config/hypr/scripts/bench"
+sys.path.insert(0, HERE)
+import bench_apps  # noqa: E402
+import bench_budget  # noqa: E402
+import bench_desktop  # noqa: E402
+import bench_store  # noqa: E402
+
+ROUNDS, COLD = 7, 3         # warm and cold starts of each
+BUSY = 0.25                 # load per core above which the numbers aren't to be trusted
+
+
+def say(text):
+    print(text, file=sys.stderr, flush=True)
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False).stdout.strip()
+
+
+def checkout():
+    top = git(os.getcwd(), "rev-parse", "--show-toplevel")
+    return top if top and os.path.isfile(os.path.join(top, ME)) else os.path.normpath(os.path.join(HERE, "../../.."))
+
+
+def chosen(asked, apps):
+    """(apps, desktop items) asked for, all of them without any."""
+    groups = {"apps": list(apps), "desktop": list(bench_desktop.ITEMS)}
+    want = [i for a in asked or groups for i in groups.get(a, [a])]
+    wrong = [i for i in want if i not in apps and i != "shell" and i != "launcher" and not i.startswith("menu-")]
+    if wrong:
+        raise SystemExit(f"bench: no such item: {', '.join(wrong)} (nightdrive bench --list)")
+    want = list(dict.fromkeys(want))
+    return [i for i in want if i in apps], [i for i in want if i not in apps]
+
+
+def measure(root, apps, items, args):
+    """({item: {kind: [ms…]}}, {item: why it has none})."""
+    times, failed = {}, {}
+    folders = bench_apps.apps(root)
+    if apps:
+        with bench_apps.Bench() as b:
+            for n, name in enumerate(apps, 1):
+                say(f"[{n}/{len(apps)}] {name}")
+                try:
+                    times[name] = b.app(folders[name], args.cold, args.rounds)
+                except RuntimeError as e:
+                    failed[name] = str(e)
+    if items:
+        say(", ".join(items) + (" on this desktop" if args.desk else " in a sandbox"))
+        run = bench_desktop.on_desk if args.desk else bench_desktop.in_sandbox
+        try:
+            times.update(run(root, items, args.cold, args.rounds))
+        except bench_desktop.Failed as e:
+            failed.update(dict.fromkeys(items, str(e)))
+    for i in [*apps, *items]:
+        if i not in failed and not any(times.get(i, {}).values()):
+            failed[i] = "it didn't open"
+    return times, failed
+
+
+def budget(root, names, args):
+    folders = bench_apps.apps(root)
+    names = names or list(folders)
+    if wrong := [n for n in names if n not in folders]:
+        raise SystemExit(f"bench: no such app: {', '.join(wrong)}")
+    rel = {n: os.path.relpath(folders[n], root) for n in names}
+    if args.set_budget:
+        costs = {}
+        for n in names:
+            costs[n] = bench_budget.measure(root, rel[n], bench_budget.AGAIN)
+            say(f"{n}: {costs[n]:.2f} × kit-example")
+        bench_budget.set_budgets(costs)
+        return 0
+    found = bench_budget.check(root, rel)
+    print(json.dumps({"ok": not found, "over": found}) if args.json else
+          "\n".join(found) or f"ok: {len(names)} apps within their budgets")
+    return 1 if found else 0
+
+
+def main():
+    p = argparse.ArgumentParser(prog="nightdrive bench", description=__doc__.split("\n")[0],
+                                epilog=__doc__.split("\n", 2)[2], formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("items", nargs="*", metavar="ITEM")
+    p.add_argument("--rounds", type=int, default=ROUNDS, help=f"warm starts of each ({ROUNDS})")
+    p.add_argument("--cold", type=int, default=COLD, help=f"cold starts of each ({COLD})")
+    p.add_argument("--desk", action="store_true", help="shell, launcher and menus on this desktop, not in a sandbox")
+    p.add_argument("--no-save", action="store_true", help="compare, but don't keep the numbers")
+    p.add_argument("--list", action="store_true", help="the items")
+    p.add_argument("--budget", action="store_true", help="only check the apps' load against bench-budget.json")
+    p.add_argument("--set-budget", action="store_true", help="write what they cost now, and a margin, as the budgets")
+    p.add_argument("--json", action="store_true")
+    args = p.parse_args()
+    if args.rounds < 1 or args.cold < 1:
+        p.error("at least one round of each")
+    root = checkout()
+    own = os.path.join(root, ME)
+    if os.path.realpath(own) != os.path.realpath(__file__):
+        os.execv(sys.executable, [sys.executable, own, *sys.argv[1:]])      # the checkout's own bench
+    if not shutil.which("qs"):
+        raise SystemExit("bench: needs Quickshell (qs)")
+    if args.budget or args.set_budget:
+        return budget(root, args.items, args)
+    folders = bench_apps.apps(root)
+    if args.list:
+        print("\n".join([*folders, *bench_desktop.ITEMS]))
+        return 0
+    apps, items = chosen(args.items, folders)
+    file = bench_store.path()
+    runs = bench_store.load(file)
+    load = os.getloadavg()[0] / (os.cpu_count() or 1)
+    if load > BUSY:
+        say(f"bench: this machine is busy (load {load:.1f} per core): the times will be too long and uneven")
+    times, failed = measure(root, apps, items, args)
+    run = {"when": datetime.datetime.now().isoformat(timespec="seconds"), "machine": platform.node(),
+           "commit": git(root, "rev-parse", "--short", "HEAD"), "desk": items if args.desk else [], "load": round(load, 2),
+           "results": {i: {k: bench_store.summary(t) for k, t in kinds.items() if t} for i, kinds in times.items()
+                       if any(kinds.values())}}
+    rows = bench_store.rows(run, runs)
+    if run["results"] and not args.no_save:
+        bench_store.save(file, runs, run)
+    if args.json:
+        print(json.dumps({**{k: run[k] for k in ("when", "machine", "commit", "desk", "load")}, "rows": rows,
+                          "failed": failed}, indent=1))
+    else:
+        if rows:
+            print(bench_store.table(rows))
+        for i, why in failed.items():
+            say(f"{i}: {why}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

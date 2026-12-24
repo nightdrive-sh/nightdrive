@@ -13,7 +13,8 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
   6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
   7. app load: each app (plugins/*/app) whose QML the change touches, the kit's through its links too, started
      offscreen in a throwaway home (in the sandbox when it has a layer-shell window, unless --no-sandbox); a QML load
-     error is a finding with its file and line (verify_apps.py, #4904)
+     error is a finding with its file and line (verify_apps.py, #4904). When it touches at most BUDGETED apps, also
+     whether loading them costs more than their budget (bench_budget.py, #5925); CI checks them all
   8. the shots asked for: --shot in the sandbox, --win of an app's window through testwin
   9. whether a new agent reviews the diff before it lands (#4823): one line, "review: needed (why)" or "not needed",
      never a problem. Needed past a number of lines of code or on a risky path (verify_review.py); REVIEW.md says how
@@ -51,6 +52,7 @@ ME = "config/hypr/scripts/verify"
 # Changes here are the desktop's own config, which only the sandbox loads (Hyprland's Lua, Quickshell, the bar)
 SANDBOX_PATHS = ("config/hypr/", "config/quickshell/", "config/topbar/", "plugins/")
 SANDBOX_SUFFIXES = (".qml", ".lua", ".js", ".jsonc", ".conf")
+BUDGETED = 4        # apps: a change to the kit reaches them all, ~1.5 s each
 SHOT_DIR = os.path.expanduser("~/.cache/nightdrive/verify")   # --win pictures, one folder per checkout
 
 
@@ -343,6 +345,7 @@ def main():
     import tests   # noqa: E402
     sys.path.insert(0, HERE)
     import verify_review   # noqa: E402  (whether a new agent reviews the change, #4823)
+    import bench_budget    # noqa: E402  (what an app's load may cost, #5925)
     import verify_apps     # noqa: E402  (the apps' windows, which the sandbox doesn't load, #4904)
 
     base = args.base or default_base(root)
@@ -365,6 +368,8 @@ def main():
         problems += sandbox_check(root, args.name)
     p, loaded, unloaded = verify_apps.check(root, base, files, tests.isolated_env, not args.no_sandbox, args.name)
     problems += p
+    if not p and 0 < len(loaded) <= BUDGETED:
+        problems += [f"budget: {line}" for a in loaded if (line := bench_budget.over(root, a.split("/")[1], a))]
     paths = []
     if args.shot and not args.no_sandbox:
         p, got = shots(root, args.name, args.shot)

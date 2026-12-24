@@ -1,0 +1,99 @@
+"""nightdrive bench's numbers kept and compared, its events read, its items (#5925). No window is opened."""
+import importlib.machinery
+import importlib.util
+import os
+import socket
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import bench_store as store  # noqa: E402
+from bench_events import Events  # noqa: E402
+
+loader = importlib.machinery.SourceFileLoader("bench", os.path.join(HERE, "bench"))
+bench = importlib.util.module_from_spec(importlib.util.spec_from_loader("bench", loader))
+loader.exec_module(bench)
+
+
+def run(desk=(), **items):
+    return {"desk": list(desk), "results": {i: {"warm": store.summary(t)} for i, t in items.items()}}
+
+
+class Store(unittest.TestCase):
+    def test_kept_and_compared_with_the_newest_that_has_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            file = os.path.join(d, "nightdrive/bench.json")
+            self.assertEqual(store.load(file), [])
+            for r in (run(mail=[500], notes=[300, 310, 320]), run(mail=[400])):
+                store.save(file, store.load(file), r)
+            rows = {r["item"]: r for r in store.rows(run(mail=[600], notes=[200], text=[1]), store.load(file))}
+        self.assertEqual((rows["mail"]["before"], rows["mail"]["change"], rows["mail"]["noise"]), (400, 200, False))
+        self.assertEqual((rows["notes"]["before"], rows["notes"]["change"]), (310, -110))
+        self.assertNotIn("change", rows["text"])
+
+    def test_a_broken_file_is_not_written_over(self):
+        with tempfile.TemporaryDirectory() as d:
+            file = os.path.join(d, "bench.json")
+            with open(file, "w") as f:
+                f.write("{")
+            with self.assertRaises(ValueError):
+                store.load(file)
+
+    def test_the_desk_is_not_compared_with_the_sandbox(self):
+        past = [run(launcher=[100]), run(desk=["launcher"], launcher=[150], mail=[9])]
+        rows = {r["item"]: r for r in store.rows(run(launcher=[110], mail=[10]), past)}
+        self.assertEqual((rows["launcher"]["before"], rows["mail"]["before"]), (100, 9))
+
+    def test_noise_and_order(self):
+        rows = store.rows(run(a=[99, 100, 130], b=[900]), [run(a=[90, 95, 101], b=[500])])
+        self.assertEqual([(r["item"], r["noise"]) for r in rows], [("b", False), ("a", True)])
+        self.assertIn("+400 ms (+80%)", store.table(rows))
+        self.assertIn("within the spread", store.table(rows))
+
+
+class Items(unittest.TestCase):
+    def test_chosen(self):
+        apps = {"mail": "", "notes": ""}
+        self.assertEqual(bench.chosen(["notes", "launcher", "notes"], apps), (["notes"], ["launcher"]))
+        self.assertEqual(bench.chosen(["apps"], apps), (["mail", "notes"], []))
+        self.assertEqual(bench.chosen([], apps), (["mail", "notes"], list(bench.bench_desktop.ITEMS)))
+        with self.assertRaises(SystemExit):
+            bench.chosen(["nosuch"], apps)
+
+    def test_settings_is_an_app_beside_the_plugins(self):
+        apps = bench.bench_apps.apps(os.path.join(HERE, "../../.."))
+        self.assertTrue({"settings", "notes", "tasks"} <= set(apps))
+        for folder in apps.values():
+            self.assertTrue(os.path.isfile(os.path.join(folder, "shell.qml")), folder)
+
+    def test_a_result_is_the_last_line_or_a_reason(self):
+        self.assertEqual(bench.bench_desktop.result(["printf", 'talk\n{"shell": {}}\n'], 1), {"shell": {}})
+        with self.assertRaisesRegex(bench.bench_desktop.Failed, "no luck"):
+            bench.bench_desktop.result(["sh", "-c", "echo no luck >&2; exit 3"], 1)
+
+
+class Hyprland(unittest.TestCase):
+    def test_events(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s")
+            server = socket.socket(socket.AF_UNIX)
+            self.addCleanup(server.close)
+            server.bind(path)
+            server.listen(1)
+            with Events(path) as ev:
+                conn = server.accept()[0]
+                since = time.time_ns()
+                conn.sendall(b"openlayer>>other\nopenwindow>>ab,1,cl")       # a line may come in two reads
+                conn.sendall(b"ass,Title, with a comma\n")
+                came = ev.wait("openwindow", lambda s: s.split(",")[0] == "ab", since, 5)
+                self.assertGreaterEqual(came, since)
+                self.assertIsNone(ev.wait("openlayer", lambda s: s == "nightdrive-bar", since, 0.05))
+                self.assertIsNone(ev.wait("openlayer", lambda s: s == "other", time.time_ns(), 0.05))
+                conn.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
