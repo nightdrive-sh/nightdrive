@@ -23,7 +23,7 @@ ENDINGS = ("", "s", "es", "er", "ers", "ing")
 RISKS = (
     ("deletes, moves or saves user data",
      ("delete", "erase", "trash", "move", "rename", "remove", "archive", "save", "backup", "restore", "undo", "sync",
-      "isync", "draft", "drafts", "fsops"),
+      "isync", "draft", "drafts", "fsops", "noreplace"),
      r"^config/backup/|^plugins/mail/lib/empty\.py$|^plugins/disk-usage/lib/clean\.py$"),
     ("sends something out",
      ("send", "outgoing", "outbox", "compose", "smtp", "push", "upload", "share", "sharepicker", "vncshare", "remote"),

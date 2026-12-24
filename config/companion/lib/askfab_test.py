@@ -1,6 +1,6 @@
-"""Ask Claude's floating button and its drawer in Companion (web/askfab.js, ask.js, sheetdrag.js, askplace.js, #5789): the
-button's place over what a view has in its corner; the drawer over a view that stays as it was, closed by a pull, Back
-and Escape; a tap opens no microphone and a hold sends what was said; hidden with the keyboard up, dimmed with the
+"""Ask Claude's floating button and its drawer in Companion (web/askfab.js, ask.js, sheetdrag.js, askpull.js, #5789): the
+button on the home and on no view opened from it (#5866); the drawer over a page that stays as it was, closed by a pull,
+Back and Escape; a tap opens no microphone and a hold sends what was said; hidden with the keyboard up, dimmed with the
 computer off. The demo's server in a headless Chromium driven through its DevTools protocol, a phone's size and an iPad's.
 
     .github/ci/check.py --test config/companion/lib/askfab_test.py
@@ -23,15 +23,9 @@ WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web")
 CHROMIUM = next((shutil.which(b) for b in ("chromium-browser", "chromium", "google-chrome") if shutil.which(b)), None)
 NODE = shutil.which("node")
 
-PLACE = r"""
-const { clear, goes } = await import(process.argv[1] + "/askplace.js");
-const spot = { left: 318, right: 374, top: 770, bottom: 826 };
-const bar = (top, bottom, left = 16, right = 374) => ({ left, right, top, bottom });
+PULL = r"""
+const { goes } = await import(process.argv[1] + "/askpull.js");
 console.log(JSON.stringify({
-  free: clear([], spot, 10), row: clear([bar(780, 826)], spot, 10),
-  two: clear([bar(690, 760), bar(780, 826)], spot, 10),            // a bar just over the lowest: above both
-  beside: clear([bar(780, 826, 16, 300)], spot, 10), high: clear([bar(100, 200)], spot, 10),
-  gone: clear([bar(0, 0, 0, 0)], spot, 10), whole: clear([bar(40, 826)], spot, 10, 280),
   third: goes(400, 0, 780), little: goes(200, 0, 780), flick: goes(60, 1, 780), twitch: goes(20, 1, 780), up: goes(200, -1, 780),
 }));
 """
@@ -94,7 +88,7 @@ const shown = `!!document.querySelector(".askview")`;
 const still = `!document.querySelector(".askview")?.getAnimations().length && !document.querySelector(".askfab").getAnimations().length`;
 const opened = async () => await until(shown) && await until(still);
 const closed = () => until(`!${shown}`, 3000);
-const fabShows = `getComputedStyle(document.querySelector(".askfab")).display !== "none"`;
+const fabShows = `document.querySelector(".askfab").getClientRects().length > 0`;
 const out = {};
 
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
@@ -103,18 +97,15 @@ await sleep(700);
 out.home = await at(".askfab");
 await shot("home");
 
-// Over Tasks: a tap opens it, with no microphone; the page under stays, whichever way it closes
-await click('[data-app="tasks"]');
-await until(`!!document.querySelector(".tk-row")`); await sleep(700);
+// A tap opens it, with no microphone; the home under it stays, whichever way it closes
 await ev(`addEventListener("popstate", () => { window.__pops++; })`);     // as the views' own, made after ask.js's
-await shot("tasks");
 const depth = await ev("history.length");
 await press(".askfab");
 out.tapped = await opened();
 out.recs = await ev("window.__recs");
 await shot("drawer");
 const top = (await at(".askview")).top;
-out.under = await ev(`document.body.classList.contains("app-tasks") && !!document.querySelector(".tk-row")`);
+out.under = await ev(`document.body.classList.contains("at-home") && !!document.querySelector("section.home .tile").offsetHeight`);
 const H3 = (+H - top) / 3;
 await pull(".askview .dhead", H3 * 0.8, { end: false });
 await sleep(150);                    // still before let go: no flick
@@ -134,7 +125,7 @@ await press(".askfab"); await opened();
 await click(".ask-shade"); out.shade = await closed();
 await sleep(100);
 out.pops = await ev("window.__pops");              // the views under heard none of the drawer's steps
-out.tasksStill = await ev(`document.body.classList.contains("app-tasks") && history.state?.app === "tasks" && !history.state?.ask`);
+out.homeStill = await ev(`document.body.classList.contains("at-home") && !history.state?.ask`);
 out.deeper = await ev("history.length") - depth;    // each time the same one step
 
 // Words being written are there when it opens again
@@ -178,10 +169,38 @@ await opened();
 }
 await back(); await closed();
 
-// The view under it moves meanwhile: its steps go under the drawer's, which stays, and each closes its own
+// Over the home alone: not on a view opened from it, from its first frame till it has slid off again
+const answered = () => ev(`dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "ask" }, cancelable: true }))`);
+const atHome = `document.body.classList.contains("at-home") && !document.querySelector("body > .detail, .left > .swiping")`;
+out.views = {};
+const apps = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll("section.home > .tile[data-app]")].map(t => t.dataset.app))`));
+for (const a of apps.filter(a => a !== "ask")) {
+  await click(`section.home > .tile[data-app="${a}"]`);
+  const first = await ev(fabShows);
+  await sleep(900);
+  out.views[a] = [await ev(`!(${atHome})`), first, await ev(fabShows)];
+  await shot("view-" + a);
+  if (a === "tasks") {
+    await click("section.tasks .af-rows [data-view=nightdrive]");      // a project's manager: a conversation with its field
+    await until(`document.querySelector(".tk-pmbtn")?.offsetParent`);
+    await click(".tk-pmbtn");
+    const there = await until(`!!document.querySelector(".tk-app.pmed .tk-pm .tt-log")`); await sleep(700);
+    out.views.manager = [there, false, await ev(fabShows)];
+    await shot("manager");
+    await back(); await sleep(300);
+  }
+  // (the manager's page may have been a step of its own)
+  for (let i = 0; i < 3 && await ev(`!document.body.classList.contains("at-home") || !!document.querySelector("body > .detail:not(.leaving)")`); i++) {
+    await back(); await sleep(300);
+  }
+  out.views[a].push(await until(atHome, 3000) && await until(fabShows, 1000));
+}
+
+// The view under the drawer (a tapped notification opens it over any) moves meanwhile: its steps go under the drawer's, which stays, and each closes its own
 {
   const state = async () => JSON.parse(await ev("JSON.stringify(history.state)"));
-  await press(".askfab"); await opened();
+  await click('[data-app="tasks"]'); await until(`!!document.querySelector(".tk-row")`); await sleep(700);
+  await answered(); await opened();
   await ev(`history.pushState({ app: "tasks", page: 1 }, "")`);
   await sleep(100);
   const s1 = await state(), open1 = await ev(shown);
@@ -192,37 +211,35 @@ await back(); await closed();
   out.moves = [s1, open1, s2, open2, s3];
 }
 
-// A session's view: over its buttons, not on them; gone with the keyboard up; Escape closes the drawer alone
-await back(); await sleep(700);
-await click('[data-app="sessions"]'); await sleep(700);
-await click('.sessions .tile.done [data-act="open"]');
-await until(`!!document.querySelector("body > .detail .dfoot button")`); await sleep(1300);
-out.fab = await at(".askfab");
-out.foot = await at("body > .detail .dfoot");
-await shot("session");
+// Away with the keyboard up. A session's view hasn't it; Escape closes the drawer over that alone
+await back(); await until(atHome); await sleep(300);
 await ev(`__vv(innerHeight - 300)`); await sleep(200);
 out.keyboard = await ev(fabShows);
 await ev(`__vv(null)`); await sleep(200);
 out.after = await ev(fabShows);
-await press(".askfab"); await opened();
+await click('[data-app="sessions"]'); await sleep(700);
+await click('.sessions .tile.done [data-act="open"]');
+await until(`!!document.querySelector("body > .detail .dfoot button")`); await sleep(1300);
+out.session = await ev(fabShows);
+await shot("session");
+await answered(); await opened();
 await key("Escape"); await closed(); await sleep(100);
 out.sessionStill = await ev(`!!document.querySelector("body > .detail:not(.leaving)")`);
 
 // Another notification while it is open, a picture of its conversation over it: its view, both gone
-await press(".askfab"); await opened();
+await answered(); await opened();
 await ev(`import("/lightbox.js").then(m => m.openPictures([{ url: "/icon.png", name: "icon" }]))`);
 await ev(`(() => { const id = document.querySelector('.sessions .tile.ask [data-act="open"]').dataset.id;
   dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id }, cancelable: true })); })()`);
 out.notified = await closed() && await until(`document.querySelector("body > .detail:not(.leaving) .dfoot .qs")`) && await ev(`!!document.querySelector("body > .detail:not(.leaving)") && !!history.state?.detail && !history.state.ask && !document.querySelector(".lbox")`);
-// ... which asks a question: the button is over its card, or not there
 await sleep(1300);
 await shot("question");
-out.onQuestion = (await at(".askfab")).bottom > (await at("body > .detail:not(.leaving) .dfoot")).top &&
-  await ev(`getComputedStyle(document.querySelector(".askfab")).visibility !== "hidden"`);
+out.onQuestion = await ev(fabShows);
 
 // The computer off: dimmed, and a tap only says so; with the Hub's Ask Claude there (askdata.js) it isn't
 await back();
-await until(`!document.querySelector("body > .detail")`); await sleep(900);
+await until(`!document.querySelector("body > .detail")`);
+await back(); await until(atHome); await sleep(300);
 // (the next state would say it is on again: off.js)
 await ev(`(() => { const l = document.body.classList; l.add("machine-off");
   l.toggle = (c, on) => c === "machine-off" ? true : DOMTokenList.prototype.toggle.call(l, c, on); })()`);
@@ -247,13 +264,12 @@ def free_port():
 
 
 @unittest.skipUnless(NODE, "needs Node for the page's modules")
-class PlaceTest(unittest.TestCase):
-    def test_place_and_pull(self):
-        p = subprocess.run([NODE, "--input-type=module", "-e", PLACE, os.path.abspath(WEB)],
+class PullTest(unittest.TestCase):
+    def test_pull(self):
+        p = subprocess.run([NODE, "--input-type=module", "-e", PULL, os.path.abspath(WEB)],
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(json.loads(p.stdout), {
-            "free": 770, "row": 714, "two": 624, "beside": 770, "high": 770, "gone": 770, "whole": None,
             "third": True, "little": False, "flick": True, "twitch": False, "up": False})
 
 
@@ -297,7 +313,7 @@ class AskFabTest(unittest.TestCase):
         self.assertTrue(s["tapped"] and s["under"])
         self.assertEqual(s["recs"], 0)                          # a tap opens no microphone
         self.assertGreater(s["pulled"], 50)                     # it follows the finger
-        for way in ("stayed", "pulledAway", "back", "escape", "shade", "tasksStill"):
+        for way in ("stayed", "pulledAway", "back", "escape", "shade", "homeStill"):
             self.assertTrue(s[way], way)
         self.assertEqual(s["pops"], 0)
         self.assertEqual(s["deeper"], 1)
@@ -308,8 +324,13 @@ class AskFabTest(unittest.TestCase):
         self.assertEqual(s["lost"], "call Ada")
         self.assertEqual(s["moves"], [{"app": "tasks", "page": 1, "ask": True}, True,
                                       {"app": "tasks", "ask": True}, True, {"app": "tasks"}])
-        self.assertLessEqual(s["fab"]["bottom"], s["foot"]["top"])
-        self.assertFalse(s["onQuestion"])
+        self.assertLessEqual({"tasks", "manager", "sessions", "inbox", "notes"}, set(s["views"]))
+        for name, (opened, first, there, *home) in s["views"].items():
+            with self.subTest(view=name):
+                self.assertTrue(opened)
+                self.assertFalse(first or there)
+                self.assertTrue(all(home))                      # and back with the home
+        self.assertFalse(s["session"] or s["onQuestion"])
         self.assertFalse(s["keyboard"])
         self.assertTrue(s["after"] and s["sessionStill"] and s["notified"])
         self.assertLess(s["dim"], 0.5)

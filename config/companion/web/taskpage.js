@@ -5,6 +5,7 @@
 // as on the desktop. The title, the due and the note open their sheets (tasksheet.js); the type and the priority
 // show, as the app's copy can't change them. Drawn again from the view's model with every look, the thread apart.
 import { esc, post, store, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { data, edit } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
@@ -17,6 +18,7 @@ import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { asksHere } from "./askcard.js";
 import { linkMark } from "./viewhead.js";
+import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
@@ -43,6 +45,8 @@ export function taskPage(box, on) {
   const backLabel = box.querySelector(".tp-back span");
   const thread = threadView(box.querySelector(".tp-right"));
   let uid = "", stack = [], backTo = "", pane = 0, row = null, shown = { head: "", side: "", btns: "" };
+
+  const fit = keyboardPage(box, { open: () => !!uid, pin: thread.pin });
 
   new ResizeObserver(() => box.classList.toggle("wide", box.clientWidth >= WIDE_PX)).observe(box);
   const setPane = p => {
@@ -129,9 +133,9 @@ export function taskPage(box, on) {
     const st = m.states[uid] || {};
     backLabel.textContent = stack.length ? "#" + (stack[stack.length - 1].number || "") : backTo;
     const h = headHtml(row, st, m), s = noteSide(row, m), b = btnsHtml(row, st);
-    if (h !== shown.head) head.innerHTML = h;
-    if (s !== shown.side) side.innerHTML = s;
-    if (b !== shown.btns) btns.innerHTML = b;
+    if (h !== shown.head) rewrite(head, h);
+    if (s !== shown.side) rewrite(side, s);
+    if (b !== shown.btns) rewrite(btns, b);
     shown = { head: h, side: s, btns: b };
     box.classList.toggle("working", st.kind === "working");
     thread.show({ ...row, uid: row.id }, st, sessionOf(row));
@@ -161,6 +165,7 @@ export function taskPage(box, on) {
   function close() {
     if (uid) dropPages(main());     // not the PM page's, when it closes a page that wasn't open
     uid = ""; stack = []; row = null;
+    fit();
     box.closest(".tk-app").classList.remove("paged");
     document.body.classList.remove("tk-paged");
   }

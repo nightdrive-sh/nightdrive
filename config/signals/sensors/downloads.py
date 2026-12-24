@@ -5,28 +5,27 @@
                                              to watch (XDG_DOWNLOAD_DIR from ~/.config/user-dirs.dirs, else ~/Downloads)
   downloads.py --print                       no bus: prints each download.done as a JSON line, until Ctrl+C
 
-It follows the folder with inotify (through ctypes: Fedora has no inotify-tools by default), never polling, and only
+It follows the folder with inotify (the kit's folderwatch.py), never polling, and only
 the folder itself, not what is inside its subfolders. What counts as done is dl_done.py's; downloads.json has the
 signal's data. A folder not there yet is waited for through its parent; one removed or moved away, the same.
 Sending never waits (a datagram), and a bus that isn't running loses the signal, nothing else. JSON has no way to say
 a name that isn't UTF-8 (an old archive's "käynti.pdf" in Latin-1): those bytes come as ? in name and path.
 """
-import argparse, ctypes, ctypes.util, json, os, re, select, socket, struct, sys, time
+import argparse, json, os, re, socket, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, "../../quickshell/kit"))
+import folderwatch  # noqa: E402
 import wire  # noqa: E402
 import dl_done  # noqa: E402
 
 # The folder's own events: closed after writing, written, renamed out and in, deleted; and the folder itself going
-FOLDER_MASK = 0x8 | 0x2 | 0x40 | 0x80 | 0x200 | 0x400 | 0x800
-PARENT_MASK = 0x100 | 0x80          # IN_CREATE, IN_MOVED_TO: waiting for the folder to appear in its parent
-IN_IGNORED = 0x8000
-EVENT = struct.Struct("iIII")       # wd, mask, cookie, len; then the name, len bytes
-READ_SIZE = 64 * 1024
-
-libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+GONE = folderwatch.DELETE_SELF | folderwatch.MOVE_SELF
+FOLDER_MASK = (folderwatch.CLOSE_WRITE | folderwatch.MODIFY | folderwatch.MOVED_FROM | folderwatch.MOVED_TO
+               | folderwatch.DELETE | GONE)
+PARENT_MASK = folderwatch.CREATE | folderwatch.MOVED_TO      # waiting for the folder to appear in its parent
 
 
 class Sender:
@@ -68,44 +67,28 @@ class Watch:
 
     def __init__(self, folder):
         self.folder = folder
-        self.fd = libc.inotify_init1(os.O_CLOEXEC)
-        if self.fd < 0:
-            raise OSError(ctypes.get_errno(), "inotify_init1")
+        self.fd = folderwatch.instance()
         self.wd = None          # the folder's watch, while there is one
         self.parent = None      # (wd, the parent, the name in it that leads to the folder) while waiting
 
     def setup(self):
         """Watches the folder if it is there (True), else the way to it (False)."""
         if self.parent:
-            libc.inotify_rm_watch(self.fd, self.parent[0])
+            folderwatch.remove(self.fd, self.parent[0])
             self.parent = None
         if os.path.isdir(self.folder):
-            self.wd = libc.inotify_add_watch(self.fd, os.fsencode(self.folder), FOLDER_MASK)
-            if self.wd < 0:
-                raise OSError(ctypes.get_errno(), f"inotify_add_watch {self.folder}")
+            self.wd = folderwatch.add(self.fd, self.folder, FOLDER_MASK)
             return True
         self.wd = None
-        up = os.path.dirname(self.folder)
-        while up != "/" and not os.path.isdir(up):
-            up = os.path.dirname(up)
-        wd = libc.inotify_add_watch(self.fd, os.fsencode(up), PARENT_MASK)
-        self.parent = (wd, up, os.path.relpath(self.folder, up).split(os.sep)[0])
+        up, name = folderwatch.nearest(self.folder)
+        self.parent = (folderwatch.add(self.fd, up, PARENT_MASK), up, name)
         print(f"downloads: {self.folder} isn't there; waiting for it", flush=True)
         return False
 
     def read(self, timeout):
         """[(wd, name, mask, cookie)] within timeout seconds (None: until one comes)."""
-        r, _, _ = select.select([self.fd], [], [], timeout)
-        if not r:
-            return []
-        data = os.read(self.fd, READ_SIZE)
-        out, i = [], 0
-        while i < len(data):
-            wd, mask, cookie, n = EVENT.unpack_from(data, i)
-            name = data[i + EVENT.size:i + EVENT.size + n].rstrip(b"\0").decode("utf-8", "surrogateescape")
-            i += EVENT.size + n
-            out.append((wd, name, mask, cookie))
-        return out
+        return [(wd, name.decode("utf-8", "surrogateescape"), mask, cookie)
+                for wd, name, mask, cookie in folderwatch.read(self.fd, timeout)]
 
 
 def run(folder, send):
@@ -120,13 +103,13 @@ def run(folder, send):
             if w.parent and wd == w.parent[0]:
                 again = again or name == w.parent[2]        # the folder (or the way to it) appeared
             elif wd == w.wd:
-                if mask & (IN_IGNORED | 0x400 | 0x800):     # the folder removed or moved away
+                if mask & (folderwatch.IGNORED | GONE):     # the folder removed or moved away
                     again = True
                 else:
                     dl.event(name, mask, cookie)
         if again:
             if w.wd is not None and w.wd >= 0:
-                libc.inotify_rm_watch(w.fd, w.wd)           # moved away: its watch would follow it elsewhere
+                folderwatch.remove(w.fd, w.wd)              # moved away: its watch would follow it elsewhere
             dl.pending.clear()
             w.setup()
         dl.tick()

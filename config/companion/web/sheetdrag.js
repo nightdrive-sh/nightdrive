@@ -1,9 +1,9 @@
 // A drawer from the bottom (Ask Claude's, ask.js, #5789) coming, going and pulled down with the finger, as an iPhone
 // app's sheet: it follows a pull that starts on its head, or on its conversation when that is at its top already, and
-// goes when let go past a third of its height or flicked (askplace.js goes); short of that it slides back. What is
+// goes when let go past a third of its height or flicked (askpull.js goes); short of that it slides back. What is
 // under it stays where it is, dimmed by the shade, which clears as the drawer goes. Nothing moves by itself with Reduce
 // motion.
-import { goes } from "./askplace.js";
+import { goes } from "./askpull.js";
 import { EASE, MS, moves, painted } from "./viewslide.js";
 
 const DECIDE_PX = 8;      // moved this far, it is a pull (down) or not (up, sideways)

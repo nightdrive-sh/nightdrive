@@ -267,7 +267,7 @@
     {
       "name": "battery_status",
       "title": "Battery",
-      "description": "The laptop's battery: percent, state (charging, discharging, fully-charged, pending-charge), time_left to empty or to full, power_w being drawn, and health (capacity left of the original, %), low_power (Low Power Mode on). present false on a desktop.",
+      "description": "The laptop's battery: percent, state (charging, discharging, fully-charged, pending-charge), time_left to empty or to full, power_w being drawn, and health (capacity left of the original, %), low_power (Low Power Mode on), weak_charger (plugged in, but the charger gives less than is used and the battery drains: why, in words; else null). present false on a desktop.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "battery"],
       "class": "read",

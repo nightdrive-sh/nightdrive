@@ -19,6 +19,7 @@
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { clock } from "./region.js";
 import { markdown } from "./markdown.js";
@@ -123,11 +124,11 @@ function renderSide() {
   headLine();
   el.querySelector(".isearch").placeholder = `Search ${name.toLowerCase()}`;
   // The inbox's unread count by Inbox and Unread; the archive has none to count (as the window's)
-  el.querySelector(".af-rows").innerHTML = VIEWS.map(x => {
+  rewrite(el.querySelector(".af-rows"), VIEWS.map(x => {
     const n = x.key !== "archive" && data.unread ? data.unread : "";
     return `<button class="af-row${x.key === scope ? " on" : ""}${n ? " needs" : ""}" data-scope="${x.key}">
       ${glyph(x.glyph)}<span>${x.label}</span><b>${n}</b></button>`;
-  }).join("");
+  }).join(""));
 }
 
 // Back: from a message to the list on a narrow screen, else out of the view
@@ -182,7 +183,7 @@ async function load(scope) {
 }
 
 // "3 unread · Synced 14:32": the app's sync as the Tasks and Notes views say it; the unread alone in a browser. A
-// phone's head hasn't this line (viewhead.css, #4432): the sync's trouble colours its dot instead (headLine)
+// phone's head hasn't this line (viewhead.css, #4432): the sync's trouble shows as a mark there instead (headLine)
 function countLine() {
   if (data.error && !data.loaded) return "";
   const unread = data.unread ? `${data.unread} unread` : "All read";
@@ -192,7 +193,7 @@ function countLine() {
   return [unread, sync].filter(Boolean).join(" · ");
 }
 
-// The head's name, its line and the dot's trouble
+// The head's name, its line and the mark of the sync's trouble
 function headLine() {
   const { el } = view;
   setHead(el, esc(VIEWS.find(x => x.key === view.scope).label), esc(countLine()));
@@ -212,7 +213,7 @@ function renderList() {
   const { msg, el } = view;
   headLine();
   const rows = shownRows(view.scope, msg?.id);
-  el.querySelector(".irows").innerHTML = !data.loaded ? `<div class="af-empty">${esc(data.error || "Loading…")}</div>`
+  rewrite(el.querySelector(".irows"), !data.loaded ? `<div class="af-empty">${esc(data.error || "Loading…")}</div>`
     : rows.length ? rows.map(m => `
       <button class="af-item irow${m.read ? "" : " unread"}${msg?.id === m.id ? " on" : ""}" data-id="${esc(m.id)}">
         <i class="dot"></i>
@@ -220,7 +221,7 @@ function renderList() {
         <span class="iwhen"><span>${esc(when(m.at))}</span>
           ${m.attachments ? `<span class="ifiles">${icon("paperclip", 13)}${esc(m.attachments)}</span>` : ""}</span>
       </button>`).join("")
-    : `<div class="af-empty">${esc(emptyLine())}</div>`;
+    : `<div class="af-empty">${esc(emptyLine())}</div>`);
 }
 
 function files(list) {

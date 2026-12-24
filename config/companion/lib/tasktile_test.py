@@ -58,6 +58,8 @@ async function page(live) {
   Object.assign(D.data, { tasks: input.api.tasks, lists: input.api.lists, today: input.api.today, loaded: true });
   globalThis.fetch = async () => live ? { ok: true, json: async () => live } : { ok: false, status: 502 };
   await P.loadLive();
+  // the computer gone, not one look that failed: its last answer stays a while (#5890)
+  if (!live) { const now = Date.now; Date.now = () => now() + 11000; await P.loadLive(); Date.now = now; }
   const m = P.model();
   return { needs: P.needsRows(m).map(t => [t.number, S.labelWith(m.states[t.id])]), today: P.todayRows(m).map(t => t.number) };
 }

@@ -192,7 +192,7 @@
       "name": "battery.low",
       "kind": "event",
       "area": "signals",
-      "summary": "The battery ran low while draining: at 10 % (low) and again at 5 % (critical), once each per discharge, as Nightdrive's own warning.",
+      "summary": "The battery ran low while draining, with a too weak charger in as well: at 10 % (low) and again at 5 % (critical), once each per discharge, as Nightdrive's own warning.",
       "data": {
         "percent": "charge left",
         "level": "low or critical"
@@ -254,6 +254,23 @@
         "tell me when it has charged"
       ],
       "source": "the device sensor (config/signals/sensors/devices.py, #3758): UPower"
+    },
+    {
+      "name": "battery.charger_weak",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The charger is plugged in, but gives less than the computer uses, so the battery drains: once it has gone on for half a minute, and once until it is unplugged. No notification unless a rule makes one; the top bar's battery shows it.",
+      "data": {
+        "percent": "charge left",
+        "offered_w": "the power the charger offers in W, null when it isn't known",
+        "drain_w": "the power that leaves the battery in W, null when it isn't known",
+        "text": "the menu's words: Charger too weak: 30 W in, 45 W used"
+      },
+      "examples": [
+        "when the charger is too weak",
+        "tell me if the battery drains though it's plugged in"
+      ],
+      "source": "the device sensor (config/signals/sensors/dev_charger.py, #5854): topbar/scripts/charger.py"
     },
     {
       "name": "battery.level",

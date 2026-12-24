@@ -45,6 +45,7 @@ installed (Claude Code, Tasks) doesn't show.
 
 A click goes to the session's window. A soft sound tells when one starts to ask (rising) or finishes (falling), but not
 for the window you're in, nor in Do Not Disturb.
+A task's session leaves the bar as you mark the task done in Tasks, and is back if you open it again.
 
 ### The order
 

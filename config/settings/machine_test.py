@@ -3,6 +3,7 @@
 steps, the microphones' order, Claude Code's tools and accounts, and a channel asked about before it is switched. All of
 it is made up (testhome.py)."""
 # verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/prefs/*
+import json
 import sys
 import time
 import unittest
@@ -26,6 +27,17 @@ class Machine(unittest.TestCase):
         w.app.press("Return")                       # only to read
         s = w.app.press("Escape")
         self.assertIn("Battery", w.picked(s))
+
+    def test_battery_with_a_weak_charger(self):
+        # Plugged in, and it drains all the same (#5854): said on the row in place of the time left. charger.py has it
+        # weak only after half a minute, so its answer is made up
+        w = Window(self)
+        said = {"watts": 17, "temp": None, "health": None, "cycles": None, "volts": None, "made": "",
+                "charger": {"weak": True, "text": "Charger too weak: 28 W in, 45 W used"}}
+        (Path(w.app.home) / ".config/topbar/scripts/sysinfo").write_text("#!/bin/sh\necho '%s'\n" % json.dumps(said))
+        w.go("system", "battery")
+        w.shows("Charger too weak: 28 W in, 45 W used")
+        self.assertIn("71% · Discharging", w.picked(w.app.state()))
 
     def test_brightness_steps_past_what_changes_nothing(self):
         # the key goes on until the panel's value really changes, which a plain 5 % wouldn't here

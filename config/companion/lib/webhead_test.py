@@ -1,7 +1,8 @@
-"""The connection's dot in a phone's view heads (web/viewhead.js, appframe.js, #5842): right after the view's name, never
-among the head's buttons, and those buttons of one shape and height, in Ask Claude's drawer and every app's view. A sync
-that needs a look still says why by a tap on the dot, which is not the name's own (its menu stays shut). The demo's
-server in a headless Chromium at an iPhone's size, driven through DevTools.
+"""A phone's view heads (web/viewhead.js, appframe.js, #5842, #5879): no mark of the connection while it is there, in Ask
+Claude's drawer and every app's view (the green dot is in the home's Nightdrive badge alone); with it lost, one mark right
+after the view's name, never among the head's buttons, and those buttons of one shape and height. A sync that needs a look
+has the mark too and says why by a tap on it, which is not the name's own (its menu stays shut). No head opens the app's
+settings: the badge does. The demo's server in a headless Chromium at an iPhone's size, driven through DevTools.
 
     .github/ci/check.py --test config/companion/lib/webhead_test.py
 """
@@ -44,14 +45,55 @@ const ev = async e => {
 const until = async e => { for (let t = 0; t < 10000; t += 50) { if (await ev(e)) return; await sleep(50); } throw new Error("never: " + e); };
 await cmd("Page.enable");
 await cmd("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+// No slides: what is measured is where a head comes to rest (webviewslide_test.py has the slides)
+await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 const load = async () => {
   await cmd("Page.navigate", { url: "about:blank" });
   await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
-  await until(`!!document.querySelector(".tile[data-app=notes]")`);
+  // .ready (boot.js): every module has run. Tasks' tile only sends an event that tasks.js listens for: a tap on it
+  // before that is lost
+  await until(`!!document.querySelector("html.ready .tile[data-app=notes]")`);
 };
-// The head's parts, left to right: the name's end (its words', not its box), the dot, the buttons after the name
+// A head whose layout stands still: a view's name has its text before the view has its place (its slide in, and the
+// frame's sidebar still beside the head until appframe.js's first measure makes it a phone's drawer), and measured
+// then the name was cut short, its words ending past the dot (#5867). Still: shown, nothing it is in or holds moves
+// (what pulses for ever aside), and the same boxes for some frames in a row
+const settled = async (sel, name) => {
+  const r = await ev(`new Promise(done => {
+    const FRAMES = 6, MOST_MS = 10000, began = performance.now();
+    let last = "", same = 0;
+    const look = () => {
+      const h = document.querySelector(${JSON.stringify(sel)}), n = h?.querySelector(${JSON.stringify(name)});
+      const moves = !h || !!document.querySelector(".swiping, .leaving") || document.getAnimations().some(a => {
+        const t = a.effect?.target;
+        return t && (t.contains(h) || h.contains(t)) && a.effect.getComputedTiming().endTime !== Infinity;
+      });
+      const now = n?.textContent && h.getBoundingClientRect().width ? JSON.stringify([h, ...h.querySelectorAll("*")].map(x => {
+        const b = x.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; })) : "";
+      same = now && !moves && now === last ? same + 1 : 0;
+      last = now;
+      if (same >= FRAMES) done("");
+      else if (performance.now() - began > MOST_MS) done(!n?.textContent ? "no name" : !now ? "not shown" : moves ? "still moving" : "its layout still changes");
+      else requestAnimationFrame(look);
+    };
+    look();
+  })`);
+  if (r) throw new Error(`${sel}: ${r}`);
+};
+// The head's parts, left to right: the name's end (its words', not its box), the mark, the buttons after the name
 const head = async (sel, name) => {
-  await until(`!!document.querySelector(${JSON.stringify(sel)})?.querySelector(${JSON.stringify(name)})?.textContent`);
+  await settled(sel, name);
+  // connected first: no mark; then as app.js has the page with the computer gone
+  const calm = await ev(`[...document.querySelectorAll(".link, .vh-link")].filter(x => {
+    const r = x.getBoundingClientRect();        // seen: the home's bar is still there under a view over the whole screen
+    return r.width && x.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length`);
+  await ev(`document.body.classList.add("offline")`);
+  await settled(sel, name);
+  const seen = await measured(sel, name);
+  await ev(`document.body.classList.remove("offline")`);
+  return { calm, ...seen };
+};
+const measured = async (sel, name) => {
   return JSON.parse(await ev(`JSON.stringify((() => {
     const h = document.querySelector(${JSON.stringify(sel)}), n = h.querySelector(${JSON.stringify(name)});
     const words = document.createRange(); words.selectNodeContents(n);
@@ -64,9 +106,20 @@ const head = async (sel, name) => {
              shapes: [...new Set(buttons.map(x => x.r.width + "x" + x.r.height + " " + x.s.borderRadius))] };
   })())`));
 };
-const tap = a => ev(`document.querySelector(".tile[data-app=${a}]").click()`);
+// The home's tiles don't all come at once, nor does the state
+const tap = async a => { await until(`!!document.querySelector(".tile[data-app=${a}]")`); await ev(`document.querySelector(".tile[data-app=${a}]").click()`); };
+// The home's badge: its dot, and a tap on it the app's settings
+const badge = async () => JSON.parse(await ev(`(() => {
+  let opened = 0;
+  window.nightdrive = { settings: () => opened++ };
+  const b = document.querySelector(".top .brand"), dot = b.querySelector(".link").getBoundingClientRect().width;
+  b.click();
+  delete window.nightdrive;
+  return JSON.stringify({ dot, opened });
+})()`));
 const out = {};
 await load();
+out.badge = await badge();
 await ev(`import("/ask.js").then(m => m.openAsk())`);
 out.ask = await head(".askview .dhead", ".af-name");
 for (const a of ["deck", "notes", "inbox", "reader", "recorder", "studio"]) {
@@ -75,6 +128,7 @@ for (const a of ["deck", "notes", "inbox", "reader", "recorder", "studio"]) {
 }
 await load(); await tap("sessions");
 out.sessions = await head(".vhead", "h2");
+await until(`import("/api.js").then(a => !!a.store.state?.sessions?.length)`);
 await ev(`Promise.all([import("/detail.js"), import("/api.js")]).then(([d, a]) => d.openDetail(a.store.state.sessions[0].id))`);
 out.session = await head(".detail .dhead", ".af-name");
 await load(); await tap("tasks");
@@ -87,16 +141,21 @@ await load(); await tap("tasks");
 await until(`!!document.querySelector("section.tasks .af-rows [data-view=nightdrive]")`);
 await ev(`document.querySelector("section.tasks .af-rows [data-view=nightdrive]").click()`);
 out.project = await head("section.tasks .af-head", ".af-name");
+await until(`!!document.querySelector(".tk-pmbtn")`);
 await ev(`document.querySelector(".tk-pmbtn").click()`);
 out.manager = await head(".tk-app.pmed .tk-pm .tp-bar", ".tp-back span");
-// The dot's why, by a tap where the dot is
+// The mark's why, by a tap where the mark is
 await load(); await tap("inbox");
 await head(".detail .af-head", ".af-name");
-await sleep(600);        // the view's slide in
 out.why = JSON.parse(await ev(`import("/viewhead.js").then(m => { const v = document.querySelector(".detail");
-  m.linkTrouble(v, "Inbox: Offline"); const r = v.querySelector(".vh-link").getBoundingClientRect();
+  m.linkTrouble(v, "Inbox: Offline", true); const r = v.querySelector(".vh-link").getBoundingClientRect();
   document.elementFromPoint(r.left + 4, r.top + 4).click();
   return JSON.stringify({ menu: v.querySelector(".af-app").classList.contains("drawer"), said: document.body.innerText.includes("Inbox: Offline") }); })`));
+// The computer gone too: both are said. And a task's page has its view's trouble as the list's head has
+out.both = await ev(`(() => { document.body.classList.add("offline"); document.querySelector(".detail .vh-link").click();
+  document.body.classList.remove("offline"); return document.querySelector(".toast").textContent; })()`);
+out.marks = await ev(`import("/viewhead.js").then(m => { const v = document.querySelector("section.tasks"); m.linkTrouble(v, "Tasks: No Hub set");
+  return [...v.querySelectorAll(".af-head, .tk-page .tp-bar, .tk-pm .tp-bar")].map(h => h.querySelector(".vh-link").dataset.why); })`);
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -127,7 +186,10 @@ class HeadTest(unittest.TestCase):
     def test_heads(self):
         cdp = free_port()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            # Without the back/forward cache: a page left for the next view's load stayed in it with its event stream
+            # open, and at the seventh load Chromium's six connections to a server were all taken: it hung ~50 s (#5867)
             browser = subprocess.Popen([CHROMIUM, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        "--disable-features=BackForwardCache",
                                         f"--user-data-dir={tmp}", f"--remote-debugging-port={cdp}", "about:blank"],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
@@ -142,9 +204,13 @@ class HeadTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         seen = json.loads(p.stdout.strip().splitlines()[-1])
         self.assertEqual(seen.pop("why"), {"menu": False, "said": True})
+        self.assertRegex(seen.pop("both"), r"^No connection to .+\. Inbox: Offline$")
+        self.assertEqual(seen.pop("marks"), ["Tasks: No Hub set"] * 3)
+        self.assertEqual(seen.pop("badge"), {"dot": 8, "opened": 1})
         for name, h in seen.items():
             with self.subTest(view=name):
-                self.assertEqual((h["dots"], h["dot"]), (1, 8), h)
+                self.assertEqual((h["dots"], h["dot"]), (1, 20), h)
+                self.assertEqual(h["calm"], 0, h)
                 self.assertTrue(0 < h["gap"] <= 20, h)          # right after the name (and its chevron)
                 self.assertEqual(h["before"], 0, h)             # no button between them
                 self.assertLessEqual(len(h["shapes"]), 1, h)

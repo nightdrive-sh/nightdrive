@@ -25,6 +25,13 @@ QtObject {
     // it (ListKeys.dueLeaves, #4939). A task's own window passes it to the main one
     function dueLeaves(ts) { if (app.dueLeaves) app.dueLeaves(ts) }
 
+    // The bottom bar takes the runs of tasks marked done off at the press, not when it next looks (Claude.qml, #5871):
+    // call "tasksDone" as the command starts, "tasksSettled" once it has answered, also when it failed
+    function tellBar(call, ts) {
+        const numbers = ts.map(t => t.number).filter(n => n > 0).join(",")
+        if (numbers) Quickshell.execDetached(["qs", "ipc", "call", "claude", call, numbers])
+    }
+
     function rename(t) {
         if (!t) return
         ask.open("Rename " + num(t), "", t.title, title =>
@@ -46,12 +53,16 @@ QtObject {
             const when = t.done ? null : minute(), to = {}
             for (const x of [t].concat(inside)) to[x.id] = { done: !t.done, completed: when }
             if (todo.length) to[t.id].steps = tickAll(t.steps, when)
-            const shown = app.patchTasks(to)
+            const shown = app.patchTasks(to), all = [t].concat(inside)
+            if (!t.done) tellBar("tasksDone", all)
             cli.run([t.done ? "undone" : "done", "--json"].concat(inside.length ? ["--with-inner"] : [],
                                                                    todo.length ? ["--steps-done"] : [], held.length ? ["--anyway"] : [], [t.id]),
-                    (d, err) => settled(shown, d) && done(d, err, r => (t.done ? "Opened " : "Done: ") + num(t)
+                    (d, err) => {
+                        tellBar("tasksSettled", all)
+                        settled(shown, d) && done(d, err, r => (t.done ? "Opened " : "Done: ") + num(t)
                                                    + (inside.length ? " and " + tasksInside(inside.length) : "")
-                                                   + (r && r.next ? " · it repeats: #" + r.next + " is next" : "")))   // #4181
+                                                   + (r && r.next ? " · it repeats: #" + r.next + " is next" : ""))   // #4181
+                    })
             if (after) after()
         }
         const then = () => inside.length ? askInside(num(t) + " has " + inside.length + " open task" + (inside.length === 1 ? "" : "s") + " inside", inside, go, t)
@@ -150,11 +161,16 @@ QtObject {
         const todo = [].concat.apply([], open.map(t => Status.openSteps(t).map(s => ({ text: num(t) + " " + s.text }))))
         // What still waits on them (#4303): one question for them all, first
         const held = [].concat.apply([], open.map(t => Status.waitsStill(t).map(w => num(t) + ": " + w)))
-        const go = () => each(tops, ["done"].concat(plan.withInner ? ["--with-inner"] : [], todo.length ? ["--steps-done"] : [],
-                                                    held.length ? ["--anyway"] : []),
-                              n => "Done: " + n,
-                              patchOf(tops, { done: true, completed: minute() }),
-                              n => "Marking " + n + " done…")
+        // Those inside the marked ones go too (extra), as Done marks them
+        const all = tops.concat(open.filter(t => tops.indexOf(t) < 0), extra)
+        const go = () => {
+            tellBar("tasksDone", all)
+            each(tops, ["done"].concat(plan.withInner ? ["--with-inner"] : [], todo.length ? ["--steps-done"] : [],
+                                       held.length ? ["--anyway"] : []),
+                 n => "Done: " + n,
+                 patchOf(tops, { done: true, completed: minute() }),
+                 n => "Marking " + n + " done…", () => tellBar("tasksSettled", all))
+        }
         const then = () => extra.length ? askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)
                                         : go()
         const steps = () => todo.length && confirm ? askSteps("These tasks wait", todo, then) : then()
@@ -169,13 +185,15 @@ QtObject {
     // going: the toast's words while it is at work, past half a second (Working). One `cli.py batch` for them all
     // (#4940): a cli.py for each, one after another, each reading every task, took ~11 s for 30 with nothing on show.
     // Each change is still its own in it, so one that fails leaves the others done, and the toast names it
-    function each(ts, verb, words, to, going) {
+    // answered: called once the command has, whatever it said
+    function each(ts, verb, words, to, going, answered) {
         if (!ts.length) return
         const shown = to ? app.patchTasks(to) : null
         const n = k => k + (k === 1 ? " task" : " tasks")
         const turn = going ? working.begin(going(n(ts.length))) : -1
         const argv = ts.map(t => [].concat(typeof verb === "function" ? verb(t) : verb, [t.id]))
         cli.run(["batch", "--json"], (d, err) => {
+            if (answered) answered()
             const res = d && d.results || [], sids = [], failed = []
             let carried = 0
             ts.forEach((t, i) => {

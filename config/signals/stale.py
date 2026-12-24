@@ -10,7 +10,8 @@ unit is restarted only when a file it may load is newer than its start: git writ
 leaves the others' times alone.
 
 What a unit may load is its entry file's imports, followed through the folders the bus's code puts on sys.path
-(config/signals, its sensors, hypr/scripts), at any depth in the file: a lazy import counts too. Over-counting costs
+(config/signals, its sensors, topbar/scripts, hypr/scripts, the apps' kit), at any depth in the file: a lazy import counts
+too. Over-counting costs
 one restart more; a missed file is a stale process, so a file loaded otherwise (by its path) goes in EXTRA."""
 import ast
 import os
@@ -30,7 +31,7 @@ UNITS = {
     "nightdrive-signals-journal.service": "config/signals/sensors/journal.py",
 }
 # Folders a bare `import name` is looked up in, besides the importing file's own
-PATHS = ["config/signals", "config/signals/sensors", "config/hypr/scripts"]
+PATHS = ["config/signals", "config/signals/sensors", "config/topbar/scripts", "config/hypr/scripts", "config/quickshell/kit"]
 # Files loaded by their path rather than imported, or from a folder the bus puts on sys.path only for a moment
 EXTRA = {
     "config/signals/sensors/journal.py": ["config/hypr/scripts/crash-report"],

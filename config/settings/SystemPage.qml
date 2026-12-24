@@ -59,7 +59,7 @@ SettingsPage {
         "printers": { kind: "page", text: printers.jobs.length ? printers.jobs.length + (printers.jobs.length > 1 ? " jobs" : " job") : printers.chosen ? printers.label(printers.chosen)
                 : printers.seen && !printers.printers.length ? "None here" : "", rows: printerRows },
 
-        "battery": { kind: "page", glyph: battery.glyph, note: battery.timeLeft || undefined,
+        "battery": { kind: "page", glyph: battery.glyph, note: battery.weak || battery.timeLeft || undefined,
             text: charge ? charge.percent + "% · " + battery.stateText : "",
             rows: battery.details.map(d => ({ id: d.label.toLowerCase(), kind: "info", name: d.label, glyph: d.icon, text: d.detail, danger: d.danger })) },
         "low-power-mode": { kind: "switch", on: battery.lowOn, set: on => battery.setLow(on), off: !battery.lowAvailable },

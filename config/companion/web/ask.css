@@ -39,7 +39,7 @@ html.kb .askview { --gap: calc(env(safe-area-inset-top) + 8px); padding-bottom: 
                   68% { transform: scaleY(.05) } }
 .msg.you .heard-tag { display: block; font-size: var(--fs-caption); color: var(--dim); text-transform: uppercase;
                       letter-spacing: .04em; margin-bottom: 2px; }
-.ask-error { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); font-size: var(--fs-body); }
+.ask-error { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); font-size: var(--msg-size); }
 .ask-error svg { flex: none; margin-top: 2px; }
 /* Claude wasn't sure, or it failed, on a dictated request (#3122): said large, the latest answer above it outlined */
 .ask-look { font-size: var(--fs-lead); font-weight: 600; color: var(--caution); }

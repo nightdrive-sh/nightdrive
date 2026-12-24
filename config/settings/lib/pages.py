@@ -18,7 +18,7 @@ from pathlib import Path
 HOME = Path(os.path.expanduser("~"))
 PAGES = Path(__file__).resolve().parent.parent / "pages"
 CONFIG = PAGES.parent.parent            # the checkout's config/
-POWER = Path(os.environ.get("POWER_SUPPLY_SYSFS", "/sys/class/power_supply"))
+POWER = Path(os.environ.get("NIGHTDRIVE_SYS_CLASS") or "/sys/class") / "power_supply"
 # The sidebar's order: the look and the hardware first, what is set once last
 ORDER = ("appearance", "displays", "sound", "network", "bluetooth", "behaviour", "apps", "claude", "backup", "region", "system")
 

@@ -98,6 +98,7 @@ await until(`!!document.querySelector('.tk-pmbtn') && document.querySelector('.t
 await ev(`document.querySelector('.tk-pmbtn').click()`);
 await until(`!!document.querySelector('.tk-app.pmed .tk-pm .tt-log')`);
 await sleep(400);
+await ev(`document.querySelector('.tk-pm .wrow textarea').focus()`);      // the keyboard is its field's (keyboardpage.js)
 const left = JSON.parse(await ev(`JSON.stringify(document.querySelector('.tk-pm').getBoundingClientRect())`)).left;
 for (const [name, t, h] of [["shortcuts", 70, +H - 100], ["keyboard", 300, +H - 400]]) {
   await ev(`__vv(${t}, ${h})`); await sleep(200);

@@ -45,10 +45,12 @@ SCROLL = r"""
   for (let t = 0; t < 130; t++) {
     const before = box.scrollTop;
     box.scrollTop = before + 4;
-    const to = box.scrollTop;
+    const to = box.scrollTop, edge = box.getBoundingClientRect().top;
+    const tile = was.find(e => e.getBoundingClientRect().bottom > edge), place = tile.getBoundingClientRect().top;
     await new Promise(r => setTimeout(r, 40));
     if (forge() !== last) { last = !last; flips++; }
-    seen.push([Math.round(to), Math.round(box.scrollTop)]);
+    // where it was left, and where it is by the tile in view: a card gone above it takes the scroll along (#5890)
+    seen.push([Math.round(to), Math.round(to - tile.getBoundingClientRect().top + place)]);
     grids[last] = [...box.children].map(e => [e.dataset.tile, e.classList.contains("odd"), e.classList.contains("lone"),
                                              e.style.getPropertyValue("--wide").trim()]);
   }

@@ -345,13 +345,13 @@ class Trash(Case):
             if str(path) == str(self.top / "a.jpg"):
                 order.append("gone")
             unlink(path, *a, **k)
-        real = moves.fsops.rename_noreplace
+        real = moves.noreplace.rename_noreplace
 
         def rename(src, dst):
             if not os.path.basename(src).startswith(".photos-"):
                 raise OSError(errno.EXDEV, "another disk")
             real(src, dst)
-        with mock.patch.object(moves.fsops, "rename_noreplace", rename), mock.patch.object(os, "fsync", synced), \
+        with mock.patch.object(moves.noreplace, "rename_noreplace", rename), mock.patch.object(os, "fsync", synced), \
                 mock.patch.object(os, "unlink", gone):
             self.assertEqual(acts.put(db, self.source, ["a.jpg"])["failed"], [])
         self.assertEqual(order[-2:], ["folder", "gone"])
@@ -360,7 +360,7 @@ class Trash(Case):
         import moves
         db = self.open()
         self.add("a.jpg")
-        fsync, real = os.fsync, moves.fsops.rename_noreplace
+        fsync, real = os.fsync, moves.noreplace.rename_noreplace
 
         def broken(fd):
             if stat.S_ISDIR(os.fstat(fd).st_mode):
@@ -371,7 +371,7 @@ class Trash(Case):
             if not os.path.basename(src).startswith(".photos-"):
                 raise OSError(errno.EXDEV, "another disk")
             real(src, dst)
-        with mock.patch.object(moves.fsops, "rename_noreplace", rename), mock.patch.object(os, "fsync", broken):
+        with mock.patch.object(moves.noreplace, "rename_noreplace", rename), mock.patch.object(os, "fsync", broken):
             self.assertEqual(acts.put(db, self.source, ["a.jpg"])["done"], [])
         self.assertEqual((self.library(), self.there(), self.infos()), (["a.jpg"], [], []))
 

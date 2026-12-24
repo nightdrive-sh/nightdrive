@@ -11,7 +11,8 @@ Column {
     width: parent ? parent.width : 300
     spacing: 10
 
-    property var now: Info.parse("")  // { percent, state, timeText }
+    property var read: Info.parse("")   // upower's { percent, state, timeText }
+    readonly property var now: Info.shownState(read, bat)
     readonly property int percent: now.percent
     readonly property string state: now.state
     property var bat: null           // sysinfo battery
@@ -26,7 +27,7 @@ Column {
     Sh {
         id: battProc
         script: Info.SCRIPT
-        onResult: text => m.now = Info.parse(text)
+        onResult: text => m.read = Info.parse(text)
     }
     Sh {
         id: detailProc
@@ -71,6 +72,7 @@ Column {
         MenuNote {
             text: [Info.stateText(m.state), Info.timeLeft(m.now)].filter(t => t).join(" · ")
         }
+        MenuNote { variant: "warning"; text: Info.weakCharger(m.bat) }   // plugged in, and it drains all the same
     }
 
     MenuSwitchRow {

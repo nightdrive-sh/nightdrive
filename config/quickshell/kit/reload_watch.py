@@ -17,28 +17,21 @@ on the file itself loses.
 
 Usage: reload_watch.py SHELL_DIR [SINCE]: SINCE (epoch seconds) is when the window's code was read; a file written
 after it, during that reload, is reported once it settles, as it would have been to the watcher before.
-inotify through ctypes, as Fedora has no inotify-tools by default (plugins/tasks/lib/watch.py). It ends with the window:
+It ends with the window:
 SIGTERM when its parent dies, and a closed stdout on the next print.
 """
-import ctypes
-import ctypes.util
 import os
-import select
-import signal
-import struct
 import sys
 import time
+
+sys.path.append(os.path.dirname(os.path.realpath(__file__)))       # under python3 -I, which leaves it out
+import folderwatch  # noqa: E402
 
 QUIET = 1.0         # seconds without a write before a burst is reported
 LOCK_POLL = 0.25    # seconds between looks at a git lock still held
 LOCK_STALE = 30     # seconds after which a lock is a crashed git's, left behind, and no longer waited for
 EXTS = (".qml", ".js")
-# IN_CLOSE_WRITE, IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE
-MASK = 0x8 | 0x40 | 0x80 | 0x100 | 0x200
-IN_ISDIR = 0x40000000
-IN_IGNORED = 0x8000
-EVENT = struct.Struct("iIII")       # wd, mask, cookie, len; then the name, len bytes
-PR_SET_PDEATHSIG = 1
+MASK = folderwatch.CLOSE_WRITE | folderwatch.MOVED_FROM | folderwatch.MOVED_TO | folderwatch.CREATE | folderwatch.DELETE
 
 
 def code(name):
@@ -93,50 +86,42 @@ def locked(lock):
 
 class Watcher:
     def __init__(self, shell_dir):
-        self.libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
-        self.fd = self.libc.inotify_init1(os.O_CLOEXEC)
-        if self.fd < 0:
-            raise OSError(ctypes.get_errno(), "inotify_init1")
+        self.fd = folderwatch.instance()
         self.shell_dir = shell_dir
         self.wds = {}       # wd: real folder
         self.dirs = {}
         self.rescan()
 
     def rescan(self):
-        """Watches each folder the app reaches now; only adds, as watch.py explains (an IN_IGNORED loop otherwise)"""
+        """Watches each folder the app reaches now; only adds, as folderwatch.py explains (an IN_IGNORED loop otherwise)"""
         self.dirs, files = scan(self.shell_dir)
         have = set(self.wds.values())
         for d in self.dirs:
             if d not in have:
-                wd = self.libc.inotify_add_watch(self.fd, os.fsencode(d), MASK)
-                if wd >= 0:
-                    self.wds[wd] = d
+                try:
+                    self.wds[folderwatch.add(self.fd, d, MASK)] = d
+                except OSError:
+                    pass        # gone meanwhile
         return files
 
     def counts(self, folder, name, mask):
         names = self.dirs.get(folder, set())
         if names is not None:
             return name in names
-        return code(name) or bool(mask & IN_ISDIR) and not name.startswith((".", "__"))
+        return code(name) or bool(mask & folderwatch.ISDIR) and not name.startswith((".", "__"))
 
     def changes(self, timeout):
         """Whether a write that counts came within timeout seconds (None: wait for one)"""
-        r, _, _ = select.select([self.fd], [], [], timeout)
-        if not r:
-            return False
-        data = os.read(self.fd, 64 * 1024)
-        hit, i, folders = False, 0, False
-        while i < len(data):
-            wd, mask, _, n = EVENT.unpack_from(data, i)
-            name = data[i + EVENT.size:i + EVENT.size + n].rstrip(b"\0").decode("utf-8", "replace")
-            i += EVENT.size + n
-            if mask & IN_IGNORED:
+        hit = folders = False
+        for wd, raw, mask, _ in folderwatch.read(self.fd, timeout):
+            if mask & folderwatch.IGNORED:
                 self.wds.pop(wd, None)
                 continue
+            name = raw.decode("utf-8", "replace")
             folder = self.wds.get(wd)
             if folder is not None and self.counts(folder, name, mask):
                 hit = True
-                folders = folders or bool(mask & IN_ISDIR)
+                folders = folders or bool(mask & folderwatch.ISDIR)
         if folders:
             self.rescan()   # a folder made in the app's: watched from now on
         return hit
@@ -155,7 +140,7 @@ def main():
     shell_dir = sys.argv[1]
     since = float(sys.argv[2]) if len(sys.argv) > 2 else 0
     w = Watcher(shell_dir)
-    w.libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+    folderwatch.end_with_parent()
     lock = git_lock(os.path.realpath(shell_dir))
     # Written while the window was reloading, before this watcher was there: as if seen now
     pending = since > 0 and any(newer(f, since) for f in w.rescan())

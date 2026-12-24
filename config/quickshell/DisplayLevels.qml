@@ -115,6 +115,7 @@ Item {
             const c = battery.charge
             if (c === null) return l.hint(p.hasBattery ? "Loading…" : "No battery in this computer")
             const rows = [{ kind: "stat", name: c.percent + "%  " + battery.stateText, glyph: battery.glyph, summary: battery.timeLeft || undefined }]
+            if (battery.weak) rows.push({ kind: "note", name: battery.weak })
             // Low Power Mode, and whether the 10 % warning offers it (without power-profiles-daemon: neither)
             if (battery.lowAvailable)
                 rows.push({ kind: "lowpower", name: "Low Power Mode", glyph: "leaf", switchOn: battery.lowOn,
@@ -173,7 +174,7 @@ Item {
     // Once at start: a desktop has none, and its Battery page would only say so
     Sh {
         running: true
-        script: 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && { echo yes; break; }; done'
+        script: 'for d in "${NIGHTDRIVE_SYS_CLASS:-/sys/class}"/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && { echo yes; break; }; done'
         onResult: text => { p.hasBattery = text.trim() === "yes" }
     }
 }

@@ -2,7 +2,7 @@
 // The machine's own battery, for the top bar's BatteryMenu and the launcher's DisplayLevels (Settings › Battery).
 
 // upower's words for it; found as in topbar/scripts/status (MacBook: macsmc-battery; Bluetooth devices skipped)
-var SCRIPT = 'for d in "${POWER_SUPPLY_SYSFS:-/sys/class/power_supply}"/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] &&\n' +
+var SCRIPT = 'for d in "${NIGHTDRIVE_SYS_CLASS:-/sys/class}"/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] &&\n' +
              ' { upower -i "/org/freedesktop/UPower/devices/battery_$(basename "$d" | tr - _)"; break; }; done'
 
 // SCRIPT's output → { percent, state, timeText }; state is "" without a battery
@@ -23,6 +23,10 @@ function parse(text) {
 function stateText(state) {
     return { discharging: "Discharging", charging: "Charging", "fully-charged": "Fully charged", "pending-charge": "Not charging" }[state] || state
 }
+// Plugged in to a charger that gives less than is used (topbar/scripts/charger.py, in `sysinfo battery`): its line, or ""
+function weakCharger(b) { return b && b.charger && b.charger.weak ? b.charger.text : "" }
+// The state as shown: with such a charger it drains, though a Mac's still says charging
+function shownState(now, b) { return weakCharger(b) !== "" && now.state === "charging" ? { percent: now.percent, state: "discharging", timeText: "" } : now }
 // "4 h 30 min remaining", "20 min until full", or ""
 function timeLeft(b) { return b.timeText === "" ? "" : b.timeText + (b.state === "charging" ? " until full" : " remaining") }
 

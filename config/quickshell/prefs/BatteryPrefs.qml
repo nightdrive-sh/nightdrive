@@ -8,15 +8,19 @@ import "../BatteryInfo.js" as Batt
 Scope {
     id: p
     property bool active: false            // it shows: read it every few seconds
-    property var charge: null              // { percent, state, timeText }, null: no battery, or not read yet
+    property var reported: null            // upower's { percent, state, timeText }, null: no battery, or not read yet
     property var detail: null
     property var low: null                 // { state, available, suggest }
     signal changing()                      // something that shows is about to change
 
     readonly property string script: Quickshell.env("HOME") + "/.config/hypr/scripts/low-power"
+    // Plugged in to a charger that gives less than is used: why, or "". The battery drains then, though a Mac's still
+    // says charging (#5854)
+    readonly property string weak: Batt.weakCharger(detail)
+    readonly property var charge: reported ? Batt.shownState(reported, detail) : null
     readonly property string stateText: charge ? Batt.stateText(charge.state) : ""
     readonly property string timeLeft: charge ? Batt.timeLeft(charge) : ""
-    readonly property string glyph: !charge ? "battery-medium" : charge.state === "charging" ? "battery-charging"
+    readonly property string glyph: !charge ? "battery-medium" : weak ? "battery-warning" : charge.state === "charging" ? "battery-charging"
                                   : charge.percent < 40 ? "battery-low" : charge.percent < 60 ? "battery-medium" : "battery-full"
     readonly property var details: Batt.details(detail)        // [{ icon, label, detail, danger }]
     readonly property bool lowAvailable: low !== null && low.available === true
@@ -41,7 +45,7 @@ Scope {
         p[what] = v
     }
     function json(text) { try { return JSON.parse(text) } catch (e) { return null } }
-    Reading { id: chargeProc; script: Batt.SCRIPT; onFound: text => { const v = Batt.parse(text); p.took("charge", v.state === "" ? null : v) } }
+    Reading { id: chargeProc; script: Batt.SCRIPT; onFound: text => { const v = Batt.parse(text); p.took("reported", v.state === "" ? null : v) } }
     Reading { id: detailProc; command: [Quickshell.env("HOME") + "/.config/topbar/scripts/sysinfo", "battery"]; onFound: text => p.took("detail", p.json(text)) }
     Reading { id: lowProc; command: [p.script, "status", "--json"]; onFound: text => p.took("low", p.json(text)) }
     Timer { interval: 5000; repeat: true; running: p.active; onTriggered: { chargeProc.poll(); detailProc.poll(); lowProc.poll() } }

@@ -7,12 +7,13 @@
 // question comes as its row's question (sessions.py: a run's asks is always ""); while one question waits, a line
 // written in the field is its answer, as PmPane.send does it, not a message kept for a later turn.
 import { esc, post, store, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { threadView, PM } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { asksHere } from "./askcard.js";
 import { linkMark } from "./viewhead.js";
-import { onViewport } from "./keyboard.js";
+import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 // box: the page's element; on: { back() } from tasks.js
@@ -44,24 +45,7 @@ export function pmPage(box, on) {
     };
   } });
 
-  // With the keyboard up, the page in the part of the screen that shows (taskpage.css .pm-kb), where it was across:
-  // the thread's end and the field stay above the keyboard, the bar at the top. Also when iOS only moved the part that
-  // shows to the field (a hardware keyboard's shortcut bar, keyboard.js's moved, #4994)
-  function fit() {
-    const kb = !!pm && document.documentElement.classList.contains("moved");
-    // a thread read at its end stays at its end as it gets shorter (taskthread.js's AT_END_PX)
-    const log = box.querySelector(".tt-log");
-    const end = log && log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-    if (kb && !box.classList.contains("pm-kb")) {
-      const r = box.getBoundingClientRect();
-      box.style.left = `${r.left}px`;
-      box.style.width = `${r.width}px`;
-    }
-    box.classList.toggle("pm-kb", kb);
-    if (!kb) box.style.left = box.style.width = "";
-    if (end) log.scrollTop = log.scrollHeight;
-  }
-  onViewport(fit);
+  const fit = keyboardPage(box, { open: () => !!pm, pin: thread.pin });
 
   // Its run in the sessions' state, while it is there: what it does, for the status, Stop and Answer
   function run() {
@@ -88,7 +72,7 @@ export function pmPage(box, on) {
     const h = `<h1 class="tp-title">${glyph("bot")} ${esc(pm.name)}</h1>${status ? `<div class="tp-meta">${status}</div>` : ""}`;
     const b = s && st.kind === "working"
       ? `<button class="pill quiet tp-stop" aria-label="Stop">${glyph("square")}<span>Stop</span></button>` : "";
-    if (h !== shown.head) head.innerHTML = h;
+    if (h !== shown.head) rewrite(head, h);
     if (b !== shown.btns) btns.innerHTML = b;
     shown = { head: h, btns: b };
     thread.show(pm, { kind: st.kind }, s);

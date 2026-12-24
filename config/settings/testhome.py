@@ -191,8 +191,8 @@ def asked(home, script):
 
 def machine(home, env):
     """A laptop's battery, and Claude Code with two accounts."""
-    env["POWER_SUPPLY_SYSFS"] = str(home / "power")
-    battery = home / "power/BAT0"
+    env["NIGHTDRIVE_SYS_CLASS"] = str(home / "sys")
+    battery = home / "sys/power_supply/BAT0"
     battery.mkdir(parents=True)
     for name, value in BATTERY.items():
         (battery / name).write_text("%s\n" % value)
