@@ -7,9 +7,9 @@ AppMenu {
     property var row: null
     readonly property var options: !control || !control.options ? [] : control.options.map(o => ({
         id: o.id, text: o.name, dot: o.color || "", stay: control.stay === true,
-        icon: o.icon, glyph: o.id === control.value ? "check" : o.glyph || "check", tint: o.id === control.value ? c.accent : o.glyph ? undefined : "transparent",
-        detail: o.id === control.value && o.color ? "Current" : o.detail || "" }))
-    search: false
+        icon: o.icon, line: o.line === true, glyph: o.id === control.value ? "check" : o.glyph || "check", tint: o.id === control.value ? c.accent : o.glyph ? undefined : "transparent",
+        detail: o.id === control.value && (o.color || o.icon) ? "Current" : o.detail || "" }))
+    search: !!control && control.search === true
     menuWidth: 280
     offsetX: anchorItem ? anchorItem.width - menuWidth : 0      // under the value, at the row's right end
     onOptionsChanged: if (shown) refresh(options)

@@ -1,4 +1,5 @@
 .pragma library
+.import "Rank.js" as Rank
 
 // The rows a page shows, from its rows in pages/<id>.json and what its page says of them (SettingsPage's controls). They
 // are plain data and change only when a row comes or goes: how each stands is asked by control(), so a slider being
@@ -21,10 +22,16 @@ function expand(rows, controls) {
     }
     return out
 }
-// The rows of a row that is a page of its own, itself in the page or in another such: under sections of their own
-function inside(row, controls) {
+// The rows of a row that is a page of its own, itself in the page or in another such: under sections of their own. query:
+// typed in the search line of a page that has one (filter): the rows it finds, the best first as in the launcher, the
+// deep ones too, which only a search shows
+function inside(row, controls, query) {
     const c = control(row, controls)
-    return c && c.kind === "page" ? c.rows.map(r => part(row, r, r.section || "", false)) : []
+    if (!c || c.kind !== "page") return []
+    const q = c.filter ? Rank.fold(query.trim()) : ""
+    if (q === "") return c.rows.filter(r => !r.deep).map(r => part(row, r, r.section || "", false))
+    return c.rows.map((r, i) => ({ r: r, i: i, tier: Rank.tier(r.name, r.words, q, true) })).filter(x => x.tier >= 0)
+        .sort((a, b) => a.tier - b.tier || a.i - b.i).map(x => part(row, x.r, "", false))
 }
 // How a row stands, or null: it opens elsewhere. A list's row is a check, a page's a switch, but for one that names its kind
 function control(row, controls) {

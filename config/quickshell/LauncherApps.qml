@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.prefs
 import "WebappClass.js" as WebappClass
 
 // The launcher's apps and what it knows about them: the allow-listed and hidden ones (sync-apps), those whose program is
@@ -10,21 +11,15 @@ Item {
     id: root
     required property var launcher
 
-    // Reference at startup: the app list only loads on first reference.
-    // Once per id: Quickshell 0.2.1's ObjectModel.diffUpdate inserts an entry again, without removing its old row, when a
-    // rescan reorders the list (several .desktop files written in a row), so Apps showed most apps twice until a restart.
-    // Fixed upstream in 055e384 ("make diffUpdate handle reordering"); harmless to keep after that.
-    property var apps: {
-        const seen = {}
-        return DesktopEntries.applications.values.filter(e => seen[e.id] ? false : (seen[e.id] = true))
-    }
-    property var syncHidden: []               // apps hidden by sync-apps: [{ path, name, icon, extra }]
-    property var missingApps: ({})            // ids of entries whose program isn't installed (missing-apps.sh): left out
+    InstalledApps { id: installed }
+    readonly property var apps: installed.entries
+    readonly property var syncHidden: installed.hidden       // apps hidden by sync-apps: [{ path, name, icon, extra }]
+    readonly property var missingApps: installed.missing     // ids of entries whose program isn't installed: left out
 
     // Re-read on every level change: an app hidden or installed meanwhile shows up at once
-    function rescan() { hiddenProc.running = true; missingProc.running = true }
+    function rescan() { installed.read() }
     // On every open: the window list, the background apps' list and the login apps
-    function opened() { bgProc.running = true; bgAppsProc.running = true; autostartProc.running = true }
+    function opened() { bgProc.running = true; bgAppsProc.running = true; login.read() }
     function refreshWindows() { bgProc.running = true }
     function rereadBackground() { bgAppsProc.reread() }   // a change in Settings › Apps › In the background
 
@@ -129,47 +124,15 @@ Item {
     readonly property string pinScript: 'python3 -I "$ND" set apps "$ID=$TO" && "$HOME/.config/fuzzel/sync-apps" >/dev/null'
     ShQueue {
         id: pinProc
-        onDone: { hiddenProc.reread(); pinSettle.restart() }   // (prunePins runs when the lists change)
+        onDone: { installed.rereadHidden(); pinSettle.restart() }   // (prunePins runs when the lists change)
     }
 
-    // Login apps (Settings › Apps › Startup, ⌥Enter on an app): hypr/scripts/autostart keeps the list and starts them at login
-    property var autostartIds: []
-    Sh {
-        id: autostartProc
-        command: [root.launcher.scripts + "/autostart", "list"]
-        onResult: text => { if (!autostartQueue.busy) root.autostartIds = text.split("\n").filter(l => l !== "") }
-    }
+    // Login apps (Settings › Apps › Startup, ⌥Enter on an app): prefs/LoginApps.qml
+    LoginApps { id: login }
+    readonly property var autostartIds: login.ids
     function toggleAutostart(item) {
         launcher.keepSelection()
         const id = appId(item)
-        autostartIds = autostartIds.indexOf(id) >= 0 ? autostartIds.filter(x => x !== id) : autostartIds.concat([id])   // shown at once
-        autostartQueue.run([launcher.scripts + "/autostart", "toggle", id])   // one at a time: none is lost (#4755)
-    }
-    ShQueue {
-        id: autostartQueue
-        onDone: if (!busy) autostartProc.reread()   // read back once the last is written
-    }
-
-    // overrides marked by sync-apps → ids of hidden apps
-    Sh {
-        id: hiddenProc
-        command: [Quickshell.env("HOME") + "/.config/quickshell/hidden-apps.sh"]
-        onResult: text => {
-            root.syncHidden = text.split("\n").filter(l => l.includes("|")).map(l => {
-                const f = l.split("|")
-                return { path: f[0], name: f[1], icon: f[2], extra: f[3] || "" }
-            })
-        }
-    }
-
-    // entries whose program is gone (a removed package's local copy or link) → ids to leave out of Apps
-    Sh {
-        id: missingProc
-        command: [Quickshell.env("HOME") + "/.config/quickshell/missing-apps.sh"]
-        onResult: text => {
-            const m = {}
-            for (const id of text.split("\n")) if (id) m[id] = true
-            root.missingApps = m
-        }
+        login.set(id, !login.has(id))
     }
 }

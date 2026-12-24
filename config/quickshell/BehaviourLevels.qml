@@ -38,26 +38,10 @@ Item {
     }
     readonly property string channel: channels.channel          // Settings' own row
     readonly property string channelBranch: channels.branch
-    // Settings › Apps › Firefox (hypr/scripts/firefox-prefs): "" until read, "none" without a Firefox profile, else
-    // { links: window|tab, tabbar: auto|always, startup: empty|restore }. Its row in Settings shows only with a profile.
-    property var firefox: ""
-    readonly property var browserItems: firefox !== "" && firefox !== "none"
+    // Settings › Apps › Firefox: its row shows only with a profile
+    FirefoxPrefs { id: firefox }
+    readonly property var browserItems: firefox.values !== null
         ? [{ kind: "nav", name: "Firefox", glyph: "globe", target: "browser" }] : []
-    Sh {
-        id: firefoxProc
-        command: [b.scripts + "/firefox-prefs", "status"]
-        onResult: text => {
-            const t = text.trim()
-            if (t === "none" || t === "") { b.firefox = t; return }
-            const o = {}
-            t.split(" ").forEach(kv => { const i = kv.indexOf("="); o[kv.slice(0, i)] = kv.slice(i + 1) })
-            b.firefox = o
-        }
-    }
-    function setFirefox(key, value) {
-        const o = Object.assign({}, firefox); o[key] = value; firefox = o
-        Quickshell.execDetached([scripts + "/firefox-prefs", key, value])
-    }
     // Settings › Mouse and Notifications: the values, their choices and their writing are prefs/, which Settings' Behaviour
     // page uses too. Once read, the selection goes on the open page's current one
     MousePrefs {
@@ -114,12 +98,12 @@ Item {
     }
     // The rows that show only once read (Firefox, Remote login, Crash reports) are in the root search too, so read
     // them on every open, not only on entering Settings: after a reload they were missing until Settings was opened
-    function opened() { firefoxProc.running = true; remote.read(); crash.read(); launcher.readPrefs() }
+    function opened() { firefox.read(); remote.read(); crash.read(); launcher.readPrefs() }
     function entered(level) {
         if (level === "settings" || level === "compname") compNamePrefs.read()
         if (level === "settings" || level === "channel") channels.read()
         if (level === "settings" || level === "remotelogin") remote.read()
-        if (level === "settings" || level === "browser") firefoxProc.running = true
+        if (level === "settings" || level === "browser") firefox.read()
         if (level === "settings" || level === "mousescroll") mouse.read()
         if (level === "sounds" || level === "soundlevel" || level === "soundregular" || level === "soundurgent") alerts.readSounds()
         if (level === "sounds") alerts.readAlerts()
@@ -156,15 +140,9 @@ Item {
                 .concat([{ kind: "note", name: "The mouse wheel’s speed. The trackpad keeps its own" }])
         }
         if (level === "browser") {
-            // Firefox reads them when it starts (user.js, userChrome.css)
-            if (typeof firefox !== "object") return []
-            return [{ kind: "firefox", key: "links", on: "window", off: "tab", name: "Links from other apps in a new window", glyph: "app-window",
-                      sub: "A link from Mail or chat opens on its own, not among your tabs", switchOn: firefox.links === "window" },
-                    { kind: "firefox", key: "tabbar", on: "auto", off: "always", name: "Tab bar only with several tabs", glyph: "panel-top",
-                      sub: "One tab, no tab bar: more room for the page", switchOn: firefox.tabbar === "auto" },
-                    { kind: "firefox", key: "startup", on: "empty", off: "restore", name: "Start with an empty window", glyph: "history",
-                      sub: "A fresh start, not the last session’s tabs again", switchOn: firefox.startup !== "restore" },
-                    { kind: "note", name: "Changes apply when Firefox restarts" }]
+            if (firefox.values === null) return []
+            return firefox.switches.map(s => ({ kind: "firefox", pref: s, name: s.name, glyph: s.glyph, sub: s.sub, switchOn: firefox.isOn(s) })).concat([
+                { kind: "note", name: "Changes apply when Firefox restarts" }])
         }
         if (level === "compname") {
             // Phones see it in LocalSend, AirPlay and Ferry. The name as typed: q is lower-cased
@@ -216,7 +194,7 @@ Item {
     function activate(it) {
         const l = launcher
         if (it.kind === "lpref") { l.keepSelection(); l.setPref(it.key, !l.prefs[it.key]); return true }
-        if (it.kind === "firefox") { l.keepSelection(); setFirefox(it.key, it.switchOn ? it.off : it.on); return true }
+        if (it.kind === "firefox") { l.keepSelection(); firefox.set(it.pref, !it.switchOn); return true }
         if (it.kind === "mousescroll") { l.keepSelection(); mouse.setScroll(it.value); return true }   // stays open: try it, then another
         if (it.kind === "notiftime") {   // stays open, like the sounds: the check moves at once
             l.keepSelection()

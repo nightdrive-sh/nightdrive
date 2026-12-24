@@ -113,7 +113,7 @@ Item {
 
     function items(level, q) {
         if (level === "homeprefs") {   // which kinds the launcher shows; the count is how many your Home Assistant has
-            return Home.kinds.map(k => {
+            return Home.prefs.kinds.map(k => {
                 const n = Home.states.filter(e => k[1].indexOf(e.domain) >= 0).length
                 const on = k[1].some(d => Home.hidden.indexOf(d) < 0)
                 return { kind: "hakind", name: k[0], domains: k[1], on: on, glyph: Home.kindIcon(k[1][0]), switchOn: on,
@@ -166,7 +166,7 @@ Item {
     }
 
     function activate(it) {
-        if (it.kind === "hakind") { launcher.keepSelection(); Home.setHidden(it.domains, it.on); return true }
+        if (it.kind === "hakind") { launcher.keepSelection(); Home.prefs.set(it.domains, it.on); return true }
         if (it.kind === "haroom") { room = it.name; roomId = it.roomId; launcher.go("homeroom"); return true }
         if (it.kind !== "haent") return false
         launcher.keepSelection()

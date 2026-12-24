@@ -38,7 +38,7 @@ ShellRoot {
         property string page: "appearance"
         property int index: 0
         readonly property var current: model.page(page)
-        readonly property bool searching: search.text.trim() !== ""
+        readonly property bool searching: filter === "" && search.text.trim() !== ""
         // The rows opened into pages of their own inside the page (Top bar's Items, Background), one in another; none: the page itself
         property var trail: []
         readonly property var innerRow: {
@@ -52,6 +52,8 @@ ShellRoot {
             trail = trail.slice(0, gone + 1)
             leave()
         })
+        // A long page's own search (every app), in the place of the one over all settings: its words, "" for none
+        readonly property string filter: innerRow ? Rows.control(innerRow, moved.controls)?.filter || "" : ""
         readonly property bool grid: !!innerRow && !searching && Rows.control(innerRow, moved.controls)?.kind === "grid"
         // … or a view that isn't rows at all (Arrange displays, Claude's access): it has the page's place and keys. null: none, or
         // the search's hits are over it
@@ -64,7 +66,7 @@ ShellRoot {
         }
 
         readonly property var found: searching ? Search.find(model.pages, search.text) : !current ? []
-            : grid ? tiles : viewed ? [] : innerRow ? Rows.inside(innerRow, moved.controls) : Rows.expand(current.rows, moved.controls)
+            : grid ? tiles : viewed ? [] : innerRow ? Rows.inside(innerRow, moved.controls, search.text) : Rows.expand(current.rows, moved.controls)
         // Only a real change: the same rows again would draw each anew, and end a slider's drag
         property var shown: []
         property string lost: ""            // the picked row that went by itself, while there is no pick (index -1)
@@ -129,6 +131,7 @@ ShellRoot {
         function pick(i) { index = i; inSight() }
         // Into a row's own page, and back to the row
         function enter(row, what) {
+            search.text = ""        // before the page changes: what was typed was for the one left
             trail = trail.concat([row])
             index = 0
             if (view) view.show(what || viewed.at || "")
@@ -136,6 +139,7 @@ ShellRoot {
             Qt.callLater(() => { inSight(); keys.toList() })
         }
         function leave() {
+            search.text = ""
             const from = trail[trail.length - 1]
             trail = trail.slice(0, -1)
             index = Rows.at(shown, from.id)
@@ -212,6 +216,8 @@ ShellRoot {
             spacing: 0
             // The pages' rows follow the machine's plugins and hardware
             readonly property bool front: Window.active
+            // One turned off on Apps has its own settings there no more
+            Connections { target: Plugins; function onIdsChanged() { model.refresh() } }
             onFrontChanged: if (front) { model.refresh(); moved.read() }
             AppPointer { c: win.look }
             AppKeys {
@@ -243,7 +249,7 @@ ShellRoot {
                     },
                     move: d => win.grid ? upDown(d) : pass,
                     back: () => win.innerRow ? win.leave() : pass,
-                    close: () => win.innerRow && !win.searching ? win.leave() : pass,
+                    close: () => win.innerRow && search.text === "" ? win.leave() : pass,
                     "delete": () => !win.grid ? win.view ? pass : win.remove() : win.shown[win.index]?.own ? win.trash(win.shown[win.index]) : undefined
                 })
                 own: Object.assign({
@@ -291,8 +297,8 @@ ShellRoot {
                     Layout.rightMargin: header.indent
                     Layout.maximumWidth: win.most - 2 * win.look.rowPad
                     c: win.look
-                    placeholder: "Search all settings"
-                    onEdited: win.index = 0
+                    placeholder: win.filter || "Search all settings"
+                    onEdited: win.pick(0)
                     onReturnPressed: win.open(win.searching ? win.shown[win.index] : null)
                 }
                 WallGrid {
@@ -355,7 +361,7 @@ ShellRoot {
                         onMuted: { win.index = index; keys.toList(); if (control.toggle && !control.off) control.toggle() }
                         onBinned: { win.index = index; keys.toList(); win.remove() }
                     }
-                    AppEmpty { anchors.centerIn: parent; c: win.look; visible: win.searching && !win.shown.length; title: "No such setting"; room: list.width }
+                    AppEmpty { anchors.centerIn: parent; c: win.look; visible: (win.searching || win.filter !== "" && search.text !== "") && !win.shown.length; title: win.searching ? "No such setting" : "Nothing matches"; room: list.width }
                 }
             }
         }
@@ -386,7 +392,7 @@ ShellRoot {
 
     AppKeep {
         name: "settings"
-        state: ({ page: win.page, row: win.searching ? "" : win.trail[0]?.id || win.shown[win.index]?.id || "", search: search.text })
+        state: ({ page: win.page, row: win.searching ? "" : win.trail[0]?.id || win.shown[win.index]?.id || "", search: win.filter !== "" ? "" : search.text })
         onLoaded: kept => { if (kept) { search.text = kept.search; win.place(kept.page, kept.row) } }
     }
     AppReload {}

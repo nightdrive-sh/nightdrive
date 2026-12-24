@@ -3,7 +3,7 @@
 Every setting of the desktop in one window: the pages in a sidebar, and a search over them all. Hyper S opens it, or
 `settings` in a terminal, or *Settings window* in the Launcher.
 
-Appearance, Displays, Sound, Network, Bluetooth, Behaviour, Region, Claude and most of System are set here, and so are
+Appearance, Displays, Sound, Network, Bluetooth, Behaviour, Apps, Region, Claude and most of System are set here, and so are
 [Arrange displays](#arrange-displays) and [Claude's access](claude.md#settings--claude--access). The others are on their
 way: a setting with an arrow (↗) opens elsewhere, in the Launcher's Settings or an app's own. The Launcher's Settings stays as it was, and both change the
 same settings.
@@ -23,6 +23,14 @@ same settings.
 - **[Places](reminders.md#places)** names the network you are on, and a place opens to its networks.
 - **Tailscale**: Enter on a machine copies its address.
 - **Bluetooth**: Enter connects a device, disconnects a connected one, or pairs a new one that Scan for devices found.
+- **[Default apps](desktop.md#default-apps)**: *Find more to install…* opens the Launcher's Install › Software.
+- **[App shortcuts](desktop.md#app-shortcuts)**: Add a shortcut asks for the app, then a free Hyper key. A key in use opens to
+  its app and key to change, its default to put back, and No app, which leaves the key free.
+- **Startup and In the background** list every app, those on first. The search there (`/`) finds an app, also one hidden from
+  the Launcher's Apps; Esc brings the whole list back.
+- **Nightdrive apps**: one turned off hides from the desktop and its services stop, on [every computer that syncs](sync.md).
+  Installing and removing are in the Launcher.
+- **Firefox** takes its changes when it restarts. **Home Assistant** picks the kinds of devices the Launcher shows.
 - **Background**: your own pictures come first; `d` moves one of them to the trash.
 - **Region** sets how dates and times are written, and the week's first day. The language stays.
 

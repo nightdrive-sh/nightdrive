@@ -45,8 +45,8 @@ ShellRoot {
 """
 
 SLOW_SYNC = "#!/bin/sh\nsleep 0.3\n"
-# The real one toggles an id in a list; this one only says in which order they came
-SLOW_AUTOSTART = '#!/bin/sh\n[ "$1" = toggle ] || exit 0\nsleep 0.2\necho "$2" >> "$HOME/autostart.log"\n'
+# The real one adds an id to a list; this one only says in which order they came
+SLOW_AUTOSTART = '#!/bin/sh\n[ "$1" = add ] || exit 0\nsleep 0.2\necho "$2" >> "$HOME/autostart.log"\n'
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
@@ -57,15 +57,17 @@ class Pins(unittest.TestCase):
             home = Path(tmp) / "home"
             shell = Path(tmp) / "shell"
             scripts = Path(tmp) / "scripts"
-            for d in (home / ".config/fuzzel", shell, scripts):
+            for d in (home / ".config/fuzzel", home / ".config/hypr/scripts", shell / "prefs", scripts):
                 d.mkdir(parents=True)
-            for name, body in ((home / ".config/fuzzel/sync-apps", SLOW_SYNC), (scripts / "autostart", SLOW_AUTOSTART)):
+            for name, body in ((home / ".config/fuzzel/sync-apps", SLOW_SYNC), (home / ".config/hypr/scripts/autostart", SLOW_AUTOSTART)):
                 name.write_text(body)
                 name.chmod(0o755)
             for f in ("ndsettings.py", "ndsettings_legacy.py"):
                 (scripts / f).symlink_to(HERE.parent / "hypr/scripts" / f)
             for f in ("LauncherApps.qml", "ShQueue.qml", "Sh.qml", "WebappClass.js"):
                 shutil.copy(HERE / f, shell / f)
+            for f in ("InstalledApps.qml", "LoginApps.qml", "Writes.qml", "Lasting.js"):
+                shutil.copy(HERE / "prefs" / f, shell / "prefs" / f)
             (shell / "shell.qml").write_text(RUNNER % {"scripts": scripts})
             env = dict(os.environ, HOME=str(home), QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
             run = subprocess.run(["qs", "-p", str(shell / "shell.qml")], env=env, capture_output=True, text=True, timeout=60)

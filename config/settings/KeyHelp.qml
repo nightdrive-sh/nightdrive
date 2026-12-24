@@ -47,7 +47,7 @@ QtObject {
             Shared.line("copy", "Copy an address (⏎ too)"),
             ["←  →", "A slider down, up (⏎ mutes)"],
             Shared.line("delete", "Remove the row, where it has a bin, or a picture of yours (asks first)"),
-            Shared.line("search", "Search every setting (Esc: back to the page)")] },
+            Shared.line("search", "Search every setting, or the apps on a page of them (Esc: back to the page)")] },
         { title: "Top bar’s items, microphones, Background", keys: [
             ["⌥↑  ⌥↓", "Move it up, down"],
             ["h j k l", "Among the pictures (⏎ uses one)"],

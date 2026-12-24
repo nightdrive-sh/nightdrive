@@ -4,9 +4,9 @@ import Quickshell
 // says of each by its id how it stands and what changes it, through config/quickshell/prefs, the launcher's own code.
 // A row a page says nothing of opens elsewhere, as pages/<id>.json has it. controls: { row id: one of
 //   { kind: "switch", on, set(on) }
-//   { kind: "choice", value, text, options: [{ id, name, detail, color, glyph }], pick(id), stay, ask(id) }
+//   { kind: "choice", value, text, options: [{ id, name, detail, color, icon, glyph, line }], pick(id), stay, search, ask(id) }
 //         stay: the menu stays open, so one can be tried after another; ask: { question, detail, action, glyph } to answer
-//         before that one is picked, or null
+//         before that one is picked, or null; search: a long list, with a search line; line: a line over that option
 //   { kind: "slider", value (0…1), set(value), muted, toggle(), step(±1) }     step: ← → by its own steps, not 5 %
 //   { kind: "info", text, danger }                      only to read; danger: the text in red
 //   { kind: "copy", copy, text }                        ⏎ copies `copy` (an address); "": nothing yet
@@ -15,6 +15,8 @@ import Quickshell
 //   { kind: "page", text, rows: [{ id, name, title, glyph, icon, section, … }] }     a page of its own: each row a switch
 //         { …, on, set(on), move(±1) }, but for one that names its kind, any here but "list", "view" and "grid"; a "page"
 //         opens further, and closes by itself once its row is gone. section: a heading over the rows that share it
+//         filter: a long page (every app): the search line's words while it is open, and what is typed finds its rows by
+//         their name and words; deep, on a row: only a search shows it
 //   { kind: "text", value, save(text), title, hint, action, check(text), text, secret }     typed in a panel (TextPanel.qml): ⏎
 //         saves, Esc doesn't. title: the panel's, else the row's name; action: its button's word; check: why it can't be that,
 //         or ""; secret: a password, neither shown nor filled in; without value it is an add row (glyph "plus")

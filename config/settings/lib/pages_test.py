@@ -21,7 +21,8 @@ ROWS = [(page, row) for page, p in RAW.items() for s in p["sections"] for row in
 # The launcher's pages whose settings are the window's own now (../moved_test.py)
 MOVED = ("theme", "topbar", "screensaver", "sounds", "launcherprefs", "mousescroll", "region",
          "display", "bottombar", "battery", "gamemode", "channel", "claudeaccess", "claudeaccounts", "askclaudeprefs", "crashreports", "compname", "remotelogin", "claudewrite",
-         "wifi", "places", "tailscale", "bluetooth")
+         "wifi", "places", "tailscale", "bluetooth",
+         "defaults", "appkeys", "startup", "bgapps", "ndapps", "browser", "homeprefs")
 
 
 def launcher():
@@ -57,8 +58,7 @@ class Pages(unittest.TestCase):
 
     def test_levels_are_the_launchers(self):
         levels = {*launcher(), *launcher().values()}
-        self.assertEqual([row["level"] for _, row in ROWS if "level" in row and row["level"] not in levels | {"ndapps"}], [])
-        self.assertIn('"ndapps"', (SHELL / "InstallLevels.qml").read_text())
+        self.assertEqual([row["level"] for _, row in ROWS if "level" in row and row["level"] not in levels], [])
 
     def test_every_launcher_page_is_here(self):
         # a page of the launcher's Settings by itself or by one of the levels under it

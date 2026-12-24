@@ -4,6 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
+import testapps
 import testnet
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,12 +106,12 @@ echo "$*" >> "$HOME/nightdrive.asked"
 [[ -e $HOME/slow && $3 != --json ]] && { echo "Working"; sleep 4; echo "Still"; }
 case "$1 $2" in
   "channel ") cat "$HOME/channel" 2>/dev/null || echo stable ;;
-  "mcp status") printf '{"claude": true, "server": %s}\n' "$([[ -e $HOME/tools ]] && echo true || echo false)" ;;
+  "mcp status") printf '{"claude": true, "server": %%s}\n' "$([[ -e $HOME/tools ]] && echo true || echo false)" ;;
   "mcp install") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else : > "$HOME/tools"; fi ;;
   "mcp remove") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else rm -f "$HOME/tools"; fi ;;
-  "claude accounts") exec "$HOME/.config/topbar/scripts/claude-accounts" "${@:3}" ;;
+  "claude accounts") exec "$HOME/.config/topbar/scripts/claude-accounts" "${@:3}" ;;%s
 esac
-"""
+""" % testapps.PLUGINS
 BATTERY = {"type": "Battery", "capacity": 71, "status": "Discharging", "power_now": 8500000, "temp": 471, "energy_full": 57900000,
            "energy_full_design": 69300000, "cycle_count": 329}
 
@@ -207,11 +208,12 @@ def fill(home, env):
     screens(home)
     machine(home, env)
     testnet.fill(home)
+    testapps.fill(home, env)
     (home / "open-apps").write_text("slack\norg.keepassxc.keepassxc\norg.gnome.gedit\n")
     (home / "dump.json").write_text(json.dumps(DUMP))
     cache = home / ".cache/nightdrive"
     cache.mkdir(parents=True, exist_ok=True)
-    (cache / "plugins").write_text("deck\nnotes\ncontacts\ntasks\ntailscale\n")
+    (cache / "plugins").write_text("deck\nnotes\ncontacts\ntasks\ntailscale\nhome-assistant\n")
     # Not the user's own choices, which testwin's home has for the look: every setting at its default
     settings = home / ".config/nightdrive/settings"
     shutil.rmtree(settings, ignore_errors=True)
