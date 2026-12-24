@@ -32,7 +32,11 @@ SCRIPT = r"""
   const from = mid(el), out = { before: lows() };
   fire(el, "pointerdown", from);
   await until("the hold", () => el.matches(".lifted"));
-  out.wiggle = getComputedStyle(tile("notes")).animationName;
+  // WebKitGTK here may ask for less motion (GTK's own setting): then the outline is the sign, as homeedit.css has it
+  out.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const notes = getComputedStyle(tile("notes"));
+  out.sign = out.still ? notes.outlineStyle : notes.animationName;
+  out.turns = CSS.supports("rotate", "1deg") && CSS.supports("translate", "1px 1px") && CSS.supports("scale", "1.04");
   const goal = mid(tile("deck"));
   fire(el, "pointermove", { clientX: goal.clientX - 60, clientY: goal.clientY });
   out.dragged = lows();
@@ -66,7 +70,8 @@ class HomeEditWebKitTest(unittest.TestCase):
             httpd.server_close()
         s = json.loads(s) if isinstance(s, str) else s
         self.assertEqual(s["before"][0], "deck")
-        self.assertEqual(s["wiggle"], "arrange-wiggle")
+        self.assertEqual(s["sign"], "dashed" if s["still"] else "arrange-wiggle")
+        self.assertTrue(s["turns"])
         self.assertEqual(s["dragged"][0], "reader")
         self.assertLess(s["off"], 12)               # under the finger (its middle was held; its growth is a slide)
         self.assertEqual(s["dropped"], s["dragged"])

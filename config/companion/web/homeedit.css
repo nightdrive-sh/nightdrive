@@ -11,6 +11,8 @@ section.home > .tile img { -webkit-user-drag: none; }
 section.home > .tile:is(.lifted, .landing) { z-index: 2; }
 section.home > .tile.lifted { scale: 1.04; border-color: var(--primary); box-shadow: 0 12px 32px rgb(0 0 0 / .55); }
 .arranging .askfab { display: none; }
+/* A tap on Dictate or an action only ends it: they act on the press itself, before the click homeedit.js takes */
+.arranging .side { pointer-events: none; }
 .arrange-done { flex: none; height: 44px; min-width: 76px; }
 @media (prefers-reduced-motion: no-preference) {
   section.home > .tile { transition: scale .18s ease-out; }

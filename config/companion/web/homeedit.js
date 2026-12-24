@@ -171,14 +171,14 @@ function unpress() {
   setTimeout(() => { if (!holding()) home.released(); }, 60);       // past the tap's click, which wants its target there
 }
 
-// el: the home. what: { list(): the tiles on it in order, place(list): their widths for an order, drop(ids, id): the order to
+// el: the home. what: { can(): whether they may be put in order now, list(): the tiles on it in order, place(list): their widths for an order, drop(ids, id): the order to
 // keep with the tile id just put down, released(): what was not drawn meanwhile may be }
 export function arrange(el, what) {
   box = el;
   home = what;
   box.addEventListener("pointerdown", e => {
     const tile = e.target.closest(".tile");
-    if (!tile || !e.isPrimary || e.button !== 0 || holding()) return;
+    if (!tile || !e.isPrimary || e.button !== 0 || holding() || !home.can()) return;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, el: tile, timer: setTimeout(lift, on ? LIFT_MS : HOLD_MS) };
   });
   addEventListener("pointermove", e => {
@@ -203,7 +203,7 @@ export function arrange(el, what) {
     if (!on) return;
     const bar = e.target.closest(".top"), tile = e.target.closest("section.home .tile");
     if (bar || e.target.closest("section.home")) { e.stopPropagation(); e.preventDefault(); }
-    if (!tile && performance.now() - droppedAt > GHOST_MS) doneEditing();
+    if (bar || !tile && performance.now() - droppedAt > GHOST_MS) doneEditing();
   }, true);
   document.addEventListener("keydown", e => {
     if (!on) return;

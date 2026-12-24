@@ -13,7 +13,7 @@
 // view (Sessions opens the sessions as they were when the app has them, snapshot.js). Tasks, Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. A tile for a plugin the
 // computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up.
-import { arranged, moved, order, setOrder } from "./homeorder.js";      // first: it hears the state before the home
+import { arranged, known, moved, order, setOrder } from "./homeorder.js";      // first: it hears the state before the home
 import { esc, store, subscribe, toast } from "./api.js";
 import { hostName, onOff } from "./off.js";
 import { tasksTile } from "./tiletasks.js";
@@ -112,7 +112,7 @@ function write() {
   for (const t of list) t.render(box.querySelector(`[data-tile="${t.id}"]`));
 }
 arrange(box, {
-  list: () => shown, place,
+  can: known, list: () => shown, place,
   drop(ids, id) {
     // put back where it was: nothing to keep
     if (ids.join(" ") !== drawn) setOrder(moved(order(), ids, id));

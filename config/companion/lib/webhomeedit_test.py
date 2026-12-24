@@ -131,7 +131,22 @@ await until(ready); await until(`!localStorage.getItem("nightdrive.home.order")`
 out.sent = await ev(seen);
 // A tile that isn't on the page now keeps its place in the order, and one never placed is last
 out.moved = await ev(`import("/homeorder.js").then(m => [m.moved(["a", "gone", "b", "c"], ["c", "a", "b", "new"], "c"),
-  m.moved(["a", "b", "gone"], ["a", "new", "b"], "b"), m.moved([], ["b", "a"], "b")])`);
+  m.moved(["a", "b", "gone"], ["a", "new", "b"], "b"), m.moved([], ["b", "a"], "b"),
+  m.moved(["tasks", "reader", "deck"], ["today", "tasks", "reader", "deck"], "tasks")])`);
+// With the side panel beside it: a tap on an action ends it and runs nothing
+if (+W > 600) {
+  p = await mid("notes");
+  await touch("touchStart", p.x, p.y); await sleep(700); await touch("touchEnd"); await sleep(500);
+  p = await ev(`(() => { const r = document.querySelector(".actions .slots").getBoundingClientRect(); return { x: r.left + 60, y: r.top + 30 }; })()`);
+  await touch("touchStart", p.x, p.y); await touch("touchEnd"); await sleep(400);
+  out.action = await ev(`${arranging} || !!document.querySelector(".scrim")`);
+}
+// The computer's order not known yet: a hold does nothing
+await ev(`import("/api.js").then(m => { m.store.state = { ...m.store.state, home: undefined }; })`);
+p = await mid("notes");
+await touch("touchStart", p.x, p.y); await sleep(700);
+out.unknown = await ev(arranging);
+await touch("touchEnd");
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -206,7 +221,10 @@ class HomeEditTest(unittest.TestCase):
         self.assertIn("studio", s["kept"])
         self.assertEqual(orders, {kind: ["tasks", "today", "studio", "deck"]})      # the other kind's left alone
         self.assertEqual(s["sent"][2], "studio")
-        self.assertEqual(s["moved"], [["c", "a", "gone", "b", "new"], ["a", "gone", "new", "b"], ["b", "a"]])
+        self.assertEqual(s["moved"], [["c", "a", "gone", "b", "new"], ["a", "gone", "new", "b"], ["b", "a"],
+                                      ["today", "tasks", "reader", "deck"]])
+        self.assertFalse(s.get("action"))
+        self.assertFalse(s["unknown"])
         return s
 
     def test_phone(self):

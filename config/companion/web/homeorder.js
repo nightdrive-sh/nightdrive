@@ -27,14 +27,15 @@ export function arranged(list) {
   return [...list].sort((a, b) => at(a) - at(b));       // (a stable sort)
 }
 
-// The order to keep when the tile id was put in its place in shown (the ids on the page). One that isn't on the page now
-// but was once (Forge's, between prints) keeps its place beside its neighbours
+// Whether the order is known: before the computer has said (an app opened with it off, its last state from before this),
+// one made here would take the place of one it may have
+export const known = () => !!(mine[kind()] || store.state?.home);
+
+// The order to keep when the tile id was put in its place in shown (the ids on the page): the page's own, and one that
+// isn't on it now but was once (Forge's, between prints) stays after the one it came after, id aside
 export function moved(ids, shown, id) {
-  const all = ids.filter(i => i !== id);
-  // those never placed before are where the page shows them: last, in its order
-  for (const i of shown) if (i !== id && !all.includes(i)) all.push(i);
-  const at = shown.indexOf(id), next = shown[at + 1], prev = shown[at - 1];
-  all.splice(next ? all.indexOf(next) : prev ? all.indexOf(prev) + 1 : 0, 0, id);
+  const all = [...shown], old = ids.filter(i => i !== id);
+  old.forEach((i, n) => { if (!all.includes(i)) all.splice(n ? all.indexOf(old[n - 1]) + 1 : 0, 0, i); });
   return all;
 }
 
