@@ -40,7 +40,9 @@ Item {
 
     AppPageHeader {
         id: head
-        x: backButton.room; width: parent.width - x      // the back arrow before it has room of its own (PageBack)
+        width: parent.width
+        back: true
+        onBackClicked: page.back()
         c: page.c
         title: page.t ? page.t.name : "Your own model"
         subtitle: page.form.made ? page.form.made.size.map(n => Math.round(n)).join(" × ") + " mm" : " "
@@ -58,7 +60,6 @@ Item {
             onClicked: page.toClaude()
         }
     }
-    PageBack { id: backButton; c: page.c; head: head; keys: "Esc"; onClicked: page.back() }
 
     Stage {
         id: stage

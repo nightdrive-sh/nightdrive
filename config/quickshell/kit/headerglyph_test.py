@@ -57,6 +57,7 @@ def findings(src, header=False):
 
 RUNNER = """
 import QtQuick
+import QtTest
 import Quickshell
 import qs.kit
 ShellRoot {
@@ -64,7 +65,9 @@ ShellRoot {
         id: win; implicitWidth: 900; implicitHeight: 400
         AppLook { id: look }
         AppPageHeader {
-            id: bare; width: 900; c: look; title: "Bare"
+            id: bare; width: 900; c: look; title: "Bare"; back: true
+            property int backs: 0
+            onBackClicked: backs++
             AppHeaderButton { id: glyph; c: look; glyph: "pencil" }
             AppIconButton { id: small; c: look; glyph: "x" }
             ClaudeButton { id: robot; c: look }
@@ -76,18 +79,22 @@ ShellRoot {
             AppButton { id: dots; c: look; large: true; glyph: "ellipsis" }
             ClaudeButton { id: robotPill; c: look }
         }
+        TestCase { id: hand; when: false; name: "header" }
         function mid(item, head) { return item.mapToItem(head, 0, item.height / 2).y - head.nameItem.y - head.nameItem.height / 2 }
         Timer {
             running: true; interval: 300
             onTriggered: { try { measure() } catch (e) { console.warn("RESULT " + JSON.stringify({ error: String(e) })) } Qt.quit() }
             function measure() {
                 const out = {
-                    off: [win.mid(glyph, bare), win.mid(small, bare), win.mid(robot, bare), win.mid(pill, pills), win.mid(robotPill, pills)],
+                    off: [win.mid(glyph, bare), win.mid(small, bare), win.mid(robot, bare), win.mid(pill, pills), win.mid(robotPill, pills), win.mid(bare.backItem, bare)],
+                    back: [bare.backItem.visible, pills.backItem.visible, bare.nameItem.x - pills.nameItem.x, bare.backItem.x + bare.backItem.width <= bare.nameItem.x],
                     sizes: [glyph, robot, dots, robotPill].map(b => [b.width, b.height]),
                     full: dots.fullWidth,
                     glyphs: [glyph.glyphSize, dots.glyphSize, robotPill.glyphSize],
                     bare: [robot.bare && robot.quiet, robotPill.bare]
                 }
+                hand.mouseClick(bare.backItem)
+                out.backs = bare.backs
                 robot.asks = true
                 out.asking = !robot.quiet && robot.strong && robot.labelShown
                 out.askingOff = win.mid(robot, bare)
@@ -135,6 +142,8 @@ class Drawn(unittest.TestCase):
             self.assertLessEqual(abs(off), 0.5, r)       # an odd height is half a pixel off
         self.assertEqual(r["sizes"], [[36, 36]] * 4)
         self.assertEqual(r["glyphs"], [18, 18, 18])
+        self.assertEqual(r["back"], [True, False, 44, True])     # the arrow before the name, which makes room
+        self.assertEqual(r["backs"], 1)
         self.assertEqual(r["full"], 36)      # what a bar measures is what is drawn
         self.assertEqual(r["bare"], [True, False])
         self.assertTrue(r["asking"])

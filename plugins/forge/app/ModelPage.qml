@@ -41,9 +41,10 @@ Item {
 
     AppPageHeader {
         id: head
-        // The back arrow before it has room of its own (PageBack); beside the choices it is the bed's alone, as they
-        // run the window's height (#4848)
-        x: backButton.room; width: (page.stacked ? parent.width : parent.width - page.sideWidth) - x
+        // Beside the choices it is the bed's alone, as they run the window's height (#4848)
+        width: page.stacked ? parent.width : parent.width - page.sideWidth
+        back: true; backKeys: "h"
+        onBackClicked: page.back()
         c: page.c
         title: page.row ? page.row.name : ""
         subtitle: page.item ? [page.several ? page.store.amount(page.item, 1) : page.draft.model, page.item.size.map(n => Math.round(n)).join(" × ") + " mm"].join("  ·  ") : ""
@@ -57,7 +58,6 @@ Item {
         // Last: the window's corner, as in every app (#5131); a bare glyph as its neighbours (#5433)
         ClaudeButton { c: page.c; visible: page.claudeButton; asks: page.asks; tip: "Talk about it with Claude"; onClicked: page.toClaude() }
     }
-    PageBack { id: backButton; c: page.c; head: head; keys: "h"; onClicked: page.back() }
 
     // --- The bed ---
     Stage {

@@ -291,7 +291,9 @@ ShellRoot {
                     title: win.searching ? "Search" : win.innerRow ? win.innerRow.title || Rows.control(win.innerRow, moved.controls)?.name || win.innerRow.name : win.current ? win.current.name : ""
                     subtitleRoom: false
                     indent: win.look.inset + win.look.rowPad        // level with the rows' icons
-                    AppHeaderButton { c: win.look; visible: !!win.innerRow && !win.searching; glyph: "arrow-left"; tip: "Back to " + (win.trail.length > 1 ? win.trail[win.trail.length - 2].name : win.current ? win.current.name : ""); keys: "Esc"; tipAlign: "right"; onClicked: win.leave() }
+                    back: !!win.innerRow && !win.searching
+                    backTip: "Back to " + (win.trail.length > 1 ? win.trail[win.trail.length - 2].name : win.current ? win.current.name : "")
+                    onBackClicked: win.leave()
                     AppHeaderButton { c: win.look; visible: !keys.navShown; glyph: "panel-left"; tip: "Pages"; keys: "Tab"; tipAlign: "right"; onClicked: keys.toSidebar() }
                 }
                 AppSearchField {
