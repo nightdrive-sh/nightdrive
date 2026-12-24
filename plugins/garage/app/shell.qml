@@ -16,7 +16,7 @@ ShellRoot {
         implicitWidth: 880
         implicitHeight: 600
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: { garageKeep.close(); Qt.quit() }     // the user's own close: the next start has the VM alone
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         VmCtl { id: ctl }
@@ -239,6 +239,10 @@ ShellRoot {
         }
     }
 
+    // Where the window is, over a restart, a crash and a reload on save (#5906)
+    GarageKeep { id: garageKeep; win: win; ctl: ctl; snapshots: page.snapshotList }
+    // kit/app.sh's restart: not the user's own close, so all of the place comes back
+    IpcHandler { target: "leave"; function quit(): void { garageKeep.leave(); Qt.quit() } }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

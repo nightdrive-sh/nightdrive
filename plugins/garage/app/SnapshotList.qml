@@ -151,6 +151,7 @@ ColumnLayout {
         z: 2
         model: root.snaps
         currentIndex: root.current
+        highlightMoveDuration: 0
         spacing: 2
         delegate: AppRow {
             id: row

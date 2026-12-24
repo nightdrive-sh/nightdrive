@@ -46,6 +46,7 @@ Virtual machines from a ready-made Fedora image or any ISO, fast enough to forge
 - **A bigger disk:** a disk grown in Settings grows the VM's root partition and filesystem at its next start, nothing to do in it: a Linux with systemd 256 or newer (Fedora 41+, Arch), its root the disk's last partition (ext4, xfs or btrfs; not LVM or encrypted). Another guest (Ubuntu 24.04, Windows) sees the new space unpartitioned: grow it there.
 - **Snapshots:** a snapshot's duplicate shares its space on the disk. Beside each snapshot is the space it alone keeps.
 - **Closing the window** doesn't stop a machine being made or a snapshot being copied. If one is cut short anyway (a crash, a power cut), the next start or change puts the VM's disk back as it was.
+- **Where you were:** after a restart, an update or a crash Garage opens on the same machine and snapshot. Closed by you it opens on the same machine.
 - **`ssh NAME`:** each running VM has a port of its own, kept in ~/.ssh/config.d/garage (Garage adds `Include config.d/garage` to ~/.ssh/config). It forwards the VM's port 22.
 - **Where they live:** your VMs live in ~/.local/share/nightdrive/garage, and stay there if you remove Garage.
 - **The host:** a VM reaches your computer's local services too: 10.0.2.2 in it is the host's 127.0.0.1. Keep that in mind before running something you don't trust in one.
