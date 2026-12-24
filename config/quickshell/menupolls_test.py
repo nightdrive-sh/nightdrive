@@ -144,7 +144,8 @@ class MenuPolls(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp) / "app"
             (app / "kit").mkdir(parents=True)
-            for d in (HERE, HERE / "kit"):
+            (app / "prefs").mkdir()
+            for d in (HERE, HERE / "kit", HERE / "prefs"):
                 for f in d.iterdir():
                     if f.is_file() and f.suffix in (".qml", ".js", "") and f.name not in ("shell.qml", "AppImagePreview.qml"):
                         (app / f.relative_to(HERE)).symlink_to(f)

@@ -78,9 +78,10 @@ class TailscaleLevel(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app, home, run = (Path(tmp) / n for n in ("app", "home", "run"))
             (app / "kit").mkdir(parents=True)
+            (app / "prefs").mkdir()
             (home / "bin").mkdir(parents=True)
             run.mkdir(mode=0o700)
-            for d in (HERE, HERE / "kit"):
+            for d in (HERE, HERE / "kit", HERE / "prefs"):
                 for f in d.iterdir():
                     if f.is_file() and f.suffix in (".qml", ".js", "") and f.name not in ("shell.qml", "AppImagePreview.qml"):
                         (app / f.relative_to(HERE)).symlink_to(f)
