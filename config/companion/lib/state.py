@@ -21,6 +21,7 @@ import control
 import deckapi
 import devices
 import forgeview
+import homeorder
 import inbox
 import mic
 import noteview
@@ -89,6 +90,8 @@ class State:
         self.forge.changed = self.wake.set
         # Studio's control surface on an iPad (#5726): its window's socket, or the demo's made-up song
         self.studiolive = studiolive_demo.Demo() if demo else studiolive.Live()
+        # The order the home's tiles were put in, for each kind of device (#5945)
+        self.home = homeorder.Demo() if demo else homeorder.Order()
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -158,6 +161,8 @@ class State:
                 "inbox": self.inbox.state(),
                 # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge, recorder, podcasts)
                 "plugins": self._plugins(),
+                # the order the home's tiles were put in: {phone: [ids], pad: [ids]} (homeorder.py)
+                "home": self.home.state(),
                 # Settings › Region: {name, time}, the clock's pattern the page writes times with (web/region.js)
                 "region": self.region.state(),
                 # the lid is closed: the dictation key wants the app's microphone (mic.py), and the app keeps awake

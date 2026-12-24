@@ -113,6 +113,8 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 @media (max-width: 600px) {
   body.at-home section.home, .left:has(> .swiping) > section.home { grid-auto-rows: max-content; gap: 12px; align-content: start; }
   section.home.has-tall { grid-template-rows: none; }
+  /* Now playing's row put after a lone tile (homeedit.js): the next one fills the place beside that */
+  section.home { grid-auto-flow: row dense; }
   .tile { border-radius: 16px; }
   .tile.tall { grid-column: span 6; min-height: 180px; }
   .tile.low { grid-column: span 3; }

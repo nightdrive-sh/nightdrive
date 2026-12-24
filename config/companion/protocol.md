@@ -72,6 +72,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
   "plugins": ["calendar", "deck", "forge"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
+  "home": { "phone": ["tasks", "today", "reader", "deck"] },  // the order the home's tiles were put in, below
   "region": {"name": "Finland", "time": "H:mm"},  // Settings › Region (regions.json's time pattern: H HH h hh mm AP):
                                   // every time the page writes is in it, not the browser's locale (web/region.js)
   "deck": { "running": true, "playing": true, "title": "Blue Eyes", … },  // what Deck plays, below (§ Deck)
@@ -105,6 +106,12 @@ has the event stream open, the server also keeps it in `$XDG_RUNTIME_DIR/nightdr
 (`{"away", "why", "pid", "start"}`, written when it changes, removed when no page watches): away, `claude-notify` waits
 for the page's answer even when the session's window has the keyboard. It trusts the file only while that process
 (`pid` with its start time from `/proc`) runs.
+
+`home` has the order the home's tiles were put in by hand (`web/homeedit.js`), for each kind of device it was done on:
+`phone`, `pad` (the device's own size, not the window's). `POST /api/home/phone` `{ "order": ["reader", "deck", …] }`
+sets one: tiles' ids, each once, at most 64 (else 400). It is kept in the shared settings (`settings/companion.json`,
+`lib/homeorder.py`). A tile it doesn't name goes last; one it names that isn't drawn now keeps its place. The page keeps
+an order the computer hasn't taken yet and sends it once it answers.
 
 ## Sessions
 

@@ -12,6 +12,7 @@ import "./tasks.js";
 import "./card.js";
 import { needCount } from "./home.js";
 import "./askfab.js";
+import { editing, onEditing } from "./homeedit.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { onSide, sideShown, toggleSide } from "./sidepanel.js";
@@ -79,9 +80,9 @@ function render(state) {
       ${state?.demo ? '<span class="demo">Demo</span>' : ""}</div>
     <div class="top-c"><div class="brand${window.nightdrive?.settings ? " tappable" : ""}"><img src="/logo.svg" height="18" alt="Nightdrive"><span>${esc(state?.host || "Nightdrive")}</span><i class="link ${store.online ? "" : "off"}"
       title="${store.online ? "Connected" : "No connection"}"></i></div></div>
-    <div class="top-r">${presenceButton(state)}
+    <div class="top-r">${editing() ? '<button class="pill arrange-done">Done</button>' : `${presenceButton(state)}
       <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button>
-      <button class="side-btn${sideShown() ? " on" : ""}" aria-label="Dictate and Actions" aria-pressed="${sideShown()}">${icon("panel-right", 22)}</button></div>`;
+      <button class="side-btn${sideShown() ? " on" : ""}" aria-label="Dictate and Actions" aria-pressed="${sideShown()}">${icon("panel-right", 22)}</button>`}</div>`;
   update.hidden = !stale;
   document.body.classList.toggle("stale", !!stale);
   theme(state?.theme);
@@ -91,6 +92,7 @@ function render(state) {
 
 subscribe(render);
 onSide(() => render(store.state));
+onEditing(() => render(store.state));       // Done in place of the bar's buttons while the tiles are put in order
 setInterval(() => render(store.state), 20000);
 // Before the stream's first state, the last one's theme and slots (off.js): the app opens with the computer off too
 store.state = keptState();

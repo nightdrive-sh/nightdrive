@@ -1,0 +1,28 @@
+/* The home's tiles being put in order (homeedit.js, #5945): they wiggle, each out of step with the next, the tall ones
+   less as their edges are further off. With Reduce motion they stand still in a dashed outline instead */
+section.home > .tile { -webkit-touch-callout: none; }
+section.home > .tile img { -webkit-user-drag: none; }
+/* A turned tile, or one held past the edge, doesn't widen the home; out over the page's side padding, so the one that is
+   up isn't cut at its edge */
+.arranging section.home { overflow-x: hidden; margin-inline: -16px; padding-inline: 16px; }
+.arranging section.home > .tile { cursor: grab; }
+.arranging section.home > .tile:active { filter: none; }
+.arranging section.home > .tile.lifted { cursor: grabbing; }
+section.home > .tile:is(.lifted, .landing) { z-index: 2; }
+section.home > .tile.lifted { scale: 1.04; border-color: var(--primary); box-shadow: 0 12px 32px rgb(0 0 0 / .55); }
+.arranging .askfab { display: none; }
+.arrange-done { flex: none; height: 44px; min-width: 76px; }
+@media (prefers-reduced-motion: no-preference) {
+  section.home > .tile { transition: scale .18s ease-out; }
+  .arranging section.home > .tile:not(.lifted) { animation: arrange-wiggle .32s ease-in-out infinite alternate; }
+  .arranging section.home > .tile:nth-child(2n) { animation-delay: -.19s; animation-duration: .29s; }
+  .arranging section.home > .tile:nth-child(3n) { animation-delay: -.1s; animation-duration: .35s; }
+  .arranging section.home > .tile.low { --turn: .7deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arranging section.home > .tile:not(.lifted) { border-color: transparent; outline: 1.5px dashed var(--primary); outline-offset: -1px; }
+}
+@keyframes arrange-wiggle {
+  from { rotate: calc(-1 * var(--turn, .2deg)); }
+  to { rotate: var(--turn, .2deg); }
+}

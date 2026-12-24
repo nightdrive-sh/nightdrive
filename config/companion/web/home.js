@@ -13,6 +13,7 @@
 // view (Sessions opens the sessions as they were when the app has them, snapshot.js). Tasks, Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. A tile for a plugin the
 // computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up.
+import { arranged, moved, order, setOrder } from "./homeorder.js";      // first: it hears the state before the home
 import { esc, store, subscribe, toast } from "./api.js";
 import { hostName, onOff } from "./off.js";
 import { tasksTile } from "./tiletasks.js";
@@ -20,6 +21,7 @@ import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
 import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, podcastsCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
+import { arrange, doneEditing, holding } from "./homeedit.js";
 import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE } from "./viewslide.js";
 
@@ -28,7 +30,7 @@ export { needCount };
 const left = document.querySelector(".left");
 const box = left.querySelector("section.home");
 
-// In order: the tall ones first, then the low ones
+// In order: the tall ones first, then the low ones. You may put them in another, each among its own (homeedit.js, #5945)
 const TILES = [tasksTile, todayTile, deckTile, forgeCard, sessions, askCard, inboxCard, notesCard, recorderCard, podcastsCard, desktopCard, studioCard, readerCard];
 const VIEWS = TILES.filter(t => t.app && !t.open);
 
@@ -36,6 +38,12 @@ const VIEWS = TILES.filter(t => t.app && !t.open);
 // older server) a plugin's tile waits.
 // `when`: a tile only some clients have (Desktop: the app's)
 const present = () => TILES.filter(t => (!t.plugin || (store.state?.plugins || []).includes(t.plugin)) && (!t.when || t.when()));
+
+// ... in the order they were put in (homeorder.js), the tall ones still first
+function ordered() {
+  const list = arranged(present());
+  return [...list.filter(t => t.size === "tall"), ...list.filter(t => t.size === "low")];
+}
 
 // Each low card's span in the six columns where the home is wide (home.css): two in a row up to six cards, past that
 // three in a row, the rows as even as they go and the shorter ones first, so Now playing (the first, with its
@@ -53,21 +61,29 @@ export function lowSpans(n) {
 // Only the tiles that come or go are touched: the others stay the elements they were. Writing the whole home anew emptied
 // its scroller, and Tasks' fit() measures before the rest is filled in: WebKit then put a phone's scrolled home back at
 // its top each time a card came or went, as Forge's does with a print or a printer that stops answering (#5751)
-let drawn = "";
+let drawn = "", shown = [];      // the ids, and the tiles, on the page in order
 function draw(list) {
-  const tall = list.filter(t => t.size === "tall"), low = list.filter(t => t.size === "low");
-  // a lone tall tile takes the row; on a phone a lone last low card does (home.css .odd), Now playing always
-  const rest = low.filter(t => t.id !== "deck");
-  box.classList.toggle("has-tall", tall.length > 0);
-  const spans = lowSpans(low.length);
   const had = new Map([...box.children].map(el => [el.dataset.tile, el]));
   for (const [id, el] of had) if (!list.some(t => t.id === id)) el.remove();
   let next = box.firstElementChild;
   for (const t of list) {
     const el = had.get(t.id) || create(t);
-    // the order never changes (TILES), so one that was there is already in its place
+    // one already in its place isn't touched, only what was put elsewhere
     if (el === next) next = el.nextElementSibling; else box.insertBefore(el, next);
-    // its place in the grid, which the others' coming and going changes; its other classes are its own (render)
+  }
+  place(list);
+}
+
+// Each tile's place in the grid for that order, which the others' coming and going changes; its other classes are its
+// own (render)
+function place(list) {
+  const tall = list.filter(t => t.size === "tall"), low = list.filter(t => t.size === "low");
+  // a lone tall tile takes the row; on a phone a lone last low card does (home.css .odd), Now playing always
+  const rest = low.filter(t => t.id !== "deck");
+  box.classList.toggle("has-tall", tall.length > 0);
+  const spans = lowSpans(low.length);
+  for (const t of list) {
+    const el = box.querySelector(`[data-tile="${t.id}"]`);
     el.classList.toggle("lone", tall.length % 2 === 1 && t === tall.at(-1));
     el.classList.toggle("odd", rest.length % 2 === 1 && t === rest.at(-1));
     if (t.size === "low") el.style.setProperty("--wide", spans[low.indexOf(t)]);
@@ -83,11 +99,26 @@ function create(t) {
 }
 
 const keep = keepPlace(box);        // the scroll stays where it was through each draw (#5890)
-const render = () => keep(() => {
-  const list = present();
+let late = false;       // something to draw came while a finger was on a tile (homeedit.js holding)
+const render = () => {
+  if (holding()) { late = true; return; }
+  late = false;
+  keep(write);
+};
+function write() {
+  const list = ordered();
   const ids = list.map(t => t.id).join(" ");
-  if (ids !== drawn) { drawn = ids; draw(list); }
+  if (ids !== drawn) { drawn = ids; shown = list; draw(list); }
   for (const t of list) t.render(box.querySelector(`[data-tile="${t.id}"]`));
+}
+arrange(box, {
+  list: () => shown, place,
+  drop(ids, id) {
+    // put back where it was: nothing to keep
+    if (ids.join(" ") !== drawn) setOrder(moved(order(), ids, id));
+    render();
+  },
+  released: () => { if (late) render(); },
 });
 
 let current = "home";
@@ -126,6 +157,7 @@ const settle = id => {
 function show(id) {
   if (id !== "home" && !VIEWS.some(a => a.id === id)) id = "home";
   if (id === current) return;
+  doneEditing();
   if (current === "home") kept = box.scrollTop;
   const was = current;
   current = id;
