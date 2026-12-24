@@ -62,15 +62,15 @@ FocusScope {
     property string currentId: ""
     function relayout() {
         const keep = currentId
+        storyList.still = true          // new pages move the pick for a moment, which isn't the user moving it
         pages = Layout.pages(stories, cols, cellW / Math.max(1, cellH), rows)
         const i = keep ? stories.findIndex(s => s.id === keep) : -1
-        storyList.still = true
         current = i >= 0 ? i : 0
-        storyList.still = false
         currentId = stories[current] ? stories[current].id : ""
         if (split) previewTimer.restart()       // current may be the same index with another story at it
         pager.positionViewAtIndex(Layout.pageOf(pages, current), ListView.Beginning)
         pager.currentIndex = Layout.pageOf(pages, current)
+        storyList.still = false
         // The list keeps its rows where they were (StoryList); the keyboard's story stays in sight if it was
         if (listMode && (storyList.saw || !listLaid)) storyList.positionViewAtIndex(current, ListView.Contain)
         listLaid = listMode
