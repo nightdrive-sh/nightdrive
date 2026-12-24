@@ -53,6 +53,7 @@ ShellRoot {
     property bool leaving: false
     function closed(w) {
         if (leaving || windows.indexOf(w) < 0) return
+        if (windows.length === 1) place.close()     // the user's own close, said while its file is there to ask
         w.keepPlace()
         places.save()                       // on the disk at once, as when the last window went before #5452
         windows = windows.filter(x => x !== w)
@@ -60,7 +61,16 @@ ShellRoot {
         if (!windows.length) { quit(); return }
         Qt.callLater(() => w.destroy())
     }
+    // A file that was gone as its window came back (AppPlace): the window goes too, the last one showing nothing
+    function gone(w) {
+        if (leaving || windows.indexOf(w) < 0) return
+        if (windows.length === 1) { w.clear(); return }
+        windows = windows.filter(x => x !== w)
+        if (current === w) current = null
+        Qt.callLater(() => w.destroy())
+    }
     function quit() {
+        place.close()                       // after a leave() (a restart) it says nothing
         leaving = true
         for (const w of windows) w.keepPlace()
         places.save()
@@ -69,18 +79,22 @@ ShellRoot {
 
     ViewerIpc { app: app }
     // `viewer quit` and `restart` (the kit's app.sh) ask this first; there is nothing to save but the places
-    IpcHandler { target: "leave"; function quit(): void { app.quit() } }
+    IpcHandler { target: "leave"; function quit(): void { place.leave(); app.quit() } }
 
-    // Over Quickshell's reload (an update, a change to the app) every window opens again on its file, page and zoom.
-    // Before #5452 there was one window, kept as the list's only entry. A first start opens one window, with nothing.
-    AppKeep {
+    // Over a restart, an update, a crash (#5906) and Quickshell's reload every window opens again on its file, page and
+    // zoom, the one last used last, so it is in front; `viewer FILE` then opens its own beside them. A first start, and one
+    // after the user closed them, opens one window, with nothing: each file's place is in Places anyway.
+    AppPlace {
+        id: place
         name: "viewer"
-        state: ({ windows: app.windows.map(w => w.kept), sidebar: places.sidebar })
+        state: ({ windows: app.windows.map(w => w.kept), last: app.windows.indexOf(app.current) })
+        more: ({ sidebar: places.sidebar })     // Places writes it to the disk a moment later
         onLoaded: kept => {
             if (kept && (kept.sidebar === true || kept.sidebar === false)) places.setSidebar(kept.sidebar)
-            const list = !kept ? [] : Array.isArray(kept.windows) ? kept.windows : kept.path ? [kept] : []
+            const list = kept && Array.isArray(kept.windows) ? kept.windows.slice() : []
+            if (kept && kept.last >= 0 && kept.last < list.length) list.push(list.splice(kept.last, 1)[0])
             for (const k of list) {
-                if (!k.path) continue
+                if (!k || !k.path) continue
                 const w = app.windows.find(x => x.idle && !x.path) || app.make()
                 w.resume(k)
             }
