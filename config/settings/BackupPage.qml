@@ -27,8 +27,9 @@ SettingsPage {
     }
 
     readonly property var st: backup.st
-    // Not set up, the page has only the way to it
-    readonly property bool none: backup.seen && !backup.configured
+    // Not set up, the page has only the way to it. From the status itself: of two properties one changes first, and for that
+    // moment the rows would be gone
+    readonly property bool none: st.configured === false
     readonly property var backUp: none
         ? command("", "Set up backup…", "archive", backup.setupSaid + ". " + backup.passwordSaid, "backup", "setup")
         : { kind: "action", wraps: true, off: !backup.configured || backup.busy, run: () => backup.start(),
@@ -85,7 +86,7 @@ SettingsPage {
         "daily-backup": { kind: "switch", on: backup.daily, set: on => backup.setDaily(on), off: !backup.configured || backup.turning, away: none, wraps: true,
             note: backup.configured ? backup.dailySaid : undefined },
         "kept-backups": { kind: "page", text: typeof st.snapshots === "number" ? st.snapshots + "" : "", off: !backup.configured, away: none, rows: keptRows },
-        "backup-unread": { kind: "page", text: (backup.sum.unreadable || 0) + "", away: !backup.sum.unreadable, rows: unreadRows },
+        "backup-unread": { kind: "page", text: !backup.configured ? "" : backup.sum.unreadable ? backup.sum.unreadable + "" : "None", off: !backup.configured, away: none, rows: unreadRows },
         "backup-excludes": { kind: "action", opens: true, off: !backup.configured, away: none, note: backup.excludesSaid, run: () => backup.openExcludes() },
         "backup-place": { kind: "copy", glyph: backup.local ? "hard-drive" : "server", copy: st.repository || "", text: st.repository || "", away: none,
             note: [st.repository_size ? backup.size(st.repository_size) : "", st.last_check ? "Checked " + backup.times.day(backup.times.parse(st.last_check)) : ""].filter(x => x).join(" · ") || undefined },

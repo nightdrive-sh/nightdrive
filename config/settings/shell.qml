@@ -79,9 +79,9 @@ ShellRoot {
             if (index < 0 && lost !== "") { index = shown.findIndex(r => r.id === lost); return }
             // The pick stays on its row as rows come and go around it (an output found)
             const at = on && !searching ? Rows.follow(shown, was) : -1
-            // One that went by itself (a network out of range): no pick until it is back or the keys move, as ⏎ would act on
+            // One that went by itself (a network out of range, a page's row that means nothing now): no pick until it is back or the keys move, as ⏎ would act on
             // another. One taken away (a trashed picture): the next in its place
-            if (at < 0 && was?.comes && !searching && page === rowsOf) { lost = on; index = -1 }
+            if (at < 0 && (was?.comes || current?.rows.some(r => r.id === on)) && !searching && page === rowsOf) { lost = on; index = -1 }
             else index = at >= 0 ? at : Math.max(0, Math.min(shown.length - 1, index))
             rowsOf = page
             if (moving) { moving = false; Qt.callLater(inSight) }
@@ -118,14 +118,16 @@ ShellRoot {
             wanted = model.pages.length ? null : { page: id, row: row, what: what }
             trail = []
             page = id
-            index = row ? Rows.at(shown, row) : 0
+            index = row ? Rows.find(shown, row) : 0
+            // Not there now, maybe until its page is read: no pick, as ⏎ would act on another, until it comes
+            if (index < 0) lost = row
             const it = row && what !== undefined && current ? current.rows.find(r => r.id === row) : null
             if (it && Rows.control(it, moved.controls)?.kind === "view") enter(it, what)
             else Qt.callLater(inSight)
         }
         function inSight() {
             if (grid) walls.positionViewAtIndex(index, GridView.Contain)
-            else if (index) list.positionViewAtIndex(index, ListView.Contain)
+            else if (index > 0) list.positionViewAtIndex(index, ListView.Contain)
             else list.positionViewAtBeginning()
         }
         function pick(i) { index = i; inSight() }
@@ -148,7 +150,7 @@ ShellRoot {
 
         function open(row) {
             if (!row) return
-            if (searching) { show(row.page, row.row); keys.toList(true); return }
+            if (searching) { show(row.page, row.row); keys.toList(); return }
             if (grid) { row.id ? moved.appearance.walls.use(row.id) : moved.appearance.walls.add(true); return }
             const control = Rows.control(row, moved.controls)
             if (!control) { Quickshell.execDetached(row.run || ["qs", "ipc", "call", "launcher", "openLevel", row.level]); return }
@@ -206,7 +208,7 @@ ShellRoot {
             function openView(page: string, row: string, what: string): void {
                 search.text = ""
                 win.place(page, row, what)
-                keys.toList(!win.view)
+                keys.toList()         // not by keys: that would pick the first row in place of one not there
             }
         }
 

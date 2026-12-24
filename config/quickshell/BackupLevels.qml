@@ -34,7 +34,7 @@ Item {
     }
     function opened() { prefs.read() }
     function entered(level) {
-        prefs.message = ""
+        prefs.message = prefs.dailyError = ""
         prefs.read()
         if (level === "backupkept") prefs.readKept()
         if (level === "backupunread") prefs.readUnread()

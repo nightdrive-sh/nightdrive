@@ -13,6 +13,7 @@ Scope {
     property bool active: false             // it shows: read again and again, closer while something runs
     property var st: ({})                   // nightdrive backup status --json
     property string message: ""             // what a command said when it didn't go through
+    property string dailyError: ""          // … and what the daily backup's switch said, on its own row: a run may hide the other
     property var kept: null                 // [snapshot], newest first; null = not read yet
     property string keptError: ""
     property var unread: null               // { count, files } or { error }
@@ -50,7 +51,7 @@ Scope {
         : running.total_bytes ? "Going through " + size(running.bytes_done) + " of " + size(running.total_bytes) : "Starting…"
     readonly property string progress: !busy ? "" : running && running.percent !== undefined && running.what === "backup" ? running.percent + " %" : "running…"
     readonly property bool daily: st.timer === "on"
-    readonly property string dailySaid: daily ? (st.next_run && !busy ? "Next: " + times.when(st.next_run) : "Once a day, when this computer is on")
+    readonly property string dailySaid: dailyError !== "" ? dailyError : daily ? (st.next_run && !busy ? "Next: " + times.when(st.next_run) : "Once a day, when this computer is on")
         : st.timer === "stopped" ? "Not running, and you didn’t turn it off"
         : st.timer === "unknown" ? "Can’t tell whether it runs (systemd didn’t answer)" : "Off: backups only when you start one"
     readonly property bool local: /^(local:)?\//.test(st.repository || "")
@@ -84,7 +85,7 @@ Scope {
     function read() { times.now = new Date(); statusProc.reread() }
     function readKept() { keptError = ""; keptProc.reread() }
     function readUnread() { unreadProc.reread() }
-    function setDaily(on) { message = ""; writer.write([bin, "backup", "timer", on ? "on" : "off"]) }
+    function setDaily(on) { dailyError = ""; writer.write([bin, "backup", "timer", on ? "on" : "off"]) }
     function start() {
         if (busy) return
         message = ""
@@ -127,7 +128,7 @@ Scope {
         name: "backup"
         onWritten: (job, text, code) => {
             p.changing()
-            if (code !== 0) p.message = p.last(text, "It didn’t change")
+            if (code !== 0) p.dailyError = p.last(text, "It didn’t change")
             if (!busy) statusProc.reread()
         }
     }

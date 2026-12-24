@@ -70,10 +70,16 @@ class Backup(Page):
         w.says("jq -r .timer ~/backup.json", "off by you")
         w.sh("echo 'No such unit' > ~/refuse")
         w.app.press("Return")
+        self.row(w, "Daily backup", "No such unit")             # on its own row, as the run has the other
         self.row(w, "Back up now", "Going through")
-        w.says(ACTS, "backup timer on")
         made.put(w.app.home, "backup", whole)
-        self.row(w, "Back up now", "No such unit")
+        self.row(w, "Back up now", "360 219 files")
+        self.row(w, "Daily backup", "No such unit")             # the run's end doesn't take it
+        w.sh("rm ~/refuse")
+        w.go("backup", "daily-backup")
+        w.app.press("Return")
+        self.row(w, "Daily backup", "Off: ")
+        w.app.press("Return")
         self.row(w, "Daily backup", "Next: ")
         w.go("backup", "back-up")
         w.sh("echo 'Another one runs' > ~/refuse")
@@ -87,6 +93,24 @@ class Backup(Page):
         w.go("backup", "backup-place")
         w.app.press("Return")
         w.says("cat ~/copied", "sftp:backup-box:/laptop")
+
+    def test_a_row_found_before_the_page_is_read(self):
+        """Its ⏎ is for that row, never for the first one, which backs up."""
+        w = Window(self)
+        w.app.call("settings", "openAt", "backup", "backup-unread")
+        w.app.ask({"keys": ["Return"], "quiet": 60})
+        self.row(w, "Files that couldn’t be read", "2")
+        w.shows("Files that couldn’t be read")
+        w.app.press("Return")
+        self.row(w, "mysql")
+        made.put(w.app.home, "backup", made.NO_BACKUP)
+        w.go("region")
+        w.go("backup")
+        self.row(w, "Set up backup…")
+        w.go("backup", "backup-unread")                         # not there at all: nothing is picked
+        self.assertEqual(w.picked(w.app.press("Return")), "")
+        self.assertEqual(w.sh("grep -c 'backup run' ~/nightdrive.asked"), "0")
+        self.assertEqual(w.sh("ls ~/.config/hypr/scripts/terminal.asked 2>/dev/null"), "")
 
     def test_lists(self):
         w = self.window()
