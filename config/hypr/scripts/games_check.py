@@ -92,7 +92,7 @@ def words(r):
         if r.get("cause") not in (None, "", "unknown"):
             line += f", likely {r['cause']}"
     elif r["result"] == "opens":
-        line += ", its picture still"
+        line += ", its picture still" if r.get("pictures", 1) else ", but no picture of its window could be taken"
     return line
 
 

@@ -9,6 +9,7 @@ frames can't be counted from outside.
 A game is closed as its window's close button does; one that doesn't go (it asks, or hangs) has its own processes ended,
 those whose environment says Steam started them for this game."""
 
+import contextlib
 import datetime
 import fcntl
 import json
@@ -46,6 +47,9 @@ DIFFERENT = 12          # of 255: less is a dither or a compression's noise
 MOVED = 0.002           # of the pixels, to call a picture another
 STEAM_CLASSES = {"steam", "steamwebhelper"}
 ERROR_TITLES = ("program error", "fatal error", "unity crash", "crash report", "unhandled exception")
+
+
+SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 
 
 class Stop(Exception):
@@ -171,6 +175,17 @@ def game_window(game, clients, before):
     return max(own, key=lambda c: c["size"][0] * c["size"][1], default=None)
 
 
+@contextlib.contextmanager
+def undisturbed():
+    """A second ^C, or a signal, while a game is being closed would leave it open. The closing takes a minute at most."""
+    old = {sig: signal.signal(sig, signal.SIG_IGN) for sig in SIGNALS}
+    try:
+        yield
+    finally:
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
+
+
 class Check:
     """One game's run, from its start to its end."""
 
@@ -187,6 +202,7 @@ class Check:
         self.last = b""
         self.began = desk.now()
         self.window_after = None
+        self.asked = False      # Steam was asked to start it
         self.stuck = ""         # why the next game can't be started after this one
 
     def look(self):
@@ -277,9 +293,8 @@ class Check:
                 break
         if not self.window:
             return "no-window", "its window went, and it still ran"
-        if not self.pictures:
-            raise Stop("No picture of the game's window could be taken (grim 1.5 or later is needed, and the screen on)")
-        return None if self.drew else ("blank", "")
+        # Without a picture nothing is known but that a window came: said so (games_check.words), not taken for a blank one
+        return None if self.drew or not self.pictures else ("blank", "")
 
     def close(self, late=0):
         """Closes it, and waits until Steam knows it ended, so the next one doesn't start beside it. late: seconds to
@@ -315,6 +330,7 @@ class Check:
         done = False
         try:
             self.desk.start(self.appid)
+            self.asked = True
             failed = self.wait_start() or self.wait_window() or self.watch()
             moving = not failed and self.moving()
             seen = self.window
@@ -326,7 +342,11 @@ class Check:
             code = self.run.exit_code() if failed else None
             done = True
         finally:
-            self.close(0 if done else LATE_WAIT)
+            if self.asked:
+                with undisturbed():
+                    if not done:
+                        print(f"Closing {self.game['name']}…", file=sys.stderr, flush=True)
+                    self.close(0 if done else LATE_WAIT)
         reason, detail = failed or ("", "")
         proton = steamlog.proton(self.run.command)
         r = {"id": self.game["id"], "name": self.game["name"],
@@ -358,6 +378,15 @@ def emulator():
 def ready(desk, root):
     if not shutil.which("grim") or not shutil.which("hyprctl"):
         raise Stop("A check needs Nightdrive's desktop (hyprctl and grim)")
+    # From another computer's ssh neither is set: every game would seem to have no window
+    try:
+        answer = subprocess.run(["hyprctl", "-j", "monitors"], capture_output=True, text=True, timeout=10).stdout
+        there = bool(json.loads(answer)) and bool(os.environ.get("WAYLAND_DISPLAY"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        there = False
+    if not there:
+        raise Stop("The desktop doesn't answer: run the check in a terminal on it (over ssh, HYPRLAND_INSTANCE_SIGNATURE "
+                   "and WAYLAND_DISPLAY must be set)")
     if desk.locked():
         raise Stop("The screen is locked: unlock it, then check")
     playing = (steamlog.steam_runs() and steamlog.running(root)) or next((g["name"] for g in games_running.mark_running(
@@ -372,11 +401,12 @@ def run(games, as_json, desk=None):
     os.makedirs(games_check.state_dir(), exist_ok=True)
     # So the game is closed then too: ended, or its terminal closed
     for sig in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(sig, lambda n, _: sys.exit(128 + n))
+        if signal.getsignal(sig) != signal.SIG_IGN:      # nohup's
+            signal.signal(sig, lambda n, _: sys.exit(128 + n))
     # Those not checked yet first, then the oldest results: a game that stops the check doesn't keep the rest from it
     kept = games_check.load()
     games = sorted(games, key=lambda g: kept.get(g["id"], {}).get("checked", ""))
-    done, stopped, check = [], "", None
+    done, stopped, check, status = [], "", None, 1
     with open(os.path.join(games_check.state_dir(), "games-check.lock"), "w", encoding="utf-8") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -402,11 +432,12 @@ def run(games, as_json, desk=None):
             if check and check.stuck and check.stuck != stopped:
                 stopped += ". " + check.stuck
             print(stopped, file=sys.stderr)
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, SystemExit) as e:
+            status = getattr(e, "code", None) or 130
             stopped = f"Stopped. {check.stuck}" if check and check.stuck else "Stopped"
             print(stopped, file=sys.stderr)
         finally:
             desk.rest()
     if as_json:
         print(json.dumps({"results": done, **({"stopped": stopped} if stopped else {})}, ensure_ascii=False))
-    return 1 if stopped else 0
+    return status if stopped else 0

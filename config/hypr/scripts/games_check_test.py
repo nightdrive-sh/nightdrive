@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import signal
 import sys
 import tempfile
 import unittest
@@ -206,10 +207,9 @@ class Results(Case):
         r = self.check({3: shaders, 500: begin, 510: show(window())})
         self.assertEqual((r["result"], r["detail"], self.made.stuck), ("plays", "", ""))
 
-    def test_no_picture_is_no_result(self):
-        with self.assertRaisesRegex(runner.Stop, "No picture"):
-            self.check({3: begin, 9: show(window())}, frame=lambda t: b"")
-        self.assertIn("close 0x1", self.desk.calls)
+    def test_no_picture_is_said(self):
+        r = self.check({3: begin, 9: show(window())}, frame=lambda t: b"")
+        self.assertEqual(games_check.words(r), "Opens, but no picture of its window could be taken")
 
     def test_steam_says_nothing(self):
         with self.assertRaises(runner.Stop):
@@ -246,6 +246,20 @@ class Windows(Case):
         with self.assertRaises(KeyboardInterrupt):
             self.check({3: begin, 9: show(window()), 12: interrupt})
         self.assertIn("close 0x1", self.desk.calls)
+
+    def test_a_second_interrupt_doesnt_leave_it_open(self):
+        def interrupt(d):
+            os.kill(os.getpid(), signal.SIGINT)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(KeyboardInterrupt):
+            self.check({3: begin, 9: show(window()), 12: interrupt, 14: interrupt}, stubborn=True)
+        self.assertEqual(self.desk.calls[-1], "kill TERM [7]")
+        self.assertIs(signal.getsignal(signal.SIGINT), signal.default_int_handler)
+
+    def test_nothing_to_close_without_steam(self):
+        with mock.patch.object(Desk, "start", side_effect=runner.Stop("Steam isn't installed")), \
+                self.assertRaises(runner.Stop):
+            self.check({})
+        self.assertEqual((self.made.stuck, self.desk.t), ("", 0))
 
     def test_interrupted_before_it_came_up(self):
         def interrupt(d):
@@ -350,6 +364,25 @@ class Command(Case):
                 with self.assertRaises(ZeroDivisionError):
                     runner.run([GAME, OTHER], False, desk)
         self.assertEqual(order, ["steam:400"])
+
+    def test_ended_by_a_signal(self):
+        def end(d):
+            os.kill(os.getpid(), signal.SIGTERM)
+        desk = Desk(self.root, {3: begin, 9: show(window()), 12: end}, stubborn="always")
+        for sig in runner.SIGNALS:
+            self.addCleanup(signal.signal, sig, signal.getsignal(sig))
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        with mock.patch.object(runner, "ready"), mock.patch.object(runner.games_library, "steam_root", lambda: self.root), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(runner.run([GAME], False, desk), 143)
+        self.assertIn("doesn't close", err.getvalue())
+        self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)       # nohup's stays
+
+    def test_no_desktop_no_check(self):
+        with mock.patch.object(runner.shutil, "which", lambda c: c), \
+                mock.patch.object(runner.subprocess, "run", return_value=mock.Mock(stdout="not set!")), \
+                self.assertRaisesRegex(runner.Stop, "desktop doesn't answer"):
+            runner.ready(Desk(self.root, {}), self.root)
 
     def test_awake_only_while_it_lives(self):
         """The inhibitor ends as its pipe closes, which a killed check's does too."""
