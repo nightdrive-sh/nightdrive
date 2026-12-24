@@ -11,9 +11,12 @@ import known
 import media
 import store
 
-sys.path.append(str(Path(__file__).resolve().parents[2] / "tasks/lib"))
+sys.path.append(str(Path(__file__).resolve().parents[3] / "config/quickshell/kit"))
+import folderwatch  # noqa: E402
+
 NIGHTDRIVE = Path(__file__).resolve().parents[3] / "bin/nightdrive"
 PUSH_WAIT = "20"        # s the Hub is tried for
+QUIET = 0.3             # s without an event before a change is told: a sync writes many
 
 
 def page(pid):
@@ -51,33 +54,44 @@ def view(shown="", also=()):
             "also": done, **({"page": page(shown)} if shown else {})}
 
 
+def names(folder):
+    """What is in a folder; nothing in one that went meanwhile, so the others are still watched"""
+    try:
+        return os.listdir(folder)
+    except OSError:
+        return []
+
+
+class Watcher(folderwatch.Tree):
+    """The folder, those in it, and places/<podcast>/ two deep"""
+
+    def folders(self):
+        yield self.root
+        for name in names(self.root):
+            path = os.path.join(self.root, name)
+            if name.startswith(".") or not os.path.isdir(path):
+                continue
+            yield path
+            if name == "places":
+                yield from (p for p in (os.path.join(path, x) for x in names(path)) if os.path.isdir(p))
+
+
 def watch():
-    import watch as inotify     # Tasks'
-
-    class Watcher(inotify.Watcher):
-        """The folders two deep too: places/<podcast>/"""
-
-        def setup(self):
-            if not super().setup():
-                return False
-            for name in inotify.names(self.root + "/places"):
-                self.add("%s/places/%s" % (self.root, name))
-            return True
-    inotify.libc.prctl(inotify.PR_SET_PDEATHSIG, 15)
+    folderwatch.end_with_parent()
     w = Watcher(store.root())
     whole, changed = w.setup(), False
     while True:
-        events = w.events(inotify.QUIET if changed else None)
+        events = w.events(QUIET if changed else None)
         if not events and changed:
             print("changed", flush=True)
             changed = False
         for _, name, mask in events:
-            if whole and mask & inotify.IN_IGNORED:
+            if whole and mask & folderwatch.IGNORED:
                 continue
-            if not whole or mask & inotify.IN_ISDIR:
+            if not whole or mask & folderwatch.ISDIR:
                 was, whole = whole, w.setup()
                 changed = changed or whole and not was
-            changed = changed or whole and inotify.relevant(name)
+            changed = changed or whole and folderwatch.relevant(name)
 
 
 def push():
