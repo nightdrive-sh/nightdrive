@@ -236,10 +236,11 @@ def cmd_forget(source, _db, args):
     done, failed = [], []
     with index.lock("change"), state.beside(conf.need(source.root)["id"]) as st:
         for f in _files(source, args):
-            row = st.find(f)
-            if row and row.state == "wrong":
-                with st.at_once():
+            with st.at_once():          # an upload may be moving it
+                row = st.find(f)
+                if wrong := bool(row) and row.state == "wrong":
                     st.want(row.path, None)
+            if wrong:
                 done.append(f)
             else:
                 failed.append({"file": f, "why": "it isn't one that is missing from the cloud or damaged there"})

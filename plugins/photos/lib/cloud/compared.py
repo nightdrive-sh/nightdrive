@@ -6,6 +6,7 @@ One that isn't there, nor here, is on record as such (state wrong), under a name
 whole photo, and the only copy of it: so nothing is ever taken for a damaged one of something else. `photos cloud forget` gives up on
 one, and one whose bytes come to the cloud again is let go (plan._back)."""
 import contextlib
+import time
 
 import library
 
@@ -30,6 +31,8 @@ class Compared:
     def again(self, old):
         """With the old record as it is now"""
         self.old = old if old and state.current(old.run, self.st["run"]) else None
+        # In a cloud put back from before, what differs may as well be the version from then, or another photo
+        self.back = bool(self.old) and self.old.marked > self.st["run"]
 
     def expected(self):
         """[(Row, its place in the library)] of the photos that the cloud should have and this computer hasn't at that place"""
@@ -47,7 +50,7 @@ class Compared:
     def as_it_was(self):
         """A file in the cloud that couldn't be read now is what the record had, for all one knows, and the first that the next
         verify reads"""
-        if self.old:
+        if self.old and not self.back:
             rows = self.st.rows()
             self.st.put([r._replace(checked=0, here=int(bool(r.here) and self.here.files.get(f) == (r.size, r.mtime, r.ctime))) for f, now in self.files.items()
                          if f not in rows and (r := self.old.rows.get(f)) and r.size == now.size])
@@ -97,8 +100,6 @@ class Compared:
         known = {(k, getattr(r, k)) for r, _ in should for k in _kinds(r)}
         whole_ = {(k, getattr(r, k)): p for p, r in rows.items() if r.state == "verified" for k in _kinds(r)}
         unread = {r.size for p, r in self.files.items() if p not in rows}
-        # In a cloud put back from before, what differs may as well be the version from then
-        back = bool(self.old) and self.old.marked > self.st["run"]
         for r, place in missing:
             if self.is_here(r) or (r.path, r.size) in self.trashed:
                 continue
@@ -109,10 +110,10 @@ class Compared:
             if p in self.files and not now or r.size in unread:
                 why = UNSURE
             elif now and p not in taken and not now.here:
-                why = OLDER if back or find(now) else DAMAGED
+                why = OLDER if self.back or find(now) else DAMAGED
             if p in self.files and not (now and why == DAMAGED and not any((k, getattr(now, k)) in known for k in _kinds(now))):
                 p = plan.spare(p, {*rows, *self.files, *self.here.files}, True, "missing")
-            r = r._replace(path=p, here=0, state="wrong", checked=0, fetched=None)
+            r = r._replace(path=p, here=0, state="wrong", checked=int(time.time()), fetched=None)
             self.st.put([r])
             rows[p], had[p] = r, (r, place, abouts.get(r.path) or abouts.get(place))
             self.count += 1

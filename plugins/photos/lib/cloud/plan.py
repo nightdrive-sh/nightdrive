@@ -114,7 +114,6 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
     loose.update((p, rows[p]) for p in gone if rows[p].state == "verified")
 
     plan.trash += [p for p, to in wants.items() if to is None]
-    plan.trash += _back(rows, {*wants, *local.files, *plan.trash})
     leaving = {*loose, *plan.trash, *gone, *wants}
     away = _away(rows, put, {p for p, _ in came}, local.files, leaving, plan)
     want = [p for p in want if p not in plan.problems]
@@ -159,6 +158,7 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
     stay = {*plan.held, *over, *(p for p in left if rows[p].size in unsent)}
     plan.gone = {p for p in left if p not in stay}
     plan.trash += sorted(plan.gone)
+    plan.trash += _back(rows, {*wants, *local.files, *plan.trash}, {*gone, *loose, *wants, *plan.trash})
     # One from before that is neither back as it was nor dealt with now: its disk may be away, or it can't be read
     done = {*moved, *turned, *plan.trash, *plan.touch}
     plan.asked = sorted({*plan.held, *plan.changed, *(p for p in held if p in rows and rows[p].here and p not in done
@@ -179,12 +179,19 @@ def _changed(moves, loose, files, plan, rows, held):
     return sorted(out)
 
 
-def _back(rows, but):
-    """The photos on record as missing or damaged in the cloud that it has whole at another path by now, as the user found one
-    somewhere and put it in another folder: nothing is left to tell of them"""
-    bad = [r for p, r in rows.items() if r.state == "wrong" and not r.here and p not in but]
-    whole = {(k, getattr(r, k)): r for r in rows.values() if r.state == "verified" for k in SUMS if getattr(r, k)} if bad else {}
-    return [r.path for r in bad if any((n := whole.get((k, getattr(r, k)))) and same(n, {k: getattr(r, k) for k in SUMS}) for k in SUMS)]
+def _back(rows, busy, leaving):
+    """The photos on record as missing or damaged in the cloud whose bytes have come there since, to another path, as the user found one
+    somewhere and put it in another folder: nothing is left to tell of them. Not by one that is leaving itself, nor by a second copy
+    that was there all along"""
+    bad = [r for p, r in rows.items() if r.state == "wrong" and not r.here and p not in busy]
+    whole = {}
+    for p, r in rows.items() if bad else ():
+        if r.state == "verified" and p not in leaving:
+            for k in SUMS:
+                if (v := getattr(r, k)) and (r.sent or 0) >= (whole[k, v].sent or 0 if (k, v) in whole else 0):
+                    whole[k, v] = r
+    return [r.path for r in bad if any((n := whole.get((k, getattr(r, k)))) and (n.sent or 0) >= (r.checked or 0)
+                                       and same(n, {k: getattr(r, k) for k in SUMS}) for k in SUMS)]
 
 
 def _many(paths, rows):

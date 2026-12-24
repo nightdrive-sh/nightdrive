@@ -307,6 +307,27 @@ class Old(Away):
         self.run_photos("cloud", "rebuild", "--json")
         self.assertEqual(self.places().get("B/0.jpg"), "A/0.jpg")
 
+    def test_a_place_that_can_not_be_read_with_one_of_its_size(self):
+        """As raw files are: it isn't taken for the one that the record had there"""
+        kept = self.mine["A/0.jpg"]
+        self.snapshot()
+        self.move("A/0.jpg")
+        self.upload(moved=1)
+        other = self.shot(8).read_bytes()
+        (self.top / "A/8.jpg").rename(self.top / "A/0.jpg")
+        self.photos("upload")
+        self.only_there()
+        self.back()
+        os.chmod(self.box / "A/0.jpg", 0)
+        failed = json.loads(self.run_photos("cloud", "rebuild", "--json").stdout)["failed"]
+        os.chmod(self.box / "A/0.jpg", 0o644)
+        self.assertFalse([f for f in failed if "missing" in f["why"]], failed)
+        self.run_photos("cloud", "verify", "--json")
+        self.add("A/0.jpg", other)
+        for _ in range(2):
+            self.run_photos("cloud", "upload", "--json")
+        self.assertIn(kept, self.cloud().values())
+
     def test_an_older_version_that_no_list_has(self):
         kept = self.mine["A/0.jpg"]
         for p in self.box.glob(".nightdrive-cloud/catalog-*"):
@@ -398,6 +419,20 @@ class Rebuilt(Away):
         (self.box / "A/1.jpg").write_bytes(good)
         self.assertEqual(sorted(self.failed()), ["B/0.jpg"])
         self.assertEqual(self.rows()["A/1.jpg"][0], "verified")
+
+    def test_a_second_copy_that_goes_takes_nothing_along(self):
+        self.add("C/same.jpg", self.mine["A/0.jpg"])
+        self.photos("upload")
+        self.a_day_on()
+        (self.box / "A/0.jpg").unlink()
+        self.had.clear()
+        self.run_photos("cloud", "verify", "--json")
+        self.photos("upload")
+        self.assertEqual(self.photos("status")["wrong"], ["A/0.jpg"])
+        (self.top / "C/same.jpg").unlink()
+        self.assertEqual(self.photos("upload")["trashed"], 1)
+        self.assertEqual(self.photos("status")["wrong"], ["A/0.jpg"])
+        self.assertIn("A/0.jpg", self.timeline())
 
     def test_missing_with_the_record_lost_too(self):
         """The list in the cloud has it"""
