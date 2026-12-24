@@ -19,8 +19,7 @@ screen and the controller.
 - **Your games:** Steam's and every app whose category is Game, a Flatpak game too.
 - **Installed · Library:** Library adds every game you own in Steam; A twice on one not installed starts its download.
 - **A game already running:** A switches to its window instead of starting it again.
-- **Steam's games open full screen** on a workspace of their own. ⌘Tab goes to the desktop and back, ⌘⇧F takes one out
-  of full screen, ⌘Q pressed twice quits it, and you return to where you started it.
+- **Steam's games open full screen** on a workspace of their own. ⌘Tab goes to the desktop and back, ⌘⇧F takes one out of full screen, ⌘Q pressed twice quits it, and you return to where you started it.
 - **Game Mode while playing** turns CPU power saving off while a game runs, so it stutters less.
 - **The Xbox button** opens Games from any controller that has one (Xbox, PlayStation), over Bluetooth or a cable.
 - **Rules:** "when a game starts, turn Do Not Disturb on".

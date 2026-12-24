@@ -12,13 +12,15 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # One window opens on workspace 1 beside another (or alone), then closes; every dispatch is printed as a line. Timers run
-# when the event is over, as Hyprland's do. arg: class, pid, floating, windows on workspace 1, where the rule put it
+# when the event is over, as Hyprland's do. arg: class, pid, floating, windows on workspace 1, where the rule put it, whether
+# another window is full screen on 1
 STAND_IN = """
 package.path = arg[0] .. "/config/hypr/?.lua;" .. package.path
 local class, pid, floating, count, rule_ws = arg[1], tonumber(arg[2]), arg[3] == "true", tonumber(arg[4]), tonumber(arg[5])
 local handlers, timers, active = {}, {}, 1
 local windows = { [1] = count, [2] = 0 }
-local function ws(id) return { id = id, get_windows = function () local l = {} for i = 1, windows[id] do l[i] = i end return l end } end
+local behind = arg[6] == "true" and { address = "0xb", fullscreen = 2, fullscreen_client = 2 } or nil
+local function ws(id) return { id = id, fullscreen_window = id == 1 and behind or nil, get_windows = function () local l = {} for i = 1, windows[id] do l[i] = i end return l end } end
 local w = { address = "0xa", class = class, initial_class = class, pid = pid, floating = floating, xwayland = true, fullscreen = 0 }
 local function dsp(kind) return function (a) return { kind = kind, a = a } end end
 hl = {
@@ -26,8 +28,9 @@ hl = {
     on = function (e, f) handlers[e] = f end,
     timer = function (f) table.insert(timers, f) end,
     get_active_workspace = function () return ws(active) end,
-    get_window = function () return w end,
-    dsp = { focus = dsp("focus"), window = { move = dsp("move"), fullscreen = dsp("fullscreen") } },
+    get_window = function (a) if a == "address:0xb" then return behind end return w end,
+    dsp = { focus = dsp("focus"), window = { move = dsp("move"), fullscreen = dsp("fullscreen"),
+                                               fullscreen_state = dsp("fullscreen_state") } },
     dispatch = function (d)
         print(d.kind .. (d.a.workspace and " " .. d.a.workspace or ""))
         if d.kind == "move" then windows[1] = windows[1] - 1; windows[2] = 1; active = 2; w.workspace = ws(2) end
@@ -41,6 +44,7 @@ if rule_ws ~= 1 then active = rule_ws; handlers["workspace.active"]() end
 windows[rule_ws] = windows[rule_ws] + 1
 w.workspace = ws(rule_ws)
 handlers["window.open"](w)
+if behind then behind.fullscreen = 0 end     -- Hyprland ends it as the new window opens as a tile
 run()
 windows[w.workspace.id] = windows[w.workspace.id] - 1
 handlers["window.close"](w)
@@ -64,8 +68,8 @@ class FullScreen(unittest.TestCase):
         self.addCleanup(p.kill)
         return p.pid
 
-    def opened(self, cls, pid=0, floating=False, others=1, rule_ws=1):
-        args = [os.path.join(HERE, "../.."), cls, str(pid), str(floating).lower(), str(others), str(rule_ws)]
+    def opened(self, cls, pid=0, floating=False, others=1, rule_ws=1, big=False):
+        args = [os.path.join(HERE, "../.."), cls, str(pid), str(floating).lower(), str(others), str(rule_ws), str(big).lower()]
         code = "arg = { [0] = %s }\n" % ", ".join(json.dumps(a) for a in args)
         p = subprocess.run(["lua", "-e", code + STAND_IN], capture_output=True, text=True, timeout=20)
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -78,6 +82,11 @@ class FullScreen(unittest.TestCase):
     def test_a_native_game_gets_a_workspace_of_its_own(self):
         pid = self.program("steamapps/common/Splittown")
         self.assertEqual(self.opened("visplayer", pid), ["move emptym", "fullscreen", "focus 1"])
+
+    def test_big_picture_is_full_screen_again_behind_a_native_game(self):
+        pid = self.program("steamapps/common/Splittown")
+        self.assertEqual(self.opened("visplayer", pid, big=True),
+                         ["move emptym", "fullscreen", "fullscreen_state", "focus 1"])
 
     def test_alone_on_its_workspace_it_stays_there(self):
         pid = self.program("steamapps/common/Splittown")

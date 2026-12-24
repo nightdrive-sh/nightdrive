@@ -77,7 +77,8 @@ end
 
 local open = {}     -- a game's window: address -> { ws = its workspace, from = the one it was started from }
 
-local function own_workspace(address, from)
+-- behind: the window that was full screen where it opened (Steam's Big Picture), which its moment there as a tile ended
+local function own_workspace(address, from, behind)
     local win = "address:" .. address
     local w = hl.get_window(win)
     if not w or w.floating or not w.workspace then return end
@@ -87,6 +88,11 @@ local function own_workspace(address, from)
         hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set", window = win }))
     end
     open[address] = { ws = w.workspace.id, from = from }
+    local b = behind and hl.get_window("address:" .. behind.address)
+    if b and w.workspace.id ~= from and (b.fullscreen or 0) ~= behind.internal then
+        hl.dispatch(hl.dsp.window.fullscreen_state({ internal = behind.internal, client = behind.client, action = "set",
+                                                     window = "address:" .. behind.address }))
+    end
 end
 
 hl.on("window.open", function (w)
@@ -95,8 +101,10 @@ hl.on("window.open", function (w)
         open[w.address] = { ws = w.workspace.id, from = settled }
     elseif not (w.pid and TestProcess.name(w.pid)) and native_game(w) then
         -- After the map: full screen set in the middle of it is taken for another window's, which the new one ends
-        local address, from = w.address, w.workspace.id
-        hl.timer(function () own_workspace(address, from) end, { timeout = 1, type = "oneshot" })
+        local address, from, full = w.address, w.workspace.id, w.workspace.fullscreen_window
+        local behind = full and full.address ~= address
+            and { address = full.address, internal = full.fullscreen, client = full.fullscreen_client or 0 } or nil
+        hl.timer(function () own_workspace(address, from, behind) end, { timeout = 1, type = "oneshot" })
     end
 end)
 
