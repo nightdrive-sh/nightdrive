@@ -13,7 +13,7 @@ trap 'rm -f "$links.$$"' EXIT
 
 link() {
   local src=$1 dst=$2
-  printf '%s\t%s\n' "$src" "$dst" >> "$links.$$"
+  [[ -z ${links:-} ]] || printf '%s\t%s\n' "$src" "$dst" >> "$links.$$"   # unset: install.d/link_test.py's link() alone
   if [[ -L $dst && $(readlink -f "$dst") == $(readlink -f "$src") ]]; then echo "ok          $dst"; return; fi
   # A dead link to the same file of a checkout that was moved (mv ~/dotfiles ~/elsewhere): replaced, not moved aside as
   # a .bak, which in ~/.local/bin is a command and in ~/.config/systemd/user a unit (#4728). Only on the same path in the
