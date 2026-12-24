@@ -30,8 +30,12 @@ Item {
     readonly property string elsewhere: !playing && episode && !episode.played && episode.by && episode.by !== store.host
                                         && Math.max(clock, since) - episode.at < 90000 ? episode.by : ""
     property bool asked: false
+    // Another one is being started (Acts), which takes a moment: for the media keys it plays on, and a pause meanwhile
+    // (the headset taken off just then) has that one wait
+    property bool coming: false
     signal failed(string why)
     signal ended(string id)
+    signal sought()                         // its place was moved, not played on to
     signal takenOver(string device)
 
     // The place of e, for its row and its page
@@ -42,6 +46,7 @@ Item {
     // What the store says plays (store.now), from its place on, or from the start when that is at its very end
     function play() {
         const e = episode
+        coming = false
         asked = !e && !store.ready          // as the window opens (`podcasts play`): once it knows what plays
         if (!e) { if (store.ready) failed("there is nothing to go on with"); return }
         const from = position
@@ -56,11 +61,12 @@ Item {
     }
     function pause() {
         asked = false
+        coming = false
         if (!playing) return
         halt()
         save(true)
     }
-    function toggle() { if (playing) pause(); else play() }
+    function toggle() { if (playing || coming) pause(); else play() }
     function seek(t) {
         const e = episode
         if (!e) return
@@ -68,6 +74,7 @@ Item {
         at = Math.max(0, duration ? Math.min(duration - 1, t) : t)
         own = true
         if (playing) begin()
+        sought()
         soon.restart()                      // a few skips in a row are one save
     }
     function skip(d) { seek(position + d) }

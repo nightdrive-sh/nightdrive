@@ -18,21 +18,31 @@ Item {
     function place(e) { return store.queue.findIndex(q => q.id === e.id) + 1 }      // in Up Next from 1, 0: not there
 
     // --- Playing ---
-    function play(e) {
+    // waits: it is the one to play, but silent until asked
+    function play(e, waits) {
         if (!e || changing) return
-        if (store.now && store.now.id === e.id) { player.toggle(); return }
+        if (store.now && store.now.id === e.id) { if (!waits) player.toggle(); return }
         const before = player.playing ? [player.placed()] : []
         player.halt()
         player.own = false
         changing = true
+        player.coming = !waits
         store.run(before.concat([["now", e.id].concat(feedOf(e))]), ok => {
             changing = false
-            if (ok && store.now && store.now.id === e.id) player.play()
+            const on = player.coming        // not paused meanwhile
+            player.coming = false
+            if (on && ok && store.now && store.now.id === e.id) player.play()
         })
     }
     // Heard to its end: the next of Up Next goes on
     function finish(id) {
-        store.run([["played", id]], ok => { if (ok && !player.playing && store.queue.length) play(store.queue[0]) })
+        player.coming = store.queue.length > 0
+        store.run([["played", id]], ok => {
+            if (changing) return            // one was picked meanwhile
+            const on = player.coming
+            player.coming = false
+            if (ok && !player.playing && store.queue.length) play(store.queue[0], !on)
+        })
     }
 
     // --- Up Next ---

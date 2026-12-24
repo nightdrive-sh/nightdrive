@@ -16,7 +16,7 @@ import sample  # noqa: E402
 import testfeeds  # noqa: E402
 
 FOLDER = "plugins/podcasts/app"
-STAYS = ("cli.py watch", "play.py")     # commands that run as long as the window, or the sound, does
+STAYS = ("cli.py watch", "play.py", "mpris.py")     # commands that run as long as the window, or the sound, does
 SECS = 60                               # the made-up episodes' sound
 READY = appkeys.available() and shutil.which("ffmpeg")
 shelf = None

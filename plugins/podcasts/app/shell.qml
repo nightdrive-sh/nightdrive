@@ -33,6 +33,7 @@ ShellRoot {
             onEnded: id => acts_.finish(id)
             onTakenOver: device => toast_.show(device ? "Goes on on " + device : "Stopped here: something else plays")
         }
+        MediaKeys { player: player_; covers: covers_; skipBack: win.skipBack; skipOn: win.skipOn }
         Downloads { id: downloads_; store: store_; follows: win.keepsQueue; onTrouble: why => toast_.show("Not downloaded: " + why, { danger: true }) }
         Acts { id: acts_; store: store_; player: player_; downloads: downloads_; toast: toast_ }
         Suggest { id: suggest_; store: store_ }
