@@ -119,6 +119,12 @@ their networks, channels and reserved names the first time Chat opens, without a
 
 ⌘J and the window's top right corner are kept for Chat's Claude, to come.
 
+### Where you were
+
+After a restart, an update or a crash Chat opens on the same channel or conversation, scrolled as it was, and the same
+search of its messages. Closed by you it opens on the same conversation. What came meanwhile stays unread until you
+touch a key or the mouse.
+
 ### Search
 
 - ⌘F in a channel or a conversation searches its messages: all soju keeps, the ones you haven't scrolled back to too, newest first, each with who wrote it, when, and the words marked.
