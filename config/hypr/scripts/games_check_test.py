@@ -154,6 +154,22 @@ class Results(Case):
         r = self.check({3: begin, 9: show(window())}, frame=lambda t: loading(t) if t < 80 else ppm(0, int(t) * 7))
         self.assertEqual(r["result"], "plays")
 
+    def test_a_launcher_isnt_the_game(self):
+        """Cyberpunk's REDlauncher, whose video moves, was taken for the game playing."""
+        r = self.check({3: begin, 9: show(window(title="REDlauncher"))})
+        self.assertEqual(games_check.words(r), "Opens: its launcher, which waits for Play")
+        r = self.check({3: begin, 9: show(window(title="REDlauncher")),
+                        20: lambda d: d.windows.__setitem__(slice(None), [window("0x2")])})
+        self.assertEqual((r["result"], r["detail"]), ("plays", ""))
+
+    def test_a_launcher_that_can_be_skipped_is(self):
+        with mock.patch.object(runner.subprocess, "Popen") as popen, \
+                mock.patch.object(runner.shutil, "which", lambda c: c):
+            runner.Desk().start("1091500")
+            runner.Desk().start("620")
+        self.assertEqual([c.args[0] for c in popen.call_args_list],
+                         [["steam", "-applaunch", "1091500", "--launcher-skip"], ["steam", "steam://rungameid/620"]])
+
     def test_blank(self):
         r = self.check({3: begin, 9: show(window())}, frame=lambda t: ppm(0, None))
         self.assertEqual((r["result"], r["reason"]), ("fails", "blank"))

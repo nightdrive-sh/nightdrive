@@ -20,7 +20,7 @@ LOGS = {"process": "gameprocess_log.txt", "console": "console_log.txt", "output"
 # In every start's output, whatever comes of the game: they would push the lines that matter out of the last ones
 NOISE = re.compile(r"gameoverlayrenderer\.so|pressure-vessel-wrap|pv-locale-gen|pv-adverb|setlocale|"
                    r"(Adding|Removing) process \d+|uninstalled manifest|Background update loop|Manifest download|"
-                   r"Downloading manifest|Download skipped|Nothing to do|Game Recording|skipping destruction")
+                   r"Downloading manifest|Download skipped|Nothing to do|Game Recording|ATTENTION: default value of option|skipping destruction")
 STAMP = re.compile(r"^(\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\]\s*)+")
 # Steps that say they wait for the user but go on by themselves, however long they take. ShowInterstitials isn't one: it
 # goes on at once in most games, and stays where Steam has something to say first (a game that wants a controller)

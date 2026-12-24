@@ -14,6 +14,7 @@ import datetime
 import fcntl
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -46,6 +47,10 @@ EDGE = 320              # px, the longer side of the compared pictures
 DIFFERENT = 12          # of 255: less is a dither or a compression's noise
 MOVED = 0.002           # of the pixels, to call a picture another
 STEAM_CLASSES = {"steam", "steamwebhelper"}
+# A publisher's own window with a Play button: it moves (a video), but the game hasn't started
+LAUNCHER = re.compile(r"launcher|^(ea app|ubisoft connect|rockstar games)", re.I)
+# The games whose launcher goes away when asked, by appid: Cyberpunk 2077 and The Witcher 3 (REDlauncher)
+SKIP_LAUNCHER = {"1091500": ["--launcher-skip"], "292030": ["--launcher-skip"]}
 ERROR_TITLES = ("program error", "fatal error", "unity crash", "crash report", "unhandled exception")
 
 
@@ -78,7 +83,9 @@ class Desk:
         steam = shutil.which("steam")
         if not steam:
             raise Stop("Steam isn't installed")
-        subprocess.Popen([steam, f"steam://rungameid/{appid}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        skip = SKIP_LAUNCHER.get(appid)
+        argv = ["-applaunch", appid, *skip] if skip else [f"steam://rungameid/{appid}"]
+        subprocess.Popen([steam, *argv], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
 
     def picture(self, client, scale, out="-", kind="ppm"):
@@ -270,8 +277,11 @@ class Check:
         self.drew = self.drew or not flat(px)
         change = bool(self.last) and moved(self.last, px)
         self.changes += change
-        self.recent.append(change and not bare(px))
+        self.recent.append(change and not bare(px) and not self.launcher())
         self.last = px
+
+    def launcher(self):
+        return bool(self.window and LAUNCHER.search(self.window.get("title", "")))
 
     def moving(self):
         return sum(self.recent) >= MOVING[0]
@@ -334,6 +344,7 @@ class Check:
             failed = self.wait_start() or self.wait_window() or self.watch()
             moving = not failed and self.moving()
             seen = self.window
+            note = "its launcher, which waits for Play" if not failed and self.launcher() else ""
             if seen:
                 path = games_check.picture_file(self.game["id"])
                 os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -347,7 +358,7 @@ class Check:
                     if not done:
                         print(f"Closing {self.game['name']}…", file=sys.stderr, flush=True)
                     self.close(0 if done else LATE_WAIT)
-        reason, detail = failed or ("", "")
+        reason, detail = failed or ("", note)
         proton = steamlog.proton(self.run.command)
         r = {"id": self.game["id"], "name": self.game["name"],
              "result": "fails" if failed else "plays" if moving else "opens", "reason": reason, "detail": detail,

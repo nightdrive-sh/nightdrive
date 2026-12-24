@@ -31,7 +31,7 @@ two a game, more on an ARM Mac. `nightdrive games check GAME` checks one, by nam
 the game's cover:
 
 - **Plays:** its window drew a moving picture.
-- **Opens:** a window came, but its picture stayed still: a menu, a launcher or a dialog.
+- **Opens:** a window came, but its picture stayed still: a menu or a dialog. Or it is the publisher's launcher, waiting for Play.
 - **Fails:** it didn't start, crashed, closed by itself, or its window never came or stayed blank. The picked game says which.
 
 The games take the screen meanwhile, so leave the computer alone; `⌃C` stops, closing the game. Log in to Steam first,
