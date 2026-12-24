@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import acts  # noqa: E402
 import index  # noqa: E402
 import library  # noqa: E402
-from cloud import check, moved, remote, run, state  # noqa: E402
+from cloud import moved, rebuild, remote, run, state  # noqa: E402
 from cloud_moved_case import BIN, Away  # noqa: E402
 from cloud_room_case import data  # noqa: E402
 
@@ -159,14 +159,14 @@ class Meanwhile(Away):
 
     def test_moved_as_the_record_is_made_again(self):
         """The change waits until the new one is in the old one's place"""
-        real, held = check.moved.carry, []
+        real, held = rebuild.moved.carry, []
 
         def carry(*args):
             with index.lock("change", 0) as free:
                 held.append(not free)
             return real(*args)
-        with mock.patch.object(check.moved, "carry", carry):
-            check.rebuild(library.DiskSource(self.top))
+        with mock.patch.object(rebuild.moved, "carry", carry):
+            rebuild.rebuild(library.DiskSource(self.top))
         self.assertEqual(held, [True])
         self.move("A/0.jpg")
         self.upload(moved=1)

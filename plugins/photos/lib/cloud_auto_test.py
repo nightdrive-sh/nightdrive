@@ -15,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import library  # noqa: E402
 import photos  # noqa: E402
-from cloud import Stop, auto, check, conf, progress, remote, run, state, tell, units  # noqa: E402
+from cloud import Stop, auto, check, conf, progress, rebuild, remote, run, state, tell, units  # noqa: E402
 from cloud_case import Case, Server  # noqa: E402
 
 T = 1_800_000_000
@@ -306,7 +306,7 @@ class Auto(Case):
             got = self.photos("status", ok=False)
             self.assertEqual((got["ended"]["what"], got["error"]["kind"]), ("rebuild", "state"))
         (self.home / "away").rename(self.box)
-        with mock.patch.object(check, "_found", side_effect=sqlite3.OperationalError("database or disk is full")):
+        with mock.patch.object(rebuild, "_found", side_effect=sqlite3.OperationalError("database or disk is full")):
             self.assertEqual(self.command("rebuild")[0], 1)
         self.assertIn("disk is full", self.photos("status", ok=False)["ended"]["text"])
         self.photos("rebuild")

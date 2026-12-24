@@ -27,7 +27,7 @@ import library
 import thumbs
 
 from . import Stop, aside, check, conf, keep, local, progress, remote, state
-from .run import enter
+from .run import enter, in_step, mark
 
 BATCH, BATCH_BYTES = 100, 2 << 30       # originals between two looks at the cloud: each is deleted soon after its own
 FAILING = 3             # batches of which nothing could go, one after the other, and that is it
@@ -60,6 +60,7 @@ class Free:
     def go(self):
         if self.st["root"] != self.source.root:
             raise Stop("setup", f"This cloud has the library that was at {self.st['root']}.")
+        in_step(self.source)
         aside.recover(self.source.root)
         rows = self.st.rows()
         here = local.Local(self.source, self.st)
@@ -118,7 +119,7 @@ class Free:
             # The run's number went up with the record. A record from before, brought back from a backup, would take these photos
             # for deleted: by this it is seen to be old, however far into the run it was copied
             if out:
-                self.there.mark(self.st["run"], self.cloud)
+                mark(self.there, self.st, self.cloud)
             there = self.there.sizes(out)
             sure = {p for p, r in out.items() if there.get(p) == r.size}
         finally:                # ^C and a remote that has gone too

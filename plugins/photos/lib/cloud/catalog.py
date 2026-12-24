@@ -1,5 +1,5 @@
 """The list of the cloud's photos as the timeline has them, sent there with them (share.py): what a computer without the originals
-shows (browse.py), and what a lost record and index are made again with (check.rebuild).
+shows (browse.py), and what a lost record and index are made again with (rebuild.py).
 
   {"version": 1, "id": the cloud's, "host": which computer made it, "made": when, "photos": [
      {"file": "Norway/a.jpg", "sha256": …, "size": …, "mtime": …, "key": …, "taken": …, …}]}     gzipped

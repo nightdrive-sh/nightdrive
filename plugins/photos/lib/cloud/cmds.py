@@ -10,7 +10,7 @@ import acts
 import index
 from common import in_library
 
-from . import Stop, auto, browse, browse_cmds, check, conf, ended, fetch, free, keep, place_cmds, run, share, state, tell, units
+from . import Stop, auto, browse, browse_cmds, check, conf, ended, fetch, free, keep, place_cmds, rebuild, run, share, state, tell, units
 
 UNITS = {"KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
@@ -133,7 +133,8 @@ def cmd_upload(source, db, args):
     # After a run that stopped, what it didn't come to is among those that didn't go: all are tried then
     patient = args.auto and not auto.due(set_up["id"], "some") and not auto.failing(set_up["id"])
     try:
-        got, stop = run.upload(source, args.deleted and (True if args.if_held is None else args.if_held), _told(args), disk, _hold(source, set_up, args.auto), patient)
+        got, stop = run.upload(source, args.deleted and (True if args.if_held is None else args.if_held), _told(args), disk, _hold(source, set_up, args.auto),
+                               patient, args.changed)
         # Before originals leave: their pictures are in the cloud by then too
         got["shared"], stop = (None, stop) if stop else share.share(source, db, _told(args), _hold(source, set_up, args.auto))
     except Stop as e:       # before it began
@@ -260,7 +261,7 @@ def cmd_rebuild(source, db, args):
     def show(g):
         print(f"{g['both']} here and in the cloud, {g['only_cloud']} only in the cloud")
         if g["unseen"]:
-            print(f"{g['unseen']} photos of those aren't on the timeline until they are fetched: photos cloud fetch --all, or by name",
+            print(f"{g['unseen']} of those aren't on the timeline until they are fetched: photos cloud fetch --all, or by name",
                   file=sys.stderr)
         if g["empty"]:
             print(f"Nothing is here of {', '.join(g['empty'])}. If one of those is on a disk that is away, mount it and rebuild again "
@@ -268,7 +269,7 @@ def cmd_rebuild(source, db, args):
         _failed(g)
     cloud = conf.need(source.root)["id"]
     with ended.noted(cloud, "rebuild"):
-        got = check.rebuild(source, _told(args), lambda f: index.about(db, f))
+        got = rebuild.rebuild(source, _told(args), lambda f: index.about(db, f) if index.elsewhere(db, f) else None)
     ended.note(cloud, "rebuild", check.unread(got))
     return got, show
 
@@ -295,6 +296,7 @@ def add(sub):
         s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)     # else it would undo the one before it
         if name == "upload":
             s.add_argument("--deleted", action="store_true")
+            s.add_argument("--changed", action="store_true")
             s.add_argument("--if-held", metavar="KEY")          # the window's: --deleted only for those it asked about
             s.add_argument("--forget-disk", metavar="FOLDER")
             s.add_argument("--auto", action="store_true")       # the timer's: only when it is time, and quiet about it

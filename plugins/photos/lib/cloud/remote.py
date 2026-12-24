@@ -351,11 +351,13 @@ class Remote:
             raise Stop("full" if self.full else "unreachable", f"{self.spec} can't be written to: {said(err)}")
 
     def mark(self, n, cloud):
-        """This run's number, and then the ones before it away"""
+        """This run's number, and then the ones before it away; whether it is seen there"""
         self.write(f"{CONTROL}/run-{n}.json", {"id": cloud, "run": n})
-        for name in self.names(CONTROL) or []:
+        names = self.names(CONTROL) or []
+        for name in names:
             if (m := RUN.fullmatch(name)) and int(m[1]) < n:
                 self._rclone("deletefile", self.at(f"{CONTROL}/{name}"))
+        return f"run-{n}.json" in names
 
     def folds(self):
         """Whether IMG.jpg and img.jpg are one file there, asked of the remote: a server's own disk decides"""

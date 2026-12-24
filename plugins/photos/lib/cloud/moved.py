@@ -2,6 +2,7 @@
 fetching them. It is done in the record alone (state.py's wants), under Photos' own lock for changes, so it takes no network and
 waits for no upload. The library has the photo at its new place at once, and the next upload moves it in the cloud as it does
 one that is here (plan.py, run.py): never over another, read back after, and a deleted one to the cloud's trash for 30 days."""
+import collections
 import contextlib
 import os
 import sqlite3
@@ -118,22 +119,30 @@ class Moved:
         return {os.path.basename(p): n for p, n in places.items() if p and library.under(p, library.TRASH)}
 
 
-# ── A record made again (check.rebuild) ──
+# ── A record made again (rebuild.py) ──
 
-def remembered(file):
-    """{path in the cloud: (Row, its place in the library, what the index knew of it)} of the photos that weren't here, by the
-    record that is made again; {} when it can't be read"""
+Before = collections.namedtuple("Before", ("run", "rows", "wants", "known", "moves"))
+
+
+def before(file):
+    """The record that is made again, as far as it goes; None when it can't be read"""
     try:
         with contextlib.closing(sqlite3.connect(f"{file.absolute().as_uri()}?mode=rw", uri=True, timeout=20)) as db:
             st = state.State(db)
-            wants, known = st.wants(), st.known()
-            out = {p: (r, wants.get(p, p), known.get(p)) for p, r in st.rows().items() if not r.here}
-            for a, b, to_trash in st.moves():       # a run was cut short: the photo may be at either end
-                if a in out and not to_trash:
-                    out.setdefault(b, out[a])
-            return out
+            return Before(st["run"], st.rows(), st.wants(), st.known(), st.moves())
     except (sqlite3.Error, ValueError):
+        return None
+
+
+def remembered(old):
+    """{path in the cloud: (Row, its place in the library, what the index knew of it)} of the photos that weren't here, by before()"""
+    if not old:
         return {}
+    out = {p: (r, old.wants.get(p, p), old.known.get(p)) for p, r in old.rows.items() if not r.here}
+    for a, b, to_trash in old.moves:        # a run was cut short: the photo may be at either end
+        if a in out and not to_trash:
+            out.setdefault(b, out[a])
+    return out
 
 
 def carry(st, had, root, here, about, listed):

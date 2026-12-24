@@ -68,11 +68,13 @@ From then on:
 - **Each file is checked** by its checksum, read back from the remote, before it counts as sent. A server that counts checksums itself (SFTP, Google Drive) answers with it; from others (S3) the file is downloaded again for the check.
 - **A move or a rename** here is done in the cloud too, without sending the photo again.
 - **What you delete or change** isn't lost at once: the cloud's old copy goes to `.nightdrive-cloud/trash/DAY/` there, for 30 days. While a photo is in Photos' Trash, the cloud still has it, so a deleted one can be had back for 60 days in all.
-- **Many gone at once** (50 or more, and over a tenth of the library) look like a disk that is away, so nothing is done about them until you say `photos cloud upload --deleted`.
+- **Many gone at once** (50 or more, and over a tenth of the library) look like a disk that is away, so nothing is done about them until they are back or you say `photos cloud upload --deleted`. So with many whose content changed at once, as a broken program leaves them (`--changed`). An emptied file never takes a photo's place.
 - **A disk mounted in the library** may be away. What was on it stays in the cloud then, and so does all else that has gone from here, as it may have been moved to that disk. When it is out of use for good: `photos cloud upload --forget-disk FOLDER`.
+- **Nothing else may sync that folder.** Were it one that Nextcloud or Dropbox keeps in step with `~/Pictures`, what leaves this computer would be deleted there too. Photos Cloud stops when it sees that.
 - **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
 - **One computer writes**, the one that set it up, and one library. [Another computer](#on-another-computer) only looks at it. When you moved the library on this computer: `photos cloud setup REMOTE --moved`.
-- **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud, the timeline of photos that are only there too.
+- **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud, the timeline of photos that are only there too. It also names the photos that are missing there or damaged.
+- **A cloud put back from a snapshot**, or an older copy of it, is noticed: `photos cloud rebuild`, and the next upload sends what is missing.
 - **A list of the photos and their small pictures** go there at the end of each upload (`.nightdrive-cloud/`, about 5 GB for 60 000 photos). By them another computer shows the library, and this one after its disk is lost.
 
 ### Making room on this computer
@@ -131,7 +133,7 @@ Once originals are only in the cloud, **that is their home and their only copy**
 | `photos cloud remotes` | The remotes rclone has |
 | `photos cloud setup REMOTE` | Where it is, an rclone remote and a folder in it (`box:Photos`); `--moved`, `--take-over`. Where another computer writes, this one only looks |
 | `photos cloud refresh`, `photos cloud leave` | On a computer that only looks: see what is new there; stop looking |
-| `photos cloud upload` | Sends what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone) |
+| `photos cloud upload` | Sends what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone, `--changed` when many have changed) |
 | `photos cloud auto on\|off` | Whether new photos go by themselves |
 | `photos cloud start upload` | The same as `upload`, `verify` or `rebuild`, in the background |
 | `photos cloud show`, `photos settings` | The details, and the settings, in the window |

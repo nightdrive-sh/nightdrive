@@ -197,8 +197,10 @@ def nowhere(db):
 
 
 def came(db, source, file, size, mtime):
-    """A photo's original is here again, the same as it was: nothing is to be read"""
-    db.execute("UPDATE photos SET store = ?, size = ?, mtime = ? WHERE file = ?", (source.name, size, mtime, os.fsencode(file)))
+    """A photo's original is here again, the same as it was: nothing is to be read. A row that isn't of the one in the cloud is of
+    another file that was at the place meanwhile: the next scan sees that by its times, and reads it"""
+    db.execute("UPDATE photos SET store = ?, size = ?, mtime = ? WHERE file = ? AND store = ?",
+               (source.name, size, mtime, os.fsencode(file), ELSEWHERE))
     bump(db)
 
 

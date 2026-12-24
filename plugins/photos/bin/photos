@@ -28,7 +28,8 @@ uninstall_app() {
   app_command quit >/dev/null 2>&1 || true
   systemctl --user disable --now "$TRASH_TIMER" "$CLOUD_TIMER" 2>/dev/null || true
   entry_remove nightdrive-photos
-  echo "Photos is out of your apps; your photos stay where they are, and so does its Trash (.photos-trash beside them)."
+  echo "Photos is out of your apps; your photos stay where they are, and so does its Trash (.photos-trash beside them).
+Originals that are only in Photos Cloud stay there: photos cloud fetch --all brings them here first."
 }
 
 usage() {

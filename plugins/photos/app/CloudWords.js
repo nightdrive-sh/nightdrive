@@ -84,7 +84,7 @@ function facts(s, day) {
                          ["Opened, and still here", both(s.cached) + (s.cached.count ? " of " + size(s.limit) : "")],
                          ["Last looked at", day(s.read)], ["List sent there", day(s.made)]].concat(s.pictures ? [["Small pictures to come", Words.number(s.pictures)]] : [], [where])
     return [["Written by", s.last_error && s.last_error.kind === "writer" ? s.writer : s.writer + " (this computer)"], ["In the cloud", both(s.cloud)], ["Still to go", both(s.waiting)], ["On this computer", both(s.local)],
-            ["Only in the cloud", s.only_cloud ? files(s.only_cloud) : "Nothing"], ["Last sent", day(s.uploaded)], ["Last read back whole", day(s.verified)]]
+            ["Only in the cloud", s.only_cloud ? files(s.only_cloud) + (s.unseen ? "  ·  " + Words.number(s.unseen) + " not on the timeline (photos cloud fetch --all brings them here)" : "") : "Nothing"], ["Last sent", day(s.uploaded)], ["Last read back whole", day(s.verified)]]
         .concat(s.free ? [["Towards the limit", size(s.here.bytes) + " of " + size(s.limit)]] : [], s.kept ? [["Always kept here", files(s.kept)]] : [], [where])
 }
 

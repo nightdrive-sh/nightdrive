@@ -39,14 +39,25 @@ def enter(cloud, there, st=None):
     if got["machine"] != conf.machine():
         raise Stop("writer", f"{got['host']} writes this cloud, and only one computer can. If that one is no longer in use: "
                    f"photos cloud setup {there.spec} --take-over", got["host"])
-    if st and there.last_run() > st["run"]:
-        raise Stop("state", f"The record of what the cloud has is older than the cloud; {state.REBUILD}.")
+    if st:
+        last = there.last_run()
+        if last > st["run"]:
+            raise Stop("state", f"The record of what the cloud has is older than the cloud; {state.REBUILD}.")
+        if last < (st["marked"] or 0):
+            raise Stop("state", f"{there.spec} is an older copy of the cloud than this computer has written, as one put back from a snapshot "
+                       f"is, so photos sent since may not be there; {state.REBUILD}, and the next upload sends what is missing.")
+
+
+def mark(there, st, cloud):
+    """The run's number to the cloud, and on record as seen there: by it a cloud that is older than that is known (enter)"""
+    if there.mark(st["run"], cloud):
+        st["marked"] = st["run"]
 
 
 class Run:
-    def __init__(self, source, there, st, cloud, told, hold=None, patient=False):
+    def __init__(self, source, there, st, cloud, told, hold=None, patient=False, changed=False):
         self.source, self.there, self.st, self.cloud = source, there, st, cloud
-        self.told, self.hold = told, hold or (lambda: "")
+        self.told, self.hold, self.changed = told, hold or (lambda: ""), changed
         self.problems, self.lost, self.failing, self.case = {}, {}, 0, False
         self.got = {"uploaded": 0, "bytes": 0, "moved": 0, "trashed": 0, "held": 0, "purged": 0, "damaged": 0, "unmounted": []}
         self.before = st.problems()
@@ -60,6 +71,7 @@ class Run:
             raise Stop("state", f"{state.OLD}; {state.REBUILD}.")
         if self.there.spec.startswith("/") and local.overlaps(self.source, self.there.spec):
             raise Stop("setup", f"{self.there.spec} is in the library itself, or the library in it.")
+        in_step(self.source)
         aside.recover(self.source.root)
         # Before the walk: a photo fetched meanwhile then has come here, where one after it would have gone
         with self.st.at_once():         # as they are at one moment: a fetch changes both
@@ -70,10 +82,11 @@ class Run:
 
     def plan(self, case=False, deleted=False):
         """deleted: True, or held_key() of those the user was asked about: when others are gone by now, they are asked again"""
-        todo = plan.make(self.rows, self.local, case, deleted is True, self.later, self.wants)
-        if isinstance(deleted, str) and held_key(todo.held) == deleted:
-            todo = plan.make(self.rows, self.local, case, True, self.later, self.wants)
-        return todo
+        def make(deleted):
+            return plan.make(self.rows, self.local, case, deleted, self.later, self.wants, held, self.changed)
+        held = set(self.st["held_paths"] or ())
+        todo = make(deleted is True)
+        return make(True) if isinstance(deleted, str) and held_key(todo.held) == deleted else todo
 
     def go(self, deleted=False, disk=None):
         if disk is not None and not self.st.forget_mount(disk):
@@ -84,7 +97,7 @@ class Run:
         if todo.work() or behind or self.st["purged"] != str(today()):
             enter(self.cloud, self.there, self.st)
             self.st["run"] += 1         # here first: a mark in the cloud without it would look like another's run
-            self.there.mark(self.st["run"], self.cloud)
+            mark(self.there, self.st, self.cloud)
             case = self.case = self.there.folds()
             if behind:
                 self.settle()
@@ -96,6 +109,7 @@ class Run:
         self.got["held"], self.got["unmounted"] = len(todo.held), self.local.unmounted
         with self.st.at_once():         # the count that is asked about and which ones they are, however this run ends
             self.st["held"], self.st["held_key"] = len(todo.held), held_key(todo.held)
+            self.st["held_paths"] = [*todo.held, *todo.changed]
         if todo.work():
             self.trash(todo.trash, todo.gone)
             for pairs in todo.rounds:
@@ -412,6 +426,15 @@ class Run:
         return bool(unsent) and any(p in unsent or n in sizes for p, n in self.there.trash_files(day))
 
 
+def in_step(source):
+    """Stops when the cloud's own folder is in the library: another program (Nextcloud, Dropbox) keeps the two in step then, and would
+    delete in the cloud what is removed from here to make room"""
+    if os.path.lexists(os.path.join(source.root, remote.CONTROL)):
+        raise Stop("setup", f"The cloud's own folder ({remote.CONTROL}) is in {source.root}: another program seems to keep the cloud's folder "
+                   "and the library in step, and would delete the only copies of photos in the cloud. Give Photos Cloud a folder that "
+                   f"nothing else syncs, and then delete {remote.CONTROL} from the library.")
+
+
 def held_key(paths):
     """Which photos these are, in a word"""
     return hashlib.sha256("\0".join(sorted(paths)).encode(errors="surrogateescape")).hexdigest()[:16]
@@ -433,13 +456,13 @@ def _parts(items, n):
     return (items[i:i + n] for i in range(0, len(items), n))
 
 
-def upload(source, deleted=False, told=None, disk=None, hold=None, patient=False):
-    """disk: a folder whose disk is no longer in use, "" the library's own. hold: why nothing more is to be sent now, "" when
+def upload(source, deleted=False, told=None, disk=None, hold=None, patient=False, changed=False):
+    """changed: the many that changed at once are to go. disk: a folder whose disk is no longer in use, "" the library's own. hold: why nothing more is to be sent now, "" when
     there is nothing against it (auto.hold). patient: those that couldn't go last time wait. (what was done, the Stop that ended it or None)"""
     set_up = conf.need(source.root)
     there = remote.Remote(set_up["remote"])
     with state.using(set_up["id"]) as st, progress.Now(set_up["id"], "upload", told) as now_:
-        run = Run(source, there, st, set_up["id"], now_, hold, patient)
+        run = Run(source, there, st, set_up["id"], now_, hold, patient, changed)
         try:
             got = run.go(deleted, disk)
             st["uploaded"], st["error"] = int(now()), None

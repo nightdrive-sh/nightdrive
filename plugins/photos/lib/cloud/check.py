@@ -1,14 +1,13 @@
-"""What only looks: `photos cloud status` (from the record and the disk, without the cloud), `verify` (every photo in the cloud
-read back) and `rebuild` (a lost record made again from what the cloud has)."""
+"""What only looks: `photos cloud status` (from the record and the disk, without the cloud) and `verify` (every photo in the cloud
+read back); and `setup`, by which a remote becomes the library's cloud."""
 import contextlib
 import os
 import time
 
-import index
 import library
 
-from . import Stop, aside, auto, browse, catalog, conf, ended, keep, local, moved, progress, remote, state
-from .run import enter
+from . import Stop, aside, auto, browse, conf, ended, keep, local, progress, remote, state
+from .run import enter, in_step
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
 
@@ -141,6 +140,7 @@ def status(source):
                 "waiting": count([*(s[0] for p, s in here.files.items() if p not in done),
                                   *(rows[p].size for p, to in wants.items() if to and p in rows)]),      # moved, but not there yet
                 "gone": sum(r.here and p not in here.files and not here.kept(p) for p, r in rows.items()) + sum(not to for to in wants.values()),
+                "unseen": st.unseen(),              # only in the cloud, and the timeline has nothing to show of them
                 "only_cloud": sum(not r.here and wants.get(r.path, r.path) is not None for r in there),
                 "local": count([s[0] for s in here.files.values()]),
                 "here": count(sizes.values()), "free": on, "limit": limit,          # here: what counts towards the limit
@@ -170,6 +170,7 @@ def set_up(source, spec, moved=False, take_over=False):
     machine; take_over: another machine wrote it, and doesn't any more. Without that, one that another writes is only looked at"""
     there, had = remote.Remote(spec), conf.get(source.root)
     apart(source, there)
+    in_step(source)
     me, known = conf.machine(), there.library()
     looked = had["id"] if had and had.get("reads") else ""
     if had and not looked and (known or {}).get("id") != had["id"] and _begun(had["id"]):      # the same cloud may have a new address
@@ -201,6 +202,9 @@ def set_up(source, spec, moved=False, take_over=False):
             there.keep(f"{remote.CONTROL}/writer-{known['writers'] + 1}.json", {"machine": me, "host": os.uname().nodename})
         enter(cloud, there)
         _own(source.root, cloud, known, moved or known["machine"] != me)
+        with state.locked(cloud):
+            if _older(cloud, there):
+                _outdated(cloud)
     conf.put(source.root, there.spec, cloud)
     if looked:
         browse.forget(source.root, looked)
@@ -213,6 +217,14 @@ def _outdated(cloud):
     if state.path(cloud).exists():
         with contextlib.suppress(state.Broken), state.beside(cloud) as st:      # a broken one stops everything as it is
             st["run"] = state.OUTDATED
+
+
+def _older(cloud, there):
+    """Whether what is there is a copy from before what this computer has written: the record would say that photos are there which
+    aren't"""
+    with contextlib.suppress(Stop), state.beside(cloud) as st:
+        return there.last_run() < (st["marked"] or 0)
+    return False
 
 
 def _current(cloud):
@@ -248,99 +260,3 @@ def _begun(cloud):
             return bool(st.rows())
     except Stop:
         return True
-
-
-def rebuild(source, told=None, about=lambda path: None):
-    """The record made again: each file in the cloud with its checksum, and whether it is here as the same. What is only in the
-    cloud is kept as such: whether it was deleted here can't be told any more. So is one that differs from the file here, which
-    upload leaves alone and says so. unseen: the photos of those that the timeline can't show; empty: the folders with nothing
-    here, when the old record can't tell which of them are other disks. about: what the index knows of a photo that isn't here; the
-    list there (catalog.py) knows the rest, on a new computer"""
-    set_up_ = conf.need(source.root)
-    cloud, there, p = set_up_["id"], remote.Remote(set_up_["remote"]), state.path(set_up_["id"])
-    with state.locked(cloud), progress.Now(cloud, "rebuild", told) as now:
-        enter(cloud, there)
-        aside.recover(source.root)
-        last = catalog.latest(there, cloud)         # first: without it the rest is read in vain
-        fresh = p.with_name(f"{p.name}.new")
-        fresh.unlink(missing_ok=True)
-        st = state.State.make(fresh, cloud, source.root, there.last_run())
-        try:
-            disks = st.mounts_of(p)
-            st.mounts(disks)            # or a photo on a disk that is away would be fetched to the folder under it
-            here = local.Local(source, st)
-            if here.away:
-                raise Stop("library", f"{source.root} can't be read.")
-            got = {"both": 0, "only_cloud": 0, "unread": 0, "unseen": 0, "empty": [], "failed": []}
-            files = [state.Row(f, "verified", 0, n, None, None, "", "", "", 0) for f, n in there.everything().items()]
-            for some in batches(files):
-                looks = there.look({r.path: (state.SUMS, r.size) for r in some})
-                _found(st, source.root, here, some, looks, got)
-                n = got["both"] + got["only_cloud"] + len(got["failed"])
-                now(f"{n} of {len(files)} read", done=n, of=len(files))
-            listed, got_ = _listed(st, last), st.rows()
-            st["unread"] = sorted(r.path for r in files if r.path not in got_)      # share.py keeps them in the list
-            enter(cloud, there)
-        except BaseException:
-            st.close()
-            fresh.unlink(missing_ok=True)
-            raise
-        # What the user moves now would be written to the old record after it was read
-        with index.lock("change"):
-            _instead(st, p, fresh, source, here, about, disks, got, listed)
-    return got
-
-
-def _listed(st, there):
-    """{path: what the index is to have of it} of the photos that are only in the cloud, where the list is of the same bytes"""
-    find = catalog.finder(there)
-    return {p: {k: e[k] for k in catalog.ABOUT} for p, r in st.rows().items() if not r.here and (e := find(r))}
-
-
-def _instead(st, p, fresh, source, here, about, disks, got, listed):
-    """The new record in the place of the old one, with what that one knew"""
-    with contextlib.closing(st):
-        try:
-            away = moved.carry(st, moved.remembered(p), source.root, here, about, listed)
-            only = {f for f, r in st.rows().items() if not r.here}
-            got["unseen"] = sum(os.path.splitext(f)[1].lower() in library.PHOTOS for f in only - away.keys())
-            if disks is None:
-                full = {f.partition("/")[0] for f in here.files}
-                got["empty"] = sorted({f.partition("/")[0] for f in only if "/" in f} - full - {library.HIDDEN})
-        except BaseException:
-            fresh.unlink(missing_ok=True)
-            raise
-    old = f"{p}.old-{int(time.time())}"
-    for end in ("", "-wal", "-shm"):        # an old one's journal beside a new record would break that too
-        if os.path.exists(f"{p}{end}"):
-            os.rename(f"{p}{end}", f"{old}{end}")
-    os.rename(fresh, p)
-
-
-def _found(st, root, here, some, looks, got):
-    now, rows = int(time.time()), []
-    for r in some:
-        look = looks[r.path]
-        if not look:
-            got["unread"] += 1
-            got["failed"].append({"file": r.path, "why": "it couldn't be read from the cloud, so it isn't on record: rebuild again when it can"})
-            continue
-        r = r._replace(checked=now, sent=now, **{look[0]: look[1]})
-        if r.path not in here.files:
-            rows.append(r)
-            got["only_cloud"] += 1
-            continue
-        try:
-            found = local.digest(root, r.path)
-        except OSError as e:
-            got["failed"].append({"file": r.path, "why": e.strerror or str(e)})
-            continue
-        if state.same(r, found.sums):
-            rows.append(state.Row(r.path, "verified", 1, *found.stat, *(found.sums[k] for k in state.SUMS), now, sent=now))
-            got["both"] += 1
-        else:
-            rows.append(r)          # as one that is only there, which it is
-            got["only_cloud"] += 1
-            got["failed"].append({"file": r.path, "why": "the cloud has another version of it, which is left alone: rename this one to send it"})
-    with st.at_once():
-        st.put(rows)

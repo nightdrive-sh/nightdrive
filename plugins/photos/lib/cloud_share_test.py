@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import index  # noqa: E402
 import library  # noqa: E402
 import thumbs  # noqa: E402
-from cloud import Stop, catalog, check, conf, remote, run, share  # noqa: E402
+from cloud import Stop, catalog, conf, rebuild, remote, run, share  # noqa: E402
 from cloud_case import Bucket, Server  # noqa: E402
 from cloud_room_case import DAY, Room  # noqa: E402
 
@@ -194,8 +194,8 @@ class Sharing(Room):
             shutil.rmtree(p)
         away = mock.Mock(side_effect=[{"id": "", "machine": ""}, Stop("unreachable", "no answer")])
         with mock.patch.object(remote.Remote, "catalog", side_effect=Stop("unreachable", "no answer")), mock.patch.object(remote.Remote, "library", away), \
-                mock.patch.object(check, "enter", lambda _c, there: there.library()), self.assertRaises(Stop):
-            check.rebuild(library.DiskSource(self.top))
+                mock.patch.object(rebuild, "enter", lambda _c, there: there.library()), self.assertRaises(Stop):
+            rebuild.rebuild(library.DiskSource(self.top))
         self.assertFalse(self.record().exists())
         self.assertEqual(self.ours("catalog-*"), ["catalog-1.json.gz"])
         # A damaged one counts for nothing, and the one before it does
