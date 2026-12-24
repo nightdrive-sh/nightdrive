@@ -95,10 +95,10 @@ class Share:
         self.mine()
         if new:
             self.told("the list of the photos")
-            n = max(self.there.catalogs(), default=0) + 1
+            n = max([self.st["listed"] or 0, *self.there.catalogs()]) + 1      # one used before is known elsewhere by its number
             self.there.keep_catalog(n, catalog.pack(self.cloud, os.uname().nodename, [todo[p] for p in sorted(todo)]))
             with self.st.at_once():
-                self.st["catalog"] = what
+                self.st["catalog"], self.st["listed"] = what, n
                 self.gone(sent, keys)
             self.got["listed"] = len(todo)
         self.send(missing)

@@ -44,8 +44,7 @@ def enter(cloud, there, st=None):
         if last > st["run"]:
             raise Stop("state", f"The record of what the cloud has is older than the cloud; {state.REBUILD}.")
         if last < (st["marked"] or 0):
-            raise Stop("state", f"{there.spec} is an older copy of the cloud than this computer has written, as one put back from a snapshot "
-                       f"is, so photos sent since may not be there; {state.REBUILD}, and the next upload sends what is missing.")
+            raise Stop("state", f"{state.OLDER_COPY}; {state.REBUILD}, and the next upload sends what is missing.")
 
 
 def mark(there, st, cloud):
@@ -67,8 +66,8 @@ class Run:
         if self.st["root"] != self.source.root:
             raise Stop("setup", f"This cloud has the library that was at {self.st['root']}. If it is this one, moved: "
                        f"photos cloud setup {self.there.spec} --moved")
-        if self.st["run"] == state.OUTDATED:    # it would find nothing to do, and never ask the cloud
-            raise Stop("state", f"{state.OLD}; {state.REBUILD}.")
+        if why := state.old(self.st["run"]):    # it would find nothing to do, and never ask the cloud
+            raise Stop("state", f"{why}; {state.REBUILD}.")
         if self.there.spec.startswith("/") and local.overlaps(self.source, self.there.spec):
             raise Stop("setup", f"{self.there.spec} is in the library itself, or the library in it.")
         in_step(self.source)
@@ -109,7 +108,7 @@ class Run:
         self.got["held"], self.got["unmounted"] = len(todo.held), self.local.unmounted
         with self.st.at_once():         # the count that is asked about and which ones they are, however this run ends
             self.st["held"], self.st["held_key"] = len(todo.held), held_key(todo.held)
-            self.st["held_paths"] = [*todo.held, *todo.changed]
+            self.st["held_paths"] = todo.asked
         if todo.work():
             self.trash(todo.trash, todo.gone)
             for pairs in todo.rounds:

@@ -26,6 +26,7 @@ class Plan:
     gone: set = dataclasses.field(default_factory=set)          # those of them that aren't here any more
     held: list = dataclasses.field(default_factory=list)        # gone too, but so many that the user is asked
     changed: list = dataclasses.field(default_factory=list)     # with other bytes here, and so many that the user is asked
+    asked: list = dataclasses.field(default_factory=list)       # both, and those from before of which this time tells nothing
     rounds: list = dataclasses.field(default_factory=list)      # [[(from, to)]] in the cloud, one round after the other
     send: list = dataclasses.field(default_factory=list)
     problems: dict = dataclasses.field(default_factory=dict)    # {path: why nothing is done about it}
@@ -63,7 +64,7 @@ def rounds(moves, case=False):
 def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), changed=False):
     """rows: the record's; case: the remote takes IMG.jpg and img.jpg for one; deleted: the user says that the many that have
     gone are deleted; later: {path: why} of those that didn't go last time, and whose time to be tried again hasn't come;
-    wants: the record's; held: paths that were held last time (Plan.held and Plan.changed), and are until they are back or the user
+    wants: the record's; held: paths that the user was asked about last time (Plan.asked), and is until they are back or the user
     has answered, however few are left of them; changed: the user says that the many that have changed are to go"""
     plan, wants = Plan(), {p: to for p, to in (wants or {}).items() if p in rows}
     put = {to: p for p, to in wants.items() if to}      # {place in the library: where the cloud has the photo}
@@ -93,6 +94,8 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
                 want.append(path)
             elif row.state == "sending":
                 plan.problems[path] = "its copy in the cloud can't be read back yet"
+            elif row.here and row.size and not now[0]:      # what a program or a full disk leaves behind, and no edit
+                plan.problems[path] = EMPTY
             elif row.state == "wrong" and (row.here or same(row, digest(path).sums)):   # else the only copy, damaged or not
                 plan.trash.append(path)
                 want.append(path)
@@ -100,8 +103,6 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
                 pass
             elif same(row, digest(path).sums):
                 plan.touch[path] = digest(path).stat
-            elif row.here and not now[0]:           # what a program or a full disk leaves behind, and no edit
-                plan.problems[path] = EMPTY
             elif row.here:
                 loose[path] = row
                 want.append(path)
@@ -121,21 +122,22 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
     moves = [*_moves(want, local.files, loose, digest, plan), *((p, to) for to, p in away.items() if to in fit),
              *((p, to) for p, to in came if to in fit)]
     plan.rounds, stuck = rounds(moves, case)
+    plan.changed = [] if changed else _changed(moves, loose, local.files, plan, rows, held)
+    if plan.changed:
+        plan.problems.update(dict.fromkeys(plan.changed, CHANGED))
+        want = [p for p in want if p not in plan.problems]
+        moves = [(a, b) for a, b in moves if b not in plan.problems]
+        plan.rounds, stuck = rounds(moves, case)
     # One that is here is sent anew when it can't move. One that isn't goes beside its place, and there once it can. So does one
     # whose new place it can't have in the cloud, when another photo waits for its old one
     going = {p for p, _ in moves}
     asides = [p for p, _ in stuck if p in wants] + [p for p, to in wants.items() if to and p in want and p not in going and p not in plan.trash]
     if asides:
-        plan.rounds.insert(0, [(p, _spare(p, {*rows, *local.files, *put}, case)) for p in asides])
+        plan.rounds.insert(0, [(p, spare(p, {*rows, *local.files, *put}, case)) for p in asides])
     moved = {a for a, _ in moves} - {a for a, _ in stuck}
     turned = {a for a, _ in stuck}      # one that made place for another in a circle of moves has gone nowhere
     to = {b for a, b in moves if a in moved}
     plan.send = sorted((p for p in want if p not in to and p not in plan.problems), key=lambda p: -local.files[p][1])
-    if not changed:
-        new = [p for p in plan.send if p in loose and p not in moved and p not in turned]
-        plan.changed = new if _many(new, rows) else [p for p in new if p in held]
-        plan.problems.update(dict.fromkeys(plan.changed, CHANGED))
-        plan.send = [p for p in plan.send if p not in plan.problems]
     plan.problems.update({p: later[p] for p in plan.send if p in later})
     plan.send = [p for p in plan.send if p not in later]
 
@@ -145,16 +147,33 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
     # With a disk of the library away, one that has gone may have been moved to it: nothing is deleted until it is back, but for
     # what Photos' Trash has let go
     left = [p for p in gone if p not in moved and (library.in_trash(p) or not local.unmounted)]
-    lost = [p for p in left if p not in turned and not library.in_trash(p)]
+    # One that may be here still, under a name or in a state in which it can't go: its bytes stay where they are, and nothing is asked
+    unsent = {local.files[p][0] for p in plan.problems if p in local.files}
+    lost = [p for p in left if p not in turned and not library.in_trash(p) and (rows[p].size not in unsent or p in held)]
     if not deleted:
         # With nothing here at all, Photos' Trash isn't emptied either
         plan.held = left if not local.files else lost if _many(lost, rows) else [p for p in left if p in held]
-    # One that may be here still, under a name or in a state in which it can't go: its bytes stay where they are
-    unsent = {local.files[p][0] for p in plan.problems if p in local.files}
     stay = {*plan.held, *(p for p in left if rows[p].size in unsent)}
     plan.gone = {p for p in left if p not in stay}
     plan.trash += sorted(plan.gone)
+    # One from before that is neither back as it was nor dealt with now: its disk may be away, or it can't be read
+    done = {*moved, *turned, *plan.trash, *plan.touch}
+    plan.asked = sorted({*plan.held, *plan.changed, *(p for p in held if p in rows and rows[p].here and p not in done
+                                                      and local.files.get(p) != (rows[p].size, rows[p].mtime, rows[p].ctime))})
     return plan
+
+
+def _changed(moves, loose, files, plan, rows, held):
+    """The photos whose place has other bytes now, sent or moved there, when they are many or were asked about before. With one that
+    another photo here was moved over, that one's place too: what it had stays in the cloud, and so does what came to it"""
+    left = {a for a, _ in moves}        # they are elsewhere here
+    new = [p for p in loose if p in files and p not in left and p not in plan.problems]
+    out = set(new if _many(new, rows) else held.intersection(new) if held else ())
+    more = out
+    while more:
+        more = {a for a, b in moves if b in more and a in files} - out
+        out |= more
+    return sorted(out)
 
 
 def _many(paths, rows):
@@ -181,12 +200,12 @@ def _away(rows, put, came, files, leaving, plan):
     return out
 
 
-def _spare(path, taken, case):
+def spare(path, taken, case, word="moving"):
     """A name beside a photo in the cloud that nothing has"""
     folder, _, name = path.rpartition("/")
     stem, end = os.path.splitext(name)
     taken = {fold(p, case) for p in taken}
-    for n in names.names(f"{stem} moving{end}"):
+    for n in names.names(f"{stem} {word}{end}"):
         if fold(to := f"{folder}/{n}" if folder else n, case) not in taken:
             return to
 

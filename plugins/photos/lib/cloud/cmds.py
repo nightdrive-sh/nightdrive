@@ -271,6 +271,7 @@ def cmd_rebuild(source, db, args):
     with ended.noted(cloud, "rebuild"):
         got = rebuild.rebuild(source, _told(args), lambda f: index.about(db, f) if index.elsewhere(db, f) else None)
     ended.note(cloud, "rebuild", check.unread(got))
+    tell.mismatch(conf.need(source.root)["remote"], {"mismatched": got["missing"], "lost": got["missing"]})
     return got, show
 
 

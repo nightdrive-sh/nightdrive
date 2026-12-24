@@ -69,7 +69,9 @@ class Upload(Case):
         for c in "\u2028\x85\x0b\x0c\x1c":
             self.add(f"a{c}b.jpg")
         self.set_up()
-        self.assertEqual(self.photos("upload")["uploaded"], 5)
+        # Control characters among them come back from rclone as others, so a photo of such a name couldn't be fetched
+        got = self.photos("upload")
+        self.assertEqual((got["uploaded"], sorted(f["file"] for f in got["failed"])), (2, ["a\x0bb.jpg", "a\x0cb.jpg", "a\x1cb.jpg"]))
 
     def test_folders_moved_into_themselves(self):
         """What rclone calls overlapping remotes"""

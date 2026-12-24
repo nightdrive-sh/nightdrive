@@ -122,8 +122,8 @@ def status(source):
     except Stop as e:
         return {**out, "error": {"kind": e.kind, "text": str(e)}}
     try:
-        if st["run"] == state.OUTDATED:
-            return {**out, "error": {"kind": "state", "text": f"{state.OLD}; {state.REBUILD}."}}
+        if why := state.old(st["run"]):
+            return {**out, "error": {"kind": "state", "text": f"{why}; {state.REBUILD}."}}
         with st.at_once():
             rows, wants = st.rows(), st.wants()
         here = local.Local(source, st)
@@ -203,8 +203,7 @@ def set_up(source, spec, moved=False, take_over=False):
         enter(cloud, there)
         _own(source.root, cloud, known, moved or known["machine"] != me)
         with state.locked(cloud):
-            if _older(cloud, there):
-                _outdated(cloud)
+            _older(cloud, there)
     conf.put(source.root, there.spec, cloud)
     if looked:
         browse.forget(source.root, looked)
@@ -220,18 +219,18 @@ def _outdated(cloud):
 
 
 def _older(cloud, there):
-    """Whether what is there is a copy from before what this computer has written: the record would say that photos are there which
-    aren't"""
-    with contextlib.suppress(Stop), state.beside(cloud) as st:
-        return there.last_run() < (st["marked"] or 0)
-    return False
+    """The record is for rebuild alone too where the cloud is a copy from before what this computer has written: by it photos would be
+    there which aren't"""
+    with contextlib.suppress(state.Broken), state.beside(cloud) as st:
+        if not state.old(st["run"]) and there.last_run() < (st["marked"] or 0):
+            st["run"] = state.OLDER
 
 
 def _current(cloud):
     """Whether there is a record that upload can go on with"""
     try:
         with state.beside(cloud) as st:
-            return st["run"] != state.OUTDATED
+            return not state.old(st["run"])
     except Stop:
         return False
 

@@ -71,6 +71,8 @@ class Plans(unittest.TestCase):
         got = plan.make(rows, here)
         self.assertEqual((got.trash, len(got.problems)), (["b.jpg"], 1))
         self.assertIn("rclone", local.unfit("a\u201b.jpg"))
+        self.assertTrue(local.unfit("a\x01.jpg") and local.unfit("a\n.jpg"))
+        self.assertEqual(local.unfit("ä 1 – \u00a0.jpg"), "")
 
     def test_rounds(self):
         self.assertEqual(plan.rounds([("a", "b"), ("b", "c")]), ([[("b", "c")], [("a", "b")]], []))

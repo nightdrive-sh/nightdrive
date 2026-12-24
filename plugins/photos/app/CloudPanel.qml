@@ -21,7 +21,7 @@ AppPanel {
     readonly property var s: cloud.on && !cloud.status.error ? cloud.status : null
     readonly property var state: cloud.state
     readonly property bool idle: cloud.now === null && !cloud.busy
-    readonly property bool lost: cloud.on && (!!cloud.status.error && cloud.status.error.kind === "state" || unread && cloud.status.ended.what === "rebuild")
+    readonly property bool lost: cloud.on && (!!cloud.status.error && cloud.status.error.kind === "state" || !!s && !s.reads && !!s.last_error && s.last_error.kind === "state" || unread && cloud.status.ended.what === "rebuild")
     readonly property bool overtaken: !!s && !s.reads && !!s.last_error && s.last_error.kind === "writer"
     readonly property bool unread: cloud.on && !!cloud.status.ended && cloud.status.ended.kind === "unread"
     onOutsideTapped: close()

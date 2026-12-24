@@ -45,13 +45,25 @@ CREATE TABLE thumbs (key TEXT PRIMARY KEY, gone INTEGER) WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 """
 GLANCE = 0.3            # s a run waits for its lock, which running() holds for a moment
-OUTDATED = -1           # as run: another computer has written the cloud since, or may have, or the cloud is an older copy
-OLD = "The cloud isn't as this record has it: another computer has written it since, or it is an older copy"
+OUTDATED = -1           # as run: another computer has written the cloud since, or may have
+OLD = "Another computer has written the cloud since this record of it"
+OLDER = -2              # the cloud is an older copy: the record knows all that was done in it, and more
+OLDER_COPY = "The cloud is an older copy than this computer has written, as one put back from a snapshot is, so photos sent since may not be there"
 REBUILD = "photos cloud rebuild makes it again from the cloud, and changes nothing there"
 
 
 class Broken(Stop):
     """A record that is missing, or that only rebuild can read something of"""
+
+
+def old(run):
+    """Why a record with this as its run is only for rebuild to read; "" when it isn't"""
+    return {OUTDATED: OLD, OLDER: OLDER_COPY}.get(run, "")
+
+
+def current(run, last):
+    """Whether a record with this as its run has all that was done in the cloud, whose last run is last"""
+    return run == OLDER or run != OUTDATED and run >= last
 
 
 def path(cloud):
@@ -155,7 +167,8 @@ class State:
         self.db.execute("COMMIT")
 
     # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, held (how many; held_key and held_paths:
-    # which), marked: the last run whose number was seen in the cloud, away, catalog, unread: the files there that rebuild couldn't read ──
+    # which), marked: the last run whose number was seen in the cloud, listed: the number of
+    # the last list sent there, away, catalog, unread: the files there that rebuild couldn't read ──
 
     def __getitem__(self, key):
         got = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

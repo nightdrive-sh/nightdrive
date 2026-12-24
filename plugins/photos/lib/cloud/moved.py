@@ -121,7 +121,7 @@ class Moved:
 
 # ── A record made again (rebuild.py) ──
 
-Before = collections.namedtuple("Before", ("run", "rows", "wants", "known", "moves"))
+Before = collections.namedtuple("Before", ("run", "rows", "wants", "known", "moves", "listed"))
 
 
 def before(file):
@@ -129,7 +129,7 @@ def before(file):
     try:
         with contextlib.closing(sqlite3.connect(f"{file.absolute().as_uri()}?mode=rw", uri=True, timeout=20)) as db:
             st = state.State(db)
-            return Before(st["run"], st.rows(), st.wants(), st.known(), st.moves())
+            return Before(st["run"], st.rows(), st.wants(), st.known(), st.moves(), st["listed"])
     except (sqlite3.Error, ValueError):
         return None
 

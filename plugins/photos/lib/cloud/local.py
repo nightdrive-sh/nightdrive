@@ -100,6 +100,8 @@ def unfit(path):
     """Why a file can't go by its name; "" when it can. rclone takes the names a line each, in UTF-8"""
     if "\n" in path or "\r" in path:
         return "its name has a line break in it: rename it"
+    if any(c < " " or c == "\x7f" for c in path):       # rclone lists it, and then can't read it back
+        return "its name has a character in it that can't be seen: rename it"
     if "\u201b" in path:
         return "its name has a \u201b in it, which rclone keeps for its own use: rename it"
     try:

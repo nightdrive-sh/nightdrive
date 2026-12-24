@@ -268,7 +268,9 @@ class Sharing(Room):
         (self.box / "A/0.jpg").write_bytes(b"another".ljust(4000, b"."))
         for p in (library.cache(), conf.states(), self.top / "A"):
             shutil.rmtree(p)
-        self.assertEqual(self.photos("rebuild")["unseen"], 1)
+        # What was sent is on record, and so is that it isn't there
+        self.assertEqual([f["file"] for f in self.photos("rebuild")["failed"]], ["A/0.jpg"])
+        self.assertEqual(self.photos("status")["wrong"], ["A/0.jpg"])
 
     def test_on_servers(self):
         """Sent, brought and dropped by SFTP, as a Storage Box has it, and encrypted in a bucket, where names are others"""
