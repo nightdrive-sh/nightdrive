@@ -29,6 +29,7 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 
 - All contacts shows each person once: their cards in iCloud and Google (the same name, and a number or address in common) are one. Under it each account has its own, with its groups.
 - They are kept as vCard files in `~/.local/share/contacts`, a folder per account, and vdirsyncer syncs them every 30 minutes. A change you make here goes to the server at once.
+- After a restart, an update or a crash Contacts opens where you were: the account or group, the contact and the scroll. Closed by you it opens on the same account or group.
 - iCloud keeps photos apart from the card: the sync fetches them, cut as chosen on the iPhone. Until then the initials show.
 
 ## Mail and the Launcher
