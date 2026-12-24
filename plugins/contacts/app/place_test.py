@@ -49,8 +49,6 @@ class Data(placeapp.Base):
         (top / "lib").unlink()
         shutil.copytree(ROOT / "plugins/contacts/lib", top / "lib")
         (top / "lib/cards.py").write_text(CARDS)
-        shell = self.app / "ContactsKeep.qml"
-        shell.write_text(shell.read_text().replace("    property var kept: null\n", "    property var kept: null\n    readonly property bool live: place.live\n", 1))
         self.probe()
 
     def gone(self, text):

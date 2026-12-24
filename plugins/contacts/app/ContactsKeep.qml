@@ -18,6 +18,7 @@ Scope {
     required property var card            // ContactCard
 
     property var kept: null
+    readonly property bool live: place.live                // all is back
     // EditField writes the draft in place, which tells no one: while the editor is open its draft is read again each
     // second, and right before a reload and a close
     property int tick: 0
