@@ -43,6 +43,12 @@ export function taskPage(box, on) {
     </div>`;
   const head = box.querySelector(".tp-head"), side = box.querySelector(".tp-side"), btns = box.querySelector(".tp-btns");
   const backLabel = box.querySelector(".tp-back span");
+  // What scrolls: the columns as one where narrow, the left one where wide (taskpage.css). They are the same elements for
+  // every task, and keep their scroll while the page is hidden: each opening sets it, or a task came up as far down as
+  // the one before it was read (#5949)
+  const scrollers = [box.querySelector(".tp-cols"), box.querySelector(".tp-left")];
+  const place = () => scrollers.map(s => s.scrollTop);
+  const scrollTo = (tops = [0, 0]) => scrollers.forEach((s, i) => { s.scrollTop = tops[i]; });
   const thread = threadView(box.querySelector(".tp-right"));
   let uid = "", stack = [], backTo = "", pane = 0, row = null, shown = { head: "", side: "", btns: "" };
 
@@ -147,7 +153,7 @@ export function taskPage(box, on) {
 
   function open(id, from, m) {
     const go = () => {
-      if (uid && id !== uid) stack.push({ uid, number: row?.number });
+      if (uid && id !== uid) stack.push({ uid, number: row?.number, place: place() });
       else if (!uid) stack = [];
       if (!uid) backTo = from;
       uid = id;
@@ -155,7 +161,7 @@ export function taskPage(box, on) {
       setPane(0);
       box.closest(".tk-app").classList.add("paged");
       document.body.classList.add("tk-paged");
-      box.scrollTop = 0;
+      scrollTo();       // once it shows: hidden, it takes none
       render(m);
     };
     if (id === uid) return go();
@@ -177,6 +183,7 @@ export function taskPage(box, on) {
       uid = prev.uid;
       shown = { head: "", side: "", btns: "" };
       render(m);
+      scrollTo(prev.place);
     });
   }
 
