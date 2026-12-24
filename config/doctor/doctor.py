@@ -139,7 +139,7 @@ def fix(results, ask=ask, look=look_all):
         print("\n" + "; ".join(f.title for f in found))
         note = "; ".join(dict.fromkeys(f.fix_note for f in found if f.fix_note))
         # One with a note touches what may be the user's own: Enter alone isn't a yes to that
-        if not ask(f"Run {shlex.join(argv)}?" + (f" ({note})" if note else ""), not note):
+        if not ask(f"Run {argv[2] if argv[:2] == ('bash', '-c') else shlex.join(argv)}?" + (f" ({note})" if note else ""), not note):
             continue
         done += 1
         run_fix(argv)

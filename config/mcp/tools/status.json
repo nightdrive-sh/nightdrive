@@ -16,6 +16,7 @@
       "description": "Looks for what is wrong with this desktop (nightdrive doctor) and changes nothing: Nightdrive's links in the home folder, failed or stopped services, Hyprland's config errors, Quickshell's errors, the signal bus, the plugins, missing packages, the Hub's sync, the backup, disk space and the update channel. Use it when something doesn't work or the user asks whether all is well. ok: nothing is broken. checks: each one's state (ok, error, warning, note, skipped: why it doesn't apply). findings: level (error: broken now, warning: needs a look, note: explained, nothing to do), title, detail, advice and the command that puts it right. A finding that is fixable the user can also fix with `nightdrive doctor --fix` or Launcher › System › Check for problems, which ask before each fix.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "doctor", "--json"],
+      "mask": ["findings.detail"],
       "timeout": 90,
       "class": "read",
       "area": "nightdrive"

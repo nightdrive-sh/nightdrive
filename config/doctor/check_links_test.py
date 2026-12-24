@@ -29,9 +29,10 @@ class Links(unittest.TestCase):
             p = mock.patch.object(check_links, name, value)
             p.start()
             self.addCleanup(p.stop)
-        p = mock.patch.object(check_links, "live", lambda: self.repo)
-        p.start()
-        self.addCleanup(p.stop)
+        for name, fake in (("live", lambda: self.repo), ("relink", lambda: {"command": "", "fix": [self.repo + "/link.sh"]})):
+            p = mock.patch.object(check_links, name, fake)
+            p.start()
+            self.addCleanup(p.stop)
         for source, link in check_links.expected(self.repo):
             self.link(source, link)
         self.kitty = os.path.join(self.home, ".config/kitty")
@@ -87,6 +88,27 @@ class Links(unittest.TestCase):
         os.rmdir(self.kitty)
         self.link(self.home, self.kitty)
         self.assertEqual([f[1] for f in self.found()], ["1 link replaced by something else"])
+
+
+    def test_a_unit_turned_off_isnt_missing(self):
+        unit = os.path.join(self.repo, "config/systemd/user/nightdrive-a.service")
+        with open(unit, "w", encoding="utf-8") as f:
+            f.write("[Install]\nWantedBy=default.target\n")
+        os.unlink(os.path.join(self.units, "nightdrive-a.service"))     # as systemctl disable does
+        self.assertEqual(self.found(), [])
+
+    def test_a_dead_link_of_the_users_own_isnt_ours_to_drop(self):
+        os.unlink(self.kitty)
+        self.link("/mnt/unmounted/mine", self.kitty)
+        f, = check_links.check()[0]
+        self.assertEqual((f.title, bool(f.fix_note)), ("1 link replaced by something else", True))
+
+    def test_a_worktree_is_never_linked_by_fix(self):
+        import found
+        with mock.patch.object(found, "live", lambda: self.repo):
+            self.assertEqual(found.relink()["fix"], [self.repo + "/link.sh"])
+            self.file(os.path.join(self.repo, ".git"))
+            self.assertIsNone(found.relink()["fix"])
 
 
 class LinkSh(unittest.TestCase):

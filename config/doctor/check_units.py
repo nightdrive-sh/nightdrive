@@ -5,6 +5,7 @@ Why a unit failed and for how long comes from the service watch (hypr/scripts/un
 """
 import json
 import os
+import shlex
 
 from found import HOME, Finding, Skip, live, run  # noqa: I001  found first: it puts hypr/scripts on sys.path
 import unit_failed as watch
@@ -12,11 +13,12 @@ from check_links import UNITS
 
 OFF = os.path.join(HOME, ".local/state/nightdrive/plugins-off")
 # What link.sh turns on for everyone (check_units_test.py compares the two)
-ALWAYS = ["nightdrive-update-check.timer", "nightdrive-gamepad.service", "nightdrive-printers.service",
+UPDATES = "nightdrive-update-check.timer"
+ALWAYS = [UPDATES, "nightdrive-gamepad.service", "nightdrive-printers.service",
           "nightdrive-signals.service", "nightdrive-signals-logind.service", "nightdrive-signals-hyprland.service",
           "nightdrive-signals-devices.service", "nightdrive-signals-pipewire.service",
           "nightdrive-signals-downloads.service", "nightdrive-signals-journal.service"]
-PROPS = "Id,LoadState,ActiveState,SubState,UnitFileState,ConditionResult,Transient,Restart,Result"
+PROPS = "Id,LoadState,ActiveState,SubState,UnitFileState,ConditionResult,ConditionTimestamp,Transient,Restart,Result"
 
 
 def systemctl(*args):
@@ -42,6 +44,11 @@ def shown(units):
     return {r["Id"]: r for r in rows if r.get("Id")}
 
 
+def unmet(props):
+    """Whether its condition was asked and not met. systemd says "no" of a unit never started too, with no time."""
+    return props.get("ConditionResult") == "no" and bool(props.get("ConditionTimestamp"))
+
+
 def plugin_off(unit):
     """Whether the unit's plugin is turned off (nightdrive plugins off): it isn't to run then."""
     parts = os.path.realpath(os.path.join(UNITS, unit)).split(os.sep)
@@ -53,7 +60,7 @@ def failure(unit, props, streaks):
     ours = unit.startswith("nightdrive-")
     restarting = props.get("ActiveState") != "failed"
     streak = (streaks.get(unit) or {}).get("count") or 0
-    detail = watch.last_error(unit)
+    detail = watch.last_error(unit) if ours else ""     # another program's log stays in its log
     if streak > 1:
         detail = f"{streak} failures in a row" + (f". Its last line: {detail}" if detail else "")
     title = f"{unit} {'keeps failing and restarting' if restarting else 'has failed'}"
@@ -62,9 +69,16 @@ def failure(unit, props, streaks):
         return Finding("note", title, detail, f"It was a single run. Its log: {log}. To forget it:",
                        f"systemctl --user reset-failed {unit}")
     # A unit that isn't Nightdrive's is the user's to judge: told, never touched by --fix
-    return Finding("error" if ours else "warning", title, detail,
-                   f"Its log tells why: {log}. To start it again:", f"systemctl --user restart {unit}",
-                   ["systemctl", "--user", "restart", unit] if ours else None)
+    # start, not restart: a timer may have started it since, and that run goes on. --no-block: a backup takes a while
+    name = shlex.quote(unit)
+    again = f"systemctl --user reset-failed {name}; systemctl --user start --no-block {name}"
+    return Finding("error" if ours else "warning", title, detail, f"Its log tells why: {log}. To start it again:", again,
+                   ["bash", "-c", again] if ours else None)
+
+
+def source(unit):
+    """The unit's file in the checkout: `enable` with its path links it again, which `disable` had undone."""
+    return os.path.join(live(), "config/systemd/user", unit)
 
 
 def check():
@@ -86,23 +100,20 @@ def check():
         if p.get("ActiveState") == "failed" or p.get("SubState") == "auto-restart":
             found.append(failure(unit, p, streaks))
             seen.add(unit)
-        elif unit in ALWAYS and p.get("LoadState") == "loaded" and p.get("UnitFileState") not in ("enabled", "enabled-runtime"):
+        elif unit in ALWAYS and p.get("UnitFileState") not in ("enabled", "enabled-runtime"):
             off.append(unit)
-        elif p.get("UnitFileState") == "enabled" and p.get("ActiveState") == "inactive" and p.get("ConditionResult") != "no":
+        elif p.get("UnitFileState") == "enabled" and p.get("ActiveState") == "inactive" and not unmet(p):
             # A service may end well on purpose (nothing to watch); a timer, or one systemd is to keep up, doesn't
             if unit.endswith(".timer") or (session and (unit in ALWAYS or p.get("Restart") == "always")):
                 idle.append(unit)
     if off:
-        found.append(Finding("warning", f"Turned off: {', '.join(off)}", "Every Nightdrive install has these on.",
-                             "Turn them on:", "systemctl --user enable --now " + " ".join(off),
-                             ["systemctl", "--user", "enable", "--now", *off]))
+        # The update check may be turned off on purpose (its timer's file says how); the desktop relies on the others
+        cmd = ["systemctl", "--user", "enable", "--now", *map(source, off)]
+        found.append(Finding("note" if off == [UPDATES] else "warning", f"Turned off: {', '.join(off)}",
+                             "Every Nightdrive install has these on, and an update turns them on again.",
+                             "Unless you turned them off yourself:", shlex.join(cmd), cmd, "they were turned off"))
     if idle:
         found.append(Finding("warning", f"Not running: {', '.join(idle)}", "They are turned on, but stopped.",
                              "Start them:", "systemctl --user start " + " ".join(idle),
                              ["systemctl", "--user", "start", *idle]))
-    lost = [u for u in ALWAYS if props.get(u, {}).get("LoadState") == "not-found"]
-    if lost:
-        relink = os.path.join(live(), "link.sh")
-        found.append(Finding("error", f"systemd doesn't know {', '.join(lost)}", "Their files aren't linked.",
-                             "Make the links again:", relink, [relink]))
     return found, f"{len(ours)} of Nightdrive's units, none failed" if not seen else f"{len(ours)} of Nightdrive's units"

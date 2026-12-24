@@ -43,7 +43,8 @@ Item {
             { kind: "action", name: "Set up Nightdrive", glyph: "sparkles", cmd: [Quickshell.env("HOME") + "/.local/bin/nightdrive", "welcome"],
               extra: "welcome first run start setup claude sign in login tailscale mail deck" },
             // nightdrive doctor: what is wrong and how to put it right; its safe fixes, each asked about in the terminal
-            { kind: "action", name: "Check for problems", glyph: "stethoscope", cmd: launcher.term('"$HOME/.local/bin/nightdrive" doctor --fix'),
+            // (exit 1 says something is wrong here, not that the check failed)
+            { kind: "action", name: "Check for problems", glyph: "stethoscope", cmd: launcher.term('"$HOME/.local/bin/nightdrive" doctor --fix || [ $? = 1 ]'),
               extra: "doctor diagnose repair fix broken error troubleshoot health" },
             { kind: "nav", name: "Status", glyph: "activity", target: "status", extra: "cpu memory processes temperature claude usage" },
             { kind: "nav", name: "About Nightdrive", glyph: "info", target: "about", extra: "version release channel info website github" }

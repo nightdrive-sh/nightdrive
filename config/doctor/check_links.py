@@ -7,7 +7,7 @@ needs no second list of them. What a pull brought since then is found from the f
 import glob
 import os
 
-from found import HOME, Finding, live, short, some
+from found import HOME, Finding, live, relink, short, some
 
 MADE = os.path.join(HOME, ".local/state/nightdrive/links")
 EXTERNAL = os.path.join(HOME, ".local/share/nightdrive/plugins")
@@ -61,6 +61,28 @@ def dead(repo, folders):
     return found
 
 
+def turned_off(source, link):
+    """Whether a unit's missing link only says it is off: `systemctl disable` removes a linked unit's link too. One that
+    can't be turned on by itself (no [Install]) is missed, unless it goes with a timer that is off."""
+    if os.path.dirname(link) != UNITS:
+        return False
+    try:
+        with open(source, encoding="utf-8") as f:
+            if "[Install]" in f.read().splitlines():
+                return True
+    except (OSError, UnicodeDecodeError):
+        return False
+    timer = os.path.splitext(source)[0] + ".timer"
+    return os.path.exists(timer) and not os.path.lexists(os.path.join(UNITS, os.path.basename(timer)))
+
+
+def moved(repo, source, link):
+    """Whether a dead link leads to the same file of a checkout that was moved (link.sh's own test): one that doesn't
+    may be the user's, to a drive that isn't mounted."""
+    rel = os.path.relpath(source, repo)
+    return "/" in rel and not rel.startswith("..") and os.readlink(link).endswith("/" + rel)
+
+
 def check():
     repo = live()
     last = made()
@@ -71,17 +93,18 @@ def check():
     missing, replaced = [], []
     for link, source in sorted(pairs.items()):
         if not os.path.lexists(link):
-            missing.append(link)
+            if not turned_off(source, link):
+                missing.append(link)
         elif os.path.exists(link) and os.path.realpath(link) != os.path.realpath(source):
             replaced.append(link)
         elif not os.path.islink(link):
             replaced.append(link)
     gone = dead(repo, FOLDERS + [glob.escape(os.path.dirname(link)) for link in pairs])
-    # A dead link that should lead to a file which is there (a checkout that was moved)
-    gone += [link for link in pairs if os.path.islink(link) and not os.path.exists(link) and link not in gone]
-
-    relink = os.path.join(repo, "link.sh")
-    fix = {"command": short(relink), "fix": [relink]}
+    # Dead links where a file of ours, which is there, should be
+    for link, source in sorted(pairs.items()):
+        if os.path.islink(link) and not os.path.exists(link) and link not in gone:
+            (gone if moved(repo, source, link) else replaced).append(link)
+    fix = relink()
     found = []
     if missing:
         found.append(Finding("error", f"{count(missing)} missing", some(map(short, missing)),

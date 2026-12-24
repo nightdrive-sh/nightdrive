@@ -46,10 +46,21 @@ def run(cmd, timeout=TIMEOUT, env=None):
 
 
 def live():
-    """The checkout this desktop runs from (~/.config/hypr's link leads into it): the doctor of a worktree looks at the
-    desktop, not at itself. This one where that link is missing, which the links' check then tells."""
-    repo = os.path.dirname(os.path.dirname(os.path.realpath(os.path.join(HOME, ".config/hypr"))))
-    return repo if os.path.isfile(os.path.join(repo, "link.sh")) else REPO
+    """The checkout this desktop runs from, where its links lead: the doctor of a worktree looks at the desktop, not at
+    itself. This one where both links are missing, which the links' check then tells."""
+    for link in (".config/hypr", ".local/bin/nightdrive"):
+        repo = os.path.dirname(os.path.dirname(os.path.realpath(os.path.join(HOME, link))))
+        if os.path.isfile(os.path.join(repo, "link.sh")):
+            return repo
+    return REPO
+
+
+def relink():
+    """What a finding about links offers: link.sh. Only said, not offered by --fix, where live() had to fall back to a
+    worktree: it would link the whole desktop there."""
+    path = os.path.join(live(), "link.sh")
+    worktree = os.path.isfile(os.path.join(live(), ".git"))
+    return {"command": short(path), "fix": None if worktree else [path]}
 
 
 def nightdrive():

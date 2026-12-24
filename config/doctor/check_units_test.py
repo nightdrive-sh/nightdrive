@@ -15,7 +15,7 @@ import check_units  # noqa: E402
 from found import Skip  # noqa: E402
 
 FINE = {"LoadState": "loaded", "ActiveState": "active", "SubState": "running", "UnitFileState": "enabled",
-        "ConditionResult": "yes", "Transient": "no", "Restart": "on-failure"}
+        "ConditionResult": "yes", "ConditionTimestamp": "Thu", "Transient": "no", "Restart": "on-failure"}
 FAILED = {"ActiveState": "failed", "SubState": "failed"}
 IDLE = {"ActiveState": "inactive", "SubState": "dead"}
 
@@ -66,7 +66,8 @@ class Units(unittest.TestCase):
         f, = self.found()
         self.assertEqual((f.level, f.title), ("error", "nightdrive-x.service has failed"))
         self.assertEqual(f.detail, "4 failures in a row. Its last line: boom")
-        self.assertEqual(f.fix, ["systemctl", "--user", "restart", "nightdrive-x.service"])
+        self.assertEqual(f.fix[:2], ["bash", "-c"])
+        self.assertNotIn("restart", f.fix[2])       # a run the timer started meanwhile goes on
 
     def test_one_that_keeps_restarting_is_found_between_its_tries(self):
         self.add("nightdrive-x.service", {"ActiveState": "activating", "SubState": "auto-restart"})
@@ -74,7 +75,7 @@ class Units(unittest.TestCase):
 
     def test_someone_elses_is_told_but_not_touched(self):
         self.add("other.service", FAILED)
-        self.assertEqual([(f.level, f.fix) for f in self.found()], [("warning", None)])
+        self.assertEqual([(f.level, f.fix, f.detail) for f in self.found()], [("warning", None, "")])
 
     def test_a_single_run_is_only_a_note(self):
         self.add("nightdrive-rule-a.service", FAILED, {"Transient": "yes", "UnitFileState": "transient"})
@@ -92,11 +93,19 @@ class Units(unittest.TestCase):
         self.assertEqual([(f.title, f.fix[2]) for f in self.found()],
                          [("Turned off: nightdrive-signals.service", "enable"), ("Not running: nightdrive-x.timer", "start")])
 
-    def test_a_unit_that_isnt_there(self):
-        del self.units["nightdrive-printers.service"]
+    def test_a_disabled_one_is_gone_from_systemd(self):
+        del self.units["nightdrive-printers.service"]       # disable removes a linked unit's link
         f, = self.found()
-        self.assertEqual(f.title, "systemd doesn't know nightdrive-printers.service")
-        self.assertTrue(f.fix[0].endswith("/link.sh"))
+        self.assertEqual((f.level, f.title), ("warning", "Turned off: nightdrive-printers.service"))
+        self.assertTrue(f.fix[-1].endswith("/config/systemd/user/nightdrive-printers.service") and f.fix_note)
+
+    def test_the_update_check_may_be_off(self):
+        del self.units["nightdrive-update-check.timer"]
+        self.assertEqual([f.level for f in self.found()], ["note"])
+
+    def test_never_started_isnt_a_condition_unmet(self):
+        self.add("nightdrive-x.timer", IDLE, {"ConditionResult": "no", "ConditionTimestamp": ""})
+        self.assertEqual([f.title for f in self.found()], ["Not running: nightdrive-x.timer"])
 
     def test_no_user_systemd(self):
         self.state = "offline"
