@@ -26,3 +26,6 @@ Being built: the search, favourites and routes come next, and their places in th
 Launcher › System › Install › Plugins › Maps. It installs `qt6-qtwebengine` (about 270 MB), which draws the map, and needs Nightdrive's Quickshell 0.3.2-4 or newer (`nightdrive update`).
 
 The map is drawn by [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), which comes with it. Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap on the OpenMapTiles schema.
+
+Needs: qt6-qtwebengine (installed with it), Quickshell 0.3.2-4 or newer
+Keys: Hyper O
