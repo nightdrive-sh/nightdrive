@@ -87,7 +87,7 @@ From then on:
 - **Not counted, and never removed:** Wallpapers, Photos' Trash, and folders linked in from another disk.
 - **Moving, deleting and restoring** one that is only in the cloud needs neither the original nor the network: the timeline has it at once, and the cloud follows at the next upload. Its 30 days in Trash are the same. Until that upload, `photos cloud rebuild` finds it at its old place if the record is lost.
 - **Copying one to Wallpapers** fetches it first, as the desktop shows only files on this computer.
-- **A program that syncs photos into the library** (an iCloud export) may bring the removed ones back each time.
+- **A program that syncs photos into the library** may bring the removed ones back each time, as it finds their files missing. Tell it to bring only what is new: with [osxphotos](https://github.com/RhetTbull/osxphotos), `osxphotos export --update --only-new`.
 - **To have them all here again:** `photos cloud free off`, then `photos cloud fetch --all`.
 
 ### On another computer
@@ -101,7 +101,14 @@ Set up the same place in Photos' settings there. As another computer writes it, 
 - **When the computer that writes is out of use:** *Write It from Here…* in *Details*, or `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. This computer's own photos are then sent too.
 - **To stop:** *Stop Looking at It…* in the settings, or `photos cloud leave`.
 
-The cloud follows the library, so it isn't a backup of it, and once originals are only there, it is their only copy: keep another one somewhere else.
+### It isn't a backup
+
+Once originals are only in the cloud, **that is their home and their only copy**. The cloud follows the library: what you delete or spoil goes from there too, after its days in the trash, and an account that is closed takes all of it. A second copy somewhere else is yours to arrange:
+
+- **A disk at home**, now and then: `rclone copy box:Photos /run/media/you/Disk/Photos` brings what is new, and deletes nothing there.
+- **Another provider:** `rclone copy box:Photos other:Photos` from any computer that has both.
+- **[Backup](../../docs/backup.md)** has only the originals that are on this computer when it runs.
+- **A Storage Box's own snapshots** (turn them on in Hetzner Console) bring back a mistake, not a lost box.
 
 ## In a terminal
 

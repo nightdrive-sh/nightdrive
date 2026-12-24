@@ -7,6 +7,9 @@ leaves, keeps the history as snapshots and sends only what changed.
 Sync is not a backup: Hub, iCloud or Jottacloud carry a deletion or a broken file to every device. A backup keeps the
 version from before, somewhere else.
 
+Originals that [Photos Cloud](../plugins/photos/README.md#it-isnt-a-backup) has moved off this computer aren't in the backup
+either: they need a second copy of their own.
+
 ## Setting it up
 
 **Settings › Backup › Set up backup…** asks the place in a terminal, and installs restic if it isn't there. Or by hand:
