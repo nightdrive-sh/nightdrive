@@ -127,7 +127,7 @@ ShellRoot {
         function fetch() { store_.fetch() }
         function openSettings() { settingsPanel.open() }
         function showNow() { if (store_.now) nowOpen = !nowOpen }
-        function quit() { player_.leave(); Qt.quit() }
+        function quit() { keep.close(); player_.leave(); Qt.quit() }        // the user's own: the next start has the sidebar's row alone
         function moveRow(d) { if (view === "queue" && rows[index]) acts_.move(rows[index], index + 1 + d) }
         function unsubscribeRow(i) { const r = nav.rows[i]; if (r && r.podcast) acts_.subscribe(r.podcast) }
         function menuAtPicked() {
@@ -138,22 +138,6 @@ ShellRoot {
         }
         function scrollPage(d) { page_.contentY = Math.max(0, Math.min(Math.max(0, page_.contentHeight - page_.height), page_.contentY + d * 60)) }
 
-        AppKeep {
-            name: "podcasts"
-            state: ({ here: places.here(), trail: places.trail, words: search_.field.text, suggested: { said: suggest_.said, rows: suggest_.rows, asked: suggest_.asked, trouble: suggest_.trouble }, now: win.nowOpen, playing: player_.playing, id: player_.id, at: player_.at })
-            onLoaded: k => {
-                if (!k || !k.here) return
-                search_.field.text = k.words
-                if (k.words) search_.look()
-                suggest_.put(k.suggested)
-                forYou_.field.text = suggest_.said
-                places.trail = k.trail
-                places.put(k.here)
-                win.nowOpen = k.now
-                // The sound went with the old window: on from where it was
-                if (k.playing) store_.refresh(() => { if (store_.now && store_.now.id === k.id) { player_.seek(k.at); player_.play() } })
-            }
-        }
         IpcHandler {
             target: "podcasts"
             function openSettings(): void { settingsPanel.open() }
@@ -161,12 +145,12 @@ ShellRoot {
             function pause(): void { player_.pause() }
             function toggle(): void { player_.toggle() }
             function skip(seconds: real): void { player_.skip(seconds) }
-            function go(row: int): void { win.showRow(row) }
+            function go(row: int): void { keep.drop(); win.showRow(row) }
             function open(index: int): void { if (win.rows[index]) win.openRow(win.rows[index]) }
             function now(): void { win.showNow() }
             function subscribe(): void { if (win.view === "podcast") acts_.subscribe(win.podcast) }
-            function find(words: string): void { win.search(); search_.field.text = words; search_.look() }
-            function suggest(words: string): void { win.forYou(); forYou_.say(words) }
+            function find(words: string): void { keep.drop(); win.search(); search_.field.text = words; search_.look() }
+            function suggest(words: string): void { keep.drop(); win.forYou(); forYou_.say(words) }
             // Claude's podcasts_play (bin/podcasts play-episode); feed: its podcast's, when that isn't subscribed to
             function playEpisode(id: string, feed: string): void {
                 if (store_.now && store_.now.id === id) { if (!player_.playing) player_.play() }
@@ -181,7 +165,7 @@ ShellRoot {
         }
 
         // `podcasts quit` and `restart` (kit/app.sh stop) end the window here, so how far one is, is kept
-        IpcHandler { target: "leave"; function quit(): void { win.quit() } }
+        IpcHandler { target: "leave"; function quit(): void { keep.leave(); win.quit() } }
 
         Item {
             id: content
@@ -325,6 +309,12 @@ ShellRoot {
         AppToast { id: toast_; c: win.look }
     }
 
+    // Where the window is, over a restart, a crash and a reload on save (#5906)
+    PodKeep {
+        id: keep
+        win: win; store: store_; places: places; search: search_; forYou: forYou_; suggest: suggest_; player: player_
+        list: list_; page: page_
+    }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }
