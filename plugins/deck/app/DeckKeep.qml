@@ -42,13 +42,16 @@ Scope {
             n.cursor = k.cursor || 0
             n.stack = k.stack && k.stack.length ? k.stack : [{ kind: n.section }]
             w.searchField.text = k.query || ""
-            if (k.results) w.deck.results = k.results
+            // Not one that was still being asked for, or couldn't be: it is asked again
+            if (k.results && !k.results.error && k.results.query === (k.query || "").trim()) w.deck.results = k.results
+            else if (n.section === "search" && k.query) w.deck.search()
             n.readAgain()
             // The rows come from the views above as they are read (the shelf's files): the scroll holds until then
             scroll.resume(k.scroll)
             Qt.callLater(() => {
                 const l = w.list
                 l.currentIndex = Math.max(0, Math.min(n.cursor, l.count - 1))
+                scroll.resume(k.scroll)         // the pick took the list to itself
                 if (k.inField) { w.searchField.forceActiveFocus(); w.searchField.cursorPosition = Math.min(k.fieldCursor || 0, w.searchField.text.length) }
                 else l.forceActiveFocus()
             })

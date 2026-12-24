@@ -21,8 +21,16 @@ Scope {
     readonly property bool live: place.live     // all is back
     // The account to open on (shell.qml's loadAccounts), until it is known
     readonly property string account: kept && !place.live ? kept.account || "" : ""
-    // One of the user's own folders: the first read waits until they are known (loadAccounts), as its query is theirs
-    readonly property bool ownFolder: kept !== null && !place.live && !win.mailFolders.some(f => f.dir === win.folderDir)
+    // One of the user's own folders, or a search in all of them: the first read waits until they are known
+    // (loadAccounts), as its query names them
+    readonly property bool needsFolders: kept !== null && !place.live
+        && (!win.mailFolders.some(f => f.dir === win.folderDir) || !!kept.search && kept.searchAll !== false)
+    // The user, or a notification, went somewhere else before that read: that is where they are
+    function drop() {
+        if (!kept || place.live || pending) return
+        win.folderDir = win.folders[win.folder].dir
+        place.done()
+    }
     function close() { place.close() }
     function leave() { place.leave() }
     // The thread to open on the first read (shell.qml's reload), once

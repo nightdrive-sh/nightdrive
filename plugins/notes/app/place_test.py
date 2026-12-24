@@ -2,8 +2,10 @@
 """Notes' place over a crash, a restart and the user's close (NotesKeep.qml, #5905; kit/placeapp.py runs it): the
 folder, the note open and how far it is scrolled, and the list scrolled away from it. A note gone meanwhile leaves its
 folder, a note renamed as Notes went is opened under its new name, and an empty new one isn't looked for."""
+import json
 import os
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -24,6 +26,7 @@ class Notes(placeapp.Case):
             function go(): void { store.pickFolder("Work"); win.pick("Work/Plan 05.md") }
             function scroll(note: real, rows: real): void { view.noteEditor.scroll(note); list.view.contentY = rows }
             function write(text: string): void { view.edit(); view.noteEditor.markdown.insert(text) }
+            function search(): void { list.field.text = "05"; search.query = "05" }
             function fresh(): void { win.newNote("") }
             function tag(): void { store.pickTag("home") }
             function shut(): void { win.closed() }"""
@@ -77,6 +80,22 @@ class Notes(placeapp.Case):
         self.ended()
         self.start()
         self.assertEqual(self.still()["tag"], "home")
+
+    def test_a_note_asked_for_over_a_search_put_back(self):
+        self.start()
+        self.ipc("search")
+        self.assertTrue(until(lambda: self.read()["count"] == 2), self.read())
+        self.still()
+        for ask, note in ((("pick", "Work/Plan 07.md"), "Work/Plan 07.md"), (("newNote", ""), "Untitled.md")):
+            self.kill()
+            kept = json.loads(self.file.read_text())
+            kept["place"]["query"] = "05"
+            self.file.write_text(json.dumps(kept))
+            self.launch()
+            self.assertTrue(until(lambda ask=ask: self.read() and (self.ipc(*ask, target="notes"), True)[1]))
+            time.sleep(1.5)
+            now = self.still()
+            self.assertEqual((now["note"], now["count"] > 2), (note, True), self.log())
 
     def new(self):
         self.start()

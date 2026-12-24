@@ -121,6 +121,17 @@ class Search(Data, placeapp.Round):
         super().back(was)
         self.assertEqual((self.root / "home/asked").read_text().count("search"), 1)
 
+    def test_a_search_not_answered_is_asked_again(self):
+        self.went()
+        self.restart()
+        d = json.loads(self.file.read_text())
+        for results in (None, {"query": "some", "artists": [], "albums": [], "songs": [], "error": "offline"}):
+            d["place"]["results"] = results
+            self.file.write_text(json.dumps(d))
+            self.start()
+            self.assertTrue(until(lambda: self.read()["rows"] == 50), self.read())
+            self.kill()
+
     def rest(self, now):
         return (now["section"], now["rows"], now["query"]) == ("search", 0, "")
 

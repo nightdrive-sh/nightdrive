@@ -353,7 +353,7 @@ ShellRoot {
         function say(t, opts) { toast.show(t, opts); said(t, opts) }
 
         // stay: picked from the keyboard in the folders (MailKeys.qml), which keep it; a click goes back to the list
-        function pickFolder(i, stay) { folder = i; search.text = ""; reload(false); if (!stay) keys.pane = "list"; list.forceActiveFocus() }
+        function pickFolder(i, stay) { mailKeep.drop(); folder = i; search.text = ""; reload(false); if (!stay) keys.pane = "list"; list.forceActiveFocus() }
 
         // The region's way (Settings › Region): 9:30 today, Yesterday, Tue, 28.10.; in full in the read view
         function when(ts) { return Regional.relative(new Date(ts * 1000)) }
@@ -390,10 +390,14 @@ ShellRoot {
                 accounts = r.accounts
                 acct = Math.max(0, accounts.findIndex(a => a.id === (mailKeep.account || settings.account)))
                 writer.ready()
-                const own = mailKeep.ownFolder
-                // Gone meanwhile: the inbox, as folder has it already
-                sorter.load(() => { if (own) { if (!folders.some(f => f.dir === folderDir)) folderDir = "INBOX"; reload(false) } })
-                if (!own) reload(false)
+                const wait = mailKeep.needsFolders
+                sorter.load(() => {
+                    // A folder gone meanwhile leaves the inbox, as folder has it already
+                    if (!folders.some(f => f.dir === folderDir)) folderDir = "INBOX"
+                    // Not over what the user went to meanwhile (mailKeep.drop), once that is asked for
+                    if (wait && (mailKeep.needsFolders || !reading.asked)) reload(false)
+                })
+                if (!wait) reload(false)
             })
         }
         // The accounts read again (a signature changed in Settings or by `nightmail signature`), staying on this one

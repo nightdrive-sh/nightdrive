@@ -110,6 +110,39 @@ class Place(placeapp.Case):
         now = self.still()
         self.assertEqual((now["account"], now["title"], now["folder"], now["thread"]), ("one", "INBOX", "INBOX", "INBOX 00"))
 
+    def test_a_message_asked_for_as_mail_starts(self):
+        """A notification clicked while the first read waits for the user's own folders"""
+        self.went()
+        self.restart()
+        self.m.start()
+        self.m.ipc("mail", "openMessage", "INBOX7@example.com")
+        self.assertTrue(until(lambda: self.read().get("thread") == "INBOX 07"), self.read())
+        now = self.still(1.5)
+        self.assertEqual((now["folder"], now["title"], now["thread"], now["shown"]), ("INBOX", "INBOX", "INBOX 07", True))
+
+    def test_a_search_in_every_folder(self):
+        self.start()
+        until(lambda: self.m.js("win.folders.length") > 6)
+        self.m.js('win.pickAccount(0); win.search.text = "subject:Offers"; win.searchAgain(); 0')
+        self.assertTrue(until(lambda: self.read()["rows"] == THREADS), self.read())
+        self.m.js("win.open(20); 0")
+        self.assertTrue(until(lambda: self.read()["thread"] == "Offers 20" and self.read()["shown"]), self.read())
+        was = self.still()
+        self.restart()
+        self.back(was)
+
+    def test_the_users_scroll_lets_the_place_go(self):
+        """Pictures still coming (the thread growing) don't take the view back from the user"""
+        self.went()
+        self.restart()
+        self.start()
+        self.assertTrue(until(lambda: self.read()["y"] == 500), self.read())
+        self.still(0.5)
+        self.m.js("win.readerView.contentY = 200; 0")
+        self.still(0.2)
+        self.m.js("win.readerView.contentHeight += 300; 0")
+        self.assertEqual(self.still(0.5)["y"], 200)
+
     def test_a_message_alone_leaves_the_place_as_it_was(self):
         """`nightmail new` with Mail closed: the main window never shows"""
         was = self.went()

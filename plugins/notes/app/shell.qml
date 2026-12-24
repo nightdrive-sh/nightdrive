@@ -116,6 +116,9 @@ ShellRoot {
             navForKeys = false
             view.forceActiveFocus()
         }
+        // A note asked for from outside (`notes show`, `new`): a search, also one just put back, would pick its first note
+        // over it once it has its answer
+        function askedFor() { place.drop(); list.field.text = ""; search.query = "" }
         // Another note leaves the one shown, saved (not with a conflict to settle: NoteView.leave)
         function pick(id) { if (!view.leave()) return; store.picked = id; listOpen = false; navOpen = false; view.home() }
 
@@ -247,13 +250,13 @@ ShellRoot {
         IpcHandler {
             target: "notes"
             function refresh(): void { store.refresh() }
-            function pick(id: string): void { win.pick(id); store.refresh() }
+            function pick(id: string): void { win.askedFor(); win.pick(id); store.refresh() }
             // Claude shown or hidden, and a line to it as its field sends it (tests)
             function claude(shown: bool): void { win.showClaude(shown) }
             function ask(text: string): void { win.showClaude(true); claude.send(text) }
-            function newNote(title: string): void { win.newNote(title) }
+            function newNote(title: string): void { win.askedFor(); win.newNote(title) }
             // `notes find [WORDS]`: the search, its words given or to type
-            function find(words: string): void { win.find(); list.field.text = words; search.query = words }
+            function find(words: string): void { win.askedFor(); win.find(); list.field.text = words; search.query = words }
         }
 
         RowLayout {

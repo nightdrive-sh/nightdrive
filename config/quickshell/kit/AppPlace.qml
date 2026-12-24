@@ -64,7 +64,10 @@ Scope {
         // it goes on beside: a write waits for the disk, and a scroll with it
         if (now) { file.waitForJob(); file.blockWrites = true }
         // at: also what makes the text new to FileView, which doesn't write one it takes the file to have already
-        file.setText(JSON.stringify(Object.assign({}, d, { at: Date.now() })) + "\n")
+        // A file name that isn't UTF-8 has half a surrogate pair for its byte (Files), which the file's own UTF-8 can't
+        // hold: written as an escape
+        file.setText(JSON.stringify(Object.assign({}, d, { at: Date.now() }))
+                         .replace(/[\ud800-\udfff]/g, ch => "\\u" + ch.charCodeAt(0).toString(16)) + "\n")
     }
     function put() {
         if (live && shown && !_ended) write({ closed: false, tries: _tries, rest: plain(rest), place: plain(state) }, false)

@@ -3,6 +3,7 @@
 windows, each in its folder with its file picked and its scroll. The user's close of the last one leaves its place in
 the sidebar; a folder or a file gone meanwhile leaves the folder it was in."""
 import json
+import os
 import shutil
 import sys
 import unittest
@@ -28,6 +29,7 @@ class Files(placeapp.Case):
             function go(): void { instances.instances[0].go("%(home)s/Documents/Deep/Down", "%(home)s/Documents/Deep/Down/file 05") }
             function second(): void { shell.open("%(home)s/Documents", "") }
             function scroll(top: int): void { instances.instances[0].view.positionViewAtIndex(top, ListView.Beginning) }
+            function odd(): void { const w = instances.instances[0]; w.go(w.rows.find(r => /[\\ud800-\\udfff]/.test(r.name)).path, "") }
             function trash(): void { instances.instances[0].showTrash() }
             function shut(): void { for (const w of Array.from(instances.instances).reverse()) w.closed() }"""
 
@@ -91,6 +93,21 @@ class Files(placeapp.Case):
         self.start()
         self.assertTrue(until(lambda: self.first()["path"] == str(self.home / "Documents"), 5), f"{self.read()}\n{self.log()}")
         self.no_errors()
+
+    def test_a_folder_whose_name_is_not_utf8(self):
+        odd = bytes(self.home) + b"/k\xe4k"
+        os.mkdir(odd)
+        for i in range(3):
+            (self.home / "x").write_text("x")
+            os.rename(bytes(self.home / "x"), odd + b"/in it %d" % i)
+        self.start()
+        self.assertTrue(until(lambda: self.first()["rows"] > 1))
+        self.ipc("odd")
+        self.assertTrue(until(lambda: self.first()["rows"] == 3), self.read())
+        self.still()
+        self.restart()
+        self.start()
+        self.assertTrue(until(lambda: self.first()["rows"] == 3, 5), self.read())
 
     def test_a_folder_asked_for_as_files_starts_gets_a_window_of_its_own(self):
         self.deep_alone()

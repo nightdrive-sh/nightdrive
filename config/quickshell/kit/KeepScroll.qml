@@ -3,7 +3,7 @@ import QtQuick
 // A view's scroll put back at the start (#5905), for an app's place (AppPlace): `place` goes in its state, and
 // `resume(place)` puts it back. At a start the rows, a message's pictures and the window's own size come one after the
 // other, and each may move the view or leave too little to scroll: the place holds (held) until they have settled,
-// and is what `place` says meanwhile, so a second crash right then doesn't lose it.
+// and is what `place` says meanwhile, so a second crash right then doesn't lose it. The user's own scroll lets it go.
 //
 // A list whose rows have ids (`ids`) is kept by the row at its top and how far that is scrolled past: rows differ in
 // height (a ListView's own contentY is then a guess), and new ones come above. Without ids it is the distance from the
@@ -36,12 +36,20 @@ Item {
         if (!at || (at.id === undefined && !(at.y > 0))) return
         rounds = 0
         held = at
+        laying.restart()
         put()
         settle.restart()
     }
+    property bool putting: false
+    property real putAt: 0
     function put() {
-        const v = view, at = held
-        if (!v || !at) return
+        if (!view || !held) return
+        putting = true
+        scrollTo(view, held)
+        putAt = view.contentY
+        putting = false
+    }
+    function scrollTo(v, at) {
         if (typeof v.forceLayout === "function") v.forceLayout()
         const last = v.originY + Math.max(-v.topMargin, v.contentHeight + v.bottomMargin - v.height)
         if (at.id === undefined) { v.contentY = Math.min(v.originY + at.y, last); return }
@@ -61,12 +69,21 @@ Item {
         interval: root.settleMs
         onTriggered: if (root.there() || ++root.rounds >= root.maxRounds) root.held = null; else restart()
     }
-    function moved() { if (held) Qt.callLater(again) }
-    function again() { if (held) { put(); settle.restart() } }
+    // Rows, a picture or another size came: put back once more. A list's height is a sign only while it stands where
+    // it was put (its rows got their own heights), as it is guessed anew while one scrolls too
+    property bool due: false
+    function moved() { if (held) { due = true; Qt.callLater(again) } }
+    // Moved with none of that: a list lays itself out for a moment after put() (it goes to its picked row, say), and is
+    // put back; later than that it is the user, who has it from there
+    Timer { id: laying; interval: 300 }
+    function scrolled() { if (held && !putting) Qt.callLater(laying.running ? put : letGo) }
+    function letGo() { if (!due && !laying.running) held = null }
+    function again() { due = false; if (held) { laying.restart(); put(); settle.restart() } }
     Connections {
         target: root.view
         ignoreUnknownSignals: true          // model, count: a ListView's
-        function onContentHeightChanged() { root.moved() }
+        function onContentYChanged() { root.scrolled() }
+        function onContentHeightChanged() { if (!root.ids || root.view.contentY === root.putAt) root.moved() }
         function onHeightChanged() { root.moved() }
         function onWidthChanged() { root.moved() }
         function onModelChanged() { root.moved() }

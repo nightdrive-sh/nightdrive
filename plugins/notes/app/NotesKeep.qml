@@ -112,6 +112,11 @@ Scope {
     }
     function elsewhere() {
         if (place.live || !store.loaded || store.note && store.picked === kept.picked) return
+        drop()
+    }
+    // Something else asked for before it was back (`notes show`, `new`, `find`): that is where the user is
+    function drop() {
+        if (place.live || !kept || win.quitting) return
         listScroll.held = null
         list.view.positionViewAtIndex(store.index, ListView.Contain)
         putBack()
@@ -130,13 +135,12 @@ Scope {
             view.noteEditor.placed = true
         }
         Qt.callLater(() => {
+            if (place.live) return
             if (k.note === k.picked && k.y > 0) ed.scroll(k.y - ed.scrollY)
             // In one pane by now: the window had its size after the start, which showed the note (onOnePaneChanged)
             win.listOpen = !!k.listOpen
             win.navOpen = !!k.navOpen
-            // `notes find` opened Notes: the keys are in the search it asked for
-            if (list.field.focus && k.keys !== "search") {}
-            else if (k.keys === "text") ed.focusText()
+            if (k.keys === "text") ed.focusText()
             else if (k.keys === "search") { list.field.forceActiveFocus(); list.field.cursorPosition = Math.min(k.queryCursor || 0, list.field.text.length) }
             else if (k.keys === "nav") nav.forceActiveFocus()
             finish()
