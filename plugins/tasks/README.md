@@ -302,7 +302,7 @@ theirs. A long note shows its first lines until Show more or Space.
 - **Pin** in a project's ⋯ menu keeps it in the sidebar: with more than 5 projects and one pinned, the pinned come first and the rest fold under the **More** heading (a click or Space in the sidebar opens it; it stays as you left it).
 - Both are in your order: drag a project, or ⌥↑ ⌥↓ in the sidebar. Dragged over the More heading it is pinned or unpinned. Those you haven't moved come last under More, by name. A new project is pinned last, so it shows.
 - ⌘K finds every project. Also `tasks list-pin LIST` (`--to up|down|top|bottom`; `--off` unpins, `--off --to …` moves it under More).
-- **Archive** in a project's ⋯ menu takes it out of the sidebar and its tasks out of Today and Upcoming (Needs you, Running and search still show them). **Archived**, after the projects in the sidebar, lists them with the day each was archived: a click or ⏎ opens one, its button or `a` brings it back. ⌘K finds them too. Also `tasks list-archive LIST` (`--off`).
+- **Archive** in a project's ⋯ menu takes it out of the sidebar and its tasks out of Today and Upcoming (Needs you, Running and search still show them). **Archived**, after the projects in the sidebar (under More when there is one), lists them with the day each was archived: a click or ⏎ opens one, its button or `a` brings it back. ⌘K finds them too. Also `tasks list-archive LIST` (`--off`).
 
 ### Types, dues and repeats
 

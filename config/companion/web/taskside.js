@@ -5,7 +5,7 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 
-// Archived's data-view: a project called Archived has the id "archived", and no list's folder starts with a dot
+// Archived's data-view: a project called Archived has the id "archived", and no list's folder starts with a dot. Status.KEEP_ARCHIVED too
 export const ARCHIVED = ".archived";
 
 // Archived's page: its projects, a tap opens one. Bringing one back is the desktop's, as every change to a project

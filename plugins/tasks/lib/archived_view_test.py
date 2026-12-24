@@ -61,6 +61,18 @@ DRIVER = r"""
             const row = win.archive.itemAtIndex(0)
             mouseClick(row, 100, row.height / 2); wait(100)
             out.clicked = win.view.name
+            // With a More: under it, and closed over its page it stays while on show; back in the history finds it again
+            const more = [1, 2, 3, 4, 5, 6].map(i => ({ id: "x" + i, name: "X" + i, pinned: i === 1 ? 1 : 0, open: 0 }))
+            win.lists = win.lists.concat(more)
+            const has = () => win.sources.some(s => s.kind === "archived")
+            const today = () => { win.pickSource(win.sources.findIndex(s => s.kind === "today")); wait(50) }
+            today(); out.closed = has()
+            projectPins.toggle(); out.open = has()
+            page(); projectPins.toggle(); wait(50)
+            out.over = [win.view.kind, has()]
+            today(); out.left = has()
+            win.stepHistory(-1); wait(50)
+            out.history = [win.view.kind, has()]
         }
     }
 }
@@ -98,7 +110,8 @@ class Archived(unittest.TestCase):
             "one": [["archived", "Archived", True, 1, 0], ["Kept", "Newer", "archived", "done"]],
             "none": ["today", ["Kept", "Newer", "Older", "done"]],
             "undone": ["Kept", "Newer", "archived", "done"],
-            "clicked": "Older"}, log[-1500:])
+            "clicked": "Older", "closed": False, "open": True, "over": ["archived", True], "left": False,
+            "history": ["archived", True]}, log[-1500:])
 
 
 if __name__ == "__main__":

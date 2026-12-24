@@ -43,6 +43,7 @@ QtObject {
         if (p.openId && !app.tasks.some(t => t.id === p.openId)) return false
         if (p.kind === "search") return true
         if (p.kind === "list") return app.lists.some(l => l.id === p.id)
+        if (p.kind === "archived") return app.lists.some(l => l.archived)      // under a closed More too (#5910)
         return app.sources.some(s => s.kind === p.kind && (s.id || "") === p.id)
     }
 
@@ -68,6 +69,8 @@ QtObject {
             a.current = 0
         } else if (p.kind === "list") {
             a.pinner.show(p.id)             // a project folded under More stays on show, as ⌘K's
+        } else if (p.kind === "archived") {
+            a.pinner.showArchived()
         } else {
             const i = a.sources.findIndex(s => s.kind === p.kind && (s.id || "") === p.id)
             if (i >= 0) a.pickSource(i)

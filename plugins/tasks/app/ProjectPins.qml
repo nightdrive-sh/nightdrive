@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Status.js" as Status
 
 // Projects pinned to the sidebar (#3908, lib/pin.py): Pin / Unpin from a project's menu, one moved among the pinned or
 // among the rest (#4817: ⌥↑ ⌥↓ in the sidebar, or a drag, which over More's heading pins or unpins it), and More, under
@@ -29,6 +30,7 @@ QtObject {
     function toggle() {
         const was = app.view
         if (open && was.kind === "list" && !was.pinned) keep = was.id
+        if (open && was.kind === "archived") keep = Status.KEEP_ARCHIVED
         open = !open
         if (open) keep = ""
         file.setText(JSON.stringify({ moreOpen: open }) + "\n")
@@ -44,10 +46,16 @@ QtObject {
         }
         if (i >= 0) app.pickSource(i)
     }
+    // Archived's page (#5910), its row shown under a closed More too
+    function showArchived() {
+        const at = () => app.sources.findIndex(s => s.kind === "archived")
+        if (at() < 0) keep = Status.KEEP_ARCHIVED
+        if (at() >= 0) app.pickSource(at())
+    }
     // pickSource's row: another view than the kept one lets it fold again. The row's index after that, as the rows
     // under it move up
     function picked(row) {
-        if (!keep || row.kind === "list" && row.id === keep) return -1
+        if (!keep || row.kind === "list" && row.id === keep || row.kind === "archived" && keep === Status.KEEP_ARCHIVED) return -1
         keep = ""
         return app.refind(row)
     }

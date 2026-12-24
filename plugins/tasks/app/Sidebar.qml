@@ -11,7 +11,7 @@ import "Status.js" as Status
 // With many projects the pinned ones come first and the rest fold under More (#3908, Status.projectRows, ProjectPins), a
 // heading of its own that a click opens or closes (#4135). Both are in the user's order, which a drag changes; one dragged
 // over the heading is pinned or unpinned (#4817, Status.dropPlace). The archived ones are behind one quiet row after
-// them (#5910, ArchivedList), there only when there are any.
+// them (#5910, ArchivedList), there only when there are any, the last under More when there is one.
 AppSidebar {
     id: side
     property var sources: []

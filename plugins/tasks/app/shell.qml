@@ -267,6 +267,7 @@ ShellRoot {
             const at = () => sources.findIndex(s => s.kind === row.kind && (s.id || "") === (row.id || ""))
             let i = at()
             if (i < 0 && row.kind === "list" && lists.some(l => l.id === row.id)) { projectPins.keep = row.id; i = at() }
+            if (i < 0 && row.kind === "archived" && lists.some(l => l.archived)) { projectPins.keep = Status.KEEP_ARCHIVED; i = at() }
             // The last archived project brought back took Archived's row with it (#5910): Today, not the row now there
             if (i < 0 && row.kind === "archived") i = sources.findIndex(s => s.kind === "today")
             if (i >= 0) source = i

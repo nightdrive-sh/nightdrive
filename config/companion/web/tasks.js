@@ -116,7 +116,7 @@ function render() {
   // The last archived project brought back (#5910): an open task's page stays, as with a project gone
   if (view.kind === "archived" && data.loaded && !data.lists.some(l => l.archived)) view = { kind: "needs" };
   // A project not pinned stays in sight under a closed More while it is shown
-  fold.keep = view.kind === "list" ? view.id : "";
+  fold.keep = view.kind === "list" ? view.id : view.kind === "archived" ? ARCHIVED : "";
   const srcs = sources(m, fold);
   const here = srcs.find(s => s.kind === view.kind && (s.kind !== "list" || s.id === view.id));
   const archived = view.kind === "archived" ? Status.archivedRows(m.lists, m.rows) : null;

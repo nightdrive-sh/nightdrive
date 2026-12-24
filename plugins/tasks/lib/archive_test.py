@@ -130,6 +130,11 @@ class Window(unittest.TestCase):
                                         ["shown", {"kind": "archived"}, tasks, {}, *now[:2], lists]])
         # Last of the projects, before Done; none archived, no row
         self.assertEqual([(r["kind"], r["count"]) for r in some[-2:]], [("archived", 3), ("done", "")])
+        # With a More: the last under it, out of sight while it is closed but for its own page on show
+        many = [dict(l, id=f"q{i}", archived=False) for i, l in enumerate(self.LISTS[1:])] + lists
+        folds = [{"open": True, "keep": ""}, {"open": False, "keep": ""}, {"open": False, "keep": ".archived"}]
+        rows = [[r["kind"] for r in x][-3:] for x in status([["sources", tasks, many, {}, *now[:2], f] for f in folds])]
+        self.assertEqual(rows, [["list", "archived", "done"], ["list", "more", "done"], ["more", "archived", "done"]])
         self.assertNotIn("archived", [r["kind"] for r in none])
         # The latest first, one without its day last; the count is its page's own rows (#5850)
         self.assertEqual([(r["id"], r["at"], r["count"]) for r in page], [("p6", "2026-12-20", 1), ("p5", "2026-12-01", 0), ("p2", "", 0)])

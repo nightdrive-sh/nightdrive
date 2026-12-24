@@ -389,6 +389,8 @@ function doneMarked(open, tasks) {
 // The sidebar: Needs you, Running, Today, Upcoming, the projects (lists), Done
 // With more projects than this and one pinned at least, those not pinned fold under More (#3908)
 const FOLD_OVER = 5
+// fold.keep for Archived's row (#5910): no project's id, as no list's folder starts with a dot
+const KEEP_ARCHIVED = ".archived"
 
 // Projects in the user's order (lib/pin.py): the pinned by their number, then the rest, those with a place of their own
 // first (#4817) and the others as they came, by name. A number two have is the name's to decide, so the index's: sort
@@ -483,9 +485,10 @@ function sources(tasks, lists, states, today, now, fold, quickCount) {
     // where the window gives their count: Companion's view has none yet (#4493)
     if (quickCount !== undefined) rows.splice(1, 0, { kind: "quick", name: "Quick tasks", glyph: "zap", count: quickCount })
     for (const r of projectRows(counted(lists, tasks), fold)) rows.push(r)
-    // The archived projects' page (#5910), after the projects: only when there are any
-    const archived = lists.filter(l => l.archived).length
-    if (archived) rows.push({ kind: "archived", name: "Archived", glyph: "archive", count: archived })
+    // The archived projects' page (#5910), after the projects: only when there are any. With a More it is the last under
+    // it, so out of sight while that is closed, but for when it is on show (keep)
+    const archived = lists.filter(l => l.archived).length, more = rows.find(r => r.kind === "more")
+    if (archived && (!more || more.open || !!fold && fold.keep === KEEP_ARCHIVED)) rows.push({ kind: "archived", name: "Archived", glyph: "archive", count: archived })
     rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
     return rows
 }
