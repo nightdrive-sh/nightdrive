@@ -4,10 +4,10 @@ import qs.kit
 AppMenu {
     id: root
     property var control: null              // SettingsPage's: read anew as it changes, while the menu stays open
-    property string row: ""                 // its id
+    property var row: null
     readonly property var options: !control || !control.options ? [] : control.options.map(o => ({
         id: o.id, text: o.name, dot: o.color || "", stay: control.stay === true,
-        glyph: o.id === control.value ? "check" : o.glyph || "check", tint: o.id === control.value ? c.accent : o.glyph ? undefined : "transparent",
+        icon: o.icon, glyph: o.id === control.value ? "check" : o.glyph || "check", tint: o.id === control.value ? c.accent : o.glyph ? undefined : "transparent",
         detail: o.id === control.value && o.color ? "Current" : o.detail || "" }))
     search: false
     menuWidth: 280
@@ -18,8 +18,9 @@ AppMenu {
         const c = control, question = c.ask ? c.ask(item.id) : null
         if (question) asked(question, () => c.pick(item.id)); else c.pick(item.id)
     }
-    function show(anchor, id) {
-        row = id
-        open(anchor, options, options.findIndex(o => o.id === control.value))
+    function show(anchor, from) {
+        row = from
+        // An add row has none in use: on the first
+        open(anchor, options, control.value === undefined ? 0 : options.findIndex(o => o.id === control.value))
     }
 }

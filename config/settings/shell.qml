@@ -39,9 +39,19 @@ ShellRoot {
         property int index: 0
         readonly property var current: model.page(page)
         readonly property bool searching: search.text.trim() !== ""
-        // A row's own page inside the page (Top bar's Items, Background), by the row's id; "" the page itself
-        property string inner: ""
-        readonly property var innerRow: inner && current ? current.rows.find(r => r.id === inner) || null : null
+        // The rows opened into pages of their own inside the page (Top bar's Items, Background), one in another; none: the page itself
+        property var trail: []
+        readonly property var innerRow: {
+            return trail.length && current ? still(trail[trail.length - 1]) : null
+        }
+        function still(r) { return !r.path ? current.rows.find(x => x.id === r.id) || null : Rows.control(r, moved.controls)?.kind === "page" ? r : null }
+        // Its row is gone (removed on its own page, or elsewhere), maybe with the one it is in: back to where the last one was
+        onInnerRowChanged: if (!innerRow && trail.length) Qt.callLater(() => {
+            const gone = current ? trail.findIndex(r => !still(r)) : -1
+            if (gone < 0) return
+            trail = trail.slice(0, gone + 1)
+            leave()
+        })
         readonly property bool grid: !!innerRow && !searching && Rows.control(innerRow, moved.controls)?.kind === "grid"
         // … or a view that isn't rows at all (Arrange displays, Claude's access): it has the page's place and keys. null: none, or
         // the search's hits are over it
@@ -76,7 +86,7 @@ ShellRoot {
         // what: opened by its name, so a row that is a view opens too, at that in it ("": as it is)
         function place(id, row, what) {
             wanted = model.pages.length ? null : { page: id, row: row, what: what }
-            inner = ""
+            trail = []
             page = id
             index = row ? Rows.at(shown, row) : 0
             const it = row && what !== undefined && current ? current.rows.find(r => r.id === row) : null
@@ -91,16 +101,16 @@ ShellRoot {
         function pick(i) { index = i; inSight() }
         // Into a row's own page, and back to the row
         function enter(row, what) {
-            inner = row.id
+            trail = trail.concat([row])
             index = 0
             if (view) view.show(what || viewed.at || "")
             if (grid) moved.appearance.walls.read()
             Qt.callLater(() => { inSight(); keys.toList() })
         }
         function leave() {
-            const from = inner
-            inner = ""
-            index = Rows.at(shown, from)
+            const from = trail[trail.length - 1]
+            trail = trail.slice(0, -1)
+            index = Rows.at(shown, from.id)
             Qt.callLater(() => { inSight(); keys.toList() })
         }
 
@@ -115,8 +125,12 @@ ShellRoot {
             case "switch": control.set(!control.on); break
             case "check": if (!control.on) control.pick(); break
             case "slider": if (control.toggle) control.toggle(); break
-            case "action": control.run(); break
-            case "choice": menu.show(list.itemAtIndex(index).ground, row.id); break
+            case "action": first(control, control.run); break
+            case "terminal": first(control, () => Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/terminal",
+                "--class", "floating-tui", "--wait", "--"].concat(control.run))); break
+            case "text": asking.ask(row.name, control); break
+            case "item": remove(); break
+            case "choice": menu.show(list.itemAtIndex(index).ground, row); break
             case "page": case "grid": case "view": enter(row)
             }
         }
@@ -136,6 +150,12 @@ ShellRoot {
 
         // A question before act(): { question, detail, action, glyph }
         function sure(question, act) { ask.asks = question; ask.act = act; Qt.callLater(() => ask.visible = true) }
+        function first(control, act) { if (control.ask) sure(control.ask, act); else act() }
+        // d, the row's bin, or ⏎ on one that can only go
+        function remove() {
+            const row = shown[index], control = row && !searching && !grid ? Rows.control(row, moved.controls) : null
+            if (control && control.remove && !control.off) sure(control.remove, control.remove.run)
+        }
         function trash(wall) {
             sure({ question: "Move " + wall.name + " to the trash?", action: "Move to trash" }, () => moved.appearance.walls.remove(wall.id))
         }
@@ -186,7 +206,7 @@ ShellRoot {
                     move: d => win.grid ? upDown(d) : pass,
                     back: () => win.innerRow ? win.leave() : pass,
                     close: () => win.innerRow && !win.searching ? win.leave() : pass,
-                    "delete": () => win.grid && win.shown[win.index]?.own ? win.trash(win.shown[win.index]) : undefined
+                    "delete": () => !win.grid ? win.view ? pass : win.remove() : win.shown[win.index]?.own ? win.trash(win.shown[win.index]) : undefined
                 })
                 own: Object.assign({
                     "←": () => win.grid ? sideways(-1) : win.step(-1) ? undefined : pass,
@@ -223,7 +243,7 @@ ShellRoot {
                     title: win.searching ? "Search" : win.innerRow ? win.innerRow.title || win.innerRow.name : win.current ? win.current.name : ""
                     subtitleRoom: false
                     indent: win.look.inset + win.look.rowPad        // level with the rows' icons
-                    AppHeaderButton { c: win.look; visible: !!win.innerRow && !win.searching; glyph: "arrow-left"; tip: "Back to " + (win.current ? win.current.name : ""); keys: "Esc"; tipAlign: "right"; onClicked: win.leave() }
+                    AppHeaderButton { c: win.look; visible: !!win.innerRow && !win.searching; glyph: "arrow-left"; tip: "Back to " + (win.trail.length > 1 ? win.trail[win.trail.length - 2].name : win.current ? win.current.name : ""); keys: "Esc"; tipAlign: "right"; onClicked: win.leave() }
                     AppHeaderButton { c: win.look; visible: !keys.navShown; glyph: "panel-left"; tip: "Pages"; keys: "Tab"; tipAlign: "right"; onClicked: keys.toSidebar() }
                 }
                 AppSearchField {
@@ -294,13 +314,15 @@ ShellRoot {
                         active: list.activeFocus
                         onClicked: { win.index = index; keys.toList(); win.open(modelData) }
                         onMuted: { win.index = index; keys.toList(); if (control.toggle && !control.off) control.toggle() }
+                        onBinned: { win.index = index; keys.toList(); win.remove() }
                     }
                     AppEmpty { anchors.centerIn: parent; c: win.look; visible: win.searching && !win.shown.length; title: "No such setting"; room: list.width }
                 }
             }
         }
 
-        ChoiceMenu { id: menu; c: win.look; control: row && win.current ? moved.controls[row] || null : null; onAsked: (question, act) => win.sure(question, act) }
+        // The menu gives the keys back to what had them, a row that is gone when the pick changed the rows (an app left out)
+        ChoiceMenu { id: menu; onClosed: Qt.callLater(keys.toList); c: win.look; control: row ? Rows.control(row, moved.controls) : null; onAsked: (question, act) => win.sure(question, act) }
         AppConfirm {
             id: ask
             c: win.look
@@ -317,13 +339,14 @@ ShellRoot {
                 keys.toList()
             }
         }
+        TextPanel { id: asking; c: win.look; behind: content; onClosed: keys.toList() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.of(win.viewed ? win.viewed.view : "") }
         AppToast { id: toast; c: win.look }
     }
 
     AppKeep {
         name: "settings"
-        state: ({ page: win.page, row: win.searching ? "" : win.inner || win.shown[win.index]?.id || "", search: search.text })
+        state: ({ page: win.page, row: win.searching ? "" : win.trail[0]?.id || win.shown[win.index]?.id || "", search: search.text })
         onLoaded: kept => { if (kept) { search.text = kept.search; win.place(kept.page, kept.row) } }
     }
     AppReload {}

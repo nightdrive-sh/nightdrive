@@ -43,13 +43,13 @@ QtObject {
         { title: "Settings", keys: [
             Shared.line("move"),
             Shared.line("ends"),
-            Shared.line("open", "Turn it on or off, or open its choices"),
+            Shared.line("open", "Turn it on or off, open its choices, or write it"),
             ["←  →", "A slider down, up (⏎ mutes)"],
+            Shared.line("delete", "Remove the row, where it has a bin, or a picture of yours (asks first)"),
             Shared.line("search", "Search every setting (Esc: back to the page)")] },
         { title: "Top bar’s items, microphones, Background", keys: [
             ["⌥↑  ⌥↓", "Move it up, down"],
             ["h j k l", "Among the pictures (⏎ uses one)"],
-            Shared.line("delete", "Move a picture of yours to the trash"),
             Shared.line("close", "Back to the page")] },
         { title: "Pages", keys: [
             Shared.line("views"),

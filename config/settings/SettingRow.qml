@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs
 import qs.kit
 
@@ -16,6 +17,7 @@ Item {
     property bool active: false
     signal clicked()
     signal muted()                      // a slider's icon clicked
+    signal binned()                     // the bin of one that can be removed
     readonly property bool hit: row.where !== undefined
     readonly property string kind: hit ? "hit" : control ? control.kind : "elsewhere"
     readonly property string note: hit ? "" : (control && control.note) || row.note || ""
@@ -41,14 +43,27 @@ Item {
         active: root.active
         TapHandler {
             id: tap
-            onTapped: if (root.kind === "slider" && tap.point.pressPosition.x < name.x) root.muted(); else root.clicked()
+            onTapped: {
+                const x = tap.point.pressPosition.x
+                if (root.kind === "slider" && x < name.x) root.muted()
+                else if (end.binned && x > end.x + end.binX - 6) root.binned()
+                else root.clicked()
+            }
         }
         Text {
             id: glyph
+            opacity: icon.visible ? 0 : 1
             textFormat: Text.PlainText
             x: root.c.rowPad; anchors.verticalCenter: parent.verticalCenter
             text: Icons.g((root.control && root.control.glyph) || root.row.glyph); font.family: Icons.familyLight; font.pixelSize: 17
             color: root.selected ? root.c.accent : root.c.dim
+        }
+        Image {     // an app's own, where it has one
+            id: icon
+            anchors.centerIn: glyph
+            width: 20; height: 20; sourceSize: Qt.size(40, 40)
+            source: !root.row.icon ? "" : root.row.icon.startsWith("/") ? "file://" + root.row.icon : Quickshell.iconPath(root.row.icon, true)
+            visible: status === Image.Ready
         }
         Column {
             id: name

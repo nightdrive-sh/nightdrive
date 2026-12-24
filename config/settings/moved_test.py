@@ -2,7 +2,7 @@
 """The pages that have moved to Settings (#5722) change the same settings as the launcher's levels, both ways: a key in
 the window changes what the desktop's scripts then say, and what a script sets shows on the page. The levels and the
 pages read and write through the same parts (config/quickshell/prefs), which this runs too."""
-# verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/SoundState.qml config/hypr/scripts/wallpaper config/hypr/scripts/brightness config/hypr/scripts/low-power config/hypr/scripts/game-mode config/quickshell/BatteryInfo.js config/quickshell/AskClaudePrefs.qml
+# verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/SoundState.qml config/hypr/scripts/wallpaper config/hypr/scripts/brightness config/hypr/scripts/low-power config/hypr/scripts/game-mode config/quickshell/BatteryInfo.js config/quickshell/AskClaudePrefs.qml config/hypr/scripts/claude-write
 import json
 import re
 import subprocess
@@ -44,6 +44,8 @@ CHOICES = [
     ("displays", "keyboard-backlight", ["Right"], "cat ~/light-kbd", "50", "echo 20 > ~/light-kbd", "20%"),
     ("sound", "dictation-media", ["Down", "Return"], SCRIPTS + "dictate-media --json | jq -r .mode", "lower", SCRIPTS + "dictate-media set keep", "Keep playing"),
     ("system", "game-mode", ["Down", "Down", "Return"], "cat ~/profile", "performance", SCRIPTS + "game-mode off", "Off"),
+    ("claude", "claude-writes-model", ["Down", "Return"], "jq -r .model " + "~/.local/state/nightdrive/claude-write.json", "opus",
+     SCRIPTS + "claude-write set model haiku", "Haiku"),
     ("sound", "volume", ["Right"], "wpctl get-volume @DEFAULT_AUDIO_SINK@", "Volume: 0.45", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.80", "80%"),
     ("sound", "microphone", ["Left"], "wpctl get-volume @DEFAULT_AUDIO_SOURCE@", "Volume: 0.35", "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 0.60", "60%"),
 ]
@@ -60,6 +62,7 @@ SWITCHES = [
     ("system", "low-power-mode", SCRIPTS + "low-power status", "on", "off", False),
     ("system", "low-power-suggest", SCRIPTS + "low-power suggest", "on", "off", True),
     ("claude", "claude-tools", "ls ~/tools 2>/dev/null | wc -l", "1", "0", False),
+    ("claude", "claude-writes-terminals", "jq -r .terminals " + STATE + "claude-write.json", "true", "false", False),
     ("claude", "crash-reports", SCRIPTS + "crash-report status", "on", "off", False),
     ("claude", "ask-claude-recent", "grep -c recent " + STATE + "ask-claude.json", "0", "1", True),
     ("claude", "ask-claude-name", "grep -c label " + STATE + "ask-claude.json", "0", "1", True),
@@ -74,9 +77,10 @@ SWITCHES = [
 
 class Window:
     """A window of its own, with what the desk's scripts say in its home."""
-    def __init__(self, case, stubs=None):
+    def __init__(self, case, stubs=None, stand_ins=None):
         self.case = case
-        self.app = appkeys.App("config/settings", fill=testhome.fill, stubs={**testhome.STUBS, **(stubs or {})})
+        self.app = appkeys.App("config/settings", fill=testhome.fill, stubs={**testhome.STUBS, **(stubs or {})},
+                               stand_ins={**testhome.STAND_INS, **(stand_ins or {})})
         case.addCleanup(self.app.close)
         self.app.until(lambda s: s["rows"])
 

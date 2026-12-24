@@ -4,8 +4,8 @@
   "words": "computer",
   "sections": [
     { "name": "", "rows": [
-      {"id": "computer-name", "name": "Computer name", "glyph": "laptop", "words": "hostname rename airplay", "level": "compname"},
-      {"id": "remote-login", "name": "Remote login", "glyph": "terminal", "words": "ssh server remote sharing", "level": "remotelogin", "needs": ["ssh-server"]},
+      {"id": "computer-name", "name": "Computer name", "glyph": "laptop", "words": "hostname rename airplay"},
+      {"id": "remote-login", "name": "Remote login", "glyph": "terminal", "words": "ssh server remote sharing", "needs": ["ssh-server"]},
       {"id": "update-channel", "name": "Update channel", "glyph": "git-branch", "words": "stable development dev branch updates version"},
       {"id": "printers", "name": "Printers", "glyph": "printer", "words": "printing queue jobs toner ink paper airprint test page", "level": "printers"}
     ] },

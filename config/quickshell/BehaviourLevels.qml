@@ -20,58 +20,17 @@ Item {
     readonly property var parents: ({ launcherprefs: "settings", compname: "settings", remotelogin: "settings", channel: "settings", sounds: "settings", browser: "appsettings", mousescroll: "settings", crashreports: "settings",
                                       notiftime: "sounds", soundlevel: "sounds", soundregular: "sounds", soundurgent: "sounds" })
 
-    // Settings › Computer name: the pretty host name, or the host name as LocalSend and Ferry show it without one
-    property string compName: ""
-    Sh {
-        id: compNameProc
-        script: 'n=$(hostnamectl --pretty 2>/dev/null); [ -n "$n" ] || { n=$(uname -n); n=${n%%.*}; n=${n^}; }; echo "$n"'
-        onResult: text => b.compName = text.trim()
+    // Settings › Computer name and Remote login: the launcher closes on a rename and a password prompt may cover it, so how it
+    // went is a notification
+    readonly property string compName: compNamePrefs.name
+    ComputerName {
+        id: compNamePrefs
+        onRenamed: name => Quickshell.execDetached(["notify-send", "-a", "Settings", "Computer name", name])
+        onFailed: why => Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Settings", "Renaming failed", why])
     }
-    // Settings › Remote login: SSH into this computer, off by default like a Mac's (Fedora's preset leaves sshd off).
-    // When on, the firewall lets it in over Tailscale and on the networks trusted (scripts/remote-login), not on a
-    // café's. on | off | none (no openssh-server), "" = not read yet. remoteNet: the network the traffic goes out on
-    // ({uuid, name, allowed: yes | no | ""}), empty off Wi-Fi and cable or without firewalld
-    property string remoteLogin: ""
-    property var remoteNet: ({})
-    property bool remoteOpen: false           // no firewalld: SSH isn't kept to the networks trusted
-    // From the change until the state is read again (the password prompt open meanwhile), its switches wait in place:
-    // setting the new state at once showed it on before the password, and back off a while after a cancel
-    property bool remoteBusy: false
-    property bool remoteRecheck: false
-    readonly property var remoteLoginItems: remoteLogin === "on" || remoteLogin === "off"
-        ? [{ kind: "nav", name: "Remote login", glyph: "terminal", target: "remotelogin", summary: remoteLogin }] : []
-    Sh {
-        id: remoteLoginProc
-        script: '"$HOME/.config/hypr/scripts/remote-login" status'
-        onResult: text => {
-            const f = text.replace(/\n$/, "").split("\n")
-            b.remoteLogin = f[0] || ""
-            b.remoteNet = f[1] ? { uuid: f[1], name: f[2] || "", allowed: f[3] || "" } : {}
-            b.remoteOpen = f[4] === "open"
-            if (b.remoteRecheck) { b.remoteRecheck = false; b.remoteBusy = false }
-        }
-    }
-    // firewalld's and systemd's polkit ask for the password; cancelling either leaves the switch as it was, without a
-    // notification (remote-login says "Not authorized" for firewall-cmd, systemctl "Access denied")
-    Sh {
-        id: remoteLoginSetProc
-        onResult: text => {
-            if (exitCode !== 0 && !/not authorized|authorization failed|access denied|cancel/i.test(text))
-                Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Settings", "Remote login failed", text.trim()])
-            b.remoteRecheck = true
-            remoteLoginProc.running = true
-        }
-    }
-    function setRemoteLogin(on) {
-        remoteBusy = true
-        remoteLoginSetProc.script = '"$HOME/.config/hypr/scripts/remote-login" ' + (on ? "on" : "off")
-        remoteLoginSetProc.running = true
-    }
-    function setRemoteNet(allow) {
-        remoteBusy = true
-        remoteLoginSetProc.script = '"$HOME/.config/hypr/scripts/remote-login" ' + (allow ? "allow" : "deny") + " " + remoteNet.uuid
-        remoteLoginSetProc.running = true
-    }
+    RemoteLogin { id: remote; onFailed: why => Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Settings", "Remote login failed", why]) }
+    readonly property var remoteLoginItems: remote.there
+        ? [{ kind: "nav", name: "Remote login", glyph: "terminal", target: "remotelogin", summary: remote.state }] : []
     // Settings › Update channel: stable | dev | custom (nightdrive channel; the channel is the checkout's branch)
     ChannelPrefs {
         id: channels
@@ -155,11 +114,11 @@ Item {
     }
     // The rows that show only once read (Firefox, Remote login, Crash reports) are in the root search too, so read
     // them on every open, not only on entering Settings: after a reload they were missing until Settings was opened
-    function opened() { firefoxProc.running = true; remoteLoginProc.running = true; crash.read(); launcher.readPrefs() }
+    function opened() { firefoxProc.running = true; remote.read(); crash.read(); launcher.readPrefs() }
     function entered(level) {
-        if (level === "settings" || level === "compname") compNameProc.running = true
+        if (level === "settings" || level === "compname") compNamePrefs.read()
         if (level === "settings" || level === "channel") channels.read()
-        if (level === "settings" || level === "remotelogin") remoteLoginProc.running = true
+        if (level === "settings" || level === "remotelogin") remote.read()
         if (level === "settings" || level === "browser") firefoxProc.running = true
         if (level === "settings" || level === "mousescroll") mouse.read()
         if (level === "sounds" || level === "soundlevel" || level === "soundregular" || level === "soundurgent") alerts.readSounds()
@@ -214,14 +173,14 @@ Item {
             return [{ kind: "compset", name: "Rename to “" + name + "”", glyph: "laptop", value: name }]
         }
         if (level === "remotelogin") {
-            const on = remoteLogin === "on"
-            return [{ kind: "remotelogin", name: "Remote login", glyph: "terminal", switchOn: on, switchBusy: remoteBusy,
+            const on = remote.state === "on"
+            return [{ kind: "remotelogin", name: "Remote login", glyph: "terminal", switchOn: on, switchBusy: remote.busy,
                       sub: "Log in to this computer from another one with SSH" }]
-                .concat(on && remoteNet.uuid ? [{ kind: "remotenet", name: "Allow from “" + remoteNet.name + "”", glyph: "house",
-                      switchOn: remoteNet.allowed === "yes", switchBusy: remoteBusy, sub: "Safe at home or work, not on a café’s or hotel’s network" }] : [])
-                .concat(remoteBusy ? [{ kind: "note", name: "Asking for your password…" }]
+                .concat(on && remote.net.uuid ? [{ kind: "remotenet", name: "Allow from “" + remote.net.name + "”", glyph: "house",
+                      switchOn: remote.net.allowed === "yes", switchBusy: remote.busy, sub: "Safe at home or work, not on a café’s or hotel’s network" }] : [])
+                .concat(remote.busy ? [{ kind: "note", name: "Asking for your password…" }]
                         : on ? [] : [{ kind: "note", name: "Off by default. Turning it on asks for your password" }])
-                .concat(remoteOpen ? [{ kind: "note", name: "No firewalld here: SSH is let in on every network, unless a firewall of your own stops it" }] : [])
+                .concat(remote.open ? [{ kind: "note", name: "No firewalld here: SSH is let in on every network, unless a firewall of your own stops it" }] : [])
         }
         if (level === "crashreports") {
             return [{ kind: "crashreports", name: "Crash reports to Claude", glyph: "bug", switchOn: crash.reports === "on",
@@ -269,8 +228,8 @@ Item {
             crash.set(!it.switchOn)
             return true
         }
-        if (it.kind === "remotelogin") { l.keepSelection(); setRemoteLogin(!it.switchOn); return true }
-        if (it.kind === "remotenet") { l.keepSelection(); setRemoteNet(!it.switchOn); return true }
+        if (it.kind === "remotelogin") { l.keepSelection(); remote.set(!it.switchOn); return true }
+        if (it.kind === "remotenet") { l.keepSelection(); remote.allow(!it.switchOn); return true }
         if (it.kind === "netwatch") {
             l.keepSelection()
             alerts.setNetWatch(!it.switchOn)
@@ -305,12 +264,8 @@ Item {
             return true
         }
         if (it.kind === "compset") {
-            // The pretty host name (systemd-hostnamed; polkit asks for the password). AirPlay Receiver reads it when it
-            // starts; LocalSend and Ferry on every use
             l.open = false
-            Quickshell.execDetached(["bash", "-c",
-                'out=$(hostnamectl set-hostname --pretty "$1" 2>&1) && { systemctl --user try-restart nightdrive-airplay.service; notify-send -a Settings "Computer name" "$1"; } || notify-send -u critical -a Settings "Renaming failed" "$out"',
-                "_", it.value])
+            compNamePrefs.set(it.value)
             return true
         }
         return false

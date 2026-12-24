@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import qs
-import "Lasting.js" as Lasting
 
 // Dictation: what plays while you dictate (hypr/scripts/dictate-media, #3812), and which microphones it may use with the
 // lid closed, when the computer's own hears nothing, and in what order (hypr/scripts/dictate-mic, #4168)
@@ -46,16 +45,7 @@ Scope {
         return true
     }
 
-    // Each reads the whole file and writes it back, so under a lock: those left waiting as the window closes go on by
-    // themselves, after the one that runs
-    readonly property string lock: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nightdrive-dictation-prefs.lock"
-    function write(args) { change.run(Lasting.command(["flock", lock, scripts + args[0]].concat(args.slice(1))), args) }
-    Component.onDestruction: {
-        const left = change.queue.map(j => j.job)
-        if (left.length) Quickshell.execDetached(["flock", lock, "bash", "-c",
-            'd=$1; shift; while (($#)); do n=$1; shift; "$d${@:1:1}" "${@:2:n-1}"; shift "$n"; done', "_", scripts]
-            .concat(...left.map(a => [String(a.length)].concat(a))))
-    }
+    function write(args) { change.write([scripts + args[0]].concat(args.slice(1))) }
 
     function json(text) { try { return JSON.parse(text) } catch (e) { return null } }
     Timer { interval: 2000; repeat: true; running: s.active; onTriggered: micsProc.running = true }
@@ -81,8 +71,9 @@ Scope {
     }
     // One change at a time, in order: a quick second move while the first is written isn't lost (#4755). Read back
     // once the last is written, so a read between them doesn't move a row back for a moment
-    ShQueue {
+    Writes {
         id: change
-        onDone: if (!busy) { micsProc.reread(); mediaProc.reread() }
+        name: "dictation"
+        onWritten: if (!busy) { micsProc.reread(); mediaProc.reread() }
     }
 }

@@ -10,12 +10,20 @@ import Quickshell
 //   { kind: "slider", value (0…1), set(value), muted, toggle(), step(±1) }     step: ← → by its own steps, not 5 %
 //   { kind: "info", text, danger }                      only to read; danger: the text in red
 //   { kind: "list", rows: [{ id, name, glyph, detail, on, pick() }], none }     rows in the row's place; none: without any
-//   { kind: "page", text, rows: as a list's, each a switch: { …, on, set(on), move(±1) } }     a page of its own; a row of
-//         another kind names it: { …, kind: "info", text }
+//   { kind: "page", text, rows: [{ id, name, title, glyph, icon, section, … }] }     a page of its own: each row a switch
+//         { …, on, set(on), move(±1) }, but for one that names its kind, any here but "list", "view" and "grid"; a "page"
+//         opens further, and closes by itself once its row is gone. section: a heading over the rows that share it
+//   { kind: "text", value, save(text), title, hint, action, check(text), text, secret }     typed in a panel (TextPanel.qml): ⏎
+//         saves, Esc doesn't. title: the panel's, else the row's name; action: its button's word; check: why it can't be that,
+//         or ""; secret: a password, neither shown nor filled in; without value it is an add row (glyph "plus")
+//   { kind: "item", text }                              there to be removed: ⏎ asks as d does (remove, below)
 //   { kind: "view", view, at }                          a view of its own (ViewPane.qml), opened at `at` in it
 //   { kind: "grid" }                                    the wallpapers' page (WallGrid.qml)
-//   { kind: "action", run() }
-// }, each with note (over the row's own in the JSON) and off (greyed: it does nothing just now).
+//   { kind: "action", run(), ask, opens }              opens: ↗, it opens outside the window
+//   { kind: "terminal", run: [command, …], ask }        runs it in a terminal, and the row says so
+//         ask, on both: { question, detail, action, glyph } to answer first
+// }, each with note (over the row's own in the JSON) and off (greyed: it does nothing just now), and any with remove:
+// { question, detail, action, glyph, run() }, a bin at its end that asks first, as d does.
 Scope {
     property bool active: false             // the page shows: read what others may have changed, and go on reading
     property var controls: ({})

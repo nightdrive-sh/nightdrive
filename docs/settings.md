@@ -3,7 +3,7 @@
 Every setting of the desktop in one window: the pages in a sidebar, and a search over them all. Hyper S opens it, or
 `settings` in a terminal, or *Settings window* in the Launcher.
 
-Appearance, Displays, Sound, Behaviour, Region, power and most of Claude are set here, and so are
+Appearance, Displays, Sound, Behaviour, Region, Claude and most of System are set here, and so are
 [Arrange displays](#arrange-displays) and [Claude's access](claude.md#settings--claude--access). The others are on their
 way: a setting with an arrow (↗) opens elsewhere, in the Launcher's Settings or an app's own. The Launcher's Settings stays as it was, and both change the
 same settings.
@@ -14,7 +14,10 @@ same settings.
   are picked and the choices stay open, so you can try one after another; Esc closes them.
 - **A slider** moves with ← →, and Enter mutes a volume.
 - **Top bar › Items** and Dictation's microphones: ⌥↑ ⌥↓ move one (an item also with ⌘-drag in the bar itself).
+- **A setting you write** (✎: Computer name) opens a field: Enter saves, Esc doesn't. A row with a plus adds one.
+- **A row with a bin** (an instruction, an app Claude writes leaves out) goes with `d`, Enter or a click on the bin, after a question.
 - **Update channel** asks first, then switches and updates in a terminal.
+- **Computer name and Remote login** may ask for your password; cancelled, they stay as they were.
 - **Background**: your own pictures come first; `d` moves one of them to the trash.
 - **Region** sets how dates and times are written, and the week's first day. The language stays.
 

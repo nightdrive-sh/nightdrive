@@ -112,11 +112,46 @@ esac
 BATTERY = {"type": "Battery", "capacity": 71, "status": "Discharging", "power_now": 8500000, "temp": 471, "energy_full": 57900000,
            "energy_full_design": 69300000, "cycle_count": 329}
 
+# The computer's name, its pretty one in a file; a file `refuse` turns a new one down as polkit does
+HOSTNAMECTL = """#!/bin/bash
+f=$HOME/pretty
+case "$1" in
+  --pretty) cat "$f" 2>/dev/null || echo "Test computer" ;;
+  set-hostname) [[ -e $HOME/refuse ]] && { echo "Could not set pretty hostname: Access denied" >&2; exit 1; }
+                echo "$*" >> "$HOME/hostnamectl.asked"; echo "$3" > "$f" ;;
+esac
+"""
+# scripts/remote-login: sshd and the network's answer in files; `refuse` holds what a change says as it fails
+REMOTE_LOGIN = """#!/bin/bash
+s=$HOME/sshd n=$HOME/trusted
+[[ $1 != status && -e $HOME/refuse ]] && { cat "$HOME/refuse" >&2; exit 1; }
+case $1 in
+  status) cat "$s" 2>/dev/null || echo off; printf 'uuid-1\\nHome Wi-Fi\\n%s\\n' "$(cat "$n" 2>/dev/null)"; [[ -e $HOME/nofirewall ]] && echo open; true ;;
+  on|off) echo "$1" > "$s" ;;
+  allow) [[ $2 == uuid-1 ]] && echo yes > "$n" ;;
+  deny) [[ $2 == uuid-1 ]] && echo no > "$n" ;;
+esac
+"""
+# The open windows' classes, from a file (prefs/OpenApps.qml, which offscreen has no windows to ask of)
+OPEN_APPS = """import QtQuick
+import Quickshell
+import Quickshell.Io
+Scope {
+    id: apps
+    property var list: []
+    function classes() { return list }
+    function appOf(cls) { return { id: cls, name: ({ slack: "Slack", "org.gnome.gedit": "Text Editor" })[cls] || cls, icon: "" } }
+    FileView { path: Quickshell.env("HOME") + "/open-apps"; onLoaded: apps.list = text().trim().split("\\n") }
+}
+"""
+STAND_INS = {"config/quickshell/prefs/OpenApps.qml": OPEN_APPS}
+
 # What would open in a terminal, written down
 TERMINAL = '#!/bin/sh\necho "$@" >> "$0.asked"\n'
 
 STUBS = {"qs": QS, "wpctl": WPCTL, "pw-dump": '#!/bin/sh\ncat "$HOME/dump.json"\n',
-         "brightnessctl": BRIGHTNESSCTL, "busctl": BUSCTL, "upower": UPOWER, "systemctl": SYSTEMCTL,
+         "brightnessctl": BRIGHTNESSCTL, "busctl": BUSCTL, "upower": UPOWER, "systemctl": SYSTEMCTL, "hostnamectl": HOSTNAMECTL,
+         "xdg-open": '#!/bin/sh\necho "$@" >> "$HOME/opened"\n',
          # the file picker: a picture picked in it
          "zenity": '#!/bin/sh\necho "$HOME/new.jpg"\n',
          # previews: the picture itself
@@ -132,10 +167,10 @@ def screens(home, there=SCREENS):
         scripts.unlink()
         scripts.mkdir()
         for f in (ROOT / "config/hypr/scripts").iterdir():
-            if f.name not in ("arrange", "display", "terminal"):
+            if f.name not in ("arrange", "display", "terminal", "remote-login"):
                 (scripts / f.name).symlink_to(f)
     (scripts / "arrange.json").write_text(json.dumps(there))
-    for name, text in (("arrange", ARRANGE), ("display", DISPLAY), ("terminal", TERMINAL)):
+    for name, text in (("arrange", ARRANGE), ("display", DISPLAY), ("terminal", TERMINAL), ("remote-login", REMOTE_LOGIN)):
         (scripts / name).write_text(text)
         (scripts / name).chmod(0o755)
 
@@ -169,6 +204,7 @@ def machine(home, env):
 def fill(home, env):
     screens(home)
     machine(home, env)
+    (home / "open-apps").write_text("slack\norg.keepassxc.keepassxc\norg.gnome.gedit\n")
     (home / "dump.json").write_text(json.dumps(DUMP))
     cache = home / ".cache/nightdrive"
     cache.mkdir(parents=True, exist_ok=True)

@@ -1,10 +1,12 @@
 import qs.prefs
 
-// System: the update channel, and power (the launcher's BehaviourLevels, DisplayLevels › Battery and GameModeLevels). The
-// computer's name, remote login and printers still open the launcher's levels
+// System: the computer's name, remote login, the update channel, and power (the launcher's BehaviourLevels, DisplayLevels › Battery and GameModeLevels). Printers
+// still open the launcher's level
 SettingsPage {
     id: page
-    function read() { channel.read(); battery.read(); game.read() }
+    function read() { computer.read(); remote.read(); channel.read(); battery.read(); game.read() }
+    ComputerName { id: computer }
+    RemoteLogin { id: remote }
     ChannelPrefs { id: channel }
     BatteryPrefs { id: battery; active: page.active }
     GameModePrefs { id: game }
@@ -12,7 +14,18 @@ SettingsPage {
     readonly property var charge: battery.charge
     function channelName(id) { return (channel.channels.find(c => c[0] === id) || [])[1] || "" }
 
+    readonly property string asking: "Asking for your password…"
+    readonly property var loginRows: [{ id: "on", name: "Remote login", glyph: "terminal", on: remote.state === "on", set: on => remote.set(on), off: remote.busy,
+            note: remote.busy ? asking : remote.error || "Log in to this computer from another one with SSH" }]
+        .concat(remote.state === "on" && remote.net.uuid ? [{ id: "network", name: "Allow from “" + remote.net.name + "”", glyph: "house",
+            on: remote.net.allowed === "yes", set: on => remote.allow(on), off: remote.busy, note: "Safe at home or work, not on a café’s or hotel’s network" }] : [])
+        .concat(remote.open ? [{ id: "open", kind: "info", name: "No firewalld here", glyph: "triangle-alert",
+            note: "SSH is let in on every network, unless a firewall of your own stops it" }] : [])
+
     controls: ({
+        "computer-name": { kind: "text", value: computer.name, off: computer.name === "" || computer.busy, save: v => computer.set(v), action: "Rename",
+            note: computer.busy ? asking : computer.error || undefined, hint: "Phones and other computers see it. Renaming may ask for your password." },
+        "remote-login": { kind: "page", text: remote.there ? (remote.state === "on" ? "On" : "Off") : "", rows: loginRows },
         "update-channel": { kind: "choice", value: channel.channel, off: channel.channel === "",
             text: channel.channel === "custom" ? channel.branch || "Custom" : channelName(channel.channel),
             note: channel.channel === "custom" ? "On a branch of its own: choosing one switches to it" : undefined,

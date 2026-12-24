@@ -14,10 +14,10 @@
       {"id": "ask-claude-name", "name": "Name in the bottom bar", "glyph": "text-cursor", "note": "Off, the icon alone", "words": "label text icon only button"}
     ] },
     { "name": "Claude writes", "rows": [
-      {"id": "claude-writes-model", "name": "Model", "glyph": "cpu", "words": "write rewrite text", "level": "claudewritemodel"},
-      {"id": "claude-writes-instructions", "name": "Your instructions", "glyph": "pen-line", "words": "write tone prompt style", "level": "claudewriteinstr"},
-      {"id": "claude-writes-terminals", "name": "In terminals", "glyph": "terminal", "words": "write command line", "level": "claudewrite"},
-      {"id": "claude-writes-apps", "name": "Not in these apps", "glyph": "eye-off", "words": "write block exclude left out", "level": "claudewriteapps"}
+      {"id": "claude-writes-model", "name": "Model", "glyph": "cpu", "words": "write rewrite text"},
+      {"id": "claude-writes-instructions", "name": "Your instructions", "glyph": "pen-line", "words": "write tone prompt style"},
+      {"id": "claude-writes-terminals", "name": "In terminals", "glyph": "terminal", "note": "What you select becomes a command", "words": "write command line"},
+      {"id": "claude-writes-apps", "name": "Not in these apps", "glyph": "eye-off", "words": "write block exclude left out"}
     ] }
   ]
 }

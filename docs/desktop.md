@@ -125,7 +125,7 @@ it sooner.
 
 ## Remote login
 
-Launcher › Settings › Remote login lets you SSH into this computer from another one. It is off by default.
+Settings › System › Remote login (or Launcher › Settings) lets you SSH into this computer from another one. It is off by default.
 
 - It works over Tailscale from anywhere, and on the networks you allow. Each network asks with a notification the first
   time (safe at home or work, not at a café), a cable again behind another router.

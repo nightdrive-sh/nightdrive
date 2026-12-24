@@ -17,10 +17,16 @@ Item {
         if (kind === "hit") return row.where
         if (!control) return ""
         if (sliding) return control.muted ? "Muted" : Math.round(control.value * 100) + "%"
+        if (kind === "terminal") return "In a terminal"
+        if (kind === "text" && control.text === undefined) return control.secret ? "" : control.value || ""
         if (kind === "choice" && control.text === undefined) return (control.options.find(o => o.id === control.value) || {}).name || ""
         return (kind === "check" ? control.detail : control.text) || ""
     }
-    readonly property string glyph: ({ elsewhere: "arrow-up-right", choice: "chevrons-up-down", page: "chevron-right", grid: "chevron-right", view: "chevron-right",
+    readonly property bool binned: !!control && !!control.remove
+    readonly property real binX: bin.x
+    readonly property string glyph: kind === "action" && control.opens ? "arrow-up-right"
+        : kind === "text" && control.value === undefined && !control.secret ? ""        // it adds: there is nothing to edit
+        : ({ elsewhere: "arrow-up-right", choice: "chevrons-up-down", page: "chevron-right", grid: "chevron-right", view: "chevron-right", text: "pencil", terminal: "square-terminal",
                                        check: control && control.on ? "check" : "" })[kind] || ""
     readonly property bool glyphRoom: glyph !== "" || kind === "check"      // the unchecked keep the check's place
     implicitWidth: line.width
@@ -69,6 +75,18 @@ Item {
             text: root.glyph ? Icons.g(root.glyph) : ""
             color: root.kind === "check" ? root.c.accent : root.c.faint
             font.family: root.kind === "check" ? Icons.family : Icons.familyLight; font.pixelSize: 15
+        }
+        Text {
+            id: bin
+            visible: root.binned
+            anchors.verticalCenter: parent.verticalCenter
+            width: 15
+            horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
+            text: Icons.g("trash-2")
+            color: root.c.faint
+            opacity: root.control && root.control.off ? 0.5 : 1
+            font.family: Icons.familyLight; font.pixelSize: 15
         }
         Toggle {
             visible: root.kind === "switch"

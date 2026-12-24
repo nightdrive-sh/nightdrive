@@ -13,6 +13,7 @@ import appkeys_case  # noqa: E402
 import testhome  # noqa: E402
 
 FOLDER = "config/settings"
+INSTRUCTIONS = ["8", *["j"] * 7]      # Claude's eighth row
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
@@ -22,15 +23,26 @@ class Settings(appkeys_case.Case):
     # where the keys start on the picture in use, the last, and h h leads to the home's own, which d may delete
     PLACES = {"list": ["j"], "sidebar": ["Tab", "j"], "slider": ["3"], "grid": ["j", "j", "Return", "h", "h"],
               # Arrange displays, and Claude's access on its second area
-              "displays": ["2", "j", "j", "j", "Return"], "access": ["8", "Return", "j"],
+              "displays": ["2", "j", "j", "j", "Return"],
+              # Claude › Your instructions, on the second of those in use, which d may remove
+              "instructions": [*INSTRUCTIONS, "Return", "j"], "access": ["8", "Return", "j"],
               "narrow list": ["j"], "narrow sidebar": ["Tab", "j"]}
     STUBS = testhome.STUBS
+    STAND_INS = testhome.STAND_INS
 
     @classmethod
     def fill(cls, home, env):
         testhome.fill(home, env)
+        own = home / ".config/nightdrive/settings/claude/write.txt"
+        own.parent.mkdir()
+        own.write_text("Be brief.\nNo exclamation marks.\nWrite British English.\n")
 
     def go(self, place):
+        if place == "instructions":             # they are read as the page opens
+            app = self.fresh()
+            app.press(*self.PLACES[place][:-1])
+            app.until(lambda s: len(s["rows"]) == 5)
+            return app, app.press("j")
         if place != "grid":
             return super().go(place)
         app = self.fresh()                      # the pictures are read first: h on the one tile there is goes back

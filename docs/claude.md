@@ -168,7 +168,7 @@ selected, it asks what to write.
 - **In a Claude Code session** it writes your prompt.
 - **In a terminal** (turn it on in its settings) it writes the command, with a warning if it deletes, overwrites or needs
   root, and runs it only on Enter.
-- **Settings**: Launcher › Settings › Claude writes has the model, instructions of your own and the apps it stays out of.
+- **Settings**: Settings › Claude › Claude writes (or Launcher › Settings) has the model, instructions of your own and the apps it stays out of.
 - **What it sends**: the selected text (or what you type in its card) and the window's class and title go to Anthropic
   through Claude Code, only when you press the key. Claude has no tools there, not even your MCP servers or claude.ai
   connectors, and nothing is saved as a session.
@@ -540,7 +540,7 @@ while it is empty; if something new is in the way, nothing moves back.
 ## What Claude never gets
 
 - Passwords and the keyring, and the windows Claude never sees (password managers, private browser windows, the
-  apps you list in Launcher › Settings › Claude writes › Not in these apps): Claude sees no title of theirs and no
+  apps you list in Settings › Claude › Not in these apps): Claude sees no title of theirs and no
   picture, and Ask Claude offers nothing from them.
 - Hidden files and folders (`~/.ssh`, `~/.config`…): not listed, opened, moved, renamed, trashed or sent with Ferry,
   on any level, and nothing is moved into one or given a name that starts with a dot.
