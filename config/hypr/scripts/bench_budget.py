@@ -97,9 +97,13 @@ def budgets():
 def over(root, name, folder, may=None):
     """None within the budget, else the finding's line."""
     may = (budgets() if may is None else may).get(name, DEFAULT)
-    cost = measure(root, folder)
-    if cost > may:
-        cost = min(cost, measure(root, folder, AGAIN))
+    try:
+        cost = measure(root, folder)
+        if cost > may:
+            cost = min(cost, measure(root, folder, AGAIN))
+    except RuntimeError as e:       # a finding, not the end of the other apps' check
+        layer = " (offscreen has no layers: a stand-in for it goes in STAND_INS, kit/appkeys.py)" if "PanelWindow" in str(e) else ""
+        return f"{name}: its load couldn't be measured{layer}: {e}"
     if cost <= may:
         return None
     return (f"{name}: loading it costs {cost:.2f} × kit-example, its budget is {may:.2f}. Load less at start (a Loader "

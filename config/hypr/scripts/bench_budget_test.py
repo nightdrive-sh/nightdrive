@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
@@ -33,6 +34,10 @@ class Budget(unittest.TestCase):
                 f.write("import Quickshell\nShellRoot { nothing: 1 }\n")
             with self.assertRaisesRegex(RuntimeError, "nothing"):
                 bench_budget.load(os.path.join(home, "app"), home)
+
+    def test_a_load_that_fails_is_a_finding(self):
+        with mock.patch.object(bench_budget, "load", side_effect=RuntimeError("No PanelWindow backend loaded.")):
+            self.assertIn("STAND_INS", bench_budget.over(ROOT, "text", "plugins/text/app", {}))
 
 
 class Lines(unittest.TestCase):

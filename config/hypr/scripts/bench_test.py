@@ -6,7 +6,9 @@ import socket
 import sys
 import tempfile
 import time
+import types
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
@@ -28,7 +30,7 @@ class Store(unittest.TestCase):
             file = os.path.join(d, "nightdrive/bench.json")
             self.assertEqual(store.load(file), [])
             for r in (run(mail=[500], notes=[300, 310, 320]), run(mail=[400])):
-                store.save(file, store.load(file), r)
+                store.save(file, r)
             rows = {r["item"]: r for r in store.rows(run(mail=[600], notes=[200], text=[1]), store.load(file))}
         self.assertEqual((rows["mail"]["before"], rows["mail"]["change"], rows["mail"]["noise"]), (400, 200, False))
         self.assertEqual((rows["notes"]["before"], rows["notes"]["change"]), (310, -110))
@@ -73,6 +75,15 @@ class Items(unittest.TestCase):
         self.assertEqual(bench.bench_desktop.result(["printf", 'talk\n{"shell": {}}\n'], 1), {"shell": {}})
         with self.assertRaisesRegex(bench.bench_desktop.Failed, "no luck"):
             bench.bench_desktop.result(["sh", "-c", "echo no luck >&2; exit 3"], 1)
+
+
+class Shell(unittest.TestCase):
+    def test_a_sandbox_s_shell_is_not_the_desk_s(self):
+        import bench_inside as inside
+        said = types.SimpleNamespace(stdout="11\n22\n")
+        with mock.patch.object(inside.subprocess, "run", return_value=said), \
+                mock.patch.object(inside.os, "readlink", lambda p: "pid:[2]" if "/11/" in p else "pid:[1]"):
+            self.assertEqual(inside.shell_pid(), 22)
 
 
 class Hyprland(unittest.TestCase):

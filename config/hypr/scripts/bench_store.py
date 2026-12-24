@@ -4,6 +4,7 @@
 {"runs": [{"when", "machine", "commit", "load", "desk", "results": {"notes": {"warm": {"median", "min", "max", "n"}}}}]},
 oldest first. desk: the items measured on the desktop itself (--desk), not in a sandbox.
 """
+import fcntl
 import json
 import os
 import statistics
@@ -30,13 +31,16 @@ def load(file):
         return []
 
 
-def save(file, runs, run):
+def save(file, run):
+    """run after those there now: another bench may have saved its own in the minutes this one took."""
     os.makedirs(os.path.dirname(file), exist_ok=True)
-    part = f"{file}.{os.getpid()}"
-    with open(part, "w") as f:
-        json.dump({"runs": [*runs, run][-KEEP:]}, f, indent=1)
-        f.write("\n")
-    os.replace(part, file)
+    with open(file + ".lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        part = f"{file}.{os.getpid()}"
+        with open(part, "w") as f:
+            json.dump({"runs": [*load(file), run][-KEEP:]}, f, indent=1)
+            f.write("\n")
+        os.replace(part, file)
 
 
 def last(runs, item, kind, desk):

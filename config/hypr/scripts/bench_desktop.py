@@ -6,6 +6,7 @@ opens the launcher and the menus there, which take the keyboard, so agent-warn c
 """
 import json
 import os
+import shutil
 import subprocess
 
 SANDBOX = "bench"           # its container's --name
@@ -34,7 +35,8 @@ def result(cmd, rounds):
 
 
 def in_sandbox(root, items, cold, warm):
-    box = [os.path.join(root, "config/sandbox/sandbox"), "--name", f"{SANDBOX}-{os.getpid()}"]
+    name = f"{SANDBOX}-{os.getpid()}"
+    box = [os.path.join(root, "config/sandbox/sandbox"), "--name", name]
     try:
         up = subprocess.run([*box, "up"], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
         if up.returncode:
@@ -42,6 +44,9 @@ def in_sandbox(root, items, cold, warm):
         return result([*box, "exec", "python3", "-I", INSIDE, "sandbox", str(cold), str(warm), *items], cold + warm)
     finally:
         subprocess.run([*box, "down"], capture_output=True, stdin=subprocess.DEVNULL, check=False)
+        # Its folder of state, which `down` keeps for the next `up` of the same name: this name never comes again
+        cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+        shutil.rmtree(os.path.join(cache, "nightdrive", f"sandbox-{name}"), ignore_errors=True)
 
 
 def on_desk(root, items, cold, warm):

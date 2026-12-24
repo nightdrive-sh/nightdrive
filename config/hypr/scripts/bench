@@ -21,6 +21,7 @@ import json
 import os
 import platform
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -34,6 +35,16 @@ import bench_store  # noqa: E402
 
 ROUNDS, COLD = 7, 3         # warm and cold starts of each
 BUSY = 0.25                 # load per core above which the numbers aren't to be trusted
+
+
+ENDING = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+
+
+def end(sig, _frame):
+    """A signal as an exit, so the test window and the sandbox go with us; a second one doesn't stop them going."""
+    for s in ENDING:
+        signal.signal(s, signal.SIG_IGN)
+    sys.exit(128 + sig)
 
 
 def say(text):
@@ -94,10 +105,13 @@ def budget(root, names, args):
     if args.set_budget:
         costs = {}
         for n in names:
-            costs[n] = bench_budget.measure(root, rel[n], bench_budget.AGAIN)
-            say(f"{n}: {costs[n]:.2f} × kit-example")
+            try:
+                costs[n] = bench_budget.measure(root, rel[n], bench_budget.AGAIN)
+                say(f"{n}: {costs[n]:.2f} × kit-example")
+            except RuntimeError as e:
+                say(f"{n}: its budget stays: {e}")
         bench_budget.set_budgets(costs)
-        return 0
+        return 0 if len(costs) == len(names) else 1
     found = bench_budget.check(root, rel)
     print(json.dumps({"ok": not found, "over": found}) if args.json else
           "\n".join(found) or f"ok: {len(names)} apps within their budgets")
@@ -127,6 +141,8 @@ def main():
         raise SystemExit("bench: needs Quickshell (qs)")
     if args.budget or args.set_budget:
         return budget(root, args.items, args)
+    for sig in ENDING:
+        signal.signal(sig, end)
     folders = bench_apps.apps(root)
     if args.list:
         print("\n".join([*folders, *bench_desktop.ITEMS]))
@@ -144,7 +160,7 @@ def main():
                        if any(kinds.values())}}
     rows = bench_store.rows(run, runs)
     if run["results"] and not args.no_save:
-        bench_store.save(file, runs, run)
+        bench_store.save(file, run)
     if args.json:
         print(json.dumps({**{k: run[k] for k in ("when", "machine", "commit", "desk", "load")}, "rows": rows,
                           "failed": failed}, indent=1))

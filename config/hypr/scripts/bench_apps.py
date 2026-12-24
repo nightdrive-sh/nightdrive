@@ -50,8 +50,6 @@ class Bench:
         self.name = f"{WINDOW}{os.getpid()}"
 
     def __enter__(self):
-        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-            signal.signal(sig, self.tw._exit_on_signal)
         if self.tw.locked():
             self.tw.die(self.tw.LOCKED, 4)
         self.events = Events().__enter__()

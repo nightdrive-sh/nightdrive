@@ -368,8 +368,11 @@ def main():
         problems += sandbox_check(root, args.name)
     p, loaded, unloaded = verify_apps.check(root, base, files, tests.isolated_env, not args.no_sandbox, args.name)
     problems += p
-    if not p and 0 < len(loaded) <= BUDGETED:
-        problems += [f"budget: {line}" for a in loaded if (line := bench_budget.over(root, a.split("/")[1], a))]
+    costly = {a.split("/")[1]: a for a in loaded}
+    if set(files) & verify_apps.reach(root, "config/settings")[0]:      # Settings' window isn't a plugin's
+        costly["settings"] = "config/settings"
+    if not p and 0 < len(costly) <= BUDGETED:
+        problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a))]
     paths = []
     if args.shot and not args.no_sandbox:
         p, got = shots(root, args.name, args.shot)

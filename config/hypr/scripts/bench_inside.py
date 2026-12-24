@@ -38,9 +38,17 @@ def ready():
 
 
 def shell_pid():
-    """The desktop's shell: plain `qs`, an app's is `qs -p …`."""
+    """The desktop's shell: plain `qs`, an app's is `qs -p …`. The desk sees the sandboxes' processes too: theirs are in
+    a pid namespace of their own."""
     r = subprocess.run(["pgrep", "-x", "-f", "qs"], capture_output=True, text=True, check=False)
-    return int(r.stdout.split()[0]) if r.stdout.strip() else None
+    return next((int(p) for p in r.stdout.split() if same_space(p)), None)
+
+
+def same_space(pid):
+    try:
+        return os.readlink(f"/proc/{pid}/ns/pid") == os.readlink("/proc/self/ns/pid")
+    except OSError:         # ended in between, or another user's
+        return False
 
 
 def started(pid):
