@@ -27,7 +27,7 @@ ShellRoot {
         onClosed: win.quit()
 
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as the other apps' (#5898)
         Type { id: type; scale: win.settings.scale || 1.0 }
         KeyHelp { id: keyHelp }
         FrontKeys { id: frontKeys; app: win; front: front }

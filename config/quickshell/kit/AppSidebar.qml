@@ -3,7 +3,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import qs
 
-// The sidebar on the window's left (or its right, atRight: Viewer's, #5458): the app's name (AppTitle) centred in the header's height, what it holds (AppNavRow
+// The sidebar on the window's left (or its right, atRight: Viewer's, #5458): the app's name (AppTitle) at the kit's size and place, what it holds (AppNavRow
 // rows and AppNavSection headings, typically) in a column from contentTop down, on a ground a step up from the window's
 // (Tasks', #3885). Put it first in the window's RowLayout and give it a Layout.preferredWidth. The title's line takes a
 // few small things at its right (titleItems: a spinner, a badge, a button that shows only while the pointer is on the
@@ -16,12 +16,15 @@ Rectangle {
     id: root
     required property QtObject c
     property string title
-    property int titleSize: 17          // the logo's (AppTitle.pixelSize): Tasks' is bigger (#3977)
     property int headerHeight: 62       // as high as the view's header beside it, so the two titles line up
-    property int contentTop: headerHeight + 13
+    // Under the logo as in every app; a pane without one starts under its header's line
+    property int contentTop: title !== "" ? c.rowsTop - (headed ? 16 : 0) : headerHeight + 13
+    // The rows begin with a heading (AppNavSection), whose room over its capitals is a gap of its own: they start that
+    // much higher, so the list sits as near the logo as the others' (Chat, Jari #5191)
+    property bool headed: false
     property int bottomMargin: 18
-    // The name's top: centred in the header, or where the app puts it (Tasks: level with its page's heading)
-    property real titleY: (headerHeight - titleText.height) / 2
+    // The name's top. Not the app's to set, nor is its size (AppLook.logoSize): they are the same in every app (#5898)
+    readonly property real titleY: c.logoTop
     readonly property real titleBottom: titleY + titleText.height
     property bool raised: title !== ""
     // A line under the header, level with the one under the view's header beside it: for a sidebar whose header line holds
@@ -46,7 +49,7 @@ Rectangle {
     // The raised ground, a little see-through so the window's background (and the wallpaper's tint) still shows
     color: raised ? Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.55) : "transparent"
     // Without a title (a second sidebar beside the first, as Notes' list), none: its first item can take the line
-    AppTitle { id: titleText; visible: root.title !== ""; x: root.c.compact ? 24 : 28; y: root.titleY; c: root.c; text: root.title; pixelSize: root.titleSize }
+    AppTitle { id: titleText; visible: root.title !== ""; x: root.c.logoLeft; y: root.titleY; c: root.c; text: root.title }
     // Over the title, the line's full width so the hover covers it all; above the column (z), so a card one of the
     // items opens under it (Mail's "Not sent") lies over the rows
     Item {
@@ -56,7 +59,9 @@ Rectangle {
         Row {
             id: titleRow
             anchors.right: parent.right; anchors.rightMargin: root.titleRightMargin
-            y: root.title !== "" ? root.titleY + (titleText.height - height) / 2 : (parent.height - height) / 2
+            // On the logo's line, where a list without a name has its search too (Notes'), so they stay put as it opens; a
+            // sidebar with a ground and no name (Viewer's) has a header of its own
+            y: root.title !== "" || !root.raised ? root.titleY + (titleText.height - height) / 2 : (parent.height - height) / 2
             spacing: 2
         }
     }

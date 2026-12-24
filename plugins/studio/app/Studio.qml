@@ -22,7 +22,7 @@ Item {
     readonly property Item sections: sectionStrip   // the same: the song's sections (#5329)
     focus: true
 
-    AppLook { id: c }
+    AppLook { id: c; compact: studio.width < 900 }     // a small window: less room at the edges, as the other apps' (#5898)
     KeyHelp { id: keyHelp }
     Song { id: song; engine: studio.engine; folder: studio.folder }
     // Studio's own settings, the same on every machine (docs/sync.md): the metronome is how one works, not part of a

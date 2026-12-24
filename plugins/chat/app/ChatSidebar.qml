@@ -19,10 +19,7 @@ AppSidebar {
     signal find()
     signal rowMenu(Item anchor, string id)
     title: "Chat"
-    titleSize: 19                        // as every app's logo (Files, Deck, Calendar …)
-    // The rows begin with a heading (Channels or Private), whose room over its capitals is a gap of its own: the column
-    // starts that much higher, so the lists sit as near the title as Tasks' rows do (Jari, #5191)
-    contentTop: headerHeight + 13 - 16
+    headed: true                         // Channels or Private comes first
     titleItems: [
         AppIconButton {
             c: root.c; glyph: "plus"; tip: "Find a channel"; keys: "/"; tipAlign: "right"

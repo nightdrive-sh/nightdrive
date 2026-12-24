@@ -50,7 +50,7 @@ QtObject {
             Shared.line("search", "Search every setting, or the apps on a page of them (Esc: back to the page)")] },
         { title: "Top bar’s items, microphones, Background", keys: [
             ["⌥↑  ⌥↓", "Move it up, down"],
-            ["h j k l", "Among the pictures (⏎ uses one)"],
+            ["← → ↑ ↓  h j k l", "Among the pictures (⏎ uses one; ← h from the first column: back to the page)"],
             Shared.line("close", "Back to the page")] },
         { title: "Pages", keys: [
             Shared.line("views"),

@@ -37,7 +37,7 @@ Rectangle {
         visible: root.head
         z: 2
         width: parent.width; height: c.rowsTop
-        AppTitle { visible: !root.searchShown; x: c.compact ? 24 : 28; y: c.logoTop; c: root.c; text: "Mail"; pixelSize: 19 }
+        AppTitle { visible: !root.searchShown; x: c.logoLeft; y: c.logoTop; c: root.c; text: "Mail" }
         Row {
             id: headButtons
             anchors.right: parent.right; anchors.rightMargin: 10

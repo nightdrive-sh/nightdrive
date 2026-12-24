@@ -32,7 +32,7 @@ AppSidebar {
     readonly property bool narrow: width < 360
     title: searchShown ? "" : store.scopeName
     headerHeight: barHeight
-    contentTop: searchShown ? searchTop : headerHeight + 13      // no line under the header (#3977, as Mail's)
+    contentTop: searchShown ? searchTop : c.rowsTop - 2      // under the name as under the sidebar's logo (#5898); 2: the list's own top room
     titleItems: [
         AppIconButton {
             visible: !root.searchShown

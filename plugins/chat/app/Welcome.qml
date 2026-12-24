@@ -51,11 +51,10 @@ Rectangle {
     // The app's name where every app has it, the sidebar's place (AppSidebar's title), not over the content
     AppTitle {
         z: 1
-        x: root.c.compact ? 24 : 28
-        y: (62 - height) / 2
+        x: root.c.logoLeft
+        y: root.c.logoTop
         c: root.c
         text: "Chat"
-        pixelSize: 19                   // the sidebar's (ChatSidebar.titleSize)
     }
 
     Flickable {

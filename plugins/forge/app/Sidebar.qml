@@ -9,10 +9,6 @@ AppSidebar {
     required property var app
     required property var store
     title: "Forge"
-    // The logo as Tasks' and the others' (#3977)
-    titleSize: 19
-    titleY: c.logoTop
-    contentTop: titleBottom + (c.compact ? 16 : 26)
     bottomMargin: 0
 
     Repeater {

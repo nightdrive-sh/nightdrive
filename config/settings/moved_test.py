@@ -199,7 +199,7 @@ class Moved(unittest.TestCase):
         w.app.press("Return")
         s = w.app.until(lambda s: len(s["rows"]) == 4 and "nightdrive" in w.picked(s))
         self.assertTrue(s, w.app.state())
-        w.app.press("h", "Return", quiet=300)
+        w.app.press("k", "l", "l", "Return", quiet=300)
         self.assertTrue(w.sh(current).endswith("dunes.jpg"))
         s = w.app.press("d")                         # a bundled one can't go
         self.assertEqual(s["panels"], [])

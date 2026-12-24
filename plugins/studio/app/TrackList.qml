@@ -20,9 +20,6 @@ AppSidebar {
     signal menu(Item row, point pos, int i)     // a right click: the track's menu (TrackMenu.qml) at the pointer
     signal unhide(int i)                        // a click on a hidden track's eye: behind the others again (#5348)
     title: "Studio"
-    // The kit's sidebar title as Mail's and Notes' have it: their size, its top where theirs is
-    titleSize: 19
-    titleY: c.logoTop
     spacing: 2
 
     readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano", fm: "bell-electric", audio: "mic-vocal" })
@@ -103,12 +100,12 @@ AppSidebar {
 
     Item { Layout.preferredHeight: 10 }
     Text {
-        Layout.leftMargin: 26
+        Layout.leftMargin: side.c.inset + 12
         text: "Add a track"
         font.family: side.c.font; font.pixelSize: Theme.size.body; color: side.c.faint
     }
     Flow {
-        Layout.leftMargin: 22; Layout.rightMargin: 12; Layout.topMargin: 4
+        Layout.leftMargin: side.c.inset + 8; Layout.rightMargin: 12; Layout.topMargin: 4
         Layout.fillWidth: true
         spacing: 5
         Chip { c: side.c; text: "Synth"; onClicked: side.add("synth") }
@@ -122,7 +119,7 @@ AppSidebar {
 
     // The keyboards Studio hears, and whether it is recording them
     RowLayout {
-        Layout.leftMargin: 26; Layout.rightMargin: 12
+        Layout.leftMargin: side.c.inset + 12; Layout.rightMargin: 12
         spacing: 8
         Text {
             text: Icons.g(side.recording ? "circle" : "keyboard-music")

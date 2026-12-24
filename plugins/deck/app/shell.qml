@@ -116,10 +116,6 @@ ShellRoot {
                     c: win.look
                     title: "Deck"
                     headerHeight: win.headerHeight
-                    // The logo as Tasks', Calendar's and Contacts' (#3977): 19 px, its top 2 px over the page's line
-                    titleSize: 19
-                    titleY: c.logoTop
-                    contentTop: c.rowsTop
                     Repeater {
                         model: win.nav.sections
                         delegate: AppNavRow {

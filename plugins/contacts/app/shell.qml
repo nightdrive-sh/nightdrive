@@ -284,10 +284,6 @@ ShellRoot {
                 c: win.look
                 title: "Contacts"
                 headerHeight: 2 * 18 + win.headerHeight
-                // The logo as Tasks' and Calendar's (#3977): 19 px, its top 2 px over the page's line, the rows as there
-                titleSize: 19
-                titleY: c.logoTop
-                contentTop: c.rowsTop
                 bottomMargin: 24
                 Repeater {
                     model: win.sources

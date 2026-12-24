@@ -233,10 +233,12 @@ ShellRoot {
                 view: win.view ? null : list
                 onPicked: i => win.view ? win.view.pick(i) : win.pick(i)
                 readonly property int across: win.grid ? walls.columns : 1
-                // Among the pictures sideways, on to the next row at its end: from the first one h goes back to the page
+                // Among the pictures sideways, along the row only: from its first one back to the page, as ← goes back elsewhere.
+                // A held key stops there, as it would run on out of the page
                 function sideways(d) {
-                    if (d < 0 && win.index === 0) return win.leave()
-                    win.pick(clamp(win.index + d, count))
+                    const column = win.index % across
+                    if (d < 0 && column <= 0) return held ? undefined : win.leave()
+                    if (d < 0 || column < across - 1) win.pick(clamp(win.index + d, count))
                 }
                 // To the picture above or below; from the last whole row down to the last picture
                 function upDown(d) {

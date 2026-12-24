@@ -20,8 +20,8 @@ INSTRUCTIONS = ["8", *["j"] * 7]      # Claude's eighth row
 class Settings(appkeys_case.Case):
     APP, FOLDER = "settings", FOLDER
     # The third page is Sound, whose first row is a slider; Background is Appearance's third row,
-    # where the keys start on the picture in use, the last, and h h leads to the home's own, which d may delete
-    PLACES = {"list": ["j"], "sidebar": ["Tab", "j"], "slider": ["3"], "grid": ["j", "j", "Return", "h", "h"],
+    # where the keys start on the picture in use, first on the second row, and k l leads to the home's own, which d may delete
+    PLACES = {"list": ["j"], "sidebar": ["Tab", "j"], "slider": ["3"], "grid": ["j", "j", "Return", "k", "l"],
               # Arrange displays, and Claude's access on its second area
               "displays": ["2", "j", "j", "j", "Return"],
               # Claude › Your instructions, on the second of those in use, which d may remove
@@ -45,7 +45,7 @@ class Settings(appkeys_case.Case):
             return app, app.press("j")
         if place != "grid":
             return super().go(place)
-        app = self.fresh()                      # the pictures are read first: h on the one tile there is goes back
+        app = self.fresh()                      # the pictures are read first: l on the one tile there is goes nowhere
         app.press(*self.PLACES[place][:-2])
         app.until(lambda s: len(s["rows"]) == 4)
         return app, app.press(*self.PLACES[place][-2:])

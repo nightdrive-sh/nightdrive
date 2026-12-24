@@ -35,9 +35,6 @@ AppSidebar {
     Connections { target: root.store; function onShownChanged() { Qt.callLater(root.slide.play) } }
     ownList: true
     title: "Story"
-    titleSize: 19
-    titleY: c.logoTop
-    contentTop: c.rowsTop
     titleItems: [
         AppIconButton {
             c: root.c; glyph: "file-plus"; tip: "New file"; keys: "n"; tipAlign: "right"

@@ -14,10 +14,6 @@ AppSidebar {
     id: root
     required property var app               // the window: sources, source, pickSource(), feedMenu(), store
     title: "Reader"
-    // The name and the rows where Tasks has them (#5443), as Notes, Files and Deck: the name 19 px, the rows as at 17
-    titleSize: 19
-    titleY: c.logoTop
-    contentTop: c.rowsTop
     bottomMargin: 18
 
     titleItems: [
@@ -91,7 +87,7 @@ AppSidebar {
     Text {
         visible: text !== ""
         Layout.fillWidth: true
-        Layout.leftMargin: 28; Layout.rightMargin: 16
+        Layout.leftMargin: root.c.logoLeft; Layout.rightMargin: 16
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: root.app.note !== "" ? root.app.note

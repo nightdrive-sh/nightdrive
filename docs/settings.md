@@ -36,7 +36,8 @@ settings.
 - **Nightdrive apps**: one turned off hides from the desktop and its services stop, on [every computer that syncs](sync.md).
   Installing and removing are in the Launcher.
 - **Firefox** takes its changes when it restarts. **Home Assistant** picks the kinds of devices the Launcher shows.
-- **Background**: your own pictures come first; `d` moves one of them to the trash.
+- **Background**: your own pictures come first; `d` moves one of them to the trash. The arrows move in the grid, and ← in its
+  first column goes back.
 - **[Backup](backup.md)**: Back up now runs in the background and shows how far it is. Kept backups lists them (Enter copies an
   id for `restore`), Files that couldn’t be read names them, and What is left out… opens the list to edit.
 - **[Hub](hub.md)** and **[Sync settings](sync.md)** open to their state, *Sync now* and each app's last sync. What asks

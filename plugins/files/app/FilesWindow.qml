@@ -65,7 +65,7 @@ FloatingWindow {
     readonly property bool active: content.Window.active
     onActiveChanged: if (active) manager.last = win
 
-    AppLook { id: c }
+    AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as the other apps' (#5898)
     readonly property QtObject look: c
 
     // The settings are the manager's, the same in every window (SettingsPanel)
