@@ -28,7 +28,7 @@ Item {
         let all, tail = [], short = false
         if (level === "root" && Qt.md5(q.replace(/\s+/g, "").replace(/[“”„]/g, '"')) === basicKey) return [basicRow]
         if (level === "root") {
-            all = rootItems.filter(r => q === "" || !r.idle).map(r => ({ item: r, text: r.name, extra: r.extra || "" }))
+            all = rootItems.map(r => ({ item: r, text: r.name, extra: r.extra || "" }))
             // When searching, the root level also finds rows from the sublevels, so there's no need to open a menu first.
             // "from" tells which menu a row comes from; extra adds search words (aliases, alternative spellings).
             if (q !== "") for (const src of [

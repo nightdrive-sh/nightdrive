@@ -18,6 +18,8 @@ Item {
         // In groups like macOS's System Settings: the often used first (connections, hardware), then the look, the apps' own
         // settings (one row, as on iOS: appsettings), Claude, and what is set once (system)
         settings: [
+            // Settings' own window (config/settings), above the groups: a way into it until this level goes (#1833, #5911)
+            { kind: "action", name: "Open settings view", glyph: "app-window", cmd: [Quickshell.env("HOME") + "/.local/bin/settings"] },
             { kind: "header", name: "Connections" },
             { kind: "nav", name: "Wi-Fi", glyph: "wifi", target: "wifi" },
             // Names for Wi-Fi networks, which Remind and Schedule wait for arriving at or leaving (PlacesLevels.qml)
@@ -79,7 +81,8 @@ Item {
                .map(t => Object.assign({}, t, { appName: t.name })))   // an app's own: "Mail settings" in the root search
     })
 
-    readonly property var settingsAliases: ({ "Wi-Fi": "wifi wlan network internet", "Places": "place location work home arrive leave paikat", "Sound": "audio volume output speakers headphones airpods noise cancelling equalizer", "Battery": "power charge charging health cycles low power mode saver saving",
+    readonly property var settingsAliases: ({ "Open settings view": "window app preferences",
+                                              "Wi-Fi": "wifi wlan network internet", "Places": "place location work home arrive leave paikat", "Sound": "audio volume output speakers headphones airpods noise cancelling equalizer", "Battery": "power charge charging health cycles low power mode saver saving",
                                               "Display": "brightness keyboard backlight night light warm scale scaling resolution monitor screen retina hidpi zoom size bigger smaller arrange arrangement position place side left right above below main primary order displays",
                                               "Other displays": "ipad iphone tablet phone android second screen extra extend sidecar vnc airplay apple tv mirror cast",
                                               "Notifications": "notification sounds alert chime beep ping tone urgent critical popup timeout seconds duration",
