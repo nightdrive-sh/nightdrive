@@ -103,12 +103,31 @@ Item {
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
     }
-    Text {
-        anchors { top: cover.bottom; topMargin: 12 + Math.round(card.coverWidth / 12) + 8; left: parent.left; right: parent.right }
-        text: card.owned ? "Not installed" : !card.game.installed ? "Downloading " + card.game.progress + " %" : card.game.running ? "Running"
-              : card.game.source === "steam" ? "Steam" : ""
-        color: card.game.installed && card.game.running ? card.c.primary : card.c.dim   // running: A switches to it
-        font { family: card.c.font; pixelSize: Theme.px(card.coverWidth / 15) }
-        horizontalAlignment: Text.AlignHCenter
+    // Where it is from, and what `games check` found of it on this computer (#5924); a failure's reason under the picked one
+    Row {
+        id: foot
+        anchors { top: cover.bottom; topMargin: 12 + Math.round(card.coverWidth / 12) + 8; horizontalCenter: parent.horizontalCenter }
+        spacing: 7
+        readonly property var check: card.game.check || null
+        readonly property bool shown: check !== null && card.game.installed && !card.game.running
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, card.width - (result.shown ? result.width + foot.spacing : 0))
+            text: card.owned ? "Not installed" : !card.game.installed ? "Downloading " + card.game.progress + " %" : card.game.running ? "Running"
+                  : foot.shown && card.current && foot.check.why ? foot.check.why
+                  : card.game.source === "steam" ? "Steam" : ""
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: card.game.installed && card.game.running ? card.c.primary : card.c.dim   // running: A switches to it
+            font { family: card.c.font; pixelSize: Theme.px(card.coverWidth / 15) }
+        }
+        AppBadge {
+            id: result
+            anchors.verticalCenter: parent.verticalCenter
+            c: card.c
+            text: foot.shown ? foot.check.label : ""
+            tint: !foot.check || foot.check.result === "plays" ? card.c.primary : foot.check.result === "fails" ? card.c.danger : card.c.warning
+            pixelSize: Theme.px(card.coverWidth / 17)
+        }
     }
 }

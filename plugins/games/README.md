@@ -23,6 +23,19 @@ screen and the controller.
 - **The Xbox button** opens Games from any controller that has one (Xbox, PlayStation), over Bluetooth or a cable.
 - **Rules:** "when a game starts, turn Do Not Disturb on".
 
+## Does it work here?
+
+`nightdrive games check --all` starts each installed Steam game in turn, watches its window and closes it: a minute or
+two a game, more on an ARM Mac. `nightdrive games check GAME` checks one, by name or id. The result then shows under
+the game's cover:
+
+- **Plays:** its window drew a moving picture.
+- **Opens:** a window came, but its picture stayed still: a menu, a launcher or a dialog.
+- **Fails:** it didn't start, crashed, closed by itself, or its window never came or stayed blank. The picked game says which.
+
+The games take the screen meanwhile, so leave the computer alone; `⌃C` stops, closing the game. Log in to Steam first,
+and quit a game you have open. `nightdrive games check` shows the results with a guess at each failure's cause, and
+`--json` adds the Proton version and the last lines of the log. Each computer keeps its own results, and Claude can read them.
 
 ## Details
 
@@ -32,7 +45,7 @@ screen and the controller.
 - **The Xbox button** works after the controller reconnects too. While a Steam game runs, the button is Steam's; while Games shows, the controller moves only in it, and a game behind it doesn't see the presses. With [Controllers](../controllers/README.md) installed, an Xbox controller works the whole desktop: its View button opens Games, and the left stick picks (the d-pad is the volume). Pairing a controller: [Bluetooth](../../docs/top-bar.md#bluetooth).
 - **A cover of your own** for a game that isn't Steam's: in its `.desktop` file (`~/.local/share/applications`), `X-Nightdrive-Cover=/path/cover.png`, a 2:3 picture such as 600×900, and if you like `X-Nightdrive-Hero=/path/backdrop.png`, a wide one shown behind the covers (without it, the cover is). Without them the card shows the game's icon.
 - **The Launcher** has the same games without the covers: Launcher › Games, and searching finds Steam's games by name. Without this app, the Xbox button opens that page instead.
-- **Commands:** `nightdrive games` lists the games (`--json`; `games list --all` adds the ones you own in Steam but haven't installed) and `nightdrive games launch ID` starts one, or opens Steam's install dialog. `games` opens the window, `games quit` closes it. Claude can list them and, once you allow it, start or install one.
+- **Commands:** `nightdrive games` lists the games (`--json`; `games list --all` adds the ones you own in Steam but haven't installed) and `nightdrive games launch ID` starts one, or opens Steam's install dialog. `games` opens the window, `games quit` closes it. `nightdrive games check` says which work here. Claude can list them and, once you allow it, start or install one.
 - **Rules:** whether a game runs is on the signal bus as the state `game.running` (`on`, `game`, `id`; [docs/signals.md](../../docs/signals.md)).
 
 Needs: nothing to set up; a controller for the Xbox button

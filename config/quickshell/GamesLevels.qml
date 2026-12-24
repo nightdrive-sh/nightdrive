@@ -25,7 +25,7 @@ Item {
     function gameItem(x) {
         const steam = x.source === "steam"
         return { kind: "game", name: x.name, id: x.id, glyph: x.icon ? undefined : "gamepad-2", iconFile: x.icon || undefined,
-                 summary: !x.installed ? "downloading " + x.progress + " %" : x.running ? "running" : steam ? "Steam" : "" }
+                 summary: !x.installed ? "downloading " + x.progress + " %" : x.running ? "running" : steam ? "Steam" + (x.check ? " · " + x.check.label.toLowerCase() : "") : "" }
     }
     function footer(level, query) {
         if (level !== "games") return ""

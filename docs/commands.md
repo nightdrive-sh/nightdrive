@@ -171,6 +171,7 @@ gets](claude.md#what-claude-never-gets)).
 | `viewer FILE.pdf…` | Opens each PDF in a window of its own in [Viewer](../plugins/viewer/README.md) (one open already comes forward); `viewer install` makes it the PDF app unless you chose one |
 | `photos cloud` | [Photos Cloud](../plugins/photos/README.md#photos-cloud): the photo library's copy in an rclone remote; `storage-box USER`, `setup REMOTE`, `auto on\|off`, `upload` (`--changed` once you have looked at the many that changed at once), `verify`, `rebuild`, `show`, `forget` a photo that is lost; `refresh` and `leave` where another computer writes it; `free on --limit 200GB` leaves the oldest originals only there, and `fetch` and `keep` bring them back; all with `--json` |
 | `nightdrive games` | Your games, Steam's too (`--all` adds those you own but haven't installed); `games launch ID` starts one, or switches to it when it runs |
+| `nightdrive games check` | Which of your Steam games work on this computer ([Games](../plugins/games/README.md#does-it-work-here)): the last results (`--json`). `--all` checks every installed one, `check GAME` those you name: each opens for a moment and closes |
 
 ## Claude
 

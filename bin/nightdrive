@@ -66,6 +66,7 @@ usage() {
   row "low-power [on|off|toggle]" "Low Power Mode on a laptop: status (--json); suggest on|off at 10 %"
   row "game-mode [playing|on|off|toggle]" "Game Mode: no CPU power saving while a game runs, or always; status (--json)"
   row "games [list [--all]|launch ID]" "The games here (.desktop and Steam); --all adds Steam games not installed (--json)"
+  row "games check [--all|GAME…]" "Which Steam games work here: the last results (--json), or start each for a moment to see"
   row "bar-style COMMAND"        "The top bar's look: opacity, icons, highlight, icon-opacity"
   row "nightlight [on|off]"      "Night light's warm tint: status, on, off, toggle (--json)"
   row "appearance"               "Wallpaper, theme, night light and the top bar's look now, as JSON"

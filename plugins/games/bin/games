@@ -63,6 +63,7 @@ Usage: games [command]
   home             the Xbox button: open in the controller's mode, or close when it is showing
   pad BUTTON       the controller in the window: up, down, left, right, a, b, lb, rb, y (prints ok, or nothing when it isn't showing)
   state            open while the window is showing and has the focus, else nothing
+  check [GAME…]    which Steam games work here; --all or a game's name checks (as nightdrive games check)
   install          Games among the desktop's apps (the installer)
   uninstall        take it out again
   restart          close and open again (after a change to the app)
@@ -79,6 +80,7 @@ case ${1:-open} in
   home)      home ;;
   pad)       running && ask pad "${2:?usage: games pad BUTTON}" ;;
   state)     state ;;
+  check)     exec "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/scripts/games" "$@" ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;
