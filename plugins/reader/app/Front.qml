@@ -176,6 +176,10 @@ FocusScope {
         current = pageOrder(pages.length - 1).slice(-1)[0]
     }
 
+    // Where the stories start: level with the sidebar's first row, on the kit's line for it, which moves with the
+    // window's size (#5908); lower only under a header with a second line (why a feed didn't load)
+    readonly property real contentTop: Math.max(c.rowsTop, header.height + 12)
+
     // The header: the source's name, and under it why a feed didn't load; at its right the page or the list
     AppPageHeader {
         id: header
@@ -195,14 +199,13 @@ FocusScope {
             onPicked: i => front.modePicked(i === 1)
         }
     }
-    Rectangle { x: front.sideMargin; y: header.height + 18; width: header.width - 2 * front.sideMargin; height: 1; color: c.divider }
 
     StoryList {
         id: storyList
         visible: front.listMode
         // The rows' text where the header's is, their dot in the margin before it (as Inbox's)
         x: front.sideMargin - front.c.rowPad - front.c.dotPad
-        y: header.height + 26
+        y: front.contentTop
         width: header.width - 2 * front.sideMargin + 2 * front.c.rowPad + front.c.dotPad
         height: front.height - y - 12
         c: front.c; app: front.app
@@ -237,7 +240,7 @@ FocusScope {
         id: pager
         visible: !front.listMode
         x: front.sideMargin
-        y: header.height + 36
+        y: front.contentTop
         width: front.gridW
         height: front.height - y - 44
         orientation: ListView.Horizontal

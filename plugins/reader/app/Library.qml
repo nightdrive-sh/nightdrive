@@ -41,12 +41,11 @@ FocusScope {
         title: shelf.title
         subtitleRoom: false
     }
-    Rectangle { x: shelf.sideMargin; y: header.height + 18; width: shelf.width - 2 * shelf.sideMargin; height: 1; color: c.divider }
 
     GridView {
         id: grid
         x: shelf.sideMargin - 12
-        y: header.height + 36
+        y: Math.max(shelf.c.rowsTop, header.height + 12) - 6      // the covers (6 down in their cells) level with the sidebar's first row (#5908)
         width: shelf.width - 2 * shelf.sideMargin + 24
         height: shelf.height - y
         clip: true
