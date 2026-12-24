@@ -68,6 +68,7 @@ Usage: photos [command]
                          only in the cloud then, and come back when opened; --limit 200GB; alone: make room now
     cloud fetch FILE...  originals from the cloud, here again; --all of them
     cloud keep FILE...   photos whose originals always stay on this computer; cloud unkeep takes it back
+    cloud forget FILE... gives up on photos that are missing from the cloud or damaged there, and aren't here
     cloud rebuild        make the lost record of what the cloud has again
     cloud show           its details in the window
     cloud start RUN      upload, verify or rebuild on its own, which goes on when the terminal is closed

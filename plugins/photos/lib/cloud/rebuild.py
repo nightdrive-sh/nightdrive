@@ -102,7 +102,7 @@ def _instead(st, p, fresh, source, here, about, disks, got, files, last, should)
                 should.again(old)
                 should.as_it_was()
                 missing = should.settle(had)
-                got["missing"] = len(missing)
+                got["missing"] = should.count
                 got["failed"] += missing
                 st["listed"] = old and old.listed           # share.py numbers its lists on from there
                 rows = st.rows()

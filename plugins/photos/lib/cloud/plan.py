@@ -114,6 +114,7 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
     loose.update((p, rows[p]) for p in gone if rows[p].state == "verified")
 
     plan.trash += [p for p, to in wants.items() if to is None]
+    plan.trash += _back(rows, {*wants, *local.files, *plan.trash})
     leaving = {*loose, *plan.trash, *gone, *wants}
     away = _away(rows, put, {p for p, _ in came}, local.files, leaving, plan)
     want = [p for p in want if p not in plan.problems]
@@ -122,11 +123,13 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
     moves = [*_moves(want, local.files, loose, digest, plan), *((p, to) for to, p in away.items() if to in fit),
              *((p, to) for p, to in came if to in fit)]
     plan.rounds, stuck = rounds(moves, case)
+    over = set()
     plan.changed = [] if changed else _changed(moves, loose, local.files, plan, rows, held)
     if plan.changed:
         plan.problems.update(dict.fromkeys(plan.changed, CHANGED))
         want = [p for p in want if p not in plan.problems]
-        moves = [(a, b) for a, b in moves if b not in plan.problems]
+        over = {a for a, b in moves if b in plan.problems}      # the photos that were moved there: theirs stay as well
+        moves = [(a, b) for a, b in moves if a not in over]
         plan.rounds, stuck = rounds(moves, case)
     # One that is here is sent anew when it can't move. One that isn't goes beside its place, and there once it can. So does one
     # whose new place it can't have in the cloud, when another photo waits for its old one
@@ -147,13 +150,13 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
     # With a disk of the library away, one that has gone may have been moved to it: nothing is deleted until it is back, but for
     # what Photos' Trash has let go
     left = [p for p in gone if p not in moved and (library.in_trash(p) or not local.unmounted)]
-    # One that may be here still, under a name or in a state in which it can't go: its bytes stay where they are, and nothing is asked
-    unsent = {local.files[p][0] for p in plan.problems if p in local.files}
-    lost = [p for p in left if p not in turned and not library.in_trash(p) and (rows[p].size not in unsent or p in held)]
+    lost = [p for p in left if p not in turned and p not in over and not library.in_trash(p)]
     if not deleted:
         # With nothing here at all, Photos' Trash isn't emptied either
         plan.held = left if not local.files else lost if _many(lost, rows) else [p for p in left if p in held]
-    stay = {*plan.held, *(p for p in left if rows[p].size in unsent)}
+    # One that may be here still, under a name or in a state in which it can't go: its bytes stay where they are
+    unsent = {local.files[p][0] for p in plan.problems if p in local.files}
+    stay = {*plan.held, *over, *(p for p in left if rows[p].size in unsent)}
     plan.gone = {p for p in left if p not in stay}
     plan.trash += sorted(plan.gone)
     # One from before that is neither back as it was nor dealt with now: its disk may be away, or it can't be read
@@ -174,6 +177,14 @@ def _changed(moves, loose, files, plan, rows, held):
         more = {a for a, b in moves if b in more and a in files} - out
         out |= more
     return sorted(out)
+
+
+def _back(rows, but):
+    """The photos on record as missing or damaged in the cloud that it has whole at another path by now, as the user found one
+    somewhere and put it in another folder: nothing is left to tell of them"""
+    bad = [r for p, r in rows.items() if r.state == "wrong" and not r.here and p not in but]
+    whole = {(k, getattr(r, k)): r for r in rows.values() if r.state == "verified" for k in SUMS if getattr(r, k)} if bad else {}
+    return [r.path for r in bad if any((n := whole.get((k, getattr(r, k)))) and same(n, {k: getattr(r, k) for k in SUMS}) for k in SUMS)]
 
 
 def _many(paths, rows):

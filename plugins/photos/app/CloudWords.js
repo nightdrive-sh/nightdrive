@@ -73,7 +73,7 @@ function working(now) {
 function troubles(s) {
     if (!s) return []
     if (s.reads) return s.covered.map(f => ({ file: f, why: "This computer has another photo of this name, so the cloud’s isn’t on the timeline." }))
-    return s.problems.concat(s.not_come, s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged or missing." })),
+    return s.problems.concat(s.not_come, s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged or missing. If you find the photo elsewhere, put it back in your photos; photos cloud forget gives up on it." })),
         s.unmounted.map(f => ({ file: f || "Your photos", why: "Its disk isn’t mounted. Until it is, the cloud deletes nothing that has gone from here, as it may be on that disk." })))
 }
 // The panel's facts, as [name, text]; day(seconds) says when

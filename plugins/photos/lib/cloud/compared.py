@@ -2,8 +2,9 @@
 before what others may have done there, by the list the last upload left (catalog.py).
 
 A photo is known by its bytes, not by its path: a cloud put back from a snapshot has it where it was then, and another at its place.
-One that isn't there, nor here, is on record as such (state wrong), under a name of its own when its place has another photo: that
-one is whole, and may be the only copy. So nothing that was read whole is ever taken for a damaged one of something else."""
+One that isn't there, nor here, is on record as such (state wrong), under a name of its own when its place has a file that may be a
+whole photo, and the only copy of it: so nothing is ever taken for a damaged one of something else. `photos cloud forget` gives up on
+one, and one whose bytes come to the cloud again is let go (plan._back)."""
 import contextlib
 
 import library
@@ -12,14 +13,16 @@ from . import catalog, local, plan, state
 
 GONE = "it is missing from the cloud, and it isn't on this computer"
 DAMAGED = "the cloud's copy isn't what was sent, and it isn't on this computer"
-OLDER = "only an older version of it is in the cloud, and it isn't on this computer"
+OLDER = "the cloud has something else at its place, an older version of it or a damaged one, and it isn't on this computer"
+UNSURE = "it wasn't found in the cloud, where some files couldn't be read: rebuild again when they can"
+SECOND = "it is missing from the cloud, which has the same photo as {}"
 
 
 class Compared:
     def __init__(self, there, st, old, last, here, files):
         """old: moved.before(), or None; last: catalog.latest(); files: {path: Row} of all in the cloud, read or not"""
         self.there, self.st, self.last, self.here, self.files = there, st, last, here, files
-        self.trashed, self.unknown, self.digests, self.sizes = set(), set(), {}, {}
+        self.trashed, self.unknown, self.digests, self.sizes, self.count = set(), set(), {}, {}, 0
         for p, (size, *_) in here.files.items():
             self.sizes.setdefault(size, []).append(p)
         self.again(old)
@@ -46,7 +49,7 @@ class Compared:
         verify reads"""
         if self.old:
             rows = self.st.rows()
-            self.st.put([r._replace(checked=0, here=int(bool(r.here) and f in self.here.files)) for f, now in self.files.items()
+            self.st.put([r._replace(checked=0, here=int(bool(r.here) and self.here.files.get(f) == (r.size, r.mtime, r.ctime))) for f, now in self.files.items()
                          if f not in rows and (r := self.old.rows.get(f)) and r.size == now.size])
 
     def look(self):
@@ -88,24 +91,32 @@ class Compared:
                 missing.append((r, place))
             else:
                 taken.add(other)
-                had[other] = r, place, abouts.get(r.path)
+                # The list is no newer than the cloud, so where it is there is where it was moved to
+                had[other] = r, place if self.old else other, abouts.get(r.path)
         find = catalog.finder(self.last)
         known = {(k, getattr(r, k)) for r, _ in should for k in _kinds(r)}
+        whole_ = {(k, getattr(r, k)): p for p, r in rows.items() if r.state == "verified" for k in _kinds(r)}
+        unread = {r.size for p, r in self.files.items() if p not in rows}
+        # In a cloud put back from before, what differs may as well be the version from then
+        back = bool(self.old) and self.old.marked > self.st["run"]
         for r, place in missing:
             if self.is_here(r) or (r.path, r.size) in self.trashed:
                 continue
-            p, now, listed = r.path, rows.get(r.path), None
-            if now:
-                listed = find(now)
-                if p not in taken and not now.here and listed and listed["at"] == p:
-                    out.append({"file": place, "why": OLDER})
-                    continue
-                if now.here or p in taken or listed or any((k, getattr(now, k)) in known for k in _kinds(now)):
-                    p = plan.spare(p, {*rows, *self.files, *self.here.files}, True, "missing")
+            if second := next((p for k in _kinds(r) if (p := whole_.get((k, getattr(r, k)))) and _same(rows[p], r)), None):
+                out.append({"file": place, "why": SECOND.format(second)})
+                continue
+            p, now, why = r.path, rows.get(r.path), GONE
+            if p in self.files and not now or r.size in unread:
+                why = UNSURE
+            elif now and p not in taken and not now.here:
+                why = OLDER if back or find(now) else DAMAGED
+            if p in self.files and not (now and why == DAMAGED and not any((k, getattr(now, k)) in known for k in _kinds(now))):
+                p = plan.spare(p, {*rows, *self.files, *self.here.files}, True, "missing")
             r = r._replace(path=p, here=0, state="wrong", checked=0, fetched=None)
             self.st.put([r])
             rows[p], had[p] = r, (r, place, abouts.get(r.path) or abouts.get(place))
-            out.append({"file": place, "why": DAMAGED if p in self.files else GONE})
+            self.count += 1
+            out.append({"file": place, "why": why})
         return out
 
     def is_here(self, r):

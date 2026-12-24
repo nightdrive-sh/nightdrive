@@ -114,6 +114,34 @@ class Held(Case):
         self.assertEqual((got["moved"], got["trashed"], got["failed"]), (100, 100, []))
         self.assertMirrored()
 
+    def test_one_that_can_not_go_hides_no_others(self):
+        """They are of its size, as raw files are"""
+        for i in range(145):
+            self.add(f"B/{i}.jpg", f"{i}".encode())
+        for i in range(45):
+            self.add(f"A/{i}.jpg", f"jpg {i}".encode())
+            self.add(f"A/{i}.nef", f"raw {i}".encode().ljust(999))
+        self.set_up()
+        self.photos("upload")
+        self.add("B/a\nb.nef", b"other".ljust(999))
+        shutil.rmtree(self.top / "A")
+        self.assertEqual(self.held(), (90, 0))
+        self.assertEqual(self.held(), (90, 0))
+
+    def test_changed_ones_that_a_rebuild_could_not_read(self):
+        self.begin(100)
+        before = self.cloud()
+        for i in range(60):
+            self.add(f"A/{i}.jpg", f"spoiled {i}".encode().ljust(len(f"photo A/{i}.jpg") * 50))
+        self.assertEqual(len(self.photos("upload")["failed"]), 60)
+        for i in range(40):
+            os.chmod(self.box / f"A/{i}.jpg", 0)
+        self.run_photos("cloud", "rebuild", "--json")
+        for i in range(40):
+            os.chmod(self.box / f"A/{i}.jpg", 0o644)
+        self.run_photos("cloud", "upload", "--json")
+        self.assertEqual(self.cloud(), before)
+
     def test_many_changed_at_once(self):
         self.begin(100)
         before = self.cloud()
@@ -258,6 +286,52 @@ class Old(Away):
         self.assertEqual(self.photos("fetch", self.top / "B/0.jpg", changes=True)["failed"], [])
         self.assertEqual((self.top / "B/0.jpg").read_bytes(), kept)
 
+    def test_a_place_that_can_not_be_read(self):
+        kept = self.mine["A/0.jpg"]
+        self.snapshot()
+        self.move("A/0.jpg")
+        self.upload(moved=1)
+        other = b"of another size" + self.shot(8).read_bytes()
+        (self.top / "A/8.jpg").unlink()
+        self.add("A/0.jpg", other)
+        self.photos("upload")
+        self.only_there()
+        self.back()
+        os.chmod(self.box / "A/0.jpg", 0)
+        self.run_photos("cloud", "rebuild", "--json")
+        os.chmod(self.box / "A/0.jpg", 0o644)
+        self.add("A/0.jpg", other)
+        for _ in range(2):
+            self.run_photos("cloud", "upload", "--json")
+        self.assertIn(kept, self.cloud().values())
+        self.run_photos("cloud", "rebuild", "--json")
+        self.assertEqual(self.places().get("B/0.jpg"), "A/0.jpg")
+
+    def test_an_older_version_that_no_list_has(self):
+        kept = self.mine["A/0.jpg"]
+        for p in self.box.glob(".nightdrive-cloud/catalog-*"):
+            p.unlink()
+        self.snapshot()
+        self.photos("fetch", self.top / "A/0.jpg", changes=True)
+        self.shot(0, more=b"edited")
+        self.photos("upload")
+        self.only_there()
+        self.back()
+        self.assertEqual([f["file"] for f in self.photos("rebuild")["failed"]], ["A/0.jpg"])
+        self.photos("fetch", self.top / "A/0.jpg", changes=True)
+        self.assertEqual((self.top / "A/0.jpg").read_bytes(), kept)
+
+    def test_two_of_the_same_bytes(self):
+        self.snapshot()
+        self.add("C/same.jpg", self.mine["A/0.jpg"])
+        self.photos("upload")
+        self.only_there()
+        (self.top / "C/same.jpg").unlink(missing_ok=True)
+        self.back()
+        self.assertEqual(["same photo as A/0.jpg" in f["why"] for f in self.photos("rebuild")["failed"]], [True])
+        self.assertEqual(self.photos("status")["wrong"], [])
+        self.assertEqual(self.photos("verify")["failed"], [])
+
     def test_an_older_version_is_all_there_is(self):
         kept = self.mine["A/0.jpg"]
         self.snapshot()
@@ -268,6 +342,7 @@ class Old(Away):
         self.back()
         failed = self.photos("rebuild")["failed"]
         self.assertEqual([(f["file"], "older version" in f["why"]) for f in failed], [("A/0.jpg", True)])
+        self.assertEqual(self.photos("status")["wrong"], ["A/0 missing.jpg"])
         self.photos("fetch", self.top / "A/0.jpg", changes=True)
         self.assertEqual((self.top / "A/0.jpg").read_bytes(), kept)
 
@@ -281,7 +356,18 @@ class Old(Away):
         bad = self.box / "A/2.jpg"
         bad.write_bytes(bad.read_bytes()[:-1] + b"!")
         self.assertEqual([f["file"] for f in self.photos("rebuild")["failed"]], ["A/2.jpg", "A/9.jpg"])
-        self.assertEqual(self.photos("status")["wrong"], ["A/2.jpg", "A/9.jpg"])
+        self.assertEqual(sorted(self.photos("status")["wrong"]), ["A/2 missing.jpg", "A/9.jpg"])
+        del self.mine["A/2.jpg"]
+        # One found elsewhere, and put in another folder, is whole there; one that isn't can be given up on
+        self.add("Found/9.jpg", data(9))
+        self.photos("upload")
+        self.photos("upload")
+        self.assertEqual(self.photos("status")["wrong"], ["A/2 missing.jpg"])
+        self.photos("forget", self.top / "A/2 missing.jpg")
+        self.assertEqual(self.photos("forget", self.top / "A/3.jpg")["done"], [])
+        self.upload()
+        self.assertEqual(self.photos("status")["wrong"], [])
+        self.assertNotIn("A/2 missing.jpg", self.rows())
 
     def test_a_mark_that_never_came_is_no_older_cloud(self):
         self.shot(9)
@@ -321,6 +407,30 @@ class Rebuilt(Away):
         for _ in range(2):
             self.assertEqual(sorted(self.failed()), ["A/0.jpg"])
         self.assertEqual(self.photos("status")["wrong"], ["A/0.jpg"])
+
+    def test_moved_in_the_cloud_after_its_list(self):
+        self.move("A/0.jpg")
+        lists = {p: p.read_bytes() for p in self.box.glob(".nightdrive-cloud/catalog-*")}
+        self.upload(moved=1)
+        for p in self.box.glob(".nightdrive-cloud/catalog-*"):
+            p.unlink()
+        for p, raw in lists.items():
+            p.write_bytes(raw)
+        self.record().unlink()
+        self.assertEqual(self.failed(), {})
+        self.assertEqual(self.places(), {})
+        self.assertIn("B/0.jpg", self.timeline())
+
+    def test_its_picture_when_another_has_the_place(self):
+        """One of the same size, which the user has renamed here since: neither gets the other's"""
+        self.shot(0, "S", b"another")
+        self.photos("upload")
+        self.ask("sync")
+        first, other = self.key("A/0.jpg"), self.key("S/0.jpg")
+        (self.top / "S/0.jpg").rename(self.top / "S/renamed.jpg")
+        self.ask("move", "--to", self.top / "S", self.top / "A/0.jpg")
+        self.photos("rebuild")
+        self.assertEqual((self.key("A/0.jpg"), self.key("S/0.jpg")), (first, other))
 
     def test_missing_there_and_moved_here(self):
         (self.box / "A/3.jpg").unlink()

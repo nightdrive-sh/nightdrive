@@ -259,7 +259,7 @@ class Run:
                 if a not in there:              # both ends: the copy came and the original is still to go
                     self.st.drop([a])
                     self.got["trashed"] += trash and b in there and not a.endswith(remote.PART)
-                    if b not in there and a in rows:
+                    if b not in there and a in rows and rows[a].state != "wrong":       # else it is on record as missing already
                         self.lost[a] = "it isn't in the cloud any more, though nothing here took it away"
                 elif b not in there or trash:
                     self.problems[a if trash else b] = f"it couldn't be moved in the cloud: {self.there.fault or 'cut short'}"

@@ -73,7 +73,7 @@ From then on:
 - **Nothing else may sync that folder.** Were it one that Nextcloud or Dropbox keeps in step with `~/Pictures`, what leaves this computer would be deleted there too. Photos Cloud stops when it sees that.
 - **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
 - **One computer writes**, the one that set it up, and one library. [Another computer](#on-another-computer) only looks at it. When you moved the library on this computer: `photos cloud setup REMOTE --moved`.
-- **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud, the timeline of photos that are only there too. It also names the photos that are missing there or damaged.
+- **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud, the timeline of photos that are only there too. It also names the photos that are missing there or damaged: put one back in your photos if you find it elsewhere, or give up on it with `photos cloud forget`.
 - **A cloud put back from a snapshot**, or an older copy of it, is noticed: `photos cloud rebuild`, and the next upload sends what is missing.
 - **A list of the photos and their small pictures** go there at the end of each upload (`.nightdrive-cloud/`, about 5 GB for 60 000 photos). By them another computer shows the library, and this one after its disk is lost.
 
@@ -141,6 +141,7 @@ Once originals are only in the cloud, **that is their home and their only copy**
 | `photos cloud free on\|off` | Whether the oldest originals over the limit are only in the cloud (`--limit 200GB`); alone, makes room now. On a computer that only looks, `--limit` is for the opened ones |
 | `photos cloud fetch FILE…` | Originals from the cloud, here again (`--all` of them). On a computer that only looks, into the cache: prints where |
 | `photos cloud keep FILE…`, `photos cloud unkeep FILE…` | Always on this computer, or not |
+| `photos cloud forget FILE…` | Gives up on a photo that is missing from the cloud or damaged there, and isn't here |
 | `photos cloud rebuild` | Makes the lost record of what the cloud has again; changes nothing there |
 | `photos open` | The window (`photos quit` closes it, `photos log` shows what it says) |
 | `photos watch` | Stays, and prints a line at each change in the library |

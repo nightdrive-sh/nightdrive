@@ -231,6 +231,25 @@ def cmd_keep(source, db, args):
     return got, show
 
 
+def cmd_forget(source, _db, args):
+    """Gives up on photos that are missing from the cloud or damaged there, and aren't here: off the record, as ones deleted for good"""
+    done, failed = [], []
+    with index.lock("change"), state.beside(conf.need(source.root)["id"]) as st:
+        for f in _files(source, args):
+            row = st.find(f)
+            if row and row.state == "wrong":
+                with st.at_once():
+                    st.want(row.path, None)
+                done.append(f)
+            else:
+                failed.append({"file": f, "why": "it isn't one that is missing from the cloud or damaged there"})
+
+    def show(g):
+        print(f"{len(g['done'])} given up on. What the cloud has of them goes to its trash at the next upload")
+        _failed(g)
+    return {"done": done, "failed": failed}, show
+
+
 def cmd_verify(source, _db, args):
     def show(g):
         print(f"{g['checked']} read back, {g['checked'] - len(g['failed'])} as they were sent ({_size(g['bytes'])})")
@@ -290,7 +309,7 @@ def add(sub):
     p.add_argument("--json", action="store_true")
     which = p.add_subparsers(dest="what")
     for name, act in (("status", cmd_status), ("upload", cmd_upload), ("verify", cmd_verify), ("setup", cmd_setup),
-                      ("rebuild", cmd_rebuild), ("fetch", cmd_fetch), ("keep", cmd_keep), ("unkeep", cmd_keep),
+                      ("rebuild", cmd_rebuild), ("fetch", cmd_fetch), ("keep", cmd_keep), ("unkeep", cmd_keep), ("forget", cmd_forget),
                       ("free", cmd_free)):
         s = which.add_parser(name)
         s.set_defaults(act=act)
@@ -307,7 +326,7 @@ def add(sub):
             s.add_argument("remote")
             s.add_argument("--moved", action="store_true")
             s.add_argument("--take-over", action="store_true")
-        if name in ("fetch", "keep", "unkeep"):
+        if name in ("fetch", "keep", "unkeep", "forget"):
             s.add_argument("files", nargs="*")
             s.add_argument("--stdin", action="store_true")
             s.add_argument("--told", action="store_true")

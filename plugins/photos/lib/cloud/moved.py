@@ -121,7 +121,7 @@ class Moved:
 
 # ── A record made again (rebuild.py) ──
 
-Before = collections.namedtuple("Before", ("run", "rows", "wants", "known", "moves", "listed"))
+Before = collections.namedtuple("Before", ("run", "rows", "wants", "known", "moves", "listed", "marked"))
 
 
 def before(file):
@@ -129,7 +129,7 @@ def before(file):
     try:
         with contextlib.closing(sqlite3.connect(f"{file.absolute().as_uri()}?mode=rw", uri=True, timeout=20)) as db:
             st = state.State(db)
-            return Before(st["run"], st.rows(), st.wants(), st.known(), st.moves(), st["listed"])
+            return Before(st["run"], st.rows(), st.wants(), st.known(), st.moves(), st["listed"], st["marked"] or 0)
     except (sqlite3.Error, ValueError):
         return None
 
@@ -158,7 +158,7 @@ def carry(st, had, root, here, about, listed):
         for p, to in places.items():
             if to != p:
                 st.want(p, to)
-            knew = p in had and had[p][2] or about(to) or about(p) or listed.get(p)
+            knew = p in had and had[p][2] or listed.get(p) or about(to) or about(p)      # the index knows it by its place alone
             if knew and knew["size"] == away[p].size:
                 known[p] = knew
         st.away(known)

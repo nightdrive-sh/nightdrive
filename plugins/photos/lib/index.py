@@ -211,7 +211,10 @@ def _elsewhere(db, source, walk, gone):
         got = source.elsewhere(None if gone or not since else since[0])
     except library.LibraryError:        # which of them were removed to make room can't be told: they all stay
         return []
-    if not got or got[1] is None:
+    if not got:                 # no cloud: were it set up again, all that is only there is to be read anew
+        db.execute("DELETE FROM elsewhere")
+        return gone
+    if got[1] is None:
         return gone
     stamp, rows = got
     rows = {f: a for f, a in rows.items() if f not in walk.files}
