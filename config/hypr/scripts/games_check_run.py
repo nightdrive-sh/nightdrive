@@ -27,7 +27,10 @@ import games_running
 HERE = os.path.dirname(os.path.realpath(__file__))
 ARM = os.uname().machine == "aarch64"
 POLL = 1
-START_WAIT = 300        # Steam itself may have to start first, and compile shaders
+START_WAIT = 300        # Steam itself may have to start first
+SLOW_STEPS = {"ProcessingShaderCache"}  # …and a step like this goes on by itself, up to SLOW_START_WAIT
+SLOW_START_WAIT = 1200
+LATE_WAIT = 20          # a start given up on (^C) may still bring the game up: it is closed then
 ASK_WAIT = 30           # a step waiting this long for the user is a dialog, not one passing by
 WINDOW_WAIT = 300 if ARM else 150       # Proton makes a new game's prefix first; under FEX all of it is slower
 RESTART_WAIT = 15       # a game may end to be started again by Steam, or by its own launcher
@@ -44,6 +47,14 @@ ERROR_TITLES = ("program error", "fatal error", "unity crash", "crash report", "
 
 class Stop(Exception):
     """The check can't go on: said to the user as it is."""
+
+
+def quietly(argv):
+    """Runs it; one that hangs or can't run is given up on: whether the game went is asked of Steam's log."""
+    try:
+        subprocess.run(argv, input=b"", capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        pass
 
 
 class Desk:
@@ -75,8 +86,7 @@ class Desk:
         return p.stdout if p.returncode == 0 else b""
 
     def close(self, client):
-        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.window.close({{ window = "address:{client["address"]}" }})'],
-                       capture_output=True, timeout=10)
+        quietly(["hyprctl", "dispatch", f'hl.dsp.window.close({{ window = "address:{client["address"]}" }})'])
 
     def kill(self, pids, appid, sig):
         """Ends the game's processes: in Steam's VM on an ARM Mac, where their numbers are. A number is only trusted
@@ -86,7 +96,7 @@ class Desk:
         argv = ["/bin/sh", "-c", script]
         if ARM and shutil.which("muvm"):
             argv = ["muvm", "--", *argv]
-        subprocess.run(argv, input=b"", capture_output=True, timeout=30)
+        quietly(argv)
 
     def locked(self):
         p = subprocess.run(["bash", "-c", '. "$1/locks.sh"; locks_up; pgrep -u "$UID" -x hyprlock', "_", HERE],
@@ -94,18 +104,16 @@ class Desk:
         return bool(p.stdout.strip())
 
     def stay_awake(self):
-        """The screen would go off, and lock, in the middle of a long check with nobody at the keys."""
+        """The screen would go off, and lock, in the middle of a long check with nobody at the keys. It holds as long as
+        this end of its pipe is open, so it ends with the check however that ends (a kill too)."""
         if shutil.which("systemd-inhibit"):
             self.inhibitor = subprocess.Popen(
-                ["systemd-inhibit", "--what=idle:sleep", "--who=Games", "--why=Checking games", "sleep", "infinity"],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                ["systemd-inhibit", "--what=idle:sleep", "--who=Games", "--why=Checking games", "cat"],
+                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     def rest(self):
         if self.inhibitor:
-            try:
-                os.killpg(self.inhibitor.pid, signal.SIGTERM)
-            except OSError:
-                pass
+            self.inhibitor.stdin.close()
 
 
 def pixels(ppm):
@@ -136,11 +144,12 @@ def is_steams(client):
     return {client.get("class", "").lower(), client.get("initialClass", "").lower()} & STEAM_CLASSES
 
 
-def in_vm(client):
-    """A window of a program in Steam's VM: Hyprland sees muvm as its process, whatever the game."""
+def in_vm(client, proc="/proc"):
+    """A window of a program in Steam's VM: Hyprland sees muvm as its process, whatever the game. By its command line,
+    as the VM names its process after the machine."""
     try:
-        with open(f"/proc/{int(client.get('pid', 0))}/comm", encoding="utf-8") as f:
-            return client.get("xwayland", False) and f.read().startswith("muvm")
+        with open(os.path.join(proc, str(int(client.get("pid", 0))), "cmdline"), "rb") as f:
+            return client.get("xwayland", False) and os.path.basename(f.read().split(b"\0")[0]) == b"muvm"
     except (OSError, ValueError):
         return False
 
@@ -168,6 +177,7 @@ class Check:
         self.last = b""
         self.began = desk.now()
         self.window_after = None
+        self.stuck = ""         # why the next game can't be started after this one
 
     def look(self):
         """Takes in the logs and the windows as they are now."""
@@ -182,19 +192,21 @@ class Check:
 
     def wait_start(self):
         """Until Steam has started it. (reason, detail) when it doesn't."""
-        asked = None
+        asked, step, since = None, "", self.began       # since: when the step it is at began, as each may take its time
         while not self.run.started:
             self.tick()
             t = self.desk.now()
+            if self.run.step != step:
+                step, since = self.run.step, t
             if self.run.error:
                 return "no-start", self.run.error
             asked = (asked or t) if self.run.asks else None
             if asked and t - asked >= ASK_WAIT:
                 return "no-start", f"Steam waits for an answer: {self.run.asks}"
-            if t - self.began >= START_WAIT:
+            if t - since >= (SLOW_START_WAIT if step in SLOW_STEPS else START_WAIT):
                 if not self.run.heard:
                     raise Stop("Steam didn't answer: open it and log in, then check again")
-                return "no-start", f"nothing ran in {START_WAIT} s"
+                return "no-start", f"still at {step or 'the start'} after {round(t - since)} s"
         return None
 
     def gone(self):
@@ -253,22 +265,33 @@ class Check:
                 break
         if not self.window:
             return "no-window", "its window went, and it still ran"
-        return None if self.drew or not self.pictures else ("blank", "")
+        if not self.pictures:
+            raise Stop("No picture of the game's window could be taken (grim 1.5 or later is needed, and the screen on)")
+        return None if self.drew else ("blank", "")
 
-    def close(self):
-        """Closes it, and waits until Steam knows it ended, so the next one doesn't start beside it."""
+    def close(self, late=0):
+        """Closes it, and waits until Steam knows it ended, so the next one doesn't start beside it. late: seconds to
+        wait for a start that was given up on. What is left behind goes in stuck: Steam has no way to take a start back."""
         self.look()
-        if self.run.started and not self.run.ended:
-            if self.window:
-                self.desk.close(self.window)
-                self.wait_end()
-            for sig in ("TERM", "KILL"):
-                if self.run.ended:
-                    break
-                self.desk.kill(sorted(self.run.pids), self.appid, sig)
-                self.wait_end()
-            if not self.run.ended:
-                raise Stop(f"{self.game['name']} doesn't close: close it, then check the rest")
+        end = self.desk.now() + late
+        while not self.run.started and not self.run.error and self.desk.now() < end:
+            self.tick()
+        if not self.run.started:
+            if not self.run.error:
+                self.stuck = f"Steam may still open {self.game['name']}: answer or cancel it there, then check the rest"
+            return
+        if self.run.ended:
+            return
+        if self.window:
+            self.desk.close(self.window)
+            self.wait_end()
+        for sig in ("TERM", "KILL"):
+            if self.run.ended:
+                return
+            self.desk.kill(sorted(self.run.pids), self.appid, sig)
+            self.wait_end()
+        if not self.run.ended:
+            self.stuck = f"{self.game['name']} doesn't close: close it, then check the rest"
 
     def wait_end(self):
         end = self.desk.now() + CLOSE_WAIT
@@ -276,7 +299,8 @@ class Check:
             self.tick()
 
     def result(self):
-        """Runs it and says how it went; the game is closed whatever happens (^C too)."""
+        """Runs it and says how it went; the game is closed whatever happens (^C too), or stuck says why it isn't."""
+        done = False
         try:
             self.desk.start(self.appid)
             failed = self.wait_start() or self.wait_window() or self.watch()
@@ -286,19 +310,21 @@ class Check:
                 path = games_check.picture_file(self.game["id"])
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 self.desk.picture(seen, min(1, 2 * EDGE / max(*seen["size"], 1)), path, "png")
-            output = list(self.run.output)      # before the closing's own lines
+            output, asks = list(self.run.output), self.run.asks     # before the closing's own lines and exit code
+            code = self.run.exit_code() if failed else None
+            done = True
         finally:
-            self.close()
+            self.close(0 if done else LATE_WAIT)
         reason, detail = failed or ("", "")
         proton = steamlog.proton(self.run.command)
         r = {"id": self.game["id"], "name": self.game["name"],
              "result": "fails" if failed else "plays" if moving else "opens", "reason": reason, "detail": detail,
              "checked": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
              "runs_on": proton, "emulator": emulator(), "anticheat": steamlog.anticheat(self.folder),
-             "exit_code": self.run.exit_code() if failed else None, "window_after": self.window_after,
+             "exit_code": code, "window_after": self.window_after,
              "window": {"class": seen["class"], "title": seen["title"], "size": seen["size"]} if seen else None,
              "pictures": self.pictures, "changes": self.changes, "log": output[-15:]}
-        r["cause"] = games_check.cause(r, output, self.run.asks)
+        r["cause"] = games_check.cause(r, output, asks)
         return r
 
 
@@ -317,12 +343,12 @@ def emulator():
     return ", ".join(found)
 
 
-def ready(desk, games):
+def ready(desk, root):
     if not shutil.which("grim") or not shutil.which("hyprctl"):
         raise Stop("A check needs Nightdrive's desktop (hyprctl and grim)")
     if desk.locked():
         raise Stop("The screen is locked: unlock it, then check")
-    playing = games_library.steam_game_running() or next((g["name"] for g in games_running.mark_running(
+    playing = (steamlog.steam_runs() and steamlog.running(root)) or next((g["name"] for g in games_running.mark_running(
         games_library.all_games()) if g["running"]), "")
     if playing:
         raise Stop("A game is running: quit it first")
@@ -332,8 +358,13 @@ def run(games, as_json, desk=None):
     desk = desk or Desk()
     root = games_library.steam_root()
     os.makedirs(games_check.state_dir(), exist_ok=True)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))    # so the game is closed then too
-    done, stopped = [], ""
+    # So the game is closed then too: ended, or its terminal closed
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda n, _: sys.exit(128 + n))
+    # Those not checked yet first, then the oldest results: a game that stops the check doesn't keep the rest from it
+    kept = games_check.load()
+    games = sorted(games, key=lambda g: kept.get(g["id"], {}).get("checked", ""))
+    done, stopped, check = [], "", None
     with open(os.path.join(games_check.state_dir(), "games-check.lock"), "w", encoding="utf-8") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -341,22 +372,27 @@ def run(games, as_json, desk=None):
             print("Another check is running", file=sys.stderr)
             return 1
         try:
-            ready(desk, games)
+            ready(desk, root)
             desk.stay_awake()
             for i, g in enumerate(games, 1):
                 if desk.locked():
                     raise Stop("The screen was locked: unlock it, then check the rest")
                 print(f"{i}/{len(games)} {g['name']}…", file=sys.stderr, flush=True)
-                r = Check(g, desk, root).result()
+                check = Check(g, desk, root)
+                r = check.result()
                 games_check.save(r)
                 done.append(r)
                 print(f"    {games_check.words(r)}", file=sys.stderr, flush=True)
+                if check.stuck:
+                    raise Stop(check.stuck)
         except Stop as e:
             stopped = str(e)
+            if check and check.stuck and check.stuck != stopped:
+                stopped += ". " + check.stuck
             print(stopped, file=sys.stderr)
         except KeyboardInterrupt:
-            stopped = "Stopped"
-            print("Stopped; the game was closed", file=sys.stderr)
+            stopped = f"Stopped. {check.stuck}" if check and check.stuck else "Stopped"
+            print(stopped, file=sys.stderr)
         finally:
             desk.rest()
     if as_json:

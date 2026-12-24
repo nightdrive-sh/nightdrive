@@ -17,6 +17,7 @@ import games_check  # noqa: E402
 import games_check_run as runner  # noqa: E402
 import games_check_steam as steamlog  # noqa: E402
 
+IN_VM = runner.in_vm        # the tests' windows say it themselves
 STAMP = "[2026-12-24 23:00:00] "
 GAME = {"id": "steam:620", "name": "Portal 2", "source": "steam", "state": "installed"}
 OTHER = {"id": "steam:400", "name": "Portal", "source": "steam", "state": "installed"}
@@ -74,7 +75,8 @@ class Desk:
 
     def kill(self, pids, appid, sig):
         self.calls.append(f"kill {sig} {pids}")
-        self.end(-1)
+        if self.stubborn != "always":
+            self.end(143)
 
     def locked(self):
         return False
@@ -119,7 +121,8 @@ class Case(unittest.TestCase):
 
     def check(self, at, **more):
         self.desk = Desk(self.root, at, **more)
-        return runner.Check(GAME, self.desk, self.root).result()
+        self.made = runner.Check(GAME, self.desk, self.root)
+        return self.made.result()
 
 
 class Results(Case):
@@ -166,7 +169,8 @@ class Results(Case):
 
     def test_no_window(self):
         r = self.check({3: begin})
-        self.assertEqual(r["reason"], "no-window")
+        # The exit code isn't the check's own kill's
+        self.assertEqual((r["reason"], r["exit_code"]), ("no-window", None))
         self.assertEqual(self.desk.calls, ["start 620", "kill TERM [7]"])
 
     def test_steam_asks(self):
@@ -174,6 +178,20 @@ class Results(Case):
         r = self.check({3: lambda d: d.log("console", ask)})
         self.assertEqual((r["reason"], r["detail"], r["cause"]),
                          ("no-start", "Steam waits for an answer: ShowEula", "steam"))
+        self.assertIn("Steam may still open Portal 2", self.made.stuck)     # the user may answer it later
+
+    def test_shaders_take_their_time(self):
+        def shaders(d):
+            step = "GameAction [AppID 620, ActionID 2] : LaunchApp "
+            d.log("console", step + 'changed task to ProcessingShaderCache with ""',
+                  step + 'waiting for user response to ProcessingShaderCache ""')
+        r = self.check({3: shaders, 500: begin, 510: show(window())})
+        self.assertEqual((r["result"], r["detail"], self.made.stuck), ("plays", "", ""))
+
+    def test_no_picture_is_no_result(self):
+        with self.assertRaisesRegex(runner.Stop, "No picture"):
+            self.check({3: begin, 9: show(window())}, frame=lambda t: b"")
+        self.assertIn("close 0x1", self.desk.calls)
 
     def test_steam_says_nothing(self):
         with self.assertRaises(runner.Stop):
@@ -211,6 +229,24 @@ class Windows(Case):
             self.check({3: begin, 9: show(window()), 12: interrupt})
         self.assertIn("close 0x1", self.desk.calls)
 
+    def test_interrupted_before_it_came_up(self):
+        def interrupt(d):
+            raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            self.check({5: interrupt, 10: begin})
+        self.assertEqual((self.desk.calls, self.made.stuck), (["start 620", "kill TERM [7]"], ""))
+        with self.assertRaises(KeyboardInterrupt):
+            self.check({5: interrupt})
+        self.assertIn("may still open", self.made.stuck)
+
+    def test_in_vm_by_the_command_line(self):
+        os.makedirs(os.path.join(self.root, "9"))
+        for argv, there in ((b"/usr/bin/muvm\0--\0FEXBash\0", True), (b"kitty\0muvm\0", False)):
+            with open(os.path.join(self.root, "9/cmdline"), "wb") as f:
+                f.write(argv)
+            self.assertEqual(IN_VM({"pid": 9, "xwayland": True}, self.root), there)
+        self.assertFalse(IN_VM({"pid": 10, "xwayland": True}, self.root))
+
 
 class Logs(Case):
     def test_older_lines_and_other_games_dont_count(self):
@@ -234,6 +270,15 @@ class Logs(Case):
         with open(path, "w", encoding="utf-8") as f:
             f.write(STAMP + "AppID 620 adding PID 5 as a tracked process\n")
         self.assertTrue(run.read().started)
+
+    def test_the_games_running(self):
+        def after(*lines):
+            with open(os.path.join(self.root, "logs/gameprocess_log.txt"), "w", encoding="utf-8") as f:
+                f.writelines(STAMP + line + "\n" for line in lines)
+            return steamlog.running(self.root)
+        self.assertEqual(after("AppID 620 adding PID 5 as a tracked process"), {"620"})
+        self.assertEqual(after("AppID 620 adding PID 5 as a tracked process", "Remove 620 from running list"), set())
+        self.assertEqual(after("AppID 620 adding PID 5 as a tracked process", "Client version: 1"), set())
 
     def test_native_has_no_proton(self):
         self.assertEqual(steamlog.proton("'/s/common/SteamLinuxRuntime'/run -- /s/common/Splittown/run.sh"), "")
@@ -274,6 +319,33 @@ class Command(Case):
         self.assertEqual([g["id"] for g in out["unchecked"]], ["steam:400"])
         games = games_check.add_to([dict(GAME), dict(OTHER)])
         self.assertEqual((games[0]["check"]["label"], "check" in games[1]), ("Plays", False))
+
+    def test_one_that_wont_close_is_kept_and_comes_last(self):
+        desk = Desk(self.root, {3: begin, 9: show(window())}, stubborn="always")
+        order = []
+        with mock.patch.object(runner, "ready"), mock.patch.object(runner.games_library, "steam_root", lambda: self.root), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(runner.run([GAME, OTHER], False, desk), 1)
+            self.assertIn("doesn't close", err.getvalue())
+            self.assertEqual(games_check.load()["steam:620"]["result"], "plays")
+            with mock.patch.object(runner, "Check", side_effect=lambda g, *a: order.append(g["id"]) or 1 / 0):
+                with self.assertRaises(ZeroDivisionError):
+                    runner.run([GAME, OTHER], False, desk)
+        self.assertEqual(order, ["steam:400"])
+
+    def test_awake_only_while_it_lives(self):
+        """The inhibitor ends as its pipe closes, which a killed check's does too."""
+        folder = os.path.join(self.root, "bin")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "systemd-inhibit"), "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nexec cat\n")
+        os.chmod(os.path.join(folder, "systemd-inhibit"), 0o755)
+        with mock.patch.dict(os.environ, {"PATH": folder + ":" + os.environ["PATH"]}):
+            desk = runner.Desk()
+            desk.stay_awake()
+        self.assertIsNone(desk.inhibitor.poll())
+        desk.rest()
+        self.assertEqual(desk.inhibitor.wait(10), 0)
 
     def test_a_broken_file_is_no_results(self):
         os.makedirs(games_check.state_dir())

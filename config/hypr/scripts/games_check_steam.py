@@ -23,7 +23,7 @@ NOISE = re.compile(r"gameoverlayrenderer\.so|pressure-vessel-wrap|pv-locale-gen|
                    r"Downloading manifest|Download skipped|Nothing to do|Game Recording|skipping destruction")
 STAMP = re.compile(r"^(\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\]\s*)+")
 # Steps that say they wait for the user but go on by themselves in every start
-PASSING = {"ShowInterstitials", "CreatingProcess"}
+PASSING = {"ShowInterstitials", "CreatingProcess", "ProcessingShaderCache"}
 ANTICHEAT = ((re.compile(r"easyanticheat|^eac(_|$)", re.I), "Easy Anti-Cheat"), (re.compile(r"battleye", re.I), "BattlEye"))
 ANTICHEAT_DEPTH = 3     # folders deep in the game's own: they sit beside its program
 
@@ -66,6 +66,7 @@ class Run:
         self.heard = False                      # Steam took up the start at all
         self.command = ""                       # the command line Steam started it with
         self.asks = self.error = ""             # the step that waits for the user; Steam's own error
+        self.step = ""                          # the step it is at, for a start that never gets further
         self.output = []
 
     def read(self):
@@ -106,6 +107,8 @@ class Run:
             return
         self.heard = True
         step = re.match(r"waiting for user response to (\w+)", m[2])
+        now = re.match(r"changed task to (\w+)", m[2])
+        self.step = now[1] if now else self.step
         if step:
             self.asks = "" if step[1] in PASSING else step[1]
         elif m[2].startswith(("continues", "changed task")):
@@ -117,6 +120,39 @@ class Run:
         """The game's own exit code: the last one Steam knows. -1 is a process Steam didn't start itself, so it can't say."""
         known = [c for c in self.codes if c != -1]
         return known[-1] if known else None
+
+
+def steam_runs(proc="/proc"):
+    """Whether Steam runs: its own program on a PC, the VM started for it on an ARM Mac."""
+    for pid in filter(str.isdigit, os.listdir(proc)):
+        try:
+            with open(os.path.join(proc, pid, "cmdline"), "rb") as f:
+                args = f.read().split(b"\0")
+        except OSError:
+            continue
+        name = os.path.basename(args[0])
+        if name == b"steam" or (name == b"muvm" and any(b"bin_steam.sh" in a for a in args)):
+            return True
+    return False
+
+
+def running(root):
+    """The appids of the games running now, by Steam's log: they aren't in this machine's /proc on an ARM Mac. Only for
+    a Steam that runs, as one that crashed never logs a game's end; the next one to start begins with none."""
+    apps = set()
+    try:
+        with open(os.path.join(root, "logs", LOGS["process"]), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = STAMP.sub("", line)
+                if line.startswith("Client version"):
+                    apps.clear()
+                elif m := re.match(r"AppID (\d+) adding PID", line):
+                    apps.add(m[1])
+                elif m := re.match(r"Remove (\d+) from running list", line):
+                    apps.discard(m[1])
+    except OSError:
+        pass
+    return apps
 
 
 def install_dir(appid, root):
