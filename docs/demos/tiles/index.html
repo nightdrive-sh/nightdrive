@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Companion's tiles in five sizes, by dragging a corner (#5953)</title>
+<!--
+  A design demo for Companion's home (#5952): its tiles made smaller and larger by dragging, over #5945's own order (hold
+  one and they wiggle, drag it, Done). A phone (4 columns) and an iPad (8, or 12 with its side panel hidden). Everything
+  is made up; nothing here reaches Companion.
+  The sizes, and what a tile shows at each (tiles.js):
+    1×1  the icon alone
+    2×1  icon, name and a short state, as most tiles are now
+    4×1  the newest item too (a phone's whole width)
+    4×2  a short list; Music and Podcasts a player
+    4×3  a longer list with more on each row; the player with what comes next
+  Tried here, for Jari to say:
+    - the handle is on the corner the tile has room to grow to: a tile at the right edge has it at its lower left
+    - the tile being resized stays where it is and the others flow around it; an empty place is filled from below
+    - a tile with nothing more to show (Sessions, Inbox, Notes, Studio) stops at 2×1: it gives a little and springs back
+    - an iPad has the same five sizes, so its widest tile is half the home, two side by side
+    - all tiles are in one order: Companion's own keeps Tasks and Today over the low ones
+  Mouse and touch both work. Keys: Esc ends the arranging. The bottom bar: which devices show, the iPad's way up, Reset.
+  In the address: ?show=phone|ipad|both &ipad=upright &panel=off &edit (already wiggling) &size=reader:4x3,mail:4x1 &dot (the
+  finger drawn, for a video). On a real phone or iPad (docs/demos/README.md) the page is the home itself, over the whole screen.
+  Files: data.js what the tiles say; tiles.js the tiles by size; pack.js where they go; home.js a home, its drag and resize;
+  demo.js the devices on the desk; tiles.css the tiles, stage.css the devices.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tiles demo">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="stage.css">
+<link rel="stylesheet" href="tiles.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="stage"></div>
+<script src="data.js"></script>
+<script src="tiles.js"></script>
+<script src="pack.js"></script>
+<script src="home.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

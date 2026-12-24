@@ -1,0 +1,44 @@
+/* The devices on the desk, and Companion's page around its tiles (config/companion/web/app.css, homeedit.css) */
+#stage { position: fixed; inset: var(--top-h) 0 var(--bar-h); display: flex; align-items: center; justify-content: center; gap: 40px; }
+.slot { flex: none; } .slot[hidden] { display: none; }
+.case { transform-origin: 0 0; padding: 14px; border-radius: 58px; background: #050506; box-shadow: 0 0 0 2px #3a3542, 0 18px 50px rgb(0 0 0 / .55); }
+.ipad .case { border-radius: 38px; }
+.screen { --line: #2a2232; --title: #fff; position: relative; height: 100%; display: flex; flex-direction: column; gap: 13px; padding: 56px 16px 0;
+          border-radius: 44px; overflow: hidden; background: var(--bg); font-size: 15px; line-height: 1.45; }
+.ipad .screen { padding-top: 26px; border-radius: 24px; }
+.phone .screen::before { content: ""; position: absolute; top: 11px; left: 50%; width: 112px; height: 32px; margin-left: -56px; border-radius: 16px; background: #000; }
+
+.screen header { flex: none; display: flex; align-items: center; justify-content: space-between; height: 44px; }
+.brand { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 10px; background: var(--card); }
+.brand i { width: 8px; height: 8px; border-radius: 4px; background: var(--ok); }
+.screen button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+.right .panel { width: 44px; height: 44px; border-radius: 10px; background: var(--sel); color: var(--accent); display: grid; place-items: center; }
+.no-panel .panel { background: var(--card); color: var(--dim); }
+.right .panel svg { width: 22px; height: 22px; }
+.right .done { display: none; height: 44px; min-width: 76px; padding: 0 18px; border-radius: 22px; background: var(--hover); border: 1px solid var(--border); font-weight: 500; }
+.arranging .right .panel { display: none; } .arranging .right .done { display: block; }
+
+.board { flex: 1; min-height: 0; display: flex; gap: 20px; }
+/* Out over the page's sides, so a tile that is up or turned isn't cut there */
+.scroll { flex: 1; min-width: 0; margin: -10px -16px 0; padding: 16px 16px 40px; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+.busy .scroll { cursor: grabbing; }
+.grid { position: relative; }
+.board aside { flex: none; width: 360px; margin: 6px 0 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--accent); display: grid; place-items: center; position: relative; }
+.board aside span { position: absolute; left: 20px; top: 16px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--primary); }
+.board aside svg { width: 64px; height: 64px; stroke-width: 1.6; padding: 0; }
+.phone aside, .no-panel aside, .phone .panel { display: none !important; }
+
+/* On a real phone or iPad */
+.bare #desk, .bare .slot::before { display: none; }
+.bare #stage { inset: 0; } .bare .slot { width: 100%; height: 100%; }
+.bare .case { height: 100%; padding: 0; border-radius: 0; box-shadow: none; }
+.bare .screen { border-radius: 0; padding-top: max(16px, env(safe-area-inset-top)); } .bare .screen::before { display: none; }
+
+/* The bottom bar's switches */
+.choice { display: flex; align-items: center; gap: 2px; margin-right: 14px; } .choice span { color: var(--dim); margin: 0 6px; }
+.choice button { font: inherit; color: var(--text); background: none; border: 0; border-radius: 7px; height: 26px; padding: 0 10px; cursor: pointer; }
+.choice button:hover { background: var(--hover); } .choice button.on { background: var(--sel); color: var(--accent); }
+
+#finger { position: fixed; z-index: 50; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 17px; pointer-events: none;
+          background: rgb(255 255 255 / .25); border: 2px solid rgb(255 255 255 / .55); }
+#finger.down { background: rgb(255 255 255 / .5); border-color: #fff; }
