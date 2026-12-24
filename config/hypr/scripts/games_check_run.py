@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 ARM = os.uname().machine == "aarch64"
 POLL = 1
 START_WAIT = 300        # Steam itself may have to start first
-SLOW_STEPS = {"ProcessingShaderCache"}  # …and a step like this goes on by itself, up to SLOW_START_WAIT
+SLOW_STEPS = {"ProcessingShaderCache", "DownloadingDepots"}    # …and these (an update first) go on by themselves, up to
 SLOW_START_WAIT = 1200
 LATE_WAIT = 20          # a start given up on (^C) may still bring the game up: it is closed then
 ASK_WAIT = 30           # a step waiting this long for the user is a dialog, not one passing by
@@ -400,8 +400,10 @@ def ready(desk, root):
                    "and WAYLAND_DISPLAY must be set)")
     if desk.locked():
         raise Stop("The screen is locked: unlock it, then check")
-    playing = (steamlog.steam_runs() and steamlog.running(root)) or next((g["name"] for g in games_running.mark_running(
-        games_library.all_games()) if g["running"]), "")
+    # Not one in a workspace kept out of sight (special:…): nobody plays it there, as a picture taken of a game
+    shown = [c for c in desk.clients() if not c.get("workspace", {}).get("name", "").startswith("special:")]
+    playing = (steamlog.steam_runs() and steamlog.running(root)) or any(
+        g["running"] for g in games_running.mark_running(games_library.all_games(), shown))
     if playing:
         raise Stop("A game is running: quit it first")
 

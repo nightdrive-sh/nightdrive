@@ -400,6 +400,21 @@ class Command(Case):
                 self.assertRaisesRegex(runner.Stop, "desktop doesn't answer"):
             runner.ready(Desk(self.root, {}), self.root)
 
+    def test_only_a_game_in_sight_is_being_played(self):
+        def ready(workspace):
+            desk = Desk(self.root, {})
+            desk.windows = [window(cls="cold", workspace={"name": workspace})]
+            cold = {"id": "desktop:cold", "name": "Cold", "source": "desktop", "state": "installed"}
+            with mock.patch.object(runner.shutil, "which", lambda c: c), \
+                    mock.patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-1"}), \
+                    mock.patch.object(runner.steamlog, "steam_runs", lambda: False), \
+                    mock.patch.object(runner.games_library, "all_games", lambda: [cold]), \
+                    mock.patch.object(runner.subprocess, "run", return_value=mock.Mock(stdout="[1]")):
+                runner.ready(desk, self.root)
+        ready("special:shots")
+        with self.assertRaisesRegex(runner.Stop, "A game is running"):
+            ready("1")
+
     def test_awake_only_while_it_lives(self):
         """The inhibitor ends as its pipe closes, which a killed check's does too."""
         folder = os.path.join(self.root, "bin")
