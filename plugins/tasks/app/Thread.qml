@@ -10,6 +10,7 @@ import qs.kit
 ClaudeThread {
     id: thread
     property var tasks: []            // the window's tasks: a done card's title (DoneCard, #4091)
+    property double tasksAt: 0        // when their read began, ms: a task added since isn't in them yet (AddedCard, #5913)
     property int own: 0               // a task's page: its number, whose done card opens nothing (the PM's: 0)
     signal openNumber(int n)          // a #N chip in another session's message, a reply's done card
     property int askedIn: 0           // another task whose session did this one's work and asks there (#3904)
@@ -104,6 +105,7 @@ ClaudeThread {
             c: thread.c
             keep: thread
             tasks: thread.tasks
+            tasksAt: thread.tasksAt
             onOpenNumber: n => thread.openNumber(n)
             onDoNumber: n => thread.doNumber(n)
             onUndo: sids => thread.undoAdded(sids)

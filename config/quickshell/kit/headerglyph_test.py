@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A page header's buttons are the kit's, of one size and on one line (#5682). In the source: no app builds one from
 AppIconButton (26 px) in an AppPageHeader or in a file that is a header of the app's own (HEADERS), or by giving an
-AppIconButton a header's size, and the pills there are large.
+AppIconButton a header's size, and the pills there are large; the way back is AppPageHeader's `back`, left of the name,
+never an arrow among its buttons (#5909).
 In Quickshell, offscreen: AppPageHeader centres what it is given, and ClaudeButton is a bare glyph among bare glyphs,
 a pill beside pills and while Claude asks.
 Run it with `.github/ci/check.py --test config/quickshell/kit/headerglyph_test.py`."""
@@ -19,6 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SMALL = re.compile(r"\b(AppIconButton|AppBarButton)\s*\{")
+BACK_ARROW = re.compile(r'\bglyph:\s*"arrow-left"')
 BY_HAND = re.compile(r"\bimplicit(?:Width|Height):\s*(?:3[2-9]|4[0-4])\b")
 
 # The apps' own headers and page bars, whole files: a new one goes here
@@ -29,15 +31,17 @@ HEADERS = ["plugins/calendar/app/Header.qml", "plugins/deck/app/ViewHeader.qml",
            "plugins/viewer/app/ViewerBar.qml"]
 
 
-def blocks(src, name):
-    """Each `name { … }` in the source: (its line, its text), strings and comments blanked so their braces don't count."""
+def blocks(src, name, raw=False):
+    """Each `name { … }` in the source: (its line, its text), strings and comments blanked so their braces don't count
+    (raw: the text as written, strings and all)."""
+    whole = src
     src = re.sub(r'"(?:\\.|[^"\\\n])*"|//[^\n]*', lambda m: " " * len(m[0]), src)
     for m in re.finditer(r"\b%s\s*\{" % name, src):
         depth, i = 1, m.end()
         while depth and i < len(src):
             depth += {"{": 1, "}": -1}.get(src[i], 0)
             i += 1
-        yield src.count("\n", 0, m.start()) + 1, src[m.end():i - 1]
+        yield src.count("\n", 0, m.start()) + 1, (whole if raw else src)[m.end():i - 1]
 
 
 def findings(src, header=False):
@@ -50,6 +54,8 @@ def findings(src, header=False):
         out += [f"{line}: {m[1]} in AppPageHeader: AppHeaderButton" for m in SMALL.finditer(body)]
         out += [f"{line}: AppButton in AppPageHeader without large: true" for _, b in blocks(body, "AppButton")
                 if not re.search(r"\blarge:\s*true\b", b)]
+    out += [f"{line}: a back arrow among AppPageHeader's buttons, at its right end: its back: true (#5909)"
+            for line, body in blocks(src, "AppPageHeader", raw=True) if BACK_ARROW.search(body)]
     out += [f"{line}: AppIconButton with a header's size: AppHeaderButton" for line, body in blocks(src, "AppIconButton")
             if BY_HAND.search(body)]
     return out
@@ -57,6 +63,7 @@ def findings(src, header=False):
 
 RUNNER = """
 import QtQuick
+import QtTest
 import Quickshell
 import qs.kit
 ShellRoot {
@@ -64,7 +71,9 @@ ShellRoot {
         id: win; implicitWidth: 900; implicitHeight: 400
         AppLook { id: look }
         AppPageHeader {
-            id: bare; width: 900; c: look; title: "Bare"
+            id: bare; width: 900; c: look; title: "Bare"; back: true
+            property int backs: 0
+            onBackClicked: backs++
             AppHeaderButton { id: glyph; c: look; glyph: "pencil" }
             AppIconButton { id: small; c: look; glyph: "x" }
             ClaudeButton { id: robot; c: look }
@@ -76,18 +85,22 @@ ShellRoot {
             AppButton { id: dots; c: look; large: true; glyph: "ellipsis" }
             ClaudeButton { id: robotPill; c: look }
         }
+        TestCase { id: hand; when: false; name: "header" }
         function mid(item, head) { return item.mapToItem(head, 0, item.height / 2).y - head.nameItem.y - head.nameItem.height / 2 }
         Timer {
             running: true; interval: 300
             onTriggered: { try { measure() } catch (e) { console.warn("RESULT " + JSON.stringify({ error: String(e) })) } Qt.quit() }
             function measure() {
                 const out = {
-                    off: [win.mid(glyph, bare), win.mid(small, bare), win.mid(robot, bare), win.mid(pill, pills), win.mid(robotPill, pills)],
+                    off: [win.mid(glyph, bare), win.mid(small, bare), win.mid(robot, bare), win.mid(pill, pills), win.mid(robotPill, pills), win.mid(bare.backItem, bare)],
+                    back: [bare.backItem.visible, pills.backItem.visible, bare.nameItem.x - pills.nameItem.x, bare.backItem.x + bare.backItem.width <= bare.nameItem.x],
                     sizes: [glyph, robot, dots, robotPill].map(b => [b.width, b.height]),
                     full: dots.fullWidth,
                     glyphs: [glyph.glyphSize, dots.glyphSize, robotPill.glyphSize],
                     bare: [robot.bare && robot.quiet, robotPill.bare]
                 }
+                hand.mouseClick(bare.backItem)
+                out.backs = bare.backs
                 robot.asks = true
                 out.asking = !robot.quiet && robot.strong && robot.labelShown
                 out.askingOff = win.mid(robot, bare)
@@ -112,6 +125,7 @@ class Source(unittest.TestCase):
         self.assertEqual(len(findings("AppPageHeader { AppButton { c: c } AppButton { large: true } }")), 1)
         self.assertEqual(len(findings("AppIconButton { implicitWidth: 36; implicitHeight: 36 }")), 1)
         self.assertEqual(len(findings("AppIconButton { c: c } AppBarButton { c: c }", True)), 2)
+        self.assertEqual(len(findings('AppPageHeader { title: "}"; AppHeaderButton { glyph: "arrow-left" } }')), 1)
         self.assertEqual(findings("AppPageHeader { AppHeaderButton {} } AppIconButton { implicitWidth: 26 }"), [])
 
 
@@ -135,6 +149,8 @@ class Drawn(unittest.TestCase):
             self.assertLessEqual(abs(off), 0.5, r)       # an odd height is half a pixel off
         self.assertEqual(r["sizes"], [[36, 36]] * 4)
         self.assertEqual(r["glyphs"], [18, 18, 18])
+        self.assertEqual(r["back"], [True, False, 44, True])     # the arrow before the name, which makes room
+        self.assertEqual(r["backs"], 1)
         self.assertEqual(r["full"], 36)      # what a bar measures is what is drawn
         self.assertEqual(r["bare"], [True, False])
         self.assertTrue(r["asking"])

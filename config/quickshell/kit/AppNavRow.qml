@@ -18,6 +18,7 @@ Rectangle {
     // A glyph of its own colour (a project's, a calendar's): else the accent when picked, dim when not
     property color glyphColor: selected ? c.accent : c.dim
     property bool selected: false
+    property bool quiet: false          // a row seldom needed (Tasks' Archived, #5910): its name dim until picked
     property bool dropTarget: false     // something dragged over it would land here
     property bool active: false         // the keyboard is in the sidebar (Tab): the picked row has a frame of the accent
     readonly property bool hovered: hover.hovered && !c.pointerAway
@@ -68,7 +69,7 @@ Rectangle {
         elide: Text.ElideRight
         text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.text
         font.weight: root.selected ? Theme.weight.demibold : Theme.weight.normal
-        color: root.selected ? root.c.title : root.c.text
+        color: root.selected ? root.c.title : root.quiet ? root.c.dim : root.c.text
     }
     Text {
         id: countText

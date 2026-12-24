@@ -8,7 +8,8 @@ the same line are one card: "15 tasks added". The lines come with their entry's 
 is taken off here: what the window gets is as before, with the cards.
 
 A card's line: {role: "assistant", kind: "added", text: its words, from: {kind: "added", tasks: [{id, number, title,
-undo}]}}. Its own kind, so nothing that looks for your lines or Claude's last words takes it for one.
+undo, at}]}}; at, when it was added, tells the card whether the window has read its tasks since (#5913). Its own kind,
+so nothing that looks for your lines or Claude's last words takes it for one.
 
 An app's own conversation (chat.py) gets the same for what the app added in it (#5469: a print in Forge, through
 `tasks chat added`), each by the app's own ref: {..., from: {kind: "items", items: [{ref, title}]}}, the kit's
@@ -56,7 +57,7 @@ def cards(items):
 
 
 def card(items):
-    tasks = [{k: i.get(k) for k in ("id", "number", "title", "undo")} for i in items]
+    tasks = [{k: i.get(k) for k in ("id", "number", "title", "undo", "at")} for i in items]
     return {"role": "assistant", "kind": "added", "text": words(items), "from": {"kind": "added", "tasks": tasks}}
 
 

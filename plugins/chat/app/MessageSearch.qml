@@ -47,10 +47,8 @@ Item {
             c: root.c
             title: "Search " + root.where
             subtitle: "Every message kept here, the earlier ones too, newest first"
-            AppHeaderButton {
-                c: root.c; glyph: "arrow-left"; tip: "Back to " + root.where; keys: "Esc"
-                onClicked: root.back()
-            }
+            back: true; backTip: "Back to " + root.where
+            onBackClicked: root.back()
         }
         Rectangle {
             Layout.fillWidth: true

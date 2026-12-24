@@ -93,11 +93,8 @@ Item {
             subtitle: root.onNet ? (root.chat.nets[root.onNet] || {}).about || "Its channels, and a name of your own to start"
                     : root.page === "networks" ? "Each has channels of its own. Pick one to see them."
                     : root.chat.directoryNote || "Places to talk about something. Join one to read along and write."
-            AppHeaderButton {
-                visible: root.onePane || root.page !== "find" || root.onNet !== ""
-                c: root.c; glyph: "arrow-left"; tip: "Back"; keys: "Esc"
-                onClicked: root.up()
-            }
+            back: root.onePane || root.page !== "find" || root.onNet !== ""
+            onBackClicked: root.up()
         }
         Rectangle {
             visible: root.page === "find"

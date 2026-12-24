@@ -1,13 +1,14 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Status.js" as Status
 
 // Projects pinned to the sidebar (#3908, lib/pin.py): Pin / Unpin from a project's menu, one moved among the pinned or
 // among the rest (#4817: ⌥↑ ⌥↓ in the sidebar, or a drag, which over More's heading pins or unpins it), and More, under
 // which the rest fold once there are many (Status.projectRows). Whether More is open is this computer's, kept in a file
 // of the window's own; the pins and places are files in the projects' folders, which the Hub syncs.
 // A project not pinned that is on show stays under a closed More (keep): ⌘K went to it, or More was closed over it.
-// It goes when another view is picked. An archived project (#3945) shows the same way when ⌘K goes to it.
+// It goes when another view is picked. An archived project (#3945) shows the same way when ⌘K or Archived's page (#5910) goes to it.
 QtObject {
     id: root
     required property var app           // the window: view, sources, pickSource(), refind(), load()
@@ -29,6 +30,7 @@ QtObject {
     function toggle() {
         const was = app.view
         if (open && was.kind === "list" && !was.pinned) keep = was.id
+        if (open && was.kind === "archived") keep = Status.KEEP_ARCHIVED
         open = !open
         if (open) keep = ""
         file.setText(JSON.stringify({ moreOpen: open }) + "\n")
@@ -44,10 +46,16 @@ QtObject {
         }
         if (i >= 0) app.pickSource(i)
     }
+    // Archived's page (#5910), its row shown under a closed More too
+    function showArchived() {
+        const at = () => app.sources.findIndex(s => s.kind === "archived")
+        if (at() < 0) keep = Status.KEEP_ARCHIVED
+        if (at() >= 0) app.pickSource(at())
+    }
     // pickSource's row: another view than the kept one lets it fold again. The row's index after that, as the rows
     // under it move up
     function picked(row) {
-        if (!keep || row.kind === "list" && row.id === keep) return -1
+        if (!keep || row.kind === "list" && row.id === keep || row.kind === "archived" && keep === Status.KEEP_ARCHIVED) return -1
         keep = ""
         return app.refind(row)
     }
@@ -71,7 +79,7 @@ QtObject {
             app.pickSource(app.sources.findIndex(s => s.kind === "today"))
         }
         run(on ? ["--", l.id] : ["--off", "--", l.id],
-            d => d.name + (on ? " archived: ⌘K finds it under Archived" : " back from the archive"), "list-archive")
+            d => d.name + (on ? " archived: it is under Archived in the sidebar" : " back from the archive"), "list-archive")
     }
     // ⌥↑ (-1) ⌥↓ (+1) in the sidebar: the project on show, in its own group: the pinned or the rest
     function step(d) {

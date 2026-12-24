@@ -263,15 +263,19 @@ Item {
         anchors.rightMargin: actions.visible && !line.stacked ? 16 : 40
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
-        // What stays on the line whole: the due, project, inside and the chips; the state's words (what) and the note's
-        // (rest) elide in what is left, so nothing runs under the row's buttons (#4386: a long "Land in main · repo?")
-        readonly property real fixed: (waitsFor.visible ? waitsFor.width + spacing : 0)
+        // What stays on the line whole: the due and the chips. On a short line the note's words (rest) go first, then the
+        // name of the task it is in (inside), the state's words (what) and last the project's name, so nothing runs
+        // under the row's buttons (#4386: a long "Land in main · repo?") and no chip out of the row (#5912)
+        readonly property real keeps: (waitsFor.visible ? waitsFor.width + spacing : 0)
                                       + (innerChip.visible ? innerChip.width + spacing : 0)
                                       + (chip.visible ? chip.width + spacing : 0)
                                       + (kindChip.visible ? kindChip.width + spacing : 0)
-                                      + (inside.visible ? inside.width + 2 * spacing + 6 : 0)
-                                      + (project.visible ? project.width + 2 * spacing + 6 : 0)
                                       + (due.visible ? due.width + 2 * spacing + 6 : 0)
+        readonly property real named: keeps + (project.visible ? project.width + 2 * spacing + 6 : 0)
+        readonly property real fixed: named + (inside.visible ? inside.width + 2 * spacing + 6 : 0)
+        // The chips' place on the line, by the font and not by rest's height: a Text with no width left has none, and
+        // the chips rose above the line (#5912)
+        function chipY(h) { return Math.round((Math.ceil(small.height) - h) / 2) }
         // When it's due first, under the title (Jari, #3875): read with the title, not at the far end of a wide row. A
         // repeating task's mark after it (#4181); where the view's heading says the day, after the title (topRepeat)
         Row {
@@ -306,6 +310,7 @@ Item {
             visible: line.showList && name !== ""
             name: line.task.list || ""
             look: line.look
+            room: Math.max(40, second.width - second.keeps - second.spacing - 6)
         }
         Text {
             visible: project.visible && (inside.visible || line.afterTag)
@@ -315,7 +320,13 @@ Item {
         }
         Text {
             id: inside
-            visible: text !== ""
+            // Its title elides in what the rest of the line leaves; with no room for a word of it, it isn't there
+            readonly property real room: second.width - second.named - second.spacing - 6
+                                         - (what.text !== "" ? what.implicitWidth + second.spacing : 0)
+            visible: text !== "" && room >= Math.min(implicitWidth, 90)
+            width: Math.max(0, Math.min(implicitWidth, room))
+            elide: Text.ElideRight
+            maximumLineCount: 1
             text: line.insideText
             font.family: line.c.font; font.pixelSize: Theme.size.body
             color: line.c.dim
@@ -348,20 +359,20 @@ Item {
         NumberChip {
             id: chip
             c: line.c
-            y: Math.round((rest.height - height) / 2)
+            y: second.chipY(height)
             number: line.task.number || 0
             onCopy: line.copyNumber()
         }
         KindChip {
             id: kindChip
             c: line.c
-            y: Math.round((rest.height - height) / 2)
+            y: second.chipY(height)
             kind: line.task.kind || ""
         }
         InnerChip {
             id: innerChip
             c: line.c
-            y: Math.round((rest.height - height) / 2)
+            y: second.chipY(height)
             visible: line.nested > 0 && line.inner.total > 0
             done: line.inner.done; total: line.inner.total
             open: line.expanded
@@ -371,7 +382,7 @@ Item {
         WaitsFor {
             id: waitsFor
             c: line.c
-            y: Math.round((rest.height - height) / 2)
+            y: second.chipY(height)
             numbers: line.st.kind === "waits" ? line.st.waitsFor : []
             onOpen: n => line.openNumber(n)
         }

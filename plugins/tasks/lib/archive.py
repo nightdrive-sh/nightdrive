@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A project (list) archived (#3945): out of the sidebar and More, and its tasks out of Today and Upcoming, but ⌘K
-finds it under Archived, and Needs you, Running, search and Done still show its tasks (a run may still ask).
+"""A project (list) archived (#3945): out of the sidebar and More, and its tasks out of Today and Upcoming, but the
+sidebar's Archived page (#5910) and ⌘K have it, and Needs you, Running, search and Done still show its tasks (a run may still ask).
 
     tasks list-archive LIST            archive it (and unpin it, its place under More given up too)
     tasks list-archive LIST --off      bring it back
@@ -18,6 +18,14 @@ import store
 def of(lst):
     """Archived or not: the file's being there decides, whatever it holds"""
     return (lst["path"] / "archived").is_file()
+
+
+def day(lst):
+    """The day it was archived, "YYYY-MM-DD"; "" when it isn't, or its file doesn't say (#5910)"""
+    try:
+        return date.fromisoformat((lst["path"] / "archived").read_text(encoding="utf-8").strip()).isoformat()
+    except (OSError, ValueError):       # ValueError: not a day, nor text at all
+        return ""
 
 
 def ids(every=None):

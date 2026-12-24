@@ -19,7 +19,7 @@ Item {
     readonly property alias list: list
     readonly property alias menu: menu
     readonly property alias drag: dragging
-    readonly property alias back: backLink
+    readonly property alias back: head.backItem
     readonly property var openGroup: store.group ? store.groupRow(store.group) : null
     function printMarked() { together.start(printButton) }
     readonly property bool empty: store.loaded && store.prints.length === 0
@@ -29,7 +29,12 @@ Item {
 
     AppPageHeader {
         id: head
-        x: view.openGroup ? backLink.room : 0; width: parent.width - x
+        width: parent.width
+        // Before a group's name: back to the library, and a print dragged onto it leaves the group, lit as the drop's
+        // target (#5532)
+        back: view.openGroup !== null
+        backTip: "Library"; backKeys: "h"; backPicked: dragging.target === "-"
+        onBackClicked: { view.store.closeGroup(); view.app.toList() }
         c: view.c
         title: view.openGroup ? view.openGroup.name : "Library"
         subtitle: !view.store.loaded ? "" : view.openGroup && !view.marks.count ? [view.store.parts(view.openGroup.parts.length), view.openGroup.printed + " / " + view.openGroup.parts.length + " printed"]
@@ -75,16 +80,6 @@ Item {
         onDownPressed: view.app.toList()
         onEscapePressed: { view.store.search(""); view.app.toList() }
     }
-    // Before a group's name, as a print's page has (PageBack): back to the library, and a print dragged onto it leaves
-    // the group, lit as the drop's target (#5532)
-    PageBack {
-        id: backLink
-        visible: view.openGroup !== null
-        c: view.c; head: head
-        tip: "Library"; keys: "h"
-        picked: dragging.target === "-"
-        onClicked: { view.store.closeGroup(); view.app.toList() }
-    }
     ListView {
         id: list
         TouchScroll { view: list }
@@ -114,5 +109,5 @@ Item {
             : view.empty ? "Drop a model here, or press n: an STL, 3MF, OBJ or STEP file, or the zip it came in. Or press t and make one from a template." : ""
     }
     LibraryMenu { id: menu; app: view.app; store: view.store; marks: view.marks; actions: view.actions; groups: view.groups; library: view; joiner: view.joiner }
-    LibraryDrag { id: dragging; anchors.fill: parent; c: view.c; store: view.store; marks: view.marks; groups: view.groups; list: list; backLink: backLink }
+    LibraryDrag { id: dragging; anchors.fill: parent; c: view.c; store: view.store; marks: view.marks; groups: view.groups; list: list; backLink: head.backItem }
 }

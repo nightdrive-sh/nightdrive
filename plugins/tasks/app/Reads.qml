@@ -61,6 +61,7 @@ Item {
         if (held) { again = true; return }
         if (listing) { again = true; return }
         listing = true
+        const began = Date.now()
         const written = patches.filter(p => p.written), moves = reorder.returned, keep = keptList    // what was so as it began
         listCli.run(["list", "--json", "--view", "all"], (d, err, text) => {
             listing = false
@@ -77,6 +78,7 @@ Item {
             const rest = text.replace(d.now, "")
             if (rest === loadedText && app.opened && !app.arranged && !keep && d.now.slice(0, 10) === app.today) {
                 if (cameDue(app.now, d.now)) app.now = d.now
+                app.tasksAt = began
                 return
             }
             loadedText = patches.length ? "" : rest
@@ -87,6 +89,7 @@ Item {
             // The picked task too: between the new tasks and the view found again, the rows may be another view's
             const pick = app.pickedId, at = app.current
             app.tasks = patched(d.tasks, patches)
+            app.tasksAt = began             // after them: before, a task just added would be gone for a moment (#5913)
             app.lists = d.lists
             app.today = d.now.slice(0, 10)
             app.now = d.now

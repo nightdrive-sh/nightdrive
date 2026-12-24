@@ -54,7 +54,7 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-kind { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-small); font-weight: 500; line-height: 22px;
            padding: 0 8px; border-radius: 11px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .tk-kind .g { font-size: 12px; }
-.tk-meta > .tk-num, .tk-meta > .tk-pend, .tk-meta > .tk-kind { margin-right: 8px; }
+.tk-ids { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; }
 .tk-rep { color: var(--dim); font-size: 14px; }
 .tk-meta { display: flex; align-items: center; gap: 0; font-size: var(--fs-body); color: var(--dim); min-width: 0; white-space: nowrap; }
 .tk-meta > * { flex: none; }
@@ -63,7 +63,10 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-due .g { font-size: 13px; }
 .tk-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--dim); }
 .tk-what { font-weight: 500; margin-right: 10px; }
-.tk-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* On a short line the note's words go first (no width of their own, only what is left), then the name of the task it is
+   in: the chips after it stay in the row (#5912, as TaskLine.qml) */
+.tk-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk-meta > .tk-inside { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* InnerChip: the count of its tasks inside, which opens them under it */
 .tk-inner { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; margin-right: 10px; border-radius: 11px;
             font-size: var(--fs-small); font-weight: 500; color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, transparent); }
@@ -74,6 +77,9 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .pill.tint { height: 36px; padding: 0 14px; gap: 6px; border: none; color: var(--accent); background: color-mix(in srgb, var(--primary) 18%, transparent);
              font-size: var(--fs-body); flex: none; }
 .tk-done { align-self: center; }
+/* Archived (taskside.js, #5910): seldom needed, so quieter than the projects over it */
+.af-row.quiet:not(.on) { color: var(--dim); }
+.af-list > .af-row { width: 100%; }
 /* A quick task's ✓ (taskquick.js, #4493): the tick alone */
 .tk-quick-done { align-self: center; width: 40px; padding: 0; justify-content: center; }
 
@@ -166,5 +172,9 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-app.narrow .tk-day { padding-left: 14px; }
 .tk-app.narrow .tk-meta { flex-wrap: wrap; row-gap: 4px; white-space: normal; }
 .tk-app.narrow .tk-sub { flex-basis: 100%; white-space: nowrap; }
+/* Where the line wraps (here and the home's tile) the task it is in takes what is left of the due's line, and the dot
+   after it goes: it would start the next line (#5912) */
+:is(.tk-app.narrow, .nt-rows) .tk-inside { flex: 1 1 9em; margin-right: 10px; }
+:is(.tk-app.narrow, .nt-rows) .tk-inside + .tk-sep { display: none; }
 .tk-app.narrow .tk-done { width: 40px; padding: 0; }
 .tk-app.narrow .tk-done span { display: none; }

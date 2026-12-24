@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 
 // The shelf under the desk for the virtual screens put away (a phone used away from the desk): out of the pointer's
 // reach, so it never strays there. Only its ground and words: ArrangeCanvas draws the tiles on it and handles the drops.
@@ -15,10 +16,10 @@ Rectangle {
     border.width: 1
 
     // A section's name, as the panel's and the pages'
-    Text {
+    AppSectionTitle {
+        c: root.c
         x: root.firstX; y: 11
         text: "Away"
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
     }
     Text {
         visible: root.empty

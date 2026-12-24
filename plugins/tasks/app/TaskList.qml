@@ -15,6 +15,12 @@ Item {
     property var tasks: []            // the view's (Status.shown)
     property var quick: null          // QuickData: Quick tasks' rows, shown by QuickList in this view (#4489)
     readonly property bool quickView: view.kind === "quick" && quick !== null
+    property var archived: []         // Archived's projects (Status.archivedRows), shown by ArchivedList in this view (#5910)
+    readonly property bool archivedView: view.kind === "archived"
+    readonly property alias archive: archivedList
+    signal openProject(string id)
+    signal unarchive(var row)
+    signal archivedMenu(var row, Item anchor)
     property var states: ({})
     property var looks: ({})          // {list id: {icon, color}} (#3882)
     property string folder: ""
@@ -37,7 +43,7 @@ Item {
     // quick tasks have no type (#4489). f does as the button: nothing without it
     readonly property bool headed: list.section.property !== ""
     readonly property string firstSection: headed && tasks.length ? tasks[0].section || "" : ""
-    readonly property bool filterShown: !loading && !headOnly && !quickView && (tasks.length > 0 || kindFilter !== "")
+    readonly property bool filterShown: !loading && !headOnly && !quickView && !archivedView && (tasks.length > 0 || kindFilter !== "")
     // Its menu (KindMenu) hangs from it, or from its place while the list is scrolled away from its top
     readonly property Item filterItem: headed && filterButton.y < list.contentY ? filterSpot : filterButton
     property string kindFilter: ""                     // one type's tasks only (#3898): its button says which
@@ -121,6 +127,7 @@ Item {
         subtitle: {
             if (page.loading) return ""
             if (page.quickView) { const q = page.quick.rows.length; return q ? q + (q === 1 ? " quick task" : " quick tasks") : "" }
+            if (page.archivedView) { const a = page.archived.length; return a + (a === 1 ? " project" : " projects") }
             // The rows of their own: inner tasks open under their task aren't counted (#4120)
             const n = page.tasks.filter(t => !t.depth).length
             const m = page.marks ? page.marks.count : 0
@@ -191,7 +198,7 @@ Item {
             tip: labelShown ? "" : "New task"
             keys: labelShown ? "" : "n"
             // In Needs you, Today and Upcoming too (Jari, #3881): there it asks for the project first (shell.qml pickProject)
-            visible: page.view.kind !== "done" && !page.searching
+            visible: page.view.kind !== "done" && !page.archivedView && !page.searching
             onClicked: page.newTask()
         }
         // The project's manager (PmPane, #3886): its own glyph as a toggle at the right end (#4400), lit while it shows,
@@ -234,9 +241,20 @@ Item {
         active: page.active
         onOpenNumber: n => page.openNumber(n)
     }
+    ArchivedList {
+        id: archivedList
+        visible: page.archivedView && !page.headOnly
+        anchors.fill: list
+        c: page.c
+        rows: page.archived
+        active: page.active
+        onOpened: row => page.openProject(row.id)
+        onUnarchive: row => page.unarchive(row)
+        onMenu: (row, anchor) => page.archivedMenu(row, anchor)
+    }
     ListView {
         id: list
-        visible: !page.headOnly && !page.quickView
+        visible: !page.headOnly && !page.quickView && !page.archivedView
         anchors.top: header.bottom; anchors.topMargin: page.c.compact ? 14 : 22
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         // Out to the left by the row's inset: the status ring lines up with the heading's letters, and the row's
@@ -352,7 +370,7 @@ Item {
         readonly property bool filtered: page.kindFilter !== "" && !page.quickView && (!page.searching || page.query.trim() !== "")
         readonly property bool plain: !filtered && !page.searching && ["needs", "quick", "running", "today", "upcoming", "done"].indexOf(page.view.kind) < 0
         anchors.centerIn: list
-        visible: (page.quickView ? page.quick.rows.length === 0 : page.tasks.length === 0) && !page.loading && !page.headOnly
+        visible: (page.quickView ? page.quick.rows.length === 0 : page.tasks.length === 0) && !page.archivedView && !page.loading && !page.headOnly
         spacing: 14
 
         AppEmpty {

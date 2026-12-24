@@ -26,6 +26,14 @@ Item {
     // false: the name and subtitle make way for something in their place (a search field), which lines up with nameItem
     property bool titleShown: true
     readonly property Item nameItem: heading
+    // The way back on a page inside another (Settings' Background, Forge's print): an arrow before the name, its glyph
+    // where the name would start, and the name makes room for it (#5901). backClicked goes back.
+    property bool back: false
+    property string backTip: "Back"
+    property string backKeys: "Esc"
+    property bool backPicked: false             // lit, as a drop's target (Forge: out of the group)
+    readonly property alias backItem: backButton
+    signal backClicked()
     default property alias actions: actionRow.data
     signal subtitleClicked()
     signal titleClicked()
@@ -40,11 +48,20 @@ Item {
     readonly property real sideCapTop: sideName.ascent + sideName.tightBoundingRect("T").y
     readonly property real headCapTop: headName.ascent + headName.tightBoundingRect("T").y
 
+    AppHeaderButton {
+        id: backButton
+        visible: root.back
+        x: root.indent - (width - glyphSize) / 2
+        anchors.verticalCenter: heading.verticalCenter
+        c: root.c; glyph: "arrow-left"; hitSize: 44; picked: root.backPicked
+        tip: root.backTip; keys: root.backKeys
+        onClicked: root.backClicked()
+    }
     Text {
         id: icon
         textFormat: Text.PlainText
         visible: root.titleShown && root.glyph !== ""
-        x: root.indent
+        x: heading.start
         anchors.verticalCenter: heading.verticalCenter
         text: Icons.g(root.glyph || "folder")
         font.family: Icons.familyLight; font.pixelSize: Math.round(root.titleSize * 0.95)   // the capitals' size
@@ -52,7 +69,8 @@ Item {
     }
     Text {
         id: heading
-        x: root.indent + (icon.visible ? icon.width + 12 : 0)
+        readonly property real start: root.indent + (root.back ? 44 : 0)
+        x: start + (icon.visible ? icon.width + 12 : 0)
         y: root.c.top + root.sideCapTop - root.headCapTop - root.lift
         visible: root.titleShown
         width: Math.min(implicitWidth, Math.max(0, actionRow.x - 16 - x))

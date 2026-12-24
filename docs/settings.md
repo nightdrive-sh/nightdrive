@@ -1,10 +1,10 @@
 # Settings
 
 Every setting of the desktop in one window: the pages in a sidebar, and a search over them all. Hyper S opens it, or
-`settings` in a terminal, or *Settings window* in the Launcher.
+`settings` in a terminal, or *Open settings view*, the first row of the Launcher's Settings.
 
 All of them are set here, [Arrange displays](#arrange-displays) and [Claude's access](claude.md#settings--claude--access)
-too; one with an arrow (↗) opens an app's own settings. The Launcher's Settings stays as it was, and both change the same
+too; one with an arrow (↗) opens an app's own settings. The Launcher's Settings has them too, and both change the same
 settings.
 
 ## Changing a setting

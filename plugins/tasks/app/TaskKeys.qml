@@ -2,15 +2,15 @@ import QtQuick
 import qs.kit
 
 // The main window's keys: the shared ones from the kit's AppKeys (#5691), here only what they do, and Tasks' own. The keys
-// are in one of four places: the sidebar (Tab), whose moving keys pick its views and whose others change the projects
-// (ListEdits); a task's page (PageKeys, a task's own window has them too); Quick tasks; and the list, where m writes to
+// are in one of five places: the sidebar (Tab), whose moving keys pick its views and whose others change the projects
+// (ListEdits); a task's page (PageKeys, a task's own window has them too); Quick tasks; the archived projects; and the list, where m writes to
 // a project's manager and the marked tasks go before the picked one. Their sheet: KeyHelp.qml.
 AppKeys {
     id: root
     required property var win           // the window: openTask, picked(), pane, move() …
     required property var taskPage
     required property var toast
-    readonly property string here: inSidebar ? "side" : win.openTask ? "page" : win.view.kind === "quick" ? "quick" : "list"
+    readonly property string here: inSidebar ? "side" : win.openTask ? "page" : ["quick", "archived"].indexOf(win.view.kind) >= 0 ? win.view.kind : "list"
 
     app: "tasks"
     goTo: win.jumper                    // ⌘K (JumpMenu): from the message fields too
@@ -102,6 +102,21 @@ AppKeys {
         "Ctrl D": () => { const q = win.quick.picked(); if (q) win.quick.clear(q) }
     })
 
+    // The archived projects (#5910): opened, and changed as in the sidebar; a brings one back, as in Inbox's archive -
+    readonly property var archivedDoes: ({
+        move: d => win.archive.move(d),
+        ends: last => win.archive.to(last ? win.archive.count - 1 : 0),
+        open: () => { const l = win.archive.picked(); if (l) win.archive.opened(l) },
+        back: () => win.switchPane(), panes: () => win.switchPane(),
+        rename: () => win.listOps.rename(win.archive.picked()),
+        "delete": () => win.listOps.remove(win.archive.picked()),
+        copy: (rows, t) => { if (t === "c") return pass; AppSelection.copy() }
+    })
+    readonly property var archivedOwn: ({
+        a: () => { const l = win.archive.picked(); if (l) win.archive.unarchive(l) },
+        "⇧N": () => win.listOps.create()
+    })
+
     // The list -------------------------------------------------------------------------------------------------------
     readonly property var listDoes: Object.assign({}, pageKeys.taskDoes, {
         // ↓ j past the last task: on to the Project Manager beside it (#5397), its question's first button while it
@@ -163,8 +178,8 @@ AppKeys {
         else if (t) win.work.start("do", t)
     }
 
-    does: pageKeys.guarded(Object.assign({}, anyplace, here === "page" ? pageDoes : here === "quick" ? quickDoes : listDoes), sheet)
-    own: Object.assign({}, anyOwn, here === "page" ? pageOwn : here === "quick" ? quickOwn : listOwn)
+    does: pageKeys.guarded(Object.assign({}, anyplace, here === "page" ? pageDoes : here === "quick" ? quickDoes : here === "archived" ? archivedDoes : listDoes), sheet)
+    own: Object.assign({}, anyOwn, here === "page" ? pageOwn : here === "quick" ? quickOwn : here === "archived" ? archivedOwn : listOwn)
 
     // Land as its button does (TaskRuns.land), which shows only while the branch waits and no turn runs; else says why
     function landTask(task) {
