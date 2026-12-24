@@ -57,7 +57,7 @@ class Run:
             raise Stop("setup", f"This cloud has the library that was at {self.st['root']}. If it is this one, moved: "
                        f"photos cloud setup {self.there.spec} --moved")
         if self.st["run"] == state.OUTDATED:    # it would find nothing to do, and never ask the cloud
-            raise Stop("state", f"Another computer has written the cloud since this record of it; {state.REBUILD}.")
+            raise Stop("state", f"{state.OLD}; {state.REBUILD}.")
         if self.there.spec.startswith("/") and local.overlaps(self.source, self.there.spec):
             raise Stop("setup", f"{self.there.spec} is in the library itself, or the library in it.")
         aside.recover(self.source.root)

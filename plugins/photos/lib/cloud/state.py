@@ -46,7 +46,12 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 """
 GLANCE = 0.3            # s a run waits for its lock, which running() holds for a moment
 OUTDATED = -1           # as run: another computer has written the cloud since, or may have
+OLD = "Another computer has written the cloud since this record of it"
 REBUILD = "photos cloud rebuild makes it again from the cloud, and changes nothing there"
+
+
+class Broken(Stop):
+    """A record that is missing, or that only rebuild can read something of"""
 
 
 def path(cloud):
@@ -112,8 +117,8 @@ class State:
     def open(cls, cloud):
         p = path(cloud)
         if not p.exists():
-            raise Stop("state", f"The record of what the cloud has is missing ({p}); {REBUILD}.")
-        broken = Stop("state", f"The record of what the cloud has can't be read ({p}); {REBUILD}.")
+            raise Broken("state", f"The record of what the cloud has is missing ({p}); {REBUILD}.")
+        broken = Broken("state", f"The record of what the cloud has can't be read ({p}); {REBUILD}.")
         db = None
         try:
             # rw: never made here, as an empty one would say that the cloud has nothing
@@ -130,7 +135,7 @@ class State:
         except (sqlite3.Error, Stop) as e:
             if db:
                 db.close()
-            if type(e) in (sqlite3.DatabaseError, Stop):
+            if type(e) in (sqlite3.DatabaseError, Broken):
                 raise broken from None
             raise Stop("state", f"The record of what the cloud has can't be opened now: {e}") from None
 
@@ -149,7 +154,7 @@ class State:
             raise
         self.db.execute("COMMIT")
 
-    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, held, away, catalog ──
+    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, held, away, catalog, unread: the files in the cloud that rebuild couldn't read ──
 
     def __getitem__(self, key):
         got = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

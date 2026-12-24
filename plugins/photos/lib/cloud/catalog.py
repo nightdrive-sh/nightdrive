@@ -67,7 +67,7 @@ def unpack(raw, cloud):
 
 
 def _whole(e):
-    return {**{k: e.get(k) for k in ABOUT}, **{k: e[k] for k in SUMS if e.get(k)}, "at": e.get("at") or e["file"]}
+    return {**{k: e.get(k) for k in ABOUT}, **{k: e[k] for k in SUMS if e.get(k)}, "at": e.get("at") or e["file"], "file": e["file"]}
 
 
 def _path(p):
@@ -98,9 +98,33 @@ def latest(there, cloud):
     """The last whole list in the cloud, as {path there: what the index knew of it, with its sums}; {} when there is none. Stop when
     that can't be told: what is made without it would take its place"""
     for n in reversed(there.catalogs()):
-        raw = there.catalog(n)
         try:
-            return {e["at"]: e for e in unpack(raw, cloud)[1].values()}
+            return {e["at"]: e for e in unpack(_read(there, n), cloud)[1].values()}
         except Damaged:
             continue
     return {}
+
+
+def _read(there, n):
+    """Damaged when it is this file alone that can't be read, now nor again: waiting for it would keep a rebuild from ever ending"""
+    try:
+        return there.catalog(n)
+    except Stop:
+        there.library()         # Stop when the remote doesn't answer
+    try:
+        return there.catalog(n)
+    except Stop as e:
+        there.library()
+        raise Damaged(e.kind, str(e)) from None
+
+
+def finder(listed):
+    """find(Row): what a list (latest()) has of the same bytes, at the Row's path or, once moved there, at another; None"""
+    by = {(k, e[k]): e for e in listed.values() for k in state.SUMS if e.get(k)}
+
+    def find(row):
+        for e in (listed.get(row.path), *(by.get((k, getattr(row, k))) for k in state.SUMS)):
+            if e and e["size"] == row.size and state.same(row, {k: e.get(k) for k in state.SUMS}):
+                return e
+        return None
+    return find

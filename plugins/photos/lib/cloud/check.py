@@ -123,6 +123,8 @@ def status(source):
     except Stop as e:
         return {**out, "error": {"kind": e.kind, "text": str(e)}}
     try:
+        if st["run"] == state.OUTDATED:
+            return {**out, "error": {"kind": "state", "text": f"{state.OLD}; {state.REBUILD}."}}
         with st.at_once():
             rows, wants = st.rows(), st.wants()
         here = local.Local(source, st)
@@ -209,19 +211,8 @@ def _outdated(cloud):
     """The record from when this computer wrote the cloud, if there is one, is only for rebuild to read from now on. The runs'
     numbers don't tell it by themselves: a run whose mark didn't come to the cloud has raised only the record's"""
     if state.path(cloud).exists():
-        try:
-            with state.beside(cloud) as st:
-                st["run"] = state.OUTDATED
-        except Stop:            # broken, or only just now: it may not be taken for a good one later
-            _put_by(state.path(cloud))
-
-
-def _put_by(p):
-    """A record out of its place, and kept"""
-    old = f"{p}.old-{int(time.time())}"
-    for end in ("", "-wal", "-shm"):        # an old one's journal beside a new record would break that too
-        if os.path.exists(f"{p}{end}"):
-            os.rename(f"{p}{end}", f"{old}{end}")
+        with contextlib.suppress(state.Broken), state.beside(cloud) as st:      # a broken one stops everything as it is
+            st["run"] = state.OUTDATED
 
 
 def _current(cloud):
@@ -287,7 +278,8 @@ def rebuild(source, told=None, about=lambda path: None):
                 _found(st, source.root, here, some, looks, got)
                 n = got["both"] + got["only_cloud"] + len(got["failed"])
                 now(f"{n} of {len(files)} read", done=n, of=len(files))
-            listed = _listed(st, last)
+            listed, got_ = _listed(st, last), st.rows()
+            st["unread"] = sorted(r.path for r in files if r.path not in got_)      # share.py keeps them in the list
             enter(cloud, there)
         except BaseException:
             st.close()
@@ -301,7 +293,8 @@ def rebuild(source, told=None, about=lambda path: None):
 
 def _listed(st, there):
     """{path: what the index is to have of it} of the photos that are only in the cloud, where the list is of the same bytes"""
-    return {p: {k: there[p][k] for k in catalog.ABOUT} for p, r in st.rows().items() if not r.here and p in there and state.same(r, there[p])}
+    find = catalog.finder(there)
+    return {p: {k: e[k] for k in catalog.ABOUT} for p, r in st.rows().items() if not r.here and (e := find(r))}
 
 
 def _instead(st, p, fresh, source, here, about, disks, got, listed):
@@ -317,7 +310,10 @@ def _instead(st, p, fresh, source, here, about, disks, got, listed):
         except BaseException:
             fresh.unlink(missing_ok=True)
             raise
-    _put_by(p)
+    old = f"{p}.old-{int(time.time())}"
+    for end in ("", "-wal", "-shm"):        # an old one's journal beside a new record would break that too
+        if os.path.exists(f"{p}{end}"):
+            os.rename(f"{p}{end}", f"{old}{end}")
     os.rename(fresh, p)
 
 

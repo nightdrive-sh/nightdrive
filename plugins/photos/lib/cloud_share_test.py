@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import index  # noqa: E402
 import library  # noqa: E402
 import thumbs  # noqa: E402
-from cloud import Stop, catalog, check, conf, remote, share  # noqa: E402
+from cloud import Stop, catalog, check, conf, remote, run, share  # noqa: E402
 from cloud_case import Bucket, Server  # noqa: E402
 from cloud_room_case import DAY, Room  # noqa: E402
 
@@ -34,6 +34,15 @@ class Sharing(Room):
         source = library.DiskSource(self.top)
         with contextlib.closing(index.connect(source)) as db:
             return share.share(source, db, **more)
+
+    def hidden(self, file, *args):
+        """photos cloud ARGS while a file of the cloud can't be read"""
+        file.chmod(0)
+        try:
+            with mock.patch.object(self, "assertSafe"):         # which reads them all
+                return self.photos(*args)
+        finally:
+            file.chmod(0o600)
 
     def keys(self, *files):
         with contextlib.closing(index.connect(library.DiskSource(self.top))) as db:
@@ -183,17 +192,62 @@ class Sharing(Room):
         self.begin(3)
         for p in (library.cache(), conf.states(), self.top / "A"):
             shutil.rmtree(p)
-        with mock.patch.object(remote.Remote, "catalog", side_effect=Stop("unreachable", "no answer")), \
-                self.assertRaises(Stop):
+        away = mock.Mock(side_effect=[{"id": "", "machine": ""}, Stop("unreachable", "no answer")])
+        with mock.patch.object(remote.Remote, "catalog", side_effect=Stop("unreachable", "no answer")), mock.patch.object(remote.Remote, "library", away), \
+                mock.patch.object(check, "enter", lambda _c, there: there.library()), self.assertRaises(Stop):
             check.rebuild(library.DiskSource(self.top))
         self.assertFalse(self.record().exists())
         self.assertEqual(self.ours("catalog-*"), ["catalog-1.json.gz"])
         # A damaged one counts for nothing, and the one before it does
         (self.box / ".nightdrive-cloud/catalog-2.json.gz").write_bytes(b"half of o")
         self.assertEqual(self.photos("rebuild")["unseen"], 0)
+        # Nor does one that never can be read keep it from ending
+        shutil.rmtree(library.cache())
+        shutil.rmtree(conf.states())
+        there = self.box / ".nightdrive-cloud/catalog-2.json.gz"
+        self.assertEqual(self.hidden(there, "rebuild")["unseen"], 0)
+
+    def test_a_photo_that_could_not_be_read_for_a_record_stays_listed(self):
+        self.begin(4)
+        about = lambda: {p: {k: v for k, v in e.items() if k not in catalog.SUMS} for p, e in self.listed().items()}      # noqa: E731
+        before = about()        # a record made again has only the checksum that it read
+        for p in (library.cache(), conf.states(), self.top / "A"):
+            shutil.rmtree(p)
+        self.assertEqual(self.hidden(self.box / "A/1.jpg", "rebuild")["unread"], 1)
+        self.assertIsNone(self.photos("upload")["error"])
+        self.assertEqual(about(), before)
+        for i in (7, 8):
+            self.shot(i)
+            self.photos("upload", changes=True)
+        self.assertEqual({p: about()[p] for p in before}, before)
+        self.assertEqual([self.photos("rebuild")[k] for k in ("unread", "unseen")], [0, 0])
+
+    def test_two_at_one_place(self):
+        """One that is only there, moved to where one was that has gone from here with many others"""
+        n = 55
+        for i in range(n):
+            self.shot(i, "B", b"b")
+        self.begin(2, keep=n + 1)
+        self.free()
+        self.assertFalse((self.top / "A/0.jpg").exists())
+        shutil.rmtree(self.top / "B")
+        self.run_photos("move", "--to", "B", "--new", self.top / "A/0.jpg")
+        self.assertEqual(self.photos("upload")["held"], n)
+        self.assertEqual({e["at"] for e in self.listed().values()}, set(self.cloud()))
+        self.assertEqual(len(self.listed()), n + 2)
+
+    def test_moved_there_after_the_last_list(self):
+        self.begin(3)
+        (self.top / "B").mkdir()
+        (self.top / "A/1.jpg").rename(self.top / "B/1.jpg")
+        with mock.patch.object(share, "share", return_value=(None, None)):
+            run.upload(library.DiskSource(self.top))
+        self.assertIn("B/1.jpg", self.cloud())
+        for p in (library.cache(), conf.states(), self.top / "A", self.top / "B"):
+            shutil.rmtree(p)
+        self.assertEqual(self.photos("rebuild")["unseen"], 0)
 
     def test_what_breaks_here_does_not_undo_a_good_upload(self):
-        """A full disk is what removing originals makes room on"""
         self.begin(4, keep=2)
         self.a_day_on()
         self.shot(9)

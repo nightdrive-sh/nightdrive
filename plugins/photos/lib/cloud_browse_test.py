@@ -11,7 +11,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import index  # noqa: E402
 import library  # noqa: E402
-from cloud import Stop, browse, conf, remote  # noqa: E402
+from cloud import Stop, browse, check, conf, remote, state  # noqa: E402
 from cloud_room_case import SIZE, data  # noqa: E402
 from cloud_two_case import Two  # noqa: E402
 
@@ -221,6 +221,7 @@ class Browsing(Two):
         self.assertEqual(self.desk("cloud", "status")["writer"], "laptop")
         self.assertTrue(self.desk("cloud", "setup", self.box)["reads"])
         self.assertFalse(self.desk("cloud", "setup", self.box, "--take-over")["record"])
+        self.assertEqual(self.desk("cloud", "status", ok=False)["error"]["kind"], "state")       # by which the panel has its button
         self.assertEqual(self.desk("cloud", "upload", ok=False)["error"]["kind"], "state")
         self.desk("cloud", "rebuild")
         self.assertEqual(self.send()["uploaded"], 2)
@@ -231,10 +232,13 @@ class Browsing(Two):
         self.written(1)
         self.assertEqual(self.on("laptop", "cloud", "setup", self.box, "--take-over", "--json").returncode, 0)
         record = next(self.home.glob(".local/state/nightdrive/photos/cloud-*.db"))
-        record.write_bytes(b"no database")
+        cloud, had = record.stem.removeprefix("cloud-"), record.read_bytes()
+        with mock.patch.object(state.State, "__setitem__", side_effect=sqlite3.OperationalError("database is locked")), self.assertRaises(Stop):
+            check._outdated(cloud)              # else it would be taken for a good one later
+        self.assertEqual(record.read_bytes(), had)
+        record.write_bytes(b"no database")      # for rebuild to replace
         self.assertTrue(self.desk("cloud", "setup", self.box)["reads"])
-        self.assertFalse(record.exists())
-        self.assertEqual(len(list(record.parent.glob(f"{record.name}.old-*"))), 1)
+        self.assertTrue(record.exists())
 
     def test_its_trash_from_when_it_wrote(self):
         """Where a photo that is only in the cloud was deleted from is told here alone, and it may write again"""

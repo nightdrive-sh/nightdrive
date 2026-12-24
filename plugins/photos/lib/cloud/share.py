@@ -13,7 +13,7 @@ import index
 import library
 import thumbs
 
-from . import Stop, catalog, conf, pictures, progress, remote, state
+from . import Stop, catalog, conf, moved, pictures, progress, remote, state
 from .run import DAY, DAYS, FAILING, enter
 
 BATCH = 300
@@ -32,11 +32,11 @@ def photos(db, source, st):
     here = {os.fsdecode(f): dict(zip(cols, a)) for f, *a in
             db.execute(f"SELECT file, {', '.join(cols)} FROM photos WHERE store = ?", (source.name,))}
     out, rest = {}, []
-    for p, r in rows.items():
-        place = p if r.here else wants.get(p, p)
+    # Two may have one place, as one that is only there was moved to where one that has gone from here all at once was
+    places = moved.one_each({p: to for p, r in rows.items() if (to := p if r.here else wants.get(p, p)) and library.is_photo(to)}, set())
+    for p, place in places.items():
+        r = rows[p]
         about = here.get(p) if r.here else known.get(p)
-        if not place or not library.is_photo(place):
-            continue
         if about and about["size"] == r.size and (not r.here or about["mtime"] == r.mtime):
             out[place] = catalog.entry(place, r, about)
         else:
@@ -44,11 +44,18 @@ def photos(db, source, st):
     return out, sorted(rest, key=lambda x: (x[0], x[1].path))
 
 
-def before(there, cloud, rest):
-    """{place: entry} of those photos, as the last list there has them: a list without them would lose the only word of them"""
-    had = {(k, e[k]): e for e in catalog.latest(there, cloud).values() for k in state.SUMS if e.get(k)}
-    found = {place: (r, e) for place, r in rest if (e := next((had[x] for k in state.SUMS if (x := (k, getattr(r, k))) in had), None))}
-    return {place: catalog.entry(place, r, e) for place, (r, e) in found.items() if e["size"] == r.size}
+def before(there, cloud, rest, unread, taken):
+    """{place: entry} of those photos, and of the ones at unread, as the last list there has them: a list without them would lose
+    the only word of them. taken: the places of others"""
+    had = catalog.latest(there, cloud)
+    find = catalog.finder(had)
+    out = {place: catalog.entry(place, r, e) for place, r in rest if (e := find(r))}
+    for p in unread:
+        if e := had.get(p):
+            place = next((x for x in (e["file"], p) if x not in taken and x not in out), None)
+            if place:
+                out[place] = catalog.entry(place, state.Row(p, "", 0, e["size"], None, None, *(e.get(k) for k in state.SUMS), 0), e)
+    return out
 
 
 class Share:
@@ -69,14 +76,15 @@ class Share:
     def go(self):
         """Without a word to the cloud when it has it all"""
         todo, rest = photos(self.db, self.source, self.st)
-        what = catalog.digest([sorted(todo.items()), [(p, r.path, r.size, *(getattr(r, k) for k in state.SUMS)) for p, r in rest]])
+        unread = self.st["unread"] or []
+        what = catalog.digest([unread, sorted(todo.items()), [(p, r.path, r.size, *(getattr(r, k) for k in state.SUMS)) for p, r in rest]])
         new = self.st["catalog"] != what
         if new and not self.st["catalog"]:      # a new record: what is there from before?
             self.mine()
             self.found()
-        if new and rest:
+        if new and (rest or unread):
             self.mine()
-            todo = {**before(self.there, self.cloud, rest), **todo}
+            todo = {**before(self.there, self.cloud, rest, unread, todo.keys() | {p for p, _ in rest}), **todo}
         keys = {e["key"]: e["taken"] for e in todo.values()}
         sent, have = self.sent(), thumbs.made(self.source)
         missing = sorted((k for k in keys if k in have and k not in sent), key=lambda k: keys[k], reverse=True)

@@ -142,7 +142,7 @@ def carry(st, had, root, here, about, listed):
     anything deleted: a photo that was is where it was before that"""
     away = {p: r for p, r in st.rows().items() if not r.here}
     had = {p: h for p, h in had.items() if p in away and state.same(h[0], {k: getattr(away[p], k) for k in state.SUMS})}
-    places = _places({p: had[p][1] if p in had and had[p][1] and _told(root, had[p][1]) else p for p in away},
+    places = one_each({p: had[p][1] if p in had and had[p][1] and _told(root, had[p][1]) else p for p in away},
                      {*here.files, *(p for p, r in st.rows().items() if r.here)})
     known = {}
     with st.at_once():
@@ -156,7 +156,7 @@ def carry(st, had, root, here, about, listed):
     return known
 
 
-def _places(places, taken):
+def one_each(places, taken):
     """{path: place} with each place one photo's: one whose place is another's is at its own path, which may take it from the next"""
     while True:
         used, back = taken | {p for p, to in places.items() if to == p}, []
