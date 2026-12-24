@@ -5,7 +5,6 @@ offscreen. That each app comes back to its own place is its place_test.py's (pla
 
 # verify-scans: plugins/*/app/**/*.qml config/quickshell/kit-example/*.qml config/settings/**/*.qml
 import importlib.util
-import json
 import re
 import subprocess
 import time
@@ -122,14 +121,15 @@ class File(example.Example):
     def test_a_scroll_writes_once_a_second(self):
         """Something that changes all the time is written meanwhile, not only once it rests"""
         self.start()
-        writes, end = set(), time.time() + 3
+        writes, end = set(), time.time() + 20
         n = 0
-        while time.time() < end:
+        while len(writes) < 3 and time.time() < end:
             n += 1
             self.ipc("pick", str(n % 4))
-            writes.add(json.dumps(self.kept()) if self.file.exists() else "")
+            if self.kept():
+                writes.add(self.kept().get("at"))
             time.sleep(0.02)
-        self.assertGreater(len(writes), 1)
+        self.assertEqual(len(writes), 3, self.kept())
         self.assertFalse(list(self.file.parent.glob("place.json?*")), "nothing left beside it")
 
     fields = example.Example.fields + """
