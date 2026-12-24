@@ -109,7 +109,7 @@ Item {
                    { text: "Icon and colour…", act: "look", glyph: "palette" })
         // Not read (the command failed): nothing to show of it, and the rest still works
         if (d) items.push({ text: "Claude in this project", act: "claude", glyph: "bot", line: true, opens: true, detail: where(d) })
-        // Out of the sidebar, Today and Upcoming; ⌘K finds it under Archived (#3945)
+        // Out of the sidebar, Today and Upcoming; the sidebar's Archived and ⌘K find it (#3945, #5910)
         items.push(l.archived ? { text: "Unarchive", act: "unarchive", glyph: "archive-restore", line: true }
                               : { text: "Archive", act: "archive", glyph: "archive", line: true },
                    { text: "Delete…", act: "delete", glyph: "trash" })

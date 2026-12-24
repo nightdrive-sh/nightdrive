@@ -10,7 +10,8 @@ import "Status.js" as Status
 // here (#3885): the name level with the page's heading (TaskList), the rows a little further under it.
 // With many projects the pinned ones come first and the rest fold under More (#3908, Status.projectRows, ProjectPins), a
 // heading of its own that a click opens or closes (#4135). Both are in the user's order, which a drag changes; one dragged
-// over the heading is pinned or unpinned (#4817, Status.dropPlace).
+// over the heading is pinned or unpinned (#4817, Status.dropPlace). The archived ones are behind one quiet row after
+// them (#5910, ArchivedList), there only when there are any.
 AppSidebar {
     id: side
     property var sources: []
@@ -117,7 +118,7 @@ AppSidebar {
             readonly property Item box: more ? moreHeading : row
             readonly property bool more: modelData.kind === "more"
             readonly property bool picked: index === side.current
-            readonly property bool project: modelData.kind === "list" || modelData.kind === "more"
+            readonly property bool project: ["list", "more", "archived"].indexOf(modelData.kind) >= 0
             Layout.fillWidth: true
             spacing: 0
             // The projects' heading before the first list, and a gap before Done
@@ -146,13 +147,14 @@ AppSidebar {
                 c: side.c
                 glyph: entry.modelData.glyph
                 label: entry.modelData.name
+                quiet: entry.modelData.kind === "archived"
                 count: entry.modelData.count === 0 ? "" : entry.modelData.count
                 countColor: entry.modelData.kind === "needs" ? side.c.primary : side.c.faint
                 opacity: entry.index === side.pinFrom ? 0.45 : 1
                 // A project's own colour (#3882), picked or not: it tells the projects apart at a glance
                 glyphColor: entry.modelData.tint ? entry.modelData.tint
                           : entry.modelData.kind === "needs" && entry.modelData.count > 0 ? side.c.primary
-                          : entry.picked ? side.c.accent : side.c.dim
+                          : entry.picked ? side.c.accent : entry.modelData.kind === "archived" ? side.c.faint : side.c.dim
                 selected: entry.picked
                 active: side.active
                 dropTarget: entry.index === side.dropIndex

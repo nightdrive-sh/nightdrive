@@ -15,7 +15,7 @@ import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
 import { live, loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
 import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
-import { sideHtml } from "./taskside.js";
+import { archivedHtml, sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
 import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
@@ -30,7 +30,7 @@ const LOOK_HOME_MS = 5000;      // on the home: its Tasks tile has Needs you's r
 const LOOK_HIDDEN_MS = 60000;   // with another view in front
 const SYNC_LOOK_MS = 1000;      // the copy alone, while the app's sync is at the tasks: drawn as soon as it is through
 const NARROW_PX = 720;          // under this the sidebar is a drawer over the list
-const VIEWS = ["needs", "quick", "running", "today", "upcoming", "done"];
+const VIEWS = ["needs", "quick", "running", "today", "upcoming", "archived", "done"];
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
 
 const box = document.querySelector("section.tasks");
@@ -116,15 +116,18 @@ function render() {
   fold.keep = view.kind === "list" ? view.id : "";
   const srcs = sources(m, fold);
   const here = srcs.find(s => s.kind === view.kind && (s.kind !== "list" || s.id === view.id));
+  // The last archived project brought back (#5910): its page has no row, so nothing to show either
+  if (view.kind === "archived" && !here && data.loaded) { setView("needs"); return; }
+  const archived = view.kind === "archived" ? Status.archivedRows(m.lists, m.rows) : null;
   const theList = view.kind === "list" ? m.lists.find(l => l.id === view.id) : null;
   // Quick tasks (taskquick.js) are the computer's rows, not tasks; with the computer off it says so
   const quick = view.kind === "quick" ? quickRows() : null;
   const rows = quick ? [] : shown(m, { ...view, name: here?.name || theList?.name || "" }, opened, places);
   if (view.kind === "needs") places = rows.map(r => r.id);
-  const n = quick ? quick.length : rows.filter(r => !r.depth).length;
-  const noun = quick ? " quick task" : " task";
+  const n = quick ? quick.length : archived ? archived.length : rows.filter(r => !r.depth).length;
+  const noun = quick ? " quick task" : archived ? " project" : " task";
   const head = (theList ? projectTag(theList) : esc(here?.name || (view.kind === "quick" ? "Quick tasks" : "")));
-  const l = view.kind !== "quick" ? listHtml(m, rows) : quick ? quickHtml(quick)
+  const l = archived?.length ? archivedHtml(archived) : view.kind !== "quick" ? listHtml(m, rows) : quick ? quickHtml(quick)
           : `<div class="tk-empty">Quick tasks are the computer's: they show while it answers.</div>`;
   const s = sideHtml(srcs, view), y = syncLine();
   const count = [n ? n + noun + (n === 1 ? "" : "s") : "", y].filter(Boolean).join(" · ");

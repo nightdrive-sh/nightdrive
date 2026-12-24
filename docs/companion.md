@@ -64,7 +64,7 @@ The home's tile lists *Needs you* or *Today*, as the switch at its top right say
 
 The view is [Tasks](../plugins/tasks/README.md) as the desktop's window shows it.
 
-- **Sidebar:** *Needs you*, *Running*, *Today*, *Upcoming*, the projects, *Done*. On a phone it is a menu (tap the list's name); on an upright iPad a drawer (its button, or drag right on the list).
+- **Sidebar:** *Needs you*, *Running*, *Today*, *Upcoming*, the projects, *Archived* (when there are any), *Done*. On a phone it is a menu (tap the list's name); on an upright iPad a drawer (its button, or drag right on the list).
 - **Rows** have the desktop's marks. Tap the ring to mark a task done (a done one's check opens it again). One with tasks inside has a ring of segments that fill as they are done, and takes a tap only once all are. A turn at work and *Your turn* aren't taps.
 - **A task's page:** its title, number, type, state and due date, the note as Markdown (tap a box to tick it, a #number to open that task), the tasks inside it (*Add a task inside*) and Claude's conversation with a field to message it. On a phone the note and *Claude* take turns. While you write there, the title makes way and the conversation stays at its end over the keyboard.
 - **Its buttons**, as its state allows: *Edit*, *Later*, the project's *Land* (*Land in dev* in Nightdrive), *Accept plan*, *Done* (which asks first about your own steps not ticked, and tasks inside). With the computer off, those only it can do are dimmed.

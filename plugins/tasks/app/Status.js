@@ -399,14 +399,26 @@ function ordered(lists) {
                 .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2]).map(x => x.l)
 }
 
+function projectRow(l) {
+    return { kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open,
+             pinned: l.pinned || 0, archived: !!l.archived }
+}
+
+// Archived's page (#5910): the archived projects as the sidebar's rows, each with the day it was archived (at, "" when
+// its file doesn't say), the latest first, those of a day by name
+function archivedRows(lists, tasks) {
+    return counted(lists.filter(l => l.archived), tasks)
+        .map(l => Object.assign(projectRow(l), { at: l.archived_at || "" }))
+        .sort((a, b) => cmp(b.at, a.at) || cmp(a.name.toLowerCase(), b.name.toLowerCase()))
+}
+
 // The sidebar's projects (#3908): none pinned, or a few projects, all of them in their order (ordered: the pinned
 // first); else the pinned, then More, under which the rest when it is open. fold: { open, keep }: keep is
 // a project not pinned that shows under a closed More all the same, the one on show (⌘K went to it, or More closed
 // over it)
-// An archived project (#3945) is left out, but for the kept one (⌘K went to it), last
+// An archived project (#3945) is left out, but for the kept one (⌘K or Archived's page went to it), last
 function projectRows(lists, fold) {
-    const row = l => ({ kind: "list", id: l.id, name: l.name, glyph: l.icon || "folder", tint: l.color || "", count: l.open,
-                        pinned: l.pinned || 0, archived: !!l.archived })
+    const row = projectRow
     const kept = fold && fold.keep ? lists.filter(l => l.archived && l.id === fold.keep).map(row) : []
     lists = ordered(lists.filter(l => !l.archived))
     const pinned = lists.filter(l => l.pinned > 0)
@@ -471,6 +483,9 @@ function sources(tasks, lists, states, today, now, fold, quickCount) {
     // where the window gives their count: Companion's view has none yet (#4493)
     if (quickCount !== undefined) rows.splice(1, 0, { kind: "quick", name: "Quick tasks", glyph: "zap", count: quickCount })
     for (const r of projectRows(counted(lists, tasks), fold)) rows.push(r)
+    // The archived projects' page (#5910), after the projects: only when there are any
+    const archived = lists.filter(l => l.archived).length
+    if (archived) rows.push({ kind: "archived", name: "Archived", glyph: "archive", count: archived })
     rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
     return rows
 }
@@ -485,7 +500,7 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 // task that belongs, inner ones too. Upcoming's rows are copies with their heading in `section` (Overdue, a day by
 // dayHeading, Later), which the list's sections need side by side
 function shown(view, tasks, states, today, now, lists) {
-    if (!view || view.kind === "quick") return []        // QuickList's rows, not tasks
+    if (!view || view.kind === "quick" || view.kind === "archived") return []     // QuickList's and ArchivedList's rows, not tasks
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
     if (view.kind === "needs") return byArrival(tasks.filter(t => needsYou(t, states[t.id] || {}, now)), states, now)

@@ -170,7 +170,7 @@ def lists_json(every=None):
     """every: store.load() when the caller has read every list already (cmd_list, #3956)"""
     every = store.load() if every is None else every
     return [{"id": l["id"], "name": l["name"], **look.of(l), "pinned": pin.of(l), "place": pin.place(l),
-             "archived": archive.of(l),
+             "archived": archive.of(l), "archived_at": archive.day(l),
              "open": sum(1 for x, _, t in every if x["id"] == l["id"] and not is_done(t))} for l in store.lists()]
 
 

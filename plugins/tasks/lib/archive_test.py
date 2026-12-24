@@ -69,6 +69,15 @@ class Archive(unittest.TestCase):
         self.ok("restore", r["undo"])
         self.assertEqual(self.lists()["Alpha"], (False, 1))
 
+    def test_the_day(self):
+        self.ok("list-archive", "Alpha")
+        day = lambda: {l["name"]: l["archived_at"] for l in self.ok("lists")}
+        self.assertEqual(day(), {"Alpha": date.today().isoformat(), "Beta": ""})
+        # Archived all the same when the file holds something else
+        (self.data / "alpha/archived").write_bytes(b"\xff yes")
+        self.assertEqual(day()["Alpha"], "")
+        self.assertTrue(self.lists()["Alpha"][0])
+
     def test_archived_cant_be_pinned(self):
         self.ok("list-archive", "Beta")
         self.assertEqual(self.run_cli("list-pin", "Beta").returncode, 1)
@@ -108,6 +117,23 @@ class Window(unittest.TestCase):
         self.assertEqual(self.ids({"open": False, "keep": "p6"}), ["p0", "more", "p6"])
         few = [dict(l, archived=l["id"] != "p0") for l in self.LISTS]
         self.assertEqual([r["id"] for r in status([["projectRows", few, None]])[0]], ["p0"])
+
+    def test_the_row_and_its_page(self):
+        lists = [dict(l, archived=l["id"] in ("p2", "p5", "p6"), archived_at={"p5": "2026-12-01", "p6": "2026-12-20"}.get(l["id"], ""))
+                 for l in self.LISTS]
+        tasks = [{"id": "a", "list_id": "p6", "done": False}, {"id": "b", "list_id": "p6", "done": False, "parent": "a"},
+                 {"id": "c", "list_id": "p1", "done": False}]
+        now = ["2026-12-24", "2026-12-24T09:30", None]
+        some, none, page, own = status([["sources", tasks, lists, {}, *now],
+                                        ["sources", tasks, [dict(l, archived=False) for l in lists], {}, *now],
+                                        ["archivedRows", lists, tasks],
+                                        ["shown", {"kind": "archived"}, tasks, {}, *now[:2], lists]])
+        # Last of the projects, before Done; none archived, no row
+        self.assertEqual([(r["kind"], r["count"]) for r in some[-2:]], [("archived", 3), ("done", "")])
+        self.assertNotIn("archived", [r["kind"] for r in none])
+        # The latest first, one without its day last; the count is its page's own rows (#5850)
+        self.assertEqual([(r["id"], r["at"], r["count"]) for r in page], [("p6", "2026-12-20", 1), ("p5", "2026-12-01", 0), ("p2", "", 0)])
+        self.assertEqual(own, [])
 
     def test_today(self):
         tasks = [{"id": "a", "list_id": "p6", "done": False, "due": "2026-11-30"},

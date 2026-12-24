@@ -114,6 +114,7 @@ ShellRoot {
         readonly property var sources: Status.sources(tasks, lists, states, today, now, projectPins.fold, quickData.rows.length)
         QuickData { id: quickData; cli: cli; undos: undoSteps; now: win.now; held: win.dragging }
         readonly property var quick: quickData
+        readonly property var archive: taskList.archive     // Archived's page (#5910): TaskKeys
         // Each project's icon and colour by its id, for the rows and a task's page (#3882)
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
         property int source: 2                  // Today (Status.sources) until the first read picks
@@ -256,6 +257,8 @@ ShellRoot {
             const row = sources[i]
             if (row && row.kind === "more") { projectPins.toggle(); return }      // More folds or unfolds (#3908)
             const moved = row ? projectPins.picked(row) : -1
+            // Not with the view (onViewKeyChanged): one brought back there moves its row, the view another's for a moment
+            taskList.archive.current = -1
             endSearch(); source = moved >= 0 ? moved : i; unpick(); openId = ""; projectMenu.readFolder()
         }
         // The view on show picked again where its row is now, found by its kind and project (a project unpinned
@@ -264,6 +267,8 @@ ShellRoot {
             const at = () => sources.findIndex(s => s.kind === row.kind && (s.id || "") === (row.id || ""))
             let i = at()
             if (i < 0 && row.kind === "list" && lists.some(l => l.id === row.id)) { projectPins.keep = row.id; i = at() }
+            // The last archived project brought back took Archived's row with it (#5910): Today, not the row now there
+            if (i < 0 && row.kind === "archived") i = sources.findIndex(s => s.kind === "today")
             if (i >= 0) source = i
             return i
         }
@@ -419,6 +424,10 @@ ShellRoot {
                 onTogglePm: win.togglePm()
                 tasks: win.shown
                 quick: quickData
+                archived: Status.archivedRows(win.lists, win.tasks)
+                onOpenProject: id => { win.keysBack(); projectPins.show(id) }
+                onUnarchive: row => projectPins.archive(row, false)
+                onArchivedMenu: (row, anchor) => projectMenu.open(anchor, row)
                 states: win.states
                 looks: win.looks
                 folder: projectMenu.folder

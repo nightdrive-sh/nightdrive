@@ -7,7 +7,7 @@ import Quickshell.Io
 // which the rest fold once there are many (Status.projectRows). Whether More is open is this computer's, kept in a file
 // of the window's own; the pins and places are files in the projects' folders, which the Hub syncs.
 // A project not pinned that is on show stays under a closed More (keep): ⌘K went to it, or More was closed over it.
-// It goes when another view is picked. An archived project (#3945) shows the same way when ⌘K goes to it.
+// It goes when another view is picked. An archived project (#3945) shows the same way when ⌘K or Archived's page (#5910) goes to it.
 QtObject {
     id: root
     required property var app           // the window: view, sources, pickSource(), refind(), load()
@@ -71,7 +71,7 @@ QtObject {
             app.pickSource(app.sources.findIndex(s => s.kind === "today"))
         }
         run(on ? ["--", l.id] : ["--off", "--", l.id],
-            d => d.name + (on ? " archived: ⌘K finds it under Archived" : " back from the archive"), "list-archive")
+            d => d.name + (on ? " archived: it is under Archived in the sidebar" : " back from the archive"), "list-archive")
     }
     // ⌥↑ (-1) ⌥↓ (+1) in the sidebar: the project on show, in its own group: the pinned or the rest
     function step(d) {

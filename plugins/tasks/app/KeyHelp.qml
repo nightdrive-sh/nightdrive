@@ -7,7 +7,7 @@ QtObject {
     readonly property var groups: [
         { title: "Moving", keys: [Shared.line("move", "Previous, next task"), Shared.line("ends", "First, last (in the sidebar too)"),
                                   Shared.like("open", "→ ⏎  l  o", "Open the task's page"), Shared.like("move", "↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go (Claude's question first, while it asks)"), ["⇧O  double click", "The task in a window of its own"], Shared.like(["back", "close"], "← ⌫  h  Esc", "Back to the list"),
-                                  Shared.line("back", "To the sidebar (j k pick a view there)"), Shared.line("panes", "To the sidebar, and back (⇧Tab on a page: note or Claude)"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
+                                  Shared.line("back", "To the sidebar (j k pick a view there)"), Shared.line("panes", "To the sidebar, and back (⇧Tab on a page: note or Claude)"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Archived, Done (on a page too)"),
                                   Shared.line("stepView", "The sidebar's view before, after (on a page too)"),
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], Shared.line("goto", "Go to a project (type to find it), or a task by its number"), Shared.line("sidebar"), Shared.line("reload", "Read the tasks again"), Shared.line("settings"), Shared.line("help")] },
         { title: "Several at once", keys: [Shared.like("select", "s", "Mark the task, or let it go (then the next)"), Shared.like("select", "⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"),
@@ -53,6 +53,7 @@ QtObject {
                                      ["z", "Later: an hour on, or tomorrow"]] },
         NoteKeys.group,
         { title: "Quick tasks", keys: [Shared.like("open", "⏎  l  o", "Open the thing it came from (it stays)"), ["r", "Run its command: success clears it"],
-                                       ["Ctrl D", "Clear it: dealt with"]] }
+                                       ["Ctrl D", "Clear it: dealt with"]] },
+        { title: "Archived", keys: [Shared.like("open", "⏎  l  o", "Open the project"), ["a", "Bring it back (unarchive); ⌘Z undoes"]] }
     ]
 }
