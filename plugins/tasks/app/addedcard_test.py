@@ -7,6 +7,8 @@ The card was Tasks' own (#4481); now the kit's, as Forge's prints are (#5469), a
   Undo while it is there.
 - Done: struck through, still opens, no Do task. Gone (undone, thrown away): struck, "No longer here", opens nothing,
   no Undo.
+- Just added, the window's tasks read before it: never struck, not even at first (#5913); once a read begun after it has
+  come without it, gone.
 - A click on Do task or Undo is the button's alone: it doesn't open the task or fold the list too.
 - Several: "3 tasks added" and their numbers, Undo of those still there (newest first); a click opens the list, a
   compact card each, a click on one opening its task.
@@ -34,6 +36,9 @@ ShellRoot {
         implicitWidth: 600; implicitHeight: 600
         AppLook { id: look }
         property var opened: []
+        property var fresh: tasks
+        property double freshAt: 4000
+        property var struck: []         // each look the just added one's card had, from its first
         property var done: []
         property var undone: []
         readonly property var tasks: [
@@ -47,10 +52,16 @@ ShellRoot {
                         onOpenNumber: n => w.opened = w.opened.concat([n]); onDoNumber: n => w.done = w.done.concat([n]); onUndo: s => w.undone = s }
             AddedCard { id: fin; c: look; tasks: w.tasks; from: ({ kind: "added", tasks: [{ id: "b", number: 2, title: "Bread", undo: "u2" }] }) }
             AddedCard { id: gone; c: look; tasks: w.tasks; from: ({ kind: "added", tasks: [{ id: "c", number: 9, title: "Gone", undo: "u9" }] }) }
+            AddedCard { id: fresh; c: look; tasks: w.fresh; tasksAt: w.freshAt
+                        from: ({ kind: "added", tasks: [{ id: "h", number: 12, title: "New", undo: "u12", at: 5 }] }) }
             AddedCard { id: many; c: look; tasks: w.tasks
                         from: ({ kind: "added", tasks: [{ id: "d", number: 1, title: "Milk", undo: "u1" }, { id: "e", number: 2, title: "Bread", undo: "u2" },
                                                         { id: "f", number: 3, title: "Eggs", undo: "u3" }, { id: "g", number: 4, title: "Gone", undo: "u4" }] })
                         onOpenNumber: n => w.opened = w.opened.concat([n]) }
+        }
+        Connections {
+            target: w.cards(fresh)[0] || null
+            function onShownChanged() { w.struck = w.struck.concat([target.shown.struck]) }
         }
         function all(it, test, out) {
             for (const k of it.children) { if (test(k)) out.push(k); w.all(k, test, out) }
@@ -69,6 +80,14 @@ ShellRoot {
             running: true; interval: 300
             onTriggered: {
                 const out = {}
+                out.fresh = w.seen(w.cards(fresh)[0]); out.freshButtons = w.buttons(fresh)
+                w.fresh = w.tasks.concat([{ number: 12, title: "New", list: "Home", due_label: "Today", kind: "bug", done: false, session: "" }])
+                w.freshAt = 6000
+                out.read = w.seen(w.cards(fresh)[0]); out.readButtons = w.buttons(fresh)
+                out.struck = w.struck
+                w.fresh = w.tasks           // undone, and read again
+                w.freshAt = 7000
+                out.undone = w.seen(w.cards(fresh)[0]); out.undoneButtons = w.buttons(fresh)
                 // Real clicks first: a button's is its own, not the card's too
                 const doIt = w.buttonItems(one).find(b => b.label === "Do task")
                 w.click(doIt)
@@ -150,6 +169,20 @@ class AddedCardOnTheKit(unittest.TestCase):
         self.assertFalse(gone["opens"])
         self.assertEqual((gone["name"], gone["facts"]), ("Gone", "No longer here"))
         self.assertEqual(self.r["goneButtons"], [])
+
+    def test_just_added_is_never_struck(self):
+        fresh = self.r["fresh"]
+        self.assertEqual((fresh["name"], fresh["facts"]), ("New", "#12"))
+        self.assertFalse(fresh["struck"] or fresh["gone"])
+        self.assertEqual(self.r["freshButtons"], ["Undo"])
+        self.assertEqual(self.r["read"]["facts"], "#12  ·  Home  ·  Today")
+        self.assertEqual(self.r["readButtons"], ["Do task", "Undo"])
+        self.assertTrue(self.r["struck"], "the card's looks were watched")
+        self.assertNotIn(True, self.r["struck"])
+
+    def test_undone_is_struck_once_read(self):
+        self.assertTrue(self.r["undone"]["struck"] and self.r["undone"]["gone"])
+        self.assertEqual(self.r["undoneButtons"], [])
 
     def test_several_fold(self):
         head = self.r["head"]

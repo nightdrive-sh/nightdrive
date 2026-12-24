@@ -83,6 +83,7 @@ FloatingWindow {
 
     // What the helpers read of their `app` (TaskTalk, TaskRuns, TaskEdits, UndoSteps, AskMenu, KindMenu, DuePanel)
     readonly property var tasks: main.tasks
+    readonly property double tasksAt: main.tasksAt
     readonly property var states: main.states
     readonly property string now: main.now        // Seen asks whether the task is in Needs you (Status.seeable, #4941)
     readonly property var sessions: main.sessions

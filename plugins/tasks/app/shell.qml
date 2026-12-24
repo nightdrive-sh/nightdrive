@@ -97,6 +97,7 @@ ShellRoot {
         }
 
         property var tasks: []
+        property double tasksAt: 0      // when the read they came with began, ms (Reads): what was added since isn't in them
         property var lists: []
         property string today: ""
         // cli.py's "YYYY-MM-DDTHH:MM": a task moved later leaves Needs you till then. The minute something last changed or

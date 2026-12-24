@@ -80,6 +80,7 @@ class Added(unittest.TestCase):
         self.assertEqual([l["kind"] for l in out], ["text", "tool", "tool", "added", "text"])
         self.assertEqual(out[3]["text"], f"3 tasks added: #{made[0]['number']}–#{made[2]['number']}")
         self.assertEqual([t["number"] for t in out[3]["from"]["tasks"]], [t["number"] for t in made])
+        self.assertEqual([t["at"] for t in out[3]["from"]["tasks"]], [k["at"] for k in kept], "for the card (#5913)")
         self.assertTrue(all("ts" not in l for l in out))
 
     def test_a_terminal_s_tasks_are_one_notification(self):

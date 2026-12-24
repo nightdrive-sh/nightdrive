@@ -11,14 +11,16 @@ import "Kinds.js" as Kinds
 // and Undo. Several: "15 tasks added", their numbers under it, and Undo, which takes them all back; folded to that
 // card, as many runs report in a thread, a click opens the list, a row each, a click opening its task and Do task at
 // its end under the pointer. A task no longer there (undone, thrown away) or done is struck through (#4985), and Undo
-// goes once none is left.
+// goes once none is left. One added after the window last read its tasks isn't in them yet: it counts as there, by its
+// line's title, until a read begun since has come (tasksAt; the thread is often read first, and it showed struck, #5913).
 Item {
     id: card
     required property var c
-    property var from: ({})            // {kind: "added", tasks: [{id, number, title, undo}]}
+    property var from: ({})            // {kind: "added", tasks: [{id, number, title, undo, at}]}: at in seconds
     property string text: ""           // its words ("15 tasks added: #4466–#4480"), unused here
     property var linkMenu: null
     property var tasks: []             // the window's tasks: which are still there, done, or have a session
+    property double tasksAt: 0         // when the read they came with began, ms
     property var keep: null            // Thread.qml's fromOpen: the view makes a row again, which would fold it back
     signal openNumber(int n)
     signal doNumber(int n)
@@ -27,9 +29,10 @@ Item {
     readonly property var added: from.tasks || []
     readonly property bool many: added.length > 1
     function live(n) { return tasks.find(t => t.number === n) || null }
+    function unread(n) { const a = added.find(x => x.number === n); return !!a && a.at * 1000 > tasksAt }
     function canDo(n) { const t = live(n); return !!t && !t.done && !t.session }
     // Newest first, as each was a change of its own: those still there
-    readonly property var sids: added.filter(a => a.undo && live(a.number)).map(a => a.undo).reverse()
+    readonly property var sids: added.filter(a => a.undo && (live(a.number) || unread(a.number))).map(a => a.undo).reverse()
 
     readonly property string key: "added|" + (added.length ? added[0].id : "")
     property bool ownOpen: false
@@ -44,10 +47,11 @@ Item {
     }
 
     // A task as the kit's card shows it (ClaudeItemCard.itemLook): ref is "#N". Read from the window's tasks in the
-    // binding, so the card follows a task done, started or undone; null once it is gone
+    // binding, so the card follows a task done, started or undone; null once it is gone. Not read yet: its number alone,
+    // the name from the line
     function taskLook(ref) {
-        const t = live(parseInt(ref.slice(1)))
-        if (!t) return null
+        const n = parseInt(ref.slice(1)), t = live(n)
+        if (!t) return unread(n) ? { facts: [ref] } : null
         const kind = Kinds.of(t.kind)
         return {
             name: t.title,

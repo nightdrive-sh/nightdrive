@@ -276,6 +276,7 @@ Item {
         lines: outbox.merged(pane.listId, pane.info.thread || [])
         loading: pane.listId !== "" && pane.readFor !== pane.listId
         tasks: pane.app.tasks
+        tasksAt: pane.app.tasksAt
         kind: pane.st.kind
         // Working as the thread's last line, as on a task's page (#4048); its heading no longer says it
         working: pane.st.kind === "working"

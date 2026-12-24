@@ -21,6 +21,7 @@ TaskPage {
     inner: app.openTask ? Status.children(app.openTask, app.tasks).tasks : []
     states: app.states
     tasks: app.tasks
+    tasksAt: app.tasksAt
     now: app.now
     look: app.openTask ? app.looks[app.openTask.list_id] || ({}) : ({})
     onCopyNumber: edits.copyNumber(app.openTask)
