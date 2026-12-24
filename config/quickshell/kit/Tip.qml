@@ -39,8 +39,10 @@ Item {
         implicitWidth: row.implicitWidth + 20; implicitHeight: root.wrap ? Math.max(32, row.implicitHeight + 16) : 32
         width: implicitWidth; height: implicitHeight
         radius: 8
-        color: root.c.solid
-        border.color: root.c.line
+        // On a reload a window's look (c) may be destroyed before the tips in it, and these bindings run once more
+        // without it (null, or its values undefined): the ?. and ?? keep that out of the log (#5936)
+        color: root.c?.solid ?? "transparent"
+        border.color: root.c?.line ?? "transparent"
         Row {
             id: row
             anchors.centerIn: parent
@@ -51,9 +53,9 @@ Item {
                 elide: root.wrap ? Text.ElideNone : Text.ElideRight
                 wrapMode: root.wrap ? Text.WordWrap : Text.NoWrap
                 textFormat: Text.PlainText       // a tip can be data (a sender's address or path): never HTML
-                text: root.text; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
+                text: root.text; color: root.c?.text ?? Theme.text; font.family: root.c?.font ?? Theme.font; font.pixelSize: Theme.size.small
             }
-            KeyCap { anchors.verticalCenter: parent.verticalCenter; visible: root.keys !== ""; c: root.c; keys: root.keys }
+            KeyCap { anchors.verticalCenter: parent.verticalCenter; visible: root.keys !== ""; c: root.c ?? null; keys: root.keys }
         }
     }
 }
