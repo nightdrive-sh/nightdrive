@@ -20,6 +20,13 @@ Scope {
     required property string name
     property var state: null
     property var rest: null
+    // What only a reload of the app's files keeps, not the disk: text not saved yet, a window being written in. It comes
+    // in `loaded(kept)` with the state's own
+    property var more: null
+    // Whether the window is on show, where the app can run without it (Mail for a message alone): nothing is written until
+    // it is, and shown again after its close() the place counts as open again
+    property bool shown: true
+    onShownChanged: if (shown) open()
     // As AppKeep's: the place comes back later (rows read first), and the app calls done() then. Nothing is written
     // before, so a start cut short leaves the last place as it was
     property bool wait: false
@@ -32,6 +39,10 @@ Scope {
     // say "closed" once more
     function close() { end(true) }
     function leave() { end(false) }
+    // A window opened in an app that hadn't gone yet since the close() of its last one (Files' copy still under way)
+    function open() { _ended = false; put() }
+    // AppKeep's, for what the next window must hear if a reload comes before this one is live
+    function amend(k) { keep.amend(k) }
 
     // A place that takes the app down as it opens would do so on every start. A start is counted on the disk until the
     // window has stood settleMs, and after maxTries in a row that didn't, the next one gets only the rest
@@ -56,7 +67,7 @@ Scope {
         file.setText(JSON.stringify(Object.assign({}, d, { at: Date.now() })) + "\n")
     }
     function put() {
-        if (live && !_ended) write({ closed: false, tries: _tries, rest: plain(rest), place: plain(state) }, false)
+        if (live && shown && !_ended) write({ closed: false, tries: _tries, rest: plain(rest), place: plain(state) }, false)
     }
     function end(closed) {
         if (_ended) return
@@ -94,15 +105,18 @@ Scope {
         id: keep
         name: "appPlace:" + root.name
         wait: true
-        state: root.state
+        state: root.more ? Object.assign({}, root.state, root.more) : root.state
         onLoaded: kept => {
             if (!kept) {
                 const d = root.read()
                 if (d) {
                     const tries = Number.isInteger(d.tries) ? d.tries : 0
                     kept = root.plain(d.closed || tries >= root.maxTries ? d.rest : d.place)
-                    root._tries = tries + 1
-                    root.write(Object.assign({}, d, { tries: root._tries }), false)
+                    root._last = d
+                    if (root.shown) {
+                        root._tries = tries + 1
+                        root.write(Object.assign({}, d, { tries: root._tries }), false)
+                    }
                 }
             }
             root.loaded(kept)

@@ -1,84 +1,137 @@
 #!/usr/bin/env python3
-"""Where the thread list stands after it is read again, and which read counts (place.js, #4714): run it with
-`.github/ci/check.py --test plugins/mail/app/place_test.py`. place.js is QML's JavaScript, so it runs in Quickshell
-(offscreen) and its answers are read back here. acting_test.py goes through the same in the app itself."""
-
-import json
-import os
-import re
+"""Mail's place over a crash, a restart and the user's close (MailKeep.qml, #5905): the account, a folder of the user's
+own, the thread open in its middle and the list scrolled away from it, as kit/placeapp.py's tests have it, over Mail
+with a made-up account (writing_app.py). A thread gone meanwhile leaves its folder, a folder gone the inbox."""
 import shutil
-import subprocess
-import tempfile
+import sys
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(Path(__file__).resolve().parent)]
+import placeapp  # noqa: E402
+from placeapp import until  # noqa: E402
+from writing_app import Mail  # noqa: E402
 
-RUNNER = """
-import QtQuick
-import Quickshell
-import "%s" as Place
-ShellRoot {
-    Timer {
-        running: true; interval: 1
-        onTriggered: {
-            const row = s => s.split("").map(x => ({ thread: x }))
-            const settle = (was, at, picked, now) => {
-                const r = Place.settle(row(was), at, picked.split(""), row(now))
-                return [r.index, r.found, r.picked.join("")]
-            }
-            const merge = kinds => kinds.reduce((w, k, i) => Place.merge(w, { kind: Place[k], nr: i }), null).nr
-            const without = (list, hidden, q) => Place.without(row(list), hidden, q).map(t => t.thread).join("")
-            console.warn("RESULT " + JSON.stringify(%s.map(c => eval(c[0]).apply(null, c[1]))))
-            Qt.quit()
-        }
-    }
-}
-"""
-
-GONE = [{"thread": "b", "query": "inbox"}]
-# (function, arguments, answer). settle: [index, found, picked], threads as letters
-CASES = {
-    "same list": ("settle", ["abcd", 2, "", "abcd"], [2, True, ""]),
-    "new mail on top: the same thread": ("settle", ["abcd", 2, "", "xyabcd"], [4, True, ""]),
-    "a thread above gone": ("settle", ["abcd", 2, "", "acd"], [1, True, ""]),
-    "the open one gone: the next": ("settle", ["abcd", 1, "", "acd"], [1, False, ""]),
-    "gone, with new mail on top: still the next": ("settle", ["abcd", 1, "", "xyacd"], [3, False, ""]),
-    "it and the next gone": ("settle", ["abcd", 1, "", "ad"], [1, False, ""]),
-    "the last gone: the one before": ("settle", ["abcd", 3, "", "xabc"], [3, False, ""]),
-    "all gone": ("settle", ["ab", 1, "", ""], [-1, False, ""]),
-    "all others now": ("settle", ["ab", 1, "", "xyz"], [1, False, ""]),
-    "an empty list gets mail": ("settle", ["", -1, "", "x"], [0, False, ""]),
-    "empty stays empty": ("settle", ["", -1, "", ""], [-1, False, ""]),
-    "one picked stays picked": ("settle", ["abcd", 3, "c", "xabcd"], [4, True, "c"]),
-    "picked ones that went are left out": ("settle", ["abcd", 3, "abc", "bd"], [1, True, "b"]),
-    "the picked one gone": ("settle", ["abcd", 3, "c", "abd"], [2, True, ""]),
-    # merge: which of the asked is carried out by the newest read
-    "the last of the same kind": ("merge", [["KEEP", "KEEP"]], 1),
-    "a folder, then the timer": ("merge", [["TURN", "KEEP", "KEEP"]], 0),
-    "two folders": ("merge", [["TURN", "KEEP", "TURN"]], 2),
-    "the timer, then a folder": ("merge", [["KEEP", "TURN"]], 1),
-    "a thread looked for, then the timer": ("merge", [["REJOIN", "KEEP"]], 0),
-    "a thread looked for after another folder was picked": ("merge", [["TURN", "REJOIN"]], 0),
-    "on its way out": ("without", ["abc", GONE, "inbox"], "ac"),
-    "where it goes": ("without", ["abc", GONE, "trash"], "abc"),
-}
+THREADS = 50
+READ = """(() => { const t = win.threads[win.current], l = win.list, i = l.indexAt(20, l.contentY + 3)
+    return { ready: win.accounts.length === 2 && !win.mailReading.turning && mailKeep.live, account: win.account.id, folder: win.folderDir, title: win.folders[win.folder].dir,
+             thread: t ? t.subject : "", shown: win.messages.length > 0 && t && win.mailReading.shown === t.thread, y: Math.round(win.readerView.contentY),
+             top: i, dy: i >= 0 && l.itemAtIndex(i) ? Math.round(l.contentY - l.itemAtIndex(i).y) : 0, rows: win.threads.length, query: win.search.text, compose: composeWin.visible } })()"""
 
 
-@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
-class Place(unittest.TestCase):
-    def test_cases(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            shell = Path(tmp) / "shell.qml"
-            shell.write_text(RUNNER % ((HERE / "place.js").as_uri(), json.dumps([c[:2] for c in CASES.values()])))
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
-            run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=30)
-        log = run.stdout + run.stderr
-        found = re.search(r"RESULT (\[.*\])", log)
-        self.assertTrue(found, "place.js didn't run:\n" + log)
-        for (name, case), got in zip(CASES.items(), json.loads(found.group(1)), strict=True):
-            with self.subTest(name):
-                self.assertEqual(got, case[2])
+@unittest.skipUnless(all(map(shutil.which, ("notmuch", "openssl", "jq"))), "needs notmuch, openssl and jq")
+class Place(placeapp.Case):
+    name = "mail"
+    folder = "Offers"
+
+    def setUp(self):
+        self.m = Mail()
+        self.addCleanup(self.m.close)
+        for folder in ("INBOX", self.folder):
+            (self.m.root / "one" / folder / "cur").mkdir(parents=True, exist_ok=True)
+            for i in range(THREADS):
+                self.m.insert(f"one/{folder}", f"From: Them <them{i}@example.com>\nTo: one@example.org\nSubject: {folder} {i:02}\n"
+                              f"Date: Mon, 02 Mar 2026 {23 - i // 3:02}:{59 - i % 3 * 10}:00 +0000\nMessage-ID: <{folder}{i}@example.com>\n\n"
+                              + "Words of it.\n\n" * 120, "-unread")
+
+    @property
+    def file(self):
+        return self.m.home / ".local/state/mail/place.json"
+
+    @property
+    def proc(self):
+        return self.m.proc
+
+    def start(self):
+        self.m.start()
+        self.assertTrue(until(lambda: self.read().get("ready"), 30), self.log())
+
+    def read(self):
+        try:
+            return self.m.js(READ)
+        except AssertionError:
+            return {}
+
+    def ipc(self, what, target="probe"):
+        if target == "leave":
+            self.m.ipc("leave", "quit")
+        elif what == "shut":
+            self.m.js("win.visible = false; win.closed(); 0")
+        else:
+            self.m.js(f'win.pickAccount(0); win.pickFolder(win.folders.findIndex(f => f.dir === "{self.folder}")); 0')
+
+    def log(self):
+        return self.m.tail()
+
+    def kill(self):
+        self.m.proc.kill()
+        self.m.proc.wait()
+
+    def no_errors(self):
+        self.assertNotRegex(self.log(), r"AppPlace|TypeError|ReferenceError")
+
+    def there(self, now):
+        return now.get("title") == self.folder and now["rows"] == THREADS and now["shown"]
+
+    def went(self):
+        self.start()
+        until(lambda: self.m.js("win.folders.length") > 6)
+        self.ipc("go")
+        self.assertTrue(until(lambda: self.there(self.read())), f"{self.read()}\n{self.log()}")
+        self.m.js("win.open(20); 0")
+        self.assertTrue(until(lambda: self.read()["thread"] == f"{self.folder} 20" and self.read()["shown"]), self.read())
+        self.still()
+        self.m.js("win.list.contentY = win.list.originY + 300; win.readerView.contentY = 500; 0")
+        now = self.still()
+        self.assertEqual(now["y"], 500, now)
+        self.assertGreater(now["top"], 2)
+        return now
+
+    def rest(self, now):
+        return (now["account"], now["title"], now["folder"], now["thread"], now["y"], now["top"] <= 0, now["rows"]) \
+            == ("one", self.folder, self.folder, f"{self.folder} 00", 0, True, THREADS)
+
+    def test_a_thread_gone_leaves_its_folder(self):
+        self.went()
+        self.restart()
+        next(p for p in (self.m.root / "one" / self.folder).glob("*/*") if f"Subject: {self.folder} 20" in p.read_text()).unlink()
+        self.m.notmuch("new", "--quiet")
+        self.start()
+        now = self.still()
+        self.assertEqual((now["title"], now["thread"], now["top"] <= 0, now["rows"]), (self.folder, f"{self.folder} 00", True, THREADS - 1))
+
+    def test_a_folder_gone_leaves_the_inbox(self):
+        self.went()
+        self.restart()
+        shutil.rmtree(self.m.root / "one" / self.folder)
+        self.m.notmuch("new", "--quiet")
+        self.start()
+        now = self.still()
+        self.assertEqual((now["account"], now["title"], now["folder"], now["thread"]), ("one", "INBOX", "INBOX", "INBOX 00"))
+
+    def test_a_message_alone_leaves_the_place_as_it_was(self):
+        """`nightmail new` with Mail closed: the main window never shows"""
+        was = self.went()
+        self.restart()
+        kept = self.file.read_text()
+        self.m.start(compose_only=True)
+        self.m.js('win.compose("new", null, {}); 0')
+        self.m.until("composeWin.visible")
+        self.still(1.5)
+        self.assertEqual(self.file.read_text(), kept)
+        self.kill()
+        self.back(was)
+
+    def test_shown_again_after_its_close_it_has_a_place_again(self):
+        """Closed while a message is still written, then opened again: that isn't closed any more"""
+        self.went()
+        self.m.js('win.compose("new", null, {}); 0')
+        self.m.until("composeWin.visible")
+        self.m.js("win.visible = false; win.closed(); 0")
+        self.assertTrue(until(lambda: self.kept()["closed"]))
+        self.m.ipc("mail", "reveal")
+        self.assertTrue(until(lambda: not self.kept()["closed"]), self.kept())
 
 
 if __name__ == "__main__":

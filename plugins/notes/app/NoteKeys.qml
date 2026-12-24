@@ -74,7 +74,7 @@ AppKeys {
         rename: () => win.renameNote(),
         // What the toast offers, else Claude's last change in the note shown (#5131)
         undo: () => { if (!toast.act()) note.undoOutside(false) },
-        quit: () => win.quit()
+        quit: () => win.quit(true)
     })
     readonly property var listDoes: ({
         // Left before the step is counted: a new note left empty goes then, and the rows with it
@@ -103,7 +103,7 @@ AppKeys {
     navDoes: ({
         open: () => win.fromFolders(), back: () => win.fromFolders(), panes: () => win.fromFolders(), close: () => win.fromFolders(),
         sidebar: () => win.toggleSidebar(),
-        quit: () => win.quit(),             // the kit's own would leave what is being saved
+        quit: () => win.quit(true),             // the kit's own would leave what is being saved
         "delete": () => { if (store.scopeFolder && !store.scopeTag) win.removeFolder(store.scopeFolder) }
     })
 

@@ -22,9 +22,13 @@ until = example.placeapp.until
 APPS = {
     "example": "config/quickshell/kit-example",
     "reader": "plugins/reader/app",
+    "mail": "plugins/mail/app",
+    "notes": "plugins/notes/app",
+    "files": "plugins/files/app",
+    "deck": "plugins/deck/app",
 }
 # Those that don't yet, and the task that gives it to them
-PENDING = {name: "#5905" for name in ("mail", "notes", "files", "deck")} | {name: "#5906" for name in (
+PENDING = {name: "#5906" for name in (
     "calendar", "chat", "contacts", "controllers", "disk-usage", "forge", "games", "garage", "home", "inbox", "logs",
     "photos", "podcasts", "recorder", "settings", "story", "studio", "text", "today", "viewer")}
 # And those that never will, and why
@@ -53,7 +57,7 @@ class Apps(unittest.TestCase):
                 # Whose exit it is: the user's close, and the one kit/app.sh asks for
                 self.assertIn("place.close()", text)
                 self.assertIn("place.leave()", text)
-                self.assertRegex(text, r'target: "leave"')
+                self.assertRegex(text, r'target: "leave"|AppDraft \{', "AppDraft has the handler too")
                 self.assertIn("placeapp", (self.folder(name) / "place_test.py").read_text())
 
     def test_the_others_have_none_yet(self):

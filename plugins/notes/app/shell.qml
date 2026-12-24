@@ -22,7 +22,7 @@ ShellRoot {
         implicitHeight: 620
         color: c.bg
         visible: !quitting      // closed over a reload too, which makes the window anew, while the last saves run
-        onClosed: win.quit()
+        onClosed: win.quit(true)
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         Store { id: store }
@@ -153,7 +153,7 @@ ShellRoot {
             if (view.busy || actions.running) return
             const fn = queue.shift()
             if (fn) { fn(); next() }
-            else if (quitting && place.live) Qt.quit()
+            else if (quitting && place.live) gone()
         }
         function failed(message) { toast.show(message, { danger: true }) }
         // A note left in the editor: its file named after its title now, if it was named after the one it had
@@ -167,6 +167,7 @@ ShellRoot {
             whenSaved(() => actions.refile(id, was, r => {
                 answered()
                 if (!r.renamed) return
+                place.renamed(r.old_id, r.id)
                 if (store.picked === r.old_id) store.follow(r.id, r.old_id)
                 else store.refresh()
             }, () => { answered(); store.refresh() }))
@@ -228,8 +229,12 @@ ShellRoot {
         // still running or waiting (next). flush(true) after leave too: a conflict its save runs into is then kept aside.
         // Closed right after a reload, it waits for what that left undone to be back (NotesKeep calls this again); a
         // reload while it closes goes on closing it (#5083).
+        // own: the user closed it, and the next start opens on the folder alone (NotesKeep's place.close()); a restart
+        // comes back to all of it (place.leave())
         property bool quitting: false
-        function quit() {
+        function gone() { place.end(); Qt.quit() }
+        function quit(own) {
+            place.going(own)
             quitting = true
             if (!place.live) { place.closing(); return }
             view.leave(); view.flush(true); next()
@@ -237,7 +242,7 @@ ShellRoot {
         Connections { target: view; function onBusyChanged() { win.next() } }
         Connections { target: actions; function onRunningChanged() { win.next() } }
         // A save that never answers (notes.py stuck): gone after a moment all the same; --md5 keeps a cut one out
-        Timer { running: win.quitting; interval: 5000; onTriggered: Qt.quit() }
+        Timer { running: win.quitting; interval: 5000; onTriggered: win.gone() }
 
         IpcHandler {
             target: "notes"
@@ -366,7 +371,7 @@ ShellRoot {
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
     }
-    // Where the window is, and what is being written, over a reload on save (#4178)
+    // Where the window is over a restart or a crash (#5905), and what is being written over a reload on save (#4178)
     NotesKeep { id: place; win: win; store: store; view: view; list: list; nav: nav; search: search }
 
     // What is written to Claude and not sent, on disk until it is (#5048)
@@ -374,7 +379,7 @@ ShellRoot {
         name: "notes"
         value: claude.unsent
         put: saved => { claude.putBack(saved); return true }
-        leave: () => win.quit()
+        leave: () => win.quit(false)
         onFailed: why => toast.show(why, { danger: true })
     }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)

@@ -8,6 +8,7 @@ QtObject {
     required property var win
     required property var composeWin
     required property var outbox
+    required property var keeper            // MailKeep.qml: whose exit it is
     readonly property var composer: composeWin.composer
     readonly property var autosave: composeWin.autosave
     readonly property var nm: win.mailer
@@ -250,6 +251,7 @@ QtObject {
     property bool leaving: false
     function quit(now) {
         leaving = now
+        if (now) keeper.leave(); else keeper.close()        // asked to (a restart), or the user's own close (AppPlace)
         composeWin.visible = false      // ComposeWindow saves it, as on ⌘W
         win.visible = false
         if (!now) outbox.leave()

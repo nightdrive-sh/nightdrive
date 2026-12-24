@@ -148,7 +148,7 @@ case ${1:-open} in
   # Claude beside the music (app/DeckClaude.qml, #5215): the taste, Curated on request, the queue
   chat)     exec python3 "$APP_DIR/lib/deck_chat.py" "${@:2}" ;;
   search)   start_player || exit 1; open_ready; ipc search "${*:2}" ;;
-  quit)     stop; "$DECK" ctl quit 2>/dev/null ;;
+  quit)     closed_by_user; stop; "$DECK" ctl quit 2>/dev/null ;;
   # The window anew, over a player started first if none runs, as open does
   restart)  start_player || exit 1; app_command restart ;;
   settings) usage; exit 2 ;;      # none yet

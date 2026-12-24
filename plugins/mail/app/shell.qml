@@ -28,7 +28,7 @@ ShellRoot {
         color: c.bg
         // Closing the window (⌘W) quits Mail: a process left without its window would only look open to `nightmail`.
         // A message still going is let finish first, and one that failed waits in Drafts.
-        onClosed: { outbox.leave(); writer.used = true; writer.composeEnded() }
+        onClosed: { mailKeep.close(); outbox.leave(); writer.used = true; writer.composeEnded() }
         // Started for a new message alone (`nightmail new` or a mailto: link with Mail closed), only the writing window
         // shows, and Mail quits when it closes (composeEnded); `nightmail open` shows this one over IPC (reveal).
         visible: Quickshell.env("NIGHTMAIL_COMPOSE_ONLY") !== "1"
@@ -227,7 +227,7 @@ ShellRoot {
 
         // Writing (Writing.qml) and its window (ComposeWindow.qml). compose and mailtoFields stay callable here: the
         // keys, IPC and Thread.qml's links (app.compose) ask for them on the window.
-        Writing { id: writer; quitting: () => claudeDraft.quit(); win: win; composeWin: composeWin; outbox: outbox }
+        Writing { id: writer; keeper: mailKeep; quitting: () => claudeDraft.quit(); win: win; composeWin: composeWin; outbox: outbox }
         function compose(mode, msgs, fields) { writer.compose(mode, msgs, fields) }
         function mailtoFields(url) { return Mailto.fields(url) }
 
@@ -388,10 +388,12 @@ ShellRoot {
                 if (r.error) { needsAccount = true; writer.ready(); reload(false); return }
                 needsAccount = false
                 accounts = r.accounts
-                sorter.load()
                 acct = Math.max(0, accounts.findIndex(a => a.id === (mailKeep.account || settings.account)))
                 writer.ready()
-                reload(false)
+                const own = mailKeep.ownFolder
+                // Gone meanwhile: the inbox, as folder has it already
+                sorter.load(() => { if (own) { if (!folders.some(f => f.dir === folderDir)) folderDir = "INBOX"; reload(false) } })
+                if (!own) reload(false)
             })
         }
         // The accounts read again (a signature changed in Settings or by `nightmail signature`), staying on this one
@@ -561,7 +563,7 @@ ShellRoot {
         interval: 5 * 60 * 1000; running: true; repeat: true
         onTriggered: { interval = 24 * 3600 * 1000; nm.pruneParts(composeWin.composer.attachments || []) }
     }
-    // Where the window is, and what is being written, over a reload on save (#4178)
+    // Where the window is over a restart or a crash (#5905), and what is being written over a reload on save (#4178)
     MailKeep { id: mailKeep; win: win; composeWin: composeWin; writer: writer }
 
     // win and ops are given as it opens (openWindow): bound here, they came out undefined in the window

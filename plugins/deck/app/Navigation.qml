@@ -114,7 +114,10 @@ QtObject {
         const v = { kind: "artist", artist: artist, shelf: fromShelf, albums: null }
         if (fromShelf) v.albums = win.lib.shelf.filter(a => (a.artist_id || a.artist) === (artist.id || artist.name)).sort((x, y) => (x.year || 0) - (y.year || 0))
         push(v)
-        if (!fromShelf) win.deck.run(["artist-albums", "--json", artist.id], text => update(v, { albums: JSON.parse(text) }), err => update(v, { albums: [], error: err }))
+        if (!fromShelf) readArtist(v)
+    }
+    function readArtist(v) {
+        win.deck.run(["artist-albums", "--json", v.artist.id], text => update(v, { albums: JSON.parse(text) }), err => update(v, { albums: [], error: err }))
     }
     // An album's artist, from the album's view: all their albums on Spotify (yours marked with the shelf's icon), or
     // only your shelf's when Deck knows no id for the artist
@@ -126,10 +129,21 @@ QtObject {
     function openAlbum(album, from) {
         const v = { kind: "album", album: album, tracks: null, from: from || "" }
         push(v)
-        win.deck.run(["album-tracks", "--json", album.uri], text => {
+        readAlbum(v)
+    }
+    function readAlbum(v) {
+        win.deck.run(["album-tracks", "--json", v.album.uri], text => {
             const j = JSON.parse(text)
-            update(v, { tracks: j.tracks, album: Object.assign({}, j.album, album) })
+            update(v, { tracks: j.tracks, album: Object.assign({}, j.album, v.album) })
         }, err => update(v, { tracks: [], error: err }))
+    }
+    // The window back in its place (DeckKeep): a view it left while that was being read, or that couldn't be, is read now
+    function readAgain() {
+        stack = stack.map(v => v.error ? Object.assign({}, v, { error: "", albums: null, tracks: null }) : v)
+        for (const v of stack) {
+            if (v.kind === "album" && !v.tracks) readAlbum(v)
+            else if (v.kind === "artist" && !v.shelf && !v.albums) readArtist(v)
+        }
     }
 
     // n, or a click on the player's cover: what plays, in the section you are in (Esc comes back): its album, or the
