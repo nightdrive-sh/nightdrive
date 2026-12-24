@@ -8,6 +8,7 @@ the bar have to find it again; then the helpers (qs under desktop-shell, a senso
 other service and every daemon of the session together.
 
   ok    back in time, its state as before
+  skip  not tested: it doesn't run in the container
   gap   not a service's fault but worth mending: a daemon of the session without a supervisor (back only at the next
         login), what a killed one leaves running, the notifications' list
   FAIL  a service that stays down or comes back late, a state that is lost: exit 1
@@ -31,6 +32,7 @@ import units  # noqa: E402
 REPO = Path(__file__).resolve().parents[3]
 BUS = "nightdrive-signals.service"
 UP_S = 25          # s for everything to run before the first kill
+STAY_S = 2         # s the last one back is watched for staying up
 PROBE_S = 12       # s for a service's state to be right once it runs
 
 
@@ -45,11 +47,11 @@ class Report:
         return [r for r in self.rows if r["result"] == "FAIL"]
 
     def text(self):
-        order = {"ok": 0, "gap": 1, "FAIL": 2}
+        order = {"ok": 0, "skip": 1, "gap": 2, "FAIL": 3}
         lines = [f"{r['result']:<4}  {r['what']:<34} {'' if r['seconds'] is None else format(r['seconds'], '.1f') + ' s':>7}  {r['text']}"
                  for r in sorted(self.rows, key=lambda r: order[r["result"]])]
         n = {k: sum(r["result"] == k for r in self.rows) for k in order}
-        return "\n".join([*lines, "", f"{n['ok']} ok, {n['gap']} gaps, {n['FAIL']} failed "
+        return "\n".join([*lines, "", f"{n['ok']} ok, {n['skip']} not tested, {n['gap']} gaps, {n['FAIL']} failed "
                           f"({time.monotonic() - self.t0:.0f} s)"])
 
 
@@ -70,17 +72,26 @@ def settle(tests, timeout=PROBE_S):
 
 def kill_units(us, tests, report):
     """One wave of services: killed at the same moment, timed until each runs again, then their probes."""
-    was = {n: units.main_pid(s) for n, s in units.show(us).items()}
-    for u in us:
-        units.kill(was[u.name])
+    before = units.show(us)
+    was = {n: units.main_pid(s) for n, s in before.items()}
+    for u in [u for u in us if not units.kill(was[u.name])]:
+        report.add("FAIL", u.short, "wasn't running when its turn to be killed came")
+        us = [x for x in us if x is not u]
+    if not us:
+        return
     mine = {u.name: tests[u.name] for u in us if u.name in tests}
     for p in mine.values():
         p.down()
     back = units.wait_running(us, max(u.limit for u in us), was)
     found = settle({n: p for n, p in mine.items() if n in back})
+    time.sleep(STAY_S)
     states = units.show(us)
     for u in us:
-        if u.name not in back:
+        # One start more than before, and still up: "running" alone is also what a service that dies at each start says
+        restarts = int(states[u.name]["NRestarts"]) - int(before[u.name]["NRestarts"])
+        if u.name in back and (restarts > 1 or not units.main_pid(states[u.name])):
+            report.add("FAIL", u.short, f"came back but doesn't stay up ({restarts} restarts)", back[u.name])
+        elif u.name not in back:
             s = states.get(u.name, {})
             report.add("FAIL", u.short, f"stays down: {s.get('ActiveState')}, {s.get('Result')} (Restart={u.restart})")
         elif back[u.name] > u.limit:
@@ -145,6 +156,10 @@ def run():
     for u in [u for u in us if not units.main_pid(states[u.name])]:
         report.add("FAIL", u.short, f"ends by itself after its start ({states[u.name]['Result']}), before the kill")
         us.remove(u)
+    for name in session.missing(REPO):
+        report.add("skip", name, "the session's: doesn't run here")
+    for parent, helper in sorted(session.SLOW):
+        report.add("skip", f"{helper} < {parent}", "its parent starts it again by itself, but after a longer wait")
     for u in us:
         if u.name in tests:
             tests[u.name].before()

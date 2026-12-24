@@ -31,6 +31,11 @@ class Server:
         return (r.get("content") or [{}])[0].get("text", ""), r.get("isError", False)
 
 
+def waits():
+    out = subprocess.run(["nightdrive", "remind", "list", "--json"], capture_output=True, text=True).stdout
+    return "kept over a crash" in out
+
+
 def test():
     """"" or the finding."""
     one = Server()
@@ -44,12 +49,13 @@ def test():
         tools = two.ask({"jsonrpc": "2.0", "id": 3, "method": "tools/list"}).get("tools", [])
         if not tools:
             return "a new server lists no tools"
-        listed = subprocess.run(["nightdrive", "remind", "list", "--json"], capture_output=True, text=True).stdout
-        if "kept over a crash" not in listed:
+        if not waits():
             return "the change it made is gone"
         # By its id: without one it undoes only what this conversation did
         change = json.loads(two.call("recent_changes")[0])["changes"][0]
         text, bad = two.call("undo_change", id=change["id"])
-        return f"the change can't be undone any more: {text}" if bad else ""
+        if bad:
+            return f"the change can't be undone any more: {text}"
+        return "its undo says done, but the change is still there" if waits() else ""
     finally:
         two.p.kill()

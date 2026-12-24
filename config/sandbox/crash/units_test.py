@@ -6,13 +6,16 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
+import main  # noqa: E402
 import probes  # noqa: E402
+import session  # noqa: E402
 import units  # noqa: E402
 
 # Oneshots without a timer: what starts each
@@ -57,6 +60,28 @@ class UnitsTest(unittest.TestCase):
         # os.kill(0) is the caller's own process group
         self.assertFalse(units.kill(0))
         self.assertEqual(units.main_pid({"ActiveState": "activating", "SubState": "auto-restart", "MainPID": "0"}), 0)
+
+    def killed(self, after):
+        """The report's row of a service with these properties after its kill."""
+        unit = next(u for u in units.services(REPO) if u.file == "nightdrive-gamepad.service")
+        up = {"ActiveState": "active", "SubState": "running", "MainPID": "10", "NRestarts": "0", "Result": "success"}
+        report = main.Report()
+        with mock.patch.object(units, "show", side_effect=[{unit.name: up}, {unit.name: {**up, **after}}]), \
+                mock.patch.object(units, "kill", return_value=True), mock.patch.object(main, "STAY_S", 0), \
+                mock.patch.object(units, "wait_running", return_value={unit.name: 3.0}):
+            main.kill_units([unit], {}, report)
+        return report.rows[0]["result"], report.rows[0]["text"]
+
+    def test_a_crash_loop_is_not_back(self):
+        self.assertEqual(self.killed({"NRestarts": "1", "MainPID": "11"}), ("ok", "runs"))
+        self.assertEqual(self.killed({"NRestarts": "4", "MainPID": "14"})[0], "FAIL")
+        self.assertEqual(self.killed({"NRestarts": "1", "SubState": "auto-restart", "ActiveState": "activating"})[0], "FAIL")
+
+    def test_reads_what_the_session_starts(self):
+        names = session.missing(REPO, {})
+        self.assertIn("net-watch", names)
+        self.assertIn("blueman-applet", names)
+        self.assertNotIn("media", names, "named only in a comment")
 
 
 if __name__ == "__main__":

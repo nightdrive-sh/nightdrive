@@ -5,6 +5,7 @@ Read from the running session, not from a list: every process in Hyprland's logi
 them is a daemon, and what such a daemon (or a unit) keeps running under it is a helper (`pactl subscribe`, qs)."""
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -13,6 +14,7 @@ import units
 
 OWN = ("kwin_wayland", "start-hyprland", "Hyprland", "Xwayland", "systemd", "(sd-pam)", "dbus-broker", "dbus-daemon",
        "gnome-keyring-d", "at-spi", "sleep", "inside")     # the container's session itself, and what D-Bus starts
+ENDS = {"theme", "wallpaper", "sh"}      # autostart.lua's that do one thing and end (sh -c: a line of its own)
 SETTLED_S = 5       # younger helpers come and go (the bar's status scripts)
 PASSING = ("bwrap", "glycin", "timeout")      # image loaders: gone once the picture is read
 SLOW = {("logs-alert", "tail")}      # {(parent, helper)} back after a wait of its own longer than HELPER_S (alert.RETRY)
@@ -45,15 +47,27 @@ def in_session(pid):
 
 
 def daemons(procs=None):
-    procs = procs or processes()
+    procs = processes() if procs is None else procs
     mine = {p.pid for p in procs.values() if in_session(p.pid) and not p.comm.startswith(OWN)}
     return [procs[p] for p in sorted(mine) if procs[p].ppid not in mine and procs[p].age >= SETTLED_S]
+
+
+def missing(repo, procs=None):
+    """What autostart.lua starts to stay that doesn't run here, so it isn't tested: by its script's or program's name."""
+    text = (Path(repo) / "config/hypr/autostart.lua").read_text(encoding="utf-8")
+    text = text.split("function NightdriveLocked()", 1)[1].split("\nend", 1)[0]
+    names = set()
+    for line in (line.split("   -- ")[0] for line in text.splitlines()):      # without its comment
+        if line.strip().startswith("hl.exec_cmd("):
+            names |= set(re.findall(r"scripts/([\w-]+)", line)) or set(re.findall(r'exec_cmd\("([\w-]+)', line))
+    words = {w.rsplit("/", 1)[-1] for p in (processes() if procs is None else procs).values() for w in p.args.split()}
+    return sorted(names - words - ENDS)
 
 
 def helpers(parents, procs=None):
     """[(parent's label, Proc)] of the lasting processes right under each of parents {label: pid}. Not a bash daemon's
     own subshell, which has its command line."""
-    procs = procs or processes()
+    procs = processes() if procs is None else procs
     out = []
     for label, pid in parents.items():
         for p in procs.values():

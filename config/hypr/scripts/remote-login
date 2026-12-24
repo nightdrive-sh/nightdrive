@@ -106,6 +106,12 @@ ask() {
   ) </dev/null >/dev/null 2>&1 9>&- &
 }
 
+# Every network joined now that has no answer
+ask_active() {
+  local c
+  for c in $(active); do needs_asking "$c" && ask "$c" "$(nmcli -g connection.id connection show "$c" 2>/dev/null)"; done
+}
+
 # firewall-cmd with only its error, for the notification (-q would hide that too). "Not authorized" (253: its password
 # prompt cancelled, or over ssh) is what Settings passes over without one; a prompt left unanswered ends in D-Bus's
 # 25 s reply timeout instead (254), told in plain words
@@ -193,9 +199,12 @@ RETRY=${NIGHTDRIVE_REMOTE_LOGIN_RETRY:-5}   # seconds before listening to Networ
 watch() {
   exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/remote-login-watch.lock"
   flock -n 9 || exit 0
-  local line dev uuid name type got
+  local line dev uuid name type again=""
   # nmcli ends when NetworkManager's bus or itself is gone: again after RETRY seconds, not at the next login (#5926)
   while :; do
+    # What was joined meanwhile (not at the start: the networks of the login are asked about as they connect)
+    [[ -z $again ]] || { sshd_on && has_firewalld && ask_active; }
+    again=1
     nmcli monitor 9>&- | while read -r line; do   # 9>&-: a monitor outliving this one mustn't keep the lock
       [[ $line =~ ^([^:]+):\ connected$ ]] || continue
       dev=${BASH_REMATCH[1]}
@@ -235,7 +244,7 @@ case ${1:-} in
     fi
     sshd_unit enable || exit 1
     if has_firewalld; then
-      for c in $(active); do needs_asking "$c" && ask "$c" "$(nmcli -g connection.id connection show "$c" 2>/dev/null)"; done
+      ask_active
     fi
     exit 0 ;;
   off) sshd_unit disable ;;

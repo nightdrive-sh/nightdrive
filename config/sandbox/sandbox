@@ -223,17 +223,18 @@ crash() {
   local a json=() keep="" rc cert
   for a in "$@"; do case $a in --json) json=(--json) ;; --keep) keep=1 ;; *) die "crash takes --json and --keep (got: $a)" ;; esac; done
   id=${id:+$id-}crash named=$id NAME=$IMAGE-$id state=$cache/sandbox-$id manager=1 as=(-u nd -e HOME=/home/nd)
-  up >&2 || exit
   # LocalSend makes its certificate with openssl, which the image lacks: made here and given to it
   cert=$(openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj "/CN=LocalSend User" \
     -keyout - 2>/dev/null) || die "openssl is needed here for LocalSend's certificate"
+  # However it ends (a start that failed, Ctrl-C), nothing of it stays
+  if [[ -n $keep ]]; then trap 'echo "Left up: nightdrive sandbox --name $id down removes it" >&2' EXIT; else trap 'down >&2' EXIT; fi
+  up >&2 || exit
   in_box exec mkdir -p -m 700 /home/nd/.local/share/nightdrive/localsend
   podman exec -i "${as[@]}" "$NAME" sh -c 'umask 077; cd ~/.local/share/nightdrive/localsend
     tee key.pem | sed -n "/BEGIN CERTIFICATE/,\$p" > cert.pem' <<<"$cert"
   # Snippets won't start without wtype, which the image lacks too; nothing is typed here
   podman exec "$NAME" sh -c 'printf "#!/bin/sh\n" > /usr/local/bin/wtype; chmod +x /usr/local/bin/wtype'
   in_box exec python3 -I /home/nd/nightdrive/config/sandbox/crash/main.py "${json[@]}"; rc=$?
-  if [[ -n $keep ]]; then echo "Left up: nightdrive sandbox --name $id down removes it" >&2; else down >&2; fi
   return $rc
 }
 need_up() { running || { echo "(sandbox not up, starting it)" >&2; up >&2 || exit; }; }
@@ -244,7 +245,12 @@ down() {
   [[ -z $named && -n $other && $other != "$repo" && -d $other ]] && die "$NAME runs $other, not this checkout: \
 nightdrive sandbox down there, or nightdrive sandbox --name ${id:-main} down to remove it anyway"
   podman rm -f -t 0 "$NAME" >/dev/null 2>&1
-  local f p r; r=$(cat "$state/repo" 2>/dev/null); [[ -d $r ]] || r=$repo
+  local f p r n heir=""; r=$(cat "$state/repo" 2>/dev/null); [[ -d $r ]] || r=$repo
+  # Another container of the checkout has them mounted over too: they go with that one (crash ends by itself, beside it)
+  while read -r n; do
+    [[ -n $n && $(mounted "$n") == "$r" ]] && heir=$cache/sandbox${n#"$IMAGE"}
+  done < <(podman ps -a --filter "name=^$IMAGE" --format '{{.Names}}' 2>/dev/null)
+  [[ -n $heir && -d $heir && -s $state/placeholders ]] && cat "$state/placeholders" >> "$heir/placeholders" && rm -f "$state/placeholders"
   while read -r f; do
     [[ $f == */* ]] || f=config/hypr/$f   # a list written before paths were repo-relative
     p=$r/$f

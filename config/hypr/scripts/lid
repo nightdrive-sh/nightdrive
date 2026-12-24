@@ -37,12 +37,13 @@ wait_settled() {
   [[ -e $RELOCK_NOTE ]] && { rm -f "$RELOCK_NOTE"; log "removed relock's stale note"; }
 }
 lid_now() {
-  busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed \
-    | grep -q true && echo closed || echo open
+  local got
+  got=$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed) || return
+  [[ $got == *true* ]] && echo closed || echo open
 }
 # logind's state, if it isn't the one last applied
 apply_current() {
-  local now; now=$(lid_now)
+  local now; now=$(lid_now) || return   # no answer isn't open: the built-in screen would come on under a closed lid
   [[ $(cat "$RUNTIME/nightdrive-lid" 2>/dev/null) == "$now" ]] || apply "$now"
 }
 
