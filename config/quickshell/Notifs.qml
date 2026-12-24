@@ -8,6 +8,7 @@ import qs.kit
 import qs.prefs
 import "NotifGroups.js" as Groups
 import "NotifSame.js" as Same
+import "NotifKeep.js" as Keep
 import "WebappClass.js" as WebappClass
 
 // Notification server (org.freedesktop.Notifications; replaced mako on 14.10.2026). NotificationPopups.qml draws the popups,
@@ -101,16 +102,46 @@ Singleton {
         for (const p of waiting) pop(p)
     }
 
-    // Survive Quickshell's reload on save (a restart still starts empty, as mako did). The history goes over as JSON
+    // The list outlives a crash and a restart too (#5950; every nightdrive update restarts the desktop): each change goes
+    // to a file in the runtime dir, which is memory, the user's own and gone at logout, as messages' texts shouldn't
+    // reach the disk. The rows come back without popups, sounds or signals, and without the app's buttons: the server
+    // that knew them is gone.
+    // After a crash the file is emptied until this start has stood for keepAfter: were it one of the rows that crashed
+    // it, the next start is without them rather than the third crash that leaves the bar off (hypr/scripts/desktop-shell).
+    readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
+    readonly property int keepAfter: 10000
+    property bool keeping: true
+    FileView {
+        id: keepView
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/nightdrive/notifications.json"
+        blockLoading: true; printErrors: false; atomicWrites: true
+    }
+    // Not before the file is read (begun): the list's own first [] is a change too, and it emptied the file
+    function keep() { if (keeping && persist.begun) keepView.setText(Keep.pack(session, history)) }
+    Timer { id: keepTimer; interval: s.keepAfter; onTriggered: { s.keeping = true; s.keep() } }
+    function restore() {
+        const rows = Keep.unpack(keepView.text(), session, Date.now())
+        if (Quickshell.env("NIGHTDRIVE_QS_CRASHED")) {
+            keepView.setText("")
+            keeping = false
+            keepTimer.start()
+        }
+        persist.uid = Math.max(persist.uid, Keep.lastUid(rows))
+        history = rows
+    }
+
+    // Survive Quickshell's reload on save, with the notifications still open. The history goes over as JSON
     // text: a JS array can't move to the reloaded config's engine ("JSValue can't be reassigned"), it came back undefined.
     PersistentProperties {
         id: persist
         reloadableId: "notifs"
         property string historyJson: "[]"
         property int uid: 0
+        property bool begun: false            // false only as Quickshell starts: then the list is the file's
         // The server hands the open notifications over again after a reload: only these get their popup back
         property string shownJson: "[]"
         onLoaded: {
+            if (!begun) { s.restore(); begun = true; s.keep(); return }
             try { s.history = JSON.parse(historyJson) } catch (e) { s.history = [] }
             try { s.shownAtReload = JSON.parse(shownJson) } catch (e) { s.shownAtReload = [] }
         }
@@ -118,6 +149,7 @@ Singleton {
     onPopupsChanged: persist.shownJson = JSON.stringify(popups.map(p => p.uid))
     onHistoryChanged: {
         persist.historyJson = JSON.stringify(history)
+        keep()
         // A row that went (×, Clear, pushed out, replaced, expired) closes its notification: the app may stop waiting on it
         // (over a copy: each expire() closes one, and closed() replaces `live` while this goes on)
         const open = Object.entries(live)

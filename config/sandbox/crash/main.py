@@ -10,7 +10,7 @@ other service and every daemon of the session together.
   ok    back in time, its state as before
   skip  not tested: it doesn't run in the container
   gap   not a service's fault but worth mending: a daemon of the session without a supervisor (back only at the next
-        login), what a killed one leaves running, the notifications' list
+        login), what a killed one leaves running
   FAIL  a service that stays down or comes back late, a state that is lost: exit 1
 
   main.py [--json]"""
@@ -112,9 +112,7 @@ def kill_helpers(us, report):
     shell.before()
     old = session.kill_all([p for _, p in found])
     back = session.wait_back([p for _, p in found], old, session.HELPER_S)
-    lost, list_gone = shell.after()
-    if list_gone:
-        report.add("gap", "the notifications' list", "empty after Quickshell's crash")
+    lost = shell.after()
     if not any(p.comm == "qs" for _, p in found):
         report.add("FAIL", "Quickshell", "didn't run under desktop-shell before the test")
     for label, p in found:
@@ -125,7 +123,7 @@ def kill_helpers(us, report):
         elif p.comm == "qs" and lost:
             report.add("FAIL", name, "; ".join(lost), took)
         else:
-            report.add("ok", name, "Do Not Disturb and the bar as before" if p.comm == "qs" else "", took)
+            report.add("ok", name, "Do Not Disturb, the notifications and the bar as before" if p.comm == "qs" else "", took)
 
 
 def watch_daemons(found, old, report):

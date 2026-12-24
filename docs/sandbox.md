@@ -33,7 +33,7 @@ The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), the
 - It kills (SIGKILL) every unit in `config/systemd/user` and `plugins/*/systemd` that runs all the time, Quickshell, the session's daemons, what they run under them, and Claude's MCP server.
 - `ok`: back within its `RestartSec` and 10 s, and its state or its work as before (a sensor's signal comes, the bus has its states, a task added meanwhile reaches the Hub).
 - `skip`: not tested, as it doesn't run in the container (what only starts in a VM, dictation).
-- `gap`: a daemon of the session that nothing starts again before the next login, and other losses that aren't a service's.
+- `gap`: a daemon of the session that nothing starts again before the next login, and what a killed one leaves running.
 - `FAIL`: a service that stays down, comes back late or without its state. Any makes the exit code 1.
 - A service whose program or device the container lacks runs `sleep` in its place (`unit only`): its unit is tested, not the program. A new service is found by itself; when it can't run there, `FAIL` says so, and it gets what it needs in `probes.py` or a line in `units.py`'s `STAND_IN`.
 

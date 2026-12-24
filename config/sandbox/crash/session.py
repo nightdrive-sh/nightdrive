@@ -105,24 +105,27 @@ class Shell:
         time.sleep(1)
 
     def after(self):
-        """([what isn't as it was], whether the notifications waiting in the list are gone), once its IPC answers. The
-        list is apart: Notifs.qml keeps it over a reload only, by choice so far."""
+        """[what isn't as it was], once its IPC answers."""
         rows = None
         for _ in range(100):
             if (rows := self.ipc("notifications", "rows")) is not None:
                 break
             time.sleep(0.1)
         if rows is None:
-            return ["Quickshell answers nothing"], False
+            return ["Quickshell answers nothing"]
         time.sleep(1)
         lost = []
         if self.ipc("notifications", "getDnd") != "true":
             lost.append("Do Not Disturb went off")
-        kept = any(r.get("app") == "crashtest" for r in json.loads(self.ipc("notifications", "rows") or "[]"))
+        # Another one first: the new server's ids start over, and it mustn't take an old row's place
+        subprocess.run(["notify-send", "-a", "crashtest", "After the crash"], timeout=10)
+        time.sleep(1)
+        rows = [r.get("summary") for r in json.loads(self.ipc("notifications", "rows") or "[]")]
+        lost += [f"the notification “{t}” is gone from the list" for t in ("Waits in the list", "After the crash") if t not in rows]
         layers = subprocess.run(["hyprctl", "layers", "-j"], capture_output=True, text=True).stdout
         if "nightdrive-bar" not in layers:
             lost.append("no top bar on the screen")
-        return lost, not kept
+        return lost
 
 
 def kill_all(procs):

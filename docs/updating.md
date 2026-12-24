@@ -21,7 +21,7 @@ The same command reaches the settings from a terminal. `nightdrive` alone lists 
 |---|---|
 | `nightdrive update` | Updates Nightdrive and the system |
 | `nightdrive version` | The release you have, and the channel |
-| `nightdrive restart` | Restarts the top bar, the menus and the notifications |
+| `nightdrive restart` | Restarts the top bar, the menus and the notifications (the list stays, without its buttons) |
 | `nightdrive theme color teal` | Changes the theme colour |
 | `nightdrive wallpaper set IMAGE` | Changes the wallpaper |
 | `nightdrive apps install garage` | Installs one of Nightdrive's apps |
