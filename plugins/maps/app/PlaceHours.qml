@@ -15,7 +15,7 @@ Column {
         if (!now) return "Opening hours"
         if (now.always) return "Open round the clock"
         if (!now.time) return "Closed"
-        const at = Regional.time(now.time === "24:00" ? "00:00" : now.time), day = now.days > 0 && now.days < 7 ? hours.week[now.days].day : ""
+        const at = Regional.time(now.time === "24:00" ? "00:00" : now.time), day = now.days >= 7 ? "next " + hours.week[0].day : now.days > 0 ? hours.week[now.days].day : ""
         if (now.open) return "Open until " + (now.days > 1 ? day + " " : "") + at
         return "Closed · opens " + (now.days === 1 ? "tomorrow " : now.days ? day + " " : "") + at
     }

@@ -34,14 +34,17 @@ ShellRoot {
         function forget(rows, words) {
             const before = lookup.recents
             lookup.write(before.filter((r, i) => !rows.includes(i)))
-            toast.show(words, { action: "Undo", run: () => lookup.write(before) })
+            toast.show(words, { action: "Undo", run: () => {
+                const since = lookup.recents.filter(r => !before.some(b => lookup.same(r, b)))     // looked up meanwhile
+                lookup.write(since.concat(before).slice(0, lookup.keep))
+            } })
         }
         // `maps open geo:…` and a geo: link clicked in another app
         function link(uri) {
             linker.ask(lookup.args("link", "--", uri), (to, error) => {
                 if (!to) toast.show(error || "That link has no place in it.", { danger: true })
-                else if (to.find) search.find(to.find)
-                else { lookup.here(to); map.toPlace(lookup.place) }
+                else if (to.find) search.find(to.find, to.lat === null ? null : to)
+                else { lookup.here(Object.assign({ exact: true }, to)); map.toPlace(lookup.place) }
             })
         }
         Lookup { id: lookup; onShown: p => map.toPlace(p) }

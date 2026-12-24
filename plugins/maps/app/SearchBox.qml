@@ -23,13 +23,13 @@ AppFloatCard {
 
     signal picked(var place)
 
-    // An address given to the app (`maps open`): its first find is gone to
-    function find(text) { field.text = text; first = true; ask() }
-    function ask() {
+    // An address given to the app (`maps open`): its first find is gone to. near: where a link says to look
+    function find(text, near) { field.text = text; first = true; ask(near) }
+    function ask(there) {
         wait.stop()
         if (words.length < 2) { asker.drop(); found = []; foundFor = ""; trouble = ""; first = false; return }
-        const asked = words, v = view
-        const near = v ? ["--at=" + v.lat + "," + v.lng, "--zoom=" + v.zoom] : []
+        const asked = words, v = there || view
+        const near = v ? ["--at=" + v.lat + "," + v.lng, "--zoom=" + (v.zoom || 14)] : []
         asker.ask(lookup.args("search", ...near, "--", asked), (places, error) => {
             found = places || []
             foundFor = error ? "" : asked

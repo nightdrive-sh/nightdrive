@@ -100,7 +100,9 @@ def place(osm_type, osm_id, key, value, name, parts, lat, lng, level="", tags=No
     return {
         "id": f"{osm_type[:1].upper()}{osm_id}" if osm_type and osm_id else "",
         "name": title, "kind": words, "glyph": glyph(key, value), "lat": lat, "lng": lng,
-        "address": lines(parts, title), "brief": brief(parts, title), "cc": parts.get("cc") or "",
+        "address": lines(parts, title),
+        # Whole, to copy, and for a place that is given another name than its address
+        "full": lines({**parts, "street": parts.get("street") or (name if key == "highway" else "")}), "brief": brief(parts, title), "cc": parts.get("cc") or "",
         "zoom": ZOOMS.get(level, 16.5), "box": box if level in ZOOMS else None,
     }
 
@@ -118,4 +120,4 @@ def spot(lat, lng, name=""):
     """A place that is only a point on the map."""
     at = f"{lat:.5f}, {lng:.5f}"
     return {"id": "", "name": name or at, "kind": "Place on the map", "glyph": "map-pin", "lat": lat, "lng": lng,
-            "address": [at] if name else [], "brief": at if name else "", "cc": "", "zoom": 16, "box": None}
+            "address": [at] if name else [], "full": [at], "brief": at if name else "", "cc": "", "zoom": 16, "box": None}

@@ -51,6 +51,15 @@ class Hours(unittest.TestCase):
         self.assertEqual((got["Sa"], got["Su"]), ([["10:00", "14:00"]], []))
         self.assertEqual(week("Mo-Fr 9:00-17:00; PH off")["Mo"], [["09:00", "17:00"]])
 
+    def test_an_off_after_a_comma_closes(self):
+        self.assertFalse(at("Mo-Su 09:00-18:00, Su off", datetime(2026, 11, 8, 13, 0))["open"])
+        self.assertFalse(at("Mo-Su 09:00-18:00, Dec 25 off", datetime(2026, 12, 25, 13, 0))["open"])
+        self.assertTrue(at("Mo-Su 09:00-18:00, Su off", datetime(2026, 11, 7, 13, 0))["open"])
+
+    def test_a_week_away(self):
+        s = at("Fr 10:00-12:00", datetime(2026, 11, 6, 13, 0))
+        self.assertEqual((s["open"], s["time"], s["days"]), (False, "10:00", 7))
+
     def test_seasons(self):
         rules = hours.parse("Mo-Su 10:00-16:00; Jun-Aug Mo-Su 10:00-20:00; Dec 24-26 off; Dec 31-Jan 1 off")
         on = lambda m, d, y=2026: hours.on(rules, date(y, m, d))      # noqa: E731
@@ -76,6 +85,9 @@ class Hours(unittest.TestCase):
         self.assertEqual(str(zone.of("us", 40.75, -73.99)), "America/New_York")
         self.assertEqual(str(zone.of("us", 41.88, -87.63)), "America/Chicago")
         self.assertIsNone(zone.of("us", 39.0, -101.5), "Kansas' edge, between two times")
+        self.assertIsNone(zone.of("au", -28.643, 153.612), "Byron Bay: Brisbane is nearer, Sydney's time is kept")
+        self.assertEqual(str(zone.of("es", 41.39, 2.17)), "Europe/Madrid")
+        self.assertEqual(str(zone.of("au", -33.87, 151.2)), "Australia/Sydney")
         self.assertIsNone(zone.of("", 0, -30))
         self.assertIsNone(hours.read("Mo-Fr 08:00-16:00", "", 0, -30)["now"], "no time, no word on now")
 

@@ -29,12 +29,13 @@ const NAMED = ['poi-dot', 'poi', 'station']
 function asked({ x, y }, at) {
     const layers = NAMED.filter(id => map.getLayer(id))
     const f = map.queryRenderedFeatures([[x - 5, y - 5], [x + 5, y + 5]], { layers })[0]
+    at = at.wrap()          // a map moved over the date line counts on past 180
     const said = { lng: at.lng, lat: at.lat, zoom: map.getZoom(), id: '', name: '' }
     // The tiles' ids (Planetiler's): OpenStreetMap's own, and its type as the last digit
     const type = f && ' NWR'[f.id % 10]
     if (type && type !== ' ') {
-        const c = f.geometry.coordinates
-        Object.assign(said, { lng: c[0], lat: c[1], id: type + Math.floor(f.id / 10), name: f.properties['name:' + look.lang] || f.properties.name || '' })
+        const c = new maplibregl.LngLat(...f.geometry.coordinates).wrap()
+        Object.assign(said, { lng: c.lng, lat: c.lat, id: type + Math.floor(f.id / 10), name: f.properties['name:' + look.lang] || f.properties.name || '' })
     }
     tell({ asked: said })
 }

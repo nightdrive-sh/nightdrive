@@ -111,7 +111,9 @@ class Lookup(unittest.TestCase):
     def test_here(self):
         p = self.ask("here", "--zoom=16", "--", "-33.85,151.2")
         self.assertEqual((p["name"], p["lat"], p["lng"]), ("Café Test", -33.85, 151.2), "the point asked for")
-        self.assertEqual((Service.asked[0][1]["zoom"], Service.asked[0][1]["accept-language"]), ("17", "fi"))
+        self.assertEqual((Service.asked[0][1]["zoom"], Service.asked[0][1]["accept-language"]), ("18", "fi"))
+        self.ask("here", "--zoom=11.2", "--", "-33.85,151.2")
+        self.assertEqual(Service.asked[1][1]["zoom"], "12", "a town from afar")
         self.assertEqual(self.ask("here", "0.5,-30")["kind"], "Place on the map", "out at sea")
 
     def test_offline_and_refused(self):
@@ -140,7 +142,8 @@ class Lookup(unittest.TestCase):
         for uri, want in (("geo:60.17,24.94", (60.17, 24.94, 16.0, "")), ("GEO:-33.8,151.2,20;u=35?z=12", (-33.8, 151.2, 11.0, "")),
                           ("geo:0,0?q=60.17,24.94(The%20office)", (60.17, 24.94, 16.0, "The office"))):
             self.assertEqual(tuple(geolink.read(uri)[k] for k in ("lat", "lng", "zoom", "name")), want, uri)
-        self.assertEqual(geolink.read("geo:0,0?q=Testikatu+10%2C+Testby"), {"find": "Testikatu 10, Testby"})
+        self.assertEqual(geolink.read("geo:0,0?q=Testikatu+10%2C+Testby"), {"find": "Testikatu 10, Testby", "lat": None, "lng": None})
+        self.assertEqual(geolink.read("geo:48.21,16.365?q=Cafe+Central"), {"find": "Cafe Central", "lat": 48.21, "lng": 16.365})
         for bad in ("geo:", "geo:x,y", "geo:91,0", "http://a.example", "geo:1,2,3,4"):
             self.assertIsNone(geolink.read(bad), bad)
 
@@ -149,6 +152,13 @@ class Lookup(unittest.TestCase):
                            ("a.example:8080/x", "https://a.example:8080/x"), ("javascript:alert(1)", ""), ("file:///etc/passwd", ""),
                            ("https://user@a.example", ""), ("-", "")):
             self.assertEqual(nominatim.website(text), want, text)
+
+    def test_the_whole_address_to_copy(self):
+        parts = {"street": "Testikatu", "number": "10", "city": "Testby", "cc": "fi"}
+        shop = osmplace.place("way", 1, "building", "retail", "", parts, 60, 24)
+        self.assertEqual((shop["name"], shop["address"], shop["full"]), ("Testikatu 10", ["Testby"], ["Testikatu 10", "Testby"]))
+        road = osmplace.place("way", 1, "highway", "pedestrian", "Keskuskatu", {"city": "Testby", "cc": "fi"}, 60, 24)
+        self.assertEqual(road["full"], ["Keskuskatu", "Testby"])
 
     def test_an_address_as_its_country_writes_it(self):
         parts = {"street": "Main Street", "number": "10", "city": "Boston", "postcode": "02108", "country": "United States", "cc": "us"}

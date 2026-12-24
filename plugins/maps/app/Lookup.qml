@@ -35,22 +35,29 @@ Item {
         if (!place || !place.id) return
         const id = place.id
         asker.ask(args("place", "--", id), (found, error) => {
-            trouble = error
+            trouble = error || (found ? "" : "OpenStreetMap doesn't have it any more.")
             if (!found) return
             // Where the search or the click had it, and its name: a station's middle isn't where its mark is
-            place = Object.assign({}, found, { lat: place.lat, lng: place.lng, name: place.name, zoom: place.zoom, box: place.box })
+            place = Object.assign({}, named(found, place.name), { lat: place.lat, lng: place.lng, zoom: place.zoom, box: place.box })
             readAt = Date.now()
         })
+    }
+    // A found place under the name it was asked by. One named by its address then shows the whole address under the new name
+    function named(found, name) {
+        return !name || name === found.name ? found : Object.assign({}, found, { name: name, address: found.full || found.address })
     }
     // What is at a point of the map: `at` is { lng, lat, zoom }, and { id, name } of a mark clicked, or a link's { name }
     function here(at) {
         const spot = at.lat.toFixed(5) + ", " + at.lng.toFixed(5)
         set({ id: at.id || "", name: at.name || spot, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng, address: [], brief: "",
               cc: "", zoom: at.zoom || 16, box: null })
-        asker.ask(at.id ? args("place", "--", at.id) : args("here", "--zoom=" + (at.zoom || 18), "--", at.lat + "," + at.lng), (found, error) => {
+        const near = at.exact ? 18 : at.zoom || 18       // a link means the very point, however wide it wants the map
+        asker.ask(at.id ? args("place", "--", at.id) : args("here", "--zoom=" + near, "--", at.lat + "," + at.lng), (found, error) => {
+            // A mark whose place is gone since, or that Nominatim leaves out: the address there, under the mark's name
+            if (!found && !error && at.id) { here(Object.assign({}, at, { id: "", exact: true })); return }
             trouble = error
             if (!found) return
-            place = Object.assign({}, found, { lat: at.lat, lng: at.lng, zoom: at.zoom || found.zoom, box: null }, at.name ? { name: at.name } : {})
+            place = Object.assign({}, named(found, at.name), { lat: at.lat, lng: at.lng, zoom: at.zoom || found.zoom, box: null })
             readAt = Date.now()
             remember(place)
         })

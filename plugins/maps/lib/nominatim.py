@@ -80,8 +80,10 @@ def lookup(osm_id, lang=""):
 def here(lat, lng, zoom=18, lang=""):
     """What is at a point: a building or an address from close, a town or a country from afar. The place keeps the point
     asked for, not the middle of what was found. Out at sea, only the point."""
-    # Nominatim's levels are those of tiles of 256 px, one more than MapLibre's zoom
-    found = _ask("reverse", {"lat": f"{lat:.6f}", "lon": f"{lng:.6f}", "zoom": max(3, min(18, round(zoom) + 1))}, lang)
+    # Nominatim's levels are those of tiles of 256 px, one more than MapLibre's zoom. Only 18 has buildings and their
+    # addresses, which the map shows from 15 on
+    level = 18 if zoom >= 15 else max(3, round(zoom) + 1)
+    found = _ask("reverse", {"lat": f"{lat:.6f}", "lon": f"{lng:.6f}", "zoom": level}, lang)
     if not found.get("lat"):
         return osmplace.spot(lat, lng)
     return {**_place(found), "lat": lat, "lng": lng}

@@ -6,7 +6,8 @@ import osmplace
 
 
 def read(uri):
-    """{lat, lng, zoom, name} of a point, {find} of a link that only has words to look up, or None."""
+    """{lat, lng, zoom, name} of a point, {find, lat, lng} of one with words to look up (near its own point, None
+    where that is the 0,0 of a link without one), or None for what is no such link."""
     m = re.match(r"geo:([^?]*)(?:\?(.*))?$", uri.strip(), re.I | re.S)
     if not m:
         return None
@@ -21,9 +22,11 @@ def read(uri):
     point = osmplace.coordinates(named[1] if named else q)
     if point:
         return {"lat": point[0], "lng": point[1], "zoom": zoom, "name": named[2].strip() if named else ""}
-    if q:
-        return {"find": q}
     at = re.fullmatch(r"(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,-?\d+(?:\.\d+)?)?", m[1].split(";")[0])
-    if at and abs(float(at[1])) <= 90 and abs(float(at[2])) <= 180:
+    there = at and abs(float(at[1])) <= 90 and abs(float(at[2])) <= 180
+    if q:
+        near = there and (float(at[1]) or float(at[2]))
+        return {"find": q, "lat": float(at[1]) if near else None, "lng": float(at[2]) if near else None}
+    if there:
         return {"lat": float(at[1]), "lng": float(at[2]), "zoom": zoom, "name": ""}
     return None

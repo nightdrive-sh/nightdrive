@@ -7,7 +7,9 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 TAB = "/usr/share/zoneinfo/zone.tab"
-CLEAR = 3       # the nearest city with another time has to be this many times as far
+CLEAR = 3       # the nearest city with another time has to be this many times as far,
+CLOSE, FAR = 0.6, 10    # and the nearest one in the same town (degrees) or that other one a long way off: Byron Bay is
+                        # nearer to Brisbane, over the border, than to Sydney, whose time it keeps
 
 
 def _degrees(text):
@@ -41,4 +43,5 @@ def of(cc, lat, lng):
         return None
     time = datetime.now(near[0][1]).utcoffset()
     other = next((d for d, z in near if datetime.now(z).utcoffset() != time), None)
-    return near[0][1] if other is None or other >= CLEAR * near[0][0] else None
+    sure = other is None or other >= CLEAR * near[0][0] and (near[0][0] <= CLOSE or other >= FAR)
+    return near[0][1] if sure else None

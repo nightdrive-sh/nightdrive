@@ -80,14 +80,14 @@ def parse(raw):
 
 
 def on(rules, day):
-    """A date's opening times: the last rule for it holds, and those that add to it."""
+    """A date's opening times: the last rule for it holds, and those that add to it. An off closes it, however it is added."""
     at, spans = (day.month, day.day), []
     for r in rules:
         if r["days"] is not None and day.weekday() not in r["days"]:
             continue
         if r["dates"] is not None and not any(a <= at <= b if a <= b else at >= a or at <= b for a, b in r["dates"]):
             continue
-        spans = spans + r["spans"] if r["adds"] else r["spans"]
+        spans = spans + r["spans"] if r["adds"] and r["spans"] else r["spans"]      # ", Su off" closes, comma or not
     return sorted(spans)
 
 

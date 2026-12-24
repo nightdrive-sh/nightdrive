@@ -104,6 +104,14 @@ class Maps(appkeys_case.Case):
         app.press("Tab", "Escape")
         self.assertIsNone(self.where(app)["place"], "Esc closes the card")
 
+    def test_undo_keeps_what_was_looked_up_since(self):
+        app = self.fresh()
+        app.press("1", "Tab", "d")
+        app.call("maps", "find", "61.5, 23.77")
+        app.until(lambda s: len(s["nav"]) == 3)
+        app.press("ctrl+z")
+        self.assertEqual([n["label"] for n in app.state()["nav"]], ["61.50000, 23.77000", "Oulu", "Turku", "Vaasa"])
+
     def test_the_search(self):
         app = self.fresh()
         app.press("ctrl+f", *"60.45")

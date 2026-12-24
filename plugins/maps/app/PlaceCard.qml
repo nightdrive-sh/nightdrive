@@ -12,11 +12,8 @@ AppFloatCard {
     readonly property var place: lookup.place || ({ name: "", kind: "", glyph: "map-pin", address: [], lat: 0, lng: 0 })
     readonly property var details: place.details || ({})
     readonly property string address: (place.address || []).join(", ")
-    // What Copy gives: the envelope's lines, a street's name being the card's own title
-    readonly property string fullAddress: {
-        const named = /^(Address|Street|Building)$/.test(place.kind) ? [place.name] : []
-        return named.concat(place.address || []).join(", ") || coordinates
-    }
+    // What Copy gives: the whole of it, also what is the card's title already
+    readonly property string fullAddress: (place.full || place.address || []).join(", ") || coordinates
     readonly property string coordinates: place.lat.toFixed(5) + ", " + place.lng.toFixed(5)
 
     signal copied(string text, string what)
