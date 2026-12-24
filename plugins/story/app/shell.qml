@@ -253,7 +253,8 @@ ShellRoot {
 
         // What was written is saved before Story goes, then what is still running or waiting (next)
         property bool quitting: false
-        function quit() { quitting = true; store.flushRemember(); editor.flush(true); next() }
+        // leaving: a restart, which comes back to all of it, not the user's own close (StoryKeep)
+        function quit(leaving) { keeper.going(!leaving); quitting = true; store.flushRemember(); editor.flush(true); next() }
         // A save that never answers (story.py stuck): gone after a moment all the same; --md5 keeps a cut one out
         Timer { running: win.quitting; interval: 5000; onTriggered: Qt.quit() }
 
@@ -453,24 +454,15 @@ ShellRoot {
         Component.onCompleted: tree.forceActiveFocus()
     }
 
-    // A reload (a task landing in the checkout) ends a save under way and starts the window over: the text not in its
-    // file yet is saved by the new one, which closes once it is if the old one was closing (#5080)
-    AppKeep {
-        name: "story"
-        state: ({ closing: win.quitting, unsaved: editor.unsaved })
-        onLoaded: k => {
-            if (!k) return
-            editor.putBack(k.unsaved)
-            if (k.closing) win.quit()
-        }
-    }
+    // Where the window is, over a restart, a crash and a reload, and the text not saved yet over the last (#5906, #5080)
+    StoryKeep { id: keeper; win: win; store: store; editor: editor; tree: tree; panes: panes; claude: claude }
     // What is written to the story's Claude and not sent, on disk until it is (#5048)
     AppDraft {
         id: draft
         name: "story"
         value: claude.unsent
         put: saved => { claude.putBack(saved); return true }
-        leave: () => win.quit()
+        leave: () => win.quit(true)
         onFailed: why => win.failed(why)
     }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
