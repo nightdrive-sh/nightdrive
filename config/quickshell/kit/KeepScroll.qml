@@ -67,7 +67,7 @@ Item {
     Timer {
         id: settle
         interval: root.settleMs
-        onTriggered: if (root.there() || ++root.rounds >= root.maxRounds) root.held = null; else restart()
+        onTriggered: if (!root.held || root.there() || ++root.rounds >= root.maxRounds) root.held = null; else restart()
     }
     // Rows, a picture or another size came: put back once more. A list's height is a sign only while it stands where
     // it was put (its rows got their own heights), as it is guessed anew while one scrolls too

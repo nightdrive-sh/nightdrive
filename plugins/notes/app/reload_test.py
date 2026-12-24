@@ -36,7 +36,7 @@ class Reload(draftapp.Base):
             function write(text: string): void { view.edit(); view.noteEditor.markdown.insert(text) }
             function pick(id: string): void { win.pick(id) }
             function fresh(): void { win.newNote("") }
-            function quit(): void { win.quit() }'''
+            function quit(): void { win.quit(true) }'''
 
     def make(self):
         self.plugin("notes")
@@ -44,10 +44,10 @@ class Reload(draftapp.Base):
         # Offscreen Quickshell answers no IPC after a reload: the file "close" closes the reloaded window, once all is
         # back in it ("later") or as it starts ("at once", and reloads once more: "and again")
         self.put_in("shell.qml", "    AppReload {}", """    FileView { id: closeFile; path: "%s/close"; blockLoading: true; blockWrites: true; printErrors: false }
-    Timer { running: closeFile.text().trim() === "at once"; interval: 1; onTriggered: win.quit() }
+    Timer { running: closeFile.text().trim() === "at once"; interval: 1; onTriggered: win.quit(true) }
     Timer { running: closeFile.text().trim() === "and again"; interval: 1
-            onTriggered: { win.quit(); closeFile.setText("no"); Quickshell.reload(false) } }
-    Timer { running: place.live && closeFile.text().trim() === "later"; interval: 300; onTriggered: win.quit() }
+            onTriggered: { win.quit(true); closeFile.setText("no"); Quickshell.reload(false) } }
+    Timer { running: place.live && closeFile.text().trim() === "later"; interval: 300; onTriggered: win.quit(true) }
 """ % self.root)
         self.notes = self.root / "home/Notes"
         self.notes.mkdir(parents=True)
