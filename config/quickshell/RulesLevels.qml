@@ -1,20 +1,22 @@
 import QtQuick
 import Quickshell
+import qs.prefs
 
 // The launcher's Tools › Rules (Dashboard #3761, phase 5 of #3747; docs/signals.md › Rules): what the signal bus does
 // on its own. Alarms up come first: Enter acknowledges one (the card goes, the sound stops). Then your rules, each with
 // what fires it, its conditions and actions on the second line and who made it: Enter twice (or ⌘⌫ twice) removes one,
 // kept for `nightdrive rules restore`. Last the default notifications the catalogue gives (a plugin's "notify"):
-// Enter mutes one, again turns it back on. Typing filters the rows. hypr/scripts/rules and alarm do the work
-// (`list --json`, `remove`, `mute`, `ack`): no second copy of their rules here. Launcher.qml asks it like its other
+// Enter mutes one, again turns it back on. Typing filters the rows. The rules are prefs/RulePrefs.qml's, which
+// Settings' Behaviour page uses too; hypr/scripts/alarm lists and acknowledges the alarms. Launcher.qml asks it like its other
 // level files (levels, titles, parents, items, activate, footer, entered, deleteSelected).
 Item {
     id: r
     property var launcher: null
 
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
-    property var rules: []          // rules list --json's rules: the user's and Claude's
-    property var defaults: []       // … its defaults, each with muted
+    readonly property alias rules: pref.rules
+    readonly property alias defaults: pref.defaults
+    RulePrefs { id: pref; onChanging: if (r.launcher && r.launcher.level === "rules") r.launcher.keepSelection() }
     property var alarms: []         // alarm list --json's alarms, oldest first
 
     readonly property var levels: ["rules"]
@@ -26,49 +28,7 @@ Item {
                                              : rules.length ? String(rules.length) : undefined,
                                       extra: "signals automation when alarm acknowledge trigger automate sääntö hälytys" })
 
-    function clock(s) { return Qt.formatTime(new Date(s * 1000), "HH:mm") }
-    function day(s) {
-        const d = new Date(s * 1000), now = new Date()
-        return d.toDateString() === now.toDateString() ? clock(s) : Qt.formatDateTime(d, "ddd d.M. HH:mm")
-    }
-    function value(v) { return typeof v === "string" ? "“" + v + "”" : JSON.stringify(v) }
-    readonly property var ops: ({ eq: "is", ne: "is not", contains: "contains", glob: "matches", "in": "is one of",
-                                  lt: "<", le: "≤", gt: ">", ge: "≥" })
-    function cond(c) {
-        const where = c.topic ? c.topic + (c.key ? "@" + c.key : "") + " " : ""
-        if (c.op === "exists") return where + c.field + (c.value === false ? " isn't there" : " is there")
-        return where + c.field + " " + (ops[c.op] || c.op) + " " + value(c.value)
-    }
-    // An action in a few words, as rules_words.py says it on Claude's card, shorter
-    function act(a) {
-        switch (a.type) {
-        case "notify": return "Notify: " + a.title
-        case "alarm": return "Alarm: " + a.text
-        case "remind": return "Remind: " + a.text
-        case "claude": return "Ask Claude" + (a.to ? " (" + a.to + ")" : "") + ": " + a.text
-        case "run": return "Run: " + (a.argv || []).join(" ")
-        case "hold": return "Hold: " + a.text
-        case "tool": return "Tool " + a.tool
-        }
-        return a.type
-    }
-    function when(x) {
-        if (x.on !== "clock") return x.on + (x["for"] ? " for " + x["for"] + " s" : "")
-        const days = x.days || []
-        return "at " + x.at + (days.length && days.length < 7 ? " on " + days.join(", ") : "")
-    }
-    // A rule with a label is named by it, and its second line says when and what; one without is named by what it does
-    // (its topic as the name would only repeat the line under it)
-    function title(x) { return x.label || x["do"].map(act).join(", ") }
-    function line(x) {
-        const parts = [when(x)].concat((x["if"] || []).map(c => "if " + cond(c)), (x["while"] || []).map(c => "while " + cond(c)))
-        return parts.join(" · ") + (x.label ? "  →  " + x["do"].map(act).join(", ") : "")
-    }
-    function flags(x) {
-        return [x.by === "claude" ? "by Claude" : "", x.once ? "once" : "", x.instead ? "instead" : "",
-                x.login ? "at login too" : "", x.expires ? "until " + day(x.expires) : ""].filter(s => s).join(" · ")
-    }
-    function search(x) { return [x.on, x.label || "", (x["do"] || []).map(act).join(" "), x.by || ""].join(" ") }
+    function search(x) { return [x.on, x.label || "", pref.acts(x), x.by || ""].join(" ") }
 
     function footer(level, query) {
         const cur = launcher.results[launcher.selIndex] || {}
@@ -80,7 +40,7 @@ Item {
     function opened() { refresh() }
     function entered(level) { if (level === "rules") refresh() }
     function shiftActivate(it) {}
-    function refresh() { listProc.running = true; alarmProc.running = true }
+    function refresh() { pref.read(); alarmProc.running = true }
 
     function items(level, q) {
         if (level !== "rules") return []
@@ -90,7 +50,7 @@ Item {
             all.push(head("Alarms"))
             all = all.concat(alarms.map(a => ({
                 item: { kind: "rulealarm", id: a.id, name: a.title + (a.text ? ": " + a.text : ""), glyph: "siren",
-                        summary: "since " + day(a.at) + (a.rule ? " · rule " + a.rule : "") },
+                        summary: "since " + pref.day(a.at) + (a.rule ? " · rule " + a.rule : "") },
                 text: a.title, extra: a.text || "" })))
             if (alarms.length > 1) all.push({ item: { kind: "rulealarm", id: "all", name: "Acknowledge all", glyph: "check-check" },
                                               text: "Acknowledge all", extra: "alarms" })
@@ -98,15 +58,15 @@ Item {
         all.push(head("Rules"))
         if (!rules.length) all.push({ item: { kind: "note", name: "None yet: ask Claude (“when the download is done, tell me”)." }, text: "" })
         all = all.concat(rules.map(x => ({
-            item: { kind: "rule", id: x.id, name: title(x), sub: line(x), summary: flags(x) || undefined,
-                    glyph: x.by === "claude" ? "bot" : "zap", armKey: "rule:" + x.id },
-            text: title(x), extra: search(x) })))
+            item: { kind: "rule", id: x.id, name: pref.title(x), sub: pref.line(x), summary: pref.flags(x) || undefined,
+                    glyph: pref.glyph(x), armKey: "rule:" + x.id },
+            text: pref.title(x), extra: search(x) })))
         if (defaults.length) {
             all.push(head("Default notifications"))
             all = all.concat(defaults.map(x => ({
-                item: { kind: "ruledefault", id: x.id, muted: x.muted, name: x.on, sub: x["do"].map(act).join(", "),
+                item: { kind: "ruledefault", id: x.id, muted: x.muted, name: x.on, sub: pref.acts(x),
                         glyph: x.muted ? "bell-off" : "bell", summary: x.muted ? "muted" : undefined, dimmed: x.muted },
-                text: x.on, extra: "default notification " + x["do"].map(act).join(" ") })))
+                text: x.on, extra: "default notification " + pref.acts(x) })))
         }
         return { all: all }
     }
@@ -120,9 +80,7 @@ Item {
         }
         if (it.kind === "rule") { remove(it); return true }
         if (it.kind === "ruledefault") {
-            defaults = defaults.map(x => x.id === it.id ? Object.assign({}, x, { muted: !x.muted }) : x)
-            launcher.keepSelection()
-            doProc.run([scripts + "rules", it.muted ? "unmute" : "mute", it.id])
+            pref.mute(it.id, !it.muted)
             return true
         }
         return false
@@ -138,9 +96,7 @@ Item {
     }
     function remove(it) {
         if (!arm(it.armKey)) return
-        rules = rules.filter(x => x.id !== it.id)
-        launcher.keepSelection()
-        doProc.run([scripts + "rules", "remove", it.id])
+        pref.remove(it.id)
     }
     function arm(key) {
         if (launcher.armed !== key) { launcher.armed = key; disarmTimer.restart(); return false }
@@ -149,15 +105,6 @@ Item {
     }
     Timer { id: disarmTimer; interval: 4000; onTriggered: if (r.launcher) r.launcher.armed = "" }
 
-    // No rules command (an install before the signal bus): empty lists, the level still opens
-    Sh {
-        id: listProc
-        command: [r.scripts + "rules", "list", "--json"]
-        onResult: text => {
-            try { const j = JSON.parse(text); r.rules = j.rules || []; r.defaults = j.defaults || [] }
-            catch (e) { r.rules = []; r.defaults = [] }
-        }
-    }
     Sh {
         id: alarmProc
         command: [r.scripts + "alarm", "list", "--json"]
@@ -165,5 +112,4 @@ Item {
     }
     // One at a time, in order, read back after the last: a quick second change isn't lost (#4755)
     ShQueue { id: ackProc; onDone: if (!busy) alarmProc.reread() }
-    ShQueue { id: doProc; onDone: if (!busy) listProc.reread() }
 }

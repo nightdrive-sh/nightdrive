@@ -1,11 +1,11 @@
 import QtQuick
 import Quickshell
 import "DisplayInfo.js" as Info
-import "BatteryInfo.js" as Batt
+import qs.prefs
 
 // The launcher's Settings › Display (brightness, night light, Screen Mirroring's rows from MirroringLevels.qml, the
-// Arrangement row that opens the Displays window (config/displays: where the screens are, the main one), the keyboard's backlight, and each output's scales and refresh rates) and Battery (charge and state, Low Power Mode, then the details, as in the top bar's battery menu).
-// The brightness rows (screen, keyboard: the row's key) are sliders that Launcher.qml draws (bright, keys, setBright) and
+// Arrangement row that opens Settings' Arrange displays (config/settings/displays: where the screens are, the main one), the keyboard's backlight, and each output's scales and refresh rates) and Battery (charge and state, Low Power Mode, then the details, as in the top bar's battery menu).
+// The brightness rows (screen, keyboard: the row's key) are sliders that LauncherRow.qml draws (bright, keys, setBright) and
 // ←/→ steps (stepBright), also in the root search; Launcher.qml's displayItems() puts them there.
 // Launcher.qml asks it like DefaultAppsLevels (levels, titles, parents, items, activate, footer, entered).
 Item {
@@ -14,16 +14,25 @@ Item {
 
     property var displays: null               // [{ name, desc, scale, opts: [{ value, size }] }] (hypr/scripts/display list)
     property var rates: ({})                  // { output: { chosen: hz or "auto", hz: [...] } } (display rates)
-    property real bright: -1                  // Brightness: 0..1 (hypr/scripts/brightness), -1 = no backlight (a VM) or not read yet
-    property real pendingBright: -1           // the slider's value waiting to be applied (throttled)
-    property real keys: -1                    // Keyboard backlight: 0..1, -1 = none (a desktop) or not read yet
-    property real pendingKeys: -1
-    property string night: ""                 // Night light: on | off (hypr/scripts/nightlight status)
-    property var batt: null                   // Battery: { percent, state, timeText } (upower)
-    property var battDetail: null             // and its details (topbar/scripts/sysinfo battery), null on a desktop
     property bool hasBattery: false           // the machine has its own battery: Settings lists Battery only then
-    property var low: null                    // Low Power Mode (hypr/scripts/low-power status --json), null until read
-    readonly property string brightness: Quickshell.env("HOME") + "/.config/hypr/scripts/brightness"   // reads, sets and steps on the eye's curve
+    // The brightnesses with night light, and the battery with Low Power Mode: prefs/, which Settings' pages use too.
+    // keepSelection: a new percentage rebuilds the rows, which would move the selection to the top
+    Brightness {
+        id: light
+        active: p.launcher !== null && p.launcher.open && p.launcher.level === "display"
+        onChanging: p.launcher.keepSelection()
+        // The rows above the scales appear only now: select the first one (the brightness row)
+        onFound: if (p.launcher.level === "display" && p.launcher.query === "") p.launcher.selectFirst()
+    }
+    BatteryPrefs {
+        id: battery
+        active: p.launcher !== null && p.launcher.open && p.launcher.level === "battery"
+        onChanging: p.launcher.keepSelection()
+    }
+    readonly property alias bright: light.screen       // 0..1, -1 = no backlight (LauncherRow's sliders)
+    readonly property alias keys: light.keys
+    function setBright(v, key) { light.set(v, key) }
+    function stepBright(dir, key) { light.step(dir, key) }
 
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts"
     readonly property var levels: ["display", "otherdisplays", "battery"]
@@ -48,10 +57,10 @@ Item {
     // The brightness and night light rows' footers are Launcher.qml's: the root search has them too
     function footer(level, query) { return "" }
     // On every open: the root search has the brightness and night light rows too
-    function opened() { brightProc.running = true; keysProc.running = true; nightProc.running = true }
+    function opened() { light.read() }
     function entered(level) {
-        if (level === "display") { displayProc.running = true; ratesProc.running = true; brightProc.running = true; keysProc.running = true; nightProc.running = true }
-        if (level === "battery") { battProc.running = true; battDetailProc.running = true; lowProc.running = true }
+        if (level === "display") { displayProc.running = true; ratesProc.running = true; light.read() }
+        if (level === "battery") battery.read()
     }
     function shiftActivate(it) {}
 
@@ -63,14 +72,14 @@ Item {
             const desk = displays
             const out = bright < 0 ? [] : [{ kind: "brightness", key: "screen", name: "Screen", glyph: "sun", summary: Math.round(bright * 100) + "%" }]
             if (keys >= 0) out.push({ kind: "brightness", key: "keys", name: "Keyboard", glyph: "keyboard", summary: Math.round(keys * 100) + "%" })
-            if (night !== "") out.push({ kind: "nightlight", name: "Night light", glyph: "moon", switchOn: night === "on" })
+            if (light.night !== "") out.push({ kind: "nightlight", name: "Night light", glyph: "moon", switchOn: light.night === "on" })
             if (out.length > 0) out.unshift({ kind: "header", name: "Brightness" })
-            // Where the screens are and which is the main one: the Displays window, a picture to drag them in. Always
+            // Where the screens are and which is the main one: Settings' Arrange displays, a picture to drag them in. Always
             // there, also with one screen on (a closed lid hid the laptop's old side rows, #1800), as a virtual screen or
             // a display plugged in later is placed there too
             out.push({ kind: "header", name: "Arrangement" },
                      { kind: "arrange", name: "Arrange displays", glyph: "move", summary: desk.length > 1 ? desk.length + " displays" : undefined,
-                       footer: "Enter: open Displays  ·  drag the screens where they are on your desk" })
+                       footer: "Enter: open Settings  ·  drag the screens where they are on your desk" })
             // Scales the panel divides evenly, shown as the resulting desktop size ("looks like" in macOS); current one marked
             for (const d of desk) {
                 out.push({ kind: "header", name: "Scale" + (desk.length > 1 ? " · " + d.name + (d.desc !== "-" ? "  " + d.desc : "") : "") })
@@ -103,21 +112,18 @@ Item {
         }
         if (level === "battery") {
             // The same as the top bar's battery menu: charge and state, then the details
-            if (batt === null) return l.hint(p.hasBattery ? "Loading…" : "No battery in this computer")
-            const now = Batt.shownState(batt, battDetail), weak = Batt.weakCharger(battDetail)
-            const rows = [{ kind: "stat", name: now.percent + "%  " + Batt.stateText(now.state),
-                            glyph: weak ? "battery-warning" : now.state === "charging" ? "battery-charging" : batt.percent < 40 ? "battery-low" : batt.percent < 60 ? "battery-medium" : "battery-full",
-                            summary: Batt.timeLeft(now) || undefined }]
-            if (weak) rows.push({ kind: "note", name: weak })
+            const c = battery.charge
+            if (c === null) return l.hint(p.hasBattery ? "Loading…" : "No battery in this computer")
+            const rows = [{ kind: "stat", name: c.percent + "%  " + battery.stateText, glyph: battery.glyph, summary: battery.timeLeft || undefined }]
+            if (battery.weak) rows.push({ kind: "note", name: battery.weak })
             // Low Power Mode, and whether the 10 % warning offers it (without power-profiles-daemon: neither)
-            if (low && low.available)
-                rows.push({ kind: "lowpower", name: "Low Power Mode", glyph: "leaf", switchOn: low.state === "on",
+            if (battery.lowAvailable)
+                rows.push({ kind: "lowpower", name: "Low Power Mode", glyph: "leaf", switchOn: battery.lowOn,
                             footer: "Enter: on/off  ·  tuned's power-saver until the charger goes in" },
-                          { kind: "lowsuggest", name: "Suggest at 10 %", glyph: "battery-warning", switchOn: low.suggest,
+                          { kind: "lowsuggest", name: "Suggest at 10 %", glyph: "battery-warning", switchOn: battery.suggest,
                             footer: "Enter: on/off  ·  the low battery warning offers Low Power Mode" })
-            const details = Batt.details(battDetail)
-            if (battDetail) rows.push({ kind: "header", name: "Details" })
-            for (const d of details) rows.push({ kind: "stat", glyph: d.icon, name: d.label, summary: d.detail })
+            if (battery.detail) rows.push({ kind: "header", name: "Details" })
+            for (const d of battery.details) rows.push({ kind: "stat", glyph: d.icon, name: d.label, summary: d.detail })
             return rows
         }
         return []
@@ -127,23 +133,12 @@ Item {
     function activate(it) {
         const l = launcher
         if (it.kind === "brightness") { l.shakeNow(); return true }   // ←/→ or the slider
-        if (it.kind === "nightlight") {
-            l.keepSelection()
-            night = night === "on" ? "off" : "on"
-            Quickshell.execDetached([scripts + "/nightlight", night])
-            return true
-        }
-        if (it.kind === "lowpower" || it.kind === "lowsuggest") {   // Settings › Battery
-            l.keepSelection()
-            const on = it.kind === "lowpower" ? low.state !== "on" : !low.suggest
-            low = Object.assign({}, low, it.kind === "lowpower" ? { state: on ? "on" : "off" } : { suggest: on })
-            Quickshell.execDetached(it.kind === "lowpower" ? [scripts + "/low-power", on ? "on" : "off", "--by", "launcher"]
-                                                           : [scripts + "/low-power", "suggest", on ? "on" : "off"])
-            return true
-        }
-        if (it.kind === "arrange") {      // the Displays window comes next
+        if (it.kind === "nightlight") { light.setNight(light.night !== "on"); return true }
+        if (it.kind === "lowpower") { battery.setLow(!battery.lowOn); return true }        // Settings › Battery
+        if (it.kind === "lowsuggest") { battery.setSuggest(!battery.suggest); return true }
+        if (it.kind === "arrange") {      // Settings' window comes next
             l.open = false
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/displays/displays"])
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nightdrive", "displays"])
             return true
         }
         if (it.kind === "rate") {         // stays open like the scale rows; Hyprland reloads with the new mode
@@ -161,39 +156,6 @@ Item {
         return false
     }
 
-    // keepSelection: the new percentage rebuilds the rows, which would move the selection to the top
-    // key: "keys" = the keyboard's backlight, otherwise the screen's
-    function setBright(v, key) {
-        launcher.keepSelection()
-        if (key === "keys") { keys = v; pendingKeys = v } else { bright = v; pendingBright = v }
-        if (!brightApply.running) brightApply.start()
-    }
-    // ←/→: the brightness keys' own step (the script knows which percent really changes the panel), then the new value
-    function stepBright(dir, key) {
-        if (stepProc.running) return   // a held key: the next repeat takes it from the new value
-        stepProc.key = key
-        stepProc.command = [brightness, key === "keys" ? "kbd" : "screen", dir > 0 ? "up" : "down", "--quiet"]
-        stepProc.running = true
-    }
-    Sh {
-        id: stepProc
-        property string key: ""
-        onResult: text => {
-            const j = text.match(/"brightness": (\d+)/)
-            if (!j) return
-            p.launcher.keepSelection()
-            if (key === "keys") p.keys = parseInt(j[1]) / 100; else p.bright = parseInt(j[1]) / 100
-        }
-    }
-    Timer {
-        id: brightApply; interval: 60
-        onTriggered: {
-            if (p.pendingBright >= 0) Quickshell.execDetached([p.brightness, "screen", String(Math.round(p.pendingBright * 100)), "--quiet"])
-            if (p.pendingKeys >= 0) Quickshell.execDetached([p.brightness, "kbd", String(Math.round(p.pendingKeys * 100)), "--quiet"])
-            p.pendingBright = -1; p.pendingKeys = -1
-        }
-    }
-
     // Display: outputs and their even scales
     Sh {
         id: displayProc
@@ -209,68 +171,10 @@ Item {
         command: [p.scripts + "/display", "rates"]
         onResult: text => { p.launcher.keepSelection(); p.rates = Info.rates(text) }
     }
-    // Brightness: read on entering and every 2 s while there (the brightness keys also work then),
-    // not while the slider is held or a value is waiting to be applied
-    Sh {
-        id: brightProc
-        // The script's percent is on the eye's curve; it fails without a backlight (a VM)
-        command: [p.brightness, "screen"]
-        onResult: text => {
-            if (p.pendingBright >= 0) return
-            const l = p.launcher
-            const first = p.bright < 0
-            const j = text.match(/"brightness": (\d+)/)
-            const v = j ? parseInt(j[1]) / 100 : -1
-            if (v !== p.bright && !first) l.keepSelection()   // changed elsewhere (the brightness keys)
-            p.bright = v
-            // The rows above the scales appear only now: select the first one (the brightness row)
-            if (first && p.bright >= 0 && l.level === "display" && l.query === "") l.selectFirst()
-        }
-    }
-    Sh {
-        id: keysProc
-        command: [p.brightness, "kbd"]
-        onResult: text => {
-            if (p.pendingKeys >= 0) return
-            const j = text.match(/"brightness": (\d+)/)
-            const v = j ? parseInt(j[1]) / 100 : -1
-            if (v !== p.keys && p.keys >= 0) p.launcher.keepSelection()   // changed elsewhere (⌘F1/⌘F2)
-            p.keys = v
-        }
-    }
-    Timer { interval: 2000; repeat: true; running: p.launcher !== null && p.launcher.open && p.launcher.level === "display"; onTriggered: { brightProc.running = true; keysProc.running = true } }
-    Sh {
-        id: nightProc
-        script: '"$HOME/.config/hypr/scripts/nightlight" status'
-        onResult: text => { p.night = text.trim() }
-    }
-    // Battery: read on entering and every 5 s while there
-    Sh {
-        id: battProc
-        script: Batt.SCRIPT
-        onResult: text => {
-            const v = Batt.parse(text)
-            if (v.state === "") { p.batt = null; return }
-            if (JSON.stringify(v) === JSON.stringify(p.batt)) return
-            p.launcher.keepSelection()
-            p.batt = v
-        }
-    }
     // Once at start: a desktop has none, and its Battery page would only say so
     Sh {
         running: true
         script: 'for d in "${NIGHTDRIVE_SYS_CLASS:-/sys/class}"/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && { echo yes; break; }; done'
         onResult: text => { p.hasBattery = text.trim() === "yes" }
     }
-    Sh {
-        id: battDetailProc
-        command: ["bash", "-c", "~/.config/topbar/scripts/sysinfo battery"]
-        onResult: text => { try { p.battDetail = JSON.parse(text) } catch (e) { p.battDetail = null } }
-    }
-    Sh {
-        id: lowProc
-        script: '"$HOME/.config/hypr/scripts/low-power" status --json'
-        onResult: text => { try { p.low = JSON.parse(text) } catch (e) { p.low = null } }
-    }
-    Timer { interval: 5000; repeat: true; running: p.launcher !== null && p.launcher.open && p.launcher.level === "battery"; onTriggered: { battProc.running = true; battDetailProc.running = true; lowProc.running = true } }
 }

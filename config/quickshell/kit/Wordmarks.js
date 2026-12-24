@@ -22,11 +22,11 @@ var files = {
     "Tasks": "tasks.svg",
     "Today": "today.svg",
     "Text": "text.svg",
-    "Displays": "displays.svg",
     "Claude's access": "claude-s-access.svg",
     "Welcome to Nightdrive": "welcome-to-nightdrive.svg",
     "Reader": "reader.svg",
-    "Photos": "photos.svg"
+    "Photos": "photos.svg",
+    "Settings": "settings.svg"
 }
 
 var sizes = {
@@ -50,9 +50,9 @@ var sizes = {
     "Tasks": [ 47.0, 22.44 ],
     "Today": [ 47.0, 22.44 ],
     "Text": [ 37.6, 22.44 ],
-    "Displays": [ 75.2, 22.44 ],
     "Claude's access": [ 141.0, 22.44 ],
     "Welcome to Nightdrive": [ 197.4, 22.44 ],
     "Reader": [ 56.4, 22.44 ],
-    "Photos": [ 56.4, 22.44 ]
+    "Photos": [ 56.4, 22.44 ],
+    "Settings": [ 75.2, 22.44 ]
 }

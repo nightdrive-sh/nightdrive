@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import qs.kit
+import qs.prefs
 import "NotifGroups.js" as Groups
 import "NotifSame.js" as Same
 import "WebappClass.js" as WebappClass
@@ -39,12 +40,9 @@ import "WebappClass.js" as WebappClass
 Singleton {
     id: s
 
-    // ms a popup stays (hover keeps it): launcher › Settings › Notifications › Show for, in the shared settings'
-    // notifications.json ({ "seconds": N }; missing = the default), which sync carries to the other machines
-    readonly property int defaultTimeout: 5000
-    NdSettings { id: prefs; area: "notifications" }
-    readonly property int timeout: prefs.values.seconds > 0 ? prefs.values.seconds * 1000 : defaultTimeout
-    function setSeconds(sec) { prefs.set({ seconds: sec }) }
+    // ms a popup stays (hover keeps it): launcher › Settings › Notifications › Show for
+    NotifTime { id: showFor }
+    readonly property int timeout: showFor.seconds * 1000
     readonly property int maxHistory: 50
     readonly property int maxPopups: 6        // on screen: pinned ones and stacks
     readonly property int maxStack: 5         // cards in a stack; the older ones are in the history

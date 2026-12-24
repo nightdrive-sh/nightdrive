@@ -109,7 +109,7 @@ def write(entries):
 
 def private():
     """The log readable by the user alone, also one from before write() made it so: it stayed 644 until the next change
-    (#1865). `nightdrive mcp install` and `status` (the Access window reads it) call it."""
+    (#1865). `nightdrive mcp install` and `status` (Settings' Access page reads it) call it."""
     try:
         if FILE.stat().st_mode & 0o077:
             FILE.chmod(0o600)

@@ -1,5 +1,5 @@
 -- The screens' arrangement (#1800): where each is, which is the main display and which virtual screens are away, as the
--- Displays window (config/displays) and scripts/arrange save it in ~/.local/state/nightdrive/arrangement:
+-- Displays page (config/settings/displays) and scripts/arrange save it in ~/.local/state/nightdrive/arrangement:
 --
 --     <x> <y> <screen>     its top left corner in layout pixels (after the scale)
 --     away <screen>        a virtual screen out of the pointer's reach

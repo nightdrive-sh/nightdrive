@@ -146,7 +146,7 @@ check_name() {
   [[ $1 != companion ]] || die "companion is Companion's own screen: give the device another name"
 }
 
-# The Displays window's arrangement (config/hypr/arrangement.lua) names a device's output: a rename takes its exact
+# Arrange displays' arrangement (config/hypr/arrangement.lua) names a device's output: a rename takes its exact
 # place along (move_arrangement OLD NEW), and a remove forgets it (move_arrangement OLD), so a later add --beside isn't
 # put where the old one was (#4808). Lines: "X Y OUTPUT", "away OUTPUT"
 move_arrangement() {
@@ -355,7 +355,7 @@ cmd_place() {
   line=$(state_line "$n")
   [[ -n $line ]] || die "$n has no display: vnc-display on $n"
   set_state "$n" "$(awk -v p="$p" '{ $4 = p; print }' <<<"$line")"
-  # Once the Displays window has arranged the screens, its file places this one: the new place goes there too
+  # Once Arrange displays has arranged the screens, its file places this one: the new place goes there too
   # (hypr/scripts/arrange: beside the whole desk on that side, as here, or away)
   local arrange=$HOME/.config/hypr/scripts/arrange out
   if [[ -f $HOME/.local/state/nightdrive/arrangement && -x $arrange ]]; then

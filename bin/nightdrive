@@ -50,7 +50,7 @@ usage() {
   row "theme COMMAND"            "The theme colour, e.g. nightdrive theme color teal"
   row "wallpaper COMMAND"        "The background: list, set, add, remove"
   row "display COMMAND"          "Screens: list, json, scale OUTPUT SCALE, mode OUTPUT WxH (--keep asks)"
-  row "displays"                 "The Displays window: drag the screens where they are, pick the main one"
+  row "displays"                 "Arrange displays in Settings: drag the screens where they are, pick the main one (select OUTPUT)"
   row "arrange [COMMAND]"        "Where the screens are (--json): move, step, side ID SIDE [OF], away, main, reset"
   row "sound [COMMAND]"          "Volume and output as JSON: volume [PCT] [--mute on|off], output [NAME]"
   row "brightness [PCT]"         "Screen brightness in percent (JSON), set when given"
@@ -249,12 +249,21 @@ case ${1:-} in
   mcp) case ${2:-} in
         "") exec python3 "$repo/config/mcp/server.py" ;;               # Dashboard #1761; Claude Code runs it
         install|remove|status) exec python3 "$repo/config/mcp/register.py" "${@:2}" ;;
-        access) [[ ${3:-} == open ]] && exec "$repo/config/claude-access/claude-access" "${@:4}"  # the window
+        access) case ${3:-},${4:-} in                                    # open: the page in Settings, at an area or its details
+                  open,) exec "$repo/bin/settings" claude-access ;;
+                  open,area) exec "$repo/bin/settings" claude-access "${@:5:1}" ;;
+                  open,details) exec "$repo/bin/settings" claude-access "${@:5:1}" details ;;
+                  open,*) echo "usage: nightdrive mcp access open [area AREA | details AREA]" >&2; exit 2 ;;
+                esac
                 exec python3 "$repo/config/mcp/access.py" "${@:3}" ;;  # Settings › Claude › Access
         *) usage >&2; exit 1 ;;
       esac ;;
   welcome) exec "$repo/config/welcome/welcome" "${@:2}" ;;             # Welcome to Nightdrive (launcher › System › Set up Nightdrive)
-  displays) exec "$repo/config/displays/displays" "${@:2}" ;;           # Displays (Settings › Display › Arrange displays)
+  displays) case ${2:-open} in                                         # Settings › Displays › Arrange displays
+              open) exec "$repo/bin/settings" arrange-displays ;;
+              select) exec "$repo/bin/settings" arrange-displays "${@:3:1}" ;;
+              *) echo "usage: nightdrive displays [select OUTPUT]" >&2; exit 1 ;;
+            esac ;;
   ""|help|-h|--help) usage ;;
   *) usage >&2; exit 1 ;;
 esac

@@ -61,7 +61,7 @@ The card lists no keys but ⌃C while Claude works: the rest are these.
   ↑ on the top one or the wheel shows eight, and the list scrolls back as far as the history goes (7 days).
 - **A row** says "in window", "working…", or how it ended when not well. A click or Enter brings its conversation back,
   or its window forward.
-- **Settings › Ask Claude** (⌘,) turns ↑ off (⌘H still opens the list), and the button's name in the bottom bar (the
+- **Settings › Claude › Ask Claude** (⌘, opens the Launcher's page) turns ↑ off (⌘H still opens the list), and the button's name in the bottom bar (the
   robot alone then).
 - **With Ask Claude closed**, the bottom bar's robot looks about while Claude is working, and turns red once it has
   answered. A click on it opens Ask Claude again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
@@ -168,7 +168,7 @@ selected, it asks what to write.
 - **In a Claude Code session** it writes your prompt.
 - **In a terminal** (turn it on in its settings) it writes the command, with a warning if it deletes, overwrites or needs
   root, and runs it only on Enter.
-- **Settings**: Launcher › Settings › Claude writes has the model, instructions of your own and the apps it stays out of.
+- **Settings**: Settings › Claude › Claude writes (or Launcher › Settings) has the model, instructions of your own and the apps it stays out of.
 - **What it sends**: the selected text (or what you type in its card) and the window's class and title go to Anthropic
   through Claude Code, only when you press the key. Claude has no tools there, not even your MCP servers or claude.ai
   connectors, and nothing is saved as a session.
@@ -282,11 +282,12 @@ Undo is on the notification for an hour; then Redo undoes the undo.
 
 ## Settings › Claude › Access
 
-![The Access window on the Normal level: each area's Read, Modify and Delete, Allow or Ask; Notifications and What's on screen ask before a read](screenshots/claude-access.jpg)
+![Claude's access on the Normal level: each area's Read, Modify and Delete, Allow or Ask; Notifications and What's on screen ask before a read](screenshots/claude-access.jpg)
 
 Launcher › Settings › Claude › *Access*, much like the privacy settings of a phone:
 
-- **On or off** at the top: whether Claude Code has Nightdrive's tools at all.
+- **On or off** at the top: whether Claude Code has Nightdrive's tools at all (also [Settings](settings.md) › Claude ›
+  Nightdrive's tools).
 - **The level** sets every area at once:
   - *Strict*: only Nightdrive's docs and status, so Claude can explain how things work.
   - *Normal*, the default: reading your mail, contacts, calendar, notes, recordings, notifications or a window on screen
@@ -294,7 +295,7 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   - *Open*: everything allowed.
 
   Once you change any choice below, the level shows as *Custom* (from the level you changed).
-- **Areas…** opens the Access window (`nightdrive mcp access open`). Each area has up to three choices, **Read**,
+- **Areas…** opens [Settings](settings.md) › Claude › Access (`nightdrive mcp access open`). Each area has up to three choices, **Read**,
   **Modify** and **Delete**, each *Allow*, *Ask* or *No*:
   - *Allow*: Claude does it when it needs to (a change comes with Undo).
   - *Ask*: Nightdrive's card asks you each time, showing what Claude wants to read, change or delete. A read's card
@@ -459,7 +460,7 @@ lets it reach (`files: home` is all your files), and for a plugin the repositori
 commands and editing files, is set in Claude Code. A command can do what a tool here can't without asking: `nightmail`
 sends mail, `nightdrive mcp access level open` changes these choices.
 
-So keep Claude Code asking before commands. The Access window, its page in Settings and `nightdrive mcp status` warn
+So keep Claude Code asking before commands. Settings › Claude › Access, its page in the Launcher and `nightdrive mcp status` warn
 you, naming each rule, if your `~/.claude/settings.json` or `settings.local.json`:
 
 - allows any command (`Bash`, `Bash(*)`), or any arguments to a shell, an interpreter, `nightdrive` or a command that
@@ -539,7 +540,7 @@ while it is empty; if something new is in the way, nothing moves back.
 ## What Claude never gets
 
 - Passwords and the keyring, and the windows Claude never sees (password managers, private browser windows, the
-  apps you list in Launcher › Settings › Claude writes › Not in these apps): Claude sees no title of theirs and no
+  apps you list in Settings › Claude › Not in these apps): Claude sees no title of theirs and no
   picture, and Ask Claude offers nothing from them.
 - Hidden files and folders (`~/.ssh`, `~/.config`…): not listed, opened, moved, renamed, trashed or sent with Ferry,
   on any level, and nothing is moved into one or given a name that starts with a dot.
@@ -556,7 +557,7 @@ to Anthropic as part of that session, like anything else Claude reads.
 
 ## Turning it off
 
-- One area, or one of its Read, Modify and Delete: *No* in the Access window.
+- One area, or one of its Read, Modify and Delete: *No* in Settings › Claude › Access.
 - Everything but the docs: the level *Strict*.
 - All of it: the switch at the top of Access, or `nightdrive mcp remove`. `nightdrive mcp install` gives the tools back,
   and `nightdrive mcp status` tells whether they're on.

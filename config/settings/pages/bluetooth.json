@@ -1,0 +1,18 @@
+{
+  "name": "Bluetooth",
+  "glyph": "bluetooth",
+  "words": "wireless",
+  "sections": [
+    { "name": "", "rows": [
+      {"id": "bluetooth-on", "name": "Bluetooth", "glyph": "bluetooth", "words": "on off wireless radio"}
+    ] },
+    { "name": "Devices", "rows": [
+      {"id": "bluetooth-devices", "name": "Devices", "glyph": "bluetooth", "words": "headphones mouse keyboard connect disconnect battery"},
+      {"id": "bluetooth-scan", "name": "Scan for devices", "glyph": "bluetooth-searching", "words": "pair add new find search"}
+    ] },
+    { "name": "More", "rows": [
+      {"id": "bluetooth-hidden", "name": "Show unnamed devices", "glyph": "eye", "words": "hidden nameless address"},
+      {"id": "bluetooth-settings", "name": "Bluetooth settings…", "glyph": "settings", "words": "blueman remove unpair adapter"}
+    ] }
+  ]
+}

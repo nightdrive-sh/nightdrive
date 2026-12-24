@@ -50,7 +50,7 @@ for l in "$HOME"/.config/* "$HOME"/.config/{systemd/user,systemd/user/wireplumbe
   fi
 done
 
-for d in hypr hyprpolkitagent topbar fuzzel kitty ghostty alacritty foot quickshell screensaver greeter welcome displays; do   # hyprpolkitagent: the polkit password prompt's size; greeter: the lock at startup (greeter/lock.qml) and the preview; welcome: Welcome to Nightdrive; displays: the Displays window
+for d in hypr hyprpolkitagent topbar fuzzel kitty ghostty alacritty foot quickshell screensaver greeter welcome; do   # hyprpolkitagent: the polkit password prompt's size; greeter: the lock at startup (greeter/lock.qml) and the preview; welcome: Welcome to Nightdrive
   link "$repo/config/$d" "$HOME/.config/$d"
 done
 # foot's config includes your local.ini and won't start without one
@@ -94,6 +94,8 @@ link "$repo/config/wireplumber/wireplumber.conf.d/51-bt-no-headset-autoswitch.co
 link "$repo/config/systemd/user/wireplumber.service.d/50-nightdrive-forget-network-sound.conf" "$HOME/.config/systemd/user/wireplumber.service.d/50-nightdrive-forget-network-sound.conf"
 
 link "$repo/config/applications/nm-connection-editor.desktop" "$HOME/.local/share/applications/nm-connection-editor.desktop"   # Fedora ships none
+# Settings (config/settings): its entry and icon, with Exec's full path, which a link can't have
+"$repo/bin/settings" install
 # slack:, zoommtg: … links of apps with no Linux version: a notification instead of the portal's "No Apps available"
 link "$repo/config/applications/nightdrive-app-link.desktop" "$HOME/.local/share/applications/nightdrive-app-link.desktop"
 # macbook_mic alias for dictation (voxtype): the MacBook's mic on Apple Silicon, the default mic elsewhere

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.prefs
 
 // The launcher's System › Install pages: Software (Search, and Browse's categories), Webapp (your own, by name and
 // address, and the ready-made ones), Recommended and Plugins. Install itself is a static list in Launcher.qml. Enter on a
@@ -20,7 +21,8 @@ Item {
     property var swCat: ({ key: "", name: "" })   // the open category (level swcat)
     property var swList: null                 // its rows (pkg-search --list), null = loading
     property string webName: ""               // Webapp: the name, while asking for the address
-    property var pluginList: null             // Recommended, Plugins and Webapp's ready-made ones: [{ id, name, icon, desc, installed, group, off, external }] (nightdrive plugins), null = loading
+    PluginList { id: plugins }
+    readonly property var pluginList: plugins.list   // Recommended, Plugins and Webapp's ready-made ones, null = loading
 
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts"
     readonly property var inputs: ["webname", "webaddr"]   // text fields: ⌘⇧V pastes into them (ClipPicker)
@@ -42,13 +44,13 @@ Item {
     function entered(level) {
         if (level === "swsearch") results = []
         if (level === "swcat") { swList = null; swProc.command = [scripts + "/pkg-search", "--list", swCat.key]; swProc.reread() }
-        if (level === "plugins" || level === "recommended" || level === "webapp" || level === "ndapps") pluginsProc.running = true
+        if (level === "plugins" || level === "recommended" || level === "webapp" || level === "ndapps") plugins.read()
     }
     function shiftActivate(it) {}
     // A category from elsewhere too (Default apps › Find more)
     function openCategory(key, name) { swCat = { key: key, name: name }; launcher.go("swcat") }
     // The list again after a plugin was turned on or off (its details card)
-    function reloadPlugins() { pluginsProc.running = true }
+    function reloadPlugins() { plugins.read() }
 
     function items(level, q) {
         const l = launcher
@@ -205,15 +207,5 @@ Item {
         path: Quickshell.env("HOME") + "/.config/quickshell/data/software.json"; printErrors: false
         watchChanges: true; onFileChanged: reload()
         onLoaded: { try { n.swCats = JSON.parse(text()).categories || [] } catch (e) { n.swCats = [] } }
-    }
-    // Recommended, Plugins and Webapp: plugins.txt via `nightdrive plugins` (id, name, icon, description, default,
-    // installer, installed 1/0, group, folder, off 1/0, source repo/external)
-    Sh {
-        id: pluginsProc
-        command: [Quickshell.env("HOME") + "/.local/bin/nightdrive", "plugins"]
-        onResult: text => {
-            n.pluginList = text.split("\n").map(l => l.split("\t")).filter(f => f.length >= 8)
-                .map(f => ({ id: f[0], name: f[1], icon: f[2], desc: f[3], installed: f[6] === "1", group: f[7], off: f[9] === "1", external: f[10] === "external" }))
-        }
     }
 }

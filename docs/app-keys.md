@@ -53,8 +53,7 @@ records.
 | Controllers | ← → ↑ ↓ and `h` `j` `k` `l` go over the drawing, from control to control; ← from the left edge goes to the sidebar |
 | Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text, `h` ← fold a group in it; while writing ⏎ is a new line and ⌘K a link |
 | Today | `r` asks Claude's suggestions again, ← → `h` `l` go between Overview's cards (⏎ `o` open) |
-| Displays | ← → ↑ ↓ move a screen, Tab ⇧Tab pick another, `Esc` closes the window |
-| Claude access | ← → `h` `l` go between Read, Modify and Delete, `1`–`3` pick Allow, Ask or No, `Esc` closes the window |
+| Settings | ← → step a slider; `h` `j` `k` `l` and the arrows move among Background's pictures; in Arrange displays ← → ↑ ↓ move a screen and Tab ⇧Tab pick another; in Claude's access ← → `h` `l` go between Read, Modify and Delete, and `1`–`3` pick Allow, Ask or No |
 | Studio | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW, and `x` shows the Mixer; `1`–`4` pick the roll's grid, and in Songs Tab goes to its Hub switch; with notes selected, ← → ↑ ↓ (⇧↑ ⇧↓ an octave) move them |
 | Reader | ← → turn the page (on the shelf, the book before or after); ← from the first goes to the sidebar, `s` saves a story |
 | Photos | `h` `l` ← → go to the photo before or after, on the timeline and with one open; ← `h` from the first go to the sidebar, and ⏎ on an open photo goes back |

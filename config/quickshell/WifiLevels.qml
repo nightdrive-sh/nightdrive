@@ -86,6 +86,7 @@ Item {
         id: wifi
         active: s.shown && s.level === "wifi"
         onChanging: s.sel()
+        onTurned: TopBar.refresh("wifi")
         onPasswordNeeded: ssid => { askFor = ssid; s.launcher.go("wifipw") }
     }
     function wifiRows() {

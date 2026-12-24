@@ -9,7 +9,7 @@ are in [The top bar](top-bar.md).
   same folder, with Claude Code in the same conversation. Press again for the one before it.
 - **Background apps**: ⌘W only hides chat apps and the music player, so they keep running. Their shortcut brings them
   straight back, as does a click on their notification, and ⌘Q quits them. A new message doesn't pop them up on its own.
-  Launcher › Settings › Apps › In the background picks which apps (a web app, say), Nightdrive's own list too.
+  Settings › Apps › In the background picks which apps (a web app, say), Nightdrive's own list too.
 - **A fullscreen window** (a game) isn't closed by a stray key: ⌘W or ⌘Q asks you to press it again within 2 seconds.
 - **Tabs**: ⌘⇧G makes a window a group. Hiding, closing or moving a tab takes only that tab; the rest stay.
 - **The drawer**: ⌘⇧D puts the window in it, and in the drawer sends it back to the workspace and place it came from. A
@@ -17,7 +17,7 @@ are in [The top bar](top-bar.md).
 
 ## Default apps
 
-Launcher › Settings › Apps › Default apps (or `nightdrive defaults`) picks what opens links, mail, folders, text, code,
+Settings › Apps › Default apps (or `nightdrive defaults`) picks what opens links, mail, folders, text, code,
 images, video, music, PDFs and calendar files, and which terminal ⌘Enter opens: kitty, Ghostty, foot, Alacritty or
 WezTerm. Hyper B, F and E open the browser, Files and Email you chose.
 
@@ -35,7 +35,7 @@ WezTerm. Hyper B, F and E open the browser, Files and Email you chose.
 
 ## App shortcuts
 
-Launcher › Settings › Apps › App shortcuts picks which app Hyper + a letter or digit opens. Your choice replaces a
+Settings › Apps › App shortcuts picks which app Hyper + a letter or digit opens. Your choice replaces a
 default, Nightdrive's or a plugin's, and a key in your own config ([the order](make-it-yours.md#keybindings)). The other shortcuts are in the config files ([Make it yours](make-it-yours.md)).
 
 ## Web apps
@@ -54,7 +54,7 @@ Launcher › System › Install › Webapp makes any site an app window. System 
 
 ## Login apps
 
-Launcher › Settings › Apps › Startup (or ⌥Enter on an app in the Launcher) picks what starts at login. Background apps
+Settings › Apps › Startup (or ⌥Enter on an app in the Launcher) picks what starts at login. Background apps
 start hidden. Only 1Password, if installed, is on by default: its SSH agent and the Passwords level need it.
 
 ## Mouse
@@ -100,7 +100,7 @@ The controller's Xbox button opens [Games](../plugins/games/README.md) (without 
 d-pad, A and B work there. While a Steam game runs, the button is Steam's. Launcher › Games lists the same games.
 
 **Game Mode** disables CPU power saving, so games stutter less: otherwise the CPU slows down between frames. It takes
-more power and battery. Launcher › Settings › Game Mode, or `nightdrive game-mode`:
+more power and battery. Settings › System › Game Mode, or `nightdrive game-mode`:
 
 - **While playing** (`playing`, the switch in Games): on when a game starts, off when it ends, back to the power profile
   from before. Pick another profile during a game, and yours stays. It knows the games Games lists, Steam's and your apps', and needs Games on.
@@ -125,7 +125,7 @@ it sooner.
 
 ## Remote login
 
-Launcher › Settings › Remote login lets you SSH into this computer from another one. It is off by default.
+Settings › System › Remote login (or Launcher › Settings) lets you SSH into this computer from another one. It is off by default.
 
 - It works over Tailscale from anywhere, and on the networks you allow. Each network asks with a notification the first
   time (safe at home or work, not at a café), a cable again behind another router.

@@ -2,7 +2,7 @@
 """arrange [--json] | move ID X Y | step ID SIDE | side ID SIDE [OF] | away ID | main ID | reset
 
 Where the screens are next to each other (#1800): the laptop's own, the external displays and the virtual ones (VNC
-Display's iPads), as the Displays window (config/displays) shows and moves them. The arrangement is a file,
+Display's iPads), as Settings' Arrange displays shows and moves them. The arrangement is a file,
 ~/.local/state/nightdrive/arrangement, which display.lua and virtual-display.lua read (arrangement.lua) at every load:
 
     <x> <y> <screen>     its top left corner in layout pixels (after the scale)
@@ -213,7 +213,7 @@ def save(all_screens, reload=True, new_main=False, target=None):
     partial = any(is_desk_key(k) and k not in present for k in whole)
     gone = {s["key"] for s in all_screens if s["away"]}
     chosen = next((s["key"] for s in all_screens if s["main"]), None)
-    lines = ["# The screens' places (arrange, the Displays window); read by config/hypr/arrangement.lua"]
+    lines = ["# The screens' places (arrange, Settings' Arrange displays); read by config/hypr/arrangement.lua"]
     set_main = None
     if partial:
         # The set's places are its own: a screen of the whole one off now (the lid closed) goes to the whole one shifted

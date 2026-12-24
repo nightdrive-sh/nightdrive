@@ -93,9 +93,9 @@ cancelled here too ([Claude follows up](claude.md#claude-follows-up)).
 ## Places
 
 A place is a name for the Wi-Fi networks where you are, so your computer needs no location service. At the office, pick
-Launcher › Settings › Places › "*network* is…", run `nightdrive places add work`, or tell Claude "this network is work".
+Settings › Network › Places › *network* › New place…, run `nightdrive places add work`, or tell Claude "this network is work".
 
-Enter on a place lists its networks: Enter twice takes one off, and typing a name adds another. A network may be in two
+Enter on a place lists its networks: `d` takes one off, and *Add another network…* adds one by its name. A network may be in two
 places (eduroam).
 
 **Arriving** is joining one of the place's networks after 2 hours away, so a lunch nap doesn't count and a weekend

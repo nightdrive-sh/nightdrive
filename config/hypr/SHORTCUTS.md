@@ -13,7 +13,7 @@
   Hyper E            Email
   F8 (play)          Play/pause {!deck}
   Hyper W            WhatsApp {whatsapp}
-  Hyper S            Slack {slack}
+  Hyper S            Settings (a search over them all)
   Hyper Y            YouTube {youtube}
   ⌘ Esc / F3         Notifications (history, do not disturb)
   ⌘ Ctrl L           Lock screen

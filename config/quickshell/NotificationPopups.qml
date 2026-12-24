@@ -8,7 +8,7 @@ import "NotifGroups.js" as Groups
 // app's default action or its window), right click, × or a two-finger swipe right = dismiss (a closed stack: all of it),
 // the mouse over a stack keeps it.
 // Hyprland blurs what's behind the cards (layer rule in hypr/rules.lua, namespace nightdrive-notifications).
-// Always on the main screen (MainScreen.qml, the Displays window's Main display), not the focused one (#3741).
+// Always on the main screen (MainScreen.qml, Arrange displays' Main display), not the focused one (#3741).
 PanelWindow {
     id: win
 

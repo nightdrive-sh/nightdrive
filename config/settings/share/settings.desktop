@@ -1,0 +1,13 @@
+[Desktop Entry]
+# link.sh copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH may not have
+# ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Settings
+GenericName=Nightdrive Settings
+Comment=The desktop's settings, with a search over them all
+Keywords=settings;preferences;options;configuration;control;
+Icon=nightdrive-settings
+Exec=settings
+Terminal=false
+Categories=Settings;
+StartupNotify=false
