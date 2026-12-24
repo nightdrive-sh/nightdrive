@@ -18,7 +18,8 @@ ShellRoot {
         implicitWidth: 1100
         implicitHeight: 700
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: quit()
+        function quit() { keep.close() }
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         AppOption { id: option }
@@ -109,8 +110,8 @@ ShellRoot {
             target: "inbox"
             function refresh(): void { store.raw = ""; store.refresh() }
             // `inbox show ID`: picked, from the inbox or the archive it is in
-            function pick(id: string): void { store.follow(id, false); win.listOpen = false }
-            function pickArchived(id: string): void { store.follow(id, true); win.listOpen = false }
+            function pick(id: string): void { keep.drop(); store.follow(id, false); win.listOpen = false }
+            function pickArchived(id: string): void { keep.drop(); store.follow(id, true); win.listOpen = false }
             // `press N`: the open message's button N (0 the first), as a click: a run or land one asks on its card first
             function press(n: int): void { win.ask(n) }
         }
@@ -150,12 +151,12 @@ ShellRoot {
                     },
                     "delete": () => win.askDelete(),
                     undo: () => toast.act(),
-                    sidebar: () => win.toggleSidebar()
+                    sidebar: () => win.toggleSidebar(), quit: () => win.quit()
                 })
                 navDoes: ({
                     open: () => win.fromFolders(), back: () => win.fromFolders(), panes: () => win.fromFolders(), close: () => win.fromFolders(),
                     views: i => nav.openAt(i),
-                    sidebar: () => win.toggleSidebar()
+                    sidebar: () => win.toggleSidebar(), quit: () => win.quit()
                 })
                 ownRepeats: ["⇧J", "⇧K", "s"]
                 own: ({
@@ -278,6 +279,8 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
     }
 
+    // Where the window is, over a restart, a crash and a reload on save (#5906)
+    InboxKeep { id: keep; win: win; store: store; list: list; view: view }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

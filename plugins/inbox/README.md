@@ -38,6 +38,7 @@ Nightdrive's own ([Inbox](../../docs/inbox.md)), so a session can leave one even
 
 - **Several selected:** `a`, `u` and `d` act on them all: `u` marks them read, or unread when they all are read.
 - **Read:** a message is marked read once it has been open a moment, so moving past one with the arrows leaves it unread. In Unread the open one stays in the list until you move on; one you mark unread (`u`) stays unread while it is open.
+- **Where you were:** after a restart, an update or a crash Inbox opens on the same message and scroll. Closed by you it opens on the same row of the sidebar, its newest message open.
 - **Pictures** show large, two side by side where there is room (a before and an after); a click shows one over the window. Sound files (ogg, wav, mp3, m4a, flac, opus) come next, each with Play, its length and a Copy button for its name; one plays at a time, so starting another stops it. Other files are listed under them, and a click on a file's row opens it in its app.
 - **A button that runs a command** shows the whole command while the pointer is on it. Pressing it only shows a card with the command and the folder it runs in; `Enter` there runs it, in the background, its output in `~/.local/state/nightdrive/inbox-runs/`. Nothing runs by itself.
 - **A red sender:** a message from neither a Claude session nor an app (a terminal, a script) has its sender in red: nothing says who left it, so look at its buttons first.

@@ -31,6 +31,7 @@ Item {
     signal notice(string text, bool danger)
     readonly property QtObject sounds: files.sounds    // its sound files' player, for p and ← → (shell.qml)
     readonly property var message: store.message
+    readonly property alias page: flick        // what scrolls, for the window's place (InboxKeep)
     readonly property int margin: width < 520 ? 22 : 40
     function scroll(d) { flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + d)) }
     function home() { flick.contentY = 0 }
