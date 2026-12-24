@@ -234,7 +234,7 @@ ShellRoot {
         readonly property string sourceName: (sources[source] || {}).name || ""     // an open story's or book's Back says it
         readonly property bool shelving: sourceKind === "books" || sourceKind === "magazines"
         property var stories: []            // the source's, in the order its front page shows them
-        property var readNow: ({})          // read in this session: they stay on New, dimmed, until the next fetch
+        property var readNow: ({})          // {id: its score then}, read in this session: they stay on New where they were, dimmed
         // The shelf's books: the ones being read first, the last opened first; then the newest files
         readonly property var shelf: (sourceKind === "magazines" ? magazines : books).slice().sort((a, b) =>
             ((b.progress > 0 && b.progress < 0.995) - (a.progress > 0 && a.progress < 0.995)) || (b.opened || 0) - (a.opened || 0) || b.added - a.added)
@@ -259,7 +259,7 @@ ShellRoot {
             source = Math.min(source, sources.length - 1)
             const s = sources[source]
             let list = []
-            if (s.kind === "new") list = items.filter(x => x.score > 0 || readNow[x.id]).sort((a, b) => b.score - a.score)
+            if (s.kind === "new") list = items.filter(x => x.score > 0 || readNow[x.id]).sort((a, b) => (b.score || readNow[b.id]) - (a.score || readNow[a.id]))
             else if (s.kind === "saved") list = items.filter(x => x.saved)
             // Read later: the newest put there first, as the queue grows at its top (#5399)
             else if (s.kind === "later") list = items.filter(x => x.later).sort((a, b) => b.later - a.later)
@@ -314,7 +314,7 @@ ShellRoot {
         // view will give them, so a filter() meanwhile keeps it
         function markRead(st, opened) {
             if (!st.read) {
-                const r = Object.assign({}, readNow); r[st.id] = true; readNow = r
+                const r = Object.assign({}, readNow); r[st.id] = st.score || 1e-9; readNow = r
                 stories = stories.map(x => x.id === st.id ? Object.assign({}, x, { read: true }) : x)
                 const next = ReadMarks.markRead(store.items, store.feeds, st.id)
                 if (next) { store.items = next.items; store.feeds = next.feeds; newCount = ReadMarks.newCount(next.items) }

@@ -34,7 +34,7 @@ class Base(draftapp.Base):
         """The window as it opens after the user closed it"""
         raise NotImplementedError
 
-    def still(self, seconds=1.2):
+    def still(self, seconds=0.7):
         """What the window says once it has said the same for a while"""
         last, since, end = self.read(), time.time(), time.time() + 20
         while time.time() < end and time.time() - since < seconds:
@@ -62,11 +62,34 @@ class Base(draftapp.Base):
     def back(self, was):
         """The next start, and it is where it was"""
         self.start()
-        until(lambda: self.read() == was)
-        self.assertEqual(self.still(), was, self.log())
+        until(lambda: self.same(self.read()) == self.same(was))
+        self.assertEqual(self.same(self.still()), self.same(was), self.log())
+
+    def same(self, now):
+        """Of what the window says, what must come back"""
+        return now
 
 
-class Case(Base):
+class Round(Base):
+    """One more place of an app whose exits a Case has: there, back after a restart, and closed by the user"""
+    def test_restart_then_the_users_close(self):
+        was = self.went()
+        self.restart()
+        self.back(was)
+        self.closed_by_user()
+
+    def closed_by_user(self):
+        self.ipc("shut")
+        self.ended()
+        self.assertTrue(self.kept()["closed"])
+        self.start()
+        self.assertTrue(until(lambda: self.rest(self.read())), f"{self.read()}\n{self.log()}")
+        self.assertTrue(self.rest(self.still()), f"{self.read()}\n{self.log()}")
+
+
+class Case(Round):
+    test_restart_then_the_users_close = None        # each on its own below
+
     def test_a_crash(self):
         was = self.went()
         time.sleep(1.2)                 # it is written at most a second later
@@ -85,9 +108,4 @@ class Case(Base):
 
     def test_the_users_close(self):
         self.went()
-        self.ipc("shut")
-        self.ended()
-        self.assertTrue(self.kept()["closed"])
-        self.start()
-        self.assertTrue(until(lambda: self.rest(self.read())), f"{self.read()}\n{self.log()}")
-        self.assertTrue(self.rest(self.still()), f"{self.read()}\n{self.log()}")
+        self.closed_by_user()

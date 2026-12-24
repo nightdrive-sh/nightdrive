@@ -54,7 +54,7 @@ class Data(placeapp.Base):
             function read(): string {
                 const a = article.place(), p = front.preview.place()
                 return JSON.stringify({ ready: store.loaded && library.loaded && !place.kept, source: win.sourceName, count: win.stories.length,
-                    story: (win.stories[front.current] || {}).title || "", top: front.listTop(), page: front.page,
+                    story: (win.stories[front.current] || {}).title || "", top: front.listTop(), page: front.listMode ? 0 : front.page,
                     open: win.reading ? win.reading.title : "", index: win.readingIndex, at: win.reading && a ? [a.b, a.start, article.page] : null,
                     pane: front.split && p ? [p.b, p.dy] : null, feeds: win.feedsPage ? feedsView.current : -1, fromFeeds: win.fromFeeds,
                     book: win.book ? win.book.title : "", loading: article.loading, sideKeys: win.sideKeyed })
@@ -116,10 +116,11 @@ class Article(Data, placeapp.Case):
         return (now["source"], now["open"], now["top"]["row"], now["top"]["dy"], now["count"]) == ("Feed 1", "", 0, 0, STORIES) \
             and now["story"].startswith("Story 1.0")
 
-    def test_the_list_under_it(self):
+    def test_a_restart(self):
         was = self.went()
         self.restart()
         self.back(was)
+        # And the list under it
         self.ipc("closeAll")
         now = self.still()
         self.assertEqual((now["open"], now["top"], now["story"]), ("", was["top"], was["story"]))
@@ -156,7 +157,7 @@ store.save(store.ITEMS, {i: x for i, x in items.items() if not x["title"].starts
         self.assertEqual((now["source"], now["open"], now["top"]["row"]), ("New", "", 0))
 
 
-class Pane(Data, placeapp.Case):
+class Pane(Data, placeapp.Round):
     """New, its list with the story beside it scrolled down: what was read this time stays in it, dimmed"""
     go = "win.pickSource(0); front.step(7)"
 
@@ -167,12 +168,26 @@ class Pane(Data, placeapp.Case):
         time.sleep(0.5)
         self.ipc("pane", "2")
         self.assertTrue(until(lambda: (self.read()["pane"] or [0])[0] > 1), self.read())
+        self.ipc("scroll", "1500")
+        self.assertTrue(until(lambda: self.read()["top"]["row"] > 8), self.read())
+
+    def test_what_was_read_keeps_its_row(self):
+        """The list at its top, its first stories read: a read one has no score any more, and went to New's end, and
+        the list's scroll and the pick after it"""
+        self.start()
+        self.ipc("source", "0", target="reader")
+        self.assertTrue(until(lambda: self.kept().get("place", {}).get("read")), self.kept())
+        was = self.still()
+        self.assertEqual(was["top"]["row"], 0)
+        self.restart()
+        self.start()
+        self.assertEqual(self.still(), was)
 
     def rest(self, now):
         return now["source"] == "New" and now["top"]["row"] == 0 and now["pane"] is None
 
 
-class Cards(Data, placeapp.Case):
+class Cards(Data, placeapp.Round):
     """The front page's cards, turned on"""
     layout = "front"
     go = "win.pickSource(win.sourceOf(store.feeds[2].id)); front.turn(1); front.turn(1)"
@@ -197,7 +212,7 @@ class Cards(Data, placeapp.Case):
         return (now["source"], now["page"]) == ("Feed 2", 0) and now["story"].startswith("Story 2.0")
 
 
-class Feeds(Data, placeapp.Case):
+class Feeds(Data, placeapp.Round):
     """The Feeds page, its second feed picked: the sidebar's More, which stays after the user's close too"""
     go = "win.openFeeds(); feedsView.pick(1)"
 
@@ -208,7 +223,7 @@ class Feeds(Data, placeapp.Case):
         return now["feeds"] == 0
 
 
-class Book(Data, placeapp.Case):
+class Book(Data, placeapp.Round):
     """A book from the shelf, which comes once the library has been read"""
     go = 'win.pickSource(win.sourceOf("books")); win.openBook(win.shelf[0])'
 

@@ -64,6 +64,12 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 - **Only the public web:** a feed's stories, pictures and redirects never lead to this computer or your local network. A feed you add on the local network yourself (a NAS's) is read, with what it links to.
 - **[Companion](../../docs/companion.md)** has your feeds too, on an iPad or a phone, while the computer is on: New, Read later, Saved and each feed, as a front page or a list, and a story in the same type. What you read, save or put in Read later there is the window's too.
 
+### Where you were
+
+- **After a restart, an update or a crash** Reader opens where it was: the feed, the story picked, the list's scroll, and the article open at its page, or the book.
+- **Closed by you** (⌘W, ⌘Q, `reader quit`) it opens next time on the same feed or page of the sidebar, its list at the top and nothing open.
+- **An article gone** meanwhile leaves its list, and a feed gone leaves New. The place is this computer's own, in `~/.local/state/reader/place.json`.
+
 ### New
 
 - **New** has the unread stories of the last three days, the most important first.
@@ -124,7 +130,7 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 | `reader import FILE.opml`, `reader export` | Feeds from another reader, and to it |
 | `reader library` | The books and magazines Reader finds, as JSON |
 | `reader add-books PATH…` | Copies EPUBs and PDFs, and a folder's with its subfolders, into the library, as a drop on the window does (JSON of what was added and skipped) |
-| `reader restart`, `quit`, `log` | After a change to Reader, and its QML errors |
+| `reader restart`, `quit`, `log` | After a change to Reader (it comes back where it was), closes it, and its QML errors |
 
 The headlines and text are set in Newsreader (Production Type, SIL Open Font License), which comes with Reader.
 

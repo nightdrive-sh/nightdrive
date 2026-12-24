@@ -79,7 +79,7 @@ FocusScope {
     property bool listLaid: false           // false as the pages turn to the list, which then starts at their story
     // Where it was before Reader went (ReaderPlace.qml): the keyboard's story, or the one now at its row; the list's
     // scroll and the pane's
-    function listTop() { return listMode ? storyList.top() : null }
+    function listTop() { return listMode ? storyList.place() : null }
     function resume(id, row, top, pane) {
         const i = stories.findIndex(s => s.id === id)
         storyList.still = true

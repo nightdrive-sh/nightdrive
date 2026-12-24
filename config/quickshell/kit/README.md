@@ -80,6 +80,7 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `Key` | One key cap, Raycast's way: a square a little lighter than its ground, a name (esc, HYPER) wider. The launcher uses it too (`import qs.kit as Kit`) |
 | `AppDictation` | Where dictation goes in the window when no text field has the keys (#4221): one in each of the app's windows, `pick` a function that gives the window's field the keys and returns its name (or `""`: none now, e.g. a menu open). The main window's has `ipc: true` (the `dictation` target's `focus()`, which `hypr/scripts/dictate field` calls just before the words are typed) and lists the others in `more`. A visible text field with the keys keeps them. Tasks |
 | `AppKeep` | Where the app is (in the `ShellRoot` or a `Scope`, not a window), kept over Quickshell's reload on save (a change to its QML, a task landed in dev): `name` (its own, the same every reload), `state` bound to the place as plain values (a folder, the picked row's id, a field's text and cursor, whether it has the keys: `focus`, not `activeFocus`, which a window not in front loses); `loaded(kept)` comes once Quickshell has loaded, after `Component.onCompleted`, with the last state, or null on a first start: open as before. With `wait` the app calls `done()` once it has put the place back (after its rows come); until then nothing is written but `amend({…})`, put in the last state for a reload that comes before it (Notes, closed meanwhile). Files, Mail, Notes (Tasks' `ViewKeep` is its own) |
+| `AppPlace` | Where the app is, kept past the app itself (#5904), in `~/.local/state/<name>/place.json`: a restart, an update or a crash comes back to all of it, the user's own close only to the sidebar's choice. `state` and `rest`, `loaded(kept)`, `wait` and `done()`, `close()` and `leave()`: below, *The app's place*. It holds an `AppKeep`, so an app with one needs no other for the same things. Example, Reader (`ReaderPlace.qml`); tests in `appplace_test.py`, an app's own on `placeapp.py` |
 | `AppDraft` | What is written and not yet saved or sent, on disk (`drafts.py`, `~/.local/state/nightdrive/drafts/NAME`) from a second after the first key until it is, so a closed window, a crash or a kill doesn't lose it (beside `AppKeep`, which only outlives a reload): `name`, `value` bound to what isn't saved (plain values; null: nothing, and it is gone from the disk), `put(value, reloaded)` gets back what the last window left and returns true once the app has it, `ready` (an editor that holds one thing at a time is free), `wait` (until the app's own `AppKeep` is live), `inWindow` (it sits inside a window, as New task's), `failed(why)`, `now()` (a message went: don't wait the second), `closing` (set while the app waits for something before `quit()`: a reload then closes it all the same). The window closes through its `quit()`, not `Qt.quit()`; `stop` in `app.sh` goes through it too (`leave`: what the app does first). Two windows never take the same one. Calendar, Contacts, Tasks, Story, Forge and the shell's New task; Text has its own over `drafts.py`. An app's test: a `draft_test.py` on `draftapp.py` |
 | `AppReload` | One in each app's `shell.qml` (`AppReload {}`, beside its windows): a change to the app's QML reloads it once the files have settled (a second without a write, no git command holding its `index.lock`), not on each write of a checkout, `git apply` or `nightdrive update`, which reloaded it on half-written files, with Quickshell's "Config reload failed" popup for each (#3821). Quickshell's own watcher is off; `reload_watch.py` watches what the app reaches (its folder, `kit/`, a linked `Theme.qml`). `reloading()` comes right before the reload, for an app whose `AppKeep` isn't written on each key (Text). Tests: `reload_watch_test.py`, `reload_sandbox_test.py` (sandbox; `--compare` shows the change without it) |
 | `AppTestKeys` | One in each of the app's windows (`AppTestKeys {}`, `testkeys_test.py` checks): under `nightdrive testwin` the window's focus is active without Hyprland's, so `testwin keys` reach it with no focus moved and the window the user is in never blinks inactive (#4266), its `Shortcut {}`s too (made `Qt.ApplicationShortcut`, #4311: two windows of one program with the same key enabled then fire neither). Elsewhere it does nothing |
@@ -134,6 +135,31 @@ Bind `state` to the app's own properties, never to `visible` or `activeFocus`: t
 a reload takes the old window down, just before its state is handed on (Calendar's panels have a `shown` of their own).
 What it opens on a first start moves from `Component.onCompleted` to `onLoaded`, so a reload doesn't open it first and
 then move. The keys go back to a field after the window is laid out (`Qt.callLater`).
+
+### The app's place
+
+`AppKeep` lives as long as the process; `AppPlace` is its place on the disk too, so an app opens again where it was
+however it ended (#5904). One in the `ShellRoot`, as `AppKeep`:
+
+    AppPlace {
+        id: place
+        name: "reader"                              // its folder in ~/.local/state
+        state: ({ source: win.sourceKey, open: win.openId, y: list.contentY })     // where it is: ids and scrolls
+        rest: ({ source: win.sourceKey })           // what stays after the user's own close: the sidebar's choice
+        wait: true                                  // the rows are read first: done() once it is back
+        onLoaded: kept => { if (kept) win.resume(kept); else place.done() }     // the state, the rest, or null
+    }
+
+- **The two exits**: `place.close()` where the user closes the window (`onClosed`, ⌘Q's `quit`), `place.leave()` in the
+  app's `leave` IPC, which `restart` asks; then `Qt.quit()`. `<app> quit` is a close too, and `kit/app.sh` says so.
+  A crash, a kill or the session's end says nothing: the place counts as open until told otherwise.
+- **What is gone** meanwhile (a removed article) leaves its list, a list that is gone the first page. The app decides,
+  in what it does with `kept`. Putting a place back marks nothing read and sends nothing.
+- **A scroll** is best kept by the top row's id and how far it is scrolled past: rows are of different heights, and new ones come above.
+- Written at most once a second, beside and renamed. A place that takes the app down as it opens is tried twice, then
+  only `rest` comes.
+- What is written and not saved isn't a place: `AppDraft`.
+- Its test: a `place_test.py` on `placeapp.py` (`kit-example`'s to copy), and the app in `appplace_test.py`'s `APPS`.
 
 The app's command (`nightmail`, `deck-window`) sources `kit/app.sh` through the same link, after setting `QS_DIR`,
 `APP_TITLE` (the window's title) and `APP_IPC` (its IpcHandler's target): it starts the window or brings it forward,

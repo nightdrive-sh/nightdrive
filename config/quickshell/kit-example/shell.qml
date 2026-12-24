@@ -193,6 +193,9 @@ ShellRoot {
         }
     }
     // `example restart` (kit/app.sh) asks this first: the place is written, and comes back whole
-    IpcHandler { target: "leave"; function quit(): void { place.leave(); Qt.quit() } }
+    IpcHandler {
+        target: "leave"
+        function quit(): void { place.leave(); Qt.quit() }
+    }
     AppReload {}
 }

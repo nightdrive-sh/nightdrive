@@ -32,7 +32,7 @@ Scope {
                 feeds: w.feedsPage, fromFeeds: w.fromFeeds, feed: root.feedsView.currentId, feedsY: root.feedsView.list.contentY - root.feedsView.list.originY,
                 story: st ? st.id : "", row: root.front.current, top: root.front.listTop(),
                 pane: root.front.split ? root.front.preview.place() : null,
-                read: Object.keys(w.readNow),       // New keeps them, dimmed: without them its rows would move
+                read: w.readNow,        // New keeps them where they were: without them its rows would move
                 open: w.reading ? w.reading.id : "", at: w.reading ? root.article.place() : null,
                 book: w.book ? w.book.id : "",
                 shelf: w.shelving && w.shelf[root.shelf.current] ? w.shelf[root.shelf.current].id : "", shelfY: root.shelf.scrolled
@@ -60,9 +60,7 @@ Scope {
         if (!k || !store.loaded) return
         if ((k.book || k.source === "books" || k.source === "magazines") && !library.loaded && !noLibrary) return
         kept = null
-        const read = {}
-        for (const id of k.read || []) read[id] = true
-        w.readNow = read
+        w.readNow = Object.assign({}, k.read)
         if (typeof k.sidebar === "boolean") w.sidebarChoice = k.sidebar
         const at = w.sourceOf(k.source)
         w.source = Math.max(0, at)

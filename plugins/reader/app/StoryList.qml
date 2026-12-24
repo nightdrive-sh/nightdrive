@@ -36,27 +36,27 @@ ListView {
     // New stories, or one read, start a ListView over from its top: the row at the top goes back there, by its story and
     // how far it was scrolled past, as the rows aren't all as high. Also how the place is kept (ReaderPlace.qml, #5904)
     onStoriesChanged: {
-        const at = top(), was = model || []
+        const at = place(), was = model || []
         saw = sees(was.findIndex(s => s.id === currentId))
         model = stories
-        if (at) toTop(at, was)
+        if (at) toPlace(at, was)
     }
     Component.onCompleted: if (!model) model = stories
     property bool saw: false                // the keys' story was in sight before the last new stories
     // A place put back holds while the window gets its size: its rows' heights come from the width
     property var held: null
-    function resume(at) { held = at; saw = false; toTop(at, null); holdTimer.restart() }
-    function again() { if (held) toTop(held, null) }
+    function resume(at) { held = at; saw = false; toPlace(at, null); holdTimer.restart() }
+    function again() { if (held) toPlace(held, null) }
     Timer { id: holdTimer; interval: 1500; onTriggered: list.held = null }
-    function top() {
+    function place() {
         const i = count ? indexAt(width / 2, contentY) : -1
         // Between two rows: the one after the gap
         const n = i >= 0 ? i : count ? indexAt(width / 2, contentY + spacing) : -1
         const row = n >= 0 ? itemAtIndex(n) : null
         return row && model[n] ? { id: model[n].id, dy: Math.round(contentY - row.y), row: n } : null
     }
-    // at: from top(); was: the stories then, when known. One that is gone gives its place to the next that isn't
-    function toTop(at, was) {
+    // at: from place(); was: the stories then, when known. One that is gone gives its place to the next that isn't
+    function toPlace(at, was) {
         let i = stories.findIndex(s => s.id === at.id), dy = at.dy
         for (let n = at.row + 1; i < 0 && was && n < was.length; n++) { i = stories.findIndex(s => s.id === was[n].id); dy = 0 }
         if (i < 0) { i = Math.min(at.row, stories.length - 1); dy = 0 }
