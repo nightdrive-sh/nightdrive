@@ -14,7 +14,7 @@ ShellRoot {
         implicitWidth: 1280
         implicitHeight: 820
         color: studio.look.bg
-        onClosed: studio.leave()
+        onClosed: studio.close()
 
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         Engine { id: engine }
@@ -256,6 +256,9 @@ ShellRoot {
             return null
         }
         // kit/app.sh's stop (`nightstudio quit`, restart) asks this first, before it kills the window
-        IpcHandler { target: "leave"; function quit(): void { studio.leave() } }
+        IpcHandler { target: "leave"; function quit(): void { studioKeep.leave(); studio.leave() } }
     }
+    // Where the window is, over a restart, a crash and a reload (#5906)
+    StudioKeep { id: studioKeep; studio: studio }
+    Connections { target: studio; function onClosedByUser() { studioKeep.close() } }
 }

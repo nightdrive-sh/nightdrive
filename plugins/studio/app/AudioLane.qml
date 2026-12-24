@@ -351,6 +351,12 @@ Item {
         else if (x > to + flick.width - margin) to = x - flick.width + margin
         flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, to))
     }
+    // Where the view is, and back there (StudioKeep), as the roll's
+    function place() { return { zoom: zoom, beat: flick.contentX / ppb } }
+    function resume(p) {
+        zoom = Math.max(minZoom, Math.min(maxZoom, p.zoom || 1))
+        Qt.callLater(() => { flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, (p.beat || 0) * ppb)) })
+    }
     function zoomBy(dir) {
         const px = playBeat * ppb - flick.contentX
         const at = px >= 0 && px <= flick.width ? px : flick.width / 2

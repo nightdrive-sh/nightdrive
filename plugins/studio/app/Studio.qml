@@ -226,8 +226,9 @@ Item {
             hubSync.poke()      // a rename or a move to the trash: its export follows
             songFiles.songsCame()
             if (song.project) return
-            // The first start: the newest song, or the demo for a new user
-            if (list.length) studio.engine.send({ cmd: "load", path: list[0].path })
+            // The first start: the song open before a restart or a crash (StudioKeep), else the newest, or the demo for a new user
+            if (!list.some(s => s.path === studio.wanted)) studio.wanted = ""
+            if (list.length) studio.engine.send({ cmd: "load", path: studio.wanted || list[0].path })
             else studio.engine.send({ cmd: "demo", path: studio.folder + "/First song.studio" })
         }
         function onLoaded(path, project) {
@@ -243,6 +244,12 @@ Item {
         function onFailed(message) {
             studio.say(message, true)
             studio.demoName = ""
+            // The song from before can't be read: the newest other one
+            if (!song.project && studio.wanted) {
+                const other = studio.songList.find(s => s.path !== studio.wanted)
+                studio.wanted = ""
+                if (other) studio.engine.send({ cmd: "load", path: other.path })
+            }
             if (studio.replacing) { studio.replacing = false; studio.keepSongs = false; studio.newSong(true) }
         }
         function onRebanked() {
@@ -354,6 +361,9 @@ Item {
     function trackMenu(i) { trackList.openMenu(i) }
     function songMenu(i) { return songsPanel.menuFor(i) }
 
+    // The user's own close (the window's, ⌘Q): the next start opens the newest song at its start (StudioKeep)
+    signal closedByUser()
+    function close() { closedByUser(); leave() }
     // Quitting (the window closed, ⌘Q, `nightstudio quit`): what is still to be saved first, then the engine
     function leave() {
         // A take is put on its track and saved first (#5318)
@@ -404,6 +414,7 @@ Item {
     // replacing: such a load is on its way, and one that fails makes a new song instead, as the window must never
     // stay on the trashed one, where nothing is saved
     property bool replacing: false
+    property string wanted: ""                // the song to open at the start (StudioKeep)
     function openOther(gone) {
         const other = songList.find(s => s.path !== gone && songFiles.gone.indexOf(s.path) < 0)
         if (other) { takes.stop(); keepSongs = true; replacing = true; engine.send({ cmd: "load", path: other.path }) }
