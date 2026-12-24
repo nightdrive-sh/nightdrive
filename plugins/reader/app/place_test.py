@@ -53,7 +53,7 @@ class Data(placeapp.Base):
         return """
             function read(): string {
                 const a = article.place(), p = front.preview.place()
-                return JSON.stringify({ ready: store.loaded && library.loaded && !place.kept, source: win.sourceName, count: win.stories.length,
+                return JSON.stringify({ ready: store.loaded && library.loaded && !place.kept, source: win.sourceName, count: win.stories.length, unread: store.items.filter(s => !s.read).length,
                     story: (win.stories[front.current] || {}).title || "", top: front.listTop(), page: front.listMode ? 0 : front.page,
                     open: win.reading ? win.reading.title : "", index: win.readingIndex, at: win.reading && a ? [a.b, a.start, article.page] : null,
                     pane: front.split && p ? [p.b, p.dy] : null, feeds: win.feedsPage ? feedsView.current : -1, fromFeeds: win.fromFeeds,
