@@ -39,14 +39,6 @@ uninstall_app() {
   echo "Text is out of your apps."
 }
 
-# The window quits by itself once it has kept what isn't saved, the last words too (TextKeep.leave); one that doesn't
-# answer is stopped after this all the same (app_command)
-let_go() {
-  running || return 0
-  ipc leave 2>/dev/null || return 0
-  for _ in $(seq 30); do running || return 0; sleep 0.1; done
-}
-
 usage() {
   cat <<USAGE
 Usage: text [FILE…] | text command
@@ -68,8 +60,8 @@ case ${1:-open} in
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;
-  restart|quit) let_go; app_command "$@" ;;
-  open|log)  app_command "$@" ;;
+  # The window quits by itself once it has kept what isn't saved, the last words too (TextKeep's leave)
+  open|restart|quit|log)  app_command "$@" ;;
   --) open_files "${@:2}" ;;
   -*) usage >&2; exit 2 ;;
   *)  open_files "$@" ;;

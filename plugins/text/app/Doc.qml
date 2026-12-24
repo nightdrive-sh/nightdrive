@@ -77,7 +77,12 @@ Item {
         dirty = false
     }
 
-    // As it was before a reload or when the window closed (TextKeep.place): its unsaved text over the file, still
+    // Its scroll, kept with it (TextKeep)
+    readonly property int scrolled: scroll.place ? scroll.place.y : 0
+    onScrolledChanged: edited()
+    KeepScroll { id: scroll; view: flick }
+
+    // As it was before a reload or when the window closed (TextKeep.entry): its unsaved text over the file, still
     // unsaved; a conflict if the file has changed since that text started from it
     function restore(kept) {
         if (typeof kept.text === "string") {
@@ -87,6 +92,7 @@ Item {
             origin = conflicted ? kept.base || "" : ""      // kept again it is still a conflict, not one with base
         }
         area.cursorPosition = Math.min(kept.cursor || 0, area.length)
+        scroll.resume({ y: kept.y })
     }
 
     // then(ok): after the save, ok when it was written (quitting and closing wait for it)
