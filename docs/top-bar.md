@@ -29,7 +29,7 @@ Plugins add menus of their own.
 
 - **The list keeps its order** while it is open, so a row picked with the keys stays put: paired mice, keyboards and
   controllers first, then sound, then the rest, by name; connecting only changes a row's check. Devices a scan finds
-  come below, each new one last. The launcher's Bluetooth page is the same.
+  come below, each new one last. The Bluetooth page of Settings and of the launcher is the same.
 - **A device that connects** shows a notification with **Disconnect**, for headphones that join every computer they
   know. It disconnects them from this one and keeps them paired.
 - **A keyboard's code** to type shows in the menu, or as a notification while the menu is closed.
@@ -40,7 +40,7 @@ Plugins add menus of their own.
 
 ## Displays
 
-**Arrange displays** (Launcher › Settings › Display, or `nightdrive displays`) shows the screens as tiles. Drag them
+**Arrange displays** ([Settings](settings.md#arrange-displays) › Displays, or `nightdrive displays`) shows the screens as tiles. Drag them
 where they stand on your desk, the laptop's too with the lid closed, and the pointer crosses where they meet. A drop
 applies at once.
 
@@ -67,7 +67,13 @@ own: the whole screen or one window.
 ## Battery
 
 **Low Power Mode** is tuned's power-saver profile, and turns the icon yellow. The low battery warning at 10 % offers to
-turn it on, and plugging in the charger turns it off. Launcher › Settings › Battery has both switches.
+turn it on, and plugging in the charger turns it off. Settings › System › Power has both switches.
+
+**A charger too weak** for what the computer uses: when the battery has drained for half a minute with the charger in,
+the icon is a yellow battery with a "!", and the menu says why ("Charger too weak: 30 W in, 45 W used", the watts where the
+computer tells them). A battery resting at its charge limit doesn't count. The 10 % and 5 % warnings come
+with such a charger in too. For a notification, make a rule on
+`battery.charger_weak` ([Signals](signals.md)).
 
 When the battery is low (under 20 % as the laptop goes to sleep, and each minute from 5 %), the open windows are kept. If
 it runs out, the next login asks whether to open them again, each on its workspace.
@@ -106,7 +112,7 @@ There is none when you turn Wi-Fi off, or right after waking up. It follows Netw
 Launcher › Settings › Notifications › Internet connection turns it off.
 
 When the Wi-Fi chip's firmware stops answering (seen on a Mac after moving between access points: no networks found,
-and turning Wi-Fi off and on doesn't help), the Wi-Fi menu and Settings › Wi-Fi offer **Reset Wi-Fi**. It starts the
+and turning Wi-Fi off and on doesn't help), the Wi-Fi menu and Settings › Network › Wi-Fi offer **Reset Wi-Fi**. It starts the
 chip's driver again, which asks for your password, instead of a restart. `nightdrive network wifi reset` does the same.
 
 ## Sound

@@ -36,7 +36,7 @@ ferry_send_files, through check), so these are also the rules Claude's file tool
   files restore NAME…              back from the trash to where they were (the names trash gives)
   files check PATH… [--json]       the files PATHs would send (a folder: its files), each where it really is, or the
                                    reason none may go; --json: {files: [paths], size: their bytes}
-  files folders [--json]           what the Access window offers for the folders Claude can use: home's own (by
+  files folders [--json]           what Settings' Access page offers for the folders Claude can use: home's own (by
                                    xdg-user-dir) and the folders at its top; --json: [{item, path}]
   files mkdir | move | rename | move-back …
                                    a new folder, a move into a folder, a new name, and their undo: files_move.py
@@ -190,7 +190,7 @@ def cmd_check(a):
         print("\n".join(map(str, files)))
 
 
-# --- folders (what the Access window offers to add: AccessFolders.qml) --------------------------------------------
+# --- folders (what Settings' Access page offers to add: AccessFolders.qml) --------------------------------------------
 
 def cmd_folders(a):
     rows = [{"item": word, "path": str(user_dir(key))} for word, key in STANDARD.items()]

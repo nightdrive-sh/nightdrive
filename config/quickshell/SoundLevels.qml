@@ -1,5 +1,7 @@
 import QtQuick
 import Quickshell
+import qs.prefs
+import "prefs/Steps.js" as Steps
 
 // The launcher's Settings › Sound and its Headphones page: the top bar's VolumeMenu, OutputList and HeadphonesMenu as
 // launcher rows, so the launcher doesn't hand over to a menu. Headphones is here too because it is Sound's sublevel and
@@ -32,7 +34,7 @@ Item {
     function opened() {}
     function entered(level) {
         if (level === "sound") soundRefresh()
-        if (level === "headphones") hpProc.running = true
+        if (level === "headphones") head.read()
     }
     function shiftActivate(item) {}
 
@@ -48,19 +50,16 @@ Item {
         if (it.kind === "sounddev") {
             sel()
             const src = snd.sources.find(x => x.id === it.id), d = snd.sinks.find(x => x.id === it.id)
-            snd.pick(src || d || { id: it.id }, src !== undefined)
-            if (d && d.airplay) Quickshell.execDetached([snd.airplayCheck, "notify", d.node])   // warns if it refuses audio
+            if (d) snd.useOutput(d); else snd.pick(src || { id: it.id }, src !== undefined)
             return true
         }
         if (it.kind === "btmic") { snd.useBtMic(it.card); return true }
         if (it.kind === "hpdev") {
             sel()
-            if (it.current) Quickshell.execDetached([eq, "disconnect"])
-            else Quickshell.execDetached(["pactl", "set-default-sink", hp.sink])
-            hpSoon.restart()
+            if (it.current) head.disconnect(); else head.use()
             return true
         }
-        if (it.kind === "hpmode") { sel(); hpSet.command = [eq, "anc", it.name]; hpSet.running = true; return true }
+        if (it.kind === "hpmode") { sel(); head.setAnc(it.name); return true }
         return false
     }
 
@@ -70,11 +69,7 @@ Item {
         sel()
         if (key === "mic") snd.setMicVolume(v); else snd.setVolume(v)
     }
-    function stepSlider(key, dir) {
-        const p = Math.round(sliderValue(key) * 100)
-        const n = dir > 0 ? (Math.floor(p / 5) + 1) * 5 : (p % 5 === 0 ? p - 5 : Math.floor(p / 5) * 5)
-        setSlider(key, Math.max(0, Math.min(100, n)) / 100)
-    }
+    function stepSlider(key, dir) { setSlider(key, Steps.next(sliderValue(key), dir)) }
 
     // ================= Sound (SoundState.qml, as VolumeMenu and OutputList) =================
     SoundState {
@@ -114,54 +109,30 @@ Item {
         return r
     }
 
-    // ================= Headphones (as in HeadphonesMenu: topbar/scripts/eq info) =================
-    readonly property string eq: Quickshell.env("HOME") + "/.config/topbar/scripts/eq"
-    property var hp: ({})
+    // ================= Headphones (as in HeadphonesMenu: prefs/HeadphonePrefs.qml) =================
+    HeadphonePrefs {
+        id: head
+        active: s.shown && s.level === "headphones"
+        onChanging: s.sel()
+        onTurned: TopBar.refresh("headphones")
+    }
+    readonly property alias hp: head.info
     function hpRows() {
         if (!hp.sink) return hint("No headphones connected")
         const r = [{ kind: "hpdev", name: hp.name, glyph: "headphones", current: !!hp.default, summary: hp.codec || undefined,
                      trailGlyph: hp.default ? "check" : undefined }]
-        // Battery: AirPods per pod and case (hypr/scripts/headphones-ctl), other headphones the level BlueZ reports
-        const pods = (hp.airpods && hp.airpods.pods) || {}
-        const bats = ["left", "right", "case"].filter(k => pods[k]).map(k => Object.assign({ key: k }, pods[k]))
-        if (bats.length === 0 && /^\d+$/.test(hp.battery || "")) bats.push({ key: "", level: parseInt(hp.battery) })
-        if (bats.length > 0) r.push({ kind: "header", name: "Battery" })
-        for (const b of bats) {
-            const where = b.key === "case" ? (b.stale ? "earlier" : b.charging ? "charging" : "")
-                        : b.charging ? "charging" : ({ ear: "in ear", out: "out", case: "in case" })[b.where] || ""
-            r.push({ kind: "battery", name: ({ left: "Left", right: "Right", case: "Case", "": "Battery" })[b.key], value: b.level / 100,
-                     charging: !!b.charging, dimmed: !!b.stale, low: b.level < 20 && !b.charging && !b.stale,
-                     glyph: b.charging ? "zap" : b.where === "ear" ? "ear" : "battery-medium",
-                     summary: b.level + "%" + (where ? " · " + where : "") })
-        }
-        if ((hp.ancModes || []).length > 1) {
+        if (head.batteries.length > 0) r.push({ kind: "header", name: "Battery" })
+        for (const b of head.batteries)
+            r.push({ kind: "battery", name: b.name, value: b.level / 100, charging: !!b.charging, dimmed: !!b.stale, low: b.low,
+                     glyph: b.charging ? "zap" : b.where === "ear" ? "ear" : "battery-medium", summary: head.batteryText(b) })
+        if (head.hasAnc) {
             r.push({ kind: "header", name: "Listening mode" })
-            const icons = { "Noise cancelling": "ear-off", "Adaptive": "sparkles", "Transparency": "ear", "Passive": "mic-audio-lines" }
-            const rank = m => { const i = Object.keys(icons).indexOf(m); return i < 0 ? 99 : i }   // in the menu's order
-            for (const m of hp.ancModes.slice().sort((a, b) => rank(a) - rank(b)))
-                r.push({ kind: "hpmode", name: m, glyph: icons[m] || "headphones", trailGlyph: hp.anc === m ? "check" : undefined })
+            for (const m of head.ancModes)
+                r.push({ kind: "hpmode", name: m, glyph: head.ancIcon(m), trailGlyph: hp.anc === m ? "check" : undefined })
         }
         r.push({ kind: "header", name: "More" })
         if (hp.airpods) r.push({ kind: "action", name: "AirPods settings…", glyph: "settings", cmd: ["qs", "ipc", "call", "airpods", "open"] })
-        r.push({ kind: "menu", name: "Equalizer…", glyph: "sliders-horizontal", target: "headphones",
-                 summary: hp.preset && hp.preset !== "off" ? hp.preset : "off" })
+        r.push({ kind: "menu", name: "Equalizer…", glyph: "sliders-horizontal", target: "headphones", summary: head.eqOn ? hp.preset : "off" })
         return r
-    }
-    Timer { interval: 2000; repeat: true; running: s.shown && s.level === "headphones"; onTriggered: hpProc.running = true }
-    Timer { id: hpSoon; interval: 800; onTriggered: hpProc.running = true }
-    Sh {
-        id: hpProc
-        command: [s.eq, "info"]
-        onResult: text => {
-            let v
-            try { v = JSON.parse(text) } catch (e) { return }
-            if (JSON.stringify(v) === JSON.stringify(s.hp)) return
-            s.sel()
-            s.hp = v
-        }
-    }
-    Sh {
-        id: hpSet
-        onResult: () => { hpProc.running = true; TopBar.refresh("headphones") }
     }
 }

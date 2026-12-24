@@ -54,7 +54,7 @@ PanelWindow {
     // The dot between groups: a quiet grey from the theme
     readonly property color line: Qt.rgba(Theme.dim.r, Theme.dim.g, Theme.dim.b, 0.38)
 
-    // The main screen (MainScreen.qml: the Displays window's Main display)
+    // The main screen (MainScreen.qml: Arrange displays' Main display)
     readonly property var mainScreen: MainScreen.screen
     readonly property var sessions: Claude.sessions
     readonly property var items: Groups.row(sessions, Claude.keptLeads)

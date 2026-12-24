@@ -16,30 +16,14 @@ commands and the window runs those (Ops.qml).
 - Unlike `nightdrive files` (Claude's rules), this is the user's own hand: hidden files and folders outside home are
   theirs to move too. What the user can't write, the system refuses, and the error says so.
 """
-import ctypes, errno, os, re, shutil, signal, stat, tempfile, time
+import errno, os, re, shutil, signal, stat, sys, tempfile, time
 from pathlib import Path
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/quickshell/kit"))
+from noreplace import rename_noreplace  # noqa: E402,F401  (Files' other modules take it from here)
 
 CHUNK = 1 << 20              # bytes read and written at a time: a progress line between chunks at most every TICK
 TICK = 0.1                   # seconds between progress lines
-
-
-AT_FDCWD = -100
-RENAME_NOREPLACE = 1
-_libc = ctypes.CDLL(None, use_errno=True)
-
-
-def rename_noreplace(src, dst):
-    """src to dst, never over what is at dst"""
-    fn = getattr(_libc, "renameat2", None)
-    if fn is not None:
-        if fn(AT_FDCWD, os.fsencode(src), AT_FDCWD, os.fsencode(dst), RENAME_NOREPLACE) == 0:
-            return
-        err = ctypes.get_errno()
-        if err not in (errno.EINVAL, errno.ENOSYS):     # a disk without it (some network ones): checked by hand
-            raise OSError(err, os.strerror(err), str(src))
-    if os.path.lexists(dst):
-        raise OSError(errno.EEXIST, os.strerror(errno.EEXIST), str(dst))
-    os.rename(src, dst)
 
 
 class Refused(Exception):

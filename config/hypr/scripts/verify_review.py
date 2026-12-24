@@ -23,14 +23,14 @@ ENDINGS = ("", "s", "es", "er", "ers", "ing")
 RISKS = (
     ("deletes, moves or saves user data",
      ("delete", "erase", "trash", "move", "rename", "remove", "archive", "save", "backup", "restore", "undo", "sync",
-      "isync", "draft", "drafts", "fsops"),
+      "isync", "draft", "drafts", "fsops", "noreplace"),
      r"^config/backup/|^plugins/mail/lib/empty\.py$|^plugins/disk-usage/lib/clean\.py$"),
     ("sends something out",
      ("send", "outgoing", "outbox", "compose", "smtp", "push", "upload", "share", "sharepicker", "vncshare", "remote"),
      r"^config/hub/|^plugins/(ferry|localsend|vnc-display|tailscale)/"),
     ("access (Claude's, ssh)",
      ("access", "permit", "permission", "permissions", "sshd"),
-     r"^config/claude-access/|^config/mcp/(allowed|areas|confirm|mask|levels|registry|pace|server|register"
+     r"^config/settings/access/|^config/mcp/(allowed|areas|confirm|mask|levels|registry|pace|server|register"
      r"|claude_rules)\.py$|^config/mcp/tools/|(^|/)mcp\.json$|^plugins/tasks/lib/(mcp_servers|turn|plan_mode)\.py$"
      r"|^config/quickshell/ClaudeAccess|^config/hypr/scripts/(ask-claude\.d/|terminal-or-claude$|claude-setup$)"),
     ("passwords",

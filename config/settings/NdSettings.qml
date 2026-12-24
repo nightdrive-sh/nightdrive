@@ -1,0 +1,1 @@
+../quickshell/NdSettings.qml

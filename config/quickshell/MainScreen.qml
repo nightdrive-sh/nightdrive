@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 
 // The main screen, for what belongs on one screen and not the focused one: the sessions bar and the notifications
-// (#3741). It is the Main display of the Displays window (the "main" line of arrangementFile, arrangement.lua), else
+// (#3741). It is the Main display of Arrange displays (the "main" line of arrangementFile, arrangement.lua), else
 // the one with workspace 1 (where everything comes back to, virtual-display.lua), else the first external one (it has
 // 1–9, display.lua), never a virtual one (a tablet over VNC). Workspace 1 alone wasn't enough: empty and not shown,
 // Hyprland drops it, and the bar went to the first screen, the laptop's (#3294).

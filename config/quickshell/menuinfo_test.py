@@ -19,7 +19,7 @@ const lib = (f, names) => new Function(fs.readFileSync(process.argv[1] + "/" + f
                                        + "; return { " + names + " }")()
 const N = lib("Nmcli.js", "split, error, networks")
 const D = lib("DisplayInfo.js", "list, rates, withScale, withRate, scaleArgs, rateArgs")
-const B = lib("BatteryInfo.js", "parse, stateText, timeLeft, details")
+const B = lib("BatteryInfo.js", "parse, stateText, timeLeft, details, weakCharger, shownState")
 const input = JSON.parse(fs.readFileSync(0, "utf8"))
 console.log(JSON.stringify((() => { %s })()))
 """
@@ -77,6 +77,11 @@ class MenuInfo(unittest.TestCase):
         self.assertEqual([(r["label"], r["detail"], r.get("danger", False)) for r in node("return B.details(input)", b)],
                          [("Temperature", "46 °C", True), ("Cycles", "0", False)])
         self.assertEqual(node("return B.details(null)"), [])
+
+    def test_weak_charger(self):
+        ask = "return input.map(b => [B.weakCharger(b), B.shownState({ percent: 60, state: 'charging', timeText: '5 min' }, b).state])"
+        self.assertEqual(node(ask, [None, {}, {"charger": {"weak": False, "text": ""}}, {"charger": {"weak": True, "text": "Too weak"}}]),
+                         [["", "charging"]] * 3 + [["Too weak", "discharging"]])
 
 
 if __name__ == "__main__":

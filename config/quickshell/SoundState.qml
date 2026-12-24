@@ -19,6 +19,8 @@ Scope {
 
     property real volume: 0
     property bool muted: false
+    property bool volumeRead: false   // wpctl has answered: before it, 0 is no volume to step from
+    property bool micRead: false
     property real pending: -1         // set here, not yet by wpctl
     property real micVolume: 0
     property bool micMuted: false
@@ -89,6 +91,7 @@ Scope {
         command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
         onResult: text => {
             const v = s.level(text)
+            if (v) s.volumeRead = true
             if (v && !s.held && s.pending < 0) { s.put({ volume: v.volume, muted: v.muted }) }
         }
     }
@@ -97,6 +100,7 @@ Scope {
         command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
         onResult: text => {
             const v = s.level(text)
+            if (v) s.micRead = true
             if (v && !s.micHeld && s.micPending < 0) { s.put({ micVolume: v.volume, micMuted: v.muted }) }
         }
     }
@@ -118,6 +122,11 @@ Scope {
             Quickshell.execDetached(["bash", "-c", 'wpctl set-default "$1" && "$2" release', "_", String(d.id), s.btMic])
         else Quickshell.execDetached(["wpctl", "set-default", String(d.id)])
         soon.restart()
+    }
+    // An output picked from a list: an AirPlay speaker that refuses audio says so
+    function useOutput(d) {
+        pick(d, false)
+        if (d.airplay) Quickshell.execDetached([airplayCheck, "notify", d.node])
     }
     Sh {
         id: dumpProc

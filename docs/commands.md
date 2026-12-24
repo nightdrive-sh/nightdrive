@@ -33,6 +33,7 @@
 | `nightdrive appearance` | The wallpaper, theme, night light and the top bar's look now, as JSON |
 | `nightdrive sync` | The shared settings the same on every machine, through the Hub ([sync](sync.md)): `sync join [--name NAME] [--reinstalled]` once per machine, then `sync` (`--dry-run`, `--keep here\|there`), `sync status` (`--json`), `--no-programs` |
 | `nightdrive sync programs` | The programs synced to every machine ([sync](sync.md#programs)) and their state here (`--json`); `programs install` installs the missing ones after asking (`--yes`), `programs skip SRC ID` never installs one here (`unskip` again), `add`/`forget SRC ID` put one on the list or take it off (it stays installed) |
+| `settings sound` | The [Settings](settings.md) window at a page or a setting; `settings list` has their names |
 | `nightdrive settings get bar` | The shared settings ([sync](sync.md)): an area's values on this machine as JSON, or `get AREA KEY` one value; `set AREA KEY=VALUE…` changes keys (`KEY=` unsets one), `path` prints the folder |
 | `nightdrive settings override bar opacity=80` | A value for this machine only, over the shared one ([sync](sync.md#this-machines-own-values)): without `=VALUE` it keeps the one it has now; `share AREA KEY…` takes it back, `overrides` lists them, `machine` prints this machine's name |
 
@@ -44,12 +45,12 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | Command | What it does |
 |---|---|
 | `nightdrive display list` | Each screen's even scales; `display scale eDP-1 2` sets one, `display mode eDP-1 2560x1440` the resolution, `auto` for either the default |
-| `nightdrive displays` | The Displays window ([Displays](top-bar.md#displays)) |
+| `nightdrive displays` | Arrange displays in Settings ([Displays](top-bar.md#displays)); `select OUTPUT` picks that screen |
 | `nightdrive arrange` | Where the screens are; `arrange side DP-1 left HDMI-A-1` puts one beside another, `main DP-1` makes it the main display, `away HEADLESS-IPHONE` puts a phone out of reach, `reset` goes back to Hyprland's own places |
 | `nightdrive brightness 60` | The screen's brightness in percent; without a number, prints it |
 | `nightdrive nightlight on` | Night light's warm tint: `on`, `off` or `toggle` |
 | `nightdrive sound` | Volume and outputs as JSON; `sound volume 40` sets the volume (`--mute on`), `sound output NAME` the output |
-| `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health; the Bluetooth devices, with their battery in percent or, for one that knows only steps, `battery_step` (JSON); `bluetooth power on`/`off`, `bluetooth connect`/`disconnect DEVICE` (a paired one, by name or MAC) |
+| `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health, and `weak_charger` when it drains though plugged in; the Bluetooth devices, with their battery in percent or, for one that knows only steps, `battery_step` (JSON); `bluetooth power on`/`off`, `bluetooth connect`/`disconnect DEVICE` (a paired one, by name or MAC) |
 | `nightdrive low-power on` | Low Power Mode: `on`, `off`, `toggle` or `status`; `suggest off` stops the 10 % warning offering it |
 | `nightdrive game-mode playing` | [Game Mode](desktop.md#games): `playing` (while a game runs), `on` (always), `off`, `toggle` or `status` |
 | `nightdrive power sleep` | `sleep`, `lock`, `logout`, `restart` or `shutdown`, asking your rules first ([Signals](signals.md)). While a program holds the computer on (after a kernel update, an NVIDIA driver being built), `restart` and `shutdown` say so instead; `--anyway` goes past it with your password |

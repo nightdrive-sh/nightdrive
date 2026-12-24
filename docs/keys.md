@@ -10,6 +10,7 @@
 | Hyper Space | [Ask Claude](claude.md#ask-claude) |
 | ⌘ ⌃ Enter | Claude Code in a terminal |
 | Hyper B / F / E / M / P | Browser / Files / Email / Music / 1Password |
+| Hyper S | [Settings](settings.md) |
 | ⌘ C / ⌘ V / ⌘ X | Copy, paste, cut, in every app |
 | ⌘ W / ⌘ Q | Close (background apps are only hidden) / quit |
 | ⌘ ⇧ U | Open the closed window again |

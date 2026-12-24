@@ -28,7 +28,8 @@ class Active(unittest.TestCase):
         os.makedirs(bin_)
         self.log = os.path.join(self.tmp, "sent")
         # sleep: at once, so a wait of minutes takes none
-        for name, body in (("doubletake-ctl", CTL), ("notify-send", "#!/bin/sh\n"), ("qs", "#!/bin/sh\n"),
+        for name, body in (("doubletake-ctl", CTL), ("notify-send", '#!/bin/sh\necho "note $*" >> "$HOME/told"\n'),
+                           ("qs", '#!/bin/sh\necho "qs $*" >> "$HOME/told"\n'),
                            ("sleep", "#!/bin/sh\n"),
                            ("signals", f'#!/bin/sh\nprintf "%s\\n" "$*" >> {self.log}\n')):
             with open(os.path.join(bin_, name), "w") as f:
@@ -55,6 +56,17 @@ class Active(unittest.TestCase):
         with open(self.log) as f:
             self.assertEqual(f.read().splitlines(), [
                 "emit mirroring.active --state --src mirroring -q on:=true receiver=Living Room"])
+
+    def test_who_asks_for_the_code(self):
+        for args, launcher in (([], 1), (["--code-in-settings"], 0)):
+            for name in ("told", "looks"):
+                if os.path.exists(os.path.join(self.tmp, name)):
+                    os.unlink(os.path.join(self.tmp, name))
+            subprocess.run([CMD, "connect", "10.0.0.5", *args], env=dict(self.env, PIN_LOOKS="3"), check=True, timeout=10)
+            with open(os.path.join(self.tmp, "told")) as f:
+                told = f.read()
+            self.assertEqual(told.count("openLevel mirrorpin"), launcher, told)
+            self.assertEqual(told.count("Living Room shows a code"), 1 - launcher, told)
 
     def test_a_code_never_typed_ends_the_wait(self):
         env = dict(self.env, PIN_LOOKS="100000")

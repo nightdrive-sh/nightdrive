@@ -203,7 +203,7 @@ class Watch:
         for _, _, w in self.watched:
             if w.fd in r and any(not name.startswith(".") for _, name, _ in w.events(0)):
                 self.dirty = time.monotonic()
-                w.setup()       # a list made: watch it too (setup only adds)
+                w.setup()       # a list made: watch it too
         # A sync writes files too: look once it is over, when they match the manifest again
         if self.dirty and time.monotonic() - self.dirty >= QUIET and not self.syncer.busy:
             self.dirty = 0

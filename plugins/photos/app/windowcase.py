@@ -15,12 +15,20 @@ import sample  # noqa: E402
 SHELL = "plugins/photos/app/shell.qml"
 # The mouse, and where things are in the window
 MOUSE = '''
-        TestEvent { id: events }
+        TestEvent { id: events; property var touch }           // the finger's, one from its press to its release
         IpcHandler {
             target: "mouse"
             function press(x: int, y: int, button: int, mods: int): void { events.mousePress(win.contentItem, x, y, button, mods, 1) }
             function move(x: int, y: int): void { events.mouseMove(win.contentItem, x, y, 1, Qt.LeftButton, 0) }
             function release(x: int, y: int, button: int, mods: int): void { events.mouseRelease(win.contentItem, x, y, button, mods, 1) }
+            function finger(x: int, y: int, down: bool): void {
+                if (down) events.touch = events.touchEvent(win.contentItem)
+                const t = events.touch
+                if (down) t.press(1, win.contentItem, x, y); else t.release(1, win.contentItem, x, y)
+                t.commit()
+            }
+            function menuShown(): bool { return [...menu.resources, ...menu.children].some(m => m.shown === true) }
+            function heldAfter(): int { return Qt.application.styleHints.mousePressAndHoldInterval }
             function tile(file: string): string {
                 const r = grid.place(grid.lay.at.get(file)), p = r ? grid.mapToItem(null, r.x + r.width / 2, r.y + r.height / 2) : null
                 return p ? Math.round(p.x) + " " + Math.round(p.y) : ""

@@ -171,7 +171,7 @@ With `--login` the first value fires too: `nightdrive rules add place.current --
 - `rules list`, `show ID`, `remove ID` (then `restore ID`) and `rules test TOPIC key=value` (which rules would fire
   now); `--json` everywhere.
 - The launcher's Tools › Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications
-  (Enter mutes one). Enter twice on a rule removes it.
+  (Enter mutes one). Enter twice on a rule removes it. Settings › Behaviour has the rules and the default notifications too.
 - `rules remove all` removes your own rules (Claude's too), not reminders, scheduled commands, Mail's watches or quick
   tasks' rules. The last 20 removals can be restored, each with everything it took.
 
@@ -312,7 +312,9 @@ Devices pass as they change, never by polling:
 - `display.added` and `.removed` (`name` the connector, `description` the model).
 - `bluetooth.connected` and `.disconnected`, `usb.added` and `.removed`.
 - `storage.mounted` and `.unmounted` (a disk or card, not the computer's own).
-- `battery.low` (`level` low at 10 %, critical at 5 %) and `battery.full` (or at the charge limit).
+- `battery.low` (`level` low at 10 %, critical at 5 %; with a too weak charger in as well) and `battery.full` (or at the charge limit).
+- `battery.charger_weak`: plugged in, but the battery drains (`percent`, `text`; `offered_w` and `drain_w`, null when not
+  known), once per plugging in. No notification of its own.
 - `device.battery_low`: a mouse's, keyboard's or headphones' (`name`, `kind`, `level` low at 20 %, critical at 10 %,
   `percent` null when the device tells only steps).
 - The states `power.ac` (`on`), `audio.output` (`device`, `kind` speakers, headphones, bluetooth or airplay) and

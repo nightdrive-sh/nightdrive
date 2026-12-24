@@ -7,7 +7,7 @@ Each area has up to three rights, each Allow, Ask or No (levels.py has the prese
     modify   what Claude can change or do in it (a `change` tool, with Undo, or an `act` tool: sending, devices,
              installing, which never runs without the card, so at most Ask)
     delete   what Claude can remove (a tool with "deletes": true)
-The words below finish "Claude …" in the Access window; a right an area has no tools for isn't shown at all.
+The words below finish "Claude …" in Settings' Access page; a right an area has no tools for isn't shown at all.
 
 An area may have choices of its own beside its rights (#1830), each on or off: `options`, with what on and off mean
 in a sentence each. A level sets them (levels.OPTIONS), the user may set one apart, and the tool keeps to them: its
@@ -18,7 +18,7 @@ what being on it means (`on`) and not (`off`). Its command gets it
 the same way, and its `card` command may let a call on it past the card (confirm.facts). One with `"hides": True` takes
 away instead (Mail's blocked senders, the apps whose notifications Claude doesn't see: #1789), so one that can't be read
 closes the area's Read rather than opening it (access.load). `item` is the pattern of one entry and `item_words` what it
-is in words, `offer` where the Access window finds entries to tick: the open apps (`windows`), the apps in the
+is in words, `offer` where Settings' Access page finds entries to tick: the open apps (`windows`), the apps in the
 notification history (`notifications`), home's own folders and those at its top (`folders`, which also takes a typed
 one), or none: typed (`typed`).
 """

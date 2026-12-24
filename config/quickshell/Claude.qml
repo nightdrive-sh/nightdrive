@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import "SessionGroups.js" as Groups
+import "SessionsHidden.js" as Hidden
 import "SessionsTime.js" as Times
 
 // The Claude Code sessions on this desktop, for the Claude menu and the bar's Claude icon. Which windows run Claude comes
@@ -19,6 +20,10 @@ Singleton {
 
     property var found: []             // claude-sessions: [{ address, pid, dir, started, openerPid, openerName, … }]
     property bool scanned: false       // claude-sessions has answered once: found is what runs, not a start's []
+    // The runs of tasks just marked done in Tasks' window, left out at once (SessionsHidden.js, #5871)
+    property var hiddenRuns: ({})
+    // A window that closed before it said how its Done went must not hide a session for good
+    Timer { id: hiddenTimer; interval: 30000; onTriggered: c.hiddenRuns = ({}) }
     property var wants: ({})           // address → true: finished while you were elsewhere
     property var lastState: ({})       // address → "working" | "waiting", to see the change
     property var changedAt: ({})       // address → epoch seconds its title's state last changed, as seen here
@@ -145,6 +150,7 @@ Singleton {
         const tops = Hyprland.toplevels.values
         const out = []
         for (const f of found) {
+            if (Hidden.hides(hiddenRuns, f)) continue
             // A run inside the Tasks window has no window (claude-sessions: address "", task its task's number, or
             // project: a project manager's run, #3886)
             if (!f.address && (f.task || f.project)) { out.push(taskRun(f)); continue }
@@ -270,6 +276,10 @@ Singleton {
             const p = kind === "task" || kind === "project" ? { kind: kind, value: value } : { kind: "", value: "" }
             if (p.kind !== c.tasksPage.kind || p.value !== c.tasksPage.value) c.tasksPage = p
         }
+        // Tasks' window marks these tasks done ("5871,5872"): their runs leave the bar now; then its command has answered,
+        // and a fresh look says which of them do (SessionsHidden.js)
+        function tasksDone(numbers: string): void { c.hiddenRuns = Hidden.hide(c.hiddenRuns, numbers); hiddenTimer.restart() }
+        function tasksSettled(numbers: string): void { c.hiddenRuns = Hidden.settle(c.hiddenRuns, numbers); scan.reread() }
         // "true" while the bottom bar is there for you to see, its sessions on (barShown): claude-notify stays quiet then
         function barShown(): string { return c.barShown ? "true" : "false" }
     }
@@ -344,6 +354,7 @@ Singleton {
             let v = []
             try { v = JSON.parse(text) || [] } catch (e) { return }
             if (JSON.stringify(v) !== JSON.stringify(c.found)) c.found = v
+            c.hiddenRuns = Hidden.looked(c.hiddenRuns)   // after found, or the chip would be back for a moment
             c.scanned = true
         }
     }

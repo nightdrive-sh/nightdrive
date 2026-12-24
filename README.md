@@ -90,7 +90,7 @@ way back: [Install](docs/install.md).
 
 - **Getting started:** [Requirements](docs/requirements.md) · [Install](docs/install.md) ([PC](docs/pc.md),
   [Mac](docs/mac.md), [virtual machine](docs/vm.md)) · [Updating](docs/updating.md) · [What's included](docs/whats-included.md)
-- **The desktop:** [Keyboard shortcuts](docs/keys.md) · [The Launcher](docs/launcher.md) · [The top bar](docs/top-bar.md) ·
+- **The desktop:** [Keyboard shortcuts](docs/keys.md) · [The Launcher](docs/launcher.md) · [Settings](docs/settings.md) · [The top bar](docs/top-bar.md) ·
   [Day to day](docs/desktop.md) · [Dictation](docs/dictation.md) · [Reminders](docs/reminders.md) ·
   [Printing](docs/printing.md) · [Backup](docs/backup.md)
 - **Apps and plugins:** [Nightdrive's apps](docs/apps.md) · [Keys in every app](docs/app-keys.md) ·

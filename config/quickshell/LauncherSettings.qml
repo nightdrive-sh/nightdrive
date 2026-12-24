@@ -124,7 +124,7 @@ Item {
             .concat(lv.disp.keys >= 0 ? [{ kind: "brightness", key: "keys", name: "Keyboard backlight", glyph: "keyboard" }] : [])
             .concat([{ kind: "nightlight", name: "Night light", glyph: "moon" },
                      { kind: "nav", name: "Scale", glyph: "monitor", target: "display" },
-                     // Opens the Displays window (DisplayLevels' activate), straight from the search too
+                     // Opens Settings' Arrange displays (DisplayLevels' activate), straight from the search too
                      { kind: "arrange", name: "Arrange displays", glyph: "move" }],
                     lv.mirror.mirrorAvail ? [{ kind: "nav", name: "Screen Mirroring", glyph: "screen-share", target: "otherdisplays" }] : [])
     }

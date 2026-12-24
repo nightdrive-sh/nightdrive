@@ -40,7 +40,7 @@ AppGoTo {
     }
     // The projects not archived (#3945), or with archived those alone
     function projects(section, archived) {
-        return Status.ordered(app.lists.filter(l => !!l.archived === !!archived))
+        return Status.ordered(Status.counted(app.lists, app.tasks).filter(l => !!l.archived === !!archived))
             .map(l => ({ text: l.name, detail: l.open ? String(l.open) : "", id: l.id, section: section,
                          glyph: l.icon || "folder", tint: l.color || "" }))
     }

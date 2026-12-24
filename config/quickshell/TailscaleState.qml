@@ -1,8 +1,9 @@
 import QtQuick
 import Quickshell
+import "prefs/Lasting.js" as Lasting
 
 // Tailscale as its menu (plugins/tailscale/TailscaleMenu.qml) and the launcher's Settings › Tailscale (TailscaleLevels)
-// both have it: on or off, this machine, one's own machines and other users', turning it on and off (#5832). Read only
+// and Settings' window have it: on or off, this machine, one's own machines and other users', turning it on and off (#5832). Read only
 // while `active`. A value is set only when it changed, and changing() comes first, as in WifiState: the launcher keeps
 // its selection over the new rows, and the menu its open row.
 Scope {
@@ -13,6 +14,8 @@ Scope {
     property bool running: LastState.tailscale
     onRunningChanged: LastState.tailscale = running
     property bool needsLogin: false
+    property bool seen: false        // read once: until then `running` is only the last known
+    readonly property bool busy: runProc.running
     property string selfIp: ""
     property string selfName: ""
     property var peers: []           // this user's own machines, online first: [{ host, hostname, dns, ip, online, os }]
@@ -26,6 +29,7 @@ Scope {
         s.changing()
         for (const k of keys) s[k] = found[k]
     }
+    function read() { statusProc.reread() }
     onActiveChanged: if (active) message = ""
     Timer { interval: 3000; repeat: true; running: s.active; triggeredOnStart: true; onTriggered: statusProc.running = true }
 
@@ -34,8 +38,14 @@ Scope {
         if (runProc.running) return
         put({ message: "" })
         runProc.loggingIn = false
-        runProc.script = s.running ? "tailscale down" : "tailscale up"
+        runProc.script = Lasting.script(s.running ? "tailscale down" : "tailscale up")
         runProc.running = true
+    }
+    // Log in, as the launcher and Settings' window offer it. menu: the plugin's TailscaleMenu.qml ("": not installed), which
+    // ./login is beside
+    function logIn(menu) {
+        if (!menu) put({ message: "Turn the Tailscale plugin on to log in here, or run tailscale up in a terminal" })
+        else login(menu.replace(/[^/]*$/, "login"))
     }
     // The plugin's ./login: starts the login and opens its link in the browser
     function login(path) {
@@ -44,7 +54,7 @@ Scope {
         // The path in the environment, not quoted into the script: a ' in it would break the quoting
         runProc.environment = { LOGIN: path }
         runProc.loggingIn = true
-        runProc.script = '"$LOGIN"'
+        runProc.script = Lasting.script('"$LOGIN"')
         runProc.running = true
     }
 
@@ -57,6 +67,7 @@ Scope {
         command: ["tailscale", "status", "--json"]
         onResult: text => {
             let j
+            s.seen = true
             // User ids are 17 digits, past what a JS number holds: as strings, so the User table finds them
             try { j = JSON.parse(text.replace(/"UserID":\s*(\d+)/g, '"UserID":"$1"')) }
             catch (e) { s.put({ running: false, peers: [], others: [] }); return }

@@ -69,13 +69,13 @@ class Acts(Case):
         was = p.read_bytes()
         (self.top / "Disk").mkdir()
         index.scan(db, self.source)
-        rename = moves.fsops.rename_noreplace
+        rename = moves.noreplace.rename_noreplace
 
         def across(src, dst):
             if os.path.dirname(src) != os.path.dirname(dst):
                 raise OSError(errno.EXDEV, "another disk")
             rename(src, dst)
-        with mock.patch.object(moves.fsops, "rename_noreplace", across):
+        with mock.patch.object(moves.noreplace, "rename_noreplace", across):
             acts.move(db, self.source, ["a.jpg"], "Disk")
             now = self.top / "Disk/a.jpg"
             self.assertEqual((now.read_bytes(), now.stat().st_mtime, self.library()), (was, 1_600_000_000, ["Disk/a.jpg"]))

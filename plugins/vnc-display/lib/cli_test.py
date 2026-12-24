@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bin/vnc-display in a throwaway HOME, with tailscale, hyprctl, systemctl and the network stubbed (#4808): the first
 device ever added gets its display settings, list and qr work without Tailscale, add refuses before it writes
-anything, the name companion is refused, and rename and remove carry the Displays window's arrangement along. Also
+anything, the name companion is refused, and rename and remove carry Arrange displays' arrangement along. Also
 lib/keepalive.py on an accepted socket, and serve.py's gone() against hide()'s own late event.
 Run it with `.github/ci/check.py --test plugins/vnc-display/lib/cli_test.py`."""
 

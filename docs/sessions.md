@@ -30,7 +30,7 @@ it with them attached, ready for your question ([Ask Claude](claude.md#ask-about
 Its robot looks about while Claude works with Ask Claude closed, and turns red once it has answered; a click opens the
 answer.
 
-Launcher › Settings › Bottom bar turns the bar, each of its parts and its sound on or off. A part whose program isn't
+Settings › Appearance › Bottom bar (or Launcher › Settings › Bottom bar) turns the bar, each of its parts and its sound on or off. A part whose program isn't
 installed (Claude Code, Tasks) doesn't show.
 
 ### What a session shows
@@ -45,6 +45,7 @@ installed (Claude Code, Tasks) doesn't show.
 
 A click goes to the session's window. A soft sound tells when one starts to ask (rising) or finishes (falling), but not
 for the window you're in, nor in Do Not Disturb.
+A task's session leaves the bar as you mark the task done in Tasks, and is back if you open it again.
 
 ### The order
 

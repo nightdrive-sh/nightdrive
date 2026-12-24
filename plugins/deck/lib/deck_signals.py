@@ -11,27 +11,23 @@ the player, saying stopped. A Deck that is never started from Nightdrive (the te
   deck_signals.py [--dir DIR]      DIR: Deck's runtime folder (a test's own)
 """
 import argparse
-import ctypes
-import ctypes.util
 import fcntl
 import json
 import os
-import select
-import struct
 import sys
 import time
 
 sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/quickshell/kit"))
+import folderwatch  # noqa: E402
 import signal_send  # noqa: E402
 
 SRC = "deck"
 STATE_FILE = "state.json"
 START_WAIT = 300     # seconds the player may take to write its state file (the first sign-in waits for a browser)
 ALIVE_EVERY = 30     # seconds between checks that the player lives: a killed Deck leaves its file behind
-MASK = 0x8 | 0x80 | 0x200 | 0x400   # IN_CLOSE_WRITE, IN_MOVED_TO (Deck writes and renames), IN_DELETE, IN_DELETE_SELF
-EVENT = struct.Struct("iIII")
-
-libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+# Deck writes and renames
+MASK = folderwatch.CLOSE_WRITE | folderwatch.MOVED_TO | folderwatch.DELETE | folderwatch.DELETE_SELF
 
 
 def send(topic, data, kind="event"):
@@ -103,14 +99,11 @@ def follow(folder, emit=send):
     info = now[0]
     for e in diff(None, info, first=True):
         emit(*e)
-    fd = libc.inotify_init1(os.O_CLOEXEC)
-    if fd < 0 or libc.inotify_add_watch(fd, os.fsencode(folder), MASK) < 0:
-        raise OSError(ctypes.get_errno(), f"inotify on {folder}")
+    fd = folderwatch.instance()
     try:
+        folderwatch.add(fd, folder, MASK)
         while True:
-            r, _, _ = select.select([fd], [], [], ALIVE_EVERY)
-            if r:
-                os.read(fd, 64 * 1024)   # which event doesn't matter: the file is read again whole
+            folderwatch.read(fd, ALIVE_EVERY)       # which event doesn't matter: the file is read again whole
             now = read(folder)
             after = now[0] if now else None
             for e in diff(info, after):

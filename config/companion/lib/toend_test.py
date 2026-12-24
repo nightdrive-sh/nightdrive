@@ -78,6 +78,41 @@ log.insertAdjacentHTML("beforeend", '<div><div class="pic2" style="height: 10px"
 await frames(2);
 log.querySelector(".pic2").style.height = "200px";
 await note("sent");
+// Claude's long answers (#5889): where the last one's start is from the log's top
+const para = n => "Words of the answer<br>".repeat(n);
+const answer = async (k, n) => { log.insertAdjacentHTML("beforeend", `<div class="msg claude" id="${k}">${k} ${para(n)}</div>`); await frames(3); };
+const start = k => { out[k] = { start: Math.round(document.getElementById(k).getBoundingClientRect().top - log.getBoundingClientRect().top),
+                                gap: gap(), over: document.getElementById(k).offsetHeight - log.clientHeight }; };
+const fresh = async () => { log.innerHTML = lines(30); te.follow(); await frames(3); };
+// being written when the keyboard comes, and grown past what is left
+await fresh();
+await answer("keyed", 20);
+wrap.style.height = "250px";
+await frames(3);
+out.keyedShort = { gap: gap() };
+document.getElementById("keyed").insertAdjacentHTML("beforeend", para(20));
+await frames(3);
+start("keyed");
+wrap.style.height = "600px";
+// come while the ↓ glides
+await fresh();
+log.scrollTop -= 400;
+await frames(3);
+document.querySelector(".te-go").click();
+await answer("glided", 60);
+await new Promise(r => setTimeout(r, 500));
+start("glided");
+// only just too tall, nudged up, and written on
+await fresh();
+await answer("nudged", 1);
+const nudged = document.getElementById("nudged");
+while (nudged.offsetHeight <= log.clientHeight) nudged.insertAdjacentHTML("beforeend", para(1));
+await frames(3);
+log.scrollTop -= 5;
+await frames(3);
+nudged.insertAdjacentHTML("beforeend", para(20));
+await frames(3);
+start("nudged");
 fetch("/done", { method: "POST", body: JSON.stringify(out) });
 </script></body></html>"""
 
@@ -89,7 +124,8 @@ class ToEndTest(unittest.TestCase):
         """Runs the page with real frames (Chromium's virtual time draws none, so no ResizeObserver): its load holds
         on /wait until the page has POSTed its results to /done, and --dump-dom then returns."""
         tmp = tempfile.mkdtemp()
-        shutil.copy(os.path.join(WEB, "toend.js"), tmp)
+        for name in ("toend.js", "answerstart.js"):
+            shutil.copy(os.path.join(WEB, name), tmp)
         with open(os.path.join(tmp, "icons.js"), "w") as f:
             f.write("export const icon = name => `<i>${name}</i>`;")
         with open(os.path.join(tmp, "index.html"), "w") as f:
@@ -147,6 +183,14 @@ class ToEndTest(unittest.TestCase):
 
     def test_sent_follows_its_picture(self):
         self.at_end("sent")
+
+    def test_a_long_answer_is_held_at_its_start(self):
+        self.assertIsNotNone(self.out, "the page didn't finish: " + self.err)
+        self.assertLess(self.out["keyedShort"]["gap"], 2)       # the keyboard alone moves nothing
+        for k in ("keyed", "glided", "nudged"):
+            with self.subTest(k):
+                self.assertGreater(self.out[k]["over"], 0, self.out[k])
+                self.assertTrue(0 <= self.out[k]["start"] <= 8, self.out[k])
 
 
 if __name__ == "__main__":

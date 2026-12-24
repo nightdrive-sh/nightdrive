@@ -317,7 +317,7 @@ class ShareTest(unittest.TestCase):
 
     def test_extend_stops_when_its_screen_goes(self):
         self.share.start(extend=(2360, 1640, 2))
-        subprocess.run(["hyprctl", "output", "remove", "HEADLESS-COMPANION"], check=True)   # the Displays window
+        subprocess.run(["hyprctl", "output", "remove", "HEADLESS-COMPANION"], check=True)   # Arrange displays
         self.assertTrue(self.wait(lambda: self.share.state() is None))
         self.assertTrue(self.wait(lambda: self.state_lines() == []))
 

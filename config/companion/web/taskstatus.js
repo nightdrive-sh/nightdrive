@@ -9,10 +9,16 @@ import { data, dueLabel, isoDay, overdue, ticked } from "./taskdata.js";
 export const Status = await import("./shared/Status.js").catch(() => null);
 export const Kinds = await import("./shared/Kinds.js").catch(() => null);
 
-// The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it).
+// The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it), once
+// it hasn't for GONE_MS: one request that fails (the phone waking, the server starting again) took Needs you's rows away
+// until the next, and a home scrolled down went up with them (#5890).
 // No quick: Quick tasks (taskquick.js) is the computer's alone, a view only while it answers
 const NONE = { sessions: [], runs: {}, seen: {}, last: {}, last_before: {}, lands: {}, uncommitted: {} };
+const GONE_MS = 10000;     // as off.js: this long without an answer is the computer gone, not a blip
 export let live = NONE;
+let failing = 0;           // since when it hasn't answered (epoch ms); 0 while it does
+// The time away isn't time it didn't answer: a look that failed as the phone locked would make the first after it the last
+globalThis.document?.addEventListener("visibilitychange", () => { failing = 0; });
 export let liveAt = 0;
 const liveListeners = [];
 // Drawn again when the computer's part comes (the home's Tasks tile, #4283: tasks.js asks for it on the home too)
@@ -24,8 +30,10 @@ export async function loadLive() {
     if (!r.ok) throw new Error(String(r.status));
     live = { ...NONE, ...await r.json() };
     liveAt = Date.now();
+    failing = 0;
   } catch {
-    live = NONE;
+    failing ||= Date.now();
+    if (Date.now() - failing >= GONE_MS) live = NONE;
   }
   for (const fn of liveListeners) fn(live);
 }
@@ -53,14 +61,6 @@ function row(t, open) {
   };
 }
 
-// The lists as Tasks' sidebar has them (Status.projectRows): how many open tasks each has, those inside another too,
-// as cli.py's lists_json counts them for the window (#4218: counting the top level only, Nightdrive's 143 read 100)
-function lists(rows) {
-  const open = {};
-  for (const r of rows) if (!r.done) open[r.list_id] = (open[r.list_id] || 0) + 1;
-  return data.lists.map(l => ({ ...l, open: open[l.id] || "" }));
-}
-
 // Everything the view draws from, worked out once per render: rows, their states, the lists, the inner tasks' counts
 export function model() {
   if (!Status) return null;
@@ -72,10 +72,10 @@ export function model() {
   // now: a task whose due is ahead waits out of Needs you, its label "Needs you at 18:00" (#4487)
   const states = {}, now = nowText();
   for (const r of rows) states[r.id] = Status.state(r, live.sessions, live.runs, counts, now);
-  return { rows, states, lists: lists(rows), today: today(), now };
+  return { rows, states, lists: data.lists, today: today(), now };
 }
 
-// The sidebar's rows (Status.sources): Needs you, Running, Today, Upcoming, the projects (More folds the rest), Done
+// The sidebar's rows (Status.sources, which counts each project's as its page's heading, #5850): Needs you, Running, Today, Upcoming, the projects (More folds the rest), Done
 // Quick tasks among them only while the computer says its quick tasks (quickRows, #4493)
 export function sources(m, fold) {
   return Status.sources(m.rows, m.lists, m.states, m.today, m.now, fold, quickRows()?.length);

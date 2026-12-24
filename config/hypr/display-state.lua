@@ -1,9 +1,9 @@
--- The scales and resolutions chosen for each screen (Settings › Display, the Displays window, Claude's display_*
+-- The scales and resolutions chosen for each screen (Settings › Display, Arrange displays, Claude's display_*
 -- tools), as scripts/display saves them in ~/.local/state/nightdrive/display, one per line:
 --
 --     scale <scale> <screen>      the scale (1.5)
 --     mode <WxH@Hz> <screen>      a resolution and rate other than the display's preferred one
---     builtin <side>              where the laptop's own screen is (display side; the Displays window replaces it)
+--     builtin <side>              where the laptop's own screen is (display side; Arrange displays replaces it)
 --
 -- <screen> is the arrangement's (arrangement.lua): an external display's "desc:<description>" (make, model and
 -- serial), so a TV and a work display plugged into the same HDMI port each keep their own scale (#5636), else the

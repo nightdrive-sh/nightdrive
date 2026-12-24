@@ -4,6 +4,7 @@
 // runs to take them; a tap on a Tasks run's tile opens its task in Tasks. When the computer is back, the live tiles
 // are again what shows. In a browser (the page came from the computer) there is no snapshot to ask for.
 import { esc, get, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { ASKS } from "./act.js";
 import { inTask, mark, plain } from "./sessions.js";
@@ -61,7 +62,7 @@ function render(snap) {
   const tiles = snap.sessions.length ? snap.sessions.map(tile).join("")
     : '<div class="empty">No Claude Code sessions were open.</div>';
   const html = note + tiles;
-  if (html !== shown) { box.innerHTML = html; shown = html; }
+  if (html !== shown) { rewrite(box, html); shown = html; }
 }
 
 async function look() {

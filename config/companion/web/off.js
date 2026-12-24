@@ -1,7 +1,7 @@
 // The computer off or out of reach (#4071). Nightdrive's iOS app keeps a copy of this page and opens it from there
 // (nightdrive://, protocol.md › The app's copy), so the page comes up with no computer at all: Sessions (its home card
 // too), Dictate and Actions are the computer's, so they dim (off.css), with no words over them (#4391): the computer
-// pill's red dot says it, and a tap on a dimmed home tile says it in a toast (home.js). The app's last look at the
+// badge's red dot says it (a phone's view: a mark by its name, viewhead.js), and a tap on a dimmed home tile says it in a toast (home.js). The app's last look at the
 // computer comes from GET /app/info, the app's own answer (in a browser there is none: the page came from the
 // computer, so it was heard from this load).
 // The theme, the computer's name, the actions, the plugins and the region of the last state are kept here, so a page opened with the

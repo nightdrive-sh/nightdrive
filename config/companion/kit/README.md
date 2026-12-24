@@ -22,7 +22,7 @@ properties under the same names where the web has them (`title`, `label`, `glyph
 | `AppSearchField` | `floatsearch.js` | `searchHtml({ placeholder, value })`, `wireSearch(root, { find, delay })`: `returnPressed` and `edited` are `find`, Escape empties it; it floats at the list's foot | Inbox, Notes, Deck |
 | `ClaudeThread`, `AppSendButton` | `writerow.js` | the field under a conversation, its buttons in a row under the words, and its Send (filled there; lit once there are words or a picture) | a task's conversation, a session's view, Ask Claude |
 | `ClaudeThread` | `threadline.js` | a conversation's lines: your prompts, Claude's Markdown, steps folded | a task's conversation, a session's view |
-| `ClaudeToEnd` | `toend.js` | the round ↓ while you read back, its glide | a task's conversation, a session's view |
+| `ClaudeToEnd` | `toend.js` | the round ↓ while you read back, its glide; a long answer read from its start (`answerstart.js`) | a task's conversation, a session's view, Ask Claude |
 | `ClaudeWorking` | `working.js` | Working as the conversation's last line, over the field, while the turn runs | a task's and a project manager's conversation, a session's view |
 | `ClaudePermit` | `askcard.js` (with question.js) | the card over the field: Deny, Allow, Allow for this session, a question's choices | a task's and a project manager's conversation, a session's view |
 | `ClaudePermit` | `permission.js` | a permission request whole, Allow for this session (`KIND_SAID`) | Sessions' tiles, a session's view |

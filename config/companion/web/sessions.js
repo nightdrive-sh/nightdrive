@@ -5,6 +5,7 @@
 // on a tile, off its buttons, brings its window up on the desktop; Show opens the session's own view (detail.js), and so
 // does the tap while you're away from the computer (presence.js). The buttons' requests are act.js's.
 import { esc, subscribe } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { compose } from "./compose.js";
 import { act, ASKS, sessionReview } from "./act.js";
@@ -128,7 +129,7 @@ function render(state) {
   const html = list.map(s => s.state === "permission" ? permission(s) : s.state === "waiting" ? waiting(s) : working(s)).join("")
     + (list.length ? "" : '<div class="empty">No Claude Code sessions on the desktop.</div>') + NEW_TILE;
   if (holding) return;            // not under a held Answer: the button would go from under the finger
-  if (html !== last) { grid.innerHTML = html; last = html; fitLines(); answers(); }
+  if (html !== last) { rewrite(grid, html); last = html; fitLines(); answers(); }
 }
 
 // A tile's Answer held: talk and let go, the words go into its session (as the panel's button, speech.js); a tap

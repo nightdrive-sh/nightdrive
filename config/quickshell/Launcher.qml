@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick.Effects
 import qs.kit as Kit
+import qs.prefs
 import "kit/Words.js" as Words
 
 // Launcher (⌘Space). A plugin's row above the search field (Deck's player: Ctrl+Space = play/pause). Root level: Apps, Passwords, Clipboard, Screenshot, Keybindings, Settings, Install, Remove, Update, Power. Enter opens an item, Esc/Backspace (with an empty query, not in a form's field) goes back,
@@ -92,26 +93,11 @@ PanelWindow {
     readonly property var detail: details.item   // Install / Remove: the row whose details are shown (DetailCard.qml), null = none
     readonly property int detailWidth: 860    // the card's width while showing them
     property alias detailCard: details
-    // Settings › Launcher: { fuzzy, shortcuts, deck, comma, contacts, notes, calendar } in ~/.local/state/nightdrive/launcher.json
-    // (missing = on; deck, the music player's albums and artists in the search, comma, the calculator's decimal comma, and
-    // calendar, the next events, only when asked for: events rarely are what one searches the launcher for, #5313).
-    property var prefs: ({ fuzzy: true, shortcuts: true, deck: false, comma: false, contacts: true, notes: true, calendar: false })
-    readonly property string prefsFile: Quickshell.env("HOME") + "/.local/state/nightdrive/launcher.json"
-    FileView {
-        path: win.prefsFile; watchChanges: true; onFileChanged: reload(); printErrors: false
-        onLoaded: {
-            let v = {}
-            try { v = JSON.parse(text()) || {} } catch (e) {}
-            const n = { fuzzy: v.fuzzy !== false, shortcuts: v.shortcuts !== false, deck: v.deck === true, comma: v.comma === true, contacts: v.contacts !== false, notes: v.notes !== false, calendar: v.calendar === true }
-            if (JSON.stringify(n) !== JSON.stringify(win.prefs)) win.prefs = n
-        }
-    }
-    function setPref(key, on) {
-        const n = Object.assign({}, prefs); n[key] = on
-        prefs = n
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s\\n" "$1" > "$2.tmp" && mv "$2.tmp" "$2"',
-                                 "_", JSON.stringify(n), prefsFile])
-    }
+    // Settings › Launcher (prefs/LauncherPrefs.qml, which Settings' window changes too)
+    LauncherPrefs { id: ownPrefs }
+    readonly property alias prefs: ownPrefs.values
+    function setPref(key, on) { ownPrefs.set(key, on) }
+    function readPrefs() { ownPrefs.read() }
     property int updates: 0                   // Update: new Nightdrive commits waiting (nightdrive update check, every 6 h)
     Sh {
         id: updatesProc

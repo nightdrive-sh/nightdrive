@@ -55,6 +55,30 @@ class Nest(unittest.TestCase):
         self.assertEqual({r["kind"]: r["count"] for r in rows if r["kind"] in ("today", "upcoming")},
                          {"today": 2, "upcoming": 2})
 
+    def test_project_counts(self):
+        # Every project's count in the sidebar is the rows its page's heading counts, inner tasks open under theirs or not
+        # (#5850): not inner tasks at any depth nor done ones, but one inside a done task
+        tasks = [{"id": "p", "list_id": "A", "due": "2026-12-01"}, {"id": "a", "list_id": "A", "parent": "p"},
+                 {"id": "b", "list_id": "A", "parent": "a", "due": "2026-12-01"}, {"id": "q", "list_id": "A", "ready": True},
+                 {"id": "d", "list_id": "A", "done": True}, {"id": "e", "list_id": "A", "parent": "d"},
+                 {"id": "s", "list_id": "B", "repeat": "weekly"}, {"id": "t", "list_id": "B", "due": "2027-02-01"},
+                 {"id": "g", "list_id": "C", "done": True}]
+        tasks = [dict({"title": t["id"], "done": False, "due": "", "parent": ""}, **t) for t in tasks]
+        # open as cli.py's lists_json counts it, the inner ones too
+        lists = [{"id": i, "name": i, "open": sum(t["list_id"] == i and not t["done"] for t in tasks)} for i in "ABC"]
+        day, now = "2026-12-01", "2026-12-01T09:30"
+        side = {r["id"]: r["count"] for r in status([["sources", tasks, lists, {}, day, now, None]])[0]
+                if r["kind"] == "list"}
+        for opened in ({}, {"p": True, "a": True}):
+            page = {}
+            for i in "ABC":
+                view = {"kind": "list", "id": i}
+                rows = status([["shown", view, tasks, {}, day, now, lists]])[0]
+                rows = status([["nest", rows, view, tasks, opened]])[0]
+                page[i] = sum(not r["depth"] for r in rows)
+            self.assertEqual(side, page)
+        self.assertEqual(side, {"A": 3, "B": 2, "C": 0})
+
     def test_not_in_view(self):
         # A project's view (#4175): its top rows only, and the open inner tasks of p from every task, done ones counted
         # out; d is p's but not in the view

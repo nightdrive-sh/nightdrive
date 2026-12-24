@@ -135,6 +135,7 @@ hl.bind("MOD3 + B",              hl.dsp.exec_cmd(browser))
 hl.bind(mod .. " + SHIFT + RETURN", hl.dsp.exec_cmd(browser))   -- next to ⌘Enter (terminal) and ⌘⌥Enter (Ask Claude)
 hl.bind("MOD3 + F",              hl.dsp.exec_cmd(fileManager))
 hl.bind("MOD3 + E",              hl.dsp.exec_cmd(email))
+hl.bind("MOD3 + S",              hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/settings"))   -- Slack's till #5721; Slack has no default key now (App shortcuts)
 for key, app in pairs(hyperKeys.chosen) do
     if app ~= "-" then bind("MOD3 + " .. key, hl.dsp.exec_cmd(scripts .. "/app-keys open " .. app)) end
 end
@@ -143,7 +144,6 @@ end
 local WEBAPP = "(chrome|brave|msedge|vivaldi)"
 local optional = {
     { "whatsapp",    "W", "'^" .. WEBAPP .. "-web\\.whatsapp\\.com' gtk-launch webapp-whatsapp" },   -- WhatsApp webapp
-    { "slack",       "S", "'^" .. WEBAPP .. "-app\\.slack\\.com' gtk-launch webapp-slack" },         -- Slack webapp
     { "youtube",     "Y", "'^" .. WEBAPP .. "-www\\.youtube\\.com' gtk-launch webapp-youtube" },     -- YouTube webapp
 }
 for _, o in ipairs(optional) do

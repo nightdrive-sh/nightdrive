@@ -6,6 +6,8 @@
 What it follows, each by its own signals, never by polling but the disks (devices.json has each signal's data):
   UPower      battery.low, battery.full, battery.level, power.ac (state)            dev_power.py
               device.battery_low: a mouse's, a keyboard's, headphones'                 dev_battery.py
+  sysfs       battery.charger_weak, read at UPower's changes, and every 10 s while one
+              may be too weak                                                          dev_charger.py
   BlueZ       bluetooth.connected / disconnected                                    dev_links.py, dev_bus.py
   udev        usb.added / removed                                                   dev_links.py
   UDisks2     storage.mounted / unmounted                                           dev_links.py, dev_bus.py
@@ -26,7 +28,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import wire  # noqa: E402
 import sender  # noqa: E402
-import dev_audio, dev_battery_watch, dev_bus, dev_disk, dev_links, dev_modes, dev_power, dev_sun, dev_volume  # noqa: E402
+import dev_audio, dev_battery_watch, dev_bus, dev_charger, dev_disk, dev_links, dev_modes, dev_power, dev_sun, dev_volume  # noqa: E402
 
 UPOWER, UPOWER_PATH = "org.freedesktop.UPower", "/org/freedesktop/UPower"
 TIMEDATE = "org.freedesktop.timedate1"
@@ -108,9 +110,13 @@ def run(directory):
         p = get_all(UPOWER, battery, UPOWER + ".Device")
         if p:
             power.battery(p.get("Percentage", 0), p.get("State", 0),
-                          p.get("ChargeEndThreshold", 0) if p.get("ChargeThresholdEnabled", True) else 0, first)
+                          p.get("ChargeEndThreshold", 0) if p.get("ChargeThresholdEnabled", True) else 0, first, weak.weak)
+
+    weak = dev_charger.Charger(send, lambda s, again: GLib.timeout_add_seconds(s, again), turned=battery_props)
 
     def on_upower(path, args):
+        if battery and path in (UPOWER_PATH, battery):
+            weak.changed()
         if path == UPOWER_PATH and "OnBattery" in args[1]:
             power.on_battery(bool(args[1]["OnBattery"]))
             arm()
@@ -119,6 +125,7 @@ def run(directory):
 
     subscribe(UPOWER, PROPS, "PropertiesChanged", None, on_upower)
     if battery:
+        weak.changed(first=True)      # first: battery_props goes by it
         battery_props(first=True)
     dev_battery_watch.Watch(send, call, get_all, subscribe)
 

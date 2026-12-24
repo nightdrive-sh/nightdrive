@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """main-screen: prints the output the screensaver's face goes on (#4062), e.g. HDMI-A-1; the other screens stay black.
 
-It is the Main display of the Displays window (hypr/scripts/arrange, the same choice as the bar's MainScreen.qml), if it
+It is the Main display of Arrange displays (hypr/scripts/arrange, the same choice as the bar's MainScreen.qml), if it
 is on; else the first external display that is on (a laptop's lid closed on its Main display), else the first screen
 that is on and not a virtual one (an iPad over VNC). Nothing printed if there's none or arrange fails: the caller
 (SaverShell.qml, greeter/lock.qml) then shows the face on its first screen.

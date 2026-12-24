@@ -10,7 +10,7 @@ tool, access_request(area, right, why), asks the user on Nightdrive's card (conf
                     is a server of its own, keeps it across turns, and a resumed one too until SESSION_DAYS unused;
                     without one, while this server runs
     Always          Access's right becomes Allow (Ask where it can't be Allow), marked as allowed on Claude's card so the
-                    Access window shows it and the user can take it back (access.grant)
+                    Access page shows it and the user can take it back (access.grant)
     Deny            nothing changes, and Claude is told not to try another way; the same request is refused without
                     a card for DENY_HOLD seconds
 

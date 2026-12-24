@@ -49,7 +49,7 @@ themselves when they find one.
 They are in [`config/hypr/bindings.lua`](../config/hypr/bindings.lua), a plugin's in its own folder. Apps open with Hyper
 (Caps Lock, `MOD3`) + a letter or digit, and each opens one app. The first of these that has the key wins:
 
-1. your choice in Launcher › Settings › Apps › App shortcuts
+1. your choice in Settings › Apps › App shortcuts
 2. your own `local.lua` or `local.d/*.lua`: `hl.bind("MOD3 + D", …, { description = "Dashboard" })`
 3. the default, Nightdrive's or a plugin's
 

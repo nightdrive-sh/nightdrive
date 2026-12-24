@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """One writer at a time for a file that many processes read, change and write back whole (#4734): Access's and the
-allowed-for-good files have a writer in every Claude session's MCP server, the Access window, the launcher, Welcome
+allowed-for-good files have a writer in every Claude session's MCP server, Settings' Access page, the launcher, Welcome
 and the CLI. Each writes atomically (a temporary file renamed over it), but two that read before either wrote would
 each write their own change over the other's: an allowed key forgotten comes back, a No is lost. Holding this lock
 from the read to the rename makes the second wait and read what the first wrote.

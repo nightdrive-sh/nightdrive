@@ -5,7 +5,6 @@
 3 bin/nightdrive.d/repos.sh SC2154
 1 bin/nightdrive.d/update.sh SC2120
 5 bin/nightdrive.d/update.sh SC2154
-2 config/claude-access/claude-access SC2034
 1 config/greeter/install.sh SC1010
 1 config/greeter/switch.sh SC2088
 2 config/hypr/scripts/claude-setup SC2174

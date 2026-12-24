@@ -10,7 +10,10 @@ import gzip
 import http.server
 import os
 import shutil
+import socket
 import socketserver
+import ssl
+import subprocess
 import sys
 import tempfile
 import threading
@@ -233,6 +236,41 @@ class Inward(unittest.TestCase):
             self.assertLess(time.monotonic() - start, 5)
         finally:
             net.DEADLINE = real
+
+    @unittest.skipUnless(shutil.which("openssl"), "no openssl")
+    def test_dripping_tls_server_cut_off(self):
+        # Over https the connection is TLS's by then, not the socket that was made
+        key, cert = HOME + "/key.pem", HOME + "/cert.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=localhost",
+                        "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert],
+                       check=True, capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(server.close)
+
+        def drip():
+            try:
+                with ctx.wrap_socket(server.accept()[0], server_side=True) as s:
+                    s.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                    for _ in range(100):
+                        s.sendall(b"x")
+                        time.sleep(0.1)
+            except OSError:
+                pass
+        t = threading.Thread(target=drip, daemon=True)
+        t.start()
+        real, net.DEADLINE = net.DEADLINE, 1.5
+        os.environ["SSL_CERT_FILE"] = cert
+        try:
+            start = time.monotonic()
+            with self.assertRaisesRegex(net.Error, "Too slow"):
+                net.get("https://127.0.0.1:%d/" % server.getsockname()[1])
+            self.assertLess(time.monotonic() - start, 5)
+        finally:
+            net.DEADLINE = real
+            del os.environ["SSL_CERT_FILE"]
+        t.join(10)
 
     def test_no_redirect_after_the_deadline(self):
         # A redirect whose headers end after the deadline isn't followed to a server that drips on

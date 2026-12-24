@@ -113,6 +113,24 @@ class Actions(windowcase.Window):
         time.sleep(0.5)
         self.assertEqual(self.state()["count"], 6)
 
+    def test_a_finger_on_the_sidebar(self):
+        """A tap shows the folder and opens no menu over it; held still, it has the right click's menu and picks nothing"""
+        def finger(held):
+            at = self.spot("row", "Shots")
+            self.app.call("mouse", "finger", *at, "true")
+            time.sleep(held)
+            self.app.call("mouse", "finger", *at, "false")
+        finger(0)
+        self.until(lambda s: s["view"] == "Shots" and s["count"] == 1)
+        self.assertEqual(self.app.call("mouse", "menuShown"), "false")
+        self.app.call("photos", "view", "")
+        self.until(lambda s: s["view"] == "" and s["count"] == 6)
+        finger(int(self.app.call("mouse", "heldAfter")) / 1000 + 0.3)
+        self.assertEqual(self.app.call("mouse", "menuShown"), "true")
+        self.assertEqual(self.state()["view"], "")
+        self.app.press("Down", "Return")
+        self.until(lambda s: s["count"] == 5 and "Shots (hidden)" in s["folders"])
+
     def test_the_photo_picked_is_followed_through_two_moves(self):
         self.slow("move")
         self.app.ask({"keys": ["m", *"Shots", "Return", "Right", "m", *"Shots", "Return", "Left"], "quiet": 0, "width": 0})

@@ -7,6 +7,7 @@
 // computer off and with no network, and its line under the title says how the sync stands.
 // The view and an open note are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { searchHtml, wireSearch } from "./floatsearch.js";
 import { glyph } from "./glyph.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
@@ -151,13 +152,12 @@ function render() {
   if (!view) return;
   const { el } = view;
   const side = sideHtml(), rows = rowsHtml();
-  if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
-  if (rows !== shown.rows) el.querySelector(".nrows").innerHTML = rows;
+  if (side !== shown.side) rewrite(el.querySelector(".af-rows"), side);
+  if (rows !== shown.rows) rewrite(el.querySelector(".nrows"), rows);
   shown = { side, rows };
-  // the count and the sync under the scope's name, a tap on it the app's Hub settings
+  // the count and the sync under the scope's name
   setHead(el, esc(scopeName()), syncLine());
-  el.querySelector(".af-count").classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
-  // a phone's head has no such line (viewhead.css, #4432): its trouble colours the dot, red for an error
+  // a phone's head has no such line (viewhead.css, #4432): its trouble shows as a mark, red for an error
   const bad = data.error && data.loaded, why = bad ? data.error : syncTrouble(data.sync);
   linkTrouble(el, why && `Notes: ${why}`, !!bad);
 }
@@ -229,7 +229,6 @@ function click(e) {
   if (e.target.closest(".af-head [data-back]")) return out();
   if (e.target.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
   if (e.target.closest(".nnew")) return startNew();
-  if (e.target.closest(".af-count.tappable")) return window.nightdrive.settings();
   const nav = e.target.closest(".af-row[data-scope]");
   if (nav) return pick({ kind: nav.dataset.scope, value: nav.dataset.value });
   const row = e.target.closest(".nrow");

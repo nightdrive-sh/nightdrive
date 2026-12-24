@@ -1,25 +1,17 @@
 """A photo's file from one place in the library to another, never over what is there: by a rename on the same disk, else
 (a folder linked in from another one) as a copy that is whole before the original goes. Its own time stays, as a photo
-without EXIF is dated by it. The primitives are Files' (plugins/files/lib/fsops.py)."""
+without EXIF is dated by it. The rename is the kit's (noreplace.py)."""
 import errno
-import importlib.util
 import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
-FSOPS = Path(__file__).resolve().parents[2] / "files/lib/fsops.py"
+sys.path.append(str(Path(__file__).resolve().parents[3] / "config/quickshell/kit"))
+import noreplace  # noqa: E402
+
 NAME_MAX = 255          # bytes of a file's name
-
-
-def _fsops():
-    spec = importlib.util.spec_from_file_location("files_fsops", FSOPS)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-fsops = _fsops()
 
 
 def names(name, room=0):
@@ -60,7 +52,7 @@ def exact(src, dst):
     if os.path.islink(src):
         return _link(src, dst)
     try:
-        fsops.rename_noreplace(src, dst)
+        noreplace.rename_noreplace(src, dst)
     except OSError as e:
         if e.errno != errno.EXDEV:
             raise
@@ -101,7 +93,7 @@ def copy(src, dst, times=True):
             else:
                 os.chmod(part, 0o666 & ~_umask())
             os.fsync(out.fileno())
-        fsops.rename_noreplace(part, dst)
+        noreplace.rename_noreplace(part, dst)
     except BaseException:
         if os.path.lexists(part):
             os.unlink(part)

@@ -1,7 +1,6 @@
 /* Nightdrive Notes (notes.js, notepage.js): over the whole screen (a .detail, as the Inbox), opened from the home's card.
    The frame (the folders and tags in the sidebar or a drawer, the head, the list and the note beside it, or one at a
    time) is appframe.css's (#4367) */
-.af-count.tappable { cursor: pointer; }
 .af-count .bad { color: var(--danger, #f7768e); }
 /* A folder inside another, indented in the sidebar */
 .notes .af-row[style] { padding-left: calc(12px + var(--depth, 0) * 14px); }

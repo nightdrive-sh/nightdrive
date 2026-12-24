@@ -7,6 +7,7 @@
 // words over it (#4391): the tile's tap says it then, and the pill's red dot.
 // The view and each page opened in it are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc, store, subscribe, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { data, follow, loadLibrary, loadPlaying, loadSpeakers, onDeck, send, spotify } from "./deckdata.js";
 import { albums, heading, PAGES } from "./deckrows.js";
 import { barHtml, bindInputs, busy, nowPage, playerClick, speakersSheet, tick } from "./deckplayer.js";
@@ -177,7 +178,7 @@ function render(scrollTop = false) {
   const { el } = view, p = top();
   const side = sideHtml();
   if (side !== shown.side) {
-    el.querySelector(".af-rows").innerHTML = side;
+    rewrite(el.querySelector(".af-rows"), side);
   }
   const head = pageHead(p);
   setHead(el, esc(head.title), esc(head.sub || ""));
@@ -190,7 +191,7 @@ function render(scrollTop = false) {
   if (fb.dataset.drawn !== key) { fb.innerHTML = head.find; fb.dataset.drawn = key; }
   const rows = p.kind === "now" ? nowPage() : PAGES[p.kind](p);
   const box = el.querySelector(".dk-rows");
-  if (rows !== shown.rows && !busy()) box.innerHTML = rows;
+  if (rows !== shown.rows && !busy()) rewrite(box, rows);
   if (scrollTop) box.scrollTop = 0;
   const bar = p.kind === "now" ? "" : barHtml();
   if (bar !== shown.bar) el.querySelector(".dv-player").innerHTML = bar;

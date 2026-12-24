@@ -2,7 +2,7 @@
 """What the user lets Claude use: Settings › Claude › Access, read by Nightdrive's MCP server (plan: Dashboard #1761,
 the model #1831).
 
-~/.config/nightdrive/claude-access.json (the Access window and Welcome write it, through this file only):
+~/.config/nightdrive/claude-access.json (Settings' Access page and Welcome write it, through this file only):
     {"version": 2, "level": "normal", "areas": {"mail": {"read": "allow"}, "software": {"modify": "no"}},
      "options": {"home-assistant": {"unlock": true}}}
 level    strict, normal or open (levels.py): what every area's rights are to begin with
@@ -15,7 +15,7 @@ options  the user's own of an area's own choices (areas.options: Home Assistant'
          level's. A list that hides (Mail's blocked senders, #1789) keeps what of it can be read, and closes the area's
          Read until it is fixed
 granted  the rights Claude's card turned on for good ({"home-assistant": ["modify"]}, grants.py, #5554), so the
-         Access window can say so; kept until the user sets that right or a level, and only while it isn't No
+         Access page can say so; kept until the user sets that right or a level, and only while it isn't No
 A tool belongs to one right of its area (registry.Tool.right). No: it isn't listed and can't be called. Ask: it runs
 only after the user allows that call on Nightdrive's card. Allow: it runs (a change with Undo). A tool with
 consequences (class act) is at most Ask. The server reads this file on every tools/list and tools/call, so a change
@@ -25,7 +25,7 @@ Version 1 (until #1831: a row per area off, read or change, and act on or off) i
 such on the next change: off → all No; read → Modify and Delete No, and reading follows the level (Normal asks for
 the private areas); change → the level's; act is gone, the card's Ask is built in.
 
-    access.py                                  what applies, as JSON (the Access window and the launcher read it)
+    access.py                                  what applies, as JSON (Settings' Access page and the launcher read it)
     access.py level strict|normal|open         a level: your own values go back to it
     access.py set AREA read|modify|delete allow|ask|no
     access.py value AREA read|modify|delete    what applies to one right: allow, ask or no (ask-claude: the web)
@@ -119,7 +119,7 @@ class Access:
         return {o["id"]: self.option(area, o["id"]) for o in areas.options(area)}
 
     def summary(self, tools=()):
-        """What applies now, for the Access window and the launcher: every area that has tools, with its rights, and
+        """What applies now, for Settings' Access page and the launcher: every area that has tools, with its rights, and
         each right's tools; a right without tools isn't there. tools: registry's Tool objects (the installed ones)."""
         by_area = {}
         for t in list(tools) + builtin_tools():
@@ -404,7 +404,7 @@ def forget_grant(now, area, right):
 
 def grant(area, right, path=FILE):
     """Always on Claude's card (grants.py, #5554): a right at No becomes Allow (Ask where it can't be Allow), marked
-    as the card's so the Access window can tell the user, who takes it back there."""
+    as the card's so Settings' Access page can tell the user, who takes it back there."""
     if right not in RIGHTS:
         raise ValueError(f"unknown right {right!r}: {', '.join(RIGHTS)}")
     value = "allow" if "allow" in areas.choices(area, right) else "ask"
@@ -468,7 +468,7 @@ def main(argv):
             print()
         elif (argv[0], len(argv)) in WRITES:
             kept = WRITES[argv[0], len(argv)](*argv[1:])
-            if kept:   # on stderr, so the Access window shows it too (Store.qml)
+            if kept:   # on stderr, so Settings' Access page shows it too (Store.qml)
                 print(f"access: the file couldn't be read as written; it is kept as {kept}", file=sys.stderr)
         elif argv[0] == "value" and len(argv) == 3 and argv[2] in RIGHTS:
             print(load().value(*argv[1:]))

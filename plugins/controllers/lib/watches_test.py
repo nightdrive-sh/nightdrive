@@ -42,9 +42,7 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(self.told(s), "a join's new name picks another folder")
 
     def test_no_inotify(self):
-        libc = mock.Mock()
-        libc.inotify_init1.return_value = -1
-        with mock.patch.object(watches.ctypes, "CDLL", return_value=libc), contextlib.redirect_stderr(io.StringIO()) as err:
+        with mock.patch.object(watches.fw, "instance", side_effect=OSError(errno.EMFILE, "Too many open files")), contextlib.redirect_stderr(io.StringIO()) as err:
             s = watches.Settings()
         self.assertIn("aren't followed", err.getvalue())
         self.assertEqual(s.fd, -1)

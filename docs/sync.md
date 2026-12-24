@@ -29,7 +29,7 @@ nightdrive sync status [--json]  # what isn't sent yet, a conflict, and what cha
 - **A sync prints each setting it changed here** (`theme.json › color: "violet" → "teal"`) and says when this
   machine's bundle is on the Hub. What the others changed that this machine doesn't use (their own values, or a
   setting it has its own value of) is listed apart.
-- **Settings › Hub** has *Sync settings* with the last sync's time.
+- **Settings › Hub** has *Sync settings* with the last sync's time; in the [Settings window](settings.md) it is a row of Backup & Hub.
 - **A conflict** stops the sync before it writes anything. In a terminal it shows both values and asks which to keep;
   elsewhere (the launcher's row, a script) it lists them and exits 3, and Settings › Hub's *Choose between two
   values…* opens the terminal. `--keep here` or `--keep there` keeps one side for every conflict.

@@ -11,7 +11,7 @@ local HOME = os.getenv("HOME")
 -- in local.lua: hl.config({ render = { cm_auto_hdr = 1 } }).
 hl.config({ render = { cm_auto_hdr = 0 } })
 
--- Where the screens are and which is the main one, as the Displays window saves it: the main display is the first
+-- Where the screens are and which is the main one, as Arrange displays saves it: the main display is the first
 -- external one below, with workspaces 1–9
 local Arrangement = require("arrangement")
 
@@ -82,7 +82,7 @@ return function(machine)
     local lidOff = lidClosed and login1("Docked")
     -- The arrangement's places for the screens there now: with one of them gone, the rest brought together (#4883)
     Arrangement.resolve(hl.get_monitors(), size, lidOff and { [BUILTIN_DISPLAY] = true } or {})
-    -- The arrangement from the Displays window (arrangement.lua, scripts/arrange) first: each desk screen it places is
+    -- The arrangement from Arrange displays (arrangement.lua, scripts/arrange) first: each desk screen it places is
     -- where it says. Without it, the side: the external screen at 0,0 and the laptop's centred along its edge, in layout
     -- pixels (after the scale), so the pointer crosses where the screens really meet. Without one, or alone, Hyprland
     -- places them itself (auto: side by side).
@@ -144,7 +144,7 @@ return function(machine)
     -- laptop's screen has them all, from 1 (an HDMI display that dropped out for a moment at boot left the MacBook on 3).
     -- The rules follow the screens at each reload; NightdriveArrangeWorkspaces moves the workspaces that already exist.
     LAPTOP_WORKSPACE = 10
-    -- A second external display: the main one (the Displays window's, arrangement.lua) keeps 1–9, and the other has one
+    -- A second external display: the main one (Arrange displays', arrangement.lua) keeps 1–9, and the other has one
     -- workspace of its own, SIDE_WORKSPACE, as the laptop's screen and a virtual one do: ⌘§, the key left of 1, as it is
     -- usually left of the main one (bindings.lua; a monitor icon in the bar, Bar.qml). Without a rule Hyprland gave it
     -- whatever number was free, 11 or 2, out of reach of the keys. A third one gets none: Hyprland's choice stands.

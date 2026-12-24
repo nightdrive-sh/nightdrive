@@ -1,10 +1,13 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.UPower
 
 // Low battery: a critical notification (it stays until clicked, with the urgent sound) at `warnAt` and again at `lastAt`,
 // with the charge as a red meter on the card (hint value: NotificationCard.qml) and the time left when UPower knows it.
 // Plugging in the charger takes the notification away. A desktop without a battery never gets one.
+// A charger too weak for what is used doesn't stop the warnings: the battery drains with it in, while a Mac may say
+// Charging (topbar/scripts/charger.py, #5864).
 // Low Power Mode (hypr/scripts/low-power): the 10 % warning offers to turn it on (`low-power offer` sends it, with the
 // button unless it's on already or Settings › Battery says not to), and plugging in the charger turns it off.
 // From `lastAt` on, the open windows are kept each minute, so the next login can open them again if the battery runs
@@ -22,10 +25,27 @@ Scope {
     readonly property var dev: UPower.displayDevice
     readonly property bool present: dev.ready && dev.isLaptopBattery
     readonly property int pct: Math.round(dev.percentage * 100)   // Quickshell gives 0–1
-    readonly property bool draining: present && dev.state === UPowerDeviceState.Discharging
+    readonly property bool draining: present && (dev.state === UPowerDeviceState.Discharging || weak)
+    // Plugged in, but the battery drains all the same. Asked only when it matters: a charger in and the battery low
+    readonly property bool weak: asking && given.weak
+    readonly property bool asking: present && !UPower.onBattery && pct <= warnAt + 2
+    onAskingChanged: if (!asking) given.weak = false   // the next charger is judged afresh
+    property int askMs: 10000                  // as often as charger.py wants to see it hold (the test's is shorter)
+    Timer {
+        running: w.asking
+        interval: w.askMs
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: charger.running = true
+    }
+    Process {
+        id: charger
+        command: [Quickshell.env("HOME") + "/.config/topbar/scripts/charger.py", "--weak"]
+        onExited: code => given.weak = w.asking && code === 0
+    }
     // The warning level already given (0: none), so each one comes once per discharge. It survives Quickshell's reload
-    // on save, so a reload doesn't warn again.
-    PersistentProperties { id: given; reloadableId: "batteryWatch"; property int level: 0 }
+    // on save, so a reload doesn't warn again; `weak` too, or the card would go until the charger is asked again.
+    PersistentProperties { id: given; reloadableId: "batteryWatch"; property int level: 0; property bool weak: false }
 
     function check() {
         if (!present) return
@@ -76,7 +96,8 @@ Scope {
         const mins = dev.timeToEmpty > 0 ? Math.round(dev.timeToEmpty / 60) : 0
         const left = mins >= 60 ? Math.floor(mins / 60) + " h " + (mins % 60) + " min" : mins + " min"
         const body = pct + " % left" + (mins > 0 ? ", about " + left : "") + ". "
-            + (last ? "Plug in the charger now." : "Time to plug in the charger.")
+            + (weak ? "The charger is too weak: it drains though plugged in."
+               : last ? "Plug in the charger now." : "Time to plug in the charger.")
         const summary = last ? "Battery almost empty" : "Battery low"
         const scripts = Quickshell.env("HOME") + "/.config/hypr/scripts/"
         // At 10 % low-power offers Low Power Mode on it, waiting for the answer in the background

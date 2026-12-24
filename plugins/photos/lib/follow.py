@@ -5,13 +5,11 @@ each change:
       read again what has another stamp (common.fresh)
   {"thumbs": ["KEY", …]}    these can be shown now
 
-The folders are watched with inotify (Tasks' watcher); a rescan every RESCAN seconds sees what it can't tell of, such
-as a network disk's changes made on another machine. It ends with the window that started it."""
+The folders are watched with inotify (the kit's folderwatch.py); a rescan every RESCAN seconds sees what it can't tell
+of, such as a network disk's changes made on another machine. It ends with the window that started it."""
 import contextlib
-import importlib.util
 import json
 import os
-import signal
 import sqlite3
 import sys
 import threading
@@ -22,28 +20,16 @@ import index
 import library
 import thumbs
 
-TASKS_WATCH = Path(__file__).resolve().parents[2] / "tasks/lib/watch.py"
+sys.path.append(str(Path(__file__).resolve().parents[3] / "config/quickshell/kit"))
+import folderwatch  # noqa: E402
+
+QUIET = 0.3             # s without an event before a change is read
 RESCAN = 120
-OVERFLOW = 0x4000       # IN_Q_OVERFLOW: more happened than the kernel kept
 LATEST = 2              # s a change waits at most, while more keep coming (a long copy)
 TELL = 0.4              # s between two lines of thumbnails
 
 
-def _tasks_watch():
-    spec = importlib.util.spec_from_file_location("tasks_watch", TASKS_WATCH)
-    mod = importlib.util.module_from_spec(spec)
-    was = list(sys.path)
-    try:
-        spec.loader.exec_module(mod)
-    finally:
-        sys.path[:] = was       # it puts Tasks' lib first, whose names (store, index…) aren't ours
-    return mod
-
-
-watch = _tasks_watch()
-
-
-class Watcher(watch.Watcher):
+class Watcher(folderwatch.Tree):
     """Every folder a scan goes into, those linked in from another disk too"""
 
     def __init__(self, source):
@@ -54,19 +40,12 @@ class Watcher(watch.Watcher):
     def trash_new(self):
         return self.trash not in self.dirs.values() and os.path.isdir(self.trash)
 
-    def setup(self):
-        if not os.path.isdir(self.root):
-            return super().setup()
-        want = {self.root, *(os.path.join(self.root, d) for d in self.source.walk(photos=False).dirs)}
+    def folders(self):
+        yield self.root
+        for d in self.source.walk(photos=False).dirs:
+            yield os.path.join(self.root, d)
         if os.path.isdir(self.trash):       # the clean-up empties it with the window open
-            want.add(self.trash)
-        for wd, path in list(self.dirs.items()):
-            if path not in want:
-                watch.libc.inotify_rm_watch(self.fd, wd)
-                del self.dirs[wd]
-        for path in want - set(self.dirs.values()):
-            self.add(path)
-        return True
+            yield self.trash
 
 
 _out = threading.Lock()
@@ -137,7 +116,7 @@ class Drawer(threading.Thread):
 
 
 def run(source):
-    watch.libc.prctl(watch.PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+    folderwatch.end_with_parent()
     w, teller = Watcher(source), Teller()
     drawer = Drawer(source, teller)
     whole = w.setup()           # before the first scan: what comes during it is seen by one or the other
@@ -159,16 +138,16 @@ def run(source):
     scan()
     pending, last = None, time.monotonic()      # pending: when the first change not scanned yet came
     while True:
-        evs = w.events(watch.QUIET if pending else max(0.0, RESCAN - (time.monotonic() - last)))
+        evs = w.events(QUIET if pending else max(0.0, RESCAN - (time.monotonic() - last)))
         again = False
         for path, name, mask in evs:
-            if mask & OVERFLOW:
+            if mask & folderwatch.OVERFLOW:
                 pending, again = pending or time.monotonic(), True
             elif not whole:
                 again = again or name == w.toward
-            elif not mask & watch.IN_IGNORED and watch.relevant(name):
+            elif not mask & folderwatch.IGNORED and folderwatch.relevant(name):
                 pending = pending or time.monotonic()
-                again = again or bool(mask & watch.IN_ISDIR) or not name
+                again = again or bool(mask & folderwatch.ISDIR) or not name
         if again:
             was, whole = whole, w.setup()
             if whole and not was:
