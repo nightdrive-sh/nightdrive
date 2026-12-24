@@ -123,7 +123,10 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
   /* Tasks' rows (#4283): the tile as high as its first five, the head's chip counting them all */
   .tile.tall .tile-body { flex: none; overflow: visible; }
   .nt-rows .tk-row:nth-child(n + 6) { display: none; }
-  .nt-empty { padding: 40px 0; }
+  /* Nothing in it: its head and that one line, not a tall empty box, and both tiles' line alike (#5937). Today's only
+     when tomorrow has nothing either, as tomorrow's rows come under it */
+  .tile.tall:has(.nt-empty, .td-none:only-child) { min-height: 0; }
+  .nt-empty, .td-none:only-child { display: block; height: auto; padding: 8px 2px 4px; }
   .tile-name { font-size: var(--fs-text); }
   /* the first part alone ("3 need you"): two don't fit beside the icon, and an ellipsis after the dot read as a full stop */
   .tile-state { font-size: var(--fs-small); }
