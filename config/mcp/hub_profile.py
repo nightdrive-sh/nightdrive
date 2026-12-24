@@ -3,11 +3,13 @@
 #4420). hub.py runs the server with it; registry.py and access.py take it from here while NIGHTDRIVE_MCP_HUB=1 is in
 the environment, which run.environment passes on to the commands, so undo_change (a command of its own) keeps to it too.
 
-There the server runs without a desktop, in a home of its own that holds a copy of the user's Tasks, Notes and Inbox
-synced from the Hub. No one is at a screen to answer a card or press Undo on a notification, and no Access file of the
+There the server runs without a desktop, in a home of its own that holds a copy of the user's Tasks, Notes, Inbox
+and Podcasts synced from the Hub. No one is at a screen to answer a card or press Undo on a notification, and no Access file of the
 user's is there to read, so the level is fixed and tight (Jari 5.12.):
-    Tasks, Notes, Inbox     Read and Modify: Allow, a change with Undo (undo_change, recent_changes). Delete: No
-    every other area        nothing: Mail, Deck, devices and the screen need the computer; no web
+    Tasks, Notes, Inbox, Podcasts   Read and Modify: Allow, a change with Undo (undo_change, recent_changes). Delete: No
+    every other area        nothing: Mail, Deck, devices and the screen need the computer; no web. Podcasts' tools
+                            reach the network, but only Apple's directory by words and the feeds it lists or the user
+                            follows, on the public web: none takes an address, which could carry a note out (#5742)
     act tools               none, as a card is all that would stand between a note Claude read and what it does
     secrets                 always masked (levels.py's Strict: no area shows them)
 What a tool may reach is a list of names (TOOLS), not a rule by class, so a tool added to Tasks later stays off here
@@ -29,15 +31,16 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 
 # The files the tools come from, with the plugin id each is read as (None: the core's). Not plugins.d/active: the
-# Hub's home has no desktop that installed plugins, and these two are this checkout's own
+# Hub's home has no desktop that installed plugins, and these are this checkout's own
 SOURCES = (
     (HERE / "tools/inbox.json", HERE, None),
     (HERE / "tools/changes.json", HERE, None),
     (REPO / "plugins/tasks/mcp.json", REPO / "plugins/tasks", "tasks"),
     (REPO / "plugins/notes/mcp.json", REPO / "plugins/notes", "notes"),
+    (REPO / "plugins/podcasts/mcp.json", REPO / "plugins/podcasts", "podcasts"),
 )
 
-AREAS = ("tasks", "notes", "inbox")
+AREAS = ("tasks", "notes", "inbox", "podcasts")
 
 TOOLS = {
     # Tasks: the lists and their tasks. Not the runs, builds, landing or a project's MCP servers (the computer's
@@ -46,6 +49,9 @@ TOOLS = {
     "tasks_list_new", "tasks_list_rename", "tasks_list_look",
     "notes_list", "notes_search", "notes_read", "notes_create", "notes_append", "notes_rename", "notes_move",
     "inbox_list", "inbox_post", "inbox_update",
+    # Podcasts: the library and Up Next, which the phone plays from. Not play (a computer's window), nor unsubscribe
+    # (it deletes)
+    "podcasts_search", "podcasts_list", "podcasts_episodes", "podcasts_subscribe", "podcasts_queue",
     # Undo, which Claude does here for the user: no notification carries the button
     "recent_changes", "undo_change",
 }

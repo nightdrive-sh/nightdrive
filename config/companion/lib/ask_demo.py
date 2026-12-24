@@ -9,6 +9,7 @@ import time
 import uuid
 
 import ask
+import podcastsview_demo
 
 ANSWER_AFTER = 2.5      # seconds a demo request "works" before it answers
 FIRST = [
@@ -42,6 +43,7 @@ class Demo(ask.Ask):
 
     def __init__(self):
         super().__init__(script=None, state_dir=tempfile.mkdtemp(prefix="companion-ask-"))
+        self.podcasts = podcastsview_demo.Suggest()
         self.cid = str(uuid.uuid4())
         self._write(FIRST, fresh=True)
 

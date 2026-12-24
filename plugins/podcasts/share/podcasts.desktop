@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `podcasts install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Podcasts
+GenericName=Podcast Player
+Comment=Your podcasts, in step on every device
+Keywords=podcast;podcasts;episodes;radio;listen;audio;feeds;
+Icon=nightdrive-podcasts
+Exec=podcasts
+Terminal=false
+Categories=AudioVideo;Audio;Player;Feed;
+StartupNotify=false

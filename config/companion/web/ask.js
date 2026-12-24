@@ -9,7 +9,7 @@
 // the floating button (askfab.js) or the home's card. A pull down (sheetdrag.js), its handle, the shade over it, Esc or
 // Back close it (a step in the browser's history), and it opens again where the conversation was, words being written too.
 // With the computer off, in the app, the conversation is the Hub's (#4422, askdata.js): a line at its top says Claude
-// reaches only Tasks, Notes and Inbox there. The view shows the newer of the computer's and the Hub's conversations
+// reaches only Tasks, Notes, Inbox and Podcasts there. The view shows the newer of the computer's and the Hub's conversations
 // (#5105): when it is the other machine's, a line says a request starts a new one where it goes.
 import { esc, store, subscribe, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
@@ -175,7 +175,7 @@ function draw() {
   if (look) parts.push(`<div class="ask-look">${look === "unsure" ? "Claude asks: answer it below" : "It didn't go through: say it again below"}</div>`);
   const host = esc(store.state?.host || "the computer");
   const other = elsewhere();
-  const html = (onHub() ? `<div class="ask-hub">${icon("cloud", 14)}<span>On the Hub: Tasks, Notes and Inbox only</span></div>` : "") +
+  const html = (onHub() ? `<div class="ask-hub">${icon("cloud", 14)}<span>On the Hub: Tasks, Notes, Inbox and Podcasts only</span></div>` : "") +
     (other === "hub" && conv.entries.length ? `<div class="ask-hub">${icon("cloud", 14)}<span>This one was on the Hub: a request starts a new one on ${host}</span></div>` : "") +
     (other === "computer" && conv.entries.length ? `<div class="ask-hub">${icon("monitor", 14)}<span>This one was on ${host}: a request starts a new one on the Hub</span></div>` : "") +
     (parts.join("") || (onHub()

@@ -17,6 +17,7 @@ What the page gets:
   Companion's own, which go as the toast's pieces do (`ask-claude --attach`, copied into the conversation) and are
   removed here once they are there.
 - POST /api/ask/cancel: stops the running turn.
+- /api/ask/podcasts: Claude's podcast suggestions, no conversation (podcastsuggest.py, #5742).
 """
 import json
 import os
@@ -24,6 +25,8 @@ import re
 import subprocess
 import threading
 import time
+
+import podcastsuggest
 
 SCRIPT = os.path.expanduser("~/.config/hypr/scripts/ask-claude")
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "nightdrive", "ask")
@@ -120,6 +123,7 @@ class Ask:
         self.asked = 0      # when ask-claude --current was last asked about a turn that may be stuck
         self.pictures = None    # pictures.Pictures (state.py): the page's pictures a request may attach
         self.fixing = None  # the thread that asks it
+        self.podcasts = podcastsuggest.Suggest()
 
     def conv_dir(self, cid):
         if not isinstance(cid, str) or not ID.fullmatch(cid):
@@ -279,6 +283,9 @@ class Ask:
         except ValueError as e:
             raise AskError(400, str(e))
 
+    def allow(self):
+        """Raises when no more may be asked today: never here, the Hub's has a limit (config/hub/ask/server.py)"""
+
     def cancel(self):
         self._run(["--cancel"])
         return {"ok": True}
@@ -298,6 +305,8 @@ class Ask:
         try:
             if not parts:
                 return 200, self.read(one("id"), one("from") or 0)
+            if parts == ["podcasts"]:
+                return 200, self.podcasts.get()
             if parts == ["results"]:
                 return 200, self.results(one("id"))
             if len(parts) == 2 and parts[0] == "files":
@@ -313,6 +322,8 @@ class Ask:
                 return 200, self.start(body)
             if parts == ["cancel"]:
                 return 200, self.cancel()
+            if parts == ["podcasts"]:
+                return self.podcasts.ask(body, self.allow)
         except AskError as e:
             return e.code, {"error": str(e)}
         return 404, {"error": "No such request"}
