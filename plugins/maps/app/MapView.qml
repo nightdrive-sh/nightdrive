@@ -26,6 +26,9 @@ Item {
     property bool drawn: false
     property bool ready: false          // the page waits for start()
     property bool placed: false         // place() has said where, or that it doesn't know
+    property bool some: false           // a part of the map has come since it was loaded
+    property string broken: ""          // why the page can't draw at all
+    property bool zoneRead: false
     property string zone: ""
 
     signal lightAsked()
@@ -33,12 +36,24 @@ Item {
     // Where it was last (AppPlace), or null on a first start: then the time zone's city
     function place(kept) { view = M.valid(kept); placed = true; begin() }
     function begin() {
-        if (!placed || (canDraw && !ready)) return
+        if (!placed || !zoneRead || (canDraw && !ready)) return
         if (!view) view = M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
         if (canDraw) web.item.run("start", look, view)
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
+
+    // From the system, not the page: a browser gives some zones their old names (Asia/Calcutta), which zone.tab hasn't
+    Process {
+        running: true
+        command: ["readlink", "-f", "/etc/localtime"]
+        stdout: StdioCollector { id: linked }
+        onExited: {
+            root.zone = Quickshell.env("TZ") || linked.text.trim().replace(/^.*\/zoneinfo\//, "")
+            root.zoneRead = true
+            root.begin()
+        }
+    }
 
     function goTo(v, ms) {
         const to = M.valid(v)
@@ -58,17 +73,18 @@ Item {
         before = there ? null : target || view
         goTo(to, 1600)
     }
-    function reload() { drawn = false; ready = false; failed = false; target = null; if (web.item) web.item.reload() }
+    function reload() { drawn = false; ready = false; failed = false; some = false; broken = ""; target = null; if (web.item) web.item.reload() }
 
     function heard(m) {
-        if (m.ready) { zone = m.zone || ""; ready = true; drawn = false; begin() }
+        if (m.ready) { ready = true; drawn = false; some = false; broken = ""; begin() }
+        if (m.broken) { console.warn("Maps: " + m.broken); broken = m.broken }
         if (m.view) {
             if (!m.by) target = null                    // the user's hand took over
             else if (m.still && m.by === moves) target = null
             view = m.view
         }
         if (m.drawn) drawn = true
-        if (m.tiles) failed = false
+        if (m.tiles) { some = true; failed = false }
         if (m.error) { console.warn("Maps: " + m.error); failed = true }
     }
     onLookChanged: if (canDraw && ready && view) web.item.run("restyle", look)
@@ -86,15 +102,18 @@ Item {
         }
     }
     AppEmpty {
-        visible: !root.canDraw || web.status === Loader.Error
+        visible: !root.canDraw || web.status === Loader.Error || root.broken !== ""
         anchors.centerIn: parent
         c: root.c
-        title: "The map can't be drawn yet."
-        text: "It needs QtWebEngine and Nightdrive's newest Quickshell: run nightdrive update, then maps restart."
+        title: root.broken ? "The map can't be drawn." : "The map can't be drawn yet."
+        text: root.broken ? root.broken + "\n⌘R tries again." : "It needs QtWebEngine and Nightdrive's newest Quickshell: run nightdrive update, then maps restart."
     }
 
-    // Offline at the start: tried again by itself until something has come. Later on ⌘R reads the missing parts
-    Timer { interval: 15000; repeat: true; running: root.failed && !root.drawn; onTriggered: root.reload() }
+    // A page that never says it is ready (a file of it missing) would leave the window blank without a word
+    Timer { interval: 20000; running: root.canDraw && !root.ready && !root.broken; onTriggered: root.broken = "Its page didn't start (maps log says more)." }
+    // Offline at the start: tried again by itself until something has come. Not until it is drawn: MapLibre calls an empty
+    // map that too. Later on ⌘R reads the missing parts
+    Timer { interval: 15000; repeat: true; running: root.failed && !root.some; onTriggered: root.reload() }
 
     AppFloatCard {
         c: root.c

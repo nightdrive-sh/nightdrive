@@ -22,6 +22,7 @@ WebEngineView {
         httpCacheMaximumSize: 256 * 1024 * 1024
         persistentCookiesPolicy: WebEngineProfile.NoPersistentCookies
     }
+    backgroundColor: "transparent"      // MapView.qml's ground, not a white flash, till the map is drawn
     settings.localContentCanAccessRemoteUrls: true      // the page is a file; its CSP lets it reach only the tiles
     settings.localContentCanAccessFileUrls: true        // its own modules and the worker
     settings.focusOnNavigationEnabled: false

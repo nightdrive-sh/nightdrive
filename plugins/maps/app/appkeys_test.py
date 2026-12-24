@@ -56,6 +56,13 @@ class Maps(appkeys_case.Case):
         app.press("0")                      # and back
         self.assertAlmostEqual(self.where(app)["lng"], away["lng"], 6)
 
+    def test_a_first_start_is_at_the_time_zones_city(self):
+        # Asia/Kolkata: a browser calls it Asia/Calcutta, which zone.tab doesn't have
+        with appkeys.App(self.FOLDER, env={**self.ENV, "TZ": "Asia/Kolkata"}) as app:
+            app.until(lambda s: self.where(app).get("zoom"))
+            at = self.where(app)
+            self.assertEqual((round(at["lat"], 1), round(at["lng"], 1), at["zoom"]), (22.5, 88.4, 10))
+
     def test_the_ends(self):
         app = self.fresh()
         app.press(*["-"] * 14)
