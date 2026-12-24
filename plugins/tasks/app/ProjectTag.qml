@@ -10,10 +10,12 @@ Row {
     property var look: ({})           // { icon, color } of the list (cli.py lists_json, lib/look.py)
     property int size: Theme.size.body
     property color textColor: c.dim
+    property real room: Infinity      // the width it has: a longer name elides (a narrow row, #5912)
     spacing: 6
     visible: name !== ""
 
     Text {
+        id: icon
         anchors.verticalCenter: parent.verticalCenter
         text: Icons.g(tag.look.icon || "folder")
         font.family: Icons.family; font.pixelSize: tag.size
@@ -22,6 +24,8 @@ Row {
     Text {
         anchors.verticalCenter: parent.verticalCenter
         text: tag.name
+        width: Math.min(implicitWidth, Math.max(0, tag.room - icon.width - tag.spacing))
+        elide: Text.ElideRight
         font.family: tag.c.font; font.pixelSize: tag.size; font.weight: Theme.weight.medium
         color: tag.textColor
     }

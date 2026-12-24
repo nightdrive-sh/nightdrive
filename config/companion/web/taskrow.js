@@ -130,8 +130,7 @@ export function taskRow(t, st, { kind, showList, open, list, now, still }) {
   // the title has the top line to itself, as the desktop's
   const tail = [
     what({ ...t, inner }, st, chip, now),
-    numberChip(t),
-    kindChip(t.kind),
+    `<span class="tk-ids">${numberChip(t)}${kindChip(t.kind)}</span>`,   // one piece: a line that wraps doesn't part them
     chip ? `<button class="tk-inner${open ? " on" : ""}" aria-label="Tasks inside">${glyph(open ? "chevron-down" : "chevron-right")}${inner.done}/${inner.total}</button>` : "",
     sub ? `<span class="tk-sub">${esc(sub)}</span>` : "",
   ].filter(x => x);
