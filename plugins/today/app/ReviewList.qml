@@ -15,6 +15,7 @@ Item {
     signal askClaude()
     signal settings()
     readonly property bool narrow: width < 560
+    readonly property Flickable view: list.visible ? list : flick     // what scrolls (TodayKeep)
 
     function title() {
         const d = store.data ? store.data.date : new Date()
