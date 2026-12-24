@@ -7,9 +7,12 @@
 #   inside shot FILE      grim of Hyprland's output
 #   inside vnc start|stop wayvnc on the container's port 5900 (the host publishes it on the tailnet address only), with
 #                         user nd and a password (RSA-AES, and TLS once the host gave its certificate), which start prints
+#   inside session W H    start, and stays: the main process of the login session `sandbox crash` runs it in
 #   inside exec CMD…      a command with the session's environment (hyprctl, qs, …)
 set -u
 export XDG_RUNTIME_DIR=/tmp/xdg
+# With a systemd of its own (`nightdrive sandbox crash`) the user manager has made the real one, its bus in it
+[[ -d /run/user/$UID/systemd ]] && export XDG_RUNTIME_DIR=/run/user/$UID
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 export WAYLAND_DISPLAY=wayland-1   # Hyprland's socket (KWin's is wayland-kwin)
 export QT_QPA_PLATFORM="wayland;xcb"   # as hyprland.lua sets it: qs log and qs ipc only find instances with the same display connection
@@ -99,6 +102,7 @@ vnc_auth() {
 
 case ${1:-} in
   start) start "$2" "$3" ;;
+  session) start "$2" "$3"; touch "$XDG_RUNTIME_DIR/sandbox-session-up"; exec sleep infinity ;;
   check) check ;;
   shot) exec grim -o "$OUTPUT" "$2" ;;
   vnc) case ${2:-start} in
@@ -112,5 +116,5 @@ case ${1:-} in
          stop) pkill -x wayvnc; true ;;
        esac ;;
   exec) shift; exec "$@" ;;
-  *) sed -n '2,9p' "$0" >&2; exit 1 ;;
+  *) sed -n '2,11p' "$0" >&2; exit 1 ;;
 esac

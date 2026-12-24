@@ -12,6 +12,7 @@ The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), the
 
     nightdrive sandbox up
     nightdrive sandbox check        # exit 1 and the findings: Hyprland's config, Quickshell, plugin check, size guard
+    nightdrive sandbox crash        # kills every service and says which come back (below)
     nightdrive sandbox shot NAME    # prints the path of NAME.png (in ~/.cache/nightdrive/sandbox/shots)
     nightdrive sandbox ipc launcher openLevel settings
     nightdrive sandbox exec hyprctl clients
@@ -25,6 +26,15 @@ The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), the
 - Quickshell's log since its last reload: a failed reload (`ERROR`) or a QML runtime error (`WARN … @File.qml[line:col]: …`)
 - `nightdrive plugin check` on the plugins
 - the size guard on the repo (`config/hypr/scripts/size-guard`, AGENTS.md › Conventions)
+
+`crash [--json] [--keep]` tests what happens when a service crashes (`config/sandbox/crash`), in about a minute and a half:
+
+- It takes a container of its own, with a systemd and a login session in it (the sandbox itself has neither), and removes it after (`--keep` leaves it up). Yours stays as it is.
+- It kills (SIGKILL) every unit in `config/systemd/user` and `plugins/*/systemd` that runs all the time, Quickshell, the session's daemons, what they run under them, and Claude's MCP server.
+- `ok`: back within its `RestartSec` and 10 s, and its state or its work as before (a sensor's signal comes, the bus has its states, a task added meanwhile reaches the Hub).
+- `gap`: a daemon of the session that nothing starts again before the next login, and other losses that aren't a service's.
+- `FAIL`: a service that stays down, comes back late or without its state. Any makes the exit code 1.
+- A service whose program or device the container lacks runs `sleep` in its place (`unit only`): its unit is tested, not the program. A new service is found by itself; when it can't run there, `FAIL` says so, and it gets what it needs in `probes.py` or a line in `units.py`'s `STAND_IN`.
 
 ### The repo inside
 

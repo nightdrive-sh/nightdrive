@@ -59,5 +59,11 @@ Scope {
                     d.play(usb.action === "add" ? "device-in" : "device-out")
             }
         }
+        onExited: again.start()   // it has no end of its own: killed, it left USB without sounds until the next login (#5926)
+    }
+    Timer {
+        id: again
+        interval: 5000
+        onTriggered: usb.running = true
     }
 }

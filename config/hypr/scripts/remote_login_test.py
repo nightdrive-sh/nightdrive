@@ -2,6 +2,7 @@
 """remote-login (#1741): no network is trusted by itself, and a trusted cable holds only behind the router it was
 allowed at. nmcli, ip, firewall-cmd, systemctl and notify-send are stand-ins in PATH over a state folder, so nothing
 touches the real network or firewall; notify-send answers with $ANSWER and logs its question."""
+import fcntl
 import json
 import os
 import subprocess
@@ -20,7 +21,10 @@ st = os.environ["FAKE"]; path = os.path.join(st, "conns.json")
 conns = json.load(open(path)); a = sys.argv[1:]
 def save(): json.dump(conns, open(path, "w"))
 if a[0] == "monitor":
-    print(open(os.path.join(st, "monitor")).read(), end=""); sys.exit(0)
+    try: os.rename(os.path.join(st, "monitor"), os.path.join(st, "seen"))
+    except FileNotFoundError:      # started again after its end (#5926), now with nothing to say
+        open(os.path.join(st, "again"), "w").close(); os.execvp("sleep", ["sleep", "0.5"])
+    print(open(os.path.join(st, "seen")).read(), end=""); sys.exit(0)
 if a[:2] == ["connection", "modify"]:
     conns[a[2]]["zone"] = a[4]; save(); sys.exit(0)
 if a[:2] == ["device", "reapply"]: sys.exit(0)
@@ -86,7 +90,15 @@ class RemoteLogin(unittest.TestCase):
 
     def watch(self, dev, answer=""):
         with open(os.path.join(self.st, "monitor"), "w") as f: f.write(f"{dev}: connected\n")
-        self.run_("watch", answer=answer)
+        again = os.path.join(self.st, "again")
+        if os.path.exists(again): os.remove(again)
+        p = subprocess.Popen([SCRIPT, "watch"], env={**self.env, "ANSWER": answer, "NIGHTDRIVE_REMOTE_LOGIN_RETRY": "0.1"},
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # nmcli's end isn't the watcher's: it listens again, and only then is every line before it handled
+        self.assertTrue(self.wait(lambda: os.path.exists(again)), "nmcli monitor wasn't started again")
+        p.kill(); p.wait()
+        with open(os.path.join(self.env["XDG_RUNTIME_DIR"], "remote-login-watch.lock")) as f:
+            fcntl.flock(f, fcntl.LOCK_EX)      # its reading half goes once that monitor ends: the next watch needs the lock
 
     def asked(self):
         p = os.path.join(self.st, "asked")

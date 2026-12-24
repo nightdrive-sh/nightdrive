@@ -4,6 +4,8 @@
 #   nightdrive sandbox up          builds the image when needed, starts KWin, Hyprland, Quickshell and swaybg in it
 #   nightdrive sandbox check       Hyprland --verify-config, hyprctl configerrors, Quickshell's errors, plugin check,
 #                                  the size guard: exit 1 if any
+#   nightdrive sandbox crash [--json] [--keep]  kills every service and daemon in a container of its own and says which
+#                                  come back, with their state: exit 1 if one doesn't (~1.5 min; --keep leaves it up)
 #   nightdrive sandbox shot [NAME] screenshot -> prints the path of NAME.png
 #   nightdrive sandbox ipc ARGS…   qs ipc call ARGS… (or `ipc show`)
 #   nightdrive sandbox exec CMD…   a command in the session (hyprctl, qs, …); `shell` for an interactive one
@@ -34,7 +36,7 @@ here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive
 inside=/home/nd/nightdrive/config/sandbox/inside   # the same file as $here/inside, through the container's mount
-usage() { sed -n '4,22p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,24p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "nightdrive sandbox: $*" >&2; exit 2; }
 
 # Which container is this checkout's. The main checkout keeps the names it always had; a linked worktree is named after
@@ -58,7 +60,9 @@ state=$cache/sandbox${id:+-$id}   # local.lua, screenshots and logs, one folder 
 mounted() { podman container inspect -f '{{range .Mounts}}{{if eq .Destination "/home/nd/nightdrive"}}{{.Source}}{{end}}{{end}}' "$1" 2>/dev/null; }
 # Up and showing this checkout: a container of the same name over another one (an old shared one) doesn't count
 running() { [[ $(podman container inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null) == true && $(mounted "$NAME") == "$repo" ]]; }
-in_box() { podman exec "$NAME" "$inside" "$@"; }
+as=()        # podman exec's options: crash's container starts as root (its systemd), and all but that is nd's
+manager=     # crash: the container has a systemd of its own, with the user's, to start the services
+in_box() { podman exec "${as[@]}" "$NAME" "$inside" "$@"; }
 
 # The image is tagged with a hash of what goes into it, so up rebuilds it only when one of them changed, and checkouts
 # with different Containerfiles (a branch that adds a package) each keep theirs instead of rebuilding over each other
@@ -176,19 +180,61 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   # label=disable instead of :Z, which would relabel the repo on the host.
   # --shm-size: the windows' buffers live in /dev/shm, and podman's 64 MB held the desktop's (~40 MB) and little more: a
   # picture of a big screen (grim, testwin's test screen) didn't fit, and Hyprland died of SIGBUS writing to it (#4213).
-  podman run -d --init --shm-size=512m --name "$NAME" --hostname nightdrive \
+  local init=(--init) cmd=(sleep infinity) link=(podman exec "$NAME")
+  [[ -n $manager ]] && init=(--systemd=always --user 0) cmd=(/sbin/init) link=(in_box exec)
+  podman run -d "${init[@]}" --shm-size=512m --name "$NAME" --hostname nightdrive \
     --label "nightdrive.repo=$repo" --label "nightdrive.sandbox=${id:-main}" \
     --userns=keep-id:uid=1000,gid=1000 --security-opt label=disable --tz=local "${opts[@]}" \
     -v "$repo":/home/nd/nightdrive:ro \
     -v "$state/local.lua":/home/nd/nightdrive/config/hypr/local.lua:ro \
     -v "$state/xdph.conf":/home/nd/nightdrive/config/hypr/xdph.conf:ro \
     -v "$state/shots":/home/nd/shots \
-    "$IMAGE:$(inputs)" sleep infinity >/dev/null || die "podman run failed"
-  podman exec "$NAME" /home/nd/nightdrive/link.sh >"$state/link.log" 2>&1 \
+    "$IMAGE:$(inputs)" "${cmd[@]}" >/dev/null || die "podman run failed"
+  [[ -z $manager ]] || user_manager || die "the container's systemd didn't start the user's (podman exec $NAME systemctl --failed)"
+  "${link[@]}" /home/nd/nightdrive/link.sh >"$state/link.log" 2>&1 \
     || { tail -20 "$state/link.log"; die "link.sh failed in the container (log: $state/link.log)"; }
   echo "$kw $kh" > "$state/kwin"   # vnc size keeps to it: a container started before VNC_MAX has a smaller one
-  in_box start "$kw" "$kh" || die "the session didn't start (logs in the container: /tmp/kwin.log, /tmp/hyprland.log)"
+  if [[ -n $manager ]]; then login_session "$kw" "$kh"; else in_box start "$kw" "$kh"; fi || die "the session didn't start (logs in the container: /tmp/kwin.log, /tmp/hyprland.log)"
   echo "Sandbox $NAME up: $SHOT_MODE at scale $SHOT_SCALE, repo $repo (read-only)"
+}
+# crash's container: the user's systemd, started without a login so link.sh can enable the services
+user_manager() {
+  local _
+  for _ in $(seq 100); do podman exec "$NAME" test -S /run/dbus/system_bus_socket 2>/dev/null && break; sleep 0.1; done
+  podman exec "$NAME" sh -c 'mkdir -p /var/lib/systemd/linger && loginctl enable-linger nd' || return
+  for _ in $(seq 100); do podman exec "$NAME" test -S /run/user/1000/bus 2>/dev/null && return; sleep 0.1; done
+  return 1
+}
+# The desktop in a graphical login session of logind's (PAM), as the login screen starts it: signals-logind needs one
+login_session() {
+  local _
+  podman exec "$NAME" systemd-run --quiet --unit=nd-session --uid=nd -p PAMName=login -p WorkingDirectory=/home/nd \
+    -E HOME=/home/nd -E XDG_SESSION_TYPE=wayland -E XDG_SESSION_CLASS=user "$inside" session "$1" "$2" || return
+  for _ in $(seq 300); do
+    podman exec "$NAME" test -e /run/user/1000/sandbox-session-up && return
+    podman exec "$NAME" systemctl -q is-active nd-session || break
+    sleep 0.2
+  done
+  podman exec "$NAME" journalctl -u nd-session -n 20 --no-pager -o cat
+  return 1
+}
+# A container of its own beside this checkout's sandbox, as everything in it gets killed
+crash() {
+  local a json=() keep="" rc cert
+  for a in "$@"; do case $a in --json) json=(--json) ;; --keep) keep=1 ;; *) die "crash takes --json and --keep (got: $a)" ;; esac; done
+  id=${id:+$id-}crash named=$id NAME=$IMAGE-$id state=$cache/sandbox-$id manager=1 as=(-u nd -e HOME=/home/nd)
+  up >&2 || exit
+  # LocalSend makes its certificate with openssl, which the image lacks: made here and given to it
+  cert=$(openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj "/CN=LocalSend User" \
+    -keyout - 2>/dev/null) || die "openssl is needed here for LocalSend's certificate"
+  in_box exec mkdir -p -m 700 /home/nd/.local/share/nightdrive/localsend
+  podman exec -i "${as[@]}" "$NAME" sh -c 'umask 077; cd ~/.local/share/nightdrive/localsend
+    tee key.pem | sed -n "/BEGIN CERTIFICATE/,\$p" > cert.pem' <<<"$cert"
+  # Snippets won't start without wtype, which the image lacks too; nothing is typed here
+  podman exec "$NAME" sh -c 'printf "#!/bin/sh\n" > /usr/local/bin/wtype; chmod +x /usr/local/bin/wtype'
+  in_box exec python3 -I /home/nd/nightdrive/config/sandbox/crash/main.py "${json[@]}"; rc=$?
+  if [[ -n $keep ]]; then echo "Left up: nightdrive sandbox --name $id down removes it" >&2; else down >&2; fi
+  return $rc
 }
 need_up() { running || { echo "(sandbox not up, starting it)" >&2; up >&2 || exit; }; }
 
@@ -280,6 +326,7 @@ case ${1:-} in
   check) "$repo/config/hypr/scripts/size-guard" "$repo"; guard=$?
          need_up; in_box check | sed -E 's#/home/nd/nightdrive/##g; s#/home/nd/\.config/(hypr|quickshell|topbar)/#config/\1/#g'
          (( guard == 0 && PIPESTATUS[0] == 0 )) ;;
+  crash) crash "${@:2}" ;;
   shot) shot "${2:-}" ;;
   ipc) need_up
        case ${2:-} in show|call|prop|"") in_box exec qs ipc "${@:2}" ;; *) in_box exec qs ipc call "${@:2}" ;; esac ;;

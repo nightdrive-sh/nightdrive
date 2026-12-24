@@ -188,19 +188,24 @@ setup() {
   echo "Remote login: SSH now only over Tailscale and on the networks it trusts"
 }
 
+RETRY=${NIGHTDRIVE_REMOTE_LOGIN_RETRY:-5}   # seconds before listening to NetworkManager again (the test sets it short)
 # One notification per connection joined while sshd is on, until it is answered; dismissed, it asks the next time
 watch() {
   exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/remote-login-watch.lock"
   flock -n 9 || exit 0
   local line dev uuid name type got
-  nmcli monitor 9>&- | while read -r line; do   # 9>&-: a monitor outliving this one mustn't keep the lock
-    [[ $line =~ ^([^:]+):\ connected$ ]] || continue
-    dev=${BASH_REMATCH[1]}
-    sshd_on && has_firewalld || continue
-    IFS=$'\t' read -r type uuid name < <(conn_of "$dev")
-    [[ ($type == wifi || $type == ethernet) && -n $uuid ]] || continue
-    # ask runs in the background (without the lock), so the next network's event isn't held up by an unanswered one
-    needs_asking "$uuid" && ask "$uuid" "$name"
+  # nmcli ends when NetworkManager's bus or itself is gone: again after RETRY seconds, not at the next login (#5926)
+  while :; do
+    nmcli monitor 9>&- | while read -r line; do   # 9>&-: a monitor outliving this one mustn't keep the lock
+      [[ $line =~ ^([^:]+):\ connected$ ]] || continue
+      dev=${BASH_REMATCH[1]}
+      sshd_on && has_firewalld || continue
+      IFS=$'\t' read -r type uuid name < <(conn_of "$dev")
+      [[ ($type == wifi || $type == ethernet) && -n $uuid ]] || continue
+      # ask runs in the background (without the lock), so the next network's event isn't held up by an unanswered one
+      needs_asking "$uuid" && ask "$uuid" "$name"
+    done
+    sleep "$RETRY"
   done
 }
 

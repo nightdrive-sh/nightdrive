@@ -57,6 +57,7 @@ knows it by `CLAUDECODE=1`); it needs no agent-warn, but say it opened, as the u
 Don't press Enter over IPC on rows that act on real things (Home Assistant devices, Power).
 On a machine without Hyprland, or to leave the user's desktop alone, use the headless container: `nightdrive sandbox
 check` (exit 1 with the findings) and `nightdrive sandbox shot NAME`, `ipc …` for the rest (docs/sandbox.md; no agent-warn there).
+A new or changed service (a unit, a daemon of the session): `nightdrive sandbox crash` kills them all and says which come back (~1.5 min).
 Each checkout has its own sandbox; a session that needs one apart from others in the same checkout adds `--name ID` to every
 command, and ends with `--name ID down`. `nightdrive sandbox list` shows them all: remove only your own.
 
