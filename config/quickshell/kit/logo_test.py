@@ -28,9 +28,8 @@ HEADINGS = {
     "config/welcome/Question.qml": "24",
     "plugins/games/app/shell.qml": "Math.round(c.logoSize * win.k)",     # the whole window grows on a TV
 }
-# A titled sidebar that sets where its rows start itself: file → how
+# A sidebar that sets where its rows start itself: file → how
 ROWS = {
-    "plugins/chat/app/ChatSidebar.qml": "c.rowsTop - 16",               # it starts with a heading, which has a gap of its own
     # The list beside the sidebar has a name only while the sidebar is hidden, and then the same gap
     "plugins/inbox/app/MessageList.qml": "searchShown ? searchTop : c.rowsTop - 2",
     "plugins/notes/app/NoteList.qml": "searchShown ? searchTop : c.rowsTop - 2",
@@ -107,7 +106,7 @@ class Logo(unittest.TestCase):
     def test_the_rows_start_at_the_same_line(self):
         wrong = [f"{file}: contentTop: {props['contentTop']}" for folder in app_dirs().values()
                  for file, props in objects(folder, "AppSidebar")
-                 if "title" in props and "contentTop" in props and ROWS.get(file) != props["contentTop"]]
+                 if "contentTop" in props and ROWS.get(file) != props["contentTop"]]
         self.assertEqual(wrong, [], "a sidebar's rows start at AppLook.rowsTop by themselves")
 
     def test_a_small_window_tightens_every_app_at_the_same_width(self):
@@ -115,9 +114,13 @@ class Logo(unittest.TestCase):
         for app, folder in app_dirs().items():
             if not any(props.get("title") for _, props in objects(folder, "AppSidebar")):
                 continue
-            text = "\n".join(bare(p.read_text(encoding="utf-8")) for p in qml(folder))
+            # Each window's own look: Tasks has two
+            looks = [m[0] for p in qml(folder) for m in
+                     re.finditer(r"\b(?:AppLook|Look) *\{ *id:[^}]*\}", bare(p.read_text(encoding="utf-8")))]
             with self.subTest(app=app):
-                self.assertRegex(text, r"\b(AppLook|Look) \{ id: c; compact: \w+\.width < 900 \}")
+                self.assertTrue(looks, "no AppLook { id: … } found")
+                for look in looks:
+                    self.assertRegex(look, r"; compact: \w+\.width < 900 \}$")
 
     def test_logos_outside_a_sidebar(self):
         wrong = [f"{file}: pixelSize: {props['pixelSize']}"
@@ -148,7 +151,7 @@ class Logo(unittest.TestCase):
         logo = own_properties(side, re.search(r"\bAppTitle\s*\{", side).end() - 1)
         self.assertNotIn("pixelSize", logo)
         self.assertEqual(logo.get("x"), "root.c.logoLeft")
-        self.assertRegex(side, r'property int contentTop: title !== "" \? c\.rowsTop : ')
+        self.assertRegex(side, r'property int contentTop: title !== "" \? c\.rowsTop - \(headed \? 16 : 0\) : ')
         self.assertRegex(side, r"readonly property real titleY: c\.logoTop\s*\n")
 
 

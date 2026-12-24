@@ -137,6 +137,7 @@ ShellRoot {
                 z: 1
                 c: win.look
                 title: "Controllers"
+                headed: true
                 AppNavSection { c: win.look; text: "Devices" }
                 Repeater {
                     model: store.devices

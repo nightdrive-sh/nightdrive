@@ -87,7 +87,7 @@ AppSidebar {
     Text {
         visible: text !== ""
         Layout.fillWidth: true
-        Layout.leftMargin: 28; Layout.rightMargin: 16
+        Layout.leftMargin: root.c.logoLeft; Layout.rightMargin: 16
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: root.app.note !== "" ? root.app.note

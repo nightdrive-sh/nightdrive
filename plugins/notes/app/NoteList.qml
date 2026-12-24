@@ -70,7 +70,7 @@ AppSidebar {
         Layout.leftMargin: root.c.inset + root.c.rowPad
         Layout.rightMargin: root.navShown ? 20 : root.titleItemsWidth + 8    // on the title's line: short of its buttons
         Layout.preferredHeight: collapsed ? 0 : 36
-        Layout.bottomMargin: collapsed ? 0 : root.navShown ? Math.max(10, root.c.rowsTop - root.searchTop - 36 - 2) : 10     // 2: the list's own top room
+        Layout.bottomMargin: collapsed ? 0 : Math.max(10, root.c.rowsTop - root.searchTop - 36 - 2)     // 2: the list's own top room
         collapsed: !root.searchShown
         c: root.c
         pixelSize: Theme.size.text

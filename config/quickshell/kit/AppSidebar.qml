@@ -18,7 +18,10 @@ Rectangle {
     property string title
     property int headerHeight: 62       // as high as the view's header beside it, so the two titles line up
     // Under the logo as in every app; a pane without one starts under its header's line
-    property int contentTop: title !== "" ? c.rowsTop : headerHeight + 13
+    property int contentTop: title !== "" ? c.rowsTop - (headed ? 16 : 0) : headerHeight + 13
+    // The rows begin with a heading (AppNavSection), whose room over its capitals is a gap of its own: they start that
+    // much higher, so the list sits as near the logo as the others' (Chat, Jari #5191)
+    property bool headed: false
     property int bottomMargin: 18
     // The name's top. Not the app's to set, nor is its size (AppLook.logoSize): they are the same in every app (#5898)
     readonly property real titleY: c.logoTop
@@ -56,7 +59,9 @@ Rectangle {
         Row {
             id: titleRow
             anchors.right: parent.right; anchors.rightMargin: root.titleRightMargin
-            y: root.title !== "" ? root.titleY + (titleText.height - height) / 2 : (parent.height - height) / 2
+            // On the logo's line, where a list without a name has its search too (Notes'), so they stay put as it opens; a
+            // sidebar with a ground and no name (Viewer's) has a header of its own
+            y: root.title !== "" || !root.raised ? root.titleY + (titleText.height - height) / 2 : (parent.height - height) / 2
             spacing: 2
         }
     }
