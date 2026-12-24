@@ -26,13 +26,12 @@ Item {
     readonly property alias ground: ground
     implicitHeight: ground.y + ground.height
 
-    Text {
+    AppSectionTitle {
         id: head
+        c: root.c
         visible: root.heading !== ""
-        textFormat: Text.PlainText
-        x: root.c.rowPad; y: root.first ? 0 : 18
+        x: root.c.rowPad; y: root.first ? 1 : 19
         text: root.heading
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
     }
     AppRow {
         id: ground

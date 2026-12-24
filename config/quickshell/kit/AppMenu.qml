@@ -222,18 +222,15 @@ Item {
                 x: root.inset; y: root.inset
                 width: parent.width - 2 * root.inset
                 spacing: 4
-                Text {
+                AppSectionTitle {
                     id: heading
-                    textFormat: Text.PlainText
+                    c: root.c
                     visible: root.title !== ""
                     width: parent.width
                     height: root.backable ? 30 : implicitHeight       // a button then: a row to press
                     verticalAlignment: root.backable ? Text.AlignVCenter : Text.AlignTop
                     leftPadding: root.backable ? 36 : 8; topPadding: root.backable ? 0 : 4; rightPadding: root.backable ? 44 : 0
                     text: root.title; elide: Text.ElideMiddle
-                    // The title and the headings in capitals in the theme's colour: apart from the rows at a glance
-                    color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
-                    font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                     Rectangle {
                         visible: root.backable; z: -1
                         anchors.fill: parent; radius: root.rowRadius
@@ -340,14 +337,12 @@ Item {
                             width: parent.width; height: root.lineRoom
                             Rectangle { x: 8; width: parent.width - 16; height: 1; anchors.verticalCenter: parent.verticalCenter; color: root.c.divider }
                         }
-                        Text {
-                            textFormat: Text.PlainText
+                        AppSectionTitle {
+                            c: root.c
                             visible: entry.heading
                             height: visible ? (entry.index === 0 ? 22 : 34) : 0      // apart from the rows above it
                             leftPadding: 8; verticalAlignment: Text.AlignBottom; bottomPadding: 3
                             text: entry.modelData.section || ""
-                            color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
-                            font.capitalization: Font.AllUppercase; font.letterSpacing: 0.6
                         }
                         AppRow {
                             id: row

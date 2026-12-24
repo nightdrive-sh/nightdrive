@@ -14,12 +14,12 @@ Item {
     signal clicked()
     implicitHeight: ground.y + ground.height
 
-    Text {
+    AppSectionTitle {
         id: head
+        c: root.c
         visible: root.heading !== ""
-        x: root.c.rowPad; y: 18
+        x: root.c.rowPad; y: 19
         text: root.heading
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
     }
     AppRow {
         id: ground
