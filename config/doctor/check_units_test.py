@@ -99,6 +99,12 @@ class Units(unittest.TestCase):
         self.assertEqual((f.level, f.title), ("warning", "Turned off: nightdrive-printers.service"))
         self.assertTrue(f.fix[-1].endswith("/config/systemd/user/nightdrive-printers.service") and f.fix_note)
 
+    def test_turned_off_after_it_failed(self):
+        self.add("nightdrive-x.timer", FAILED, {"LoadState": "not-found", "UnitFileState": ""})
+        self.assertEqual(self.found(), [])
+        self.add("nightdrive-printers.service", FAILED, {"LoadState": "not-found", "UnitFileState": ""})
+        self.assertEqual([f.title for f in self.found()], ["Turned off: nightdrive-printers.service"])
+
     def test_the_update_check_may_be_off(self):
         del self.units["nightdrive-update-check.timer"]
         self.assertEqual([f.level for f in self.found()], ["note"])

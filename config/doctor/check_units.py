@@ -97,7 +97,9 @@ def check():
     for unit, p in sorted(props.items()):
         if plugin_off(unit):
             continue
-        if p.get("ActiveState") == "failed" or p.get("SubState") == "auto-restart":
+        # One turned off after it failed is remembered as failed, with its file gone: that is an off one, not a fault
+        left = p.get("LoadState") == "not-found" and unit.startswith("nightdrive-")
+        if not left and (p.get("ActiveState") == "failed" or p.get("SubState") == "auto-restart"):
             found.append(failure(unit, p, streaks))
             seen.add(unit)
         elif unit in ALWAYS and p.get("UnitFileState") not in ("enabled", "enabled-runtime"):
