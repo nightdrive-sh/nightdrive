@@ -42,7 +42,7 @@ Rectangle {
             }
             Text {
                 anchors.right: parent.right
-                text: bar.s.state === "paused" ? "paused" : bar.s.left === null ? ""
+                text: bar.s.state === "paused" ? "paused" : bar.s.left == null ? ""      // undefined until the status has come
                     : bar.store.duration(bar.s.left) + " left  ·  ready " + bar.store.ready(bar.s.left)
                 font.family: bar.c.font; font.pixelSize: Theme.size.small; color: bar.c.dim
             }

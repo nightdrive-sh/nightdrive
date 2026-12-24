@@ -17,7 +17,7 @@ ShellRoot {
         implicitWidth: 1080
         implicitHeight: 720
         color: c.bg
-        onClosed: unsent.quit()
+        onClosed: quit()
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
@@ -105,7 +105,8 @@ ShellRoot {
         }
         function closePage() { pageOpen = false; if (pageFrom) view = pageFrom; pageFrom = ""; toList() }
         function say(text) { toast.show(text) }
-        function quit() { unsent.quit() }
+        // The user's own close: the next start has the view alone (ForgeKeep)
+        function quit() { forgeKeep.close(); unsent.quit() }
         // A print went to the trash: its page goes too, and the list picks the next
         function gone(id) { if (draft.printId === id) closePage() }
 
@@ -355,22 +356,11 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
     }
 
-    // Where the window is, kept over a reload on save: the print picked, its page, the search
-    AppKeep {
-        name: "forge"
-        state: ({ picked: store.picked, group: store.group, page: win.pageOpen, view: win.view, template: win.templateOpen ? designs.id : "", query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice, claude: win.modelClaude })
-        onLoaded: k => {
-            if (!k) return
-            store.query = k.query || ""
-            store.group = k.group || ""
-            store.picked = k.picked || ""
-            marks.only(k.marks || [])
-            win.sidebarChoice = k.sidebar === undefined ? null : k.sidebar
-            win.modelClaude = !!k.claude
-            if (k.page && k.picked) win.openPrint(k.picked)
-            win.view = k.view || "library"
-            if (k.template) form.read(() => win.openTemplate(k.template, null))
-        }
+    // Where the window is, over a restart, a crash and a reload on save (#5906)
+    ForgeKeep {
+        id: forgeKeep
+        win: win; store: store; draft: draft; form: form; marks: marks; designs: designs
+        library: library; history: history; templates: templates; page: page; desk: desk
     }
     // What is written to a model's Claude and not sent, on disk until it is (#5048)
     AppDraft {
@@ -378,11 +368,13 @@ ShellRoot {
         name: "forge"
         value: desk.chat.unsent
         put: saved => { desk.chat.putBack(saved); return true }
+        leave: () => { forgeKeep.leave(); unsent.quit() }
         onFailed: why => toast.show(why, { danger: true })
     }
     // …and to Claude beside the models
     AppDraft {
         name: "forge-models"
+        ipc: false              // the one above answers `leave`
         value: modelChat.unsent
         put: saved => { modelChat.putBack(saved); return true }
         onFailed: why => toast.show(why, { danger: true })
