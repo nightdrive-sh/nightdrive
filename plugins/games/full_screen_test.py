@@ -69,9 +69,10 @@ function open(address, class, pid, floating)
     if rule and empty() ~= active then active = empty(); handlers["workspace.active"]() end
     w.on = active
     windows[address] = w
+    handlers["window.open_early"](w)
+    if not rule and not floating then for _, o in pairs(windows) do if o ~= w and o.on == w.on then o.fullscreen = 0 end end end
     handlers["window.open"](w)
     if rule and not layer then w.fullscreen = 2 end
-    if not rule and not floating then for _, o in pairs(windows) do if o ~= w and o.on == w.on then o.fullscreen = 0 end end end
 end
 function close(address) local w = windows[address]; windows[address] = nil; handlers["window.close"](w) end
 function load() timers = {}; dofile(arg[0] .. "/plugins/games/full-screen.lua"); wait() end

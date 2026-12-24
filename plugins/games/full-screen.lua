@@ -19,7 +19,6 @@ local held = require("keyboard-layer").held
 local CLASS       = "^steam_app_(%d+)$"
 local OWN         = "emptym"
 local RETURN_MS   = 400     -- a game's splash closes and its real window opens: no trip to the desktop between them
-local BEHIND_MS   = 300
 local LIBRARY     = "/steamapps/common/"
 -- Steam's own tools in the library folder, which run other programs too
 local TOOLS       = { "^SteamLinuxRuntime", "^Proton" }
@@ -126,24 +125,27 @@ local function settle_game(address, from, behind)
         hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 2, client = 2, action = "set", window = win }))
     end
     remember(address, w.workspace.id, from)
-    if not behind or w.workspace.id == from then return end
-    -- Put back a moment later: at once, Hyprland still had it as full screen, and ended that after
-    hl.timer(function ()
-        local b = hl.get_window("address:" .. behind.address)
-        if b and (b.fullscreen or 0) ~= behind.internal then
-            hl.dispatch(hl.dsp.window.fullscreen_state({ internal = behind.internal, client = behind.client,
-                                                         action = "set", window = "address:" .. behind.address }))
-        end
-    end, { timeout = BEHIND_MS, type = "oneshot" })
+    local b = behind and hl.get_window("address:" .. behind.address)
+    if b and w.workspace.id ~= from and (b.fullscreen or 0) ~= behind.internal then
+        hl.dispatch(hl.dsp.window.fullscreen_state({ internal = behind.internal, client = behind.client, action = "set",
+                                                     window = "address:" .. behind.address }))
+    end
 end
+
+-- The full-screen window where the next one opens. Read before it has a place: by window.open its place as a tile, or
+-- its own full screen, has ended the other's.
+local under
+hl.on("window.open_early", function (w)
+    local full = w and w.workspace and w.workspace.fullscreen_window
+    under = full and full.address ~= w.address
+        and { address = full.address, internal = full.fullscreen, client = full.fullscreen_client or 0 } or nil
+end)
 
 hl.on("window.open", function (w)
     if not w or w.floating or not w.workspace or not is_game(w) then return end
     -- The rule has changed the workspace already; a native game opened on the one shown
-    local address, from = w.address, w.class:match(CLASS) and settled or w.workspace.id
-    local full = w.workspace.fullscreen_window
-    local behind = full and full.address ~= address
-        and { address = full.address, internal = full.fullscreen, client = full.fullscreen_client or 0 } or nil
+    local address, behind = w.address, under
+    local from = w.class:match(CLASS) and settled or w.workspace.id
     -- After the map: full screen set in the middle of it is taken for another window's, which the new one ends
     hl.timer(function () settle_game(address, from, behind) end, { timeout = 1, type = "oneshot" })
 end)
