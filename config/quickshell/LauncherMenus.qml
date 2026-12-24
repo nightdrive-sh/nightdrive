@@ -27,7 +27,7 @@ Item {
         { kind: "nav", name: "Tools", glyph: "wrench", target: "tools" },
         { kind: "nav", name: "Keybindings", glyph: "keyboard", target: "keys" },
         { kind: "nav", name: "Settings", glyph: "settings", target: "settings" },
-        // System: Install, Remove, Update, Status and About Nightdrive (the update count shows here too)
+        // System: Install, Remove, Update, Check for problems, Status and About Nightdrive (the update count shows here too)
         { kind: "nav", name: "System", glyph: "monitor-cog", target: "system", summary: launcher.updates > 0 ? launcher.updates + " new" : undefined },
         { kind: "nav", name: "Power", glyph: "power", target: "power" }
     ])
@@ -42,6 +42,9 @@ Item {
             // Welcome to Nightdrive (config/welcome): the first login's window, again
             { kind: "action", name: "Set up Nightdrive", glyph: "sparkles", cmd: [Quickshell.env("HOME") + "/.local/bin/nightdrive", "welcome"],
               extra: "welcome first run start setup claude sign in login tailscale mail deck" },
+            // nightdrive doctor: what is wrong and how to put it right; its safe fixes, each asked about in the terminal
+            { kind: "action", name: "Check for problems", glyph: "stethoscope", cmd: launcher.term('"$HOME/.local/bin/nightdrive" doctor --fix'),
+              extra: "doctor diagnose repair fix broken error troubleshoot health" },
             { kind: "nav", name: "Status", glyph: "activity", target: "status", extra: "cpu memory processes temperature claude usage" },
             { kind: "nav", name: "About Nightdrive", glyph: "info", target: "about", extra: "version release channel info website github" }
         ],

@@ -5,8 +5,15 @@
 set -euo pipefail
 repo=$(cd "$(dirname "$0")" && pwd)
 
+# What this run links, "source<TAB>link" a line: `nightdrive doctor` (config/doctor/check_links.py) tells from it which
+# links are gone since. Moved into place at the end, so a run that stops halfway leaves the last whole one.
+links=$HOME/.local/state/nightdrive/links
+mkdir -p "${links%/*}"; : > "$links.$$"
+trap 'rm -f "$links.$$"' EXIT
+
 link() {
   local src=$1 dst=$2
+  printf '%s\t%s\n' "$src" "$dst" >> "$links.$$"
   if [[ -L $dst && $(readlink -f "$dst") == $(readlink -f "$src") ]]; then echo "ok          $dst"; return; fi
   # A dead link to the same file of a checkout that was moved (mv ~/dotfiles ~/elsewhere): replaced, not moved aside as
   # a .bak, which in ~/.local/bin is a command and in ~/.config/systemd/user a unit (#4728). Only on the same path in the
@@ -335,3 +342,5 @@ done
 mkdir -p "$HOME/.local/share/fonts"
 cp -u "$repo"/fonts/*.ttf "$HOME/.local/share/fonts/"   # -u: an updated font in the repo replaces the old one
 fc-cache -f
+
+mv "$links.$$" "$links"

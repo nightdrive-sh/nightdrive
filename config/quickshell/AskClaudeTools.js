@@ -45,7 +45,7 @@ var LABELS = {
     network_connect: "Joining a Wi-Fi network", network_join: "Joining a Wi-Fi network",
     bluetooth_power: "Turning Bluetooth on or off", bluetooth_connect: "Connecting a Bluetooth device",
     display_scale: "Changing the display's scale", display_resolution: "Changing the resolution", undo_change: "Undoing a change",
-    nightdrive_status: "Checking Nightdrive", WebSearch: "Searching the web", WebFetch: "Reading a page",
+    nightdrive_status: "Checking Nightdrive", nightdrive_doctor: "Looking for problems", WebSearch: "Searching the web", WebFetch: "Reading a page",
     web_download: "Downloading a file", results_add: "Adding a result", ask_attachment: "Reading an attachment"
 }
 

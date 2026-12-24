@@ -44,6 +44,7 @@ usage() {
   row "update check"             "Look for new changes (runs every 6 h and notifies)"
   row "update status [--json]"   "What waits: Nightdrive's changes, dnf's packages, Flatpak updates, whether to restart"
   row "channel [stable|dev]"     "Which branch updates follow: stable (main) or dev, the bigger changes first"
+  row "doctor [--fix|--json]"    "What is wrong with this desktop and how to put it right: links, services, config, Hub, disk; --fix offers the safe fixes"
   row "version"                  "The release this desktop is at, and its channel"
   row "minimal [--dry-run]"      "An install on Fedora KDE to Fedora Minimal: KDE goes, your own apps stay"
   section "Desktop"
@@ -145,6 +146,7 @@ case ${1:-} in
   update) case ${2:-} in check) check ;; status|card|run) exec "$scripts/updates" "${@:2}" ;; *) update ;; esac ;;
   channel) channel "${2:-}" "${3:-}" ;;
   version|--version) version ;;
+  doctor) exec python3 -I "$repo/config/doctor/doctor.py" "${@:2}" ;;   # docs/commands.md
   release) exec "$scripts/release" "${@:2}" ;;                          # AGENTS.md › Branches
   region) exec "$repo/config/hypr/scripts/region" "${@:2}" ;;         # Settings › Region
   topbar) case ${2:-} in

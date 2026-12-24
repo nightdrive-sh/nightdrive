@@ -66,15 +66,9 @@ check() {
   fi
   out=$(hyprctl configerrors 2>&1)
   if [[ -n ${out//[[:space:]]/} ]]; then echo "== hyprctl configerrors"; echo "$out"; fail=1; fi
-  # Quickshell: only since its last (re)load, so an error that's fixed and reloaded no longer counts. A failed reload keeps
-  # the old config running and logs ERROR lines; a QML runtime error is a WARN with its place, e.g. "@Osd.qml[13:-1]: …"
-  # (the other WARNs are Qt's own noise: propertyCache, portal registration). The container has no PipeWire (no sound by
-  # design), so Quickshell's failure to connect to it at launch isn't a finding.
-  out=$(qs log 2>&1 | sed 's/\x1b\[[0-9;]*m//g' \
-        | awk '/INFO: (Launching config|Reloading configuration)/ { n = 0; delete l; next }
-               /ERROR quickshell\.service\.pipewire.*Failed to connect pipewire context/ { next }
-               /^ *ERROR/ || (/^ *WARN/ && /@[^ ]+\.qml\[/) { l[++n] = $0 }
-               END { for (i = 1; i <= n; i++) print l[i] }')
+  # Quickshell's errors since its last (re)load, picked as nightdrive doctor picks them. The container has no PipeWire (no
+  # sound by design), so Quickshell's failure to connect to it at launch isn't a finding.
+  out=$(qs log 2>&1 | python3 -I ~/nightdrive/config/doctor/shell_log.py --no-sound)
   if [[ -n $out ]]; then echo "== qs log (since the last reload)"; echo "$out"; fail=1; fi
   if ! pgrep -x qs >/dev/null; then echo "== Quickshell isn't running (qs log | tail)"; fail=1; fi
   if ! out=$(~/nightdrive/bin/nightdrive plugin check 2>&1); then echo "== nightdrive plugin check"; echo "$out"; fail=1; fi

@@ -11,6 +11,16 @@
       "area": "nightdrive"
     },
     {
+      "name": "nightdrive_doctor",
+      "title": "Look for problems",
+      "description": "Looks for what is wrong with this desktop (nightdrive doctor) and changes nothing: Nightdrive's links in the home folder, failed or stopped services, Hyprland's config errors, Quickshell's errors, the signal bus, the plugins, missing packages, the Hub's sync, the backup, disk space and the update channel. Use it when something doesn't work or the user asks whether all is well. ok: nothing is broken. checks: each one's state (ok, error, warning, note, skipped: why it doesn't apply). findings: level (error: broken now, warning: needs a look, note: explained, nothing to do), title, detail, advice and the command that puts it right. A finding that is fixable the user can also fix with `nightdrive doctor --fix` or Launcher › System › Check for problems, which ask before each fix.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "doctor", "--json"],
+      "timeout": 90,
+      "class": "read",
+      "area": "nightdrive"
+    },
+    {
       "name": "hub_status",
       "title": "Hub sync status",
       "description": "Nightdrive Hub, which syncs Tasks between the user's computers: the Hub's address, when the last sync went through and the last try's state (ok, offline: the changes wait, error), and per app what the last sync did (fetched, sent, merged: a task edited on two computers, the older edit's values put in its notes; kept_both) and what waits to be sent from this computer. live is whether it syncs on every change, here or on the Hub, within seconds (false: only every few minutes). offsite is the Hub's own nightly backup off its machine, null where it has none: last_ok, failed (the last try), late (none in 3 days). joined is false when this computer syncs with no Hub.",
