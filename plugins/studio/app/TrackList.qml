@@ -79,6 +79,7 @@ AppSidebar {
             }
             TextInput {
                 visible: side.editing === row.index
+                clip: true      // a long name scrolls inside the row, not out past its edges (#5899)
                 anchors.left: parent.left; anchors.leftMargin: 41
                 anchors.right: parent.right; anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
