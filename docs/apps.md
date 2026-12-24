@@ -1,7 +1,7 @@
 # Nightdrive's apps
 
 They fit any window: tiled narrower, the sidebar steps aside; narrower still, the list and the message take turns. All
-but Reader, Garage, Forge, Home and Controllers come with every install.
+but Reader, Garage, Forge, Home, Maps and Controllers come with every install.
 
 - **[Files](../plugins/files/README.md)**: your files and folders, with yazi's keys beside the ⌘ ones and a preview on Space
 - **[Mail](../plugins/mail/README.md)**: any IMAP account, quiet reading, notifications you can answer from
@@ -22,6 +22,7 @@ but Reader, Garage, Forge, Home and Controllers come with every install.
 - **[Garage](../plugins/garage/README.md)** (optional): virtual machines, with snapshots to go back to
 - **[Forge](../plugins/forge/README.md)** (optional): 3D printing without a slicer to learn, and your prints in a library
 - **[Home](../plugins/home/README.md)** (optional): your rooms from Home Assistant, with the lights, scenes, heating, locks and sensors you choose
+- **[Maps](../plugins/maps/README.md)** (optional, a preview): a map of the world from OpenStreetMap, in your desk's colours
 - **[Controllers](../plugins/controllers/README.md)** (optional, a preview): what a Launchkey's or an Xbox controller's knobs, pads and buttons do on the desktop
 
 ![Mail, Calendar, Files and Tasks, each in a window of its own](screenshots/apps.jpg)

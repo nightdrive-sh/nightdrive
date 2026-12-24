@@ -21,6 +21,7 @@ until = example.placeapp.until
 # The apps that keep their place: name → its folder. Each has a place_test.py there
 APPS = {
     "example": "config/quickshell/kit-example",
+    "maps": "plugins/maps/app",
     "reader": "plugins/reader/app",
 }
 # Those that don't yet, and the task that gives it to them

@@ -1,0 +1,60 @@
+.pragma library
+// Where on the map (web Mercator, as every web map): a view is { lng, lat, zoom }, the world 512 px wide at zoom 0, as
+// MapLibre has it. The app's own moves are worked out here, so the view is known before the map has drawn it.
+
+const WORLD = 512, EARTH = 40075016.686      // px at zoom 0; metres round the equator
+const MAX_LAT = 85.051129, MIN_ZOOM = 1.5, MAX_ZOOM = 20
+
+function size(zoom) { return WORLD * Math.pow(2, zoom) }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
+function x(lng, zoom) { return (lng + 180) / 360 * size(zoom) }
+function y(lat, zoom) {
+    const s = Math.sin(clamp(lat, -MAX_LAT, MAX_LAT) * Math.PI / 180)
+    return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * size(zoom)
+}
+function lat(py, zoom) {
+    return clamp(Math.atan(Math.sinh(Math.PI * (1 - 2 * py / size(zoom)))) * 180 / Math.PI, -MAX_LAT, MAX_LAT)
+}
+// Only what is over the date line: a longitude taken through the sum comes out a hair off, and more at each start
+function wrap(lng) { return lng >= -180 && lng <= 180 ? lng : ((lng + 180) % 360 + 360) % 360 - 180 }
+
+// A view moved by pixels, right and down
+function pan(v, dx, dy) {
+    return { lng: wrap((x(v.lng, v.zoom) + dx) / size(v.zoom) * 360 - 180), lat: lat(y(v.lat, v.zoom) + dy, v.zoom), zoom: v.zoom }
+}
+function zoom(v, d) { return { lng: v.lng, lat: v.lat, zoom: clamp(v.zoom + d, MIN_ZOOM, MAX_ZOOM) } }
+
+// A view read from a file or a command: whole and on the earth, else null
+function valid(v) {
+    if (!v || ![v.lng, v.lat, v.zoom].every(n => typeof n === "number" && isFinite(n))) return null
+    return { lng: wrap(v.lng), lat: clamp(v.lat, -MAX_LAT, MAX_LAT), zoom: clamp(v.zoom, MIN_ZOOM, MAX_ZOOM) }
+}
+// The same place to the eye: within a pixel or so
+function same(a, b) {
+    return Math.abs(a.zoom - b.zoom) < 0.01 && Math.abs(x(a.lng, a.zoom) - x(b.lng, a.zoom)) < 2 && Math.abs(y(a.lat, a.zoom) - y(b.lat, a.zoom)) < 2
+}
+
+// The scale bar: the longest round length (1, 2 or 5 and noughts) that fits in `most` px: { label, width }
+function scale(v, most, imperial) {
+    const metres = EARTH * Math.cos(v.lat * Math.PI / 180) / size(v.zoom)       // a pixel's
+    let unit = imperial ? 0.3048 : 1, name = imperial ? "ft" : "m"
+    const big = imperial ? 1609.344 : 1000
+    if (metres * most >= big) { unit = big; name = imperial ? "mi" : "km" }
+    const room = metres * most / unit, ten = Math.pow(10, Math.floor(Math.log10(room)))
+    const n = (room >= 5 * ten ? 5 : room >= 2 * ten ? 2 : 1) * ten
+    return { label: Number(n.toPrecision(1)) + " " + name, width: n * unit / metres }
+}
+
+// Where a time zone is, from the system's zone.tab ("FI	+6010+02458	Europe/Helsinki"): its city, for a first start.
+// Nothing is asked of the net or of a location service for it
+function zoneView(tab, zone) {
+    for (const row of tab.split("\n")) {
+        const [, at, name] = row.split("\t")
+        if (name !== zone) continue
+        const m = /^([+-])(\d\d)(\d\d)(\d\d)?([+-])(\d{3})(\d\d)(\d\d)?$/.exec(at)
+        if (!m) return null
+        const deg = (sign, d, min, s) => (sign === "-" ? -1 : 1) * (Number(d) + min / 60 + (s || 0) / 3600)
+        return { lng: deg(m[5], m[6], m[7], m[8]), lat: deg(m[1], m[2], m[3], m[4]), zoom: 10 }
+    }
+    return null
+}

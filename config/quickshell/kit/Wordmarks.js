@@ -27,7 +27,8 @@ var files = {
     "Reader": "reader.svg",
     "Photos": "photos.svg",
     "Settings": "settings.svg",
-    "Podcasts": "podcasts.svg"
+    "Podcasts": "podcasts.svg",
+    "Maps": "maps.svg"
 }
 
 var sizes = {
@@ -56,5 +57,6 @@ var sizes = {
     "Reader": [ 56.4, 22.44 ],
     "Photos": [ 56.4, 22.44 ],
     "Settings": [ 75.2, 22.44 ],
-    "Podcasts": [ 75.2, 22.44 ]
+    "Podcasts": [ 75.2, 22.44 ],
+    "Maps": [ 37.6, 22.44 ]
 }

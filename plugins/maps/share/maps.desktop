@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `maps install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Maps
+GenericName=Nightdrive Maps
+Comment=A map of the world, from OpenStreetMap
+Keywords=map;maps;openstreetmap;osm;places;address;atlas;
+Icon=nightdrive-maps
+Exec=maps
+Terminal=false
+Categories=Utility;Geography;
+StartupNotify=false

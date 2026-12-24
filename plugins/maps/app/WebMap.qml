@@ -1,0 +1,43 @@
+import QtQuick
+import QtWebEngine
+import qs
+
+// The map itself: MapLibre GL JS (web/) in a WebEngineView. Loaded by MapView only where Quickshell can make one (the
+// pragma in shell.qml), as this import fails without QtWebEngine. It shows its own page and no other, asks for nothing,
+// and has a profile of its own: only the tiles' cache, no cookies.
+WebEngineView {
+    id: web
+    signal said(var what)
+
+    function run(name, ...args) { runJavaScript("maps." + name + "(" + args.map(a => JSON.stringify(a)).join(",") + ")") }
+
+    // Not as bindings: the profile is null until its prototype is complete, and a null one crashes the view
+    readonly property url page: Qt.resolvedUrl("web/index.html")
+    Component.onCompleted: { profile = own.instance(); url = page }
+    // A cache on the disk: a place seen before opens at once
+    WebEngineProfilePrototype {
+        id: own
+        storageName: "nightdrive-maps"
+        httpCacheType: WebEngineProfile.DiskHttpCache
+        httpCacheMaximumSize: 256 * 1024 * 1024
+        persistentCookiesPolicy: WebEngineProfile.NoPersistentCookies
+    }
+    settings.localContentCanAccessRemoteUrls: true      // the page is a file; its CSP lets it reach only the tiles
+    settings.localContentCanAccessFileUrls: true        // its own modules and the worker
+    settings.focusOnNavigationEnabled: false
+    settings.showScrollBars: false
+
+    onJavaScriptConsoleMessage: (level, message, line, source) => {
+        if (message.startsWith("@maps ")) {
+            try { web.said(JSON.parse(message.slice(6))) } catch (e) { console.warn("Maps: " + message) }
+        } else if (level === WebEngineView.ErrorMessageLevel) console.warn("Maps' page: " + message + " (" + source.replace(/.*\//, "") + ":" + line + ")")
+    }
+    onNavigationRequested: r => { if (r.url.toString() !== web.page.toString()) r.reject() }
+    onNewWindowRequested: r => {}
+    onContextMenuRequested: r => r.accepted = true
+    onPermissionRequested: p => p.deny()
+    // Its process gone (a GPU driver's crash, no memory): the page again, a moment later so that a crash at each start
+    // doesn't spin
+    onRenderProcessTerminated: (status, code) => { console.warn("Maps: the map's process ended (" + code + ")"); again.restart() }
+    Timer { id: again; interval: 1000; onTriggered: web.reload() }
+}

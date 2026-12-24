@@ -1,0 +1,46 @@
+#!/bin/bash
+# maps: Nightdrive's map (plugins/maps, README.md) in its window (app/).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Maps' own Quickshell config, apart from the desktop's shell
+
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Maps
+# shellcheck disable=SC2034  # the same
+APP_IPC=maps
+. "$QS_DIR/kit/app.sh"
+
+usage() {
+  cat <<USAGE
+Usage: maps [command]
+
+  (none), open     open Maps, or bring it forward if it is open
+  at LAT,LNG[,ZOOM]  open it there (60.17,24.94; ZOOM 2 the world … 14 a town's streets … 20)
+  restart          close and open again (after a change to the app)
+  quit             close Maps
+  log              follow the app's log (QML errors show up here)
+  install          Maps among the desktop's apps (the installer)
+  uninstall        take it away again
+  help             this text
+USAGE
+}
+
+at() {
+  local number='-?[0-9]+(\.[0-9]+)?'
+  [[ ${1:-} =~ ^($number),($number)(,($number))?$ ]] || { usage >&2; return 2; }
+  open_ipc go "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[6]:-14}"
+}
+
+case ${1:-open} in
+  at)             at "${2:-}" ;;
+  install)        entry_add nightdrive-maps ;;
+  uninstall)      app_command quit >/dev/null 2>&1 || true; entry_remove nightdrive-maps ;;
+  help|-h|--help) usage ;;
+  settings)       usage >&2; exit 2 ;;      # none yet
+  *)
+    app_command "$@"; status=$?             # open (the default), restart, quit, log
+    ((status == 2)) && usage >&2
+    exit $status
+    ;;
+esac
