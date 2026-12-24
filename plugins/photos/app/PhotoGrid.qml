@@ -45,6 +45,7 @@ Item {
     }
     // Laid out again with the photo at the page's top staying there; at the very top it stays at the top
     function again() {
+        if (held) { layOut(); toHeld(); look(); return }
         const y = view.contentY, i = y < 4 || !lay.tiles.length ? -1 : Rows.within(lay, y, y + view.height).first
         const was = i < 0 ? null : lay.tiles[i], top = was ? was.p.file : ""
         layOut()
@@ -73,14 +74,28 @@ Item {
     onHeightChanged: Qt.callLater(again)
     onEdgeChanged: Qt.callLater(again)
 
-    // Another view, from its top (or where it was left: y)
-    function show(list, y, picked) {
+    // The photo at the page's top, and how far the page is scrolled past its top edge: the window's place (PhotosKeep).
+    // Another width lays the rows out anew, so pixels alone wouldn't do. null at the very top
+    readonly property var atTop: {
+        const y = view.contentY, i = y < 4 ? -1 : Rows.within(lay, y, y + view.height).first, t = lay.tiles[i]
+        return held || (t ? { file: t.p.file, dy: Math.round(y - t.y) } : null)
+    }
+    // One put back at the start holds until the window has its size
+    property var held: null
+    Timer { id: holding; interval: 1500; onTriggered: root.held = null }
+    function toHeld() { const i = lay.at.get(held.file); if (i !== undefined) scrollTo(lay.tiles[i].y + held.dy); return i !== undefined }
+
+    // Another view, from its top (or where it was left: y, or at a photo: { file, dy })
+    function show(list, y, picked, at) {
+        held = null
         file = ""
         marks.clear()
         view.contentY = 0
         photos = list
         file = picked && lay.at.has(picked) ? picked : count ? photos[0].file : ""
-        scrollTo(y || 0)
+        held = at || null
+        if (held) holding.restart()
+        if (!held || !toHeld()) { held = null; scrollTo(y || 0) }
     }
     function scrollTo(y) { view.contentY = Math.max(0, Math.min(most, y)) }
 
