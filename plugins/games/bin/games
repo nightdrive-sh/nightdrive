@@ -41,7 +41,7 @@ state() {
 
 # home: the Xbox button. Open (the controller's mode) unless it is showing already, then it closes. Prints open or closed
 home() {
-  if [[ $(state) == open ]]; then stop; echo closed
+  if [[ $(state) == open ]]; then closed_by_user; stop; echo closed
   else tv && echo open; fi
 }
 

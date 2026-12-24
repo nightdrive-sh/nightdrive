@@ -11,7 +11,7 @@ import "kit/FilePath.js" as FilePath
 // and RB by the tabs, A and B), and hypr/scripts/gamepad-home sends the controller's moves here over IPC (pad) while it shows.
 // Once a game starts the window closes, so the game has the screen and the controller. No key hints at the foot: the
 // keys are the console's own and the README's, and the covers have the room.
-// Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens, and Library, every game you
+// Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens first, and Library, every game you
 // own in Steam too, the uninstalled ones dimmed; A on one of those, twice, opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
 // At the top right the switch of Game Mode while playing (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
@@ -24,7 +24,7 @@ ShellRoot {
         implicitWidth: 1240     // as hyprland.lua's rule, which floats it in the middle
         implicitHeight: 800
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: win.quit()
 
         AppLook { id: c }
         readonly property QtObject look: c
@@ -42,8 +42,10 @@ ShellRoot {
             onFailed: why => toast.show(why, { danger: true })
         }
         // A moment for the toast, then away: the game's window comes up in the window's place
-        Timer { id: closeTimer; interval: 900; onTriggered: Qt.quit() }
+        Timer { id: closeTimer; interval: 900; onTriggered: win.quit() }
 
+        // The window's own close, a started game's too: the next start has the view alone (GamesKeep)
+        function quit() { gamesKeep.close(); Qt.quit() }
         property bool tv: false                        // the controller's mode (`games tv`): LB RB by the tabs, A and B
         // Sizes follow the window: the kit's own in the floating window (1240 wide), up to 1.8 times that full screen
         // (⌘⇧F), where the covers and the title are seen from further away
@@ -52,7 +54,7 @@ ShellRoot {
         readonly property int gap: Math.round(32 * k)
         readonly property int margin: Math.round(36 * k)
         readonly property var views: ["Installed", "Library"]
-        property int view: 0                           // opens in Installed, as the window was before Library came
+        property int view: 0                           // Installed at first, then the one it was closed in (GamesKeep)
         readonly property var shown: view === 0 ? store.installed : store.library
         readonly property var picked: shown[grid.currentIndex] || null
         // Each view's picked game, by its id (and its place, should it go): kept on the user's moves only, as a new
@@ -93,7 +95,8 @@ ShellRoot {
         }
         function keep() {
             const g = shown[grid.currentIndex]
-            kept[view] = { id: g ? g.id : "", index: grid.currentIndex }
+            const now = { id: g ? g.id : "", index: grid.currentIndex }
+            kept = kept.map((k, v) => v === view ? now : k)
         }
         function restore() {
             if (!shown.length) return
@@ -119,7 +122,7 @@ ShellRoot {
             // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views), y (Game Mode). "ok"
             function pad(button: string): string {
                 if (button === "a") win.play()
-                else if (button === "b") Qt.quit()
+                else if (button === "b") win.quit()
                 else if (button === "lb") win.setView(win.view - 1)
                 else if (button === "rb") win.setView(win.view + 1)
                 else if (button === "y") gameMode.toggle()
@@ -127,7 +130,7 @@ ShellRoot {
                 return "ok"
             }
         }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
 
         // The picked game's wide picture behind everything, faint, fading into the window's colour at the foot; a game
         // without one (a game of your own with only X-Nightdrive-Cover) has its cover there, cropped to the width
@@ -222,7 +225,7 @@ ShellRoot {
             // A held Enter's repeats aren't more starts (#4805)
             Keys.onReturnPressed: e => { if (!e.isAutoRepeat) win.play() }
             Keys.onEnterPressed: e => { if (!e.isAutoRepeat) win.play() }
-            Keys.onEscapePressed: Qt.quit()   // a floating window over the desktop, gone as a launcher is
+            Keys.onEscapePressed: win.quit()   // a floating window over the desktop, gone as a launcher is
             Keys.onSpacePressed: e => { if (!e.isAutoRepeat) win.play() }
             // The arrows through move(), which keeps the view's picked game; Tab and ⇧Tab switch the view
             Keys.onLeftPressed: win.move("left")
@@ -257,6 +260,10 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
     }
 
+    // Where the window is, over a restart, a crash and a reload on save (#5906)
+    GamesKeep { id: gamesKeep; win: win; grid: grid }
+    // kit/app.sh's restart: not the user's own close, so all of the place comes back
+    IpcHandler { target: "leave"; function quit(): void { gamesKeep.leave(); Qt.quit() } }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }
