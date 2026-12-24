@@ -8,6 +8,7 @@
 import { esc, toast } from "./api.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
+import { rewrite } from "./keepplace.js";
 import { morph } from "./morph.js";
 import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { edgeSwipe } from "./swipe.js";
@@ -201,7 +202,7 @@ let side = "";
 function render() {
   if (!view) return;
   const { el } = view, html = sideHtml(), rows = el.querySelector(".af-rows");
-  if (side !== html || !rows.childElementCount) { rows.innerHTML = html; side = html; }
+  if (side !== html || !rows.childElementCount) { rewrite(rows, html); side = html; }
   // Not under a finger that moves a row: podcastmove.js has it drawn once let go
   const list = el.querySelector(".pd-list");
   if (!list.classList.contains("moving")) patch(list, listRows());
