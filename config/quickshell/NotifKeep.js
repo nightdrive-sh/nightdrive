@@ -3,14 +3,15 @@
 .pragma library
 
 // session: Hyprland's instance. The runtime dir can outlive a login (linger, an ssh session), and the next login starts
-// with an empty list as before
-function pack(session, rows) { return JSON.stringify({ session: session, rows: rows }) }
+// with an empty list as before. risk: the rows are being read back or drawn right now
+function pack(session, rows, risk) { return JSON.stringify({ session: session, risk: !!risk, rows: rows }) }
 
 // The rows as the new Quickshell can show them, [] for another session's, or a file that is broken or not there
-function unpack(text, session, now) {
+function unpack(text, session, now, crashed) {
     let d
     try { d = JSON.parse(text) } catch (e) { return [] }
     if (!d || d.session !== session || !Array.isArray(d.rows)) return []
+    if (crashed && d.risk) return []          // one of them may be what crashed it
     return d.rows.filter(r => r && typeof r === "object" && r.uid > 0 && !(r.expires && r.expires <= now)).map(r => {
         const row = Object.assign({}, r)
         // The new server counts its ids from 1 again: the next notification would take an old row for its earlier self

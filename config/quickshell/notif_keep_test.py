@@ -16,7 +16,7 @@ const fs = require("fs")
 const src = fs.readFileSync(process.argv[1], "utf8").replace(".pragma library", "")
 const K = new Function(src + "; return { pack, unpack, lastUid }")()
 const c = JSON.parse(fs.readFileSync(0, "utf8"))
-const rows = K.unpack(c.text === undefined ? K.pack(c.from, c.rows) : c.text, "now", 1000)
+const rows = K.unpack(c.text === undefined ? K.pack(c.from, c.rows, c.risk) : c.text, "now", 1000, c.crashed)
 console.log(JSON.stringify({ rows, last: K.lastUid(rows) }))
 """
 ROW = {"uid": 7, "nid": 3, "app": "Slack", "summary": "Anna", "body": "hi", "icon": "slack", "image": "", "preview": False,
@@ -44,6 +44,11 @@ class Keep(unittest.TestCase):
 
     def test_an_expired_one_goes(self):
         self.assertEqual([r["expires"] for r in self.back({**ROW, "expires": 900}, {**ROW, "expires": 1100})["rows"]], [1100])
+
+    def test_rows_that_may_have_crashed_it_go(self):
+        self.assertEqual(self.back(ROW, risk=True, crashed=True)["rows"], [])
+        self.assertEqual(len(self.back(ROW, risk=False, crashed=True)["rows"]), 1, "a crash of something else")
+        self.assertEqual(len(self.back(ROW, risk=True, crashed=False)["rows"]), 1, "a restart asked for meanwhile")
 
     def test_another_logins_or_a_broken_file_is_an_empty_list(self):
         self.assertEqual(self.back(ROW, session="before"), {"rows": [], "last": 0})

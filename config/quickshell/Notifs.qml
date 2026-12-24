@@ -73,6 +73,7 @@ Singleton {
     property var menuHid: []                  // uids of pinned popups the menu hid
     onMenuOpenChanged: {
         if (menuOpen) {
+            risky(riskMenu)
             menuHid = menuHid.concat(popups.filter(p => p.entry.pinned).map(p => p.uid))
             dismissAll()
             return
@@ -106,27 +107,28 @@ Singleton {
     // to a file in the runtime dir, which is memory, the user's own and gone at logout, as messages' texts shouldn't
     // reach the disk. The rows come back without popups, sounds or signals, and without the app's buttons: the server
     // that knew them is gone.
-    // After a crash the file is emptied until this start has stood for keepAfter: were it one of the rows that crashed
-    // it, the next start is without them rather than the third crash that leaves the bar off (hypr/scripts/desktop-shell).
+    // A row can be what crashes the bar, as it is read back or as the menu draws it. So the file says while that is under
+    // way (persist.risk), and a start after a crash that finds the mark begins empty: else each start or each opening of
+    // the menu crashed again, and the third time leaves the bar off (hypr/scripts/desktop-shell).
     readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
-    readonly property int keepAfter: 10000
-    property bool keeping: true
+    readonly property int riskStart: 10000    // ms after a crash
+    readonly property int riskMenu: 5000      // ms after the menu opens
     FileView {
         id: keepView
         path: Quickshell.env("XDG_RUNTIME_DIR") + "/nightdrive/notifications.json"
-        blockLoading: true; printErrors: false; atomicWrites: true
+        // Written at once: the mark has to be there before the crash it is for
+        blockLoading: true; blockWrites: true; printErrors: false; atomicWrites: true
     }
     // Not before the file is read (begun): the list's own first [] is a change too, and it emptied the file
-    function keep() { if (keeping && persist.begun) keepView.setText(Keep.pack(session, history)) }
-    Timer { id: keepTimer; interval: s.keepAfter; onTriggered: { s.keeping = true; s.keep() } }
+    function keep() { if (persist.begun) keepView.setText(Keep.pack(session, history, persist.risk)) }
+    function risky(ms) { persist.risk = true; riskTimer.interval = ms; riskTimer.restart(); keep() }
+    Timer { id: riskTimer; onTriggered: { persist.risk = false; s.keep() } }
     function restore() {
-        const rows = Keep.unpack(keepView.text(), session, Date.now())
-        if (Quickshell.env("NIGHTDRIVE_QS_CRASHED")) {
-            keepView.setText("")
-            keeping = false
-            keepTimer.start()
-        }
+        const crashed = !!Quickshell.env("NIGHTDRIVE_QS_CRASHED")
+        const rows = Keep.unpack(keepView.text(), session, Date.now(), crashed)
         persist.uid = Math.max(persist.uid, Keep.lastUid(rows))
+        persist.begun = true
+        if (crashed) risky(riskStart)
         history = rows
     }
 
@@ -137,11 +139,15 @@ Singleton {
         reloadableId: "notifs"
         property string historyJson: "[]"
         property int uid: 0
+        property bool risk: false             // see restore()
         property bool begun: false            // false only as Quickshell starts: then the list is the file's
         // The server hands the open notifications over again after a reload: only these get their popup back
         property string shownJson: "[]"
         onLoaded: {
-            if (!begun) { s.restore(); begun = true; s.keep(); return }
+            // With a list already it is a reload from a Notifs.qml that had no begun yet (an update's)
+            if (!begun && historyJson === "[]") { s.restore(); return }
+            begun = true
+            if (risk) s.risky(s.riskStart)
             try { s.history = JSON.parse(historyJson) } catch (e) { s.history = [] }
             try { s.shownAtReload = JSON.parse(shownJson) } catch (e) { s.shownAtReload = [] }
         }
