@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections import Counter, deque
 
 import games_check
 import games_check_steam as steamlog
@@ -35,7 +36,9 @@ ASK_WAIT = 30           # a step waiting this long for the user is a dialog, not
 WINDOW_WAIT = 300 if ARM else 150       # Proton makes a new game's prefix first; under FEX all of it is slower
 RESTART_WAIT = 15       # a game may end to be started again by Steam, or by its own launcher
 WATCH = 20              # seconds a window is watched…
-WATCH_STILL = 75        # …and one that hasn't moved, this long: a load screen
+WATCH_STILL = 240 if ARM else 120       # …and one that doesn't move, this long: a load screen, shaders compiling
+MOVING = (3, 5)         # it moves when so many of its last so many pictures differ from the one before
+BARE = 0.95             # of a picture one colour: a load screen's line of text on an empty ground, not the game yet
 PICTURE_EVERY = 2
 CLOSE_WAIT = 15
 EDGE = 320              # px, the longer side of the compared pictures
@@ -132,6 +135,12 @@ def flat(px):
     return odd <= n * MOVED
 
 
+def bare(px):
+    """Whether nearly all of the picture is one colour, in steps of 16 so that a dither is one."""
+    count = Counter((px[i] >> 4, px[i + 1] >> 4, px[i + 2] >> 4) for i in range(0, len(px) // 3 * 3, 3))
+    return bool(count) and count.most_common(1)[0][1] >= BARE * count.total()
+
+
 def moved(a, b):
     """Whether two pictures of a window differ by more than noise; another size is another picture."""
     if len(a) != len(b):
@@ -173,6 +182,7 @@ class Check:
         self.before = {c["address"] for c in desk.clients()}
         self.window, self.crash_title = None, ""
         self.pictures = self.changes = 0
+        self.recent = deque(maxlen=MOVING[1])   # of the last pictures, whether each is the game's, moving
         self.drew = False
         self.last = b""
         self.began = desk.now()
@@ -202,7 +212,7 @@ class Check:
                 return "no-start", self.run.error
             asked = (asked or t) if self.run.asks else None
             if asked and t - asked >= ASK_WAIT:
-                return "no-start", f"Steam waits for an answer: {self.run.asks}"
+                return "no-start", f"Steam waits for an answer: {steamlog.ASKED.get(self.run.asks, self.run.asks)}"
             if t - since >= (SLOW_START_WAIT if step in SLOW_STEPS else START_WAIT):
                 if not self.run.heard:
                     raise Stop("Steam didn't answer: open it and log in, then check again")
@@ -242,12 +252,16 @@ class Check:
             return
         self.pictures += 1
         self.drew = self.drew or not flat(px)
-        if self.last and moved(self.last, px):
-            self.changes += 1
+        change = bool(self.last) and moved(self.last, px)
+        self.changes += change
+        self.recent.append(change and not bare(px))
         self.last = px
 
+    def moving(self):
+        return sum(self.recent) >= MOVING[0]
+
     def watch(self):
-        """Until it has been seen moving for WATCH seconds, or still for WATCH_STILL."""
+        """For WATCH seconds, and on until it moves, WATCH_STILL at most."""
         start = shot = self.desk.now()
         while True:
             self.tick()
@@ -259,9 +273,7 @@ class Check:
             if self.window and t - shot >= PICTURE_EVERY:
                 shot = t
                 self.shoot()
-            # Two changes: one is a window's first picture coming in
-            moving = self.drew and self.changes >= 2 and self.window
-            if t - start >= (WATCH if moving else WATCH_STILL):
+            if t - start >= (WATCH if self.window and self.moving() else WATCH_STILL):
                 break
         if not self.window:
             return "no-window", "its window went, and it still ran"
@@ -304,7 +316,7 @@ class Check:
         try:
             self.desk.start(self.appid)
             failed = self.wait_start() or self.wait_window() or self.watch()
-            moving = not failed and self.changes >= 2
+            moving = not failed and self.moving()
             seen = self.window
             if seen:
                 path = games_check.picture_file(self.game["id"])

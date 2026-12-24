@@ -89,7 +89,9 @@ class Desk:
 
 
 def begin(d):
-    d.log("console", "GameAction [AppID 620, ActionID 2] : LaunchApp changed task to CreatingProcess with \"\"",
+    d.log("console", 'GameAction [AppID 620, ActionID 2] : LaunchApp waiting for user response to ShowInterstitials ""',
+          'GameAction [AppID 620, ActionID 2] : LaunchApp continues with user response "ShowInterstitials"',
+          "GameAction [AppID 620, ActionID 2] : LaunchApp changed task to CreatingProcess with \"\"",
           "GameAction [AppID 620, ActionID 2] : LaunchApp waiting for user response to CreatingProcess \"\"",
           COMMAND.format(root=d.root))
     d.log("process", "AppID 620 adding PID 7 as a tracked process")
@@ -141,6 +143,16 @@ class Results(Case):
         r = self.check({3: begin, 9: show(window())}, frame=lambda t: ppm(0, None) if t < 60 else ppm(0, int(t) * 7))
         self.assertEqual(r["result"], "plays")
 
+    def test_a_line_of_text_on_an_empty_ground_isnt_the_game(self):
+        """Dirt Town's "compiling shaders" (its dots moving) was taken for the game playing."""
+        def loading(t):
+            return b"P6\n20 10\n255\n" + bytes([20] * 570 + [200, 200, 200] * (int(t) // 2 % 4) + [20] * 12)[:600]
+        r = self.check({3: begin, 9: show(window())}, frame=loading)
+        self.assertEqual(r["result"], "opens")
+        self.assertGreater(r["changes"], 5)
+        r = self.check({3: begin, 9: show(window())}, frame=lambda t: loading(t) if t < 80 else ppm(0, int(t) * 7))
+        self.assertEqual(r["result"], "plays")
+
     def test_blank(self):
         r = self.check({3: begin, 9: show(window())}, frame=lambda t: ppm(0, None))
         self.assertEqual((r["result"], r["reason"]), ("fails", "blank"))
@@ -177,8 +189,14 @@ class Results(Case):
         ask = 'GameAction [AppID 620, ActionID 2] : LaunchApp waiting for user response to ShowEula ""'
         r = self.check({3: lambda d: d.log("console", ask)})
         self.assertEqual((r["reason"], r["detail"], r["cause"]),
-                         ("no-start", "Steam waits for an answer: ShowEula", "steam"))
+                         ("no-start", "Steam waits for an answer: its licence", "steam"))
         self.assertIn("Steam may still open Portal 2", self.made.stuck)     # the user may answer it later
+
+    def test_a_notice_that_stays(self):
+        ask = 'GameAction [AppID 620, ActionID 2] : LaunchApp waiting for user response to ShowInterstitials ""'
+        r = self.check({3: lambda d: d.log("console", ask)})
+        self.assertIn("needs a controller", r["detail"])
+        self.assertLess(self.desk.t, 60)
 
     def test_shaders_take_their_time(self):
         def shaders(d):

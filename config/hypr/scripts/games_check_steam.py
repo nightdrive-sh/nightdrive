@@ -22,8 +22,10 @@ NOISE = re.compile(r"gameoverlayrenderer\.so|pressure-vessel-wrap|pv-locale-gen|
                    r"(Adding|Removing) process \d+|uninstalled manifest|Background update loop|Manifest download|"
                    r"Downloading manifest|Download skipped|Nothing to do|Game Recording|skipping destruction")
 STAMP = re.compile(r"^(\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\]\s*)+")
-# Steps that say they wait for the user but go on by themselves in every start
-PASSING = {"ShowInterstitials", "CreatingProcess", "ProcessingShaderCache"}
+# Steps that say they wait for the user but go on by themselves, however long they take. ShowInterstitials isn't one: it
+# goes on at once in most games, and stays where Steam has something to say first (a game that wants a controller)
+PASSING = {"CreatingProcess", "ProcessingShaderCache"}
+ASKED = {"ShowInterstitials": "a notice before the game, such as that it needs a controller", "ShowEula": "its licence"}
 ANTICHEAT = ((re.compile(r"easyanticheat|^eac(_|$)", re.I), "Easy Anti-Cheat"), (re.compile(r"battleye", re.I), "BattlEye"))
 ANTICHEAT_DEPTH = 3     # folders deep in the game's own: they sit beside its program
 
