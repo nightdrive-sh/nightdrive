@@ -189,9 +189,6 @@ ShellRoot {
                 c: win.look
                 store: store
                 headerHeight: 2 * 18 + win.headerHeight
-                titleSize: 19                       // the logo as Tasks' and Mail's (#3977)
-                titleY: c.logoTop
-                contentTop: c.rowsTop
                 active: activeFocus
                 onChosen: if (win.onePane) win.navOpen = false
             }

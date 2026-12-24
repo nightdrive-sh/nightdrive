@@ -24,7 +24,7 @@ ShellRoot {
         // what isn't saved is kept (TextKeep, lib/kept.py) and comes back, still unsaved, when Text opens next
         onClosed: keep.leave(true)
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as the other apps' (#5898)
         KeyHelp { id: keyHelp }
         readonly property QtObject look: c
         readonly property string lib: Quickshell.shellDir + "/../lib"

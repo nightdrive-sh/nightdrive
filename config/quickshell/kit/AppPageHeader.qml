@@ -3,8 +3,8 @@ import qs
 
 // A page's top, as Tasks has it (#3885): its name big (c.titleSize), a glyph in its own colour before it when it has one,
 // a line under it (how many, where: subtitle), and buttons at the right, level with the name (the default content: a
-// New, a ⋯: AppButton large, AppHeaderButton, ClaudeButton last), which it centres on the name's line. The name's capitals start where the sidebar's name (AppTitle at AppSidebar's titleY = c.top) does, so the
-// window's top edge reads as one line whatever the font. Put it at the page's top (x 0, the page's width); a list goes
+// New, a ⋯: AppButton large, AppHeaderButton, ClaudeButton last), which it centres on the name's line. The name's capitals start where a 17 px wordmark's at
+// c.top would, a few px under the sidebar's logo (AppLook.logoTop), whatever the font. Put it at the page's top (x 0, the page's width); a list goes
 // under it (its height ends at the subtitle).
 Item {
     id: root
@@ -34,7 +34,7 @@ Item {
     property int lift: 0
     implicitHeight: (subtitle || subtitleRoom ? sub.y + sub.height : heading.y + heading.height) + lift
 
-    // The sidebar's name is the kit's wordmark: its capitals' top, measured, puts this name's capitals level with it
+    // The wordmark's capitals' top at 17 px, measured: the line this name's capitals start on (the logo has grown since, #3977)
     FontMetrics { id: sideName; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
     FontMetrics { id: headName; font: heading.font }
     readonly property real sideCapTop: sideName.ascent + sideName.tightBoundingRect("T").y

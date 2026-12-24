@@ -82,9 +82,6 @@ AppSidebar {
     signal hide()
 
     title: "Tasks"
-    titleSize: 19       // 2 px over the kit's 17 (Jari, #3977)
-    titleY: c.logoTop
-    contentTop: c.rowsTop
 
     // Settings' gear at the title's right, only while the pointer is on the line, as Mail's (⌘, opens them too). It sits in
     // the rows' column, over Projects' + and the counts, at the +'s size, with the touch guidelines' 44 px target (#4014)

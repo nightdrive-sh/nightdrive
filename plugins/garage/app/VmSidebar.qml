@@ -16,10 +16,6 @@ AppSidebar {
     signal newVm()
     property bool newShown: true         // New machine at the foot: one pane only, else it is the page's (#3977)
     title: "Garage"
-    // The logo as Tasks' and the others' (#3977): 19 px, its top 2 px over the page's line, the rows as there
-    titleSize: 19
-    titleY: c.logoTop
-    contentTop: c.rowsTop
 
     Repeater {
         model: root.ctl.vms

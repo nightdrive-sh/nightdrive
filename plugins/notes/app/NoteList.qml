@@ -36,7 +36,7 @@ AppSidebar {
     // Beside the folders the search is level with their logo, and the first note's top with All notes'
     // (c.rowsTop), as Contacts' and Deck's (#3977); no line under the header
     readonly property int searchTop: c.barTop
-    contentTop: searchShown ? searchTop : headerHeight + 13
+    contentTop: searchShown ? searchTop : c.rowsTop - 2      // under the name as under the sidebar's logo (#5898); 2: the list's own top room
     titleItems: [
         AppIconButton {
             visible: !root.searchShown

@@ -17,10 +17,6 @@ AppSidebar {
     signal removeFolder(string path)
     signal chosen()                      // a click picked a row: a narrow window shows the list again
     title: "Notes"
-    // The logo as Tasks' (#3977): 19 px, in its place, the rows as there
-    titleSize: 19
-    titleY: c.logoTop
-    contentTop: c.rowsTop
     titleItems: AppIconButton {
         c: root.c; glyph: "folder-plus"; tip: "New folder"; keys: "⌘⇧N"; tipAlign: "right"
         onClicked: root.newFolder()

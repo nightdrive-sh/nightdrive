@@ -20,9 +20,6 @@ AppSidebar {
     signal menu(Item row, point pos, int i)     // a right click: the track's menu (TrackMenu.qml) at the pointer
     signal unhide(int i)                        // a click on a hidden track's eye: behind the others again (#5348)
     title: "Studio"
-    // The kit's sidebar title as Mail's and Notes' have it: their size, its top where theirs is
-    titleSize: 19
-    titleY: c.logoTop
     spacing: 2
 
     readonly property var glyphs: ({ synth: "audio-waveform", drums: "drum", sampled: "piano", fm: "bell-electric", audio: "mic-vocal" })

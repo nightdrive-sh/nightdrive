@@ -32,10 +32,6 @@ AppSidebar {
         c: root.c; glyph: "bot"; glyphSize: 16; tip: "Arrange the pages with Claude"; keys: "⌘J"; tipAlign: "right"
         onClicked: root.claudeAsked()
     }
-    // The logo as Tasks' and the others' (#3977): 19 px, its top 2 px over the page's line, the rows as there
-    titleSize: 19
-    titleY: c.logoTop
-    contentTop: c.rowsTop
 
     // A room moved with ⌥↑ ⌥↓ (PageEdits.move) slides to its new place once the rooms are read again (#5162)
     readonly property ListSlide slide: ListSlide {

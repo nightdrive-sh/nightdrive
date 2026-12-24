@@ -24,7 +24,8 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c; compact: win.width < 1100 }
+        AppLook { id: c; compact: win.width < 900 }
+        readonly property bool tight: width < 1100     // narrower panes beside the drawing, which needs the room
         readonly property QtObject look: c
         readonly property Item ctl: store             // for the Loader's component, where `store` is DeviceView's own
         KeyHelp { id: keyHelp }
@@ -130,13 +131,12 @@ ShellRoot {
             AppSidebar {
                 id: nav
                 visible: keys.navShown
-                Layout.preferredWidth: keys.onePane ? -1 : win.look.compact ? 212 : 240
+                Layout.preferredWidth: keys.onePane ? -1 : win.tight ? 212 : 240
                 Layout.fillWidth: keys.onePane
                 Layout.fillHeight: true
                 z: 1
                 c: win.look
                 title: "Controllers"
-                titleY: win.look.top
                 AppNavSection { c: win.look; text: "Devices" }
                 Repeater {
                     model: store.devices
@@ -195,7 +195,7 @@ ShellRoot {
                     under: win.stacked
                     x: under ? 0 : parent.width - width
                     y: under ? drawing.y + drawing.height + 18 : 0
-                    width: under ? parent.width : win.look.compact ? 290 : 330
+                    width: under ? parent.width : win.tight ? 290 : 330
                     height: parent.height - y
                     c: win.look
                     store: store

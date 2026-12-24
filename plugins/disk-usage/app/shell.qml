@@ -349,10 +349,6 @@ ShellRoot {
                 visible: win.sidebarShown
                 c: win.look
                 headerHeight: 58
-                // The logo as Tasks', Calendar's and Contacts' (#3977): 19 px, its top 2 px over the page's line, the rows as there
-                titleSize: 19
-                titleY: c.logoTop
-                contentTop: c.rowsTop
                 bottomMargin: 18
                 places: scanner.places
                 current: win.placePath

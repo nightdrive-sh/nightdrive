@@ -16,10 +16,6 @@ AppSidebar {
     signal menuAsked(string view, Item item, point at)
     signal newFolderAsked()
     title: "Photos"
-    titleSize: 19
-    // The logo as in Files and Notes: its capitals level with the page's name
-    titleY: c.logoTop
-    contentTop: c.rowsTop
 
     // The library's folder as one would write it
     readonly property string where: { const h = Quickshell.env("HOME"), t = store.library; return t.startsWith(h + "/") ? "~" + t.slice(h.length) : t || "~/Pictures" }

@@ -63,7 +63,7 @@ Item {
     AppTitle {
         visible: !page.backShown && x + width + 16 <= barButtons.x
         c: page.c
-        text: "Tasks"; pixelSize: 19
+        text: "Tasks"
         x: page.side
         anchors.verticalCenter: backButton.verticalCenter
     }

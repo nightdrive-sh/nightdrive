@@ -14,8 +14,6 @@ AppSidebar {
     signal picked(int i)
     signal menuAsked(var podcast, Item item, point at)
     title: "Podcasts"
-    titleY: c.logoTop
-    contentTop: c.rowsTop
     readonly property var pages: [
         { view: "new", label: "New episodes", glyph: "podcast", count: store.fresh.length },
         { view: "queue", label: "Up Next", glyph: "list-music", count: store.queue.length },
