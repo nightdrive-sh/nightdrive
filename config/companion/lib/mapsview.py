@@ -10,6 +10,9 @@ one made at the desk.
     POST /api/maps/back {undo}       an address given or taken undone
                                      → {ok, places, saved | removed | undo}; 400 with why when it is refused
 
+Each POST has op, an id of the page's own for the change. The phone may lose the connection after the change was done and
+before it hears so: the same op again gets the same answer, and isn't done twice.
+
 The map, the search and a place's details aren't the computer's: the page gets those from the map services itself
 (web/mapsnet.js), so they work with the computer off. The places go to nobody else: not to the Hub's copies
 (snapshot.py), a log or Claude.
@@ -18,10 +21,13 @@ import json
 import os
 import socket
 import subprocess
+import threading
+from collections import OrderedDict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 COMMAND = REPO / "plugins/maps/lib/favourites.py"
+KEPT = 200              # changes whose answers are remembered
 TIMEOUT = 40            # s: `places` alone has 30 there
 WHICH = ("home", "work")
 
@@ -67,6 +73,10 @@ def host():
 
 
 class Computer:
+    def __init__(self):
+        self.done = OrderedDict()       # op → its answer, without the places
+        self.lock = threading.Lock()    # one change at a time: one sent again waits for the first
+
     def places(self):
         return run("list", "--json")
 
@@ -97,15 +107,24 @@ class Computer:
 
     def post(self, parts, body):
         """(code, body)"""
+        op = body.pop("op", None) if isinstance(body, dict) else None
         what = asked(parts[0], body) if len(parts) == 1 and isinstance(body, dict) else None
         if not what:
             return 400, {"error": "No such request"}
         if not COMMAND.is_file():
             return 404, {"error": "This computer has no Maps"}
         try:
-            got = self.change(*what)
+            with self.lock:
+                if isinstance(op, str) and op in self.done:
+                    return 200, {"ok": True, "places": self.places(), **self.done[op]}
+                got = self.change(*what)
+                places = got.pop("all")
+                if isinstance(op, str) and len(op) <= 64:
+                    self.done[op] = got
+                    while len(self.done) > KEPT:
+                        self.done.popitem(last=False)
         except Refused as e:
             return 400, {"error": str(e)}
         except Failed as e:
             return 502, {"error": str(e)}
-        return 200, {"ok": True, "places": got.pop("all"), **got}
+        return 200, {"ok": True, "places": places, **got}

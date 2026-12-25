@@ -36,11 +36,13 @@ export function cardHtml(found, mine, { busy, trouble, hours }) {
   const kind = [saved && "Favourite", p.kind || (busy ? "Loading…" : ""), d.cuisine].filter(Boolean).join(" · ");
   const site = d.website || "";
   const edit = home ? ["address", "pencil", "Change address"] : saved ? ["edit", "pencil", "Edit"] : ["edit", "star", "Save"];
+  // A point tapped, not known yet what it is: saved now, it would stay without its kind and address
+  const wait = busy && !mine && !p.kind && !(p.address || []).length;
   return `<div class="mv-grip"></div>
     <div class="mv-top"><div><h3>${esc(p.name)}</h3><p>${saved ? glyph("star") : ""}${esc(kind)}</p></div>
       <button class="af-tool" data-do="close" aria-label="Close">${glyph("x")}</button></div>
     <div class="mv-acts">${directionsHtml(p)}
-      <button class="pill" data-do="${edit[0]}">${glyph(edit[1])}<span>${edit[2]}</span></button></div>
+      <button class="pill" data-do="${edit[0]}"${wait ? " disabled" : ""}>${glyph(edit[1])}<span>${edit[2]}</span></button></div>
     <div class="mv-facts">
       ${trouble ? `<p class="mv-trouble">${esc(trouble)}</p>` : ""}
       ${fact("pencil-line", saved ? mine.note : "")}

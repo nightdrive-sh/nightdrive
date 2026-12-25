@@ -37,6 +37,7 @@ PLACES = (
 
 class Demo(mapsview.Computer):
     def __init__(self):
+        super().__init__()
         self.list = [dict(p) for p in PLACES]
         self.count = 0
 

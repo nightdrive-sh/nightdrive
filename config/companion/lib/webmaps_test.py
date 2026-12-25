@@ -7,6 +7,7 @@ The demo's server with Maps' own command in a throwaway home, made-up map servic
 
     .github/ci/check.py --test config/companion/lib/webmaps_test.py
 """
+import io
 import json
 import os
 import shutil
@@ -71,11 +72,11 @@ class Service(BaseHTTPRequestHandler):
 
 class App(server.Handler):
     """The page as the iOS app serves it: its files always, /api/ only while the computer is on (protocol.md)"""
-    off = False
+    off = lose = False      # lose: the next change is done, but its answer never comes
 
     def do_GET(self):
         if self.path.startswith("/test/"):
-            App.off = self.path == "/test/off"
+            App.off, App.lose = self.path == "/test/off", self.path == "/test/lose"
             return self._send(200, {})
         if App.off and self.path.startswith("/api/"):
             return self._send(503, {"error": "testbox isn't on"})
@@ -85,6 +86,8 @@ class App(server.Handler):
         if App.off:
             self.rfile.read(int(self.headers.get("Content-Length") or 0))
             return self._send(503, {"error": "testbox isn't on"})
+        if App.lose and self.path.startswith("/api/maps/"):
+            App.lose, self.wfile, self.close_connection = False, io.BytesIO(), True
         return super().do_POST()
 
 
@@ -101,6 +104,7 @@ if (!list.some(t => t.type === "page")) { console.error("no page from DevTools")
 const ws = new WebSocket(list.find(t => t.type === "page").webSocketDebuggerUrl);
 await new Promise(r => ws.onopen = r);
 let id = 0; const wait = new Map(), out = { errors: [], slow: [] };
+process.on("SIGTERM", () => { console.error("too slow, so far: " + JSON.stringify(out)); process.exit(3); });
 ws.onmessage = m => {
   const d = JSON.parse(m.data);
   if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); }
@@ -152,8 +156,10 @@ out.side = await ev(`JSON.stringify([...document.querySelectorAll(".maps .af-row
 await type("testik");
 out.found = await until(`document.querySelectorAll(".mv-found [data-found]").length === 1`);
 await shot("found");
-await click(".mv-found [data-found]");
+await ev(`document.querySelector(".maps .af-find").requestSubmit()`);       // Enter: the first one
 out.card = await until(`/cafe\\.example/.test(document.querySelector(".mv-card")?.textContent || "")`);
+await sleep(500);       // past the typing's pause: no search of its own comes over the card
+out.open = await ev(`!document.querySelector(".mv-card").hidden && document.querySelector(".mv-found").hidden`);
 out.words = await text(".mv-card");
 out.phone = await ev(`document.querySelector('.mv-card a[href^="tel:"]')?.getAttribute("href")`);
 out.site = await ev(`document.querySelector('.mv-card a[target="_blank"][href*="cafe"]')?.href`);
@@ -177,6 +183,19 @@ await until(`!JSON.parse(localStorage.getItem("nightdrive.maps")).queue.length`)
 await told("saved");
 // … and one saved at the desk meanwhile comes here by itself
 out.theirs = await until(`[...document.querySelectorAll(".maps .af-rows .af-row")].some(r => /Test Harbour/.test(r.textContent))`, 20000);
+
+// Home's new address asked for, but another place opened instead: the next search is an ordinary one
+await click('.maps .af-row[data-own="0"]');
+await click('[data-do="address"]');
+await type("testik");
+await until(`document.querySelectorAll(".mv-found [data-found]").length > 0`);
+await click('.maps .af-row[data-own="1"]');
+out.hint = await ev(`document.querySelector(".maps .af-find input").placeholder`);
+await type("testik");
+await until(`document.querySelectorAll(".mv-found [data-found]").length > 0`);
+await click(".mv-found [data-found]");
+out.asked = await until(`document.querySelector(".mv-card h3")?.textContent === "Morning coffee"`);
+await told("asked");
 
 // A tap on the map beside it closes the card, the next one asks what is there
 await tapMap(60, -140);
@@ -217,8 +236,26 @@ await until(`!JSON.parse(localStorage.getItem("nightdrive.maps")).queue.length`)
 await told("removed");
 await ev(`[...document.querySelectorAll(".toast button")].at(-1).click()`);
 out.back = await until(`document.querySelectorAll(".mv-map .mark").length === 4 && !JSON.parse(localStorage.getItem("nightdrive.maps")).queue.length`);
+
+// Removed again, but the answer is lost on the way, and undone before it is known whether it was done
+await ev(`fetch("/test/lose")`);
+await ev(`[...document.querySelectorAll(".maps .af-row[data-own]")].find(r => /Evening tea/.test(r.textContent)).click()`);
+await click('.mv-card [data-do="edit"]');
+await until(`!!document.querySelector(".mv-edit [data-remove]")`);
+await click(".mv-edit [data-remove]");
+out.unsure = await until(`JSON.parse(localStorage.getItem("nightdrive.maps")).queue[0]?.unsure`);
+await told("lost");
+await ev(`[...document.querySelectorAll(".toast button")].at(-1).click()`);
+out.shown = await until(`document.querySelectorAll(".mv-map .mark").length === 4`);
+await ev(`import("/mapsdata.js").then(m => m.load())`);
+out.settled = await until(`!JSON.parse(localStorage.getItem("nightdrive.maps")).queue.length`);
+
+// Closed, and opened again before the old map is put away
 await ev(`history.back()`);
 out.left = await until(`!document.querySelector(".detail.maps")`);
+await click('[data-tile="maps"]');
+await sleep(1200);
+out.again = await until(`document.querySelectorAll(".mv-map .mark").length === 4 && !!document.querySelector(".mv-map canvas")`);
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -289,7 +326,7 @@ class MapsPageTest(unittest.TestCase):
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             driver = subprocess.Popen([NODE, "--input-type=module", "-e", DRIVE, "drive", str(App.port), str(cdp), str(width), str(height), shots],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
-            stop = threading.Timer(150, driver.kill)
+            stop = threading.Timer(90, driver.terminate)
             stop.start()
             last = {}
             try:
@@ -324,6 +361,7 @@ class MapsPageTest(unittest.TestCase):
         self.assertEqual(["Home", "Work"], json.loads(s["side"]))
         self.assertTrue(s["found"])
         self.assertTrue(s["card"])
+        self.assertTrue(s["open"], "the search came over the card Enter opened")
         for words in ("Testikahvila", "Café", "Open 24 hours", "Test Street 4", "00100 Testby", "+358 1 23"):
             self.assertIn(words, s["words"])
         self.assertEqual("tel:+358123", s["phone"])
@@ -335,6 +373,10 @@ class MapsPageTest(unittest.TestCase):
         usual = [("Home", ""), ("Work", "")]
         self.assertEqual([*usual, ("Morning coffee", "By the window")], steps["saved"], "the desktop's list after a save on the page")
         self.assertTrue(s["theirs"], "one saved at the desk isn't on the page")
+        self.assertEqual("Search for a place or address", s["hint"])
+        self.assertTrue(s["asked"])
+        self.assertEqual(steps["saved"], [n for n in steps["asked"] if n[0] != "Test Harbour"])
+        self.assertEqual("Example Street 1, Testby", self.desk("list", "--json")[0]["brief"], "Home was moved by an ordinary search")
         self.assertTrue(s["closed"])
         self.assertTrue(s["tapped"])
         self.assertTrue(s["away"], s["awayMarks"])
@@ -348,7 +390,11 @@ class MapsPageTest(unittest.TestCase):
         self.assertEqual([*usual, ("Test Harbour", "")], steps["removed"])
         self.assertTrue(s["back"])
         self.assertEqual([*usual, ("Evening tea", ""), ("Test Harbour", "")], self.names())
+        self.assertTrue(s["unsure"])
+        self.assertEqual([*usual, ("Test Harbour", "")], steps["lost"], "done, though the page didn't hear so")
+        self.assertTrue(s["shown"] and s["settled"])
         self.assertTrue(s["left"])
+        self.assertTrue(s["again"], "opened again at once, the map is gone")
         # What the services saw. The app's name for Nominatim isn't among it here: WebKit, the iOS app's, sends the User-Agent a page
         # gives, Chromium its own
         self.assertEqual(set(HOSTS), {h for h, _, _ in Service.asked})
@@ -357,7 +403,7 @@ class MapsPageTest(unittest.TestCase):
             self.assertNotIn("Referer", heads)
             self.assertNotIn("Cookie", heads)
         self.assertEqual(1, sum(p.startswith("/lookup") for _, p, _ in Service.asked), "a place's details are kept")
-        self.assertEqual(1, sum(h == HOSTS[1] for h, _, _ in Service.asked), "one search for one pause in the typing")
+        self.assertEqual(3, sum(h == HOSTS[1] for h, _, _ in Service.asked), "one search for each of the three times typed")
         tiles = [p for _, p, _ in Service.asked if p.endswith(".pbf")]
         self.assertEqual(len(tiles), len(set(tiles)), "a tile was fetched again")
 

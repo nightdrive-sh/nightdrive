@@ -50,6 +50,23 @@ class Requests(unittest.TestCase):
                 self.assertEqual(400, c.post(["save"], ["x"])[0])
                 self.assertEqual(404, c.get(["x"])[0])
 
+    def test_one_sent_again_is_done_once(self):
+        with tempfile.TemporaryDirectory() as home:
+            with mock.patch.dict(os.environ, {"HOME": home, "XDG_DATA_HOME": f"{home}/data", "NIGHTDRIVE_PLACES_WIFI": ""}):
+                os.environ.pop("XDG_CONFIG_HOME", None)
+                for c in (mapsview.Computer(), mapsview_demo.Demo()):
+                    c.post(["noaddress"], {"which": "home"})        # the demo's own
+                    given = {"which": "home", "lat": 60.1, "lng": 24.9, "address": "Example Street 1"}
+                    first = c.post(["address"], {**given, "op": "a1"})
+                    self.assertEqual((200, first), (first[0], c.post(["address"], {**given, "op": "a1"})))
+                    self.assertEqual(400, c.post(["address"], {**given, "op": "a2"})[0], "another one is refused")
+                    self.assertEqual("Example Street 1", c.places()[0]["brief"])
+
+    def test_refused_is_told_from_failed(self):
+        with tempfile.TemporaryDirectory() as home:
+            with mock.patch.dict(os.environ, {"HOME": home, "XDG_DATA_HOME": "/proc/none", "NIGHTDRIVE_PLACES_WIFI": ""}):
+                self.assertEqual(502, mapsview.Computer().post(["save"], PLACE)[0], "a disk that can't be written")
+
     def test_one_that_didnt_answer_is_tried_again(self):
         with mock.patch.object(mapsview.subprocess, "run", side_effect=mapsview.subprocess.TimeoutExpired("x", 1)):
             self.assertEqual(502, mapsview.Computer().post(["save"], PLACE)[0])

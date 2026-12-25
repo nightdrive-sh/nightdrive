@@ -4,17 +4,26 @@
 // and goes when the computer answers. Shown is always the computer's list with the queue done on it, so an undo of one
 // that waits is only taking it out.
 // Recents, the places looked up last, are the device's own, as they are each computer's.
-import { store, subscribe, toast } from "./api.js";
+import { store, subscribe, timeout, toast } from "./api.js";
 import { keyOf } from "./mapskey.js";
 
 const KEEP = "nightdrive.maps", RECENTS = "nightdrive.maps.recents";
 const RECENT = 20;
 const TRIES = 5;             // a change the computer fails at this many times is dropped, and said
+const GET_MS = 45000, POST_MS = 60000;       // a connection that hangs gives up; the computer's own limit is 40 s
+const AGAIN_MS = 10000;      // a list that didn't come, or a change that didn't go, is tried again
 const NAMES = { home: "Home", work: "Work" };
 const GLYPHS = { home: "house", work: "briefcase" };
 
 const read = (key, none) => { try { return JSON.parse(localStorage.getItem(key)) ?? none; } catch { return none; } };
-const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private, full: shown, not kept */ } };
+// → whether it is kept: not in a private window, nor a full store, where it only shows
+const write = (key, value) => {
+  try {
+    const text = JSON.stringify(value);
+    if (localStorage.getItem(key) !== text) localStorage.setItem(key, text);
+    return true;
+  } catch { return false; }
+};
 
 const old = read(KEEP, {});
 let base = old.places || [], queue = old.queue || [], loaded = !!old.places;
@@ -48,96 +57,133 @@ function apply(list, { do: what, body }) {
 }
 const first = p => ["home", "work"].includes(p.which) ? (p.which === "home" ? 0 : 1) : 2;
 const by = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-function redo() {
-  data.places = queue.reduce(apply, base)
+function redo(keep = true) {
+  together();
+  data.places = queue.filter(op => !op.undone).reduce(apply, base)
     .sort((a, b) => first(a) - first(b) || by(a.name.toLowerCase(), b.name.toLowerCase()) || by(a.key, b.key));
   data.loaded = loaded;
   data.waiting = queue.length;
-  write(KEEP, { places: loaded ? base : undefined, queue });
+  if (keep && write(KEEP, { places: loaded ? base : undefined, queue })) for (const op of queue) stored.add(op.id);
   tell();
 }
-redo();
+// Another window of the page has the same store: what it queued is taken along, and what it saw through is let go. Both may
+// send one: the computer knows it by its id, and does it once
+const stored = new Set(), over = new Set();       // ids: written to the store; seen through here, or dropped
+function together() {
+  const there = read(KEEP, {}).queue || [], ids = new Set(there.map(op => op.id));
+  queue = [...queue.filter(op => op === sending || ids.has(op.id) || !stored.has(op.id)),
+           ...there.filter(op => !over.has(op.id) && !queue.some(o => o.id === op.id))];
+}
+addEventListener("storage", e => { if (e.key === KEEP) redo(false); });       // not written back: the two would answer each other for ever
+const drop = op => { over.add(op.id); queue = queue.filter(o => o.id !== op.id); };
 
 // MARK: The computer
 
-let sending = null, asking = false;      // the change on its way; a look at the list under way
+let later = 0;                          // the next try, while the computer is on but didn't answer
+let sending = null, busy = false;       // the change on its way; the queue being seen to
+let turn = 0;                           // counts the changes and their answers: a list asked for before one is older than it
+const answers = new Map();              // a change's id → the computer's answer, for its undo
 const heads = { "Content-Type": "application/json", "X-Companion": "1" };
+redo();
 
 async function flush() {
-  if (sending) return;
-  while (queue.length) {
-    const op = sending = queue[0];
-    let r = null, answer = {};
-    try {
-      r = await fetch(`/api/maps/${op.do}`, { method: "POST", headers: heads, body: JSON.stringify(op.body) });
-      answer = await r.json().catch(() => ({}));
-    } catch { /* no connection: it waits */ }
-    sending = null;
-    if (r?.ok) { base = answer.places; loaded = true; }
-    else if ([400, 409, 413].includes(r?.status)) toast(answer.error || "It didn't work", true);
-    else {
-      if (r?.status === 502) op.tries = (op.tries || 0) + 1;
-      if (!(op.tries >= TRIES)) { settle(op, null); return redo(); }
-      toast(answer.error || "It didn't work", true);
-    }
-    queue = queue.filter(o => o !== op);
-    redo();
-    settle(op, r?.ok ? answer : false);
-  }
+  if (busy) return;
+  busy = true;
+  try { while (queue.length && await send(queue[0])); } finally { busy = false; }
+  clearTimeout(later);
+  if (queue.length && store.online) later = setTimeout(load, AGAIN_MS);
 }
-// An attempt's end, for an undo that waits for it: the computer's answer, false when it refused, null when it still waits
-function settle(op, answer) {
-  op.answer = answer;
-  for (const fn of op.after?.splice(0) || []) fn();
+// → whether it is over: done, or refused
+async function send(op) {
+  let r = null, answer = {};
+  sending = op;
+  try {
+    r = await fetch(`/api/maps/${op.do}`, { method: "POST", headers: heads, body: JSON.stringify({ ...op.body, op: op.id }), signal: timeout(POST_MS) });
+    answer = await r.json();
+  } catch { /* no connection, or it went before the whole answer: it waits */ }
+  sending = null;
+  turn++;
+  if (r?.ok && Array.isArray(answer.places)) {
+    base = answer.places;
+    loaded = true;
+    drop(op);
+    answers.set(op.id, answer);
+    redo();
+    if (op.undone) revert(op, answer);
+    return true;
+  }
+  const refused = [400, 409, 413].includes(r?.status);        // 409: the recorded demo's, to any change
+  if (r?.status === 502) op.tries = (op.tries || 0) + 1;
+  if (refused || op.tries >= TRIES) {
+    toast(answer.error || "It didn't work", true);
+    drop(op);
+    redo();
+    return true;
+  }
+  if (r?.status !== 503) op.unsure = true;      // 503 is the app's own, for a computer that is off: that one never got there
+  redo();
+  return false;
 }
 
-// The computer's list, after what waits has gone
+// The computer's list, after what waits has gone. Asked for while one is being fetched, it is fetched once more
+let asking = false, more = false;
 export async function load() {
-  if (asking) return;
+  if (asking) { more = true; return; }
   asking = true;
-  try {
+  clearTimeout(later);
+  let got = null;
+  do {
+    more = false;
     await flush();
-    if (queue.length) return;
-    const r = await fetch("/api/maps");
-    if (!r.ok) return;
-    const got = await r.json();
-    if (queue.length || sending) return;            // changed here meanwhile: the answer to that has the list
-    base = got.places;
-    loaded = true;
-    redo();
-  } catch { /* off: the kept list shows */ } finally { asking = false; }
+    if (queue.length) break;
+    const from = turn;
+    try {
+      const r = await fetch("/api/maps", { signal: timeout(GET_MS) });
+      got = r.ok ? await r.json() : null;
+    } catch { got = null; /* off: the kept list shows */ }
+    if (from !== turn || queue.length) { more = true; continue; }           // changed here meanwhile: that list is the old one
+    if (Array.isArray(got?.places)) { base = got.places; loaded = true; redo(); }
+  } while (more);
+  asking = false;
+  if (!Array.isArray(got?.places) && store.online) later = setTimeout(load, AGAIN_MS);
 }
 
 let seen = "", was = false;
 subscribe(state => {
   if (!store.online || state?.cached || !(state?.plugins || []).includes("maps")) { was = false; return; }
-  if (was && seen === state.maps && !queue.length) return;
-  if (was && seen === state.maps) return void flush();
+  if (was && seen === state.maps) { if (queue.length) flush(); return; }
   was = true;
   seen = state.maps;
   load();
 });
 
 // Does a change: at once here, on the computer when it answers. → undo()
-function change(what, body, back) {
-  const op = { do: what, body };
-  for (const k of ["after", "answer"]) Object.defineProperty(op, k, { value: k === "after" ? [] : null, writable: true });    // not kept with the queue
+function change(what, body) {
+  const op = { id: [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join(""), do: what, body };
   queue.push(op);
+  turn++;
   redo();
   flush();
-  return async function undo() {
-    if (sending === op) {
-      await new Promise(yes => op.after.push(yes));
-      return undo();
-    }
-    if (queue.includes(op)) {
-      queue = queue.filter(o => o !== op);
-      return redo();
-    }
-    if (op.answer) back?.(op.answer);
+  return function undo() {
+    const there = queue.find(o => o.id === op.id);
+    if (!there) return answers.has(op.id) ? void revert(op, answers.get(op.id)) : undefined;
+    // On its way, or perhaps done without our hearing so: gone from the list now, and taken back once that is known
+    if (there === sending || there.unsure) there.undone = true; else drop(there);
+    turn++;
+    redo();
   };
 }
+// A change the computer has done, taken back, from what it answered
+function revert({ do: what, body }, answer) {
+  if (what === "remove") return answer.removed && change("save", plain(answer.removed));
+  if (what !== "save") return answer.undo && change("back", { undo: answer.undo });
+  if (!body.was) return change("remove", { key: answer.saved.key });
+  const { key, was, whole, op, ...to } = body;
+  return change("save", { key, ...was, was: to, whole: { ...whole, ...to } });
+}
 
+// What a place is, without what makes it the user's: for one that isn't saved any more
+export const bare = p => { const { key, note, created, updated, ...rest } = plain(p); return rest; };
 const plain = p => { const { saved, place, which, words, details, radius, ...rest } = p; return rest; };
 // What the edit sheet gives: { name, note }. As the desktop's panel: `was` keeps what came from elsewhere since, `whole` is for one
 // removed since
@@ -147,17 +193,17 @@ export function save(p, said) {
   const address = (name === p.name ? p.address : p.full?.length ? p.full : p.address) || [];
   if (!p.saved) {
     const { key, ...rest } = plain(p);
-    return change("save", { ...rest, name, note, address }, a => remove(a.saved));
+    return change("save", { ...rest, name, note, address });
   }
-  return edit(p, { name: p.name, note: p.note || "", address: p.address || [] }, { name, note, address });
+  const from = { name: p.name, note: p.note || "", address: p.address || [] };
+  return change("save", { key: p.key, name, note, address, was: from, whole: { ...plain(p), ...from } });
 }
-const edit = (p, from, to) => change("save", { key: p.key, ...to, was: from, whole: { ...plain(p), ...from } }, () => edit(p, to, from));
-export const remove = p => change("remove", { key: p.key }, a => a.removed && change("save", plain(a.removed)));
+export const remove = p => change("remove", { key: p.key });
 export function giveAddress(which, p, move) {
   const address = (p.full?.length ? p.full : p.address || []).join(", ") || p.name;
-  return change("address", { which, lat: p.lat, lng: p.lng, address, move }, a => change("back", { undo: a.undo }));
+  return change("address", { which, lat: p.lat, lng: p.lng, address, move });
 }
-export const takeAddress = which => change("noaddress", { which }, a => change("back", { undo: a.undo }));
+export const takeAddress = which => change("noaddress", { which });
 
 // MARK: What the view asks
 
@@ -173,8 +219,8 @@ export function named(text) {
   return data.places.filter(f => f.name.toLowerCase().includes(w) || (f.words || []).some(n => n.startsWith(w)));
 }
 export function remember(p) {
-  const { details, ...rest } = p;          // read anew each time: hours change
-  data.recents = [rest, ...data.recents.filter(r => !same(r, p))].slice(0, RECENT);
+  data.recents = [bare(p),         // its details are read anew each time: hours change
+     ...data.recents.filter(r => !same(r, p))].slice(0, RECENT);
   write(RECENTS, data.recents);
   tell();
 }

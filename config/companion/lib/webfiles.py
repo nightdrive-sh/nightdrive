@@ -8,6 +8,7 @@ Hashing reads the files, so the manifest is kept until a file's name, size or ti
 1.5 s while a page is open) costs a few stats, as before.
 """
 import hashlib
+import json
 import mimetypes
 import os
 import subprocess
@@ -130,7 +131,9 @@ class WebFiles:
                 self._hashes[path] = (key, (digest, size))
                 ctype = FONT_TYPES[os.path.splitext(path)[1]] if name.startswith("fonts/") else content_type(name)
                 entries[name] = {"sha256": digest, "size": size, "type": ctype}
-            whole = hashlib.sha256("".join(f"{n}:{e['sha256']}\n" for n, e in sorted(entries.items())).encode())
+            whole = hashlib.sha256("".join(f"{n}:{e['sha256']}\n" for n, e in sorted(entries.items())).encode()
+                                   # and the headers: one has a file's hash in it (pagepolicy.py), so the app's copy needs both anew
+                                   + json.dumps(self.headers, sort_keys=True).encode())
             self._manifest = {"version": whole.hexdigest()[:16], "index": "index.html", "files": entries,
                               "headers": dict(self.headers)}
             self._stamp = stamp

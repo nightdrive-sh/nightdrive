@@ -564,7 +564,8 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 | `POST /api/maps/back` | `{ undo }`: what the two above answered, undone |
 
 - A change answers `{ ok, places, saved \| removed \| undo }`. `400` (and the recorded demo's `409`) is a refusal, which the page tells and drops; `502` or no
-  answer is tried again, five times at most for a `502`.
+  answer is tried again, five times at most for a `502`. Each has `op`, the change's id: one sent again after its answer
+  was lost gets the same answer and isn't done twice (`lib/mapsview.py` remembers the last 200).
 - The state's `maps` is a stamp of the places' files: when it changes, the page asks for them again.
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
   OpenStreetMap's tags are called) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
@@ -974,7 +975,7 @@ headers they are served with:
   "headers": { "Content-Security-Policy": "…", "X-Frame-Options": "DENY" } }
 ```
 
-`version` is a hash of all the files' hashes, and the state's `web` is the same: a page whose files are older than the
+`version` is a hash of all the files' hashes and the headers, and the state's `web` is the same: a page whose files are older than the
 computer's offers to reload. The app fetches only the files whose hash changed, from their own addresses (`/app.js`,
 `/fonts/inter`), checks each against its hash and replaces its copy whole, or keeps the old one (a file changed
 meanwhile: the next look fetches it). It looks when it opens, when it is back in front, when the page loads (its own

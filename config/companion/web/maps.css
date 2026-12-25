@@ -4,6 +4,7 @@
 @font-face { font-family: "Inter"; font-weight: 100 900; src: url(/fonts/inter); }
 @font-face { font-family: "Inter Medium"; font-weight: 100 900; src: url(/fonts/inter); }
 @font-face { font-family: "Inter Bold"; font-weight: 100 900; src: url(/fonts/inter); }
+.maps .af-count:empty { display: none; }        /* nothing to say under the name most of the time */
 .mv-body { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 14px; background: var(--card); }
 .mv-body.light { background: #f3f1f2; }
 .mv-map { position: absolute; inset: 0; }

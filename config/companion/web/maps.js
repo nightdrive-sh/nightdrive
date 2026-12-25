@@ -14,7 +14,7 @@ import { edgeSwipe } from "./swipe.js";
 import { linkTrouble } from "./viewhead.js";
 import { enter, leave } from "./viewslide.js";
 import { addressOf, cardHtml } from "./mapscard.js";
-import { data, forget, giveAddress, load, named, onMaps, own, remember, same, savedAs, takeAddress } from "./mapsdata.js";
+import { bare, data, forget, giveAddress, load, named, onMaps, own, remember, same, savedAs, takeAddress } from "./mapsdata.js";
 import { choose } from "./mapsdirections.js";
 import { openEdit } from "./mapsedit.js";
 import * as find from "./mapsfind.js";
@@ -25,10 +25,12 @@ const NARROW_PX = 1000;        // the frame narrower than this: the sidebar a dr
 const WIDE_PX = 700;           // the map this wide has its search and card at the left, over it
 const CARD_PX = 380;
 const HINT = "Search for a place or address";
+let closing = 0;
 let view = null;               // { el, body, place, busy, trouble, hours, words, found, wrong, giving, stop, drawer }
 
 export function openMaps(place) {
   if (view) return;
+  if (closing) { clearTimeout(closing); closing = 0; M.close(); }      // opened again while the last one slides off
   history.pushState({ maps: true }, "");
   const el = document.createElement("div");
   el.className = "detail maps";
@@ -53,12 +55,27 @@ export function openMaps(place) {
   el.addEventListener("click", click);
   edgeSwipe(el, back);
   el.addEventListener("leave", back);         // the top bar's ← (viewbar.js)
-  wireSearch(el, { find: search, delay: TYPING_MS });
-  el.addEventListener("submit", () => { if (view.found.length) result(0); else view.first = true; }, true);
   const field = body.querySelector(".af-find input");
-  field.addEventListener("focus", () => { view.searching = true; render(); });
-  field.addEventListener("input", () => { view.first = false; if (!field.value.trim()) search(""); });
-  pullDown(card, el.querySelector(".mv-shade"), { heads: [card], log: card, close: () => { card.style.transform = ""; shut(); } });
+  // A place picked while the last letter's pause runs ends the search: its card isn't covered by the answer
+  wireSearch(el, { find: text => { if (view.typed || !text) search(text); }, delay: TYPING_MS });
+  // Enter opens the first one, now or once it is found. Only this, not wireSearch's own search again over its card
+  el.addEventListener("submit", e => {
+    e.preventDefault();
+    e.stopPropagation();
+    blur();
+    const words = tidy(field.value);
+    if (words === view.words && view.found.length) return result(0);
+    if (words !== view.words || view.answered || view.wrong) search(words);
+    view.first = true;
+  }, true);
+  field.addEventListener("focus", () => {
+    view.searching = true;
+    if (view.words && !view.answered) search(view.words); else render();       // one that was cut short
+  });
+  field.addEventListener("input", () => { view.first = false; view.typed = true; if (!field.value.trim()) search(""); });
+  // Its head always, the rest only from its top: a long card scrolls
+  const heads = [{ contains: at => !!at.closest?.(".mv-grip, .mv-top") }];
+  pullDown(card, el.querySelector(".mv-shade"), { heads, log: card, close: () => { card.style.transform = ""; shut(); } });
   render();
   load();
   start(place);
@@ -97,7 +114,7 @@ function end() {
   stop?.abort();
   view = null;
   leave(el);
-  setTimeout(M.close, 600);       // once it has slid off with its picture
+  closing = setTimeout(() => { closing = 0; M.close(); }, 600);       // once it has slid off with its picture
 }
 addEventListener("online", () => { if (view && M.map.failed) { M.again(); marks = ""; render(); } });
 
@@ -112,7 +129,8 @@ function cover() {
 // A place found, or one of the lists': its card, and the map goes there. still: tapped on the map, which stays
 function pick(p, { still = false, kept = false } = {}) {
   blur();
-  view.searching = false;
+  endSearch();
+  if (view.giving) giveDone();
   view.drawer(false);
   set(p);
   if (!kept && !p.which) remember(p);
@@ -122,6 +140,7 @@ function pick(p, { still = false, kept = false } = {}) {
 function set(p) {
   view.stop?.abort();
   Object.assign(view, { place: p, trouble: "", busy: false, hours: view.body.classList.contains("wide") });
+  view.body.querySelector(".mv-card").scrollTop = 0;
   render();
 }
 async function ask(work) {
@@ -148,8 +167,9 @@ async function details(p) {
 }
 // A tap on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
 async function tapped(at) {
-  if (view.searching) { blur(); view.searching = false; return render(); }        // beside the results: only puts them away
+  if (view.searching) { blur(); endSearch(); return render(); }        // beside the results: only puts them away
   if (view.place && !at.id) return shut();
+  if (view.giving) giveDone();
   const near = { id: at.id || "", name: at.name || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng,
                  address: [], brief: "", cc: "", zoom: at.zoom, box: null };
   set(near);
@@ -164,13 +184,23 @@ async function tapped(at) {
   }
   render();
 }
-function shut() { if (view) { set(null); view.giving = ""; render(); } }
+function shut() {
+  if (!view) return;
+  if (view.giving) giveDone();
+  set(null);
+}
 
 // MARK: The search
 
 const blur = () => document.activeElement?.blur?.();
+const tidy = text => text.trim().replace(/\s+/g, " ");
+// The search is over: no pause's search nor an answer on its way opens or covers anything any more
+function endSearch() {
+  view.searching = view.typed = view.first = false;
+  view.asked?.abort();
+}
 async function search(text) {
-  const mine = view, words = text.trim().replace(/\s+/g, " ");
+  const mine = view, words = tidy(text);
   mine.words = words;
   mine.asked?.abort();
   mine.searching = true;
@@ -302,7 +332,7 @@ function click(e) {
   if (what === "hours") { view.hours = !view.hours; render(); }
   if (what === "copy") copyText(addressOf(p)).then(ok => toast(ok ? "Address copied" : "Couldn't copy", !ok));
   if (what === "directions") choose(p, () => { drawn.card = ""; render(); });
-  if (what === "edit") openEdit(mine?.saved ? mine : p);
+  if (what === "edit") openEdit(mine?.saved ? mine : bare(p));
   if (what === "address") askAddress(mine.which);
   if (what === "noaddress") {
     const undo = takeAddress(mine.which);

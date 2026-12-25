@@ -73,7 +73,7 @@ window.addEventListener("online", check);
 // for `tasks thread`, a task's Do up to 70 s for `tasks show` and `start`.
 const GET_TIMEOUT_MS = 45000;
 const POST_TIMEOUT_MS = 120000;
-const timeout = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);   // iOS 16+; without it, none
+export const timeout = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);   // iOS 16+; without it, none
 
 // quiet: no toast when it fails (what the page sends by itself, unasked: mic.js)
 export async function post(path, body, { quiet = false } = {}) {

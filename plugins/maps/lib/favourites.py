@@ -217,9 +217,12 @@ def main(argv):
         else:
             print("usage: maps favourites [--json]", file=sys.stderr)
             return 2
-    except (Refused, OSError, subprocess.TimeoutExpired) as e:
+    except Refused as e:
         print(e, file=sys.stderr)
         return 1
+    except (OSError, subprocess.TimeoutExpired) as e:       # didn't work this time, so the caller may try again (Companion does)
+        print("Your Locations didn't answer. Try again." if isinstance(e, subprocess.TimeoutExpired) else e, file=sys.stderr)
+        return 3
     print(json.dumps({**out, "all": every()}, ensure_ascii=False))
     return 0
 
