@@ -205,6 +205,10 @@ class Shards(Repo):
                "tests 1/2\tCheck\t2026-12-25T21:00:00Z test: FAIL c_test.py (? tests, 300.0 s)\n", "test: 3 of 4 done\n"]
         self.assertEqual(shares.read(log), {"a/b_test.py": 20.9, "c_test.py": 300.0})
 
+    def test_one_the_run_cut_short_keeps_its_time(self):
+        here = ".github/ci/tests_test.py"
+        self.assertEqual(shares.anew({"new_test.py": 30}, {here: 90, "gone_test.py": 50, "new_test.py": 10}), {here: 90, "new_test.py": 30})
+
 
 class AsRoot(Repo):
     @unittest.skipUnless(os.geteuid() == 0, "not root: every permission holds already")
