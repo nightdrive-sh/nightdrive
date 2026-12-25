@@ -15,19 +15,19 @@ export function namedHTML(pics) {
   const now = Date.now();
   const list = (pics || []).filter(p => !(now - failed.get(p.url) < RETRY_MS));
   if (!list.length) return "";
-  return `<div class="npics">${list.map(p => `<button type="button" class="npic" data-named="${esc(p.url)}" aria-label="Open ${esc(p.name)}">` +
+  return `<div class="named-pics">${list.map(p => `<button type="button" class="named-pic" data-named="${esc(p.url)}" aria-label="Open ${esc(p.name)}">` +
     `<img src="${esc(p.url)}" alt=""><span>${esc(p.name)}</span></button>`).join("")}</div>`;
 }
 
 document.addEventListener("click", e => {
-  const b = e.target.closest?.(".npic");
+  const b = e.target.closest?.(".named-pic");
   if (!b) return;
-  const all = [...b.parentElement.querySelectorAll(".npic")];
+  const all = [...b.parentElement.querySelectorAll(".named-pic")];
   openPictures(all.map(x => ({ url: `${x.dataset.named}&big=1`, name: x.querySelector("span").textContent })), all.indexOf(b));
 });
 // An img's error doesn't bubble: caught on its way down
 document.addEventListener("error", e => {
-  const b = e.target.closest?.(".npic");
+  const b = e.target.closest?.(".named-pic");
   if (!b) return;
   failed.set(b.dataset.named, Date.now());
   const box = b.parentElement;

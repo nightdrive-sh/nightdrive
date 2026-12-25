@@ -149,7 +149,7 @@ function entry(e, i, list) {
   }
   if (e.kind === "text") {
     // the pictures it names, the computer's own conversation's while it answers: not the Hub's, nor a kept one's
-    const pics = conv.source === "computer" && !elsewhere() ? namedIn(conv.id, e.text, draw) : [];
+    const pics = conv.source === "computer" && !elsewhere() ? namedIn(conv.id, i, e.text, draw) : [];
     return `<div class="msg claude md">${markdown(e.text)}${namedHTML(pics)}</div>`;
   }
   if (e.kind === "error") return `<div class="ask-error">${icon("x", 15)}<span>${esc(e.text)}</span></div>`;

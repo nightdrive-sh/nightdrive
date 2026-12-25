@@ -70,8 +70,8 @@ class Rule(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             shutil.copy(sharedjs.FILES["shared/NamedPictures.js"], d)
             Path(d, "shell.qml").write_text(
-                'import QtQuick\nimport Quickshell\nimport "NamedPictures.js" as N\nShellRoot { Component.onCompleted: {\n'
-                f'console.warn("RESULT " + JSON.stringify({json.dumps(TEXTS)}.map(t => N.find(t, "~").map(p => p.path)))); Qt.quit() }} }}')
+                'import QtQuick\nimport Quickshell\nimport "NamedPictures.js" as N\nShellRoot { Timer { running: true; interval: 200; onTriggered: {\n'
+                f'console.warn("RESULT " + JSON.stringify({json.dumps(TEXTS)}.map(t => N.find(t, "~").map(p => p.path)))); Qt.quit() }} }} }}')
             env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_", "DBUS_"))}
             os.mkdir(os.path.join(d, "run"), 0o700)
             env.update(QT_QPA_PLATFORM="offscreen", NO_COLOR="1", HOME=d, XDG_RUNTIME_DIR=os.path.join(d, "run"))
@@ -79,6 +79,27 @@ class Rule(unittest.TestCase):
         got = [line.split("RESULT ", 1)[1] for line in (p.stdout + p.stderr).splitlines() if "RESULT " in line]
         self.assertTrue(got, p.stdout + p.stderr)
         self.assertEqual(json.loads(got[0]), [list(namedpics.find(t)) for t in TEXTS])
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_ask_claudes_are_asked_for_with_each_answer(self):
+        """One made, or made anew, after an earlier answer named it (web/asknamed.js)"""
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "shared"))
+            Path(d, "package.json").write_text('{"type": "module"}')
+            Path(d, "shared/NamedPictures.js").write_bytes(sharedjs.served("shared/NamedPictures.js"))
+            shutil.copy(os.path.join(server.WEB, "asknamed.js"), d)
+            p = subprocess.run([NODE, "--input-type=module", "-e", """
+                let now = [], calls = 0; const out = [];
+                globalThis.fetch = async () => { calls++; return { status: 200, json: async () => ({ pictures: now }) }; };
+                const A = await import(process.argv[1]), texts = [];
+                const draw = () => texts.map((t, i) => A.namedIn("c", i, t, () => {}).map(p => p.url));
+                const say = async (t, url) => { texts.push(t); now = url ? [{ path: "/tmp/x.png", name: "x.png", url }] : [];
+                  draw(); await new Promise(r => setTimeout(r, 5)); out.push(draw()); };
+                await say("I'll save it to /tmp/x.png", ""); await say("Saved: /tmp/x.png", "v1"); await say("Redone: /tmp/x.png", "v2");
+                draw(); await new Promise(r => setTimeout(r, 5));
+                console.log(JSON.stringify([out, calls]));""", Path(d, "asknamed.js").as_uri()], capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.stderr, "")
+        self.assertEqual(json.loads(p.stdout), [[[[]], [["v1"], ["v1"]], [["v2"], ["v2"], ["v2"]]], 3])
 
     def test_what_counts(self):
         self.assertEqual(namedpics.find(TEXTS[0]), ("/tmp/n3890/before-crop.png", "/tmp/n3890/after-crop.png"))

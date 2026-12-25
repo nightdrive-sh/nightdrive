@@ -32,21 +32,21 @@ SCRIPT = r"""
   dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: 4102 }, cancelable: true }));
   await until("the task", () => $(".tk-page .tp-segs [data-pane='1']")?.getClientRects().length);
   $(".tk-page .tp-segs [data-pane='1']").click();
-  await until("its thumbnails", () => drawn(".tk-page .npic").length === 2);
+  await until("its thumbnails", () => drawn(".tk-page .named-pic").length === 2);
   for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
-  out.task = names(".tk-page .npic");
-  const r = drawn(".tk-page .npic")[0].querySelector("img").getBoundingClientRect();
+  out.task = names(".tk-page .named-pic");
+  const r = drawn(".tk-page .named-pic")[0].querySelector("img").getBoundingClientRect();
   out.size = [r.width, r.height];
   out.wide = document.documentElement.scrollWidth <= innerWidth;
   out.words = $(".tk-page .tt-log").textContent.includes("gone.png");
   const step = JSON.stringify(history.state);
-  drawn(".tk-page .npic")[1].click();
+  drawn(".tk-page .named-pic")[1].click();
   await until("the viewer", () => all(".lbox img").length === 2 && all(".lbox img").every(i => i.naturalWidth));
   out.place = $(".lb-n").textContent + " " + $(".lb-name").textContent;
   out.big = all(".lbox img").map(i => i.naturalWidth);
   history.back();
   await until("back", () => !$(".lbox"));
-  out.back = JSON.stringify(history.state) === step && names(".tk-page .npic").length === 2;
+  out.back = JSON.stringify(history.state) === step && names(".tk-page .named-pic").length === 2;
 
   // one that goes while its line is drawn: no broken picture, and nothing left where it was
   const { namedHTML } = await import("/namedpics.js");
@@ -56,20 +56,30 @@ SCRIPT = r"""
   await until("it gone", () => !box.children.length);
   out.failed = namedHTML([{ name: "x.png", url: "/api/named/0?of=task:4102&v=1" }]);
 
+  // a note's pictures aren't these: one that doesn't load leaves its words, and a tap on it is nobody's
+  const { noteHtml } = await import("/notemd.js");
+  let threw = "";
+  addEventListener("error", e => { if (e.message) threw = e.message; });
+  box.innerHTML = noteHtml("The plan: ![](plan.png)");
+  box.querySelector("img").click();
+  await sleep(500);
+  out.note = box.textContent.trim() + threw;
+  box.remove();
+
   dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "demo-mail" }, cancelable: true }));
-  await until("the session's", () => drawn("body > .detail .log .npic").length && drawn("body > .detail .qs .npic").length);
-  out.session = names("body > .detail .log .npic");
-  out.question = names("body > .detail .qs .npic");
-  drawn("body > .detail .qs .npic")[0].click();
+  await until("the session's", () => drawn("body > .detail .log .named-pic").length && drawn("body > .detail .qs .named-pic").length);
+  out.session = names("body > .detail .log .named-pic");
+  out.question = names("body > .detail .qs .named-pic");
+  drawn("body > .detail .qs .named-pic")[0].click();
   await until("the question's viewer", () => $(".lbox"));
   history.back();
   await until("back to the session", () => !$(".lbox") && $("body > .detail"));
   out.still = !!$("body > .detail .qs");
 
   dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "ask" }, cancelable: true }));
-  await until("Ask Claude's", () => drawn(".askview .npic").length);
-  out.ask = names(".askview .npic");
-  drawn(".askview .npic")[0].click();
+  await until("Ask Claude's", () => drawn(".askview .named-pic").length);
+  out.ask = names(".askview .named-pic");
+  drawn(".askview .named-pic")[0].click();
   await until("Ask Claude's viewer", () => $(".lbox img")?.naturalWidth);
   history.back();
   await until("back to Ask Claude", () => !$(".lbox"));
@@ -130,6 +140,9 @@ class NamedPicturesTest(unittest.TestCase):
     def test_one_that_is_gone_stays_words(self):
         self.assertTrue(self.seen["words"])
         self.assertEqual(self.seen["failed"], "")
+
+    def test_a_notes_pictures_are_left_alone(self):
+        self.assertEqual(self.seen["note"], "The plan:")
 
     def test_a_session_and_its_question(self):
         self.assertEqual((self.seen["session"], self.seen["question"]), (["before.png"], ["after.png"]))
