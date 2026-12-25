@@ -97,6 +97,7 @@ Item {
     Timer { id: settle; interval: 80; onTriggered: root.take() }
     Process {
         id: proc
+        environment: ({ LOGS_WINDOW: "1" })     // it ends with the window, a crashed one too (cli.py end_together)
         stdout: SplitParser {
             onRead: line => {
                 let e
