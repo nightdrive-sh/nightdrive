@@ -17,6 +17,7 @@ import subprocess
 import time
 
 import permission
+import sessionscan
 import taskruns
 import transcript
 
@@ -130,16 +131,26 @@ class Sessions:
         self.listed = {}               # the windows the last look found running Claude Code → (transcript, dir, started)
         self.active = {}               # the window that has the keyboard: where the dictation button types
         self.runs = {}                 # the Tasks runs the last look found: their id → taskruns.Run
-        self.blind = False             # the last look had no answer from Hyprland
+        self.scan = sessionscan.Scan()
+        self.clients = {}              # Hyprland's windows as it last told them, by address
+        self.blind = False             # the last look had no answer from Hyprland, or none whole from the scan
+
+    @property
+    def known(self):
+        """Whether an empty list means no sessions, not that none could be read yet"""
+        return self.scan.known
 
     def look(self):
         # The bar's last scan while it is a few seconds old (topbar/scripts/cached, #3999), else a scan of its own
-        found = _run_json([os.path.join(os.path.dirname(SESSIONS), "cached"), "claude-sessions", "5000", SESSIONS], []) if SESSIONS else []
+        found = self.scan.read(SESSIONS)
         got = _run_json(["hyprctl", "-j", "clients"], None)
-        # No answer from Hyprland (gone at logout or shutdown): the windows' sessions are unseen, not ended, so the
-        # Hub's snapshot (snapshot.py) keeps the look before
-        self.blind = not isinstance(got, list)
-        clients = {c.get("address"): c for c in got or []}
+        # No answer from Hyprland (gone at logout or shutdown, or too busy) or from the scan: the sessions are unseen,
+        # not ended. The page keeps them as they were, and the Hub's snapshot (snapshot.py) the look before
+        answered = isinstance(got, list)
+        self.blind = not (answered and self.scan.whole)
+        if answered:
+            self.clients = {c.get("address"): c for c in got}
+        clients = self.clients
         win = _run_json(["hyprctl", "-j", "activewindow"], {})
         active = win.get("address", "") if isinstance(win, dict) else ""
         out, seen, listed, runs = [], {}, {}, {}
@@ -324,6 +335,7 @@ DEMO_TAKES = 3     # seconds before the demo's log has words you sent
 class Demo:
     """Made-up sessions that change over time, for a machine without Hyprland (and the sandbox, a screenshot)."""
     active = {"session": "demo-mail", "name": "Thread sort order", "detail": "mail"}
+    known = True
 
     def __init__(self):
         self.t0 = time.time()

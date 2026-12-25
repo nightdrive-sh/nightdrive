@@ -68,6 +68,8 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below. A run inside a
   // task whose own finished run is hidden meanwhile (as in the bottom bar) has "parentTask" and "parentTitle": that
   // task, which its tile names "in #N" after its name.
+  "sessionsKnown": true,          // false until the computer could read them once: an empty list isn't "no sessions" then.
+                                  // A later read that fails leaves the sessions as they were (lib/sessionscan.py)
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],

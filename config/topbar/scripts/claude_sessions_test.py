@@ -306,6 +306,21 @@ class TasksRuns(unittest.TestCase):
         out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout
         self.assertEqual(sorted(r["id"] for r in json.loads(out)), [FIRST, SECOND], out)
 
+    def scan(self):
+        got = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60)
+        return got.returncode, got.stdout.strip()
+
+    def test_no_answer_is_not_no_sessions(self):
+        """An empty list that is only a failure is an error, so nobody takes it for no sessions (#5954)"""
+        stub(os.path.join(self.home, ".local", "bin", "tasks"), "exit 1")
+        self.assertEqual(self.scan(), (1, "[]"))
+        stub(os.path.join(self.tmp, "bin", "hyprctl"), "exit 1")
+        self.assertEqual(self.scan(), (1, ""))
+
+    def test_none_without_tasks(self):
+        os.remove(os.path.join(self.home, ".local", "bin", "tasks"))
+        self.assertEqual(self.scan(), (0, "[]"))
+
 
 class TaskPms(unittest.TestCase):
     """A task's session in a window gets its project's PM as pmName (#3981), so the sessions bar groups it beside the PM

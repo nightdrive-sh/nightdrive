@@ -19,6 +19,11 @@ export function subscribe(fn) {
   store.listeners.push(fn);
   return () => { store.listeners = store.listeners.filter(f => f !== fn); };
 }
+
+// Whether the state tells the sessions: not the kept page's before the computer answers (off.js), nor the computer's own
+// before it could read them. Until then an empty list isn't "No sessions" (#5954).
+export const sessionsKnown = state => Array.isArray(state?.sessions) && !state.cached && state.sessionsKnown !== false;
+
 function changed() { for (const fn of store.listeners) fn(store.state); }
 
 // The state over Server-Sent Events. EventSource reconnects by itself only sometimes: it gives up for good when a

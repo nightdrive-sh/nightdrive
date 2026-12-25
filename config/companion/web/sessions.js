@@ -4,7 +4,7 @@
 // anything else with Answer (dictation into that session). A tap
 // on a tile, off its buttons, brings its window up on the desktop; Show opens the session's own view (detail.js), and so
 // does the tap while you're away from the computer (presence.js). The buttons' requests are act.js's.
-import { esc, subscribe } from "./api.js";
+import { esc, sessionsKnown, subscribe } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { compose } from "./compose.js";
@@ -127,7 +127,7 @@ function render(state) {
   lastState = state;
   const list = state?.sessions || [];
   const html = list.map(s => s.state === "permission" ? permission(s) : s.state === "waiting" ? waiting(s) : working(s)).join("")
-    + (list.length ? "" : '<div class="empty">No Claude Code sessions on the desktop.</div>') + NEW_TILE;
+    + (list.length ? "" : `<div class="empty">${sessionsKnown(state) ? "No Claude Code sessions on the desktop." : "Reading the sessions…"}</div>`) + NEW_TILE;
   if (holding) return;            // not under a held Answer: the button would go from under the finger
   if (html !== last) { rewrite(grid, html); last = html; fitLines(); answers(); }
 }
