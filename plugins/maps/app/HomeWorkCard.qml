@@ -14,6 +14,7 @@ AppFloatCard {
     property real room: 500
     property alias finder: finder
     property var queue: []               // "home", "work": those still to be asked, the first of them now
+    property bool first: false          // the first time's: over once they are gone through
     property int count: 0               // of how many
     readonly property string which: queue[0] || ""
     readonly property bool asking: which !== ""
@@ -30,7 +31,10 @@ AppFloatCard {
     // one: "home" or "work"; "" the first time, for those that have no address
     function begin(one) {
         if (!one && !due) return
-        queue = one ? [one] : ["home", "work"].filter(w => !favourites.usual(w))
+        // One picked while the first time isn't over: the other's turn still comes
+        first = Prefs.known && favourites.loaded && !Prefs.homeAsked
+        const missing = first ? ["home", "work"].filter(w => w !== one && !favourites.usual(w)) : []
+        queue = (one ? [one] : []).concat(missing)
         count = queue.length
         if (!count) { Prefs.setHomeAsked(); return }
         finder.field.text = ""
@@ -41,7 +45,7 @@ AppFloatCard {
         queue = queue.slice(1)
         finder.field.text = ""
         if (asking) { take(); return }
-        Prefs.setHomeAsked()
+        if (first) Prefs.setHomeAsked()
         closed()
     }
     function skip() { if (finder.field.text) finder.field.text = ""; else next() }

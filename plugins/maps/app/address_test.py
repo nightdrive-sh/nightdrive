@@ -72,7 +72,7 @@ class Address(unittest.TestCase):
         self.assertEqual(self.where(app)["asking"], "")
         self.assertFalse(app.state()["field"], "the keys are the map's again")
         kept = self.kept(app)
-        self.assertEqual((kept["Home"].get("address"), kept["Work"]["address"]), (None, "Testikatu 1, Testby"))
+        self.assertEqual((kept["Home"].get("address"), kept["Work"]["address"]), ("60.17090, 24.94140", "Testikatu 1, Testby"))
         app.press("ctrl+z")
         app.until(lambda s: self.names(app)[1] == "Work: add address")
         self.assertEqual(list(self.kept(app)), ["Home"])
@@ -112,6 +112,16 @@ class Address(unittest.TestCase):
         self.assertEqual(self.where(app)["asking"], "", "a place's card comes instead")
         app.press("Escape")
         self.asks(app, "work")
+        app.press("Escape")             # with the keys on the map
+        self.assertEqual(self.where(app)["asking"], "")
+
+    def test_one_picked_meanwhile_leaves_the_other_to_come(self):
+        app = self.open()
+        self.asks(app, "home")
+        app.call("maps", "address", "work")
+        self.asks(app, "work")
+        app.press("Escape")
+        self.asks(app, "home")
 
     def test_changed_taken_away_and_undone(self):
         app = self.open([HOME], used=True, settings={"homeAsked": True})

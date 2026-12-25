@@ -140,7 +140,7 @@ ShellRoot {
         }
         // Save, or a saved one's name, icon and note
         function keepPlace() {
-            if (!lookup.place && blank) { askAddress(blank); return }
+            if (!lookup.place && blank && !route.open) { askAddress(blank); return }
             if (!lookup.place) return keys.pass
             if (favourite && !favourite.saved && favourite.which) { askAddress(favourite.which); return }
             if (favourite && favourite.saved) { panel.begin(favourite); return }
@@ -221,6 +221,7 @@ ShellRoot {
                         if (route.picking) route.cancel()
                         else if (lookup.place) lookup.close()
                         else if (route.open) route.close()
+                        else if (address.visible) address.skip()
                         else return keys.pass
                     },
                     copy: () => { if (lookup.place) win.copy(card.fullAddress, "Address") },

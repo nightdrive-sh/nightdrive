@@ -69,6 +69,8 @@ class Places:
         else:
             return 400, {"error": "lat, lon and radius: numbers"}
         code, answer = self._do(["centre", name, *args, "--json"])
+        if isinstance(answer.get("centre"), dict):      # its address (Maps') is no matter of the phone's
+            answer["centre"] = {k: v for k, v in answer["centre"].items() if k != "address"}
         return code, {"ok": True, **answer} if code == 200 else answer
 
 

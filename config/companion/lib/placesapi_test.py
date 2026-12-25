@@ -44,6 +44,15 @@ class RealTest(unittest.TestCase):
         self.assertEqual(self.api.post(["centre"], {"place": "home", "centre": None})[1]["centre"], None)
         self.assertEqual(event("leave", now + 1)[0], 404)
 
+    def test_an_address_stays_here(self):
+        circle = {"lat": 60.1, "lon": 24.9, "radius": 150}
+        with open(os.path.join(self.home, ".config/nightdrive/places.json"), "w") as f:
+            json.dump({"places": [{"name": "home", "wifi": [], "centre": {**circle, "address": "Testikatu 1"}}]}, f)
+        self.assertEqual(self.api.get()[1]["places"], [{"place": "home", "centre": circle}])
+        self.assertEqual(self.api.post(["centre"], {"place": "home", **circle, "radius": 300})[1]["centre"], {**circle, "radius": 300})
+        with open(os.path.join(self.home, ".config/nightdrive/places.json")) as f:
+            self.assertEqual(json.load(f)["places"][0]["centre"]["address"], "Testikatu 1", "kept with another radius")
+
     def test_a_crossing_nobody_heard_is_tried_again(self):
         self.api.post(["centre"], {"place": "home", "lat": 60, "lon": 24})
         event = {"device": "p1", "place": "home", "event": "arrive", "made": int(time.time())}

@@ -38,6 +38,7 @@ import homework  # noqa: E402
 
 NEAR = 200          # m between a favourite and the Place of its name, for them to be one: a centre set from the phone is a
 #                     few houses off
+AT = 20             # m, for a Place given by its address: moved a few houses on, it isn't the favourite left at the old one
 QUIET = 0.15        # s without an event before a change is told: a sync writes many
 VIEWS = ("saved", "place", "details", "radius", "which", "words")     # the list's own, not the file's
 USUAL = {"school": "school", "koulu": "school", "gym": "dumbbell"}
@@ -72,7 +73,7 @@ def spots():
 def every():
     out, theirs = [], spots()
     for f in store.every():
-        same = next((p for p in theirs if (places.same(p["name"], f["name"]) or p["which"] and p["which"] == homework.which_of(f["name"])) and metres(p, f) <= max(NEAR, p["radius"])), None)
+        same = next((p for p in theirs if (places.same(p["name"], f["name"]) or p["which"] and p["which"] == homework.which_of(f["name"])) and metres(p, f) <= (AT if p["brief"] else max(NEAR, p["radius"]))), None)
         if same:
             theirs.remove(same)
         out.append({**f, "saved": True, "place": same["name"] if same else "",

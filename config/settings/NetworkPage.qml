@@ -81,7 +81,7 @@ SettingsPage {
     function place(p) {
         const ssid = places.ssid, off = places.busy
         const removing = { question: "Remove " + p.name + "?", detail: "Its networks stay saved.", action: "Remove", run: () => places.remove(p.name) }
-        const offMap = { question: "Take " + p.name + " off the map?", detail: "Its networks stay. Your phone no longer tells when you come or go.", action: "Take off", run: () => places.offMap(p.name) }
+        const offMap = { question: "Take " + p.name + " off the map?", detail: (p.wifi.length ? "Its networks stay. " : "") + "Your phone no longer tells when you come or go.", action: "Take off", run: () => places.offMap(p.name) }
         return { id: "place:" + p.name, kind: "page", name: p.name, glyph: p.here ? "map-pin-check" : "map-pin", section: "Places", note: places.nets(p), text: p.here ? "Here" : "",
             off: off, remove: removing, rows: p.wifi.map(w => ({ id: netId(w), kind: "item", name: w, glyph: "wifi", text: w === ssid ? "Now" : "", section: "Networks", off: off,
                     remove: { question: "Take " + w + " off " + p.name + "?", action: "Remove", run: () => places.forget(p.name, w) } }))

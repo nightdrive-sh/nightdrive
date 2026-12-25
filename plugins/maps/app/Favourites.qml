@@ -22,8 +22,7 @@ Item {
     // place: Lookup's or a favourite. move: where there is an address already, which the user has seen
     function giveAddress(which, place, move, then) {
         const lines = place.full && place.full.length ? place.full : place.address || [], text = lines.join(", ")
-        const point = /^-?\d+\.\d+, -?\d+\.\d+$/.test(text || place.name)      // no address, only where it is
-        run(["address", which], then, { lat: place.lat, lng: place.lng, address: point ? "" : text || place.name, move: move })
+        run(["address", which], then, { lat: place.lat, lng: place.lng, address: text || place.name, move: move })
     }
     function takeAddress(which, then) { run(["noaddress", which], then) }
     function back(undo) { run(["back"], null, undo) }

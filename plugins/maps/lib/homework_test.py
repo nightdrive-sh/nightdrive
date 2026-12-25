@@ -83,6 +83,14 @@ class HomeWork(favourites_test.Command):
         self.ask("save", given={**favourites_test.CAFE, "name": "Koti", "lat": 60.2001, "lng": 24.9})
         self.assertEqual([(p["name"], p["which"], p["saved"]) for p in self.ask("--json")], [("Koti", "home", True)])
 
+    def test_moved_a_few_houses_on_it_isnt_the_favourite_left_behind(self):
+        self.ask("save", given={**favourites_test.CAFE, "name": "Home", "lat": 60.2, "lng": 24.9})
+        self.ask("address", "home", given=STREET)
+        self.assertEqual(len(self.rows()), 1, "at one point they are one")
+        first, old = self.ask("address", "home", given={"lat": 60.201, "lng": 24.9, "address": "Testikatu 9", "move": True})["all"]
+        self.assertEqual((first["which"], first["lat"], first["brief"]), ("home", 60.201, "Testikatu 9"))
+        self.assertEqual((old["which"], old["lat"]), ("", 60.2))
+
     def test_what_isnt_an_address(self):
         for bad in ({}, [], {"lat": "x", "lng": 1}, {"lat": 95, "lng": 1}):
             self.refused("address", "home", given=bad)

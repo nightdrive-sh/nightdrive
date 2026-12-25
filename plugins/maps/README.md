@@ -15,7 +15,7 @@ The first time, Maps asks where they are; `Esc` skips, and it doesn't ask again.
 - They come first in the sidebar, and a route's empty end offers them. The search and `maps route home work` know them as *home* or *koti*, *work* or *työ*.
 - `⇧H` is the route home, from the place on the card or one asked for.
 - They are two of your [Places](../../docs/reminders.md#places), not a list of Maps' own. A Place called home or work that you have gets the address and keeps its name and Wi-Fi networks, so *remind me when I get home* works with your phone too. One set already moves only when you give it another address.
-- `d` on the row takes the address away, and ⌘Z brings it back. Settings › Network › Places has both too.
+- `d` on the row takes the address away, and ⌘Z brings it back. Settings › Network › Places can do both too, but asks first instead of an Undo.
 
 ## Using it
 
