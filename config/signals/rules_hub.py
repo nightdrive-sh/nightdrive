@@ -103,6 +103,17 @@ def seen(rule):
     return {**({"missing": why} if why else {}), **ran(rule["id"])}
 
 
+def listed(rule):
+    """The rule for the lists: a marked one with on_hub (seen), and one the Hub could run with could_hub ({missing?}), which
+    is what offers the mark in Settings and the launcher: not one that can't move, nor any without the Hub's service."""
+    if rule.get("hub"):
+        return {**rule, "on_hub": seen(rule)}
+    if not remind_hub.on() or rule.get("hidden") or check.problems(rule):
+        return rule
+    why = missing(rule)
+    return {**rule, "could_hub": {"missing": why} if why else {}}
+
+
 def said(rule):
     """seen in a line, for a terminal."""
     s = seen(rule)

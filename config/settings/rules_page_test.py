@@ -2,6 +2,7 @@
 """Settings' rules (#5877): the user's own, removed after a question, and the default notifications on and off. The
 script is the checkout's, on a throwaway home."""
 # verify-scans: config/settings/*.qml config/settings/*.js config/settings/testdevices.py config/settings/pages/*.json config/quickshell/prefs/*
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -34,6 +35,29 @@ class Rules(Devices):
         self.row(w, "None yet: ask Claude for one")
         w.says(rules + "list --json | jq '.rules | length'", "0")
         w.says(rules + "list --removed --json | jq -r '.. | .label? // empty' | head -1", "Downloads")
+
+    def test_a_rule_moves_to_the_hub(self):
+        """One the Hub can run has a page with the switch; another only its removal (#5735)."""
+        rules = SCRIPTS + "rules "
+        service = ".local/share/nightdrive/remind-hub/service.json"
+        w = Page.window(self)
+        w.sh(rules + "add clock --at 07:00 --notify Morning --label Wake")
+        w.sh(rules + "add download.done --notify 'It is here' --label Downloads")
+        for name, data in ((service, {"on": True, "rules": 1, "hub": "hub1", "setup": {"where": "me@box"}}),
+                           (".config/nightdrive/hub.json", {"server": "hub1"})):
+            made_up = w.app.home / name
+            made_up.parent.mkdir(parents=True, exist_ok=True)
+            made_up.write_text(json.dumps(data))
+        w.go("behaviour", "rules")
+        self.open(w, "Wake")
+        self.assertEqual(names(self.open(w, "Run on the Hub")), ["Run on the Hub", "Remove"])
+        w.app.press("Return", quiet=300)
+        w.says(rules + "list --json | jq -c '[.rules[] | [.label, .hub]]'", '[["Wake",true],["Downloads",null]]')
+        w.app.press("Escape", quiet=300)
+        self.row(w, "Wake", "on the Hub")
+        self.open(w, "Run on the Hub")
+        w.app.press("Return", quiet=300)
+        w.says(rules + "list --json | jq -c '[.rules[] | .hub]'", "[null,null]")
 
     def test_default_notifications(self):
         muted = SCRIPTS + "rules list --json | jq '[.defaults[] | select(.muted)] | length'"

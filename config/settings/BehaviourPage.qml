@@ -23,8 +23,17 @@ SettingsPage {
     function pref(key) { return { kind: "switch", on: launcher.values[key], set: on => launcher.set(key, on) } }
     function times(v) { return v + "×" }
 
-    readonly property var ruleRows: rules.rules.map(x => ({ id: x.id, kind: "item", name: rules.title(x), note: rules.line(x), text: rules.flags(x), glyph: rules.glyph(x), wraps: true,
-            remove: { question: "Remove “" + rules.title(x) + "”?", detail: "To get it back: nightdrive rules restore " + x.id, action: "Remove", run: () => rules.remove(x.id) } }))
+    // A rule the Hub can run has a page of its own, where it is moved there and back; any other is only there to be removed
+    function ruleRow(x) {
+        const going = { question: "Remove “" + rules.title(x) + "”?", detail: "To get it back: nightdrive rules restore " + x.id, action: "Remove", run: () => rules.remove(x.id) }
+        const row = { id: x.id, kind: "item", name: rules.title(x), note: rules.line(x), text: rules.flags(x), glyph: rules.glyph(x), wraps: true, remove: going }
+        if (!rules.hubOffered(x)) return row
+        return Object.assign(row, { kind: "page", rows: [
+            { id: "hub", kind: "switch", name: "Run on the Hub", glyph: "folder-sync", note: rules.hubSaid(x), wraps: true, on: !!x.hub, off: !x.hub && rules.hubWrong(x) !== "",
+              set: on => rules.setHub(x.id, on) },
+            { id: "remove", kind: "action", name: "Remove", glyph: "trash-2", ask: going, run: going.run }] })
+    }
+    readonly property var ruleRows: rules.rules.map(ruleRow)
         .concat([{ id: "new", kind: "info", name: rules.rules.length ? "For a new one, ask Claude" : "None yet: ask Claude for one", glyph: "sparkles", wraps: true,
             note: "“When the download is done, tell me.” Or in a terminal: nightdrive rules add" }])
     readonly property var noticeRows: rules.notices.map(x => ({ id: x.id, name: rules.heading(x), note: x.on, glyph: x.muted ? "bell-off" : "bell", on: !x.muted, set: on => rules.mute(x.id, !on) }))

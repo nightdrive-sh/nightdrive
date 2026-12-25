@@ -5,10 +5,10 @@ import qs.prefs
 // The launcher's Tools › Rules (Dashboard #3761, phase 5 of #3747; docs/signals.md › Rules): what the signal bus does
 // on its own. Alarms up come first: Enter acknowledges one (the card goes, the sound stops). Then your rules, each with
 // what fires it, its conditions and actions on the second line and who made it: Enter twice (or ⌘⌫ twice) removes one,
-// kept for `nightdrive rules restore`. Last the default notifications the catalogue gives (a plugin's "notify"):
+// kept for `nightdrive rules restore`; Ctrl+Enter moves one the Hub can run there, or back. Last the default notifications the catalogue gives (a plugin's "notify"):
 // Enter mutes one, again turns it back on. Typing filters the rows. The rules are prefs/RulePrefs.qml's, which
 // Settings' Behaviour page uses too; hypr/scripts/alarm lists and acknowledges the alarms. Launcher.qml asks it like its other
-// level files (levels, titles, parents, items, activate, footer, entered, deleteSelected).
+// level files (levels, titles, parents, items, activate, footer, entered, deleteSelected, ctrlActivate).
 Item {
     id: r
     property var launcher: null
@@ -16,7 +16,11 @@ Item {
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
     readonly property alias rules: pref.rules
     readonly property alias defaults: pref.defaults
-    RulePrefs { id: pref; onChanging: if (r.launcher && r.launcher.level === "rules") r.launcher.keepSelection() }
+    RulePrefs {
+        id: pref
+        onChanging: if (r.launcher && r.launcher.level === "rules") r.launcher.keepSelection()
+        onFailed: why => Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Rules", "Couldn't change the rule", why])
+    }
     property var alarms: []         // alarm list --json's alarms, oldest first
 
     readonly property var levels: ["rules"]
@@ -34,6 +38,7 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind === "rulealarm") return "Enter: acknowledge"
         if (cur.kind === "rule") return "Enter twice or Cmd+Backspace twice: remove"
+            + (cur.hubOffered ? " · Ctrl+Enter: " + (cur.hub ? "run on this computer" : "run on the Hub") : "")
         if (cur.kind === "ruledefault") return "Enter: " + (cur.muted ? "show it again" : "mute it")
         return "Ask Claude for a rule, or nightdrive rules add"
     }
@@ -59,7 +64,7 @@ Item {
         if (!rules.length) all.push({ item: { kind: "note", name: "None yet: ask Claude (“when the download is done, tell me”)." }, text: "" })
         all = all.concat(rules.map(x => ({
             item: { kind: "rule", id: x.id, name: pref.title(x), sub: pref.line(x), summary: pref.flags(x) || undefined,
-                    glyph: pref.glyph(x), armKey: "rule:" + x.id },
+                    glyph: pref.glyph(x), armKey: "rule:" + x.id, hub: !!x.hub, hubOffered: pref.hubOffered(x) },
             text: pref.title(x), extra: search(x) })))
         if (defaults.length) {
             all.push(head("Default notifications"))
@@ -84,6 +89,12 @@ Item {
             return true
         }
         return false
+    }
+    function ctrlActivate(it) {
+        if (it.kind !== "rule") return false
+        if (it.hubOffered) pref.setHub(it.id, !it.hub)
+        else launcher.shakeNow()
+        return true
     }
     // ⌘⌫ (IPC deleteSelected) or Delete on a rule with nothing typed: the same as Enter on it
     function deleteSelected() {

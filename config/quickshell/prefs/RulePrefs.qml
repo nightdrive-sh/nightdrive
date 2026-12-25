@@ -29,6 +29,24 @@ Scope {
         writer.write([script, off ? "mute" : "unmute", id])
     }
 
+    // The Hub's machine runs it, never this computer (docs/signals.md › On the Hub, #5735), or back here. could_hub: one that
+    // could move, where the Hub has the service for it
+    function setHub(id, on) {
+        changing()
+        rules = rules.map(x => x.id !== id ? x : Object.assign({}, x, on ? { hub: true, on_hub: {} } : { hub: false, on_hub: undefined, could_hub: {} }))
+        writer.write([script, "hub", id, on ? "on" : "off"])
+    }
+    function hubOffered(x) { return !!(x.hub || x.could_hub) }
+    // Why the Hub doesn't run it now, or what went wrong as it last did; "" when all is well
+    function hubWrong(x) {
+        const s = x.on_hub || x.could_hub || {}
+        return s.missing || (s.error ? "Failed " + day(s.at) + ": " + s.error : "")
+    }
+    function hubSaid(x) {
+        return hubWrong(x) || (x.on_hub && x.on_hub.at ? "Last ran " + day(x.on_hub.at)
+            : x.hub ? "Also while this computer is off, and never on it" : "Then also while this computer is off, and never on it")
+    }
+
     // ================= Words =================
     function clock(s) { return Qt.formatTime(new Date(s * 1000), "HH:mm") }
     function day(s) {
@@ -71,6 +89,7 @@ Scope {
     }
     function flags(x) {
         return [x.by === "claude" ? "by Claude" : "", x.once ? "once" : "", x.instead ? "instead" : "",
+                !x.hub ? "" : hubWrong(x) ? "on the Hub: not working" : "on the Hub",
                 x.login ? "at login too" : "", x.expires ? "until " + day(x.expires) : ""].filter(s => s).join(" · ")
     }
     function glyph(x) { return x.by === "claude" ? "bot" : "zap" }

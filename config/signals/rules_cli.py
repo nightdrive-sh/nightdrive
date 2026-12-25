@@ -363,7 +363,7 @@ def cmd_list(a):
     left_out = []
     rows, (_, defs) = seen(a, rules_store.read(left_out=left_out)), defaults()
     if a.json:
-        rows = [{**r, "on_hub": rules_hub.seen(r)} if r.get("hub") else r for r in rows]
+        rows = [rules_hub.listed(r) for r in rows]
         return out({"rules": rows, "defaults": defs, "left_out": left_out}, True, "")
     print("\n".join(describe(r) for r in rows) or "No rules of your own.")
     if left_out:
