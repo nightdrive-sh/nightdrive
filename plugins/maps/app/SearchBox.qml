@@ -8,6 +8,7 @@ import qs.kit
 AppFloatCard {
     id: root
     required property QtObject lookup
+    required property QtObject favourites       // found by their names too, before the rest
     property var view: null             // the map's, for what is near
     property alias field: field         // AppKeys' search
     property real room: 400             // the height it may take
@@ -24,15 +25,17 @@ AppFloatCard {
     signal picked(var place)
 
     // An address given to the app (`maps open`): its first find is gone to. near: where a link says to look
-    function find(text, near) { field.text = text; first = true; ask(near) }
-    function ask(there) {
+    function find(text, near) { field.text = text; first = true; ask(near, true) }
+    function ask(there, given) {
         wait.stop()
         if (words.length < 2) { asker.drop(); found = []; foundFor = ""; trouble = ""; first = false; return }
         const asked = words, v = there || view
         const near = v ? ["--at=" + v.lat + "," + v.lng, "--zoom=" + (v.zoom || 14)] : []
         asker.ask(lookup.args("search", ...near, "--", asked), (places, error) => {
-            found = places || []
-            foundFor = error ? "" : asked
+            // An address given to the app is that address, not a favourite with it in its name
+            const mine = favourites.named(asked, given), others = (places || []).filter(p => !mine.some(f => lookup.same(f, p)))
+            found = mine.concat(others)
+            foundFor = error && !found.length ? "" : asked       // favourites are found offline too, and picked from as they are
             trouble = error
             index = 0
             if (first && found.length) go(0)
@@ -105,6 +108,16 @@ AppFloatCard {
             place: modelData
             selected: root.index === index
             onClicked: root.go(index)
+        }
+        // The favourites are there, but the rest of the search failed
+        footer: Text {
+            visible: root.trouble !== "" && root.found.length > 0
+            width: list.width; height: visible ? implicitHeight : 0
+            leftPadding: 9; rightPadding: 9; topPadding: 6; bottomPadding: 6
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: root.trouble
+            color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         Text {
             id: none

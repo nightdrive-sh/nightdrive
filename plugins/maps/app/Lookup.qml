@@ -46,7 +46,8 @@ Item {
     function named(found, name) {
         return !name || name === found.name ? found : Object.assign({}, found, { name: name, address: found.full || found.address })
     }
-    // What is at a point of the map: `at` is { lng, lat, zoom }, and { id, name } of a mark clicked, or a link's { name }
+    // What is at a point of the map: `at` is { lng, lat, zoom }, and { id, name } of a mark clicked, or a link's { name }.
+    // quiet: a Place of the sidebar's, which Recents needn't have
     function here(at) {
         const spot = at.lat.toFixed(5) + ", " + at.lng.toFixed(5)
         set({ id: at.id || "", name: at.name || spot, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng, address: [], brief: "",
@@ -61,13 +62,13 @@ Item {
             // A name of the link's own: the shop found at the point isn't it, so only the address is taken from there
             if (at.name && !at.id) place = Object.assign({}, place, { id: "", kind: "Place on the map", glyph: "map-pin", details: null })
             readAt = Date.now()
-            remember(place)
+            if (!at.quiet) remember(place)
         })
     }
 
     // Recents --------------------------------------------------------------------------------------------------------
-    function same(a, b) { return a.id || b.id ? a.id === b.id : a.lat === b.lat && a.lng === b.lng }
-    readonly property int index: place ? recents.findIndex(r => same(r, place)) : -1
+    // To a metre where neither has an id, as the favourites' files are named (lib/favstore.py)
+    function same(a, b) { return a.id || b.id ? a.id === b.id : a.lat.toFixed(5) === b.lat.toFixed(5) && a.lng.toFixed(5) === b.lng.toFixed(5) }
     function remember(p) {
         const kept = Object.assign({}, p)
         delete kept.details             // read anew each time: hours change

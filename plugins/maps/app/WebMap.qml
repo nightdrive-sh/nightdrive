@@ -11,16 +11,28 @@ WebEngineView {
 
     function run(name, ...args) { runJavaScript("maps." + name + "(" + args.map(a => JSON.stringify(a)).join(",") + ")") }
 
-    // Not as bindings: the profile is null until its prototype is complete, and a null one crashes the view
+    // Not as bindings: the profile is null until its prototype is complete, and a null one crashes the view. It is null
+    // too while another has its folder: after a reload of the app's files, until the window before is gone
     readonly property url page: Qt.resolvedUrl("web/index.html")
-    Component.onCompleted: { profile = own.instance(); url = page }
+    property int tries: 0
+    function begin() {
+        const own = kept.createObject(web), store = own.instance()
+        if (store) { profile = store; url = page; return }
+        own.destroy()
+        // Never had (a second Maps, `maps` beside a Try): without a cache of its own rather than no map
+        if (++tries < 20) soon.restart(); else url = page
+    }
+    Component.onCompleted: begin()
+    Timer { id: soon; interval: 150; onTriggered: web.begin() }
     // A cache on the disk: a place seen before opens at once
-    WebEngineProfilePrototype {
-        id: own
-        storageName: "nightdrive-maps"
-        httpCacheType: WebEngineProfile.DiskHttpCache
-        httpCacheMaximumSize: 256 * 1024 * 1024
-        persistentCookiesPolicy: WebEngineProfile.NoPersistentCookies
+    Component {
+        id: kept
+        WebEngineProfilePrototype {
+            storageName: "nightdrive-maps"
+            httpCacheType: WebEngineProfile.DiskHttpCache
+            httpCacheMaximumSize: 256 * 1024 * 1024
+            persistentCookiesPolicy: WebEngineProfile.NoPersistentCookies
+        }
     }
     backgroundColor: "transparent"      // MapView.qml's ground, not a white flash, till the map is drawn
     settings.localContentCanAccessRemoteUrls: true      // the page is a file; its CSP lets it reach only the tiles

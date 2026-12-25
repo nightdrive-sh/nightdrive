@@ -19,7 +19,7 @@ START = {"lat": 60.17, "lng": 24.94, "zoom": 12}
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Maps(appkeys_case.Case):
-    APP, FOLDER = "maps", "plugins/maps/app"
+    APP, FOLDER, STAYS = "maps", "plugins/maps/app", ("favourites.py watch", "QtWebEngineProcess")
     # With the second of Recents picked: its card shows, and the sidebar's keys have a row before it and one after
     PLACES = {"map": ["2"], "sidebar": ["2", "Tab"], "narrow map": ["2"], "narrow sidebar": ["2", "Tab"]}
     ENV = {"QS_WEBENGINE": "", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"}
@@ -105,6 +105,48 @@ class Maps(appkeys_case.Case):
         self.assertEqual([n["label"] for n in app.state()["nav"]], ["Oulu", "Turku", "Vaasa"])
         app.press("Tab", "Escape")
         self.assertIsNone(self.where(app)["place"], "Esc closes the card")
+
+    def names(self, app):
+        return [n["label"] for n in app.state()["nav"]]
+
+    def test_a_place_saved_changed_and_removed(self):
+        app = self.fresh()
+        app.press("2", "f", "ctrl+a", *"Aura", "Return")        # Turku, under a name of one's own
+        app.until(lambda s: [n["label"] for n in s["nav"]] == ["Aura", "Oulu", "Vaasa"])
+        self.assertEqual(self.where(app)["favourite"], "Aura", "Favourites come first, and Recents leaves it out")
+        app.press("r", "ctrl+a", *"Boat", "Return")
+        app.until(lambda s: s["nav"][0]["label"] == "Boat")
+        app.press("f", *"x", "Escape")
+        self.assertEqual(self.names(app)[0], "Boat", "Esc leaves it as it was")
+        app.press("Tab", "j")
+        self.assertEqual(self.where(app)["place"]["name"], "Oulu", "on from Favourites to Recents")
+        app.press("k", "d")
+        app.until(lambda s: len(s["nav"]) == 3 and "Boat" not in [n["label"] for n in s["nav"]])
+        self.assertEqual(self.names(app), ["Oulu", "Turku", "Vaasa"])
+        app.press("ctrl+z")
+        app.until(lambda s: s["nav"][0]["label"] == "Boat")
+
+    def test_a_favourite_is_found_by_its_name(self):
+        app = self.fresh()
+        app.press("3", "f", "ctrl+a", *"Granny", "Return")
+        app.until(lambda s: s["nav"][0]["label"] == "Granny")
+        app.press("Escape", "ctrl+f", *"gran")
+        app.until(lambda s: self.where(app)["found"] == ["Granny"])        # offline too
+        app.press("Return")
+        app.until(lambda s: self.where(app)["favourite"] == "Granny")
+        self.assertAlmostEqual(self.where(app)["lat"], 63.1, 1)
+
+    def test_offline_the_picked_favourite_is_gone_to(self):
+        app = self.fresh()
+        for n, name in (("1", "Gym-a"), ("2", "Gym-b")):
+            app.press(n, "f", "ctrl+a", *name, "Return")
+            app.until(lambda s, name=name: name in [x["label"] for x in s["nav"]])
+        app.press("Escape", "ctrl+f", *"gym")
+        app.until(lambda s: self.where(app)["found"] == ["Gym-a", "Gym-b"])
+        self.assertTrue(any("No connection" in t for t in app.state()["texts"]), "that the rest failed is said")
+        app.press("Down", "Return")
+        app.until(lambda s: self.where(app)["favourite"])
+        self.assertEqual(self.where(app)["favourite"], "Gym-b")
 
     def test_undo_keeps_what_was_looked_up_since(self):
         app = self.fresh()

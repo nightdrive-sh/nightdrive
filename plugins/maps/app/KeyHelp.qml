@@ -17,14 +17,16 @@ QtObject {
             Shared.line("search", "Search (↑ ↓ pick, ⏎ goes there)"),
             Shared.line("copy", "Copy the place's address"),
             ["w", "Open its website"],
+            ["f", "Save it to Favourites; a saved one's name, icon and note"],
             Shared.line("close", "Close its card")] },
-        { title: "Recents, in the sidebar", keys: [
+        { title: "Favourites and Recents, in the sidebar", keys: [
             Shared.line("views"),
             Shared.line("stepView"),
             Shared.like("back", "h", "From the map to the sidebar (↑ ↓ j k pick)"),
             Shared.line("open", "Back to the map"),
             Shared.line("ends", "Its first, last row"),
-            Shared.line("delete", "Take it out of Recents"),
+            Shared.line("rename", "Its name, icon and note, in Favourites"),
+            Shared.line("delete", "Take it out of Favourites or Recents"),
             Shared.line("undo", "Put it back"),
             Shared.line("panes", "To the sidebar, and back"),
             Shared.line("sidebar")] },

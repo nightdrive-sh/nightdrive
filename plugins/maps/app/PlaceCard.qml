@@ -9,14 +9,20 @@ AppFloatCard {
     required property QtObject lookup
     property real room: 500             // the height it may take; more scrolls
     property bool brief: false          // little room: the week's hours folded
-    readonly property var place: lookup.place || ({ name: "", kind: "", glyph: "map-pin", address: [], lat: 0, lng: 0 })
-    readonly property var details: place.details || ({})
+    property var favourite: null        // the saved place, or the Place, it is
+    readonly property bool saved: !!favourite && favourite.saved
+    readonly property var found: lookup.place || ({ name: "", kind: "", glyph: "map-pin", address: [], lat: 0, lng: 0 })
+    // Under the name it was saved by, and then with the whole address: the found one leaves out what its own name says
+    readonly property var place: !favourite || favourite.name === found.name ? found
+        : Object.assign({}, found, { name: favourite.name, address: found.full && found.full.length ? found.full : found.address })
+    readonly property var details: found.details || ({})
     readonly property string address: (place.address || []).join(", ")
     // What Copy gives: the whole of it, also what is the card's title already
     readonly property string fullAddress: (place.full || place.address || []).join(", ") || coordinates
     readonly property string coordinates: place.lat.toFixed(5) + ", " + place.lng.toFixed(5)
 
     signal copied(string text, string what)
+    signal saveAsked()
 
     function openWebsite() { if (!details.website) return false; Qt.openUrlExternally(details.website); return true }
 
@@ -94,6 +100,7 @@ AppFloatCard {
                     onClicked: root.lookup.close()
                 }
             }
+            Fact { glyph: "pencil-line"; text: root.saved ? root.favourite.note || "" : "" }
             Item {
                 visible: !!root.details.hours
                 width: parent.width
@@ -142,6 +149,11 @@ AppFloatCard {
             Flow {
                 width: parent.width
                 spacing: 8
+                AppButton {
+                    c: root.c; glyph: "star"; label: root.saved ? "Saved" : "Save"; on: root.saved
+                    tip: root.saved ? "Its name, icon and note" : "Save to Favourites"; keys: "f"; tipAlign: "left"
+                    onClicked: root.saveAsked()
+                }
                 AppButton { c: root.c; glyph: "copy"; label: "Copy address"; tip: "Copy the address"; keys: "c"; tipAlign: "left"; onClicked: root.copied(root.fullAddress, "Address") }
                 AppButton { visible: !!root.details.website; c: root.c; glyph: "external-link"; label: "Website"; tip: "Open the website"; keys: "w"; tipAlign: "left"; onClicked: root.openWebsite() }
             }

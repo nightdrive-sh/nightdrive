@@ -170,7 +170,7 @@ themselves.
   [Hub](hub.md#reminders-on-the-hub) can tell your phone a reminder while that machine is off); seen places, failed units,
   crash reports muted, the welcome and the apps once offered, plugins' installed markers, the launcher's history.
 - **Files written from settings**: `~/.cache`, GTK and dconf, `hypridle.conf`, `plugins.d/`.
-- **App data**: Tasks, Notes and the rest go through the Hub's own sync, by file, not by `nightdrive sync`.
+- **App data**: Tasks, Notes, Maps' favourites and the rest go through the Hub's own sync, by file, not by `nightdrive sync`.
 - **Deck's data and keys**: its shelf, Curated and history (`~/.local/share/deck`) go through the Hub's own sync
   ([Hub › Deck](hub.md#deck)); its API keys (`~/.config/deck/keys.toml`) stay on each machine.
 - **Your private additions** (the git-ignored local slots): they are already a repository of your own.

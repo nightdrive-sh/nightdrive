@@ -2,9 +2,10 @@
 // ("@maps " and JSON), which WebMap.qml reads. No web channel: that would be one more package for a handful of words.
 import * as maplibregl from './vendor/maplibre-gl.mjs'
 import { style } from './style.js'
+import { drawMarks, lookMarks, markOf, zoomMarks } from './marks.js'
 
 const tell = said => console.log('@maps ' + JSON.stringify(said))
-let map = null, look = null, pinned = null
+let map = null, look = null, pinned = null, marks = []
 
 const place = () => {
     const c = map.getCenter()
@@ -22,11 +23,12 @@ function clicked(e) {
     clearTimeout(alone)
     last = second ? null : { at: now, x, y }
     if (second) map.easeTo({ zoom: map.getZoom() + (e.originalEvent.shiftKey ? -1 : 1), around: e.lngLat, duration: 300 })
-    else alone = setTimeout(asked, TWICE, e.point, e.lngLat)
+    else alone = setTimeout(asked, TWICE, e.point, e.lngLat, markOf(e.originalEvent.target))
 }
 // What a click asks about: the place whose dot or name is under it, by its id in OpenStreetMap, else the point itself
 const NAMED = ['poi-dot', 'poi', 'station']
-function asked({ x, y }, at) {
+function asked({ x, y }, at, mark) {
+    if (mark) return tell({ mark })
     const layers = NAMED.filter(id => map.getLayer(id))
     const f = map.queryRenderedFeatures([[x - 5, y - 5], [x + 5, y + 5]], { layers })[0]
     at = at.wrap()          // a map moved over the date line counts on past 180
@@ -63,9 +65,12 @@ function open(view) {
     map.touchZoomRotate.disableRotation()
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
-    map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat) })
+    map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target)) })
     map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand
+    map.on('zoom', () => zoomMarks(map))
+    lookMarks(map, look)
+    zoomMarks(map)
     map.on('move', e => tell({ view: place(), by: e.by || 0 }))
     map.on('moveend', e => tell({ view: place(), by: e.by || 0, still: true }))
     map.on('error', e => tell({ error: String(e.error && e.error.message || 'unknown') }))
@@ -81,13 +86,18 @@ window.maps = {
     },
     restyle(given) {
         look = given
-        if (map) map.setStyle(style(look, look.font, look.lang))
+        if (map) { map.setStyle(style(look, look.font, look.lang)); lookMarks(map, look) }
         drawPin(pinned)
     },
     // The picked place's pin, { lng, lat }, or null
     pin(at) {
         pinned = at
         drawPin(at)
+    },
+    // The favourites: [{ key, name, glyph, lng, lat }]
+    marks(given) {
+        marks = given
+        drawMarks(map, marks)
     },
     // To a view: at once (ms 0), eased, or flown to when it is far
     go(view, ms, by) {

@@ -5,7 +5,7 @@ paid cloud. Every computer keeps a full copy and works on it, online or not: the
 them and keeps every version.
 
 - **What syncs:** Tasks (with their attachments) and the launcher's Snippets, and Notes (with their pictures), Inbox,
-  Recorder, Deck, Podcasts, Studio's songs and your notes in Mail where their plugins are on.
+  Recorder, Deck, Podcasts, Studio's songs, your notes in Mail and Maps' favourites where their plugins are on.
 - **Settings:** the Hub carries them too, for [`nightdrive sync`](sync.md).
 - **Companion:** with [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
   when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -215,6 +215,17 @@ mail: a note shows where its message is.
   beside it under the same message. Delete the one you don't want.
 - A note deleted on another computer goes to `~/.local/state/nightdrive/hub/trash/mail-notes` here.
 - The files stay readable by you alone, and the Hub's Ask Claude doesn't get them.
+
+## Maps' favourites
+
+The places you saved in [Maps](../plugins/maps/README.md) (`~/.local/share/nightdrive/maps`) are the same on every
+computer with Maps.
+
+- The same place saved or changed on two computers before they synced stays one: each side's changes are kept, the later
+  name and icon win, and two notes are put one under the other.
+- One removed on another computer goes to `~/.local/state/nightdrive/hub/trash/maps` here.
+- The files stay readable by you alone, and the Hub's Ask Claude doesn't get them.
+- Your Places among them come with [`nightdrive sync`](sync.md), not from here.
 
 ## Podcasts
 

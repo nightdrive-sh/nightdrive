@@ -13,7 +13,7 @@ Item {
     required property QtObject c
     property bool light: false
     readonly property var look: ({ light: light, ground: String(c.solid), primary: String(c.primary), text: String(c.text),
-                                   font: Theme.font.replace(/ Variable$/, ""), lang: Qt.locale().name.split("_")[0] })
+                                   font: Theme.font.replace(/ Variable$/, ""), icons: Icons.familyMedium, lang: Qt.locale().name.split("_")[0] })
     // Quickshell's part of a WebEngineView (shell.qml's pragma) sets this once it has made one possible
     readonly property bool canDraw: Quickshell.env("QS_WEBENGINE") === "1"
 
@@ -32,6 +32,7 @@ Item {
     property string zone: ""
 
     property var pin: null              // the picked place, { lng, lat }
+    property var marks: []              // the favourites, but the picked one, which has the pin: [{ key, name, glyph, lng, lat }], glyph the icon's character
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
@@ -39,6 +40,7 @@ Item {
     signal lightAsked()
     // A click on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
     signal asked(var at)
+    signal markAsked(string key)        // a click on a favourite's mark
 
     // Where it was last (AppPlace), or null on a first start: then the time zone's city
     function place(kept) { view = M.valid(kept); placed = true; begin() }
@@ -46,7 +48,7 @@ Item {
         if (!placed || !zoneRead || (canDraw && !ready)) return
         if (!view) view = M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) { web.item.run("start", look, view); showPin() }
+        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -88,6 +90,8 @@ Item {
     }
     function showPin() { if (canDraw && ready) web.item.run("pin", pin ? { lng: pin.lng, lat: pin.lat } : null) }
     onPinChanged: showPin()
+    function showMarks() { if (canDraw && ready) web.item.run("marks", marks) }
+    onMarksChanged: showMarks()
     function toOpened() {
         if (!view) return
         const there = M.same(target || view, opened)
@@ -107,6 +111,7 @@ Item {
             view = m.view
         }
         if (m.asked) asked(m.asked)
+        if (m.mark) markAsked(m.mark)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }
         if (m.error) { console.warn("Maps: " + m.error); failed = true }
