@@ -74,6 +74,7 @@ KINDS = [
       "audio/opus"], []),
     ("pdf", "PDF", "file-text", "document viewer", ["application/pdf"], []),
     ("calendar", "Calendar", "calendar", "calendar", ["text/calendar"], []),
+    ("maps", "Maps", "map", "maps", ["x-scheme-handler/geo"], []),
 ]
 
 

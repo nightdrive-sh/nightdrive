@@ -84,6 +84,10 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   Mail's own `plugins/mail/lib/notestore.py`, under its lock and mode 600. A note whose text only one side changed takes
   that text; two different texts stay as two notes, this computer's under an id made from the note and its text, so a
   sync made again adds no third. A file that isn't a note is neither sent nor taken (`Rule.refuses`).
+- Maps' favourites (`lib/maps_rule.py`): `~/.local/share/nightdrive/maps`, a file per place, read and written by Maps' own
+  `plugins/maps/lib/favstore.py`, under its lock and mode 600. A file's name comes from the place (its id in OpenStreetMap,
+  else its point), so one saved on two computers meets in one file, merged field by field (`favstore.merge`), also without
+  an agreed version. A file that isn't a favourite is neither sent nor taken (`Rule.refuses`).
 - Podcasts (`lib/podcasts_rule.py`, its merge in `plugins/podcasts/lib/merge.py`): `~/.local/share/nightdrive/podcasts`,
   under the `podcasts` command's lock and mode 600. A place, a mark as heard and what plays go by the latest change (`at`), Up
   Next keeps what either side added and the later side's order, also without an agreed version. The feeds are fetched by
@@ -148,6 +152,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/remind_rule.py` | reminders for the phone while the computer is off (Reminders on the phone, below) |
 | `lib/studio_rule.py` | Studio's songs for listening, a folder per computer (`studio_sync_test.py`) |
 | `lib/podcasts_sync_test.py`, `lib/podcasts_e2e_test.py` | Podcasts between two devices with made-up feeds: the Hub in memory, and the real one with its fetching service |
+| `lib/maps_sync_test.py` | Maps' favourites between two devices: one place saved, changed and removed on either (e2e_test too) |
 | `lib/mail_notes_sync_test.py` | Mail's notes between two devices: an edit, a deletion, one note edited on both (e2e_test too) |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock, and a collection's own (`Rule.own_lock`) |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |

@@ -16,6 +16,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import live_test  # noqa: E402
 import mail_notes_sync_test  # noqa: E402
+import maps_sync_test  # noqa: E402
 import inbox_sync_test  # noqa: E402
 import nfc_sync_test  # noqa: E402
 import notes_sync_test  # noqa: E402
@@ -89,6 +90,14 @@ class RealHubInboxTest(inbox_sync_test.Scenarios, unittest.TestCase):
 @unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
 class RealHubMailNotesTest(mail_notes_sync_test.Scenarios, unittest.TestCase):
     """Mail's notes: a collection the Hub hasn't heard of before, a conflict's copy (#5672)."""
+
+    def start_hub(self):
+        return start()
+
+
+@unittest.skipUnless(HAVE, "needs the Hub's checkout (%s or NIGHTDRIVE_HUB_SRC)" % SRC)
+class RealHubMapsTest(maps_sync_test.Scenarios, unittest.TestCase):
+    """Maps' favourites: one place saved on both, a change on each (#5932)."""
 
     def start_hub(self):
         return start()

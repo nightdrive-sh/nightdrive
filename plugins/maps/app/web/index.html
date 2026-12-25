@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Maps' map (WebMap.qml shows it): MapLibre GL JS on OpenFreeMap's vector tiles. It may reach the tiles and nothing
+     else on the net; what it runs is this folder's. -->
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file:; worker-src blob:; style-src 'unsafe-inline'; connect-src https://tiles.openfreemap.org file: blob:; img-src blob: data:">
+<style>
+  html, body, #map { margin: 0; height: 100%; overflow: hidden; background: transparent }
+  /* What the map needs of MapLibre's own CSS: its controls are the app's (MapView.qml) */
+  .maplibregl-canvas-container, .maplibregl-canvas { position: absolute; left: 0; top: 0; outline: none }
+  .maplibregl-canvas-container { width: 100%; height: 100%; cursor: default; touch-action: none; user-select: none }
+  .maplibregl-canvas-container:active { cursor: grabbing }
+  .maplibregl-control-container { display: none }
+  .maplibregl-marker { position: absolute; left: 0; top: 0; pointer-events: none }
+  /* A favourite (marks.js): its icon on a disc, its name under it where it has room; from far off only a dot */
+  .mark { width: 26px; height: 26px; pointer-events: auto; cursor: pointer }
+  .mark i { display: block; box-sizing: border-box; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--edge); background: var(--mark);
+            color: var(--edge); font: normal 14px/22px var(--icons); text-align: center; box-shadow: 0 1px 4px #0006 }
+  .mark b { position: absolute; top: 27px; left: 50%; transform: translateX(-50%); max-width: 130px; overflow: hidden; text-overflow: ellipsis;
+            white-space: nowrap; font: 600 12px/16px var(--names); color: var(--ink);
+            text-shadow: 0 0 3px var(--ground), 0 0 3px var(--ground), 0 0 3px var(--ground), 0 0 3px var(--ground) }
+  .mark.nameless b, .far .mark b { visibility: hidden }   /* not display: marks.js measures it */
+  .far .mark i { transform: scale(.5); color: transparent }
+</style>
+<div id="map"></div>
+<script type="module" src="map.js"></script>

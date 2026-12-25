@@ -1,0 +1,78 @@
+"""Maps' favourites' rule for the Hub (apps.py, #5932): ~/.local/share/nightdrive/maps, the places you saved, a file each
+(plugins/maps/lib/favstore.py).
+
+- A file's name comes from the place, so the same one saved on two computers is one file, and meets here also without an
+  agreed version. A field only one side changed takes that; one both did, the later's; two notes are both kept, one under
+  the other (favstore.merge). Notes too long for one: the Hub's stays, this side is put aside (the default).
+- The sync reads and writes under Maps' own lock, and the files are private (mode 600).
+- A file that isn't a favourite (cut off, edited by hand) is neither sent nor taken: `nightdrive hub status` says so.
+- One removed on another computer goes to the Hub's trash here (the default). The last one removed empties the folder on
+  purpose, so that isn't held.
+- Synced where Maps is on, or once the folder is there. The Hub's Ask copy doesn't sync it (apps.ONLY_APPS).
+"""
+import os
+from pathlib import Path
+
+import apps
+import tree_watch
+
+REPO = Path(__file__).resolve().parents[3]       # resolve(): ~/.config/hub is a link
+# The plugins the desktop has on, one id a line (bin/nightdrive.d/plugins.sh › plugins_installed)
+PLUGINS_ON = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive/plugins"
+
+store = apps.plugin_module(REPO / "plugins/maps/lib", "favstore")
+file_lock = apps.plugin_module(REPO / "plugins/tasks/lib", "file_lock")
+
+
+def wanted():
+    try:
+        if "maps" in PLUGINS_ON.read_text().split():
+            return True
+    except OSError:
+        pass
+    return store.root().is_dir()
+
+
+def key_of(path):
+    return path.removesuffix(".json")
+
+
+class MapsRule(apps.Rule):
+    name = "maps"
+    merges_without_base = True
+    holds_emptied = False
+    flat = True
+    private = True
+
+    def root(self):
+        return str(store.root())
+
+    def accept(self, path):
+        return path.endswith(".json") and bool(store.KEY.fullmatch(key_of(path)))
+
+    def keeps_base(self, path):
+        return self.accept(path)
+
+    def merge(self, path, base, mine, theirs):
+        key = key_of(path)
+        m, t = store.parse(mine, key), store.parse(theirs, key)
+        if m and not t:
+            return mine     # the Hub's isn't a favourite (refuses): this side's goes over it, as the Hub keeps every version
+        if not m:
+            return None
+        both = store.merge(store.parse(base, key) if base is not None else None, m, t)
+        if not both:
+            return None
+        return theirs if both == t else store.dump(both).encode("utf-8")
+
+    def refuses(self, path, data):
+        return None if store.parse(data, key_of(path)) else "it isn't a place Maps can read"
+
+    def locked(self):
+        # Maps' own flock (favstore.locked), here counted when taken again inside. The folder first, as Maps makes it: the
+        # lock would make it open to others
+        store.root().mkdir(parents=True, exist_ok=True, mode=0o700)
+        return file_lock.hold(store.root() / store.LOCK, busy="Maps' favourites are being changed: try again.")
+
+    def watcher(self):
+        return tree_watch.FolderWatcher(self.root())

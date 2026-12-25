@@ -32,6 +32,7 @@ EXEMPT = [
     "Icons.qml", "icon-words.json", "EmojiNames.js", "*data/emoji.tsv", "*data/software.json",   # generated maps and data
     "*fontconfig/*",                                                          # generated font rules
     "*.md", "*.txt", "COPYING*", "LICENSE*",                                  # documentation and licences, not code
+    "*/app/web/vendor/*",                                                     # upstream's builds, as they came
     "*.png", "*.jpg", "*.jpeg", "*.gif", "*.svg", "*.webp", "*.ico", "*.icns",
     "*.ttf", "*.otf", "*.woff", "*.woff2", "*.mp4", "*.webm", "*.mp3", "*.wav", "*.ogg",
     "*.lock", "go.sum", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",

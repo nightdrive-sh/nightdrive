@@ -134,6 +134,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Recorder | `~/.config/recorder/settings.json`, but the mic | `recorder/` | – |
 | Photos | in `settings/`: the folders hidden from the timeline | `photos.json` (`hidden`) | – (read when used) |
 | Podcasts | in `settings/`: how far back and on a skip goes, and whether Up Next is downloaded by itself | `podcasts.json` (`back`, `on`, `downloads`) | – (watched) |
+| Maps | in `settings/`: how a new route goes and the units (its favourites go through the [Hub](hub.md#maps-favourites)) | `maps.json` (`mode`, `units`) | – (watched) |
 | Forge in the top bar | in `settings/` (what it shows, changed with a right click on its icon) | `forge.json` (`bar`) | – (read at each update) |
 | Controllers | in `settings/`: the action of each knob, pad and button you changed (`"launchkey-mk3.knob1": "volume.system"`, `""` for none) | `controllers.json` | – (watched) |
 | Studio | in `settings/`: the metronome, on or off, its volume and the count-in | `studio.json` | – (watched) |
@@ -170,7 +171,7 @@ themselves.
   [Hub](hub.md#reminders-on-the-hub) can tell your phone a reminder while that machine is off); seen places, failed units,
   crash reports muted, the welcome and the apps once offered, plugins' installed markers, the launcher's history.
 - **Files written from settings**: `~/.cache`, GTK and dconf, `hypridle.conf`, `plugins.d/`.
-- **App data**: Tasks, Notes and the rest go through the Hub's own sync, by file, not by `nightdrive sync`.
+- **App data**: Tasks, Notes, Maps' favourites and the rest go through the Hub's own sync, by file, not by `nightdrive sync`.
 - **Deck's data and keys**: its shelf, Curated and history (`~/.local/share/deck`) go through the Hub's own sync
   ([Hub › Deck](hub.md#deck)); its API keys (`~/.config/deck/keys.toml`) stay on each machine.
 - **Your private additions** (the git-ignored local slots): they are already a repository of your own.

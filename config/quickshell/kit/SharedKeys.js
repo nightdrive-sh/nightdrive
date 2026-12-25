@@ -184,7 +184,14 @@ const DATA = (
     { "app": "reader",   "key": "l",  "what": "On the front page: the story at the right (from the right edge, the next page)", "why": "the front page is a grid: hjkl, as Today's; ⏎ opens" },
     { "app": "reader",   "key": "s",  "what": "Save the story, or no longer", "why": "nothing is marked among stories: s saves, as in feed readers" },
     { "app": "viewer",   "key": "⏎",  "what": "After a page number: go to that page", "why": "a document has no rows to open; a number and ⏎ go to a page, as in every PDF viewer" },
-    { "app": "viewer",   "key": "n",  "what": "The search's next match (⇧N the one before)", "why": "a viewer makes nothing new; n N step through matches, as in vim and less" }
+    { "app": "viewer",   "key": "n",  "what": "The search's next match (⇧N the one before)", "why": "a viewer makes nothing new; n N step through matches, as in vim and less" },
+    { "app": "maps",     "key": "←", "places": ["map", "narrow map"], "what": "On the map: move the map left (→ right)", "why": "a map has no rows: its arrows move it, as in every map; h and Tab go to the sidebar" },
+    { "app": "maps",     "key": "↑", "places": ["map", "narrow map"], "what": "On the map: move the map up", "why": "a map has no rows: its arrows move it, as in every map; h and Tab go to the sidebar" },
+    { "app": "maps",     "key": "↓", "places": ["map", "narrow map"], "what": "On the map: move the map down", "why": "a map has no rows: its arrows move it, as in every map; h and Tab go to the sidebar" },
+    { "app": "maps",     "key": "j", "places": ["map", "narrow map"], "what": "On the map: move the map down", "why": "a map has no rows: its arrows move it, as in every map; h and Tab go to the sidebar" },
+    { "app": "maps",     "key": "k", "places": ["map", "narrow map"], "what": "On the map: move the map up", "why": "a map has no rows: its arrows move it, as in every map; h and Tab go to the sidebar" },
+    { "app": "maps",     "key": "⇧↑", "places": ["map", "narrow map"], "what": "On the map: as ↑", "why": "nothing is marked on a map" },
+    { "app": "maps",     "key": "⇧↓", "places": ["map", "narrow map"], "what": "On the map: as ↓", "why": "nothing is marked on a map" }
   ]
 }
 // shared-keys-json-end

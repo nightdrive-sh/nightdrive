@@ -51,6 +51,7 @@ SettingsPage {
         "launcher-contacts": pref("contacts"),
         "launcher-notes": pref("notes"),
         "launcher-calendar": pref("calendar"),
+        "launcher-maps": pref("maps"),
 
         "scroll-speed": { kind: "choice", stay: true, value: mouse.scroll, text: mouse.scroll ? times(mouse.scroll) : "", pick: v => mouse.setScroll(v),
             options: mouse.scrolls.map(v => ({ id: v, name: times(v), detail: v === 1 ? "Default" : "" })) },

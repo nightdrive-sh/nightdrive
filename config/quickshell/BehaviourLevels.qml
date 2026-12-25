@@ -132,6 +132,8 @@ Item {
                       sub: "Notes by title, folder or #tag; Enter opens one in Notes", switchOn: launcher.prefs.notes }] : [])
                 .concat(Plugins.has("calendar") ? [{ kind: "lpref", key: "calendar", name: "Include calendar events", glyph: "calendar",
                       sub: "The next 30 days’ events by title or place; Enter opens one in Calendar", switchOn: launcher.prefs.calendar }] : [])
+                .concat(Plugins.has("maps") ? [{ kind: "lpref", key: "maps", name: "Include places", glyph: "map",
+                      sub: "Maps’ favourites, and a row to search Maps for what you typed", switchOn: launcher.prefs.maps }] : [])
         }
         if (level === "mousescroll") {
             const cur = mouse.scroll

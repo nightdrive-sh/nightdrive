@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Maps' commands for Claude's tools (../mcp.json, #5934), all JSON out: what cli.py and favourites.py give, without what only the
+map needs (a route's line has thousands of points) and without what the user keeps from Claude.
+
+  search [--near LAT,LNG] [--limit N] -- WORDS   places and addresses
+  place PLACE                                    all of one
+  route [--mode MODE] -- FROM TO                 the way there
+  favourites                                     those saved in Maps
+  save [--name NAME] [--note TEXT] -- PLACE      puts one in Favourites
+  unsave KEY UPDATED                             save's undo, while it is as save left it
+
+PLACE is an id search gave (N1378007268) or LAT,LNG; a route's end may be a favourite's name or an address too.
+Where the user's Places are (home, work) is never told, as `nightdrive places list --for-claude` leaves it out: not by a
+favourite of a Place's name or at one, nor by a route to one, nor by a search that begins where the map was left, which is
+often home. The other favourites, whose names and addresses tell where one goes, come only with Access › Maps › Your
+favourites on (NIGHTDRIVE_MCP_OPTIONS); with it off they are as if they weren't there.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+import cli
+import favourites
+import fetch
+import nominatim
+import osmplace
+import photon
+import prefs
+import valhalla
+
+STEPS = 60          # of the best way; a drive across a country has hundreds
+CLOSED = ("The user hasn't let Claude see their favourites (Settings › Claude › Access › Maps › Your favourites). "
+          "Ask them for an address instead.")
+PLACE = "%s is one of the user's Places, and where those are isn't told to Claude. Ask them for an address, or tell them Maps shows it."
+
+
+def allowed():
+    """Whether Access lets Claude see the favourites; a run by hand, without the tools' server, isn't Claude's"""
+    if not os.environ.get("NIGHTDRIVE_MCP"):
+        return True
+    try:
+        return json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS") or "{}").get("favourites") is True
+    except (ValueError, AttributeError):
+        return False
+
+
+def at(p):
+    return f"{p['lat']:.5f},{p['lng']:.5f}"
+
+
+def short(p):
+    return {"place": p["id"] or at(p), "name": p["name"], "kind": p["kind"], "where": p["brief"], "at": at(p)}
+
+
+def whole(p):
+    d = p.get("details") or {}
+    hours = d.get("hours") or {}
+    out = {**short(p), "address": p.get("full") or p["address"]}
+    del out["where"]
+    for k in ("phones", "website", "email", "cuisine", "description", "wheelchair", "wifi"):
+        if d.get(k):
+            out[k] = d[k]
+    if hours:
+        out["hours"] = hours["raw"]                 # as OpenStreetMap has them
+        out["holiday"] = hours["holiday"]           # they may not hold today
+    if hours.get("now"):
+        out["open_now"] = hours["now"]["open"]
+        out["until"] = hours["now"]["time"]         # there; "" when it doesn't change within a week
+    return out
+
+
+def known():
+    """(the names of the user's Places, their favourites Claude may see). One at a Place under another name ("Our house") is
+    left out without a word: that it is there would tell as much."""
+    mine = favourites.places.load()
+    circles = [(favourites.metres({"lat": c["lat"], "lng": c["lon"]}, f), c["radius"], f["key"]) for c in (r.get("centre") for r in mine) if c
+               for f in favourites.store.every()]
+    at_one = {key for far, radius, key in circles if far <= max(favourites.NEAR, radius)}
+    names = [r["name"] for r in mine]
+    return names, [f for f in favourites.store.every() if allowed() and f["key"] not in at_one and not is_place(f["name"], names)]
+
+
+def is_place(name, names):
+    return any(favourites.places.same(name, n) for n in names)
+
+
+def find(ref, lang):
+    """The place of an id or a point"""
+    if nominatim.ID.fullmatch(ref):
+        found = nominatim.lookup(ref, lang)
+        if not found:
+            raise fetch.Error(f"OpenStreetMap doesn't have {ref} any more.")
+        return found
+    try:
+        return nominatim.here(*cli.point(ref), lang=lang)
+    except argparse.ArgumentTypeError as e:
+        raise fetch.Error(f"{ref} is no place: give one as maps_search has it (N1378007268), or LAT,LNG.") from e
+
+
+def told(words, names, shown, lang):
+    """A route's end that needs no search: a favourite, an id or a point; else None"""
+    if is_place(words, names):
+        raise fetch.Error(PLACE % words)
+    for f in shown:
+        if f["name"].casefold() == words.casefold():
+            return f
+    if nominatim.ID.fullmatch(words):
+        return find(words, lang)
+    try:
+        return osmplace.spot(*cli.point(words))
+    except argparse.ArgumentTypeError:
+        return None
+
+
+def ends(a):
+    """Both; one that is searched for, near the other when that is known"""
+    names, shown = known()
+    words = [" ".join(w.split()) for w in (a.start, a.end)]
+    out = [told(w, names, shown, a.lang) for w in words]
+    for i in (0, 1):
+        if not out[i]:
+            other = out[1 - i]
+            found = photon.search(words[i], other and (other["lat"], other["lng"]), None, 1, a.lang)
+            if not found:
+                raise fetch.Error(f"Nothing found for {words[i]}.")
+            out[i] = found[0]
+    return out
+
+
+def way(r):
+    return {"minutes": round(r["seconds"] / 60), "km": round(r["metres"] / 1000, 1), "via": r["via"], "toll": r["toll"], "ferry": r["ferry"]}
+
+
+def route(a):
+    both, mode = ends(a), a.mode or prefs.mode()
+    ways = valhalla.route(*((p["lat"], p["lng"]) for p in both), mode)
+    steps = [{"text": s["text"], "metres": s["metres"]} for s in ways[0]["steps"]]
+    return {"mode": mode, "from": short(both[0]), "to": short(both[1]), **way(ways[0]), "steps": steps[:STEPS],
+            "steps_left_out": max(0, len(steps) - STEPS), "other_ways": [way(r) for r in ways[1:]]}
+
+
+def mine():
+    if not allowed():
+        raise fetch.Error(CLOSED)
+    names, shown = known()
+    return {"favourites": [{**short(f), "note": f.get("note") or "", "is_place": False} for f in shown]
+            + [{"name": n, "is_place": True} for n in names]}
+
+
+def save(a):
+    p = find(a.place, a.lang)
+    p.pop("details", None)              # read anew each time, as the window does
+    key = favourites.store.key_of(p)
+    if favourites.store.read(key):      # changed instead, its undo would take away what the user had saved
+        # Its name only where Claude may have it: "as Home" would tell where that is
+        name = next((", as " + f["name"] for f in known()[1] if f["key"] == key), "")
+        raise fetch.Error(f"It is in Favourites already{name}.")
+    d = favourites.save({**p, **({"name": a.name} if a.name else {}), "note": a.note or ""})
+    return {"key": d["key"], **short(d), "note": d["note"], "updated": d["updated"]}
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="maps claude", allow_abbrev=False)
+    sub = ap.add_subparsers(dest="do", required=True)
+
+    def command(name):
+        s = sub.add_parser(name, allow_abbrev=False)
+        s.set_defaults(lang="en")
+        return s
+    s = command("search")
+    s.add_argument("words")
+    s.add_argument("--near", type=cli.point)
+    s.add_argument("--limit", type=cli.limit, default=8)
+    command("place").add_argument("place")
+    s = command("route")
+    s.add_argument("start")
+    s.add_argument("end")
+    s.add_argument("--mode", choices=valhalla.MODES)
+    command("favourites")
+    s = command("save")
+    s.add_argument("place")
+    s.add_argument("--name")
+    s.add_argument("--note")
+    s = command("unsave")
+    s.add_argument("key")
+    s.add_argument("updated")
+    # South of the equator a point begins as an option does (cli.py)
+    a = ap.parse_args([" " + v if re.match(r"-\d", v) else v for v in sys.argv[1:]])
+    try:
+        if a.do == "search":
+            out = {"places": [short(p) for p in photon.search(a.words, a.near, None, a.limit, a.lang)]}
+        elif a.do == "place":
+            out = whole(find(a.place.strip(), a.lang))
+        elif a.do == "route":
+            out = route(a)
+        elif a.do == "favourites":
+            out = mine()
+        elif a.do == "save":
+            a.place = a.place.strip()
+            out = save(a)
+        else:
+            gone = favourites.remove(a.key, a.updated)
+            out = {"removed": gone["name"] if gone else ""}
+    except (fetch.Error, favourites.Refused, OSError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

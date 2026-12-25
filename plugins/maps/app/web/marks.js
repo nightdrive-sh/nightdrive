@@ -1,0 +1,70 @@
+// The favourites on the map: an element each over it, which a new style (light, dark) doesn't take away. Their looks are
+// index.html's; a click on one comes to map.js's asked(), as any on the map, and markOf() tells whose it is.
+import * as maplibregl from './vendor/maplibre-gl.mjs'
+
+const ICONS = 11        // the zoom level their icons and names show from; further off they are dots
+let shown = []          // [{ marker, el, at, wide }]
+let sorted = null       // the zoom the names were last fitted at
+
+export const markOf = target => target instanceof Element && target.closest('.mark')?.dataset.key || ''
+
+export function drawMarks(map, marks) {
+    for (const m of shown) m.marker.remove()
+    shown = !map ? [] : marks.map(m => {
+        const el = document.createElement('div'), disc = document.createElement('i'), name = document.createElement('b')
+        el.className = 'mark'
+        el.dataset.key = m.key
+        disc.textContent = m.glyph          // textContent: a name is data, never markup
+        name.textContent = m.name
+        el.append(disc, name)
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([m.lng, m.lat]).addTo(map)
+        return { marker, el, at: marker.getLngLat(), wide: name.offsetWidth }
+    })
+    sorted = null
+    if (map) zoomMarks(map)
+}
+
+// A route's ends: a ring where it begins, and the picked place's pin (pinOf) where it goes
+let ends = []
+export function drawEnds(map, given, look) {
+    for (const m of ends) m.remove()
+    ends = []
+    if (!map || !given) return
+    const ring = document.createElement('div')
+    ring.style.cssText = `width:12px;height:12px;border-radius:50%;background:${look.light ? '#ffffff' : look.ground};border:5px solid ${look.primary};box-shadow:0 1px 4px #0006`
+    if (given.from) ends.push(new maplibregl.Marker({ element: ring, anchor: 'center' }).setLngLat([given.from.lng, given.from.lat]).addTo(map))
+    if (given.to) ends.push(pinOf(given.to, look).addTo(map))
+}
+export function pinOf(at, look) {
+    const el = document.createElement('div'), edge = look.light ? '#ffffff' : look.ground
+    el.innerHTML = `<svg style="display:block" width="30" height="38" viewBox="0 0 30 38"><path d="M15 36.5C9 28 2.5 22 2.5 14.5a12.5 12.5 0 0 1 25 0C27.5 22 21 28 15 36.5Z"
+        fill="${look.primary}" stroke="${edge}" stroke-width="2"/><circle cx="15" cy="14.5" r="4.5" fill="${edge}"/></svg>`
+    return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([at.lng, at.lat])
+}
+
+// In the window's look
+export function lookMarks(map, look) {
+    const css = map.getContainer().style, quote = s => '"' + s.replace(/["\\]/g, '') + '"'
+    const edge = look.light ? '#ffffff' : look.ground
+    for (const [k, v] of Object.entries({ mark: look.primary, edge, ink: look.light ? '#2b2630' : look.text, ground: look.light ? '#ffffff' : look.ground,
+                                         icons: quote(look.icons), names: quote(look.font) + ', sans-serif' })) css.setProperty('--' + k, v)
+}
+// The names that have room: one that would lie over another mark's icon or name waits until the map is closer. By the zoom
+// alone, so a name doesn't come and go as the map is dragged
+export function zoomMarks(map) {
+    const zoom = map.getZoom()
+    map.getContainer().classList.toggle('far', zoom < ICONS)
+    if (zoom < ICONS || sorted !== null && Math.abs(zoom - sorted) < 0.1) return
+    sorted = zoom
+    const px = 512 * 2 ** zoom, taken = []
+    const spots = shown.map(m => {
+        const p = maplibregl.MercatorCoordinate.fromLngLat(m.at), x = p.x * px, y = p.y * px
+        taken.push([x - 14, y - 14, x + 14, y + 14, m])
+        return [x - m.wide / 2 - 3, y + 14, x + m.wide / 2 + 3, y + 43, m]
+    })
+    for (const s of spots) {
+        const clash = taken.some(t => t[4] !== s[4] && t[0] < s[2] && s[0] < t[2] && t[1] < s[3] && s[1] < t[3])
+        s[4].el.classList.toggle('nameless', clash)
+        if (!clash) taken.push(s)
+    }
+}
