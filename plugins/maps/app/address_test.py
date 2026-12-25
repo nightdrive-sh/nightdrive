@@ -167,7 +167,10 @@ class Address(unittest.TestCase):
         app = self.open([HOME], used=True, settings={"homeAsked": True}, tests=True)
         both = ["Home", "Test Café"]
         marks = lambda: self.where(app)["marks"]        # noqa: E731
-        shows = lambda *words: app.until(lambda s: all(any(w in t for t in s["texts"]) for w in words))     # noqa: E731
+
+        def shows(*words):
+            app.until(lambda s: set(words) <= set(s["texts"]))
+            self.assertLessEqual(set(words), set(app.state()["texts"]))
 
         def undone():
             app.press("ctrl+z")
@@ -189,13 +192,25 @@ class Address(unittest.TestCase):
         app.call("maps", "markMenu", "Test Café")
         app.press("Return")
         shows("Edit favourite", "Remove")
+        app.call("maps", "panelRemove")
+        app.until(lambda s: marks() == ["Home"])
+        self.assertEqual(marks(), ["Home"])
+        undone()
+        self.assertNotIn("Edit favourite", app.state()["texts"])
+        app.press("3", "f", "End", *"xyz")
+        app.call("maps", "panelRemove")
+        app.until(lambda s: marks() == ["Home"])
+        undone()
+        shows("Edit favourite", "Test Caféxyz")         # what was written and not saved is back too
         app.press("Escape", "3")
         shows("Favourite · Café", "Edit")
         # An end of a route being picked: the mark is that end, with no menu
         app.press("Escape", "shift+r")
         app.until(lambda s: (self.where(app)["route"] or {}).get("picking"))
         app.call("maps", "markMenu", "Test Café")
-        app.until(lambda s: (self.where(app)["route"] or {}).get("to") == "Test Café" or (self.where(app)["route"] or {}).get("from") == "Test Café")
+        ends = lambda: [(self.where(app)["route"] or {}).get(k) for k in ("from", "to")]        # noqa: E731
+        app.until(lambda s: "Test Café" in ends())
+        self.assertIn("Test Café", ends())
         self.assertNotIn("Remove from Favourites", app.state()["texts"])
 
     def test_found_in_finnish_and_a_route_home(self):

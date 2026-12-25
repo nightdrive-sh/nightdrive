@@ -169,11 +169,12 @@ ShellRoot {
                 toast.show(d.saved.name + " saved to Favourites", { action: "Undo", run: () => favourites.remove(d.saved) })
             }, () => { saving = null; if (!panel.visible) panel.begin(target, said) })
         }
-        function unsave(f) {
+        // words: what was being written of it in the panel, which Undo opens again with them
+        function unsave(f, words) {
             if (!f.saved && f.which) { takeAddress(f.which); return }
             if (!f.saved) { toast.show(f.name + " can be removed in Settings › Network › Locations"); return }
             favourites.remove(f, d => {
-                if (d.removed) toast.show(f.name + " removed from Favourites", { action: "Undo", run: () => favourites.save(d.removed) })
+                if (d.removed) toast.show(f.name + " removed from Favourites", { action: "Undo", run: () => favourites.save(d.removed, d => { if (words) panel.begin(favourites.list.find(p => p.key === d.saved.key), words) }) })
             })
         }
         function makePlace(f) {
@@ -436,7 +437,7 @@ ShellRoot {
             c: win.look
             behind: content
             onSaved: (given, target, said) => win.save(given, target, said)
-            onRemoved: f => win.unsave(f)
+            onRemoved: (f, words) => win.unsave(f, words)
             onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
         }
         SettingsPanel {
@@ -514,6 +515,7 @@ ShellRoot {
             const m = tests ? map.marks.find(m => m.name === name) : null
             if (m) map.heard({ mark: m.key, menu: { x: map.width / 2, y: map.height / 2 } })
         }
+        function panelRemove(): void { if (tests && panel.visible) panel.remove() }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
             lookup.close()

@@ -16,7 +16,7 @@ AppPanel {
     property string opened: ""
 
     signal saved(var given, var target, var said)       // given: what Favourites.save takes; the others for begin(), should it fail
-    signal removed(var favourite)
+    signal removed(var favourite, var said)             // said: what was written and not saved, or null
     signal closed()
 
     visible: target !== null
@@ -35,6 +35,11 @@ AppPanel {
         name.input.selectAll()
     }
     function cancel() { target = null; closed() }
+    function remove() {
+        const f = target, words = unsaved ? said : null
+        cancel()
+        removed(f, words)
+    }
     function answer() {
         const words = said.name.trim(), p = target, written = said
         if (!p || !words) { name.input.forceActiveFocus(); return }
@@ -91,7 +96,7 @@ AppPanel {
             c: root.c; large: true; quiet: true; panelAnswer: true
             glyph: "trash-2"; label: "Remove"; compact: fullWidth + answers.width + 8 > parent.width
             tip: compact ? "Remove from Favourites" : ""; tipAlign: "left"
-            onClicked: { const f = root.target; root.cancel(); root.removed(f) }
+            onClicked: root.remove()
         }
         Row {
             id: answers
