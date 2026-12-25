@@ -15,7 +15,9 @@
                                             after the Hub's id changed (status hub_changed): asks, then syncs with it
     nightdrive hub find [--json]            the Hubs in the tailnet
     nightdrive hub setup here|USER@HOST rules on|off|update
-                                            reminders on the phone while the computer is off (../rules/install.py)
+                                            reminders and rules while the computer is off (../rules/rules_setup.py)
+    nightdrive hub setup here|USER@HOST rules ha on|off|update [--new-token]
+                                            Home Assistant for those rules (../rules/rules_ha_setup.py)
     nightdrive hub sync [--quiet] [--json] [--allow-deletes] [--only APP [--wait S]]
                                             --only: that collection alone; --wait: tried again for up to S seconds
                                             while the Hub is out of reach or another sync runs (remind_hub.py's)
@@ -367,13 +369,13 @@ def cmd_status(a):
 
 
 def reminders():
-    """Whether the Hub's machine tells the phone reminders while the computer is off (`hub setup … rules on`): {"on",
-    "where": where it was set up, None when that isn't known}."""
+    """Whether the Hub's machine tells the phone reminders and runs rules while the computer is off (`hub setup …
+    rules on`): {"on", "where": where it was set up, None when that isn't known, "home": whether it has Home Assistant}."""
     import remind_rule
     r = remind_rule.remind_hub()
     s = r.service()
     where = (s.get("setup") or {}).get("where") if isinstance(s.get("setup"), dict) else None
-    return {"on": r.on(), "where": where if isinstance(where, str) else None}
+    return {"on": r.on(), "where": where if isinstance(where, str) else None, "home": r.on() and bool(s.get("ha"))}
 
 
 def live_running():
@@ -422,12 +424,14 @@ def cmd_setup(a):
         return hubsetup.main(a.where, a.rest[1])
     if a.rest and a.rest[0] == "rules":
         # `setup WHERE rules on|off`: reminders on the phone while the computer is off (config/hub/rules, #5733)
-        if len(a.rest) != 2 or a.rest[1] not in ("on", "off", "update") or not a.where:
-            print("nightdrive hub setup USER@HOST|here rules on|off|update", file=sys.stderr)
+        # `rules ha on|off`: Home Assistant for the rules that run there (rules_ha_setup.py, #5735)
+        ha = a.rest[1:2] == ["ha"]
+        if len(a.rest) != 2 + ha or a.rest[-1] not in ("on", "off", "update") or not a.where:
+            print("nightdrive hub setup USER@HOST|here rules [ha] on|off|update", file=sys.stderr)
             return 2
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "rules"))
         import rules_setup
-        return rules_setup.main(a.where, a.rest[1])
+        return rules_setup.main(a.where, a.rest[-1], ha, a.new_token)
     if a.rest:
         # `setup WHERE ask on|off`: Ask Claude on the Hub's machine (config/hub/ask/install.py, #4421)
         if len(a.rest) != 2 or a.rest[0] != "ask" or a.rest[1] not in ("on", "off") or not a.where:
@@ -500,7 +504,7 @@ def main(argv=None):
     su.add_argument("rest", nargs="*", metavar="ask|chat|rules on|off|update", help="Ask Claude, Chat or your "
                     "reminders on the Hub's machine while your computer is off (docs/hub.md)")
     su.add_argument("--limit", type=int, default=30, help="ask on: requests a day (default 30)")
-    su.add_argument("--new-token", action="store_true", help="ask on: a new Claude token even when one is set")
+    su.add_argument("--new-token", action="store_true", help="ask on, rules ha on: a new token even when one is set")
     su.set_defaults(fn=cmd_setup)
     j = sub.add_parser("join", help="join a Hub, sync once and on every change from then on")
     j.add_argument("url", nargs="?", help="the Hub's address, e.g. https://hub.tailnet.ts.net; without it, the Hub "

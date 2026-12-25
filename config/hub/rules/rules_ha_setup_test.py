@@ -1,0 +1,190 @@
+"""`nightdrive hub setup … rules ha on|off|update` (rules_ha_setup.py, #5735) against a fake machine whose sudo only logs, the
+Hub in memory and a made-up Home Assistant: which address and token it takes, that the token is in no output, log, unit
+or synced file, moving, off. And the service itself from the files it copies alone.
+
+    .github/ci/check.py --test config/hub/rules/rules_ha_setup_test.py
+"""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import rules_setup_test as base  # noqa: E402
+import fakehome  # noqa: E402
+import rules_ha_setup as ha_setup  # noqa: E402
+
+GOOD = "good" + "x" * 40
+ADMIN = "admin" + "x" * 40
+
+
+class House(fakehome.FakeHome):
+    """One that knows two users: ADMIN's token may read the config API."""
+
+
+class Handler(fakehome.Handler):
+    def allowed(self):
+        self.server.token = GOOD if ADMIN not in self.headers.get("Authorization", "") else ADMIN
+        return super().allowed()
+
+    def config(self, *a):
+        self.answer(*((404, {}) if self.server.token == ADMIN else (401, {})))
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("tar"), "needs git and tar")
+@unittest.skipUnless(importlib.util.find_spec("cryptography"), "needs python3-cryptography")
+class HaSetupTest(base.RulesSetupTest):
+    # Only the fixture is that one's
+    for _name in [n for n in dir(base.RulesSetupTest) if n.startswith("test_")]:
+        locals()[_name] = None
+
+    def setUp(self):
+        super().setUp()
+        root = self.home.parent
+        for name, body in (("systemctl", '[ "$1" != --version ] || echo "systemd 252 (252)"'), ("systemd-creds", "true")):
+            (root / "bin" / name).write_text(base.LOGGER % (name, body))
+            (root / "bin" / name).chmod(0o755)
+        self.house = House({"binary_sensor.door": {"state": "off", "attributes": {}}, "light.hall": {"state": "off"}})
+        self.house.RequestHandlerClass = Handler
+        self.addCleanup(self.house.stop)
+        self.unit = root / "home.service"
+        for p in (mock.patch.object(ha_setup, "UNIT", str(self.unit)),
+                  mock.patch.object(ha_setup, "OWN", self.house.url),       # loopback, as Home Assistant on that machine
+                  mock.patch.object(ha_setup.getpass, "getpass", lambda q: self.token)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.token = GOOD
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, self.on())
+
+    def ha(self, state="on", code=0, again=False):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            got = ha_setup.main("jari@hub", state, again, ssh=self.machine)
+        said = out.getvalue()
+        self.assertEqual(code, got, said)
+        for t in (GOOD, ADMIN):
+            for text in (said, self.log.read_text(), json.dumps(self.machine.commands), json.dumps(self.service())):
+                self.assertNotIn(t, text)
+        left = [str(p) for p in self.home.rglob("*") if p.is_file() and "xxxxxxxx" in p.read_text(errors="replace")]
+        self.assertEqual([], left, "the token's file is gone")
+        return said
+
+    def test_on_then_off(self):
+        puts = {}
+        put = ha_setup.ask.put
+
+        def note(ssh, path, text):
+            puts[path.rsplit("/", 1)[1]] = text
+            put(ssh, path, text)
+        with mock.patch.object(ha_setup.ask, "put", note):
+            said = self.ha()
+        self.assertIn(self.house.url, said)
+        text = puts["unit"]
+        service = self.service()["ha"]["service"]
+        for w in ("DynamicUser=yes", "LoadCredentialEncrypted=ha-token:" + ha_setup.CRED, "--service " + service,
+                  "--ha " + self.house.url, "--hub-id " + self.hub.mem.server_id):
+            self.assertIn(w, text)
+        self.assertNotIn(GOOD, text)
+        log = self.log.read_text()
+        self.assertIn("sudo systemd-creds encrypt --name=ha-token", log)
+        self.assertIn("sudo chown -R root:root " + ha_setup.CODE, log)
+        self.assertFalse((self.home / ha_setup.STAGE).exists())
+
+        self.assertEqual(1, base.rules_setup.off("jari@hub", ssh=self.machine), "Home Assistant's part first")
+        self.assertEqual(0, self.on())
+        self.assertEqual(service, self.service()["ha"]["service"], "rules on again keeps it")
+
+        self.unit.write_text(text)
+        self.log.write_text("")
+        self.ha("update")
+        self.assertNotIn("systemd-creds", self.log.read_text())
+        self.assertEqual(service, self.service()["ha"]["service"])
+        self.token = "nothing asked"
+        self.ha()
+        self.assertNotIn("systemd-creds", self.log.read_text())
+
+        self.ha("off")
+        self.assertIn("sudo rm -f %s %s" % (self.unit, ha_setup.CRED), self.log.read_text())
+        self.assertNotIn("ha", self.service())
+        self.assertTrue(self.service()["on"])
+
+    def test_what_isnt_taken(self):
+        for token, why in ((ADMIN, "is an administrator"), ("wrong" + "x" * 40, "doesn't take that token"),
+                           ("short", "isn't a token")):
+            self.token = token
+            self.assertIn(why, self.ha(code=1))
+            self.assertNotIn("sudo", self.log.read_text())
+            self.assertNotIn("ha", self.service())
+        with mock.patch.object(ha_setup, "OWN", "http://127.0.0.1:9"):
+            conf = Path(os.environ["XDG_CONFIG_HOME"]) / "nightdrive/home-assistant"
+            conf.write_text('HA_URLS="http://10.255.255.1:8123 http://x;id"\nHA_TOKEN=%s\n' % GOOD)
+            said = self.ha(code=1)
+            self.assertIn("http://10.255.255.1:8123: plain http, only over the tailnet", said)
+            self.assertNotIn(";id", json.dumps(self.machine.commands) + said)
+
+    def test_after_a_move_it_is_set_up_anew(self):
+        self.ha()
+        s = self.service()
+        base.rules_setup.write_service(dict(s, service="0123456789abcdef",
+                                            setup=dict(s["setup"], machine="third", where="jari@third")))
+        self.assertIn("rules service first", self.ha(code=1).replace("'", "").replace("The ", ""))
+        self.assertEqual(0, self.on())
+        self.assertNotIn("ha", self.service(), "its token isn't on the new machine")
+
+    def test_newer_code_is_a_command_for_the_user(self):
+        self.ha()
+        rs = base.rules_setup
+        self.assertIsNone(rs.pending() or rs.ha_pending())
+        s = self.service()
+        rs.write_service(dict(s, ha=dict(s["ha"], code=1)))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(1, rs.run())
+        self.assertEqual("nightdrive hub setup jari@hub rules ha update\n", out.getvalue())
+
+    def test_the_service_runs_from_its_files_alone(self):
+        self.ha()
+        s, root = self.service(), Path(tempfile.mkdtemp(prefix="hub-home-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        for f in ha_setup.FILES:
+            (root / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(HERE.parents[2] / f, root / f)
+        (root / "creds").mkdir()
+        (root / "creds/ha-token").write_text(GOOD + "\n")
+        rule = {"id": "r1", "hub": True, "on": "home_assistant.state", "created": 1, "if": [
+            {"field": "entity", "op": "eq", "value": "binary_sensor.door"}], "do": [
+            {"type": "tool", "tool": "home_assistant_set", "args": {"entity": "light.hall", "state": "on"}}]}
+        (self.folder / "rules/a").mkdir(parents=True)
+        (self.folder / "rules/a/r1.json").write_text(json.dumps(rule))
+        self.assertTrue(base.rules_setup.sync_now())
+        with open(root / "log", "w") as log:
+            p = subprocess.Popen([sys.executable, "-I", str(root / "config/hub/rules/home.py"), "--hub", self.hub.url, "--hub-id",
+                                  self.hub.mem.server_id, "--service", s["ha"]["service"], "--ha", self.house.url],
+                                 env={"HOME": "/", "PATH": "/usr/bin:/bin", "CREDENTIALS_DIRECTORY": str(root / "creds")},
+                                 stdout=log, stderr=log)
+        try:
+            end = time.monotonic() + 15
+            while time.monotonic() < end and not self.house.calls:
+                if self.house.subs:
+                    time.sleep(0.2)
+                    self.house.set("binary_sensor.door", "on" if self.house.states["binary_sensor.door"]["state"] == "off" else "off")
+                time.sleep(0.05)
+        finally:
+            p.kill()
+            p.wait()
+        self.assertIn(("light.turn_on", {"entity_id": "light.hall"}), self.house.calls, (root / "log").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

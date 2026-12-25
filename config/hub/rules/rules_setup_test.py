@@ -159,7 +159,7 @@ class RulesSetupTest(unittest.TestCase):
 
     def test_update_only_to_newer_code(self):
         self.assertEqual(0, self.on())
-        with mock.patch.object(rules_setup, "code_time", lambda: 1000):
+        with mock.patch.object(rules_setup, "code_time", lambda files=None: 1000):
             rules_setup.write_service(dict(self.service(), code=1000))
             self.assertIsNone(rules_setup.pending())
             rules_setup.write_service(dict(self.service(), code=2000))

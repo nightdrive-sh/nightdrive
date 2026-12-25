@@ -1,5 +1,6 @@
-"""`nightdrive hub setup USER@HOST|here rules on|off|update` (#5733): the reminders' service on the Hub's machine, put
-there Ask's way (../ask/install.py) but smaller: a user service with no port, no secret and no sudo.
+"""`nightdrive hub setup USER@HOST|here rules on|off|update` (#5733): the reminders' and the rules' service on the Hub's
+machine, put there Ask's way (../ask/install.py) but smaller: a user service with no port, no secret and no sudo. The
+rules that need Home Assistant are another's: rules_ha_setup.py (`rules ha on|off|update`).
 
 On: it looks first (nothing changed there): the machine as `hub setup` wants it (remote.py's probe), python3-cryptography
 for its Python, which encrypts what goes to the phone, and the Hub this computer syncs with answering that machine by
@@ -45,8 +46,12 @@ NAME = "nightdrive-hub-rules"
 BASE = ".local/share/nightdrive/hub-rules"           # relative to the user's home there
 UNIT = ".config/systemd/user/%s.service" % NAME
 # All the service runs from: rules_test.py starts it with nothing else
-FILES = ["config/hub/rules/server.py", "config/hub/rules/due.py", "config/hub/lib/client.py",
-         "config/companion/lib/phones.py", "config/companion/lib/webpush.py"]
+FILES = ["config/hub/rules/server.py", "config/hub/rules/shelf.py", "config/hub/rules/runner.py",
+         "config/hub/rules/due.py", "config/hub/lib/client.py", "config/companion/lib/phones.py",
+         "config/companion/lib/webpush.py", "config/signals/fill.py", "config/signals/rules_hub_check.py",
+         "config/signals/rules_match.py", "config/signals/rules_rate.py", "config/signals/rules_time.py",
+         "config/signals/wire.py"]
+RULES = 1               # service.json's word that the service knows rules (rules_hub.py; one from before #5735 doesn't)
 
 # Read only: the service there already, python3-cryptography for the Python that will run it, and what the Hub's address answers there
 PROBE = r"""
@@ -68,7 +73,7 @@ END
 
 def unit(base, python, hub, hub_id, service):
     return """[Unit]
-Description=Nightdrive Hub's reminders on the phone while the computer is off
+Description=Nightdrive Hub's reminders and rules while the computer is off
 After=network-online.target
 
 [Service]
@@ -83,9 +88,9 @@ WantedBy=default.target
 """ % (python, base, hub, hub_id, service)
 
 
-def code_time():
-    """The Unix time of the newest commit to FILES in this checkout, 0 when git can't say."""
-    r = setup.git(str(REPO), "log", "-1", "--format=%ct", "--", *FILES)
+def code_time(files=None):
+    """The Unix time of the newest commit to files (FILES) in this checkout, 0 when git can't say."""
+    r = setup.git(str(REPO), "log", "-1", "--format=%ct", "--", *(files or FILES))
     try:
         return int(r.stdout.strip()) if r.returncode == 0 else 0
     except ValueError:
@@ -146,7 +151,7 @@ def restart(ssh):
 
 
 def stamp(where, machine, hub, service):
-    return {"on": True, "hub": hub, "service": service, "code": code_time(),
+    return {"on": True, "hub": hub, "service": service, "code": code_time(), "rules": RULES,
             "setup": {"where": where, "from": phones.host(), "machine": machine}}
 
 
@@ -221,8 +226,11 @@ def on(target, ssh=None, sync=True):
         print("  - copy the service's code (%d files) to ~/%s" % (len(FILES), BASE))
         print("  - start %s (a user service, no sudo): a reminder no computer has told in a minute goes to your phone"
               % NAME)
-        print("  - put every computer's waiting reminders on the Hub, with their phones' push keys (on its disk they "
-              "aren't encrypted)")
+        print("  - put every computer's waiting reminders and the rules marked for the Hub there, with their phones' "
+              "push keys (on its disk they aren't encrypted)")
+        ha = old.get("ha") if isinstance(old.get("ha"), dict) else None
+        if moves and ha:
+            print("  - Home Assistant's rules stop until you set it up there: nightdrive hub setup %s rules ha on" % target)
         if not phones.companion_push():
             print("  Note: no phone gets notifications from this computer yet: turn on Notifications in Companion's app.")
         if not remote.confirm("Go ahead?"):
@@ -239,13 +247,14 @@ def on(target, ssh=None, sync=True):
         if not (systemctl(ssh, "systemctl --user daemon-reload && systemctl --user enable %s" % NAME, "enable")
                 and restart(ssh)):
             return 1
-        write_service(stamp(target, machine, cfg["server"], service))
+        # Home Assistant's service stays named where this is the same machine's: it has a unit and a token of its own
+        write_service(dict(stamp(target, machine, cfg["server"], service), **({"ha": ha} if ha and not moves else {})))
         remind_hub.refresh()
         if sync and not sync_now():
             print("The service runs, but this computer's reminders didn't go to the Hub yet: nightdrive hub sync")
             return 1
-        print("\nYour reminders come to your phone from %s while the computer is off. nightdrive hub setup %s rules off "
-              "removes it." % (machine, target))
+        print("\nYour reminders come to your phone from %s while the computer is off, and it runs the rules you mark "
+              "for it. nightdrive hub setup %s rules off removes it." % (machine, target))
         if moves:
             print("What is left on %s does nothing: nightdrive hub setup USER@HOST rules off there removes it." %
                   place(old))
@@ -255,9 +264,13 @@ def on(target, ssh=None, sync=True):
 
 
 def off(target, ssh=None, sync=True):
-    ssh = ssh or (ask.Local() if target == "here" else remote.Ssh(target))
     if sync:
         sync_now(quiet=True)            # whose service it is may have changed on another computer
+    if remind_hub.on() and remind_hub.service().get("ha") and same_place(remind_hub.service(), target):
+        print("Home Assistant's part first, which takes its token away too: nightdrive hub setup %s rules ha off" % target,
+              file=sys.stderr)
+        return 1
+    ssh = ssh or (ask.Local() if target == "here" else remote.Ssh(target))
     try:
         code, out, err = ssh.run(remote.sh(
             'cat "$HOME/%s" 2>/dev/null; systemctl --user disable --now %s 2>/dev/null; rm -f "$HOME/%s"; '
@@ -273,25 +286,35 @@ def off(target, ssh=None, sync=True):
         print("%s %s. The reminders' service is on %s and stays on: nightdrive hub setup USER@HOST rules off there." %
               ("Removed what was left on" if had else "There was no service on", ssh.target, place(s)))
         return 0 if had else 1
-    for name in ("service.json", "push", "waiting", "sent", "answers"):
+    for name in ("service.json", "push", "waiting", "sent", "answers", "rules", "ran"):
         path = os.path.join(remind_hub.folder(), name)
         shutil.rmtree(path) if os.path.isdir(path) else os.path.exists(path) and os.unlink(path)
     if sync and not sync_now():
         print("Removed there; its files go from the Hub with the next sync.")
         return 1
-    print("Removed. Your reminders come on your computers only.")
+    print("Removed. Your reminders come on your computers only, and the rules marked for the Hub don't run "
+          "(nightdrive rules list).")
     return 0
 
 
 # An update: newer code than the service's
 
+def older(code, files=None):
+    return code_time(files) > (code if isinstance(code, int) else 0)
+
+
 def pending():
     """service.json when the service's code is older than this checkout's, else None."""
     s = remind_hub.service()
-    if not remind_hub.on():
-        return None
-    theirs = s.get("code")
-    return s if code_time() > (theirs if isinstance(theirs, int) else 0) else None
+    return s if remind_hub.on() and older(s.get("code")) else None
+
+
+def ha_pending():
+    """The same of Home Assistant's service, which has its own."""
+    import rules_ha_setup
+    s = remind_hub.service()
+    ha = s.get("ha")
+    return s if remind_hub.on() and isinstance(ha, dict) and older(ha.get("code"), rules_ha_setup.FILES) else None
 
 
 def reach(s):
@@ -335,12 +358,27 @@ def update(where, ssh=None, batch=False):
         return 1
     finally:
         ssh.close()
-    write_service(dict(s, code=code_time(), updated=int(time.time())))
+    write_service(dict(s, code=code_time(), rules=RULES, updated=int(time.time())))
+    remind_hub.refresh()            # the rules marked while the service didn't know them
     print("The reminders' service on %s has this computer's code now." % ssh.target, file=sys.stderr)
     return 0
 
 
 def run():
+    if update_service():
+        return 1
+    s = ha_pending()
+    if s is None:
+        return 0
+    # Its code is root's there: a password to answer, so the person runs it
+    where, _ = reach(s)
+    if where and where != "here" and not remote.known(where):
+        print("    " + remote.unknown(where), file=sys.stderr)
+    print("nightdrive hub setup %s rules ha update" % (where or "USER@HOST"))
+    return 1
+
+
+def update_service():
     s = pending()
     if s is None:
         return 0
@@ -357,7 +395,7 @@ def run():
     return 1
 
 
-def main(where, state):
+def main(where, state, ha=False, again=False):
     if where != "here" and not remote.is_target(where):
         print("The reminders' service goes on the Hub's machine: nightdrive hub setup USER@HOST rules on (or here)",
               file=sys.stderr)
@@ -365,13 +403,16 @@ def main(where, state):
     if where != "here" and (why := remote.bad_target(where)):
         print(why, file=sys.stderr)
         return 2
+    if ha:
+        import rules_ha_setup
+        return rules_ha_setup.main(where, state, again)
     return {"on": on, "off": off, "update": update}[state](where)
 
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) == 2 else ""
     if what == "pending":
-        sys.exit(1 if pending() else 0)
+        sys.exit(1 if pending() or ha_pending() else 0)
     if what == "run":
         sys.exit(run())
     print("rules_setup.py pending|run", file=sys.stderr)
