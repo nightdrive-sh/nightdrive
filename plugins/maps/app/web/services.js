@@ -1,7 +1,8 @@
 // The services searched for in an area (lib/services.py): a disc each with the kind's icon, and its name where it has room.
 // Those known to be closed now are faint, and say so. Where two have no room one is a dot; further out they gather. The
 // picked one is over them all with a ring round it, as a favourite is.
-import { drawn, groupCount, groupRing, inks, openGroup, putImage } from './gather.js'
+import { groupCount, groupRing, inks, openGroup, putImage } from './gather.js'
+import { drawn, family, inked } from './ink.js'
 
 let glyph = '', places = [], picked = null
 
@@ -26,7 +27,7 @@ export function serviceLayers(look, font) {
           paint: { 'circle-radius': 4, 'circle-color': look.primary, 'circle-stroke-width': 1.5, 'circle-stroke-color': ground, 'circle-opacity': ['case', closed, 0.5, 1] } },
         groupRing(GROUP, 'services', look, look.primary),
         mark(MARK, 'services', single, 0.5),
-        groupCount('found-count', 'services', look, font),
+        groupCount('found-count', 'services'),
         { ...one, layout: { ...one.layout, 'icon-allow-overlap': true, 'text-allow-overlap': true, 'text-offset': [0, 1.6] } }
     ]
 }
@@ -40,9 +41,7 @@ const disc = (look, ring) => drawn(DISC + 2 * ring, DISC + 2 * ring, g => {
     round(DISC / 2, look.primary)
     round(DISC / 2 - 2, ground)
     g.fillStyle = look.light ? look.primary : inks(look).text
-    g.font = `15px "${look.icons.replace(/["\\]/g, '')}"`
-    g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillText(glyph, middle, middle + 0.5)
+    inked(g, glyph, { size: 15, family: family(look.icons) }, middle, middle)
 })
 // In a style from its start, and again for another look or kind (as chargers.js's pills)
 export function drawServices(map, look) {

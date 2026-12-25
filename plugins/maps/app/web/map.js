@@ -6,6 +6,7 @@ import { clearPill, drawEnds, drawMarks, lookMarks, markOf, pickMark, pinOf, zoo
 import { chargerAt, drawPills, redrawChargers, setCharger, setChargers } from './chargers.js'
 import { redrawHere, setHere } from './here.js'
 import { OTHER, redraw, setRoute, setStep } from './route.js'
+import { answerCounts, redrawCounts } from './gather.js'
 import { drawServices, redrawServices, serviceAt, setService, setServices } from './services.js'
 
 const tell = said => console.log('@maps ' + JSON.stringify(said))
@@ -71,6 +72,7 @@ function open(view) {
         // North stays up: nothing here turns it back yet
         dragRotate: false, pitchWithRotate: false, touchPitch: false
     })
+    answerCounts(map, () => look)
     map.touchZoomRotate.disableRotation()
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
@@ -96,7 +98,7 @@ window.maps = {
     },
     restyle(given) {
         look = given
-        if (map) { map.setStyle(style(look, look.font, look.lang)); drawPills(map, look); drawServices(map, look); lookMarks(map, look) }
+        if (map) { map.setStyle(style(look, look.font, look.lang)); drawPills(map, look); drawServices(map, look); redrawCounts(map, look); lookMarks(map, look) }
         drawPin(pinned)
         drawEnds(map, ends, look)
     },

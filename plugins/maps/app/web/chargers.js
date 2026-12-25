@@ -5,7 +5,8 @@
 // not by its colour alone: a filled one with a bolt, an outlined one with a cross, a dashed one with a question mark.
 // The picked one is a pill of its own over them all, a little bigger and with a ring round it, whatever its site is at that
 // height: a dot, in a ring, or left out by the filter.
-import { drawn, groupCount, groupRing, inks, openGroup, putImage, SCALE } from './gather.js'
+import { groupCount, groupRing, inks, openGroup, putImage } from './gather.js'
+import { drawn, SCALE } from './ink.js'
 
 let sites = [], picked = null
 
@@ -41,7 +42,7 @@ export function chargerLayers(look, font) {
         groupRing(GROUP, 'chargers', look, go),
         pill(SHORT, 'charger-short-', ['format', ...first('charger-sign-')]),
         pill(SITE, 'charger-', whole('charger-sign-')),
-        groupCount('charger-count', 'chargers', look, font),
+        groupCount('charger-count', 'chargers'),
         // The last gets its room first: it is always there, and the others make way
         { ...one, source: 'charger', filter: true,
           layout: { ...one.layout, 'text-size': BIG, 'icon-allow-overlap': true, 'text-allow-overlap': true } }
