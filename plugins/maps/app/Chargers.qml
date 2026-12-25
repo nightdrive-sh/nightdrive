@@ -16,8 +16,11 @@ Item {
 
     property var sites: null            // [[lng, lat, kW, state, free, how many] …], null until read or while off
     property string country: "Finland"
+    property var outline: []            // the country's, [[lng, lat] …]
+    property bool slow: false           // read for so long that the map says so
+    Timer { interval: 1000; running: root.on && !root.sites; onRunningChanged: if (running) root.slow = false; onTriggered: root.slow = true }
     property string trouble: ""
-    property var card: null             // the picked place's: { operators, … }
+    property var card: null             // the picked place's: { operators, mark, … }
     property string cardTrouble: ""
     property var beside: null           // the route's: { sites: [{ a place, kw, state, free, total, price, metres, aside } …], power }
     property string besideTrouble: ""
@@ -38,12 +41,29 @@ Item {
         if (!on) { layer.drop(); sites = null; trouble = ""; return }
         layer.ask(["layer"].concat(filter), (d, error) => {
             trouble = error || d.trouble
-            if (d) { sites = d.sites; country = d.country }
+            if (d) { sites = d.sites; country = d.country; outline = d.outline }
         })
     }
-    // Whether any lies in a part of the map, { lng, lat, zoom } of w x h px
-    function within(view, w, h) {
-        return (sites || []).some(s => { const o = M.offset(view, s[0], s[1]); return Math.abs(o.x) < w / 2 && Math.abs(o.y) < h / 2 })
+    // Whether a part of the map, { lng, lat, zoom } of w x h px, is all outside the country. Not with a mark in it: some
+    // operators have one a border away, or at sea
+    function abroad(view, w, h) {
+        return outline.length > 0 && M.outside(view, w, h, outline) && !(sites || []).some(s => { const o = M.offset(view, s[0], s[1]); return Math.abs(o.x) < w / 2 && Math.abs(o.y) < h / 2 })
+    }
+
+    // The marks on the map: with a route's listed (`listed`, else null), those alone
+    property var listed: null
+    readonly property var marks: !on ? null : listed ? listed.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total]) : sites || []
+    // The picked one's, or null. A saved place may be a little off its site (lib/chargers.py's NEAR) until its card has told
+    // which it is; one the filter leaves out has its mark from the card
+    readonly property var mark: {
+        if (!on || !isOne(lookup.place)) return null
+        const own = card ? card.mark : null, at = own || [lookup.place.lng, lookup.place.lat]
+        let best = null, least = own ? 1 : 60
+        for (const s of marks) {
+            const off = M.metres(at[0], at[1], s[0], s[1])
+            if (off < least) { best = s; least = off }
+        }
+        return best || own
     }
 
     // A row of the route's as a place, without what is only a row's

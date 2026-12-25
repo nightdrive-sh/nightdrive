@@ -10,7 +10,7 @@ import qs.kit
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; a route's ends, ways and steps, from Route);
 // where this computer is Here (asked for by HereAsk, its words HereCard);
-// the charging points Chargers (their choices ChargerFilter); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
+// the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
     FloatingWindow {
@@ -106,9 +106,9 @@ ShellRoot {
         function isPlace(p) { return !!lookup.place && lookup.same(p, lookup.place) }
         function showChargers() { chargers.on = !chargers.on; if (chargers.byCar) besides = chargers.on }
         function showBeside(yes) { besides = yes; if (yes) chargers.on = true }
-        // Said where the layer has nothing in sight: worked out once the map rests, as there are thousands to go through
-        property bool bare: false
-        function lookAround() { bare = chargers.on && !charging && !!chargers.sites && !!map.view && map.width > 0 && !chargers.within(map.view, map.width, map.height) }
+        // Said where all in sight is outside the layer's country: worked out once the map rests, as there are thousands to go through
+        property bool abroad: false
+        function lookAround() { abroad = chargers.on && !charging && !!chargers.sites && !!map.view && map.width > 0 && chargers.abroad(map.view, map.width, map.height) }
         Timer { id: around; interval: 400; onTriggered: win.lookAround() }
         Connections { target: map; function onViewChanged() { around.restart() } }
         Connections { target: chargers; function onSitesChanged() { around.restart() } }
@@ -121,7 +121,7 @@ ShellRoot {
         Connections { target: lookup; function onPlaceChanged() { if (lookup.place && here.busy) here.clear() } }
         Connections { target: route; function onPickingChanged() { if (here.then) here.clear() } }
         Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot) }
-        Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active }
+        Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active; listed: win.charging ? win.beside : null }
         // Route ------------------------------------------------------------------------------------------------------
         function startRoute(p) { search.field.text = ""; lookup.close(); route.begin(p) }
         // An end picked: a favourite, a found place or a point of the map
@@ -299,12 +299,14 @@ ShellRoot {
                 home: favourites.usual("home"); homeKnown: favourites.known
                 // The card at the left, or in a narrow window at the foot, over the map's credit
                 readonly property bool slim: width < 640
-                pin: lookup.place
+                // The picked place's own mark is highlighted, a charging point's or a favourite's; the pin is for one that has none
+                pin: chargers.mark || picked ? null : lookup.place
+                picked: win.favourite && (win.favourite === win.herePlace ? !here.spot.rough : marks.some(m => m.key === win.favourite.key)) ? win.favourite.key : ""
                 way: route.way && !route.picking ? { lines: route.routes.map(r => r.line), index: route.index } : null
                 ends: route.open ? { from: route.from, to: route.to } : null
                 step: route.way && route.step >= 0 ? route.way.steps[route.step] : null
-                // The pin and a route's ends have marks of their own
-                marks: favourites.list.filter(f => f !== win.favourite && f !== win.herePlace && !(route.open && [route.from, route.to].some(e => e && route.same(e, f))))
+                // A route's ends have marks of their own, and so has a saved charging point while it is the picked one of the layer's
+                marks: favourites.list.filter(f => !(chargers.mark && f === win.favourite) && f !== win.herePlace && !(route.open && [route.from, route.to].some(e => e && route.same(e, f))))
                     .map(f => ({ key: f.key, name: f.name, glyph: Icons.g(f.glyph || "map-pin"), lng: f.lng, lat: f.lat }))
                 here: !here.spot ? null : Object.assign({}, here.spot, { name: win.herePlace ? win.herePlace.name : here.spot.place, key: win.herePlace ? win.herePlace.key : "" })
                 seeking: here.busy
@@ -312,8 +314,7 @@ ShellRoot {
                 wordsTop: hereCard.visible ? hereCard.y + hereCard.height + 12 : sieve.visible && sieve.under ? 120 : 68
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + creditRoom : chip.visible ? height - chip.y - 30 : 0
-                // With a route's listed, those alone
-                chargers: !chargers.on ? null : win.charging ? win.beside.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total]) : chargers.sites || []
+                chargers: chargers.marks; charger: chargers.mark
                 onLightAsked: win.turnLight()
                 onChargersAsked: win.showChargers()
                 onChargerAsked: at => { if (route.picking) win.giveEnd(route.spot(at)); else { chargers.pick(at); map.clear(at) } }
@@ -357,24 +358,14 @@ ShellRoot {
                     x: under ? 16 : map.width - map.toolsRoom - width
                     y: under ? 68 : 16
                 }
-                AppFloatCard {
+                ChargerNote {
                     c: win.look
-                    visible: chargers.on && said.text !== "" && !map.failed && !search.open && !hereCard.visible
+                    chargers: chargers; abroad: win.abroad
+                    visible: words !== "" && !map.failed && !search.open && !hereCard.visible
                     // Under the search and the filter, clear of the zoom buttons
-                    readonly property real room: map.width - 16 - map.toolsRoom
+                    room: map.width - 16 - map.toolsRoom
                     x: sieve.under ? 16 : Math.min((map.width - width) / 2, map.width - map.toolsRoom - width)
                     y: sieve.under ? 120 : 68
-                    width: Math.min(said.implicitWidth + 28, room); height: said.height + 18
-                    Text {
-                        id: said
-                        anchors.centerIn: parent
-                        width: Math.min(implicitWidth, parent.room - 28)
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        text: chargers.trouble || (!chargers.sites ? "Reading the charging points…" : !win.bare ? ""
-                            : "No charging points here" + (Prefs.plug || Prefs.power ? " that fit" : "") + ". Only those of " + chargers.country + " are known.")
-                        color: chargers.trouble ? win.look.danger : win.look.text; font.family: win.look.font; font.pixelSize: Theme.size.body
-                    }
                 }
                 HereCard {
                     id: hereCard
@@ -512,9 +503,9 @@ ShellRoot {
         // Where it is and what it shows, as JSON
         function where(): string {
             return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place,
-                                                  chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, bare: win.bare,
+                                                  chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, abroad: win.abroad, mark: chargers.mark,
                                                       trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
-                                                  favourite: win.favourite ? win.favourite.name : "", favourites: favourites.list.map(f => f.name),
+                                                  favourite: win.favourite ? win.favourite.name : "", picked: map.picked, pin: !!map.pin, marks: map.marks.map(m => m.name), favourites: favourites.list.map(f => f.name),
                                                   asking: address.visible ? address.which : "",
                                                   // Where the user is never comes out here, only what is said of it; nor the view that shows it (map.told)
                                                   here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,

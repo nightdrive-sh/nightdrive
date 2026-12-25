@@ -2,8 +2,8 @@
 // ("@maps " and JSON), which WebMap.qml reads. No web channel: that would be one more package for a handful of words.
 import * as maplibregl from './vendor/maplibre-gl.mjs'
 import { style } from './style.js'
-import { drawEnds, drawMarks, lookMarks, markOf, pinOf, zoomMarks } from './marks.js'
-import { chargerAt, drawPills, setChargers } from './chargers.js'
+import { clearPill, drawEnds, drawMarks, lookMarks, markOf, pickMark, pinOf, zoomMarks } from './marks.js'
+import { chargerAt, drawPills, setCharger, setChargers } from './chargers.js'
 import { redrawHere, setHere } from './here.js'
 import { OTHER, redraw, setRoute, setStep } from './route.js'
 
@@ -94,7 +94,7 @@ window.maps = {
         drawPin(pinned)
         drawEnds(map, ends, look)
     },
-    // The picked place's pin, { lng, lat }, or null
+    // The picked place's pin, { lng, lat }, or null: also when it has a mark, which then is highlighted (picked, charger)
     pin(at) {
         pinned = at
         drawPin(at)
@@ -104,6 +104,8 @@ window.maps = {
         marks = given
         drawMarks(map, marks)
     },
+    // The key of the picked one, or ""
+    picked(key) { pickMark(map, key) },
     // The ways from one place to another: { lines: [[[lng, lat] …] …], index (the one picked) }, or null
     route(given) { setRoute(map, given) },
     // Its ends, { from, to }, each { lng, lat } or null
@@ -113,8 +115,10 @@ window.maps = {
     },
     // The charging points: [[lng, lat, kW, 'free' | 'none' | 'unknown', free, how many] …], or null for none
     chargers(given) { setChargers(map, given) },
-    // Where this computer is (here.js), or null
-    here(given) { setHere(map, given) },
+    // The picked one, as one of them, or null
+    charger(given) { setCharger(map, given); clearPill(map, given) },
+    // Where this computer is (here.js), or null. At a Place, its dot is that one's mark: picked too
+    here(given) { setHere(map, given); pickMark(map) },
     // The same picture once more (WebMap.qml, as the window goes out of sight)
     again() { if (map) map.triggerRepaint() },
     // The step of it looked at, { lng, lat }, or null

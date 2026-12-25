@@ -92,12 +92,17 @@ def operators(site):
     return list(dict.fromkeys(s["operator"] for s in site["stations"] if s["operator"]))
 
 
+def mark(r):
+    """A row as the map takes it: [lng, lat, kW, state, free, how many], the kW of the free ones when there are any"""
+    return [r["lng"], r["lat"], r["kw_free"] or r["kw"], r["state"], r["free"], r["total"]]
+
+
 def layer(connector="", power=0):
-    """Every site that fits, short: [lng, lat, kW, state, free, how many], the kW of the free ones when there are any"""
+    """Every site that fits, as marks"""
     here, now = source.sites(), source.states()
     rows = [r for r in (fit(s, now["states"], connector, power) for s in here["sites"]) if r]
-    return {"sites": [[r["lng"], r["lat"], r["kw_free"] or r["kw"], r["state"], r["free"], r["total"]] for r in rows], "read": now["read"],
-            "trouble": now["trouble"], "country": source.COUNTRY}
+    return {"sites": [mark(r) for r in rows], "read": now["read"],
+            "trouble": now["trouble"], "country": source.COUNTRY, "outline": source.OUTLINE}
 
 
 def _groups(stations, states, prices, now):
@@ -118,7 +123,8 @@ def _groups(stations, states, prices, now):
 
 
 def card(lat, lng):
-    """All of the site at a point, or None when there is none: its place, and by operator its plugs and prices"""
+    """All of the site at a point, or None when there is none: its place, its mark (whatever the filter leaves out), and by
+    operator its plugs and prices"""
     at, there = {"lat": lat, "lng": lng}, source.sites()
     site = min(there["sites"], key=lambda s: source.metres(at, s), default=None)
     if not site or source.metres(at, site) > NEAR:
@@ -133,7 +139,7 @@ def card(lat, lng):
         out.append({"name": who, "website": next((s["website"] for s in mine if s["website"]), ""), "phone": next((s["phone"] for s in mine if s["phone"]), ""),
                     "hours": hours.read(raw, "fi", site["lat"], site["lng"], clock) if raw else None, "hours_differ": bool(times),
                     "plugs": _groups(mine, now["states"], costs["tariffs"], clock), **count(points, now["states"])})
-    return {"place": named(site), "operators": out, "states_read": now["read"], "prices_read": costs["read"], "trouble": now["trouble"],
+    return {"place": named(site), "mark": mark(fit(site, now["states"])), "operators": out, "states_read": now["read"], "prices_read": costs["read"], "trouble": now["trouble"],
             "credit": source.CREDIT}
 
 

@@ -1,5 +1,6 @@
 """Finland's charging points: Fintraffic's open data (afir.digitraffic.fi, CC BY 4.0), what the operators must publish by the
-EU's AFIR. Another country's is a file like this one, with the same three: sites(), tariffs(), states().
+EU's AFIR. Another country's is a file like this one, with the same: sites(), tariffs(), states(), COUNTRY and its
+OUTLINE.
 
 The whole country is read at once and kept on the disk, so nobody learns where the user looks: the places and prices anew
 when a day old, the states when they are asked for and a minute old. A state's refresh asks only what changed since the last
@@ -23,6 +24,13 @@ import fetch
 BASE = (os.environ.get("MAPS_AFIR") or "https://afir.digitraffic.fi/api/charging-network/v1").rstrip("/")
 CREDIT = {"text": "Fintraffic / digitraffic.fi, CC BY 4.0", "url": "https://www.digitraffic.fi/en/road-traffic/afir/"}
 COUNTRY, ZONE = "Finland", "Europe/Helsinki"
+# Round the country and its waters, (lng, lat), some kilometres outside the border: a map beyond it says the points are only here
+OUTLINE = ((19.0, 60.6), (19.1, 59.9), (20.2, 59.4), (22.8, 59.55), (25.0, 59.8), (26.6, 59.95), (27.4, 60.15), (28.0, 60.5), (28.9, 60.95),
+           (29.5, 61.25), (30.3, 61.75), (31.7, 62.8), (31.4, 63.2), (30.3, 63.75), (30.7, 64.2), (30.2, 64.75), (29.85, 65.0), (30.15, 65.6),
+           (30.3, 65.8), (29.2, 66.85), (30.15, 67.7), (29.6, 68.05), (28.8, 68.25), (28.7, 68.8), (29.1, 68.95), (29.45, 69.5), (28.2, 70.15),
+           (27.6, 70.15), (26.3, 70.0), (25.6, 69.5), (25.6, 69.0), (24.8, 68.7), (23.7, 68.9), (22.2, 69.05), (21.4, 69.4), (20.4, 69.1),
+           (20.85, 68.85), (21.9, 68.45), (22.6, 68.3), (23.4, 67.95), (23.4, 67.45), (23.7, 66.8), (23.55, 66.3), (24.05, 65.8), (24.0, 65.4),
+           (22.0, 64.2), (20.6, 63.4), (20.0, 62.5))
 HEADERS = {"User-Agent": fetch.UA, "Digitraffic-User": "Nightdrive/Maps", "Accept-Encoding": "gzip"}
 LIMIT = 200 * 1024 * 1024       # unpacked: the places are 41 MB of JSON
 DAY, MINUTE = 24 * 3600, 55     # how old the places, and the states, may be

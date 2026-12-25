@@ -84,8 +84,6 @@ AppSidebar {
             required property int index
             at: index
             place: modelData
-            // It is one of your Places too: Remind, Schedule and the phone know it
-            countGlyph: modelData.place ? "radius" : ""
         }
     }
     Hint {

@@ -2,7 +2,7 @@
 // (openmaptiles.org/schema). Written here rather than taken from OpenFreeMap's styles: ~35 layers in the desk's colours
 // (palette.js), from the ground up: land, water, roads, borders, names.
 import { palette } from './palette.js'
-import { chargerLayers, chargerSource } from './chargers.js'
+import { chargerLayers, chargerSource, pickedSource } from './chargers.js'
 import { hereLayers, hereSource } from './here.js'
 import { routeLayers, routeSource } from './route.js'
 
@@ -122,7 +122,7 @@ export function style(look, font, lang) {
 
     return {
         version: 8,
-        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), here: hereSource(), chargers: chargerSource() },
+        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), here: hereSource(), chargers: chargerSource(), charger: pickedSource() },
         // No glyphs: MapLibre then draws the letters from the machine's own fonts, the desk's
         layers
     }

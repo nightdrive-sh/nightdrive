@@ -51,6 +51,7 @@ class Chargers(unittest.TestCase):
     def test_the_layer_and_its_filter(self):
         d = self.ask("chargers.py", "layer")
         self.assertEqual(len(d["sites"]), 6, "seven, without the operators' own trial")
+        self.assertGreater(len(d["outline"]), 20)
         at = {tuple(s[:2]): s[2:] for s in d["sites"]}
         self.assertEqual(at[24.9405, 60.168228], [180, "free", 3, 4])
         self.assertEqual(at[24.952292, 60.171575], [22, "unknown", 0, 2], "a feed silent for 26 days isn't free")

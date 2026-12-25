@@ -38,6 +38,31 @@ function same(a, b) {
 function offset(v, lng, lat) {
     return { x: wrap(lng - v.lng) / 360 * size(v.zoom), y: y(lat, v.zoom) - y(v.lat, v.zoom) }
 }
+// Whether all of a view of `w` x `h` px lies outside an area, its corners [[lng, lat] …]: no side of it comes into the view,
+// and the view's middle isn't in it
+function outside(v, w, h, area) {
+    const at = area.map(p => offset(v, p[0], p[1]))
+    let inside = false
+    for (let i = 0; i < at.length; i++) {
+        const a = at[i], b = at[(i + 1) % at.length], dx = b.x - a.x, dy = b.y - a.y
+        // The part of the side that is in the view, from..to of its length
+        let from = 0, to = 1
+        for (const [d, lo, hi] of [[dx, -w / 2 - a.x, w / 2 - a.x], [dy, -h / 2 - a.y, h / 2 - a.y]]) {
+            if (d === 0) { if (lo > 0 || hi < 0) to = -1; continue }
+            from = Math.max(from, Math.min(lo / d, hi / d))
+            to = Math.min(to, Math.max(lo / d, hi / d))
+        }
+        if (from <= to) return false
+        if ((a.y > 0) !== (b.y > 0) && a.x - a.y * dx / dy > 0) inside = !inside
+    }
+    return !inside
+}
+// Metres between two points near one another
+function metres(lngA, latA, lngB, latB) {
+    const up = EARTH / 360
+    return Math.hypot(wrap(lngB - lngA) * up * Math.cos(latA * Math.PI / 180), (latB - latA) * up)
+}
+
 // The view a found place { lng, lat, zoom, box } is looked at in, in `w` x `h` px: an area as a whole, but not further off
 // than its kind says (France's box takes in half the world, for its islands), and what has no extent at least as close as now
 function placeView(p, w, h, now) {

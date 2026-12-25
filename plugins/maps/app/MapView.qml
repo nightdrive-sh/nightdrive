@@ -35,14 +35,16 @@ Item {
     property bool zoneRead: false
     property string zone: ""
 
-    property var pin: null              // the picked place, { lng, lat }
-    property var marks: []              // the favourites, but the picked one, which has the pin: [{ key, name, glyph, lng, lat }], glyph the icon's character
+    property var pin: null              // the picked place, { lng, lat }, when it has no mark of its own
+    property var marks: []              // the favourites: [{ key, name, glyph, lng, lat }], glyph the icon's character
+    property string picked: ""         // the picked one's key
     property var way: null              // the route: { lines, index } with the one picked, or null
     property var ends: null             // its { from, to }, those there are, or null
     property var step: null             // the step of it looked at, { lng, lat }
     property var here: null             // where this computer is, as web/here.js takes it, or null
     property bool seeking: false        // it is being looked up
     property var chargers: null         // the charging points as lib/chargers.py's layer gives them, null while they are off
+    property var charger: null          // the picked one of them
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
@@ -83,7 +85,7 @@ Item {
         if (!view && !homeKnown) return
         if (!view) view = home ? { lng: home.lng, lat: home.lat, zoom: 13 } : M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers(); showHere() }
+        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers(); showCharger(); showHere(); showPicked() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -127,6 +129,8 @@ Item {
     onPinChanged: showPin()
     function showMarks() { if (canDraw && ready) web.item.run("marks", marks) }
     onMarksChanged: showMarks()
+    function showPicked() { if (canDraw && ready) web.item.run("picked", picked) }
+    onPickedChanged: showPicked()
     function showWay() { if (canDraw && ready) web.item.run("route", way) }
     onWayChanged: showWay()
     function showEnds() { if (canDraw && ready) web.item.run("ends", ends) }
@@ -135,6 +139,8 @@ Item {
     onStepChanged: showStep()
     function showChargers() { if (canDraw && ready) web.item.run("chargers", chargers) }
     onChargersChanged: showChargers()
+    function showCharger() { if (canDraw && ready) web.item.run("charger", charger) }
+    onChargerChanged: showCharger()
     function showHere() { if (canDraw && ready) web.item.run("here", here) }
     onHereChanged: showHere()
     // A route whole, under the search and beside the zoom buttons

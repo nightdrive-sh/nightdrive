@@ -149,6 +149,20 @@ class Address(unittest.TestCase):
         app.until(lambda s: self.names(app)[0] == "Home")
         self.assertEqual(self.kept(app)["home"], HOME["centre"])
 
+    def test_a_picked_favourite_is_its_own_mark(self):
+        app = self.open([HOME], used=True, settings={"homeAsked": True})
+        look = lambda: [self.where(app)[k] for k in ("picked", "pin", "marks")]     # noqa: E731
+        self.assertEqual(look(), ["", False, ["Home", "Test Café"]])
+        for key in "13":                # Home, then past Work, which has no address, the café
+            app.press(key)
+            app.until(lambda s: self.where(app)["place"])
+            picked, pin, marks = look()
+            self.assertTrue(picked)
+            self.assertEqual((pin, marks), (False, ["Home", "Test Café"]))
+        app.call("maps", "card", json.dumps({**CAFE, "name": "Elsewhere", "lat": 60.19}))
+        app.until(lambda s: self.where(app)["pin"])
+        self.assertEqual(look()[:2], ["", True], "one without a mark has the pin")
+
     def test_found_in_finnish_and_a_route_home(self):
         app = self.open([HOME], used=True, settings={"homeAsked": True})
         app.press("ctrl+f", *"kot")

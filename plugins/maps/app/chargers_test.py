@@ -66,14 +66,38 @@ class Chargers(unittest.TestCase):
         app.press("e")
         self.assertEqual((self.points(app)["on"], self.points(app)["count"]), (False, -1))
 
-    def test_nothing_where_there_are_none(self):
+    def words(self, app):
+        return [t for t in app.state()["texts"] if t.startswith(("Charging points are", "No charging", "Reading the"))]
+
+    def test_words_only_abroad(self):
         app = self.open()
         app.press("e")
         self.sites(app, 6)
-        self.assertFalse(self.points(app)["bare"])
+        self.assertFalse(self.points(app)["abroad"])
         app.call("maps", "go", "59.33", "18.06", "13")
-        app.until(lambda s: self.points(app)["bare"])
-        self.assertIn("No charging points here. Only those of Finland are known.", app.state()["texts"])
+        app.until(lambda s: self.points(app)["abroad"])
+        self.assertEqual(self.words(app), ["Charging points are shown only in Finland."])
+        app.call("maps", "go", "62.5", "26.3", "15")
+        app.until(lambda s: not self.points(app)["abroad"])
+        self.assertEqual(self.words(app), [], "an empty place in Finland")
+
+    def test_the_picked_one_is_its_own_mark(self):
+        app = self.open()
+        lat, lng = charge_service.AALTO
+        place = {"id": "", "name": "Aalto", "kind": "Charging point", "glyph": "ev-charger", "lat": lat + 0.0002, "lng": lng, "address": [], "brief": "", "zoom": 16}
+        app.call("maps", "card", json.dumps(place))
+        app.until(lambda s: self.points(app)["card"])
+        self.assertEqual((self.where(app)["pin"], self.points(app)["mark"]), (True, None), "the layer is off")
+        app.press("e")
+        self.sites(app, 6)
+        self.assertEqual((self.where(app)["pin"], self.points(app)["mark"]), (False, [lng, lat, 300, "free", 3, 4]), "a saved one a little off its site too")
+        app.call("maps", "card", json.dumps({**place, "name": "Silent", "lat": 60.171575, "lng": 24.952292}))
+        app.press("P", "P")
+        self.sites(app, 2)
+        app.until(lambda s: self.points(app)["mark"])
+        self.assertEqual((self.where(app)["pin"], self.points(app)["mark"]), (False, [24.952292, 60.171575, 22, "unknown", 0, 2]), "one the filter leaves out")
+        app.press("Escape")
+        self.assertEqual((self.where(app)["pin"], self.points(app)["mark"]), (False, None))
 
     def test_a_card(self):
         app = self.open()

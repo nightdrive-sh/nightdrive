@@ -4,6 +4,8 @@ import * as maplibregl from './vendor/maplibre-gl.mjs'
 
 const ICONS = 11        // the zoom level their icons and names show from; further off they are dots
 let shown = []          // [{ marker, el, at, wide }]
+let picked = ''         // the key of the picked one
+let pill = null         // where the picked charging point is, [lng, lat]
 let sorted = null       // the zoom the names were last fitted at
 
 export const markOf = target => target instanceof Element && target.closest('.mark')?.dataset.key || ''
@@ -20,8 +22,15 @@ export function drawMarks(map, marks) {
         const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([m.lng, m.lat]).addTo(map)
         return { marker, el, at: marker.getLngLat(), wide: name.offsetWidth }
     })
+    pickMark(map)
+}
+// The picked one is highlighted (index.html). By its key on whatever is its mark: where this computer is may be (here.js)
+export function pickMark(map, key = picked) {
+    picked = key
+    if (!map) return
+    for (const el of map.getContainer().querySelectorAll('.mark')) el.classList.toggle('picked', !!key && el.dataset.key === key)
     sorted = null
-    if (map) zoomMarks(map)
+    zoomMarks(map)
 }
 
 // A route's ends: a ring where it begins, and the picked place's pin (pinOf) where it goes
@@ -42,6 +51,22 @@ export function pinOf(at, look) {
     return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([at.lng, at.lat])
 }
 
+// The picked charging point's pill (chargers.js) is on the map's canvas, under every element: a mark that would lie over its
+// words is left out while it does
+export function clearPill(map, given) {
+    pill = given
+    if (map) makeWay(map)
+}
+const PILL = [32, 19]       // half its width and height, px
+function makeWay(map) {
+    const zoom = map.getZoom(), px = 512 * 2 ** zoom, r = zoom < ICONS ? 7 : 13
+    const p = pill && maplibregl.MercatorCoordinate.fromLngLat([pill[0], pill[1]])
+    for (const m of shown) {
+        const q = p && maplibregl.MercatorCoordinate.fromLngLat(m.at)
+        m.el.classList.toggle('under', !!p && Math.abs(p.x - q.x) * px < PILL[0] + r && Math.abs(p.y - q.y) * px < PILL[1] + r)
+    }
+}
+
 // In the window's look
 export function lookMarks(map, look) {
     const css = map.getContainer().style, quote = s => '"' + s.replace(/["\\]/g, '') + '"'
@@ -53,17 +78,19 @@ export function lookMarks(map, look) {
 // alone, so a name doesn't come and go as the map is dragged
 export function zoomMarks(map) {
     const zoom = map.getZoom()
+    makeWay(map)
     map.getContainer().classList.toggle('far', zoom < ICONS)
     if (zoom < ICONS || sorted !== null && Math.abs(zoom - sorted) < 0.1) return
     sorted = zoom
     const px = 512 * 2 ** zoom, taken = []
-    const spots = shown.map(m => {
+    // The picked one's name first: it is always there, and the others' make room
+    const spots = [...shown].sort((a, b) => (b.el.dataset.key === picked) - (a.el.dataset.key === picked)).map(m => {
         const p = maplibregl.MercatorCoordinate.fromLngLat(m.at), x = p.x * px, y = p.y * px
         taken.push([x - 14, y - 14, x + 14, y + 14, m])
         return [x - m.wide / 2 - 3, y + 14, x + m.wide / 2 + 3, y + 43, m]
     })
     for (const s of spots) {
-        const clash = taken.some(t => t[4] !== s[4] && t[0] < s[2] && s[0] < t[2] && t[1] < s[3] && s[1] < t[3])
+        const clash = s[4].el.dataset.key !== picked && taken.some(t => t[4] !== s[4] && t[0] < s[2] && s[0] < t[2] && t[1] < s[3] && s[1] < t[3])
         s[4].el.classList.toggle('nameless', clash)
         if (!clash) taken.push(s)
     }

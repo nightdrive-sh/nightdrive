@@ -2,7 +2,7 @@
 
 A map of the world from [OpenStreetMap](https://www.openstreetmap.org)'s data, drawn in your desk's colours: the ground and roads follow the theme, and it turns light with a key. Search finds addresses and places as you type, and a place's card has what OpenStreetMap knows of it: opening hours, phone, website. It opens where you left it.
 
-Your favourites are in the sidebar and on the map, the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
+Your favourites are in the sidebar and on the map, each with its icon (Home a house, Work a briefcase), the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
 
 It finds the way from one place to another by car, by bike or on foot, with its steps.
 
@@ -90,9 +90,10 @@ Claude finds places and their opening hours, charging points ("where can I charg
 
 ## Charging points
 
-`e`, or the charger button, shows where an electric car can be charged. **Finland only** for now; elsewhere the map says so.
+`e`, or the charger button, shows where an electric car can be charged. **Finland only** for now; the map says so when all of it is elsewhere.
 
 - Near, a mark tells a site's greatest power (`22 kW`), that of the free ones when there are any, and under it how many are free of all (`2/4`). Its look tells the state: filled with a bolt, some are free; outlined with a cross, none is; dashed with `?/4`, it isn't known. Where marks are close together one tells its power alone, or is a dot until you go nearer. Far out, a ring tells how many sites are there: click it to go nearer.
+- The picked one has a ring in your theme's colour and is always whole, from far out and when the filter leaves it out too.
 - `⇧P` picks the least power (any, 50, 150 kW) and `⇧C` the plug (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
 - On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the way in driving order, with how far on they are: those of 50 kW and more, unless you picked a power. The map then shows those alone.
