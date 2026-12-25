@@ -58,14 +58,15 @@ def problems(rule):
     return out
 
 
-def next_time(rule, after):
-    """The next moment (Unix time) after `after` at which a clock rule is due."""
+def next_time(rule, after, tz=None):
+    """The next moment (Unix time) after `after` at which a clock rule is due, in this machine's zone or in tz (a
+    tzinfo: the Hub's machine may be in another)."""
     h, m = (int(x) for x in rule["at"].split(":"))
     days = set(rule.get("days", DAYS))
-    d = datetime.datetime.fromtimestamp(after)
+    d = datetime.datetime.fromtimestamp(after, tz)
     for i in range(8):
         day = (d + datetime.timedelta(days=i)).date()
-        at = datetime.datetime(day.year, day.month, day.day, h, m)
+        at = datetime.datetime(day.year, day.month, day.day, h, m, tzinfo=tz)
         if at.timestamp() > after and DAYS[day.weekday()] in days:
             return at.timestamp()
     return None

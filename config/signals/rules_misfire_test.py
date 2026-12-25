@@ -5,6 +5,7 @@ state's first value as the bus starts, fire nothing, unless the rule says login,
 kept the last session's states (#4943); a for count goes on across the bus's restart; a once rule leaves
 the file before its actions, so a restart meanwhile doesn't fire it twice; an --instead rule over its rate lets the
 request go; a time zone change moves the clock rules (Engine.on_signal's tzset)."""
+import datetime
 import json
 import os
 import re
@@ -19,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import rules_engine  # noqa: E402
+import rules_rate  # noqa: E402
 import rules_time  # noqa: E402
 from testbus import Bus  # noqa: E402
 
@@ -241,11 +243,31 @@ class BusTest(unittest.TestCase):
         self.bus.write_rules([{"id": "no", "on": "sleep.request", "instead": True,
                                "do": [{"type": "notify", "title": "x"}]}])
         answers = [self.bus.ask({"op": "request", "msg": {"t": "sleep.request", "kind": "request"}})["answer"]
-                   for _ in range(rules_engine.RULE_BURST + 2)]
-        self.assertEqual(answers, ["cancel"] * rules_engine.RULE_BURST + ["go", "go"])
+                   for _ in range(rules_rate.RULE_BURST + 2)]
+        self.assertEqual(answers, ["cancel"] * rules_rate.RULE_BURST + ["go", "go"])
 
 
 class TimeZoneTest(unittest.TestCase):
+    def test_a_clock_rules_while_and_the_hubs_rule(self):
+        """At its time a clock rule asks its while; one marked for the Hub is never run here (#5735)."""
+        now = datetime.datetime(2026, 11, 27, 17, 59).timestamp()
+        rule = {"on": "clock", "at": "18:00", "do": [{"type": "notify", "title": "x"}]}
+        at_home = [{"topic": "place.current", "field": "place", "op": "eq", "value": "home"}]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "rules.json")
+            with open(path, "w") as f:
+                json.dump({"rules": [{**rule, "id": "home", "while": at_home}, {**rule, "id": "hub", "hub": True},
+                                     {**rule, "id": "any"}]}, f)
+            for place, fires in (("work", ["any"]), ("home", ["any", "home"])):
+                e = rules_engine.Engine(lambda m: None, lambda t, k="", p=place: {"t": t, "data": {"place": p}}, print,
+                                        path)
+                fired = []
+                e.fire = lambda r, msg, fired=fired: fired.append(r["id"])
+                self.assertEqual({"home", "any"}, set(e.clock.due))
+                e.clock.due = {k: now + 60 for k in e.clock.due}
+                e.tick(now=now + 61)
+                self.assertEqual(fires, sorted(fired))
+
     def test_time_zone_signal_moves_the_clock(self):
         """Engine.on_signal on time.zone: tzset, then the clock rules' times again (#4687)."""
         old = os.environ.get("TZ")

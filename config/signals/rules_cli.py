@@ -2,13 +2,15 @@
 Dashboard #3752). hypr/scripts/rules runs it.
 
   rules add ON [--if 'FIELD OP VALUE']… [--while 'TOPIC[@KEY] FIELD OP VALUE']… [--for TIME] ACTION… [--once]
-            [--login] [--expires WHEN] [--on-expire TEXT] [--label TEXT] [--check] [--json]
+            [--login] [--hub] [--expires WHEN] [--on-expire TEXT] [--label TEXT] [--check] [--json]
   rules add clock --at HH:MM [--days mon,fri] [--while …] ACTION…     at that time each day (or those days)
         --for: it fires once its conditions have held that long (90s, 10m, 2h; rules_time.py).
         --unless 'TOPIC [FIELD OP VALUE]'… --within TIME: it fires when that signal doesn't come in TIME (3d) after
         its own (rules_wait.py); a {field} in VALUE is its own signal's. Several --unless: more conditions, one topic.
         --instead: when it fires, the default notification for that signal doesn't (rules list shows them).
         --login: a rule on a state fires on its first value at login too (rules_engine.py; otherwise only a change).
+        --hub: the Hub's machine runs it, with this computer off, and this one doesn't (rules_hub.py): a time or a
+        Home Assistant entity, --notify (to the phone) and Home Assistant's devices alone; no lock or door is opened
         ACTION, one or more, in order: --notify TITLE [--body TEXT], --remind TEXT, --claude TEXT [--to SESSION],
         --alarm TEXT (a card and a sound until acknowledged, its title the label; alarms.py),
         --run 'COMMAND ARGS' (split as a shell would, run without one), --tool NAME [--args JSON], and on a request
@@ -27,6 +29,7 @@ Dashboard #3752). hypr/scripts/rules runs it.
         --for-claude: without what Access doesn't let Claude read: a wait's signal and what was filled
         from it, another tool's rows (claude_view.py)
   rules mute|unmute default:TOPIC [--json] a default notification off, or back on (rules_defaults.py)
+  rules hub ID on|off [--json]             a rule of yours moved to the Hub, or back to this computer
   rules show ID [--json]
   rules remove ID|all [--json]             kept for restore; all: your own, not schedule's, remind's or Mail's
   rules restore ID [--json]                a removed one back (the undo of a remove)
@@ -38,6 +41,7 @@ After a change the bus is told to read the rules again; with no bus running, the
 import argparse, datetime, json, os, re, shlex, sys, time
 
 import rules_defaults
+import rules_hub
 import rules_match
 import rules_store
 import rules_time
@@ -188,7 +192,8 @@ def describe(r, now=None):
     on = r["on"]
     if on == "clock":
         days = r.get("days", list(rules_time.DAYS))
-        on = f"clock {r['at']}" + ("" if len(days) == 7 else " on " + ", ".join(days))
+        on = f"clock {r['at']}" + ("" if len(days) == 7 else " on " + ", ".join(days)) + (
+            f" ({r['zone']})" if r.get("zone") else "")
     if r.get("for"):
         on += f", held for {r['for']} s"
     if r.get("unless"):
@@ -202,6 +207,8 @@ def describe(r, now=None):
     lines += [f"    while {describe_cond(c)}" for c in r.get("while", [])]
     lines += [f"    → {describe_act(a)}" for a in r["do"]]
     lines += [f"    at expiry → {describe_act(a)}" for a in r.get("on_expire", [])]
+    if r.get("hub"):
+        lines.append("    " + rules_hub.said(r))
     return "\n".join(lines)
 
 
@@ -230,6 +237,8 @@ def cmd_add(a):
             rule["instead"] = True
         if a.login:
             rule["login"] = True
+        if a.hub:
+            rule["hub"] = True
         if a.label:
             rule["label"] = a.label
         if a.at:
@@ -258,6 +267,9 @@ def cmd_add(a):
         bad = claude_problems(rule, tools, a.allow_run)
         if bad:
             fail("rules add: " + "; ".join(bad), 2)
+    # Asked of a new one alone: one kept waits for a Hub that is set up again
+    if rule.get("hub") is True and not rules_store.problems(rule, now, tools) and rules_hub.missing(rule):
+        fail("rules add: hub: " + rules_hub.missing(rule), 2)
     if a.card:
         import catalog
         import rules_words
@@ -351,6 +363,7 @@ def cmd_list(a):
     left_out = []
     rows, (_, defs) = seen(a, rules_store.read(left_out=left_out)), defaults()
     if a.json:
+        rows = [{**r, "on_hub": rules_hub.seen(r)} if r.get("hub") else r for r in rows]
         return out({"rules": rows, "defaults": defs, "left_out": left_out}, True, "")
     print("\n".join(describe(r) for r in rows) or "No rules of your own.")
     if left_out:
@@ -371,6 +384,14 @@ def cmd_remove(a):
     tell_bus()
     lines = [f"Removed {r['id']} (rules restore {r['id']})" for r in gone] + ([note] if note else [])
     out({"removed": gone, **({"left": left} if left else {})}, a.json, "\n".join(lines))
+
+
+def cmd_hub(a):
+    r, bad = rules_hub.mark(a.id, a.state == "on")
+    if r is None:
+        fail("rules hub: " + "; ".join(bad))
+    tell_bus()
+    out(r, a.json, describe(r))
 
 
 def cmd_mute(a):
@@ -440,6 +461,7 @@ def run():
     p.add_argument("--once", action="store_true")
     p.add_argument("--instead", action="store_true")
     p.add_argument("--login", action="store_true")
+    p.add_argument("--hub", action="store_true")
     p.add_argument("--expires")
     p.add_argument("--on-expire")
     p.add_argument("--label")
@@ -456,6 +478,10 @@ def run():
         p = sub.add_parser(name)
         p.add_argument("id")
         p.add_argument("--json", action="store_true")
+    p = sub.add_parser("hub", help="run a rule on the Hub's machine, or here")
+    p.add_argument("id")
+    p.add_argument("state", choices=("on", "off"))
+    p.add_argument("--json", action="store_true")
     p = sub.add_parser("test", help="which rules a signal would fire now")
     p.add_argument("topic")
     p.add_argument("data", nargs="*", metavar="KEY=VALUE")
@@ -471,6 +497,8 @@ def run():
         out(r, a.json, describe(r))
     elif a.cmd in ("mute", "unmute"):
         cmd_mute(a)
+    elif a.cmd == "hub":
+        cmd_hub(a)
     elif a.cmd == "remove":
         if a.id.startswith(rules_defaults.PREFIX):
             fail(f"rules: {a.id} comes from the catalogue: rules mute {a.id}")

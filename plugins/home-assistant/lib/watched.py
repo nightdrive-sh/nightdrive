@@ -53,6 +53,8 @@ def entities(rules):
     """(on, while): the entities rules wait for a change of, and those a while asks the value of. Sorted, capped."""
     on, during = set(), set()
     for r in rules:
+        if r.get("hub"):
+            continue        # the Hub's machine runs it, with a connection of its own (config/hub/rules/ha.py, #5735)
         if takes(r.get("on")):
             for c in r.get("if") or ():
                 if isinstance(c, dict) and c.get("field") in FIELDS and c.get("op") in ("eq", "in"):

@@ -33,13 +33,14 @@ A row's rule (rules_rows.py: schedule, remind, a mail watch) is claimed instead,
 
   actions.py      the runner: the job ({rule, signal, why: fired | expired}) in $NIGHTDRIVE_RULE_JOB
 """
-import json, os, re, subprocess, sys, time
+import json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../.."))
 SCRIPTS = os.path.join(REPO, "config/hypr/scripts")
 MCP = os.path.join(REPO, "config/mcp")
 sys.path.insert(0, HERE)
+from fill import fill, present  # noqa: E402
 
 NOTIFY_LOOK = ("app", "tag", "desktop_entry", "glyph")    # how a source's notification looked before the bus (catalog.py)
 TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", "clear", *NOTIFY_LOOK}), "remind": ({"text"}, {"note"}),
@@ -55,7 +56,6 @@ UNLOCK_POLL = float(os.environ.get("NIGHTDRIVE_RULES_POLL") or 3)   # s between 
 UNLOCK_MAX = 24 * 3600       # a rule's action that waited this long for the unlock gives up, and says so; a row's never does
 # The tests' buses set it to `true`: a test's rule must not put notifications on the desktop it runs on
 NOTIFY_SEND = os.environ.get("NIGHTDRIVE_RULES_NOTIFY") or "notify-send"
-FIELD = re.compile(r"\{(@?[A-Za-z0-9_][A-Za-z0-9_.-]*)\}")
 
 
 def problems(a, tools=None):
@@ -114,24 +114,6 @@ def tool_problems(a, tools):
     except mcp_run.ToolError as e:
         return [f"tool: {e}"]
     return []
-
-
-def fill(text, msg):
-    """text with each {field} replaced by the signal's value: text as it is, others as JSON; a missing one empty."""
-    import rules_match
-
-    def one(m):
-        v = rules_match.field_of(msg, m.group(1))
-        if v is rules_match.MISSING or v is None:
-            return ""
-        return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
-    return FIELD.sub(one, text) if "{" in text else text
-
-
-def present(msg, field):
-    import rules_match
-    v = rules_match.field_of(msg, field)
-    return v is not rules_match.MISSING and v not in (None, "", False, 0, [], {})
 
 
 def filled(a, msg):

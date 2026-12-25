@@ -16,13 +16,14 @@ once: it is removed once it has fired. expires: it is removed then, running on_e
 home": "You didn't get home before midnight"). instead: when it fires, the catalogue's default notification
 for that signal doesn't (rules_defaults.py), and a request it fires on is cancelled, its actions done in place of the
 default (holds.py). login: a rule on a state fires on its first value at login too, which otherwise isn't a change
-(rules_engine.py, #4931). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED
+(rules_engine.py, #4931). hub: the Hub's machine runs it, never this computer (rules_hub.py, #5735). A removed rule is kept in rules-removed.json, the last KEEP_REMOVED
 removals, for restore (the undo of a remove, Claude's included); the waits an unless rule started go and come back with it.
 """
 import os, time
 
 import actions
 from rules_file import Unreadable, locked, parse, write  # noqa: F401  (the store's, as its users call them)
+import rules_hub_check
 import rules_match
 import rules_time
 import rules_wait
@@ -37,7 +38,7 @@ BY = ("user", "claude")
 APPS = ("schedule", "remind", "mail", rules_wait.APP)   # whose rows a rule may keep (rules_rows.py; mail: its watches;
                                                         # wait: an unless rule's waits, rules_wait.py)
 KEYS = {"id", "on", "if", "while", "do", "once", "expires", "on_expire", "by", "label", "created", "at", "days", "for",
-        "instead", "login", "app", "row", "unless"}
+        "instead", "login", "app", "row", "unless", "hub", "zone"}
 
 
 def state_dir():
@@ -130,9 +131,13 @@ def problems(rule, now=None, tools=None):
         out.append(f"by: {' or '.join(BY)}")
     if not isinstance(rule.get("label", ""), str) or len(rule.get("label", "")) > LABEL_MAX:
         out.append(f"label: text, at most {LABEL_MAX} characters")
-    for k in ("once", "instead", "login"):
+    for k in ("once", "instead", "login", "hub"):
         if not isinstance(rule.get(k, False), bool):
             out.append(f"{k}: true or false")
+    if not isinstance(rule.get("zone", ""), str):
+        out.append("zone: a time zone's name")
+    if rule.get("hub") is True and not out:         # its form is right, which that check takes for granted
+        out += rules_hub_check.problems(rule)
     return out
 
 
@@ -162,9 +167,12 @@ def normalise(rule, now):
     r.setdefault("id", "r" + os.urandom(4).hex())
     r.setdefault("by", "user")
     r["created"] = r.get("created") if isinstance(r.get("created"), (int, float)) else round(now, 3)
-    for key in ("if", "while", "on_expire"):
+    for key in ("if", "while", "on_expire", "hub"):
         if key in r and not r[key]:
             del r[key]
+    if r.get("hub") is True:
+        import rules_hub
+        r = rules_hub.marked(r)
     return r
 
 

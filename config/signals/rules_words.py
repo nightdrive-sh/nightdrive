@@ -3,8 +3,9 @@ nothing left out, as the user reads it ("When the screen is unlocked, while you 
 --card --rule JSON` prints these rows as a JSON object, label → text (config/mcp/confirm.py › facts); the card shows
 the rule's JSON under them too.
 """
-import datetime, json
+import datetime, json, re
 
+import rules_hub_check
 import rules_time
 
 OPS = {"eq": "is", "ne": "is not", "contains": "contains", "glob": "matches", "in": "is one of", "lt": "is below",
@@ -76,6 +77,17 @@ def span(n):
     return f"{n} s"
 
 
+DOOR = re.compile(r"door|gate|garage|lock|latch|ovi|portti|lukko|autotalli")
+
+
+def doors(rule):
+    """The relays a Hub's rule switches whose id may be a door's: no state tells what a relay does, so the user is told
+    (as Home Assistant's own card does, plugins/home-assistant/lib/opens.py)."""
+    ids = [a["args"]["entity"] for a in rule["do"] if a["type"] == "tool" and a["tool"] == rules_hub_check.SET]
+    return [i for i in ids if i.partition(".")[0] in ("switch", "button", "input_button", "input_boolean")
+            and DOOR.search(i.partition(".")[2])]
+
+
 def rows(rule, catalogue, tools=None, now=None):
     """The card's rows for a rule (made whole by rules_store.normalise): label → text."""
     out = {"Name": rule.get("label") or rule["on"], "When": when(rule, catalogue)}
@@ -97,6 +109,10 @@ def rows(rule, catalogue, tools=None, now=None):
                           "Nightdrive's own notification for it doesn't show")
     if rule.get("login"):
         out["At login"] = "Fires on how things stand as you log in too, not only on a change"
+    if rule.get("hub"):
+        out["Runs on"] = ("The Hub's machine, also with this computer off, and never on this computer. Notifications go "
+                          "to your phone") + (f". The time is {rule['zone']}'s" if rule.get("zone") else "") + "".join(
+            f"\n{x}'s name says a door, gate or lock: this may open or unlock it" for x in doors(rule))
     out["How often"] = "Once, then the rule is removed" if rule.get("once") else "Every time it comes"
     if rule.get("expires"):
         at = datetime.datetime.fromtimestamp(rule["expires"]).strftime("%a %Y-%m-%d %H:%M")

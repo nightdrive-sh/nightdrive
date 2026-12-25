@@ -17,9 +17,9 @@ import subprocess
 import sys
 import time
 import urllib.error
-import urllib.request
 
 import network
+from api import TIMEOUT, request
 
 HOME = os.environ["HOME"]
 CONFIG = f"{HOME}/.config/nightdrive/home-assistant"
@@ -30,7 +30,6 @@ TOKEN_CACHE = f"{RUNTIME}/nightdrive-ha-token"
 TOKEN_FAILED = f"{RUNTIME}/nightdrive-ha-token-failed"   # why HA_TOKEN_CMD failed last, and when (its mtime)
 ASKED = f"{RUNTIME}/nightdrive-ha-asked"   # the networks asked about this session (ask_home)
 PROBE_TIMEOUT = 1.5      # s per address while looking for one that answers
-TIMEOUT = 8              # s for a request to the chosen address
 TOKEN_CMD_TIMEOUT = 20   # s for HA_TOKEN_CMD (1Password may ask to be unlocked first)
 TOKEN_RETRY = 120        # s: a failed HA_TOKEN_CMD isn't run again before this (the bar asks every 30 s)
 # POSTs that change nothing in Home Assistant: sent again as a GET is when the address stopped answering
@@ -126,30 +125,6 @@ def forget_token():
             os.remove(f)
         except OSError:
             pass
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    """urllib takes the Authorization header along to a redirect's address, an http one too: none is followed"""
-
-    def redirect_request(self, *args):
-        return None
-
-
-OPENER = urllib.request.build_opener(NoRedirect)
-
-
-def request(base, tok, method, path, body=None, timeout=None, host=None):
-    """base's path. No token (tok None) for asking whether it answers; host: the Host header of a pinned address"""
-    data = json.dumps(body).encode() if body is not None else None
-    headers = {"Content-Type": "application/json"}
-    if tok:
-        headers["Authorization"] = "Bearer " + tok
-    if host:
-        headers["Host"] = host
-    req = urllib.request.Request(base.rstrip("/") + path, data=data, method=method, headers=headers)
-    with OPENER.open(req, timeout=timeout or TIMEOUT) as r:
-        raw = r.read().decode()
-    return json.loads(raw) if raw.strip().startswith(("{", "[")) else raw
 
 
 def answers(base, host=None):
@@ -248,7 +223,7 @@ class Client:
 
     def send(self, method, path, body):
         try:
-            return request(self.base, self.tok, method, path, body, host=self.host)
+            return request(self.base, self.tok, method, path, body, TIMEOUT, self.host)
         except urllib.error.HTTPError:
             raise
         except urllib.error.URLError:
@@ -265,7 +240,7 @@ class Client:
         forget_choice()
         self.net = network.current()
         self.base, self.host = self.pick()
-        return request(self.base, self.tok, method, path, body, host=self.host)
+        return request(self.base, self.tok, method, path, body, TIMEOUT, self.host)
 
 
 def forget_choice():

@@ -31,31 +31,14 @@ import rules_match
 import rules_defaults
 import rules_store
 import rules_wait
+from rules_rate import Rate
 from rules_time import Clock, Durations
 
-RULE_BURST = 10
-RULE_PER_MIN = 10
 FIRST_S = 60.0            # s after the bus starts in which a state's first value is how things stand, not a change
 UNKNOWN = object()        # on_signal's prev when the caller can't tell (a test's): the state counts as changed
 QUIET = ("rule.fired", "rule.wait.started", "rule.wait.cancelled")   # the rules' own: they fire nothing (no loop)
 STAT_EVERY = 1.0          # s between looks at the rules file's time
 RUNNER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "actions.py")
-
-
-class Rate:
-    """A token bucket per rule: RULE_BURST at once, RULE_PER_MIN a minute after."""
-
-    def __init__(self):
-        self.buckets = {}
-
-    def take(self, rid, now):
-        b = self.buckets.setdefault(rid, [RULE_BURST, now])
-        b[0] = min(RULE_BURST, b[0] + (now - b[1]) * RULE_PER_MIN / 60)
-        b[1] = now
-        if b[0] >= 1:
-            b[0] -= 1
-            return True
-        return False
 
 
 class Engine:
@@ -124,8 +107,9 @@ class Engine:
         self.live()
 
     def live(self):
-        """The index, clock and durations from the rules not spent."""
-        live = [r for r in self.rules if r["id"] not in self.spent]
+        """The index, clock and durations from the rules not spent. The ones marked for the Hub are its machine's to run
+        (rules_hub.py, #5735): never here, also while it can't be reached, or both would switch the light."""
+        live = [r for r in self.rules if r["id"] not in self.spent and not r.get("hub")]
         self.index = rules_match.Index(live)
         self.clock.load(live, time.time())
         self.durations.load(live)
@@ -149,7 +133,9 @@ class Engine:
                 self.load_defaults()
             now = time.time() if now is None else now
             self.expire(now)
-            for r, msg in self.clock.tick(now) + self.durations.tick(now):
+            # A clock rule's while is asked at its time: no signal went through the index for it (#5735)
+            due = [(r, m) for r, m in self.clock.tick(now) if rules_match.while_holds(r, m["t"], "", self.current)]
+            for r, msg in due + self.durations.tick(now):
                 if r["id"] not in self.spent:
                     self.fire(r, msg)
         self.children = [p for p in self.children if p.poll() is None]

@@ -15,6 +15,7 @@ file written by one side only, so nothing is ever merged. HOST is phones.host(),
   places/HOST/DEVICE.json  {device, places}: a phone's arrivals and leavings that couldn't reach this computer (#5790,
                          config/hypr/scripts/place_report.py), done and taken away here. Needs no service: the phone
                          writes it on the Hub this computer names, and only this computer reads it
+  rules/HOST/ID.json, ran/HOST/ID.json   the rules that run there, and their runs (rules_hub.py)
 
 - Only a time's reminders go there: an event (wake, login, a place) happens on this computer, and a comeback of one
   closed here (again) was seen here. One that waits for the unlock (state) is told already: the phone heard as it came.
@@ -99,7 +100,8 @@ def mirror(rules):
     if on():
         rows = {r["row"]["id"]: r["row"] for r in rules
                 if r.get("app") == "remind" and isinstance(r.get("row"), dict) and waits(r["row"])}
-    changed = False
+    import rules_hub
+    changed = rules_hub.mirror(rules)
     for rid, row in rows.items():
         changed |= phones.write(file("waiting", rid), {"id": rid, "at": int(row["at"]),
                                                        "message": str(row.get("message") or "Reminder")[:MESSAGE]})
@@ -134,6 +136,8 @@ def refresh():
     share_phones()
     with rules_file.locked(rules_path()) as rules:
         mirror(rules)
+    import rules_hub
+    rules_hub.finish()
 
 
 def share_phones():
@@ -150,7 +154,7 @@ def share_phones():
 def leave():
     """This computer leaves the Hub: nothing of its own stays there, or the Hub would go on telling its reminders →
     whether there was something."""
-    mine = [drop("waiting", rid) for rid in ids("waiting")] + [drop(kind, x) for kind in ("answers", "places") for x in ids(kind)]
+    mine = [drop(kind, x) for kind in ("waiting", "rules", "answers", "places") for x in ids(kind)]
     try:
         os.unlink(os.path.join(folder(), "push", phones.host() + ".json"))
         return True

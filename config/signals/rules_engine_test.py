@@ -13,6 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import rules_engine  # noqa: E402
+import rules_rate  # noqa: E402
 from testbus import Bus  # noqa: E402
 
 RULES_CLI = os.path.realpath(os.path.join(HERE, "../hypr/scripts/rules"))
@@ -95,7 +96,7 @@ class EngineTest(unittest.TestCase):
         self.bus.datagram({"t": "user.end"})
         time.sleep(0.3)
         got = self.bus.ask({"op": "recent", "n": 100, "patterns": ["rule.fired"]})["signals"]
-        self.assertEqual(len(got), rules_engine.RULE_BURST)
+        self.assertEqual(len(got), rules_rate.RULE_BURST)
         self.assertIn("fired too often", self.bus.stop())
 
     def test_command_line(self):

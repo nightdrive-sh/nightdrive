@@ -64,7 +64,7 @@
     {
       "name": "rules_list",
       "title": "Rules",
-      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, login, instead, label, by, created}], defaults: [… muted], left_out: [a line for each rule in the file that can't be used, and why]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait. hidden: true: its texts and conditions are left out, as they hold what Access doesn't let you read without asking (the mail a wait began with; a reminder, listed in full by the reminder tools; a quick task's title).",
+      "description": "The rules on the signal bus, the user's and yours (by: claude), then the default ones: Nightdrive's own notifications for its signals, each muted or not. {rules: [{id, on, if, while, at, days, for, unless, do, once, expires, on_expire, login, instead, hub, on_hub, label, by, created}], defaults: [… muted], left_out: [a line for each rule in the file that can't be used, and why]}. An unless rule's waits are rules too (app wait, wait-ID; row.rule is the rule): removing one cancels that wait. hub: the Hub's machine runs it, never this computer; on_hub: {missing: why it doesn't now, at: when it last ran, error}. hidden: true: its texts and conditions are left out, as they hold what Access doesn't let you read without asking (the mail a wait began with; a reminder, listed in full by the reminder tools; a quick task's title).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "rules", "list", "--for-claude", "--json"],
       "mask": ["rules.row.signal.data.subject", "rules.row.signal.data.body", "rules.row.signal.data.text", "rules.row.signal.data.title", "rules.row.signal.data.summary", "rules.on_expire.title", "rules.on_expire.body", "rules.on_expire.text"],
@@ -204,6 +204,10 @@
               "login": {
                 "type": "boolean",
                 "description": "On a state: it fires on how things stand as the user logs in too, not only on a change (a state's first value at login fires nothing otherwise). \"At login, if I'm at work, start Lan Mouse\" is {on: place.current, if: [{field: place, op: eq, value: work}], login: true}"
+              },
+              "hub": {
+                "type": "boolean",
+                "description": "The Hub's machine runs it, also with the computer asleep or off, and the computer never does. Set it when the user wants it then (\"even when the laptop is closed\", a notification on the phone). Only on clock, or on home_assistant.state with if: [{field: entity, op: eq, value: ID}]; while only on home_assistant.state with a key; do only {type: notify, title, body}, which goes to the phone, home_assistant_set (on, off, close, lock, a scene's or a button's run) and home_assistant_brightness, their entity without {field}. No unlocking or opening, script or automation, command, unless, instead, login or on_expire. An error says what to turn on when the Hub isn't ready. When Home Assistant alone does all of it, its own automation (home_assistant_automation_save) is more dependable"
               },
               "instead": {
                 "type": "boolean",
