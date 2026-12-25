@@ -34,6 +34,7 @@ REPO = Path(__file__).resolve().parents[3]
 BUS = "nightdrive-signals.service"
 UP_S = 25          # s for everything to run before the first kill
 STAY_S = 2         # s the last one back is watched for staying up
+QS_KILLS = 3       # times Quickshell is killed in all: what one crash leaves running adds up
 PROBE_S = 12       # s for a service's state to be right once it runs
 
 
@@ -126,6 +127,25 @@ def kill_helpers(us, report):
             report.add("ok", name, "Do Not Disturb, the notifications and the bar as before" if p.comm == "qs" else "", took)
 
 
+def kill_shell_again(kept, report):
+    """Quickshell's later kills, after kill_helpers' first, and then its own helpers counted. After the wave that takes
+    desktop-shell too, whose count of crashes starts over there: at its third in two minutes it leaves the bar off."""
+    what = f"Quickshell killed {QS_KILLS} times"
+    if not kept:
+        report.add("FAIL", what, "it kept no helpers running before the test: nothing to count")
+        return
+    for _ in range(QS_KILLS - 1):
+        found = [("", p) for p in session.shells(session.processes())]
+        old = session.kill_all([p for _, p in found])
+        if not found or len(session.wait_back([p for _, p in found], old, session.HELPER_S)) < len(found):
+            report.add("FAIL", what, "didn't come back each time")
+            return
+        end = time.monotonic() + session.ANSWER_S        # the next kill only once it runs its helpers
+        while (wrong := session.not_one_each(kept)) and time.monotonic() < end:
+            time.sleep(0.2)
+    report.add("FAIL" if wrong else "ok", what, "; ".join(wrong) or f"one each of its {len(kept)} helpers")
+
+
 def restart_by_name(report):
     """`nightdrive restart` and the doctor's fix stop a unit that an app opened from it still runs in: the new one has to be
     supervised all the same, and the app left alone."""
@@ -168,6 +188,7 @@ def run():
     us = [u for u in us if u.name in up]
     time.sleep(session.SETTLED_S)        # a service that ends right after its start shows by now; helpers count as lasting
     daemons = session.supervised()
+    kept = session.watchers()
     for p in session.loose():            # before any kill: what a killed one leaves behind isn't one of its own
         report.add("FAIL", p.name, "no supervisor, gone until the next login once it dies: autostart.lua's daemon()")
     states = units.show(us)
@@ -193,6 +214,7 @@ def run():
     rest = [u for u in us if u.name != BUS]
     units.wait_running(rest, UP_S)       # one whose helper took it along is up again before its own turn
     kill_units(rest, tests, report)
+    kill_shell_again(kept, report)
     restart_by_name(report)
     left = sorted({p.name for p in session.left_behind()})
     if left:

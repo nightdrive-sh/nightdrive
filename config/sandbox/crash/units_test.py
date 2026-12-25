@@ -83,6 +83,19 @@ class UnitsTest(unittest.TestCase):
         self.assertIn("blueman-applet", names)
         self.assertNotIn("lid", names, "it runs")
 
+    def test_a_helper_left_by_a_crash_is_one_too_many(self):
+        def procs(*rows):
+            return {pid: session.Proc(pid, ppid, 9, comm, args) for pid, ppid, comm, args in rows}
+        shell, udev = (10, 1, "qs", "qs"), "udevadm monitor --udev"
+        app = (20, 1, "qs", "qs -p /x/app"), (21, 20, "python3", "python3 watch.py")
+        good = procs(shell, (11, 10, "udevadm", udev), *app)
+        self.assertEqual(session.watchers(good), [udev], "the desktop's own, not an app's")
+        self.assertEqual(session.not_one_each([udev], good), [])
+        left = procs(shell, (11, 10, "udevadm", udev), (9, 1, "udevadm", udev))
+        self.assertEqual(session.not_one_each([udev], left), ["2 × udevadm monitor run, 1 of them the shell's"])
+        self.assertEqual(len(session.not_one_each([udev], procs(shell, (9, 1, "udevadm", udev)))), 1, "only the old one")
+        self.assertEqual(len(session.not_one_each([udev], procs(shell))), 1, "none")
+
 
 if __name__ == "__main__":
     unittest.main()

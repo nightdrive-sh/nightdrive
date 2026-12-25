@@ -46,11 +46,12 @@ Scope {
     }
 
     // udev's USB events: a block of KEY=value lines each; the device itself (DEVTYPE=usb_device), not its interfaces,
-    // and only add and remove (not bind, change)
+    // and only add and remove (not bind, change). setpriv ends it with the shell however that ends: a crash left it
+    // running beside the next shell's own (#5948)
     Process {
         id: usb
         running: true
-        command: ["udevadm", "monitor", "--udev", "--subsystem-match=usb", "--property"]
+        command: ["setpriv", "--pdeathsig", "TERM", "udevadm", "monitor", "--udev", "--subsystem-match=usb", "--property"]
         property string action: ""
         stdout: SplitParser {
             onRead: line => {
