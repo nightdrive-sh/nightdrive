@@ -47,6 +47,8 @@ def load(folder, home):
     env = {"HOME": home, "XDG_RUNTIME_DIR": home, "PATH": "/usr/local/bin:/usr/bin", "LANG": "C.UTF-8", "NO_COLOR": "1",
            "QT_QPA_PLATFORM": "offscreen", "QT_QPA_PLATFORMTHEME": "generic", "NIGHTDRIVE_TESTWIN": "TESTWIN-budget",
            "DBUS_SESSION_BUS_ADDRESS": f"unix:path={home}/no-bus"}
+    # Chromium won't start as root with its own sandbox: the tests' runner says so in CI's container (#5998)
+    env.update({k: os.environ[k] for k in ("QTWEBENGINE_DISABLE_SANDBOX",) if k in os.environ})
     proc = subprocess.Popen(["qs", "--no-color", "-p", folder], env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     said, end = b"", time.monotonic() + TIMEOUT
