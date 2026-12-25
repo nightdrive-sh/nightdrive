@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "companion/lib"))
+import phones  # noqa: E402
 from backup_test import Page, names  # noqa: E402
 from devices_test import Devices  # noqa: E402
 from moved_test import SCRIPTS, appkeys  # noqa: E402
@@ -44,6 +46,7 @@ class Rules(Devices):
         w.sh(rules + "add clock --at 07:00 --notify Morning --label Wake")
         w.sh(rules + "add download.done --notify 'It is here' --label Downloads")
         for name, data in ((service, {"on": True, "rules": 1, "hub": "hub1", "setup": {"where": "me@box"}}),
+                           (".local/share/nightdrive/remind-hub/push/%s.json" % phones.host(), {"key": "k", "subs": {"p": {}}}),
                            (".config/nightdrive/hub.json", {"server": "hub1"})):
             made_up = w.app.home / name
             made_up.parent.mkdir(parents=True, exist_ok=True)
