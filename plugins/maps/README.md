@@ -45,7 +45,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps at 60.17,24.94` opens it at a place; a third number is the zoom (2 the world, 14 a town's streets).
 - `maps open "Mannerheimintie 10, Helsinki"` opens it at an address or a place, and `geo:` links from other apps open in it, unless you chose another app for them (Settings › Apps › Default apps).
 - `maps search WORDS` lists what it finds, those near where Maps was left first (`--at LAT,LNG` near elsewhere, `--limit N`); `maps here LAT,LNG` tells what is there, and `maps place ID` all of one place. `--json` for scripts.
-- **The Launcher's search** (⌘Space) finds your favourites, and its last row, *Search Maps for “…”*, looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include places turns them off.
+- **The Launcher's search** (⌘Space) finds your favourites, and its last row, *Search Maps for “…”*, looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include Maps favourites turns them off.
 - **Favourites** are found in the search by their names too. Your [Locations](../../docs/reminders.md#locations) that have a centre are among them. *Use for reminders* (a right click on a favourite) makes one a Location: Remind and Schedule can then use it, and your phone tells when you come and go. It is changed in Settings › Network › Locations.
 - `maps address home` (or `work`) opens the window and asks for that address.
 - `maps favourites` lists them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.

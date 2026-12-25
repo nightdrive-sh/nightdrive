@@ -147,7 +147,7 @@ def make_place(key):
         raise Refused("This favourite has been removed.")
     there = places.find(places.load(), f["name"])
     if there and there.get("centre"):
-        raise Refused(f"Reminders already use another place called {there['name']}. Rename this one first.")
+        raise Refused(f"Reminders already use another location called {there['name']}. Rename this one first.")
     before = run_places("show", f["name"])
     run_places("centre", f["name"], str(f["lat"]), str(f["lng"]), "--json")
     return before

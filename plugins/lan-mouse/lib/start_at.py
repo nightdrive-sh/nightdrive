@@ -61,7 +61,7 @@ def parse_choice(arg):
     if arg in ("manual", "login"):
         return arg, ""
     if not arg.strip():
-        raise ValueError("start-at manual | login | PLACE")
+        raise ValueError("start-at manual | login | LOCATION")
     return "place", arg.strip()
 
 

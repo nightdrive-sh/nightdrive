@@ -6,7 +6,7 @@ launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (co
                                        WHEN is minutes (15, 90m, 2h, 1h30m, up to a week) or a time of day (22:45,
                                        22.45: the next one, tomorrow's once today's has passed); @UNIX: that moment
                                        (the undo of Claude's cancel); or an event (events.py): wake (the first unlock
-                                       after the computer next wakes), login, arrive PLACE, leave PLACE (a place of
+                                       after the computer next wakes), login, arrive LOCATION, leave LOCATION (one of
                                        `nightdrive places`; one not seen in a week comes anyway, "Didn't arrive at
                                        work"). --from: not before then (05:00, 8h, 2026-11-23 05:00), with an event.
                                        --json: the reminder, as list gives each

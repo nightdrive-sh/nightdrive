@@ -5,7 +5,7 @@ import qs
 // Maps' part of the launcher (plugin-parts lists it while the plugin is on): the root search finds your favourites by name and
 // address (rootRows), and a last row, Search Maps, takes what was typed to a page of its own, where places and addresses come
 // as one types. Only there does anything go to the search service (Photon): the root search's words are seldom a place's, and
-// stay here. Enter opens a place in Maps' window. Settings › Launcher › Include places turns both off in the root search.
+// stay here. Enter opens a place in Maps' window. Settings › Launcher › Include Maps favourites turns both off in the root search.
 // Launcher.qml asks it like its own level files (levels, titles, parents, items, activate, footer, entered).
 Item {
     id: m

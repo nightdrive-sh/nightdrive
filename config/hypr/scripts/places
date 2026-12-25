@@ -1,33 +1,33 @@
 #!/usr/bin/python3 -I
-"""Places: names for Wi-Fi networks (work = "OfficeWiFi"), for reminders and commands that wait for arriving at or
+"""Locations ("place" in the commands and their JSON): names for Wi-Fi networks (work = "OfficeWiFi"), for reminders and commands that wait for arriving at or
 leaving one (Dashboard #3275). `nightdrive places …` runs it; Claude's tools (config/mcp/tools/places.json) use it.
 
   places [list] [--json] [--for-claude]
-                                   every place, its networks and circle, and whether this computer is there now.
+                                   every location, its networks and circle, and whether this computer is there now.
                                    --json: {places: [{name, wifi, here, phone, centre}], wifi: [SSIDs now]}; phone:
                                    the user's phone watches it. --for-claude: without centre, a position
-  places here [--json]             the Wi-Fi now and the places it makes this: {wifi: [...], places: [names]}
+  places here [--json]             the Wi-Fi now and the locations it makes this: {wifi: [...], places: [names]}
   places add NAME [SSID…] [--json] adds the networks to NAME (made if it isn't there); without SSID the Wi-Fi now.
                                    --json: {name, wifi, place: {name, wifi, here}, added, created,
                                    shared: {ssid: [other places]}}
   places centre NAME LAT LON [RADIUS] [--address=TEXT] [--json]
                                    the circle (radius in metres, 150) where the user's phone counts as being there;
-                                   the place is made if it isn't there. TEXT is the address it was found by (Maps
-                                   gives it), shown with the place. --json: {place, centre, created}
+                                   the location is made if it isn't there. TEXT is the address it was found by (Maps
+                                   gives it), shown with the location. --json: {place, centre, created}
   places centre NAME none [--json] takes the circle off
   places phone watch|event         what the phone says, JSON on stdin; `phone hub` does what came through the Hub, and
                                    `phone list` gives what it is to watch (place_report.py; Companion runs these)
-  places remove NAME [--json]      takes the place away. --json: {name, removed: {name, wifi}}
-  places forget NAME SSID [--json] takes one network off a place. --json: {place: {…}}
-  places show NAME --json          {name, previous}: the place as JSON text ("null": none), for Claude's undo
-  places put NAME JSON|null        sets the place back to that (null: takes it away): that undo
+  places remove NAME [--json]      takes the location away. --json: {name, removed: {name, wifi}}
+  places forget NAME SSID [--json] takes one network off a location. --json: {place: {…}}
+  places show NAME --json          {name, previous}: the location as JSON text ("null": none), for Claude's undo
+  places put NAME JSON|null        sets the location back to that (null: takes it away): that undo
   places check [--sleep|--wake] [--json]
-                                   notices arriving at and leaving places and tells the signal bus, where
+                                   notices arriving at and leaving locations and tells the signal bus, where
                                    Remind and Schedule hear it (place_check.py; net-watch, login and unlock run
                                    it). --json: {event, wifi, here: [names], events: [{event: arrive|leave,
                                    place}], next_check: unix|null}
 
-Names are compared without case; one SSID may be in two places (places.py says why). The file is
+Names are compared without case; one SSID may be in two locations (places.py says why). The file is
 ~/.config/nightdrive/places.json, the user's own (mode 600).
 """
 import json, os, sys

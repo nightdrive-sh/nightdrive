@@ -4,7 +4,7 @@
   schedule WHEN [--from WHEN] [--run|--claude|--to SESSION] LINE… [--json]
                                        LINE at WHEN: minutes (15, 90m, 2h, 1h30m, up to a week), a time of day (14:45,
                                        14.45: the next one), wake (the first unlock after the computer next wakes from
-                                       sleep), login (the next login), "arrive PLACE" or "leave PLACE" (a place of
+                                       sleep), login (the next login), "arrive LOCATION" or "leave LOCATION" (of
                                        `nightdrive places`: its Wi-Fi comes or goes); @UNIX: that moment (the undo of a
                                        cancel). --from: an event not before then (05:00: the next one, 8h, 2026-11-23
                                        05:00), so "arrive work --from 05:00" said in the evening waits for the morning.

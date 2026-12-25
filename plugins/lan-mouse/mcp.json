@@ -3,7 +3,7 @@
     {
       "name": "lan_mouse_status",
       "title": "Lan Mouse's state",
-      "description": "Lan Mouse shares this computer's mouse and keyboard with another computer beside it: the pointer crosses at a screen edge. Returns power (on: sharing runs), the computers it shares with (name, side of the screen, active: that one is on, here: the pointer is on it now), on_peer and crossed_at (Unix time of the last crossing), trouble (capture_lost, gave_up: the mouse may not cross until it is restarted), start (mode manual, login or place, and the place: when it starts by itself) and off (the plugin is turned off).",
+      "description": "Lan Mouse shares this computer's mouse and keyboard with another computer beside it: the pointer crosses at a screen edge. Returns power (on: sharing runs), the computers it shares with (name, side of the screen, active: that one is on, here: the pointer is on it now), on_peer and crossed_at (Unix time of the last crossing), trouble (capture_lost, gave_up: the mouse may not cross until it is restarted), start (mode manual, login or place, and the location: when it starts by itself) and off (the plugin is turned off).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["lanmouse", "status", "--json"],
       "class": "read",
