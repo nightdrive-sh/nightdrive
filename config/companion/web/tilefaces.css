@@ -33,25 +33,26 @@
 .tf-pic { flex: none; position: relative; width: 36px; height: 36px; border-radius: 7px; background: var(--sel); color: var(--accent);
           display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .tf-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.tf-pic.tf-mid { width: 52px; height: 52px; border-radius: 9px; }
-.tf-pic.tf-big { --big: calc(2 * var(--row) + var(--gap) - 52px); width: var(--big); height: var(--big); border-radius: 12px; }
-.tile[data-at="4"] .tf-pic.tf-big { --big: calc(3 * var(--row) + 2 * var(--gap) - 148px); }
+.tf-pic:is(.tf-mid, .tf-big) { width: var(--ic); height: var(--ic); border-radius: 8px; }
 
-/* A player: the cover, what plays and its buttons, the playhead, and at 4×3 what else there is */
-.tf-player { flex: none; display: flex; gap: 14px; }
+/* A player: the cover (its size and room: hometiles.css), beside it what plays, its buttons and the playhead, level with
+   its edges (#5997), and at 4×3 what else there is */
+.tile.low:not(.deck) > .tile-face:has(.tf-mid, .tf-player) { padding: var(--pad) 14px var(--pad) var(--pad); }
+.tf-player { flex: none; display: flex; gap: 14px; height: var(--ic); }
 .tf-side b { font-size: var(--fs-text); }
-.tf-btns { display: flex; align-items: center; gap: 4px; margin: auto 0 0 -6px; }
+.tf-btns { display: flex; align-items: center; gap: 4px; margin: auto 0 auto -6px; }
 .tf-btn { flex: none; width: 40px; height: 40px; border-radius: 20px; color: var(--text); font-size: 20px;
           display: flex; align-items: center; justify-content: center; padding: 0; }
 .tf-btn:active { background: var(--sel); }
 .tf-btn.tf-main { width: 44px; height: 44px; border-radius: 22px; background: var(--primary); color: var(--bg); }
 .tf-main svg { fill: currentColor; }
 .tf-side .tf-main:first-child { margin-left: 6px; }
-.tf-head { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; font-size: var(--fs-caption); color: var(--muted);
-           font-variant-numeric: tabular-nums; }
+.tf-head { flex: none; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.tf-head span { font-size: var(--fs-caption); line-height: 1.3; }
 .tf-track { flex: 1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .tf-track i { display: block; height: 100%; width: 0; background: var(--primary); }
 .tf-more, .tile.deck > .tile-face { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.tf-more { padding-top: 8px; }
 .tile.deck > .tile-face:empty { display: none; }
 .tf-sec { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--primary); }
 
@@ -60,8 +61,6 @@
   .tf-ic { width: 32px; height: 32px; background: none; }
   .tf-ic svg { width: 28px; height: 28px; }
   .tf-line .tf-words > * { line-height: 1.25; }
-  .tf-pic.tf-mid { width: 44px; height: 44px; }
-  .tile[data-at="4"] .tf-pic.tf-big { --big: 98px; }
   /* Tasks' rows have two lines at 4×2 too (#5996): there is room for two of them, and the chip has the count */
   .tile[data-tile="tasks"][data-at="3"] .tf-row:nth-child(n + 3) { display: none; }
   .tf-rows .tf-pic { width: 32px; height: 32px; }

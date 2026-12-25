@@ -61,7 +61,7 @@ export function place(box, list, sizes, pinned) {
   const spans = lowSpans(low.length), g = sized && cells(box);
   const talls = PHONE.matches ? tall.length : Math.ceil(tall.length / 2);
   const got = sized && pack(low.map(t => ({ id: t.id, ...SIZES[sizeOf(t, sizes)] })), g.cols, pinned);
-  if (sized) for (const [k, v] of [["cols", g.cols], ["row", `${g.row}px`], ["gap", `${g.gap}px`], ["talls", talls]]) box.style.setProperty(`--${k}`, v);
+  if (sized) for (const [k, v] of [["cols", g.cols], ["cell", `${g.cell}px`], ["row", `${g.row}px`], ["gap", `${g.gap}px`], ["talls", talls]]) box.style.setProperty(`--${k}`, v);
   for (const t of list) {
     const el = box.querySelector(`[data-tile="${t.id}"]`);
     el.classList.toggle("lone", tall.length % 2 === 1 && t === tall.at(-1));

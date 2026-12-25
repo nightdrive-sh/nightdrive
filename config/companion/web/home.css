@@ -91,7 +91,6 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
    in its column's width), so a short name and state sit together in the middle however high the card is */
 .tile.low { --ic: 48px; display: grid; grid-template-columns: var(--ic) minmax(0, 1fr); grid-template-rows: auto auto;
             align-content: center; gap: 0 14px; padding: 0 16px; }
-.tile.deck { --ic: 56px; }
 .tile-ic { position: absolute; left: 16px; top: calc(50% - var(--ic) / 2); width: var(--ic); height: var(--ic);
            border-radius: 12px; background: var(--sel); color: var(--accent); display: flex; align-items: center;
            justify-content: center; }

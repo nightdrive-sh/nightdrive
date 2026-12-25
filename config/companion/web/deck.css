@@ -1,5 +1,8 @@
-/* The home's Now playing tile (tiledeck.js, #4288): the cover in the low card's box (home.css), the title and
-   artist · album beside it, the playhead under them, the buttons at the right. ♡ only where the tile has room. */
+/* The home's Now playing tile (tiledeck.js, #4288): the cover in the low card's box (home.css), as high as the tile less
+   the same room above, below and on its left (--pad, #5997), the title and artist · album beside it, the playhead under
+   them, the buttons at the right. ♡ only where the tile has room. */
+.tile.deck.low { --pad: 10px; --ic: 66px; padding-left: var(--pad); }
+.tile.deck .tile-ic { left: var(--pad); }
 .tile.deck { grid-template-columns: var(--ic) minmax(0, 1fr) auto; grid-template-rows: auto auto auto; }
 .tile.deck .tile-ic { overflow: hidden; }
 .tile.deck .tile-ic img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -21,7 +24,11 @@
 .dk-like.liked { color: var(--primary); }
 .dk-like.liked svg { fill: currentColor; }
 @container (max-width: 420px) { .dk-like { display: none; } }
-@container (max-width: 300px) { .dk-btn:not(.dk-main) { display: none; } }
+/* A narrow tile a row high (an upright iPad's three in a row): ⏯ alone, no playhead, whose times ran under it (#5997) */
+@container (max-width: 300px) {
+  .tile.deck:not([data-at="3"], [data-at="4"]) :is(.dk-btn:not(.dk-main), .dk-bar) { display: none; }
+  .tile.deck:not([data-at="3"], [data-at="4"]) .dk-main { margin: 0; }
+}
 
 /* The computer off (off.css dims the card, its state gone): no playhead, the last track's title alone, centred beside
    the buttons */
@@ -36,18 +43,17 @@ body.machine-off .tile.deck .tile-name { grid-row: 1 / 4; align-self: center; }
   .tile.deck:not([data-at="3"], [data-at="4"]) .dk-bar { display: none; }
 }
 
-/* In sizes (hometiles.css, #5960): 1×1 the cover, 2×1 what plays, 4×1 as above, then a player: a cover as high as the rows leave with the
-   buttons beside it and the playhead under both, and at 4×3 what comes next (tiledeck.js) */
+/* In sizes (hometiles.css, #5960, which has the cover's): 1×1 the cover, 2×1 what plays, 4×1 as above, then a player: the
+   title level with the cover's upper edge, the buttons, and the playhead level with its lower one (#5997); at 4×3 what
+   comes next under them (tiledeck.js) */
 .sized > .deck[data-at="1"] :is(.dk-bar, .dk-btns) { display: none; }
-.sized > .deck[data-at="1"] { grid-template-columns: var(--ic) minmax(0, 1fr); }
-.sized > .tile.deck.low:is([data-at="3"], [data-at="4"]) { --ic: calc(2 * var(--row) + var(--gap) - 52px); grid-template-columns: var(--ic) minmax(0, 1fr);
-  grid-template-rows: auto auto calc(var(--ic) - 40px) 30px; align-content: start; }
-.sized > .tile.deck.low[data-at="4"] { --ic: calc(3 * var(--row) + 2 * var(--gap) - 148px); grid-template-rows: auto auto calc(var(--ic) - 40px) 30px minmax(0, 1fr); align-content: stretch; }
-.sized > .tile.deck.low:is([data-at="3"], [data-at="4"]) .tile-ic { top: 10px; border-radius: 12px; }
-.sized > .deck:is([data-at="3"], [data-at="4"]) .dk-btns { grid-column: 2; grid-row: 3; align-self: end; margin-left: -6px; }
-.sized > .deck:is([data-at="3"], [data-at="4"]) .dk-bar { grid-column: 1 / -1; grid-row: 4; padding: 0; }
-.sized > .deck[data-at="4"] > .tile-face { grid-column: 1 / -1; grid-row: 5; }
-/* A phone's rows leave less: a cover of its own height there, and what comes next a line each */
-@media (max-width: 600px) {
-  .sized > .tile.deck.low[data-at="4"] { --ic: 98px; }
-}
+.sized > .tile.deck[data-at="1"] { grid-template-columns: var(--ic) minmax(0, 1fr); column-gap: 12px; padding-right: 14px; }
+/* 2×1 where a row is higher: a full cover would leave the title a few letters */
+@media (min-width: 601px) { .sized > .tile.deck[data-at="1"] { --pad: 15px; } }
+.sized > .tile.deck.low:is([data-at="3"], [data-at="4"]) { padding: var(--pad) 14px var(--pad) var(--pad); column-gap: 14px; align-content: stretch;
+  grid-template-columns: var(--ic) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto calc(var(--high) - 2 * var(--pad) - var(--ic)); }
+.sized > .tile.deck:is([data-at="3"], [data-at="4"]) .tile-ic { top: var(--pad); }
+.sized > .deck:is([data-at="3"], [data-at="4"]) .dk-btns { grid-column: 2; grid-row: 3; margin: 0 0 0 -6px; }
+.sized > .deck:is([data-at="3"], [data-at="4"]) .dk-bar { grid-row: 4; padding: 0; line-height: 1.3; }
+.sized > .deck[data-at="4"] > .tile-face { grid-column: 1 / -1; grid-row: 5; padding-top: 8px; }
+body.machine-off .sized > .tile.deck:is([data-at="3"], [data-at="4"]) .tile-name { grid-row: 1; }

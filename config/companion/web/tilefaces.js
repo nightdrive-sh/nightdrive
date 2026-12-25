@@ -67,8 +67,8 @@ export function podcastsFace(at) {
   const more = at > 3 ? rows(2) : [];
   return `<div class="tf-player">${pic(e, "tf-big")}<div class="tf-side"><b>${esc(e.title)}</b><span>${esc(e.podcast)}</span>
       <div class="tf-btns">${has ? button("back", `Back ${back} seconds`, glyph("rotate-ccw")) : ""}${playButton(e)}${
-        has ? button("on", `On ${on} seconds`, glyph("rotate-cw")) : ""}</div></div></div>
-    <div class="tf-head"><span class="tf-at"></span><span class="tf-track"><i></i></span><span>${clock(secs(e))}</span></div>
+        has ? button("on", `On ${on} seconds`, glyph("rotate-cw")) : ""}</div>
+      <div class="tf-head"><span class="tf-at"></span><span class="tf-track"><i></i></span><span>${clock(secs(e))}</span></div></div></div>
     ${more.length ? `<div class="tf-more"><div class="tf-sec">New episodes</div>${more.join("")}</div>` : ""}`;
 }
 

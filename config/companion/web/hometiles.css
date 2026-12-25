@@ -20,16 +20,28 @@
 .has-askfab section.home.sized > .tile.low:last-child { padding-right: 14px; }
 
 /* 2×1 is a phone's low tile at any width */
-.sized > .tile.low:not([data-at="2"].deck) { --ic: 44px; padding: 10px 14px; column-gap: 12px; }
-.sized > .tile.low:not([data-at="2"].deck) .tile-ic { left: 14px; border-radius: 11px; }
+.sized > .tile.low:not(.deck) { --ic: 44px; padding: 10px 14px; column-gap: 12px; }
+.sized > .tile.low:not(.deck) .tile-ic { left: 14px; border-radius: 11px; }
 .sized > .tile.low .tile-name { font-size: var(--fs-text); }
 .sized > .tile.low .tile-state { font-size: var(--fs-small); }
 .sized > .tile.low[data-at="1"] :is(.sep, .sep ~ *) { display: none; }
 @media (max-width: 600px) {
-  .sized > .tile.low.low:not([data-at="2"].deck) { padding: 0 14px; }
-  .sized > .tile.low.low:not([data-at="2"].deck):not(.deck) { --ic: 32px; }
-  .sized > .tile.low.low.deck:is([data-at="3"], [data-at="4"]) { padding-block: 10px; }
+  .sized > .tile.low.low:not(.deck) { --ic: 32px; padding: 0 14px; }
 }
+/* A player's cover (Now playing, deck.css; Podcasts, tilefaces.css; #5997): as high as the tile less the same room above,
+   below and on its left (--pad), the words, buttons and playhead in one column on its right. That column keeps --beside,
+   the times with a bar between them: where the tile is too narrow for it (a 320 px phone) the cover is smaller and the
+   room round it larger, still the same on each side. 4×3 has a list under it, --under high with its gap.
+   (28 px: the gap beside the cover and the room at the right; 2 px: the tile's border) */
+.sized > .tile:is(.deck, [data-tile="podcasts"]) { --pad: 10px; --beside: 136px; --under: 104px; --across: calc(4 * var(--cell) + 3 * var(--gap) - 2px); }
+@media (max-width: 600px) { .sized > .tile:is(.deck, [data-tile="podcasts"]) { --under: 80px; } }
+/* (.low twice: over the other low tiles' icon above, which Podcasts has at its two smallest sizes) */
+.sized > .tile.low.low:is(.deck[data-at], [data-tile="podcasts"][data-at="2"]) { --ic: calc(var(--row) - 2px - 2 * var(--pad)); }
+.sized > .tile.low.low.deck[data-at="0"][data-at] { --ic: calc(min(var(--row), var(--cell)) - 2px - 2 * var(--pad)); }
+.sized > .tile.low.low:is(.deck, [data-tile="podcasts"])[data-at="3"][data-at] { --high: calc(2 * var(--row) + var(--gap) - 2px);
+  --pad: max(10px, var(--beside) + 28px + var(--high) - var(--across)); --ic: calc(var(--high) - 2 * var(--pad)); }
+.sized > .tile.low.low:is(.deck, [data-tile="podcasts"])[data-at="4"][data-at] { --high: calc(3 * var(--row) + 2 * var(--gap) - 2px);
+  --ic: min(var(--high) - 2 * var(--pad) - var(--under), var(--across) - var(--pad) - 28px - var(--beside)); }
 /* 1×1: the icon, or what plays' cover, alone */
 .sized > .tile[data-at="0"] > :not(.tile-ic, .tile-handle) { display: none; }
 .sized > .tile.low[data-at="0"][data-at] .tile-ic { left: calc(50% - var(--ic) / 2); }
