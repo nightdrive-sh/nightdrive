@@ -9,6 +9,7 @@ import re
 import sys
 from pathlib import Path
 
+import car as cars
 import fetch
 import geolink
 import nominatim
@@ -96,17 +97,48 @@ def letter(n):
     return chr(ord("A") + n)
 
 
+def percent(text):
+    if not text.isdecimal() or not 1 <= int(text) <= 100:
+        raise argparse.ArgumentTypeError("must be from 1 to 100")
+    return int(text)
+
+
+def charged(found, charge):
+    """The answer of a route by car with what is left in the user's electric car: car, and each way's charge (car.py's arrive)"""
+    mine = prefs.car()
+    if found["mode"] != "car" or not mine:
+        if charge:
+            raise fetch.Error("Give your electric car in Maps' settings first (⌘, then y)." if found["mode"] == "car" else "--charge is for a route by car.")
+        return found
+    mine["start"] = charge or mine["start"]
+    for r in found["routes"]:
+        r["charge"] = cars.arrive(r, mine)
+    return {**found, "car": mine}
+
+
+def left(percent):
+    return "not enough charge" if percent is None else f"about {percent} %"
+
+
+def tell_charge(d, r):
+    """The charge at the end, and where it runs out"""
+    out = r["charge"]["out"]
+    return left(r["charge"]["at"][-1]) + (f": it runs out after {far(out, prefs.imperial())}" if out is not None else " on arrival")
+
+
 def tell_route(d):
     imperial = prefs.imperial()
     print(f"{through(d)}, {valhalla.WORDS[d['mode']]}")
     for i, r in enumerate(d["routes"]):
         more = [f"via {r['via']}"] * bool(r["via"]) + ["toll"] * r["toll"] + ["ferry"] * r["ferry"]
         print(f"{'' if i == 0 else 'or '}{long(r['seconds'])}, {far(r['metres'], imperial)}{'  (' + ', '.join(more) + ')' if more else ''}")
+        if "car" in d:
+            print(f"  {d['car']['name']}, {d['car']['start']} % at the start{', winter +%g %%' % d['car']['winter'] if d['car']['winter'] else ''}: {tell_charge(d, r)}")
         heads = {p["step"]: (n, p) for n, p in enumerate(r["parts"])} if d["stops"] else {}
         for at, s in enumerate(r["steps"] if i == 0 else []):
             if at in heads:
                 n, p = heads[at]
-                print(f"{letter(n)} → {letter(n + 1)}  {long(p['seconds'])}, {far(p['metres'], imperial)}")
+                print(f"{letter(n)} → {letter(n + 1)}  {long(p['seconds'])}, {far(p['metres'], imperial)}{', ' + left(r['charge']['at'][n + 1]) if 'car' in d else ''}")
             print(f"  {far(s['metres'], imperial) if s['metres'] else '':>8}  {s['text']}")
 
 
@@ -120,7 +152,7 @@ def chargers(a):
     import chargers as points
     if a.route:
         all_of = places(a.route[0], a.via, a.route[1], a.lang)
-        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], **points.between(all_of, a.connector, a.power, a.way)}
+        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], **points.between(all_of, a.connector, a.power, a.way, prefs.car())}
     if a.via:
         raise fetch.Error("--via needs --route FROM TO.")
     at = a.near or last()[0]
@@ -130,9 +162,10 @@ def chargers(a):
 
 
 def tell_chargers(d):
+    import chargers as points
     imperial = prefs.imperial()
     if "way" in d:
-        print(f"{through(d)}, {far(d['way']['metres'], imperial)}: {d['power']} kW or more")
+        print(f"{through(d)}, {far(d['way']['metres'], imperial)}: {d['power']} kW or more{', ' + points.words(d['connector']) if d['connector'] else ''}")
     for s in d["sites"]:
         free = f"{s['free']} of {s['total']} free" if s["state"] != "unknown" else "availability unknown"
         slower = f" ({s['kw_free']:g} kW)" if 0 < s["kw_free"] < s["kw"] else ""
@@ -213,6 +246,7 @@ def main():
     s.add_argument("end", metavar="TO")
     via(s)
     s.add_argument("--mode", choices=valhalla.MODES, help="default: the one in Maps' settings, or car")
+    s.add_argument("--charge", type=percent, metavar="PERCENT", help="your electric car's charge at the start (default: the one last used in Maps)")
     s = command("chargers", "charging points near a place or along a driving route (Finland)")
     where = s.add_mutually_exclusive_group()
     where.add_argument("--near", type=point, help="LAT,LNG (default: the last map view)")
@@ -242,8 +276,8 @@ def main():
             found = nominatim.here(*a.point, a.zoom, a.lang)
         elif a.do == "route":
             all_of, mode = places(a.start, a.via, a.end, a.lang), a.mode or prefs.mode()
-            found = {"mode": mode, "from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1],
-                     "routes": valhalla.route([(p["lat"], p["lng"]) for p in all_of], mode)}
+            found = charged({"mode": mode, "from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1],
+                             "routes": valhalla.route([(p["lat"], p["lng"]) for p in all_of], mode)}, a.charge)
         elif a.do == "chargers":
             found = chargers(a)
         elif a.do == "where":

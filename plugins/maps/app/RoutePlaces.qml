@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "Charge.js" as Charge
 import "Stops.js" as Stops
 
 // A route's places in the sidebar: where from, the stops, where to, each with the letter it has on the map. A click picks
@@ -67,11 +68,22 @@ ColumnLayout {
                 }
             }
             Text {
-                anchors { left: badge.right; leftMargin: 10; right: parent.right; rightMargin: gone.visible ? 34 : 10; verticalCenter: parent.verticalCenter }
+                anchors { left: badge.right; leftMargin: 10; right: parent.right; rightMargin: gone.visible ? 34 : there.text ? there.width + 18 : 10; verticalCenter: parent.verticalCenter }
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: row.modelData ? row.modelData.name : row.picked ? "Search or click the map" : row.first ? "Choose a start" : "Choose a destination"
                 color: row.modelData ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
+            }
+            // The charge there, in the user's electric car; the start's is under the places, where it is set
+            Text {
+                id: there
+                readonly property var percent: root.route.charge && !root.still && row.index > 0 ? root.route.charge.at[row.index] : undefined
+                visible: text !== "" && !gone.visible
+                anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                textFormat: Text.PlainText
+                text: percent === undefined ? "" : percent === null ? "No charge" : "~" + percent + " %"
+                color: percent === null ? root.c.danger : Charge.low(percent) ? root.c.warning : root.c.dim
+                font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
             }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             AppRightTap { id: menuTap; enabled: !!row.modelData && !root.still; onTapped: point => root.menuFor(row, point.position) }

@@ -134,7 +134,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Recorder | `~/.config/recorder/settings.json`, but the mic | `recorder/` | – |
 | Photos | in `settings/`: the folders hidden from the timeline | `photos.json` (`hidden`) | – (read when used) |
 | Podcasts | in `settings/`: how far back and on a skip goes, and whether Up Next is downloaded by itself | `podcasts.json` (`back`, `on`, `downloads`) | – (watched) |
-| Maps | in `settings/`: the default travel mode, the units, which charging points show, whether Maps may find your location and whether Home and Work have been asked for (they are Locations; its favourites go through the [Hub](hub.md#maps-favourites)) | `maps.json` (`mode`, `units`, `chargerPower`, `chargerPlug`, `locate`, `homeAsked`) | – (watched) |
+| Maps | in `settings/`: the default travel mode, the units, which charging points show, your electric car with its charge at the start and winter's extra, whether Maps may find your location and whether Home and Work have been asked for (they are Locations; its favourites go through the [Hub](hub.md#maps-favourites)) | `maps.json` (`mode`, `units`, `chargerPower`, `chargerPlug`, `car`, `carStart`, `carWinter`, `carWinterOn`, `locate`, `homeAsked`) | – (watched) |
 | Forge in the top bar | in `settings/` (what it shows, changed with a right click on its icon) | `forge.json` (`bar`) | – (read at each update) |
 | Controllers | in `settings/`: the action of each knob, pad and button you changed (`"launchkey-mk3.knob1": "volume.system"`, `""` for none) | `controllers.json` | – (watched) |
 | Studio | in `settings/`: the metronome, on or off, its volume and the count-in | `studio.json` | – (watched) |

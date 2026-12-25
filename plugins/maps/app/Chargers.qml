@@ -12,6 +12,8 @@ Item {
     property bool on: false
     readonly property string kind: "Charging point"     // lib/chargers.py's KIND: how a place is known to be one
     readonly property var plugWords: ({ "": "Any plug", ccs: "CCS", type2: "Type 2", chademo: "CHAdeMO" })
+    // A plug's name in the choices: the user's own car's is told
+    function plugName(p) { return plugWords[p] + (p && Prefs.car && Prefs.car.plug === p ? " (your car)" : "") }
     readonly property var powerWords: ({ 0: "Any power", 50: "50 kW or more", 150: "150 kW or more" })
 
     property var sites: null            // [[lng, lat, kW, state, free, how many] …], null until read or while off
@@ -22,7 +24,7 @@ Item {
     property string trouble: ""
     property var card: null             // the picked place's: { operators, mark, … }
     property string cardTrouble: ""
-    property var beside: null           // the route's: { sites: [{ a place, kw, state, free, total, price, metres, aside } …], power }
+    property var beside: null           // the route's: { sites: [{ a place, kw, state, free, total, price, metres, aside } …], power, connector }
     property string besideTrouble: ""
     readonly property bool cardBusy: carder.busy
     readonly property bool besideBusy: finder.busy
@@ -96,7 +98,7 @@ Item {
     }
 
     // The route's
-    readonly property string along: on && byCar && route.way ? JSON.stringify([route.places.map(route.at), route.index].concat(filter)) : ""
+    readonly property string along: on && byCar && route.way ? JSON.stringify([route.places.map(route.at), route.index, Prefs.car ? Prefs.car.plug : ""].concat(filter)) : ""
     onAlongChanged: { beside = null; besideTrouble = ""; readBeside() }
     function readBeside() {
         if (!along) { finder.drop(); return }

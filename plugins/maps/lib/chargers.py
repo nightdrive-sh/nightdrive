@@ -7,6 +7,7 @@ import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import car
 import fetch
 import fintraffic as source
 import hours
@@ -26,7 +27,11 @@ CELL = 0.05             # degrees
 
 
 def fits(plug, connector, power):
-    return (not connector or plug[0] == connector) and plug[1] >= power
+    return (not connector or plug[0] in connector.split("+")) and plug[1] >= power
+
+
+def words(connector):
+    return " or ".join(WORDS[c] for c in connector.split("+"))
 
 
 def count(points, states):
@@ -208,13 +213,15 @@ def along(way, connector="", power=0, aside=ASIDE):
     return {"sites": out, "read": now["read"], "trouble": now["trouble"], "country": source.COUNTRY}
 
 
-def between(places, connector="", power=None, number=0):
-    """Those along one of the car's ways through places of the search's, fast ones unless a power is given"""
+def between(places, connector="", power=None, number=0, mine=None):
+    """Those along one of the car's ways through places of the search's, fast ones unless a power is given; with the user's own
+    car (mine: prefs.car's) those it can use"""
+    connector, power = car.fitting(mine, connector, power, FAST)
     ways = valhalla.route([(p["lat"], p["lng"]) for p in places], "car")
     if number >= len(ways):
         raise fetch.Error("That route is no longer available.")
     least = FAST if power is None else power
-    return {"power": least, "way": {"metres": ways[number]["metres"], "seconds": ways[number]["seconds"]}, **along(ways[number], connector, least)}
+    return {"power": least, "connector": connector, "way": {"metres": ways[number]["metres"], "seconds": ways[number]["seconds"]}, **along(ways[number], connector, least)}
 
 
 def main():

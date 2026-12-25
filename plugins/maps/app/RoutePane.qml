@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "Charge.js" as Charge
 import "MapMath.js" as M
 
 // The sidebar's top while a route is open: its places (RoutePlaces), how, and the ways found. Under it come its steps
@@ -47,6 +48,12 @@ ColumnLayout {
         current: root.route.modes.indexOf(root.route.mode)
         onPicked: i => root.route.go(root.route.modes[i])
     }
+    CarCharge {
+        visible: root.route.charged && !root.route.picking
+        Layout.fillWidth: true
+        Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.bottomMargin: 4
+        c: root.c
+    }
     Text {
         readonly property string said: root.route.picking ? "" : root.route.trouble || (root.route.busy ? "Finding a route…" : "")
         visible: said !== ""
@@ -69,11 +76,13 @@ ColumnLayout {
             c: root.c
             glyph: ({ car: "car", bike: "bike", foot: "footprints" })[root.route.mode]
             glyphColor: taken ? root.c.accent : root.c.dim
-            implicitHeight: 50
+            readonly property var charge: root.route.charges[index] || null
+            implicitHeight: charge ? words.height + 16 : 50
             selected: root.index === root.ways + index
             active: root.active
             onClicked: root.shown(root.ways + index)
             Column {
+                id: words
                 anchors { left: parent.left; leftMargin: 40; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 spacing: 1
                 component Line: Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; font.family: root.c.font }
@@ -86,6 +95,15 @@ ColumnLayout {
                     visible: text !== ""
                     text: [way.modelData.via ? "Via " + way.modelData.via : "", way.modelData.toll ? "toll" : "", way.modelData.ferry ? "ferry" : ""].filter(t => t).join(" · ")
                     color: root.c.dim; font.pixelSize: Theme.size.small
+                }
+                // An estimate, and said as one
+                Line {
+                    visible: way.charge !== null
+                    wrapMode: Text.Wrap; elide: Text.ElideNone
+                    readonly property var percent: way.charge ? way.charge.at[way.charge.at.length - 1] : 0
+                    text: !way.charge ? "" : (percent === null ? "Not enough charge: about " + M.distance(Charge.rough(way.charge.out), Prefs.imperial) : "About " + percent + " % on arrival")
+                        + (Prefs.winter ? " · winter +" + Prefs.carWinter + " %" : "")
+                    color: percent === null ? root.c.danger : Charge.low(percent) ? root.c.warning : root.c.dim; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
                 }
             }
         }

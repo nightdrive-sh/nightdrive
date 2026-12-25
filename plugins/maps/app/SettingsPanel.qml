@@ -2,14 +2,15 @@ import QtQuick
 import qs
 import qs.kit
 
-// Maps' settings (⌘, or `maps settings`): Home's and Work's address, how a route begins, the units, which charging points show
+// Maps' settings (⌘, or `maps settings`): Home's and Work's address, the user's electric car, how a route begins, the units, which charging points show
 // and whether where this computer is may be looked up.
-// Saved as each is changed (Prefs; the addresses are Places, asked by HomeWorkCard).
+// Saved as each is changed (Prefs; the addresses are Places, asked by HomeWorkCard; the car's numbers CarPanel).
 AppPanel {
     id: p
     required property QtObject favourites
     signal closed()
     signal addressAsked(string which)
+    signal carAsked()
     visible: false
     cardWidth: Math.min(500, parent ? parent.width - 32 : 500)
     spacing: 20
@@ -29,6 +30,7 @@ AppPanel {
         else if (e.text === "u") Prefs.setUnits(next(units, Prefs.units))
         else if (e.text === "h") addressAsked("home")
         else if (e.text === "w") addressAsked("work")
+        else if (e.text === "y") carAsked()
         else if (e.text === "l") Prefs.setLocate(Prefs.locate !== true)
         else return
         e.accepted = true
@@ -67,6 +69,29 @@ AppPanel {
                     onClicked: p.addressAsked(row.modelData.which)
                 }
             }
+        }
+    }
+    Item {
+        width: parent.width; height: other.height
+        Row {
+            id: mine
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            Name { anchors.verticalCenter: parent.verticalCenter; text: "Your electric car" }
+            KeyCap { c: p.c; keys: "y" }
+        }
+        Name {
+            anchors { left: mine.right; leftMargin: 14; right: other.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            elide: Text.ElideRight
+            text: Prefs.car ? Prefs.car.name : "None"
+            color: p.c.dim
+        }
+        AppButton {
+            id: other
+            anchors.right: parent.right
+            c: p.c; label: Prefs.car ? "Change" : "Add car"
+            tip: Prefs.car ? "" : "A route then tells the charge on arrival"; tipAlign: "right"
+            onClicked: p.carAsked()
         }
     }
     Column {
@@ -110,7 +135,7 @@ AppPanel {
         Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Plug type" } KeyCap { c: p.c; keys: "c" } }
         AppSegments {
             c: p.c
-            options: [{ label: "Any" }, { label: "CCS" }, { label: "Type 2" }, { label: "CHAdeMO" }]
+            options: Prefs.plugs.map((plug, i) => ({ label: ["Any", "CCS", "Type 2", "CHAdeMO"][i], tip: plug && Prefs.car && Prefs.car.plug === plug ? "Your car's" : "" }))
             current: Prefs.plugs.indexOf(Prefs.plug)
             onPicked: i => Prefs.setPlug(Prefs.plugs[i])
         }

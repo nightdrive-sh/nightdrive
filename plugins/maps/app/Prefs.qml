@@ -24,6 +24,26 @@ Singleton {
     readonly property bool homeAsked: file.values.homeAsked === true
     // Whether where this computer is may be looked up with GeoClue (lib/here.py): undefined until the user has said
     readonly property var locate: typeof file.values.locate === "boolean" ? file.values.locate : undefined
+    // The user's own electric car (CarPanel): { name, usable (kWh), use (kWh/100 km), plug, dc, ac (kW, 0: not known) }, or null
+    // when none is given or its numbers can't be used. lib/car.py reads the same
+    readonly property var carPlugs: ["ccs", "chademo", "type2"]
+    readonly property var car: {
+        const c = file.values.car
+        if (!c || !within(c.usable, 1, 500) || !within(c.use, 1, 200)) return null
+        return { name: typeof c.name === "string" && c.name ? c.name : "Your car", usable: c.usable, use: c.use, plug: carPlugs.includes(c.plug) ? c.plug : "ccs",
+                 dc: within(c.dc, 0, 5000) ? c.dc : 0, ac: within(c.ac, 0, 5000) ? c.ac : 0 }
+    }
+    // The charge a route starts with, in per cent, and what the winter adds to the consumption while it is on
+    readonly property int carStart: within(file.values.carStart, 1, 100) ? file.values.carStart : 80
+    readonly property int carWinter: within(file.values.carWinter, 0, 200) ? file.values.carWinter : 25
+    readonly property bool winter: file.values.carWinterOn === true
+    function within(v, least, most) { return typeof v === "number" && isFinite(v) && v >= least && v <= most }
+    function setCar(car) { file.set({ car: car }) }         // null: none
+    // What CarPanel changes, as it is now, and back to it (Undo)
+    function carKept() { return { car: file.values.car || null, carWinter: file.values.carWinter === undefined ? null : file.values.carWinter, carWinterOn: file.values.carWinterOn || null } }
+    function putCar(kept) { file.set(kept) }
+    function setCarStart(percent) { file.set({ carStart: Math.max(5, Math.min(100, percent)) }) }
+    function setWinter(on, percent) { file.set(Object.assign({ carWinterOn: on || null }, percent === undefined ? {} : { carWinter: percent })) }
     function setLocate(yes) { file.set({ locate: yes }) }
     function setHomeAsked() { if (!homeAsked) file.set({ homeAsked: true }) }
     function setPlug(p) { file.set({ chargerPlug: p || null }) }

@@ -21,13 +21,13 @@ AppFloatCard {
             id: plug
             c: root.c; glyph: "plug"; on: Prefs.plug !== ""
             label: root.chargers.plugWords[Prefs.plug]; tip: "Plug type"; keys: "⇧C"; tipAlign: "right"
-            onClicked: menu.openFor(plug, Prefs.plugs.map(p => ({ text: root.chargers.plugWords[p], glyph: p === Prefs.plug ? "check" : "", plug: p })))
+            onClicked: menu.openFor(plug, Prefs.plugs.map(p => ({ text: root.chargers.plugName(p), glyph: p === Prefs.plug ? "check" : "", plug: p })))
         }
     }
     AppMenu {
         id: menu
         c: root.c
-        search: false; menuWidth: 190
+        search: false; menuWidth: 200
         function openFor(button, items) { openAt(root, Qt.point(row.x + button.x, root.height + 6), items) }
         onPicked: item => { if (item.plug !== undefined) Prefs.setPlug(item.plug); else Prefs.setPower(item.power) }
     }

@@ -5,7 +5,7 @@ map needs (a route's line has thousands of points) and without what the user kee
   search [--near LAT,LNG] [--limit N] -- WORDS   places and addresses
   search --kind KIND --near LAT,LNG [--open]     the nearest restaurants, petrol stations … (services.py)
   place PLACE                                    all of one
-  route [--mode MODE] -- FROM TO [STOP …]        the way there, by the stops in their order
+  route [--mode MODE] [--charge PERCENT] -- FROM TO [STOP …]        the way there, by the stops in their order
   chargers --near LAT,LNG | --route FROM TO [--via STOP …]   charging points (Finland) [--power N] [--connector C]
   favourites                                     those saved in Maps
   save [--name NAME] [--note TEXT] -- PLACE      puts one in Favourites
@@ -23,6 +23,7 @@ import os
 import re
 import sys
 
+import car as cars
 import cli
 import favourites
 import fetch
@@ -142,16 +143,27 @@ def places(a):
 
 
 def way(r):
-    return {"minutes": round(r["seconds"] / 60), "km": round(r["metres"] / 1000, 1), "via": r["via"], "toll": r["toll"], "ferry": r["ferry"]}
+    return {"minutes": round(r["seconds"] / 60), "km": round(r["metres"] / 1000, 1), "via": r["via"], "toll": r["toll"], "ferry": r["ferry"], **charge(r)}
+
+
+def charge(r):
+    """What is left of the charge at the end of a way, or with stops at each of them too (parts tell it)"""
+    if "charge" not in r:
+        return {}
+    out = r["charge"]["out"]
+    return {"charge_at_end": r["charge"]["at"][-1], "runs_out_after_km": None if out is None else round(out / 1000, 1)}
 
 
 def route(a):
     by, mode = places(a), a.mode or prefs.mode()
-    ways = valhalla.route([(p["lat"], p["lng"]) for p in by], mode)
+    d = cli.charged({"mode": mode, "routes": valhalla.route([(p["lat"], p["lng"]) for p in by], mode)}, a.charge)
+    ways, mine = d["routes"], d.get("car")
     steps = [{"text": s["text"], "metres": s["metres"]} for s in ways[0]["steps"]]
-    parts = [{"from": by[i]["name"], "to": by[i + 1]["name"], "minutes": round(p["seconds"] / 60), "km": round(p["metres"] / 1000, 1), "first_step": p["step"] + 1}
+    parts = [{"from": by[i]["name"], "to": by[i + 1]["name"], "minutes": round(p["seconds"] / 60), "km": round(p["metres"] / 1000, 1), "first_step": p["step"] + 1,
+              **({"charge_at_end": ways[0]["charge"]["at"][i + 1]} if mine else {})}
              for i, p in enumerate(ways[0]["parts"])]
     return {"mode": mode, "from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]], "parts": parts} if len(by) > 2 else {}),
+            **({"car": {"name": mine["name"], "charge_at_start": mine["start"], "kwh": mine["usable"], "kwh_100km": mine["use"], "winter_extra_percent": mine["winter"]}} if mine else {}),
             **way(ways[0]), "steps": steps[:STEPS],
             "steps_left_out": max(0, len(steps) - STEPS), "other_ways": [way(r) for r in ways[1:]]}
 
@@ -170,9 +182,9 @@ def chargers_of(a):
     if a.route:
         a.start, a.end = a.route
         by = places(a)
-        d = chargers.between(by, a.connector, a.power)
+        d = chargers.between(by, a.connector, a.power, mine=prefs.car())
         rows = [charging(p) for p in d["sites"]]
-        return {"from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]]} if a.via else {}), "at_least_kw": d["power"], "chargers": rows[:CHARGERS],
+        return {"from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]]} if a.via else {}), "at_least_kw": d["power"], "plug": d["connector"], "chargers": rows[:CHARGERS],
                 "left_out": max(0, len(rows) - CHARGERS), "country": d["country"], "trouble": d["trouble"]}
     if a.via:
         raise fetch.Error("Stops need from and to.")
@@ -233,6 +245,7 @@ def main():
     s.add_argument("start")
     s.add_argument("end")
     s.add_argument("via", nargs="*")
+    s.add_argument("--charge", type=cli.percent)
     s.add_argument("--mode", choices=valhalla.MODES)
     s = command("chargers")
     where = s.add_mutually_exclusive_group(required=True)

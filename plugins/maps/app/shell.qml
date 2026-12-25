@@ -10,6 +10,7 @@ import "Stops.js" as Stops
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, changed by RouteHands);
+// the electric car CarPanel, what is left in it on a route Charge.js;
 // where this computer is Here (asked for by HereAsk, its words HereCard);
 // services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
@@ -279,6 +280,9 @@ ShellRoot {
                     "⇧L": () => win.goHere(),
                     m: () => { if (!route.open) return keys.pass; route.turnMode() },
                     b: () => { if (!route.open) return keys.pass; route.swap() },
+                    "<": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart - 5) },
+                    ">": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart + 5) },
+                    "⇧W": () => { if (!route.charged) return keys.pass; Prefs.setWinter(!Prefs.winter) },
                     w: () => card.openWebsite(),
                     "←": () => map.pan(-1, 0), "→": () => map.pan(1, 0),
                     "+": () => map.zoomBy(1), "=": () => map.zoomBy(1), "-": () => map.zoomBy(-1),
@@ -292,7 +296,7 @@ ShellRoot {
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 })
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
+                navOwn: ({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -494,6 +498,15 @@ ShellRoot {
             behind: content
             favourites: favourites
             onAddressAsked: which => { close(); win.askAddress(which) }
+            onCarAsked: { close(); car.begin() }
+            onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+        }
+        CarPanel {
+            id: car
+            c: win.look
+            behind: content
+            onSaved: was => toast.show(Prefs.car.name + " saved", { action: "Undo", run: () => Prefs.putCar(was) })
+            onRemoved: was => toast.show("Your car removed", { action: "Undo", run: () => Prefs.putCar(was) })
             onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
         }
         HereAsk {
@@ -554,6 +567,9 @@ ShellRoot {
             if (p.key) win.goFavourite(favourites.list.find(f => f.key === p.key) || p); else lookup.pick(p)
         }
         function openSettings(): void { settings.open() }
+        // The panel of the user's electric car
+        function openCar(): void { car.begin() }
+        function openCarList(): void { if (tests && car.visible) car.choose() }
         // `maps address home|work`, and Settings › Network › Locations: asks for it
         function address(which: string): void { if (["home", "work"].includes(which)) win.askAddress(which) }
         // The services of a kind (lib/kinds.json) in the view, as its button in the empty search: for the tests and pictures
@@ -588,7 +604,7 @@ ShellRoot {
                                                   // Where the user is never comes out here, only what is said of it; nor the view that shows it (map.told)
                                                   here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
                                                   route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode,
-                                                      busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]) } : null }, tests ? map.view : map.told))
+                                                      busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge } : null }, tests ? map.view : map.told))
         }
     }
     AppReload {}

@@ -25,6 +25,12 @@ def mode():
     return m if m in MODES else "car"
 
 
+def car():
+    """The user's electric car with the charge it starts with and the winter's extra (car.py), or None"""
+    import car as cars
+    return cars.read(_read())
+
+
 def locate():
     """Whether GeoClue may be asked where this computer is (here.py): None until the user has said"""
     may = _read().get("locate")

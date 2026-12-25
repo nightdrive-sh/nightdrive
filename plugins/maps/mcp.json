@@ -38,19 +38,20 @@
     {
       "name": "maps_route",
       "title": "Get directions",
-      "description": "The way from one place to another by car, by bike or on foot: minutes, km, via (the street it goes the longest on), toll, ferry, steps ({text, metres}; steps_left_out: how many more there are) and other_ways (none with stops). With via it goes by those stops, in that order (it isn't made shorter by another); there and back is the same place as from and to, with the far one in via: stops are the places taken, and parts the way from each to the next ({from, to, minutes, km, first_step: its first in steps, counted from 1}). No time spent at a stop is counted. The answer's from, to and stops say which places were taken: check them when one was an address, and name its town. The times know nothing of the traffic, and there is no public transport. Where the user's own Locations are (home, work) isn't told to Claude: ask them for an address.",
+      "description": "The way from one place to another by car, by bike or on foot: minutes, km, via (the street it goes the longest on), toll, ferry, steps ({text, metres}; steps_left_out: how many more there are) and other_ways (none with stops). With via it goes by those stops, in that order (it isn't made shorter by another); there and back is the same place as from and to, with the far one in via: stops are the places taken, and parts the way from each to the next ({from, to, minutes, km, first_step: its first in steps, counted from 1}). No time spent at a stop is counted. The answer's from, to and stops say which places were taken: check them when one was an address, and name its town. The times know nothing of the traffic, and there is no public transport. When the user has given Maps their electric car, a route by car has car (name, charge_at_start in per cent, kwh usable, kwh_100km, winter_extra_percent: 0 when it isn't on) and charge_at_end, on each part and other way too: the per cent left on arrival, null when the charge isn't enough, and then runs_out_after_km tells where on the way it ends. That is an estimate from the distance, the speed and the car's consumption (say about): it knows nothing of the weather, hills or load, and counts no charging at the stops. Where the user's own Locations are (home, work) isn't told to Claude: ask them for an address.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "from": {"type": "string", "title": "From", "description": "A place from maps_search, LAT,LNG, an address, or a favourite's name", "minLength": 2, "maxLength": 200},
           "to": {"type": "string", "title": "To", "description": "The same", "minLength": 2, "maxLength": 200},
           "via": {"type": "array", "title": "Stops", "description": "Stops on the way, in their order; each as from", "items": {"type": "string", "minLength": 2, "maxLength": 200}, "minItems": 1, "maxItems": 8},
-          "mode": {"type": "string", "title": "Travel mode", "description": "Default: as the user chose in Maps' settings, else car", "enum": ["car", "bike", "foot"]}
+          "mode": {"type": "string", "title": "Travel mode", "description": "Default: as the user chose in Maps' settings, else car", "enum": ["car", "bike", "foot"]},
+          "charge": {"type": "integer", "title": "Charge at the start", "description": "Per cent, for the user's electric car (default: the one they last used in Maps)", "minimum": 1, "maximum": 100}
         },
         "required": ["from", "to"],
         "additionalProperties": false
       },
-      "command": ["maps", "claude", "route", ["--mode={mode}"], "--", "{from}", "{to}", ["{via}"]],
+      "command": ["maps", "claude", "route", ["--mode={mode}"], ["--charge={charge}"], "--", "{from}", "{to}", ["{via}"]],
       "timeout": 60,
       "class": "read",
       "area": "maps"
@@ -58,7 +59,7 @@
     {
       "name": "maps_chargers",
       "title": "Find charging points",
-      "description": "Charging points for electric cars in Finland, from the operators' open data (Fintraffic): those nearest a point (near), or those within 2 km of the car's way from one place to another (from and to, by the stops in via), in driving order. Give near, or from and to. Each has name, where, operators, kw (its strongest that fits), points (how many), free (how many now, of all that fit; null: not known), free_kw (the strongest of the free ones; 0: none is), price (now, per kWh or hour, of the plugs of free_kw, else of kw; with VAT unless it says + VAT; null: not known, don't guess), price_notes (what else it costs and on what terms: tell the user those that matter), place (LAT,LNG, for maps_place, maps_route and maps_favourite_add) and km: from near as the crow flies, or from the start along the way, with km_aside from it. Along a way only those of 50 kW and more come unless power is given; left_out tells how many more there are. trouble says why the free ones aren't known. It knows nothing of the car's range, nor of other countries. Where the user's own Locations are isn't told to Claude: ask them for an address.",
+      "description": "Charging points for electric cars in Finland, from the operators' open data (Fintraffic): those nearest a point (near), or those within 2 km of the car's way from one place to another (from and to, by the stops in via), in driving order. Give near, or from and to. Each has name, where, operators, kw (its strongest that fits), points (how many), free (how many now, of all that fit; null: not known), free_kw (the strongest of the free ones; 0: none is), price (now, per kWh or hour, of the plugs of free_kw, else of kw; with VAT unless it says + VAT; null: not known, don't guess), price_notes (what else it costs and on what terms: tell the user those that matter), place (LAT,LNG, for maps_place, maps_route and maps_favourite_add) and km: from near as the crow flies, or from the start along the way, with km_aside from it. Along a way only those of 50 kW and more come unless power is given; left_out tells how many more there are. Along a way those the user's own car can't plug into are left out when Maps knows the car and no connector is given (plug says which: ccs+type2 is either). trouble says why the free ones aren't known. How far the car gets is in maps_route; other countries aren't known. Where the user's own Locations are isn't told to Claude: ask them for an address.",
       "inputSchema": {
         "type": "object",
         "properties": {

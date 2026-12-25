@@ -1,5 +1,6 @@
 import QtQuick
 import qs.kit
+import "Charge.js" as Charge
 import "Stops.js" as Stops
 
 // The way from one place to another (lib/valhalla.py): its ends, the stops between them, how it is gone and what was found.
@@ -29,6 +30,11 @@ Item {
     property string trouble: ""
     readonly property bool busy: wait.running || asker.busy
     readonly property var way: routes[index] || null
+    // The charge left in the user's electric car at each of places, by way: Charge.arrive's, [] without a car
+    readonly property bool charged: open && mode === "car" && Prefs.car !== null
+    readonly property var charges: charged ? routes.map(r => Charge.arrive(r, Prefs.car, Prefs.carStart, Prefs.winter ? Prefs.carWinter : 0)) : []
+    readonly property var charge: charges[index] || null
+    readonly property int outStep: charge && way ? Charge.outStep(way, charge.out) : -1      // where it runs out
     property bool still: false          // found again after a restart: the map stays where it was
 
     signal found()                      // the way there, to be shown whole

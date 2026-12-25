@@ -6,6 +6,7 @@ import json
 import os
 import re
 
+import car
 import fetch
 
 BASE = os.environ.get("MAPS_VALHALLA") or "https://valhalla1.openstreetmap.de"
@@ -14,6 +15,7 @@ AGE = 24 * 3600
 TIMEOUT = 25            # seconds: across a continent takes it a while
 OTHERS = 2              # other ways asked for beside the best one
 STOPS = 8               # between the two ends: FOSSGIS's server takes ten places in all (its error 150)
+FERRY = 28              # its manoeuvre of being on one
 MODES = {"car": "auto", "bike": "bicycle", "foot": "pedestrian"}
 WORDS = {"car": "by car", "bike": "by bike", "foot": "on foot"}
 
@@ -48,7 +50,7 @@ def _said(m, on):
 
 
 def _route(trip):
-    """parts: from each place to the next, { metres, seconds, step and point (where it begins in steps and line) }"""
+    """steps: drive is their metres as an electric car's battery feels them (car.py). parts: from each place to the next, { metres, seconds, step and point (where it begins in steps and line) }"""
     line, steps, parts, streets = [], [], [], {}
     for n, leg in enumerate(trip["legs"]):
         start, on = len(line), n < len(trip["legs"]) - 1
@@ -58,7 +60,7 @@ def _route(trip):
             metres = round(m["length"] * 1000)
             first, last = start + m["begin_shape_index"], start + m["end_shape_index"]
             lng, lat = line[first]
-            steps.append({"text": _said(m, on), "glyph": GLYPHS.get(m["type"], "arrow-up"), "metres": metres, "seconds": round(m["time"]),
+            steps.append({"drive": car.drive(metres, m["time"], m["type"] == FERRY), "text": _said(m, on), "glyph": GLYPHS.get(m["type"], "arrow-up"), "metres": metres, "seconds": round(m["time"]),
                           "lat": lat, "lng": lng, "first": first, "last": last})
             for name in (m.get("street_names") or [])[:1]:
                 streets[name] = streets.get(name, 0) + metres

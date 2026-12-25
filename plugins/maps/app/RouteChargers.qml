@@ -22,7 +22,7 @@ ColumnLayout {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         readonly property string which: !root.chargers.beside ? "" : (root.chargers.beside.power ? root.chargers.beside.power + " kW or more" : "Any power")
-            + (Prefs.plug ? ", " + root.chargers.plugWords[Prefs.plug] : "") + ", within " + M.distance(2000, Prefs.imperial)
+            + (root.chargers.beside.connector ? ", " + root.chargers.plugWords[root.chargers.beside.connector] : "") + ", within " + M.distance(2000, Prefs.imperial)
         text: root.chargers.besideTrouble || (!root.chargers.beside ? "Finding charging points…" : root.list.length ? root.list.length + "  ·  " + which + " of the route"
             : "No charging points along the route (" + which + "). Only " + root.chargers.country + " is covered.")
         color: root.chargers.besideTrouble ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small

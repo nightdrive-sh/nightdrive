@@ -30,6 +30,8 @@ QtObject {
             ["⇧H", "Directions home, from the open place or one you choose"],
             ["m", "Switch between Car, Bike and Walk"],
             ["b", "Reverse the route"],
+            ["<  >", "Less, more charge at the start (with your electric car in Settings)"],
+            ["⇧W", "Winter's extra consumption on or off"],
             Shared.line("new", "New route; with one open, add a stop: the open place, or one you choose"),
             ["⌥↑  ⌥↓", "Move a stop, the start or the destination up, down (or drag it)"],
             Shared.like("delete", "d", "Remove a stop (in the sidebar)"),

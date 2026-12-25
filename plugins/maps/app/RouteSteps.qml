@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "Charge.js" as Charge
 import "MapMath.js" as M
 import "Stops.js" as Stops
 
@@ -67,6 +68,14 @@ ColumnLayout {
                             textFormat: Text.PlainText
                             text: M.distance(row.modelData.metres, Prefs.imperial)
                             color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
+                        }
+                        Text {
+                            visible: root.route.outStep === row.at
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: visible ? "The charge runs out on this stretch, about " + M.distance(Charge.rough(root.route.charge.out), Prefs.imperial) + " from the start" : ""
+                            color: root.c.danger; font.family: root.c.font; font.pixelSize: Theme.size.small
                         }
                     }
                 }

@@ -8,7 +8,7 @@ Your favourites are in the sidebar and on the map, each with its icon (Home a ho
 
 It gives directions from one place to another by car, by bike or on foot, step by step.
 
-For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route.
+For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route. Tell it [your car](#your-electric-car), and a route tells how much charge is left on arrival.
 
 ## Home and Work
 
@@ -43,7 +43,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
 | `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
 | ⌘R | Reload the map, and a route that failed |
-| ⌘, | Settings: Home's and Work's address, the default travel mode, kilometres or miles, the charging points' minimum power and plug, whether Maps may find your location |
+| ⌘, | Settings: Home's and Work's address, [your electric car](#your-electric-car), the default travel mode, kilometres or miles, the charging points' minimum power and plug, whether Maps may find your location |
 | `?` | Maps' keys |
 
 - `maps at 60.17,24.94` opens it at a place; a third number is the zoom (2 the world, 14 a town's streets).
@@ -80,7 +80,7 @@ The empty search (`/`) has a button for each kind: restaurants, cafes, petrol st
 
 ## With Claude
 
-Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
+Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Locations are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
@@ -103,12 +103,25 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `⏎` in the sidebar | Choose another place in a stop's stead |
 | `1`–`3` | Alternative routes, the best first |
 | `j` `k` in the sidebar | Next, previous place, route or step |
+| `<` `>` | With [your electric car](#your-electric-car): less, more charge at the start |
+| `⇧W` | The car's extra consumption in winter on or off |
 | `Esc` | Close the route |
 
-- `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions, by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. There and back: `maps route home home --via cottage`. `--json` for scripts (`parts`: from each place to the next).
+- `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions (`--charge PERCENT`: [your car's](#your-electric-car) charge at the start), by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. There and back: `maps route home home --via cottage`. `--json` for scripts (`parts`: from each place to the next).
 - Times know nothing of the traffic, and there is no guidance as you go.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
+
+## Your electric car
+
+⌘, then `y`: search the make and model, pick the version, and its numbers fill in: usable battery, consumption, plug, and the greatest DC and AC power. Each can be changed, and a car not in the list is written by hand. It is the same on all your computers.
+
+A route by car then tells the charge left at each stop and at the end, from the charge at the start set under the travel mode (80 % at first, then as you left it). Below 10 % it is orange; when there isn't enough, the route says how far it lasts and the steps where it runs out.
+
+- **It is an estimate.** In it are the distance, your car's consumption, and speed: over 90 km/h the drag of the air adds to it, by a typical car (100 km/h a tenth more, 120 a third). Not in it: the weather, hills, wind, load, or charging at a stop. A ferry takes nothing.
+- **Winter** adds a percentage you choose (25 % at first) while the snowflake, `⇧W`, is on. It doesn't follow the temperature.
+- **Consumption** from the list is the usable battery over WLTP's range. WLTP's own kWh/100 km is higher, as it counts charging losses. On the road most cars take more than either: your car's own average is the best number to put there.
+- The list has cars sold in Finland and comes with Maps ([`lib/cars.json`](lib/cars.json)), so nobody learns which one you pick. The figures are the makers' own published ones where we found them, else Wikipedia's; each car has its source. Few makers tell the usable battery, so it often has a source of its own, and where none said which it was, the panel tells. There is no open database with a licence that would do: a car that is missing or wrong is a line in that file.
 
 ## Charging points
 
@@ -119,7 +132,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 - `⇧P` changes the minimum power (any, 50, 150 kW) and `⇧C` the plug type (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
 - On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone.
-- It doesn't know your car: neither its range nor where you should stop.
+- With [your car](#your-electric-car) given, those it can't plug into are left out along a route, and its plug is marked among the choices. Where to stop and for how long it doesn't tell yet.
 - What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
 - `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
 
