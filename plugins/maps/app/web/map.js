@@ -29,11 +29,14 @@ function clicked(e) {
     else alone = setTimeout(asked, TWICE, e.point, e.lngLat, markOf(e.originalEvent.target))
 }
 // What a click asks about: the place whose dot or name is under it, by its id in OpenStreetMap, else the point itself
+// right: a right click, which on a favourite's mark asks for its menu, there. The picked charging point's pill may stand for
+// that mark, so a charger's says it too
 const NAMED = ['poi-dot', 'poi', 'station']
-function asked({ x, y }, at, mark) {
-    if (mark) return tell({ mark })
+function asked({ x, y }, at, mark, right = false) {
+    const menu = right ? { x, y } : null
+    if (mark) return tell({ mark, menu })
     const charger = chargerAt(map, { x, y })
-    if (charger) return charger.group || tell({ charger })
+    if (charger) return charger.group || tell({ charger, menu })
     // Another way there than the one picked
     const way = map.getLayer(OTHER) && map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: [OTHER] })[0]
     if (way) return tell({ way: way.properties.i })
@@ -68,7 +71,7 @@ function open(view) {
     map.touchZoomRotate.disableRotation()
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
-    map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target)) })
+    map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target), true) })
     map.on('style.load', () => { drawPills(map, look); redraw(map); redrawHere(map); redrawChargers(map) })
     map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand

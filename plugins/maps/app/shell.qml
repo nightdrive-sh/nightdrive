@@ -8,7 +8,7 @@ import qs.kit
 
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
-// (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; a route's ends, ways and steps, from Route);
+// (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's ends, ways and steps, from Route);
 // where this computer is Here (asked for by HereAsk, its words HereCard);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
@@ -282,11 +282,7 @@ ShellRoot {
                 chargers: chargers; charging: win.charging
                 onSideAsked: yes => win.showBeside(yes)
                 onPicked: i => { win.goNav(i); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
-                onAddressAsked: which => win.askAddress(which)
-                onRemoved: p => win.drop(p)
-                onEdited: f => panel.begin(f)
-                onPlaceAsked: f => win.makePlace(f)
-                onCleared: win.forget(lookup.recents.map((r, i) => i), "Recents cleared")
+                onMenuAsked: (p, recent, at) => menu.openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
             }
             MapView {
                 id: map
@@ -317,8 +313,20 @@ ShellRoot {
                 chargers: chargers.marks; charger: chargers.mark
                 onLightAsked: win.turnLight()
                 onChargersAsked: win.showChargers()
-                onChargerAsked: at => { if (route.picking) win.giveEnd(route.spot(at)); else { chargers.pick(at); map.clear(at) } }
-                onMarkAsked: key => { const f = favourites.list.find(f => f.key === key); if (f && route.picking) win.giveEnd(f); else if (f) win.goFavourite(f, true) }
+                // A right click on a favourite's mark: its row's menu, also on the picked charging point's, which is there in its stead
+                onChargerAsked: (at, spot) => {
+                    const m = chargers.mark
+                    if (route.picking) win.giveEnd(route.spot(at))
+                    else if (spot && win.favourite && m && m[0] === at.lng && m[1] === at.lat) menu.openFor(win.favourite, false, map, spot)
+                    else { chargers.pick(at); map.clear(at) }
+                }
+                onMarkAsked: (key, spot) => {
+                    const f = favourites.list.find(f => f.key === key)
+                    if (!f) return
+                    if (route.picking) win.giveEnd(f)
+                    else if (spot) menu.openFor(f, false, map, spot)
+                    else win.goFavourite(f, true)
+                }
                 onAsked: at => { if (route.picking) { win.giveEnd(route.spot(at)); return } map.clear(at); lookup.here(at) }
                 onWayAsked: i => route.show(i)
                 AppFloatCard {
@@ -414,11 +422,21 @@ ShellRoot {
                 }
             }
         }
+        PlaceMenu {
+            id: menu
+            c: win.look
+            onAddressAsked: which => win.askAddress(which)
+            onEdited: f => panel.begin(f)
+            onPlaceAsked: f => win.makePlace(f)
+            onRemoved: p => win.drop(p)
+            onCleared: win.forget(lookup.recents.map((r, i) => i), "Recents cleared")
+        }
         FavouritePanel {
             id: panel
             c: win.look
             behind: content
             onSaved: (given, target, said) => win.save(given, target, said)
+            onRemoved: f => win.unsave(f)
             onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
         }
         SettingsPanel {
@@ -491,6 +509,11 @@ ShellRoot {
         // The locate button, for the tests alone (MAPS_TESTS): a shell isn't to find out where the user is
         readonly property bool tests: Quickshell.env("MAPS_TESTS") === "1"
         function locate(): void { if (tests) win.goHere() }
+        // A right click on a favourite's mark, as the page tells of it: the tests have no page
+        function markMenu(name: string): void {
+            const m = tests ? map.marks.find(m => m.name === name) : null
+            if (m) map.heard({ mark: m.key, menu: { x: map.width / 2, y: map.height / 2 } })
+        }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
             lookup.close()

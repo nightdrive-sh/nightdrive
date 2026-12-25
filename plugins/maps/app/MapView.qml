@@ -72,10 +72,11 @@ Item {
     signal lightAsked()
     // A click on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
     signal asked(var at)
-    signal markAsked(string key)        // a click on a favourite's mark
+    // A click on a favourite's mark; menu: where a right click was, { x, y }, else null
+    signal markAsked(string key, var menu)
     signal hereAsked()                  // the button for where this computer is
     signal chargersAsked()              // their button
-    signal chargerAsked(var at)         // a click on one: { lng, lat }
+    signal chargerAsked(var at, var menu)      // a click on one: { lng, lat }; menu as above
     signal wayAsked(int index)          // a click on another way of the route's
 
     // Where it was last (AppPlace), or null on a first start: then Home, or the time zone's city
@@ -180,8 +181,8 @@ Item {
             view = m.view
         }
         if (m.asked) asked(m.asked)
-        if (m.mark) markAsked(m.mark)
-        if (m.charger) chargerAsked(m.charger)
+        if (m.mark) markAsked(m.mark, m.menu || null)
+        if (m.charger) chargerAsked(m.charger, m.menu || null)
         if (m.way !== undefined) wayAsked(m.way)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }

@@ -22,10 +22,11 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | Keys | |
 | --- | --- |
 | `/` ⌘F | Search: `↑` `↓` to choose, `⏎` to open; coordinates (`60.17, 24.94`) work too |
-| Click, or a right click | Show what's there |
+| Click | Show what's there |
+| Right click on a favourite, Home or Work, on the map or in the sidebar | Its menu: edit, change the address, use for reminders, remove. Elsewhere on the map as a click |
 | `c` | Copy the address |
 | `w` | Open the website |
-| `f` | Save to Favourites, with a name, an icon and a note of your own; on a saved one, edit them (`r` too) |
+| `f` | Save to Favourites, with a name, an icon and a note of your own; on a saved one, edit them or remove it (`r` too) |
 | `d` | Remove from Favourites (⌘Z undoes it) |
 | `⇧R` | Directions to this place, or choose one ([Routes](#routes)) |
 | `Esc` | Close the card, then the route |

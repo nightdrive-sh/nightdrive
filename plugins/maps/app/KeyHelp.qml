@@ -7,7 +7,8 @@ QtObject {
         { title: "Map", keys: [
             ["← → ↑ ↓", "Move the map (j k: down, up)"],
             ["+  −", "Zoom in, out"],
-            ["click", "Show what's there (right click too)"],
+            ["click", "Show what's there"],
+            ["right click", "Menu of a favourite, Home or Work (in the sidebar too)"],
             ["0", "Back to the starting view"],
             ["⇧L", "My location (Esc hides it)"],
             ["t", "Light or dark map"],

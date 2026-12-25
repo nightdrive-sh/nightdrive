@@ -16,6 +16,7 @@ AppPanel {
     property string opened: ""
 
     signal saved(var given, var target, var said)       // given: what Favourites.save takes; the others for begin(), should it fail
+    signal removed(var favourite)
     signal closed()
 
     visible: target !== null
@@ -81,17 +82,31 @@ AppPanel {
         onEscaped: root.cancel()
         onUp: note.input.forceActiveFocus()
     }
-    Row {
-        spacing: 8
+    // One saved can be removed here too: at the left, away from the answers, which are then at the right
+    Item {
+        width: parent.width
+        height: answers.height
         AppButton {
-            c: root.c; large: true; strong: true; panelAnswer: true
-            glyph: "check"; label: "Save"; cap: "⏎"
-            onClicked: root.answer()
+            visible: !root.isNew
+            c: root.c; large: true; quiet: true; panelAnswer: true
+            glyph: "trash-2"; label: "Remove"; compact: fullWidth + answers.width + 8 > parent.width
+            tip: compact ? "Remove from Favourites" : ""; tipAlign: "left"
+            onClicked: { const f = root.target; root.cancel(); root.removed(f) }
         }
-        AppButton {
-            c: root.c; large: true; panelAnswer: true
-            glyph: "x"; label: "Cancel"; cap: "Esc"
-            onClicked: root.cancel()
+        Row {
+            id: answers
+            x: root.isNew ? 0 : parent.width - width
+            spacing: 8
+            AppButton {
+                c: root.c; large: true; strong: true; panelAnswer: true
+                glyph: "check"; label: "Save"; cap: "⏎"
+                onClicked: root.answer()
+            }
+            AppButton {
+                c: root.c; large: true; panelAnswer: true
+                glyph: "x"; label: "Cancel"; cap: "Esc"
+                onClicked: root.cancel()
+            }
         }
     }
 }

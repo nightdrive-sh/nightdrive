@@ -14,16 +14,12 @@ AppSidebar {
     property bool charging: false       // a route's chargers show in its steps' place
     property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
     signal sideAsked(bool charging)
-    signal addressAsked(string which)
     readonly property bool steps: route.open && !route.picking
     property var recents: []            // [{ place, at }], at: its place in Lookup's
     property int index: -1              // the row picked, in both
     readonly property int saved: rows.length
     signal picked(int index)            // by a click; the keys' pick comes through AppKeys
-    signal removed(var place)           // the place, not its row: a sync may change the rows under an open menu
-    signal edited(var favourite)
-    signal placeAsked(var favourite)
-    signal cleared()
+    signal menuAsked(var place, bool recent, point at)      // a right click: PlaceMenu, at a point of the window's
     title: "Maps"
     headed: !route.open                 // a route's ends are no heading
 
@@ -37,7 +33,8 @@ AppSidebar {
         selected: root.index === at
         active: root.activeFocus
         onClicked: root.picked(at)
-        AppRightTap { onTapped: point => menu.openFor(row.at, row.place, point.scenePosition) }
+        // While an end of a route is picked, a row is only that
+        AppRightTap { onTapped: point => { if (!root.route.open) root.menuAsked(row.place, row.at >= root.saved, point.scenePosition) } }
     }
     component Hint: AppEmpty {
         c: root.c
@@ -108,32 +105,4 @@ AppSidebar {
         text: "Search with / or click the map."
     }
     Item { Layout.fillHeight: true }
-
-    AppMenu {
-        id: menu
-        property var row: null          // not place: AppMenu has a function of that name, and wouldn't open
-        c: root.c
-        search: false; menuWidth: 290
-        function openFor(i, p, at) {
-            row = p
-            // While an end of a route is picked, a row is only that
-            if (root.route.open) return
-            const address = [{ text: p.empty ? "Add address" : "Change address", glyph: "map-pin", act: "address" }]
-            const items = p.empty ? address
-                : p.which && !p.saved ? address.concat([{ text: "Remove address", glyph: "trash-2", keys: "d", act: "remove" }])
-                : i >= root.saved ? [{ text: "Remove from Recents", glyph: "x", keys: "d", act: "remove" }, { text: "Clear Recents", glyph: "trash-2", act: "clear" }]
-                : !p.saved ? [{ text: "Save to Favourites", glyph: "star", act: "edit" }]
-                : [{ text: "Edit name, icon and note", glyph: "pencil", keys: "r", act: "edit" }]
-                    .concat(p.which ? address : [], p.place ? [] : [{ text: "Use for reminders", glyph: "radius", act: "place" }],
-                            [{ text: "Remove from Favourites", glyph: "trash-2", keys: "d", act: "remove" }])
-            openAt(root, root.mapFromItem(null, at.x, at.y), items)
-        }
-        onPicked: item => {
-            if (item.act === "clear") root.cleared()
-            else if (item.act === "address") root.addressAsked(row.which)
-            else if (item.act === "edit") root.edited(row)
-            else if (item.act === "place") root.placeAsked(row)
-            else root.removed(row)
-        }
-    }
 }

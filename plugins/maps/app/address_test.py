@@ -19,7 +19,7 @@ HOME = {"name": "home", "wifi": ["Net"], "centre": {"lat": 60.1709, "lon": 24.94
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Address(unittest.TestCase):
-    def open(self, places=(), used=False, settings=None):
+    def open(self, places=(), used=False, settings=None, tests=False):
         base, self.asked = route_service.start(self)
 
         def fill(home, env):
@@ -36,7 +36,7 @@ class Address(unittest.TestCase):
                 (home / ".local/state/maps").mkdir(parents=True, exist_ok=True)
                 (home / ".local/state/maps/place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
         app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "TZ": "Asia/Kolkata", "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9",
-                                                         "MAPS_NOMINATIM": base}, stays=("favourites.py watch", "--lang=en-POSIX"))
+                                                         "MAPS_NOMINATIM": base, "MAPS_TESTS": "1" if tests else ""}, stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
         app.until(lambda s: len(s["nav"]) == 3 and self.where(app).get("zoom"))
         return app
@@ -162,6 +162,41 @@ class Address(unittest.TestCase):
         app.call("maps", "card", json.dumps({**CAFE, "name": "Elsewhere", "lat": 60.19}))
         app.until(lambda s: self.where(app)["pin"])
         self.assertEqual(look()[:2], ["", True], "one without a mark has the pin")
+
+    def test_a_marks_menu_and_the_panel_remove_and_undo(self):
+        app = self.open([HOME], used=True, settings={"homeAsked": True}, tests=True)
+        both = ["Home", "Test Café"]
+        marks = lambda: self.where(app)["marks"]        # noqa: E731
+        shows = lambda *words: app.until(lambda s: all(any(w in t for t in s["texts"]) for w in words))     # noqa: E731
+
+        def undone():
+            app.press("ctrl+z")
+            app.until(lambda s: marks() == both)
+            self.assertEqual(marks(), both)
+        app.call("maps", "markMenu", "Test Café")
+        shows("Edit name, icon and note", "Use for reminders", "Remove from Favourites")
+        self.assertIsNone(self.where(app)["place"], "the menu alone, without the card")
+        app.press("Down", "Down", "Return")
+        app.until(lambda s: marks() == ["Home"])
+        self.assertEqual(marks(), ["Home"])
+        undone()
+        app.call("maps", "markMenu", "Home")
+        shows("Change address", "Remove address")
+        app.press("Down", "Return")
+        app.until(lambda s: marks() == ["Test Café"])
+        self.assertEqual(marks(), ["Test Café"])
+        undone()
+        app.call("maps", "markMenu", "Test Café")
+        app.press("Return")
+        shows("Edit favourite", "Remove")
+        app.press("Escape", "3")
+        shows("Favourite · Café", "Edit")
+        # An end of a route being picked: the mark is that end, with no menu
+        app.press("Escape", "shift+r")
+        app.until(lambda s: (self.where(app)["route"] or {}).get("picking"))
+        app.call("maps", "markMenu", "Test Café")
+        app.until(lambda s: (self.where(app)["route"] or {}).get("to") == "Test Café" or (self.where(app)["route"] or {}).get("from") == "Test Café")
+        self.assertNotIn("Remove from Favourites", app.state()["texts"])
 
     def test_found_in_finnish_and_a_route_home(self):
         app = self.open([HOME], used=True, settings={"homeAsked": True})

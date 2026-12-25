@@ -93,12 +93,19 @@ AppFloatCard {
                         text: root.place.name
                         color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
                     }
-                    Text {
+                    Item {
                         width: parent.width
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        text: [root.place.kind || (root.lookup.busy ? "Loading…" : ""), root.details.cuisine || ""].filter(t => t).join(" · ")
-                        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
+                        height: kind.height
+                        StarMark { id: star; visible: root.saved; anchors.verticalCenter: parent.verticalCenter; tint: root.c.primary }
+                        Text {
+                            id: kind
+                            x: root.saved ? star.width + 6 : 0
+                            width: parent.width - x
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                            text: [root.saved ? "Favourite" : "", root.place.kind || (root.lookup.busy ? "Loading…" : ""), root.details.cuisine || ""].filter(t => t).join(" · ")
+                            color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
+                        }
                     }
                 }
                 AppIconButton {
@@ -164,8 +171,8 @@ AppFloatCard {
                 spacing: 8
                 AppButton { c: root.c; glyph: "route"; label: "Directions"; tip: "Directions to this place"; keys: "⇧R"; tipAlign: "left"; onClicked: root.routeAsked() }
                 AppButton {
-                    c: root.c; glyph: root.usual ? "pencil" : "star"; label: root.usual ? "Change address" : root.saved ? "Saved" : "Save"; on: root.saved
-                    tip: root.usual ? "Choose a new address" : root.saved ? "Edit name, icon and note" : "Save to Favourites"; keys: "f"; tipAlign: "left"
+                    c: root.c; glyph: root.usual || root.saved ? "pencil" : "star"; label: root.usual ? "Change address" : root.saved ? "Edit" : "Save"
+                    tip: root.usual ? "Choose a new address" : root.saved ? "Edit name, icon and note, or remove" : "Save to Favourites"; keys: "f"; tipAlign: "left"
                     onClicked: root.saveAsked()
                 }
                 AppButton { c: root.c; glyph: "copy"; label: "Copy address"; tip: "Copy the address"; keys: "c"; tipAlign: "left"; onClicked: root.copied(root.fullAddress, "Address") }
