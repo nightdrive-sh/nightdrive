@@ -24,7 +24,7 @@ Singleton {
     // The runs of tasks just marked done in Tasks' window, left out at once (SessionsHidden.js, #5871)
     property var hiddenRuns: ({})
     // A window that closed before it said how its Done went must not hide a session for good
-    Timer { id: hiddenTimer; interval: 30000; onTriggered: c.hiddenRuns = ({}) }
+    Timer { id: hiddenTimer; interval: 30000; onTriggered: c.hiddenRuns = Hidden.expire(c.hiddenRuns) }
     property var wants: ({})           // address → true: finished while you were elsewhere
     property var lastState: ({})       // address → "working" | "waiting", to see the change
     property var changedAt: ({})       // address → epoch seconds its title's state last changed, as seen here

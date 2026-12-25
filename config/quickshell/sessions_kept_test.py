@@ -144,6 +144,7 @@ class Kept:
             if (source / name).exists():         # so the test also runs, and fails, on the code from before it
                 # Scanned more often than every 4 s, and none kept for 6 s, or this would take minutes
                 (folder / name).write_text((source / name).read_text().replace("interval: 4000", "interval: 400")
+                                           .replace("interval: 30000; onTriggered: c.hidden", "interval: 1500; onTriggered: c.hidden")
                                            .replace('"6000"', '"0"'))
 
     def mode(self, mode):
@@ -224,7 +225,13 @@ class Bar(Kept, unittest.TestCase):
         self.call("claude", "tasksDone", "1")
         self.call("claude", "tasksSettled", "1")
         self.stays(self.rows(1, 2))
+        time.sleep(2)                            # nor when hiddenTimer's time is up
         self.assertEqual(self.call("test", "runs"), "2")
+        self.mode("ok")                          # its Done had failed
+        end = time.monotonic() + 30
+        while self.call("test", "runs") != "1 2":
+            self.assertLess(time.monotonic(), end, "it didn't come back")
+            time.sleep(0.1)
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")

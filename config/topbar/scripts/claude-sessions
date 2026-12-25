@@ -35,7 +35,6 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import time
@@ -43,7 +42,7 @@ import time
 TAIL = 300           # transcript lines read from the end for the last reply: a long tool run has no text in between
 LAST = 300           # characters of the last line kept
 HOPS = 20            # continued-in links followed at most, so a loop of them can't hang the bar
-TASKS_WAIT = float(os.environ.get("CLAUDE_SESSIONS_TASKS_WAIT") or 20)   # seconds; a busy desktop takes over 5 (#5954)
+TASKS_WAIT = os.environ.get("CLAUDE_SESSIONS_TASKS_WAIT") or "20"   # seconds; a busy desktop takes over 5 (#5954)
 BLOCK = 256 * 1024   # bytes read at a time from a transcript's end
 # A project manager's session: its name ends "… Project Manager" or "… PM" (ndpm's "Nightdrive Project Manager", "Cold
 # Start PM"). Decided here, once, as pm: the PM space (Claude.qml → hypr/pm-space.lua) and Companion's pinned tiles
@@ -64,26 +63,6 @@ def output(argv):
     except OSError:
         return None
     return done.stdout.decode(errors="replace") if done.returncode == 0 else None
-
-
-def tasks_answer(argv):
-    """output() for Tasks, given up after TASKS_WAIT: one that hung would hold the bar's scan, and so new windows'
-    sessions too, for as long (#5966). Its whole group is stopped, as tasks is a shell script that runs Python."""
-    try:
-        run = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                               start_new_session=True)
-    except OSError:
-        return None
-    try:
-        out, _ = run.communicate(timeout=TASKS_WAIT)
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(run.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        run.wait()
-        return None
-    return out.decode(errors="replace") if run.returncode == 0 else None
 
 
 def parsed(text, kind):
@@ -341,7 +320,9 @@ def with_tasks_runs(windows):
     tasks = HOME + "/.local/bin/tasks"
     if not os.access(tasks, os.X_OK):
         tasks = shutil.which("tasks")
-    text = tasks_answer([tasks, "runs", "--sessions", "--pms", "--json"]) if tasks else None
+    # timeout: a hung one would hold the bar's scan, and so new windows' sessions too (#5966). The command, which stops
+    # tasks' whole group (a shell script that runs Python), also when this script has been killed meanwhile
+    text = output(["timeout", "-s", "KILL", TASKS_WAIT, tasks, "runs", "--sessions", "--pms", "--json"]) if tasks else None
     runs = parsed(text, dict) or {"rows": parsed(text, list)}
     pms, looks = runs.get("pms") or {}, runs.get("looks") or {}
     for w in windows:

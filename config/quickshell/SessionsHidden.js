@@ -27,5 +27,13 @@ function looked(hidden) {
     return out
 }
 
+// Its time is up: one whose command never answered shows again, but a settled one waits for a look that knows it, however
+// long Tasks doesn't answer the looks (#5966)
+function expire(hidden) {
+    var out = {}
+    for (var n in hidden) if (hidden[n]) out[n] = true
+    return out
+}
+
 // Only a run at rest: one at work or asking goes on after Done too, and the look after it would bring it back
 function hides(hidden, row) { return !row.address && !!row.task && String(row.task) in hidden && row.status === "idle" }

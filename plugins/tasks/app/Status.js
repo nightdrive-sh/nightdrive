@@ -93,8 +93,11 @@ function turnMark(st) { return st ? (st.last || "") + "\n" + (st.ended || 0) : "
 
 function sessionState(task, sessions, runs) {
     if (!task.session) return { kind: "", address: "", last: "", running: false }
-    const live = sessions.find(s => s.id === task.session)
     const run = (runs || {})[task.session]
+    // A run's row at work or asking when its turn has ended is an old one, kept while the sessions' scan fails (#5966,
+    // SessionsKept.js): the runs' own read is newer
+    const live = sessions.find(s => s.id === task.session
+                                    && !(!s.address && run && !run.running && (s.status === "busy" || s.status === "waiting")))
     const last0 = task.last || ""
     // A turn running here: working, or waiting for Allow or Deny (run.ask: permit.py's question), or for the
     // answer to a question with choices (AskUserQuestion: asking, as a terminal session's)
