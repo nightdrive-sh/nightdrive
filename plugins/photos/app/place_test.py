@@ -83,6 +83,16 @@ exec '{ROOT}/plugins/photos/bin/photos' "$@"
         now = self.still()
         self.assertEqual((now["view"], now["open"], now["top"]), ("Trip", "", was["top"]))
 
+    def test_a_photo_gone_later_is_as_ever(self):
+        """Put back open and still there; deleted on the disk while it is open, the next one shows, as for any other"""
+        self.went()
+        self.restart()
+        self.start()
+        self.assertEqual(self.still()["open"], "Trip/090.jpg")
+        (self.top / "Trip/090.jpg").unlink()
+        self.assertTrue(until(lambda: self.read()["count"] == PHOTOS - 1, 30), self.read())
+        self.assertEqual(self.still()["open"], "Trip/091.jpg")
+
     def test_a_folder_gone_leaves_the_timeline(self):
         self.went()
         self.restart()

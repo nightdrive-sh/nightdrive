@@ -34,7 +34,9 @@ ShellRoot {
         readonly property string name: view === "" ? "Timeline" : view === store.trash ? "Trash" : Words.name(view)
         property var left: ({})                 // view → where it was left: { y, file }
         property var going: null                // the photo to pick in the view that comes
-        property string putBack: ""             // the photo that the start opened again, not the user
+        property string putBack: ""             // the photo that the start opened again, until the library has been gone through
+        // Later: the answer that makes them current is still to be shown, and may be the one without it
+        Connections { target: store; function onCurrentChanged() { Qt.callLater(() => { if (store.current) win.putBack = "" }) } }
         function show(name, file) {
             if (viewer.open) viewer.close()
             if (name === view && !file) return

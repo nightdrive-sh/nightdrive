@@ -30,6 +30,8 @@ Item {
     property bool looked: false
     property int pending: 0
     readonly property bool reading: !looked || pending > 0
+    // Gone through, and the photos shown were read after it: a read that began before may end after the watch's word
+    readonly property bool current: !reading && list.stamp === stamp
 
     // Opened again, a view shows at once as it was last, and then as it is
     property var kept: ({})
