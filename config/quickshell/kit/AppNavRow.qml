@@ -17,6 +17,9 @@ Rectangle {
     property real countInset: 0         // room right of the count for a mark of the app's own (Studio's hidden eye)
     // A glyph of its own colour (a project's, a calendar's): else the accent when picked, dim when not
     property color glyphColor: selected ? c.accent : c.dim
+    // A row of two lines whose first is the name: the glyph's middle at this height, on that line, rather than between the
+    // two (Maps' services, #6012). Below 0, the row's own middle.
+    property real glyphMiddle: -1
     property bool selected: false
     property bool quiet: false          // a row seldom needed (Tasks' Archived, #5910): its name dim until picked
     property bool dropTarget: false     // something dragged over it would land here
@@ -57,6 +60,7 @@ Rectangle {
         id: glyphText
         textFormat: Text.PlainText
         x: 12; anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: root.glyphMiddle < 0 ? 0 : Math.round(root.glyphMiddle - root.height / 2)
         text: Icons.g(root.glyph); font.family: Icons.familyLight; font.pixelSize: 16
         color: root.glyphColor
     }

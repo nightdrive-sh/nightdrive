@@ -45,6 +45,7 @@ ColumnLayout {
             required property int index
             c: root.c
             glyph: modelData.glyph
+            glyphMiddle: name.y + name.height / 2
             implicitHeight: 48
             selected: root.services.index === index
             active: root.active
@@ -58,11 +59,12 @@ ColumnLayout {
                 color: root.c.dim; font.pixelSize: Theme.size.small
             }
             Line {
+                id: name
                 x: 40; y: 6
                 width: far.x - 48
                 // One without a name of its own is told apart by its street
                 text: row.modelData.name + (row.modelData.name === row.modelData.kind && row.modelData.street ? ", " + row.modelData.street : "")
-                color: row.selected ? root.c.title : root.c.text; font.pixelSize: Theme.size.body
+                color: row.selected ? root.c.title : root.c.text; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
             }
             Line {
                 x: 40; y: 26

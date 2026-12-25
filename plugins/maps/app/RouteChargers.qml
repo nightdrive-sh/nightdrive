@@ -36,6 +36,7 @@ ColumnLayout {
             c: root.c
             glyph: "ev-charger"
             glyphColor: modelData.state === "free" ? root.c.ok : modelData.state === "none" ? root.c.warning : root.c.dim
+            glyphMiddle: name.y + name.height / 2
             implicitHeight: 48
             selected: root.at === index
             active: root.active
@@ -49,10 +50,11 @@ ColumnLayout {
                 color: root.c.dim; font.pixelSize: Theme.size.small
             }
             Line {
+                id: name
                 x: 40; y: 6
                 width: far.x - 48
                 text: row.modelData.name
-                color: row.selected ? root.c.title : root.c.text; font.pixelSize: Theme.size.body
+                color: row.selected ? root.c.title : root.c.text; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
             }
             Line {
                 x: 40; y: 26
