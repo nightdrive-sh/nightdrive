@@ -183,7 +183,7 @@ knows nothing of them.
 | `rules/shelf.py`, `rules/runner.py` | What both services share: the collection as a client sees it, and running rules (once, never late, failures told) |
 | `rules/server.py` | `nightdrive-hub-rules`: reminders, and rules of a time and a notification |
 | `rules/home.py`, `rules/ha.py` | `nightdrive-hub-home`: rules with Home Assistant, a system service that alone has the token, and its connection |
-| `rules/rules_ha_setup.py` | `hub setup … rules ha on|off|update` |
+| `rules/rules_ha_setup.py`, `rules/rules_ha_token.py` | `hub setup … rules ha on|off|update`, and why a pasted token was refused |
 | `config/signals/rules_hub_check.py` | What such a rule may be. Checked on the computer as it is made and on the Hub before each run |
 | `config/signals/rules_hub.py` | The computer's side: the mark, the files, what the Hub said back |
 

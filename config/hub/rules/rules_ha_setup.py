@@ -26,6 +26,7 @@ import sys
 import urllib.parse
 
 import rules_setup as rs
+import rules_ha_token as ha_token
 
 ask, remote, remind_hub, settings = rs.ask, rs.remote, rs.remind_hub, rs.settings
 NAME = "nightdrive-hub-home"
@@ -229,16 +230,15 @@ def token(ssh, facts, url):
         tok = getpass.getpass("\nPaste the token (not shown): ").strip()
     except EOFError:
         tok = ""
-    if not re.fullmatch(r"[A-Za-z0-9._~+/=-]{20,2000}", tok):
-        print("That isn't a token, so nothing more was done.", file=sys.stderr)
+    if not re.fullmatch(r"[A-Za-z0-9._-]{20,2000}", tok) or not ha_token.whole(tok):
+        print("That isn't a whole token (%d characters came; one has about 180), so nothing more was done. Copy it with "
+              "Home Assistant's own copy button." % len(tok), file=sys.stderr)
         return False
     ask.put(ssh, TOKEN, tok + "\n")
     got = probe(ssh, facts["python"], "token", TOKEN, url)
     why = None
-    if got.get("token") == "401":       # it says no more, and the tailnet isn't a local network to it
-        why = ("Home Assistant doesn't take that token (401). Either its user has \"Can only log in from the local "
-               "network\" on, which refuses the Hub over Tailscale too: turn it off (Settings › People › Users), the same "
-               "token then works. Or the token wasn't copied whole: it is shown only once, so make a new one.")
+    if got.get("token") == "401":
+        why = ha_token.refused(tok, urls())
     elif got.get("token") != "200":
         why = "Home Assistant doesn't take that token (%s)." % got.get("token", "no answer")
     elif got.get("admin") == "404":

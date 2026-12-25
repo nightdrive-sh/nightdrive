@@ -4,6 +4,7 @@ or synced file, moving, off. And the service itself from the files it copies alo
 
     .github/ci/check.py --test config/hub/rules/rules_ha_setup_test.py
 """
+import base64
 import contextlib
 import importlib.util
 import io
@@ -26,8 +27,16 @@ import fakehome  # noqa: E402
 import rules_ha_setup as ha_setup  # noqa: E402
 
 LOOPBACK = ha_setup.LOOPBACK
-GOOD = "good" + "x" * 40
-ADMIN = "admin" + "x" * 40
+
+
+def jwt(name):
+    """A token of the right form, made up."""
+    def part(d):
+        return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+    return ".".join((part({"alg": "HS256", "typ": "JWT"}), part({"iss": name}), (name + "x" * 43)[:43]))
+
+
+GOOD, ADMIN = jwt("good"), jwt("admin")
 
 
 class House(fakehome.FakeHome):
@@ -128,8 +137,9 @@ class HaSetupTest(base.RulesSetupTest):
         self.assertTrue(self.service()["on"])
 
     def test_what_isnt_taken(self):
-        for token, why in ((ADMIN, "is an administrator"), ("wrong" + "x" * 40, "from the local network"),
-                           ("short", "isn't a token")):
+        for token, why in ((ADMIN, "is an administrator"), (jwt("wrong"), "doesn't take that token"),
+                           ("short", "isn't a whole token"), (GOOD[:-9], "isn't a whole token"),
+                           (GOOD.rpartition(".")[0], "isn't a whole token")):
             self.token = token
             self.assertIn(why, self.ha(code=1))
             self.assertNotIn("sudo", self.log.read_text())
@@ -138,6 +148,19 @@ class HaSetupTest(base.RulesSetupTest):
         said = self.ha(code=1)
         self.assertIn("http://10.255.255.1:8123: plain http, only over the tailnet", said)
         self.assertNotIn(";id", json.dumps(self.machine.commands) + said)
+
+    def test_why_it_was_refused(self):
+        """Refused to the Hub: asked from here over the home network, which tells the user's limit from a bad token."""
+        real = ha_setup.probe
+        refuse = mock.patch.object(ha_setup, "probe", lambda ssh, py, what, *a: (
+            {"token": "401", "admin": "401"} if what == "token" else real(ssh, py, what, *a)))
+        home = mock.patch.object(ha_setup.ha_token.network, "is_home", lambda net: True)
+        with refuse:
+            self.assertIn("Either its user", self.ha(code=1), "not at home: nothing more is asked")
+            with home:
+                self.assertIn("The token is good", self.ha(code=1))
+                self.token = jwt("wrong")
+                self.assertIn("doesn't know that token", self.ha(code=1))
 
     def test_localhost_there_is_anybodys(self):
         """This computer's localhost is another machine's port there: neither tried nor given the token."""
