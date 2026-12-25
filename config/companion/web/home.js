@@ -12,14 +12,15 @@
 // (off.js, #4071), with no words on it (#4391): a tap says "nightdrive is off" in a toast instead of opening an empty
 // view (Sessions opens the sessions as they were when the app has them, snapshot.js). Tasks, Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. A tile for a plugin the
-// computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up.
+// computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up. Ask Claude has no tile: its button
+// is always over the home (askfab.js, #5960).
 import { arranged, known, moved, order, setOrder, sizes } from "./homeorder.js";      // first: it hears the state before the home
 import { esc, store, subscribe, toast } from "./api.js";
 import { hostName, onOff } from "./off.js";
 import { tasksTile } from "./tiletasks.js";
 import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
-import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, podcastsCard, needCount } from "./tilecards.js";
+import { sessions, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, podcastsCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
 import { arrange, doneEditing, editing, holding } from "./homeedit.js";
 import { over, place } from "./homelayout.js";
@@ -33,7 +34,7 @@ const left = document.querySelector(".left");
 const box = left.querySelector("section.home");
 
 // In order: the tall ones first, then the low ones. You may put them in another, each among its own (homeedit.js, #5945)
-const TILES = [tasksTile, todayTile, deckTile, forgeCard, sessions, askCard, inboxCard, notesCard, recorderCard, podcastsCard, desktopCard, studioCard, readerCard];
+const TILES = [tasksTile, todayTile, deckTile, forgeCard, sessions, inboxCard, notesCard, recorderCard, podcastsCard, desktopCard, studioCard, readerCard];
 const VIEWS = TILES.filter(t => t.app && !t.open);
 
 // The tiles drawn: those whose plugin the computer has. Before the state says (no `plugins`: not heard yet, or an

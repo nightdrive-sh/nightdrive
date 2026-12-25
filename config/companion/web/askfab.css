@@ -17,7 +17,7 @@
             background: var(--card); border: 1px solid var(--primary); color: var(--accent); font-size: var(--fs-lead);
             line-height: 1.45; box-shadow: 0 6px 20px rgb(0 0 0 / .5); overflow-wrap: anywhere; }
 .askheard[hidden] { display: none; }
-/* The computer off and no Hub's Ask Claude: as the card (off.css) */
+/* The computer off and no Hub's Ask Claude: as a tile that needs it (off.css) */
 body.machine-off:not(.hub-ask) .askfab { background: var(--card); box-shadow: none; }
 body.machine-off:not(.hub-ask) .askfab svg { opacity: .35; }
 /* The home's alone (#5866): not over an app's view in its column (Tasks, Sessions) nor one over the whole screen, and back

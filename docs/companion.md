@@ -26,7 +26,7 @@ Not reaching it? See [Troubleshooting](#troubleshooting).
 
 The home has a tile for each app, beside the dictation button and the actions.
 
-- **Tiles:** tall ones with their contents, *Tasks* and *Today*, then low ones: *Now playing*, *Sessions*, *Ask Claude*, *Inbox*, *Notes*, *Recorder*, *Studio* and *Reader*. Each says how it stands in a line (*3 need you · 2 working*, *2 unread*, *42 notes*; on a phone, the first part only).
+- **Tiles:** tall ones with their contents, *Tasks* and *Today*, then low ones: *Now playing*, *Sessions*, *Inbox*, *Notes*, *Recorder*, *Studio* and *Reader*. Each says how it stands in a line (*3 need you · 2 working*, *2 unread*, *42 notes*; on a phone, the first part only).
 - **Plugins:** Today, Now playing, Recorder, Studio and Reader are there only with their plugin on the computer.
 - **Layout:** wider than a phone, two tiles in a row, the low ones three in a row on a wide screen once there are more than six, so they fit on one screen. A phone has one column that scrolls.
 - **Your own order:** hold a tile until they wiggle, then drag it (hold another briefly to lift it too); *Done*, or a tap beside the tiles, ends it. *Tasks* and *Today* stay above the low ones until you give one of them a size; then they are tiles like the others. Phones and iPads each have their own order, which the computer keeps and [syncs](sync.md); a new app comes last. With *Reduce motion* on the tiles have a dashed outline instead.
@@ -114,14 +114,14 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 
 ## Claude
 
-- **Ask Claude:** the round button at the home's bottom right (or the home's card) opens the desktop's [Ask Claude](claude.md) in a drawer over the page, the same conversation as its toast: each step, the answer as it is written, and what it found.
+- **Ask Claude:** the round button at the home's bottom right opens the desktop's [Ask Claude](claude.md) in a drawer over the page, the same conversation as its toast: each step, the answer as it is written, and what it found.
   - Hold the round button and talk: let go and it is sent, and the drawer opens with it.
   - Pull the drawer down, tap beside it or go Back to close it: the drawer opens again where you were, with the words you were writing.
   - With the computer off the button is dimmed, unless the Hub's Ask Claude is there.
   - In the drawer, hold *Ask* (*Answer* once there is a conversation) and talk; let go and it is sent. *Write* types instead.
   - *Stop* ends a request; *New* starts a new chat, as does a request after 15 minutes.
   - Claude has Nightdrive's tools and your Access, as at the desk. A dictated request it wasn't sure of, or one that failed, shows its answer large with the field open.
-- **Ask Claude on the Hub:** with the computer off, the iOS app can use the [Hub's Ask Claude](hub.md#ask-claude-on-the-hub). The card says *On the Hub*: Claude reads and changes your tasks, notes and Inbox there, nothing else (no Mail, Deck, devices or the web), up to 30 requests a day.
+- **Ask Claude on the Hub:** with the computer off, the iOS app can use the [Hub's Ask Claude](hub.md#ask-claude-on-the-hub). The conversation says *On the Hub* at its top: Claude reads and changes your tasks, notes and Inbox there, nothing else (no Mail, Deck, devices or the web), up to 30 requests a day.
   - The two conversations stay apart, and the view shows the newer one: with the computer back, the Hub's stays until the computer's is used again (at the desk too). A request while the other machine's is in view starts a new conversation where it goes.
 - **Pictures for Claude:** *+* under the words in a task's conversation, a session's and Ask Claude's adds pictures (photos, camera, files, or pasted) into the field over the words, scaled as a new task's. Each is kept on the computer where the desktop keeps a pasted one (the task's attachments, the project's folder, else Companion's own for 30 days), and the message names it. Not with the Hub's Ask Claude.
 - **Claude's cards:** while you are *Away*, the card Nightdrive shows before Claude sends, switches a device or installs ([Claude › The card](claude.md#three-kinds-of-tools)) comes here, over whatever is open. It shows the tool and all it would do, with *Deny* and *Allow* (*Allow all* where offered); a long one allows once scrolled to its end. It waits 5 minutes, then it is a refusal; answered at the computer, it goes.

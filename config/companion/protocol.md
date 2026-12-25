@@ -588,7 +588,7 @@ state's `plugins`). The demo lists made-up stories without pictures.
 
 ## Ask Claude
 
-The desktop's Ask Claude (`hypr/scripts/ask-claude`, docs/claude.md), in the home's Ask Claude tile and its view
+The desktop's Ask Claude (`hypr/scripts/ask-claude`, docs/claude.md), behind the home's round button (`web/askfab.js`) in a view
 (`web/ask.js`, `lib/ask.py`, #4397): the same conversation as its toast, the latest one (`ask/current`), so a request
 here goes on with what was asked at the desk and the other way round. Claude runs with Nightdrive's tools only, Access
 and its cards deciding as on the desktop.

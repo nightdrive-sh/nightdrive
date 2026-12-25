@@ -1,8 +1,8 @@
 // Ask Claude's floating button (#5789): round, at the home's bottom right and on no other view (#5866: over a view it
 // stood among its own write row and buttons, and was taken for one of them). A tap opens the drawer (ask.js); held it
 // listens (speech.js), the words over it as they come, and let go they go to Claude as dictated, the drawer open with
-// them. Where it shows is askfab.css's. With the computer off it is dimmed as Ask Claude's card, and a tap says so,
-// unless the app has the Hub's Ask Claude then (askdata.js onHub). None without the desktop's files, as the card.
+// them. Where it shows is askfab.css's. With the computer off it is dimmed as a tile that needs it, and a tap says so,
+// unless the app has the Hub's Ask Claude then (askdata.js onHub). None without the desktop's files.
 import { store, toast } from "./api.js";
 import { conv, onAsk, onHub, shared } from "./askdata.js";
 import { openAsk, say } from "./ask.js";

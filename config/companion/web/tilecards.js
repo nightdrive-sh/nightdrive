@@ -8,7 +8,7 @@ import { openInbox } from "./inbox.js";
 import { data as inbox, onInbox } from "./inboxdata.js";
 import { data as notes, onNotes } from "./notedata.js";
 import { openNotes } from "./notes.js";
-import { openAsk } from "./ask.js";
+import "./ask.js";       // not first loaded by askfab.js, after home.js: at a popstate its drawer is asked first whose step it was (#5960)
 import { data as studio, onStudio, openStudio, load as loadStudio } from "./studio.js";
 import { openReader } from "./reader.js";
 import { cardLine as forgeLine, openForge } from "./forge.js";
@@ -18,7 +18,6 @@ import { openPodcasts } from "./podcasts.js";
 import { bridge as podcastsBridge, data as podcasts, live as podcast, onPodcasts, load as loadPodcasts } from "./podcastsdata.js";
 import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
 import { notesFace, podcastsFace, podcastsTap, podcastsTick, readerFace } from "./tilefaces.js";
-import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
 
 // What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
 // and not a PM (a project manager waits for you most of the time: it would always count). app.js's title counts it too.
@@ -121,13 +120,6 @@ export const readerCard = card("reader", "bookmark", "Reader", readerState, {
 export const forgeCard = card("forge", "box", "Forge", () => `<span>${esc(forgeLine(store.state?.forge))}</span>`, {
   computer: true, plugin: "forge", when: () => !!store.state?.forge, open: openForge,
 });
-// Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off, unless the app has the Hub's
-// Ask Claude then (#4422, askdata.js onHub): it needs the computer only while there is none. Not drawn in a copy of
-// Companion without the desktop's files, which reads its events (askdata.js)
-const askBase = card("ask", "bot", "Ask Claude", askState, {
-  computer: true, when: () => askShared, open: openAsk, on: [onAsk],
-});
-export const askCard = { ...askBase, render: el => { el.classList.toggle("needs-computer", !onHub()); askBase.render(el); } };
 // The computer's screen (#4363): the iOS app's own view (RoyalVNC), from bridge 5 on; a browser has no such view, so
 // no card there. It needs the computer on, as Sessions does.
 const desktopState = () => `<span>${store.state?.cached ? "" : "View your computer's screen"}</span>`;

@@ -9,8 +9,8 @@
 // With the computer off, Nightdrive's iOS app sends these requests to the Hub's Ask Claude instead (#4422, its
 // HubAskAPI; config/hub/ask, #4421): the same requests and events, its conversation of its own, with Claude reaching
 // only Tasks, Notes, Inbox and Podcasts there. No state stream comes from it, so its GET /api/ask/state is asked for now and then
-// (often while a request runs) in place of the state's `ask`; its "hub": true says it is there, and the tile isn't
-// dimmed (tilecards.js), the view says so (ask.js). Without one (no hub-ask, no Hub, a browser) it answers 404/503.
+// (often while a request runs) in place of the state's `ask`; its "hub": true says it is there, and the button isn't
+// dimmed (askfab.js), the view says so (ask.js). Without one (no hub-ask, no Hub, a browser) it answers 404/503.
 // The view shows the newer of the two conversations, not the one it reaches (#5105, askpick.js): the other's is what
 // was read of it, kept here and in localStorage, and a request then starts a new conversation where it goes.
 import { store, subscribe, toast } from "./api.js";
@@ -252,18 +252,6 @@ export const fileUrl = name => `/api/ask/files/${encodeURIComponent(name)}?id=${
 
 // When the latest conversation last changed (the view's "Answered 14:32")
 export const latestAt = () => { const a = latest(); return a?.at ? a.ended || a.at : 0; };
-
-// The tile's line: what it is doing or how the last request went; on the Hub, that it is the Hub's
-export function tileState() {
-  const a = latest();
-  if (hub) return a?.running ? `<span class="need"><i></i>Working</span>` : "<span>On the Hub</span>";
-  if (store.state?.cached || off) return "";
-  if (!a?.id) return "<span>Ask anything</span>";
-  // the state alone (#4414): a small tile has one line under its name, and the request and its answer are in the view
-  if (a.running) return `<span class="need"><i></i>Working</span>`;
-  const how = a.status === "error" || a.status === "timeout" ? "Didn't answer" : a.status === "cancelled" ? "Stopped" : "Answered";
-  return `<span>${how}</span>`;
-}
 
 subscribe(() => {
   const a = computerAsk();

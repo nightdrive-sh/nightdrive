@@ -6,7 +6,7 @@
 // A dictated request's answer that Claude marked unsure (its question back), or an error, is shown large with the
 // field open (#3122): you didn't see what was heard before it went.
 // It is a drawer (#5789): it slides up from the bottom over whatever view is open, which stays as it was under it, from
-// the floating button (askfab.js) or the home's card. A pull down (sheetdrag.js), its handle, the shade over it, Esc or
+// the floating button (askfab.js). A pull down (sheetdrag.js), its handle, the shade over it, Esc or
 // Back close it (a step in the browser's history), and it opens again where the conversation was, words being written too.
 // With the computer off, in the app, the conversation is the Hub's (#4422, askdata.js): a line at its top says Claude
 // reaches only Tasks, Notes, Inbox and Podcasts there. The view shows the newer of the computer's and the Hub's conversations
