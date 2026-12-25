@@ -4,7 +4,7 @@ import qs.kit
 import "Video.js" as Video
 
 // A video's player in the previews (#3430): its frame (peek.py's `poster`) until it plays, the video over it
-// (VideoSurface, Qt Multimedia, loaded here only where Video.js found it: the caller checks Video.supported first and
+// (VideoSurface, Qt Multimedia, loaded here with the first video and only where Video.js found it: the caller checks Video.supported first and
 // otherwise shows the frame as before), and the controls under it (PlayerBar, as a sound's). A click on the picture
 // plays or pauses it. As AudioPlayer: the caller binds `path` to the file while it is shown and to "" when it isn't, so
 // another file, the big preview closing or the pane hiding stops it; `autoplay` starts each new path at once (the big
@@ -21,6 +21,9 @@ Item {
     property bool fill: false
     property real maxHeight: 400
     property string error: ""
+    // Set by the first video and kept, so the next ones don't load it again. Until then nothing of Qt Multimedia is
+    // loaded: with its FFmpeg libraries it was the largest part of Files' own start, for a video few starts show (#5942)
+    property bool wanted: false
     readonly property var surface: loader.item
     readonly property bool playing: !!surface && surface.playing
     readonly property real length: duration > 0 ? duration : surface ? surface.length : 0
@@ -35,7 +38,8 @@ Item {
     function skip(d) { if (path && surface) surface.skip(d) }
 
     // Later, so the surface has taken the new path (and stopped the old one) first
-    onPathChanged: { error = ""; if (autoplay && path) Qt.callLater(() => { if (root.path && !root.playing) root.play() }) }
+    onPathChanged: { error = ""; if (path) wanted = true; autostart() }
+    function autostart() { if (autoplay && path) Qt.callLater(() => { if (root.path && !root.playing) root.play() }) }
 
     Item {
         id: screen
@@ -55,8 +59,9 @@ Item {
             id: loader
             anchors.fill: parent
             // Never without the module: the caller shows the frame instead, but this player is made all the same
-            active: Video.supported(root)
+            active: root.wanted && Video.supported(root)
             source: "VideoSurface.qml"
+            onLoaded: root.autostart()          // the first video's path came before there was a surface to play it
         }
         Binding { target: loader.item; property: "path"; value: root.path; when: loader.status === Loader.Ready }
         Connections {
