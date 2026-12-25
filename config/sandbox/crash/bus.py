@@ -4,7 +4,8 @@ import os
 import socket
 import subprocess
 
-SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "nightdrive", "signals.sock")
+# Without XDG_RUNTIME_DIR a path that is never there, not one relative to the current folder: that could be a real bus's
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent", "nightdrive", "signals.sock")
 
 
 def ask(op, **more):
