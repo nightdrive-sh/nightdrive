@@ -35,6 +35,7 @@ CHECKS = [
     ("links", "Links", check_links.check),
     ("units", "Services", check_units.check),
     ("daemons", "Session's programs", check_daemons.check),
+    ("path", "Commands' folder", check_desktop.path),
     ("hyprland", "Hyprland", check_desktop.hyprland),
     ("quickshell", "Quickshell", check_desktop.quickshell),
     ("signals", "Signal bus", check_desktop.signals),

@@ -54,7 +54,7 @@ daemon("idle", SCRIPTS .. "idle start", { apps = true })   -- hypridle with the 
 daemon("lid", SCRIPTS .. "lid watch")   -- the lid with an external display (display.lua)
 daemon("vm-display", SCRIPTS .. "vm-display watch")   -- in a VM, its screen follows its window (display.lua)
 daemon("vm-clipboard", SCRIPTS .. "vm-clipboard watch")   -- in a Garage VM, the host's clipboard sent to it
-daemon("dictate", "env PATH=" .. HOME .. "/.local/bin:" .. os.getenv("PATH") .. " " .. SCRIPTS .. "dictate daemon")   -- speech to text (F5), Parakeet
+daemon("dictate", SCRIPTS .. "dictate daemon")   -- speech to text (F5), Parakeet
 -- Headphone EQ in the background (presets: config/easyeffects, picked from the headphone icon in the top bar). Only with
 -- PipeWire's socket (socket-activated, there before the session): without it EasyEffects aborts with a core dump, as in
 -- the sandbox, which has no audio. ee-follow starts it, supervised too, and starts it again when it stays on an old
@@ -85,9 +85,10 @@ function NightdriveLocked()
     -- XDG_SESSION_TYPE first: Hyprland sets it (wayland) only for its own children and leaves it out of what it imports
     -- into systemd, so an app a user service starts (a Tasks turn, the crash report terminal) took it for an X11
     -- session: Chromium browsers opened in XWayland at scale 1, all tiny (#3990).
+    -- PATH: Hyprland imports it too, but not for sure after path.lua has added the user's own commands (#5984).
     -- A fresh login id beside the bus's kept states (config/signals/states_file.py): a runtime dir that outlived the last
     -- session (linger, an ssh session) keeps its states, and the bus then knows they are another login's (#4943)
-    hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd XDG_SESSION_TYPE; "
+    hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd XDG_SESSION_TYPE PATH; "
         .. "mkdir -m 700 -p \"$XDG_RUNTIME_DIR/nightdrive\" && cat /proc/sys/kernel/random/uuid > \"$XDG_RUNTIME_DIR/nightdrive/login\"; "
         .. "exec systemctl --user restart nightdrive-session.target'")
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/wallpaper restore")   -- swaybg with the remembered wallpaper (change: launcher › Settings › Background)

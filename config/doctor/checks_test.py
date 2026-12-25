@@ -50,6 +50,16 @@ class Desktop(Patched):
         self.patch(check_desktop, "session", dict)
         self.patch(check_desktop, "run", lambda cmd, **_: said.get(" ".join(cmd[1:]).split()[0].strip("-"), (0, "", "")))
 
+    def test_path(self):
+        self.patch(check_desktop, "session", dict)
+        own = os.path.join(check_desktop.HOME, ".local/bin")
+        for said, want in ((f"{own}:/usr/bin", []), (f"/usr/bin:{own}", []),
+                           (f"/usr/bin:{own}/more", [("warning", "The session's PATH lacks ~/.local/bin")])):
+            self.patch(check_desktop.session_env, "manager", lambda env, said=said: {"PATH": said})
+            self.assertEqual(titles(check_desktop.path()[0]), want, said)
+        self.patch(check_desktop.session_env, "manager", lambda env: {})
+        self.assertRaises(Skip, check_desktop.path)
+
     def test_quickshell(self):
         self.answers(list=(0, "", ""))
         self.assertEqual(titles(check_desktop.quickshell()[0]), [("error", "Quickshell isn't running")])

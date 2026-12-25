@@ -45,7 +45,7 @@ link() {
 # login. A link into a checkout that was moved (mv ~/dotfiles ~/elsewhere) is left to link() (#4728).
 external=$HOME/.local/share/nightdrive/plugins   # plugins from elsewhere (nightdrive plugins add)
 reenable=()
-for l in "$HOME"/.config/* "$HOME"/.config/{systemd/user,systemd/user/wireplumber.service.d,keyd,alsa,voxtype,gtk-3.0,gtk-4.0}/* \
+for l in "$HOME"/.config/* "$HOME"/.config/{systemd/user,systemd/user/wireplumber.service.d,environment.d,keyd,alsa,voxtype,gtk-3.0,gtk-4.0}/* \
   "$HOME"/.config/systemd/user/*.wants/* "$HOME"/.config/fontconfig/conf.d/* "$HOME"/.config/wireplumber/wireplumber.conf.d/* \
   "$HOME"/.local/bin/* "$HOME"/.local/share/* "$HOME"/.local/share/{applications,nightdrive,easyeffects/output,voxtype/quickshell}/* \
   "$HOME"/.local/share/nautilus-python/extensions/* "$HOME"/.bashrc.d/* "$HOME"/.local/state/nightdrive/plugins.d/icons/*; do
@@ -83,6 +83,8 @@ if [[ $(cat "$xdph" 2>/dev/null) != "$want" ]]; then
   printf '%s\n' "$want" > "$xdph"; echo "wrote       $xdph"
   systemctl --user try-restart xdg-desktop-portal-hyprland >/dev/null 2>&1 || true
 fi
+# ~/.local/bin in the PATH of the user's systemd (Hyprland's: hypr/path.lua), read when it starts
+link "$repo/config/environment.d/50-nightdrive-path.conf" "$HOME/.config/environment.d/50-nightdrive-path.conf"
 link "$repo/config/gtk-4.0/gtk.css" "$HOME/.config/gtk-4.0/gtk.css"   # GTK 4 / libadwaita apps (Nautilus) in the theme's colours
 link "$repo/config/gtk-3.0/gtk.css" "$HOME/.config/gtk-3.0/gtk.css"
 # Apostrophe is a Flatpak: it reads its own config dir (plugins/apostrophe/install.sh lets the sandbox read config/gtk-4.0)

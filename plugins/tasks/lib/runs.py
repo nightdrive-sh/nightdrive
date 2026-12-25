@@ -39,6 +39,7 @@ import sys
 import time
 from pathlib import Path
 
+import background as own_unit
 import message_queue
 import pid_check
 import private
@@ -164,6 +165,8 @@ def launch(sid, number, name, folder, mode, prompt, model="", effort="", opener=
             "deny": list(deny or []), "sandbox": bool(sandbox), "only": list(only or []), "unruled": bool(unruled),
             "allow": list(allow or []) if sandbox else [],
             "claude": str(CLAUDE), "env": {k: os.environ[k] for k in PASS if k in os.environ}}
+    # The window's own may lack ~/.local/bin, and Claude then didn't find `nightdrive` (#5984)
+    spec["env"]["PATH"] = own_unit.path()
     if config is not None:
         spec["env"].pop("CLAUDE_CONFIG_DIR", None)
         if config:

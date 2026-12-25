@@ -16,6 +16,7 @@ local BAR_HEIGHT    = 36      -- the top bar in logical px (Theme.barHeight in q
 
 local HOME = os.getenv("HOME")
 require("verify-mode")   -- Hyprland --verify-config makes no timers, or it segfaults as it exits: verify-mode.lua
+require("path")     -- ~/.local/bin in PATH for what starts here: path.lua
 require("region")   -- LC_TIME of Settings › Region for what starts here: region.lua
 
 -- Each part is a file of its own beside this one; the order below is the order they ran in when they were one file.

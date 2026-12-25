@@ -9,7 +9,7 @@
 |---|---|
 | `nightdrive update` | Updates Nightdrive and the system; `update check` only looks for changes, and for system files (in /etc) that differ from the repo's; `update status [--json]` lists what waits (Nightdrive's changes, dnf's packages, Flatpak updates) and whether to restart |
 | `nightdrive channel` | The update channel; `channel dev` or `channel stable` switches |
-| `nightdrive doctor` | What is wrong and how to put it right: links, services, the programs that run with the session, Hyprland and Quickshell errors, the signal bus, packages, the Hub, the backup, disk space, the update channel. `--fix` offers the safe fixes, asking about each; exits with 1 when something is wrong. Also Launcher › System › *Check for problems* |
+| `nightdrive doctor` | What is wrong and how to put it right: links, services, the programs that run with the session, `~/.local/bin` in its PATH, Hyprland and Quickshell errors, the signal bus, packages, the Hub, the backup, disk space, the update channel. `--fix` offers the safe fixes, asking about each; exits with 1 when something is wrong. Also Launcher › System › *Check for problems* |
 | `nightdrive version` | The release you have, and the channel |
 | `nightdrive restart` | Restarts the top bar, menus and notifications |
 | `nightdrive minimal --dry-run` | What turning an install on Fedora KDE into Fedora Minimal would remove ([how](install.md#from-fedora-kde-to-minimal)) |

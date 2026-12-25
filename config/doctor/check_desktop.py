@@ -1,10 +1,10 @@
-"""The desktop itself: Hyprland's config errors, Quickshell running and its errors, the signal bus."""
+"""The desktop itself: the session's PATH, Hyprland's config errors, Quickshell running and its errors, the signal bus."""
 import json
 import os
 import re
 import time
 
-from found import Finding, Skip, live, nightdrive, run, short, some  # noqa: I001  found first: it puts hypr/scripts on sys.path
+from found import HOME, Finding, Skip, live, nightdrive, relink, run, short, some  # noqa: I001  found first: it puts hypr/scripts on sys.path
 import gpu_log
 import session_env
 from shell_log import problems
@@ -19,6 +19,22 @@ def session():
     if not extra and not os.environ.get(session_env.SIGNATURE):
         raise Skip(NO_SESSION)
     return extra
+
+
+def path():
+    """Whether the session's programs find the user's own commands (nightdrive …): hypr/path.lua puts their folder in
+    PATH. Asked of the user's systemd, which gets Hyprland's: this shell's own may be ~/.bashrc's doing (#5984)."""
+    session()
+    has = session_env.manager(os.environ).get("PATH")
+    if not has:
+        raise Skip("the user's systemd doesn't tell its PATH")
+    if os.path.join(HOME, ".local/bin") in has.split(":"):
+        return [], "~/.local/bin is in the session's PATH"
+    return [Finding("warning", "The session's PATH lacks ~/.local/bin",
+                    "What the desktop starts (apps, services, Claude's runs) may not find nightdrive and your other "
+                    "commands there, though a terminal does.",
+                    "Log out and in again: the session gets it as it starts. Still missing then? Link the "
+                    "config again:", relink()["command"])], ""
 
 
 def silent():
