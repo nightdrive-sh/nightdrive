@@ -75,8 +75,8 @@ ColumnLayout {
             }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             AppRightTap { id: menuTap; enabled: !!row.modelData && !root.still; onTapped: point => root.menuFor(row, point.position) }
-            // The row being added is the one asked for already
-            TapHandler { onTapped: if (row.modelData || !root.adding) root.route.choosePlace(row.last ? root.route.places.length - 1 : row.index) }
+            // The row being added is the one asked for already; ✕ is no click on its row, which stays when the removal is refused
+            TapHandler { onTapped: point => { if (!(gone.visible && point.position.x >= gone.x) && (row.modelData || !root.adding)) root.route.choosePlace(row.last ? root.route.places.length - 1 : row.index) } }
             DragHandler {
                 id: drag
                 target: null
@@ -109,6 +109,7 @@ ColumnLayout {
         id: menu
         property int at: -1
         property var of: null
+        visible: false          // not a row of the layout's; what shows is on the window while it is open
         c: root.c
         search: false; menuWidth: 230
         onPicked: item => {

@@ -62,11 +62,11 @@ ShellRoot {
                 release(); out.remade = order
                 drag(1, mid(2)); release(); out.after = order
                 mouseMove(all, 60, mid(1)); wait(30); mouseClick(all, 250 - 17, mid(1)); wait(30)
-                out.gone = win.gone.slice()
+                out.gone = win.gone.slice(); out.asked = route.picking      // nothing is removed here, as when that is refused
                 // The menu of the second of two rows of one place: its own is removed. The first row is Choose another place
                 route.order([route.places[0], route.places[1], route.places[0], route.places[2]]); wait(30)
                 mouseClick(all, 100, mid(2), Qt.RightButton); wait(200)
-                keyClick(Qt.Key_Down); keyClick(Qt.Key_Return); wait(200)
+                mouseMove(all, 150, mid(2) + 60); wait(30); mouseClick(all, 150, mid(2) + 60); wait(200)
                 out.menu = win.gone.slice()
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
@@ -96,7 +96,7 @@ class StopDrag(unittest.TestCase):
         self.assertEqual((out["down"], out["first"], out["last"], out["back"]), ("acbd", "dabc", "bcda", "abcd"))
         self.assertEqual(out["click"], ["abcd", "stop", 1], "a click asks for another in its place")
         self.assertEqual((out["again"], out["remade"], out["after"]), ([-1, -1], "abcd", "acbd"))
-        self.assertEqual(out["gone"], [1])
+        self.assertEqual((out["gone"], out["asked"]), ([1], ""), "✕ isn't a click on its row too")
         self.assertEqual(out["menu"], [1, 2], "a right click's menu removes its own row")
         self.assertNotIn("TypeError", said)
 
