@@ -16,6 +16,10 @@ const QT = { "↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "⏎": "
 const SENT = { copy: "Ctrl+Ins", paste: "Shift+Ins" }
 const SIGNS = /^(Ctrl|[⌘⇧⌥])\s*/
 
+// Keys a test types in a go (AppTestProbe's type), which go it is, 0 for none: however slowly this machine does them, a g
+// waits for its second and a letter for the next of its start (#6018)
+var together = 0
+
 // One key as a sheet writes it, in the form token() gives: "Ctrl D" → "⌘d", "⇧G" → "⇧g"
 function norm(key) {
     const held = { "⌘": false, "⇧": false, "⌥": false }

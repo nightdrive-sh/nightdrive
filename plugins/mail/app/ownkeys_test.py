@@ -91,7 +91,7 @@ PROBE = r"""
             for (const chord of keys.split(" ")) {
                 ipc.put(place)
                 const was = JSON.parse(ipc.state())
-                for (const k of chord === "gg" ? ["g", "g"] : [chord]) probe.press(k)
+                probe.type(chord === "gg" ? ["g", "g"] : [chord])
                 if (typeof ipc.state !== "function") { out[chord] = { open: false }; break }      // a message's window, closed
                 const now = JSON.parse(ipc.state()), d = {}
                 for (const k in now) if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) d[k] = now[k]
@@ -138,6 +138,10 @@ def stand_ins(apart):
     pane = "panes" if "Panes {" in out[APP + "shell.qml"] else "keys"
     assert mark in out[APP + "shell.qml"]
     out[APP + "shell.qml"] = out[APP + "shell.qml"].replace(mark, PROBE.replace("PANE", pane) + "        AppTestKeys { id: testKeys }", 1)
+    # The round of every 30 s reads the list anew: come between two keys, on a slow machine, it opened a thread there (#6018)
+    timed = "Timer { interval: 30000; running: "
+    assert timed in out[APP + "shell.qml"]
+    out[APP + "shell.qml"] = out[APP + "shell.qml"].replace(timed, timed + "!win.probing && ", 1)
     text = (HERE / APP / "MessageWindow.qml").read_text()
     assert "    AppTestKeys {}" in text
     out[APP + "MessageWindow.qml"] = text.replace("import Quickshell\n", "import Quickshell\nimport Quickshell.Io\n", 1).replace(

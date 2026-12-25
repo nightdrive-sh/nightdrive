@@ -211,7 +211,7 @@ Item {
     readonly property var ownRepeating: ownRepeats.map(Tokens.norm)
     property bool pending: false                // a g, waiting for its second
     property bool held: false                   // the key now being done is a held one's repeat (Tasks: j stops at the last row)
-    Timer { id: wait; interval: 800; onTriggered: root.pending = false }
+    Timer { id: wait; interval: 800; onTriggered: if (Tokens.together) restart(); else root.pending = false }
     function typing() { return TextKeys.typing(Window.activeFocusItem) }
     // In a text to read, clicked to select from it (Recorder's transcript): ⌘A is then all of the text, not the rows
     function reading() { const i = Window.activeFocusItem; return !!i && typeof i.cursorPosition === "number" && i.readOnly === true }

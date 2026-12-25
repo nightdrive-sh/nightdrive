@@ -1,4 +1,5 @@
 import QtQuick
+import "KeyTokens.js" as Tokens
 
 // ⌥ + a letter in a list (AppKeys' nameAt, #5748), as Finder and GTK jump by a letter typed: to the first name that starts
 // with it, and pressed again to the next one, round from the last to the first. Letters typed within a moment of each other
@@ -13,6 +14,7 @@ QtObject {
     readonly property int within: 800   // ms from one letter to the next of the same start
     property string typed: ""
     property double at: 0
+    property int go: 0                  // the test's go it was typed in (KeyTokens.together)
     property int left: -1               // the row picked then: another one now (j, a click) ends the start
     property bool stepping: false       // the same letter again: the next one begins a new start, not a longer one
 
@@ -20,9 +22,11 @@ QtObject {
     function plain(s) { return String(s || "").normalize("NFC").toLowerCase() }
 
     function letter(ch) {
-        const now = Date.now(), going = now - at < within && index === left, again = going && ch === typed
+        const now = Date.now(), soon = now - at < within || Tokens.together > 0 && Tokens.together === go
+        const going = soon && index === left, again = going && ch === typed
         typed = going && !again && !stepping ? typed + ch : ch
         at = now
+        go = Tokens.together
         left = index
         stepping = again
         const starts = i => plain(nameAt(i)).startsWith(typed)

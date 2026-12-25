@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import "AppTestProbe.js" as Probe
+import "KeyTokens.js" as Tokens
 
 // What a test sees of an app's window, and its keys (#5667): AppTestKeys loads it under testwin only, so QtTest and the
 // socket are never in the user's own window. A socket and not an IpcHandler: a test presses hundreds of keys, and each
@@ -37,6 +38,13 @@ Item {
         }
         if (key === Qt.Key_Tab && (mods & Qt.ShiftModifier)) key = Qt.Key_Backtab
         events.keyClick(key, mods, -1)
+    }
+
+    // Keys typed in a go: the window's events run between them, and on a slow machine gg's wait ran out there (#6018)
+    property int goes: 0
+    function type(keys) {
+        Tokens.together = ++goes
+        try { for (const k of keys) press(k) } finally { Tokens.together = 0 }
     }
 
     function typeOf(o) { return String(o).replace(/(_QMLTYPE_\d+|_QML_\d+)?\([^]*$/, "").replace(/^QQuick/, "") }
@@ -86,7 +94,7 @@ Item {
         const q = JSON.parse(line)
         out = socket
         if (q.width) Window.window.width = q.width
-        for (const k of q.keys) press(k)
+        type(q.keys)
         was = ""
         until = Date.now() + 3000
         looks = 0

@@ -64,7 +64,7 @@ EACH = r"""
             for (const chord of keys.split(" ")) {
                 put(place)
                 const was = JSON.parse(state())
-                for (const k of chord === "gg" ? ["g", "g"] : [chord]) PRESS.press(k)
+                PRESS.type(chord === "gg" ? ["g", "g"] : [chord])
                 const now = JSON.parse(state()), d = {}
                 for (const k in now) if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) d[k] = now[k]
                 if (Object.keys(d).length) out[chord] = d
