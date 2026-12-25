@@ -7,9 +7,12 @@
 #   inside shot FILE      grim of Hyprland's output
 #   inside vnc start|stop wayvnc on the container's port 5900 (the host publishes it on the tailnet address only), with
 #                         user nd and a password (RSA-AES, and TLS once the host gave its certificate), which start prints
+#   inside session W H    start, and stays: the main process of the login session `sandbox crash` runs it in
 #   inside exec CMD…      a command with the session's environment (hyprctl, qs, …)
 set -u
 export XDG_RUNTIME_DIR=/tmp/xdg
+# With a systemd of its own (`nightdrive sandbox crash`) the user manager has made the real one, its bus in it
+[[ -d /run/user/$UID/systemd ]] && export XDG_RUNTIME_DIR=/run/user/$UID
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 export WAYLAND_DISPLAY=wayland-1   # Hyprland's socket (KWin's is wayland-kwin)
 export QT_QPA_PLATFORM="wayland;xcb"   # as hyprland.lua sets it: qs log and qs ipc only find instances with the same display connection
@@ -66,15 +69,9 @@ check() {
   fi
   out=$(hyprctl configerrors 2>&1)
   if [[ -n ${out//[[:space:]]/} ]]; then echo "== hyprctl configerrors"; echo "$out"; fail=1; fi
-  # Quickshell: only since its last (re)load, so an error that's fixed and reloaded no longer counts. A failed reload keeps
-  # the old config running and logs ERROR lines; a QML runtime error is a WARN with its place, e.g. "@Osd.qml[13:-1]: …"
-  # (the other WARNs are Qt's own noise: propertyCache, portal registration). The container has no PipeWire (no sound by
-  # design), so Quickshell's failure to connect to it at launch isn't a finding.
-  out=$(qs log 2>&1 | sed 's/\x1b\[[0-9;]*m//g' \
-        | awk '/INFO: (Launching config|Reloading configuration)/ { n = 0; delete l; next }
-               /ERROR quickshell\.service\.pipewire.*Failed to connect pipewire context/ { next }
-               /^ *ERROR/ || (/^ *WARN/ && /@[^ ]+\.qml\[/) { l[++n] = $0 }
-               END { for (i = 1; i <= n; i++) print l[i] }')
+  # Quickshell's errors since its last (re)load, picked as nightdrive doctor picks them. The container has no PipeWire (no
+  # sound by design), so Quickshell's failure to connect to it at launch isn't a finding.
+  out=$(qs log 2>&1 | python3 -I ~/nightdrive/config/doctor/shell_log.py --no-sound)
   if [[ -n $out ]]; then echo "== qs log (since the last reload)"; echo "$out"; fail=1; fi
   if ! pgrep -x qs >/dev/null; then echo "== Quickshell isn't running (qs log | tail)"; fail=1; fi
   if ! out=$(~/nightdrive/bin/nightdrive plugin check 2>&1); then echo "== nightdrive plugin check"; echo "$out"; fail=1; fi
@@ -105,6 +102,7 @@ vnc_auth() {
 
 case ${1:-} in
   start) start "$2" "$3" ;;
+  session) start "$2" "$3"; touch "$XDG_RUNTIME_DIR/sandbox-session-up"; exec sleep infinity ;;
   check) check ;;
   shot) exec grim -o "$OUTPUT" "$2" ;;
   vnc) case ${2:-start} in
@@ -118,5 +116,5 @@ case ${1:-} in
          stop) pkill -x wayvnc; true ;;
        esac ;;
   exec) shift; exec "$@" ;;
-  *) sed -n '2,9p' "$0" >&2; exit 1 ;;
+  *) sed -n '2,11p' "$0" >&2; exit 1 ;;
 esac

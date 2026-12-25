@@ -8,3 +8,5 @@ hl.window_rule({
     size  = WINDOW_W .. " " .. WINDOW_H,
     center = true,
 })
+-- The games themselves: full screen, each on a workspace of its own
+dofile((...).dir .. "/full-screen.lua")

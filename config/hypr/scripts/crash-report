@@ -352,6 +352,9 @@ def watch():
             continue
         last[key] = now
         threading.Thread(target=notify, args=(c, where), daemon=True).start()
+    # journalctl -f has no end of its own: it was killed, or journald went. A clean exit here would leave the unit
+    # stopped, as Restart=on-failure takes it for done, and no crash told of until the next login (#5926)
+    sys.exit("crash-report: journalctl ended")
 
 
 def main():

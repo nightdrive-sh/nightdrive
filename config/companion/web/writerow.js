@@ -3,7 +3,8 @@
 // (taskthread.js) and a session's or Ask Claude's (writebar.js). The words, two lines tall from the start and growing
 // with them up to MAX_LINES, and under them a row of buttons (#5792): Picture (msgpics.js, #4793) at the left, at the
 // right the microphone while it is empty (fieldmic.js: dictation into it) or Send once it has words or a picture: the
-// kit's arrow (AppSendButton.qml), as the desktop's fields have it (#5752).
+// kit's arrow (AppSendButton.qml), as the desktop's fields have it (#5752). Pictures picked are in the box too, as the
+// desktop's (ClaudePaste), but over the words: under them are the buttons (#5938).
 // Send sends the pictures first (the message names them by the paths the computer kept them at), then the words through
 // send(words, files, ctx); its false brings the words back into the field (unless something new was written
 // meanwhile), and the pictures stay for Send again, sent already. ⌘ or Ctrl + Enter sends (an iPad's keyboard); Enter
@@ -32,7 +33,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
   const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
   const micBtn = el.querySelector(".wr-mic"), goBtn = el.querySelector(".wr-go");
   let uploading = false, sending = false, pics = null, mic = null;
-  pics = messagePictures(el, picBtn, area, { to: () => pictures(), changed: () => { swap(); changed(); } });
+  pics = messagePictures(el.querySelector(".wr-field"), picBtn, area, { to: () => pictures(), changed: () => { swap(); changed(); } });
   mic = canDictate ? fieldMic(micBtn, area, { put: w => { area.value = w; fit(); }, send: () => go(),
                                      changed: swap }) : null;
 

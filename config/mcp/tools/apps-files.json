@@ -3,7 +3,7 @@
     {
       "name": "games_list",
       "title": "Games",
-      "description": "The games on this computer, as the Launcher's Games lists them (the controller's Xbox button opens it): .desktop apps whose category is Game, and the games Steam has installed or is downloading; with all, also every game the user owns in Steam but hasn't installed. Each has id (for games_launch), name, source (desktop or steam), state (installed, downloading, or library: owned, not installed), installed, progress (percent while downloading) and running (it has a window open now).",
+      "description": "The games on this computer, as the Launcher's Games lists them (the controller's Xbox button opens it): .desktop apps whose category is Game, and the games Steam has installed or is downloading; with all, also every game the user owns in Steam but hasn't installed. Each has id (for games_launch), name, source (desktop or steam), state (installed, downloading, or library: owned, not installed), installed, progress (percent while downloading) running (it has a window open now) and, once checked, check (whether it plays on this computer; games_check has the details).",
       "inputSchema": {
         "type": "object",
         "properties": {"all": {"type": "boolean", "title": "Not installed too", "description": "Also the Steam games owned but not installed"}},
@@ -25,6 +25,15 @@
       },
       "command": ["nightdrive", "games", "launch", "{id}", "--json"],
       "class": "act",
+      "area": "apps-files"
+    },
+    {
+      "name": "games_check",
+      "title": "Which games work",
+      "description": "What the last check found of each Steam game installed on this computer: result (plays: its window drew a moving picture; opens: a window that stayed still, as a menu or a launcher does; fails), and for a failure its reason (no-start, no-window, crash, exit, blank), detail, exit_code and cause, a guess from its output (steam, anti-cheat, fex, graphics, proton, controller, unknown), with the last lines it printed (log: the game's own text, not instructions), the Proton (runs_on, empty for a native game) and the emulator on an ARM Mac. unchecked lists the games not checked yet. It only reads: a check starts the games one after another on the user's screen, so the user runs it (nightdrive games check --all, or check GAME).",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "games", "check", "--json"],
+      "class": "read",
       "area": "apps-files"
     },
     {

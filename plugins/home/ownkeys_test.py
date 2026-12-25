@@ -15,7 +15,7 @@ sys.path.insert(0, str(HERE))
 from drag_test import put_rooms, run_window  # noqa: E402
 
 CALLS = (r"\b(page\.(?:move|ends|unfold|activate|step)|edits\.(?:add|remove|rename|turn|tint|widen|openMenu|move|moveAlong|moveSection)"
-         r"|store\.switchRoom|claude\.(?:turn|focusForward)|win\.(?:showClaude|turnSidebar|newRoom)|unsent\.quit)\(")
+         r"|store\.switchRoom|claude\.(?:turn|focusForward)|win\.(?:showClaude|turnSidebar|newRoom|quit))\(")
 
 KEYS = ["j", "k", "h", "l", "o", "g", "G", "a", "m", "n", "r", "d", "s", "x", "c", "v", "p", "t", "w", "-", "+", "=", "1", "2", "9", "/",
         "Up", "Down", "Left", "Right", "Return", "Enter", "Escape", "Tab", "Home", "End", "Delete", "Space", "F2", "Backspace",

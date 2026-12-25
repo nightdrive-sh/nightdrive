@@ -12,6 +12,7 @@ A failure (journalctl or a container's engine refusing, ssh not getting in) ends
 exit 1, following too: the window shows that line.
 """
 import argparse
+import ctypes
 import json
 import os
 import signal
@@ -263,6 +264,17 @@ def remove(a):
     print(f"Removed: {a.path}")
 
 
+def end_together():
+    """What follows a log (tail, journalctl, ssh) ends with us: at SIGTERM, which the window gives as another source is
+    opened, and with the window itself, a crashed one too (LOGS_WINDOW). A tail left alone on a quiet file would stay for
+    good: it notices that nobody reads it only as it writes (#5906)"""
+    def stopped(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, stopped)
+    if os.environ.get("LOGS_WINDOW"):
+        ctypes.CDLL(None).prctl(1, int(signal.SIGTERM), 0, 0, 0)     # PR_SET_PDEATHSIG
+
+
 def main(argv=None):
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # `logs show … | head` ends quietly
     p = argparse.ArgumentParser(prog="logs")
@@ -286,7 +298,12 @@ def main(argv=None):
     a = p.parse_args(argv)
     if getattr(a, "n", 0) < 0:
         fail("-n: 0 or more", 2)
-    a.func(a)
+    if getattr(a, "follow", False):
+        end_together()
+    try:
+        a.func(a)
+    except KeyboardInterrupt:       # before it followed anything
+        sys.exit(130)
 
 
 if __name__ == "__main__":

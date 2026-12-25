@@ -9,6 +9,7 @@
 |---|---|
 | `nightdrive update` | Updates Nightdrive and the system; `update check` only looks for changes, and for system files (in /etc) that differ from the repo's; `update status [--json]` lists what waits (Nightdrive's changes, dnf's packages, Flatpak updates) and whether to restart |
 | `nightdrive channel` | The update channel; `channel dev` or `channel stable` switches |
+| `nightdrive doctor` | What is wrong and how to put it right: links, services, the programs that run with the session, Hyprland and Quickshell errors, the signal bus, packages, the Hub, the backup, disk space, the update channel. `--fix` offers the safe fixes, asking about each; exits with 1 when something is wrong. Also Launcher › System › *Check for problems* |
 | `nightdrive version` | The release you have, and the channel |
 | `nightdrive restart` | Restarts the top bar, menus and notifications |
 | `nightdrive minimal --dry-run` | What turning an install on Fedora KDE into Fedora Minimal would remove ([how](install.md#from-fedora-kde-to-minimal)) |
@@ -170,6 +171,7 @@ gets](claude.md#what-claude-never-gets)).
 | `viewer FILE.pdf…` | Opens each PDF in a window of its own in [Viewer](../plugins/viewer/README.md) (one open already comes forward); `viewer install` makes it the PDF app unless you chose one |
 | `photos cloud` | [Photos Cloud](../plugins/photos/README.md#photos-cloud): the photo library's copy in an rclone remote; `storage-box USER`, `setup REMOTE`, `auto on\|off`, `upload` (`--changed` once you have looked at the many that changed at once), `verify`, `rebuild`, `show`, `forget` a photo that is lost; `refresh` and `leave` where another computer writes it; `free on --limit 200GB` leaves the oldest originals only there, and `fetch` and `keep` bring them back; all with `--json` |
 | `nightdrive games` | Your games, Steam's too (`--all` adds those you own but haven't installed); `games launch ID` starts one, or switches to it when it runs |
+| `nightdrive games check` | Which of your Steam games work on this computer ([Games](../plugins/games/README.md#does-it-work-here)): the last results (`--json`). `--all` checks every installed one, `check GAME` those you name: each opens for a moment and closes |
 
 ## Claude
 
@@ -204,3 +206,18 @@ the rules ([Making a plugin](../plugins/README.md)).
 
 `demo [NAME]` opens a web demo from `docs/demos` in the browser, a look or motion drawn on the desk to agree on before
 it is built ([Demos](demos/README.md)); without a name it lists them.
+
+`bench [ITEM…]` times how fast everything opens, to its first frame: each app (cold: the first start in a new home;
+warm: the next ones), the shell, the launcher and the menus. `bench --list` has the items, `apps` and `desktop` name
+all of either.
+
+- It prints the median, the spread and the change since the last run on this machine, kept in
+  `~/.local/state/nightdrive/bench.json` (`--no-save` leaves it as it was). All of it takes about 10 minutes;
+  `--rounds N` and `--cold N` set the starts of each.
+- Run it on an idle machine: a game or a build in the background makes the times worthless.
+- The apps open out of sight in a throwaway home, so without your data, and the rest in a sandbox. `--desk` measures the
+  shell, the launcher and the menus on your desktop itself, without Podman: it restarts the shell and opens them there,
+  so leave the keyboard alone meanwhile.
+- `bench --budget [APP…]` checks what loading each app costs (processor time, against the smallest app on the kit)
+  against `config/hypr/scripts/bench-budget.json`, and exits 1 for one over it. CI runs it for every app and `verify`
+  for the changed ones. `--set-budget` writes the present costs, and 30 %, as the budgets.

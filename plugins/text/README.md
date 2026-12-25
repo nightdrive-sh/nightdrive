@@ -23,7 +23,7 @@ file, a CSV or a script as much at home as a list. It opens at once from Files, 
 - It saves only on ⌘S, never by itself: a config file half written would be read at once by what watches it (Hyprland and the top bar reload on save).
 - A file changed elsewhere (another editor, Claude, git) shows its new text at once. If you have unsaved changes in it, the bar says so: Keep mine writes yours over it, Take theirs drops yours.
 - What isn't saved is kept as you write, at most a couple of seconds behind: after ⌘W (which closes without asking), a crash or a power cut the files open again with it, still unsaved, the next time Text opens. Saving the file, or answering Don't save, forgets it. One whose file is gone by then (moved, deleted, a drive that is away) opens as an untitled file with your text. An untitled file comes back untitled; an empty one closes without asking.
-- An update that reloads Text's window keeps the open files, their unsaved text and the cursor; only undo starts over.
+- **Where you were:** after a restart, an update or a crash Text opens the same files again, the same one shown, each with its cursor and scroll; only undo starts over. Closed by you it opens empty, or with what wasn't saved.
 - Saving keeps what the file is: a link stays a link (the file it points at is written), a script stays executable, and a file with Windows line ends keeps them (one with both kinds is saved with what most of its lines have).
 - It edits UTF-8 text up to 8 MB; anything else (binary, another encoding) is refused with the reason, not opened half-read.
 - Each save sends `text.saved` on the signal bus (`path`, `name`, `lines`; [docs/signals.md](../../docs/signals.md)), never the text.

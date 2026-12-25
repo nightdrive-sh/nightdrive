@@ -8,6 +8,7 @@ import qs.kit
 import qs.prefs
 import "NotifGroups.js" as Groups
 import "NotifSame.js" as Same
+import "NotifKeep.js" as Keep
 import "WebappClass.js" as WebappClass
 
 // Notification server (org.freedesktop.Notifications; replaced mako on 14.10.2026). NotificationPopups.qml draws the popups,
@@ -72,6 +73,7 @@ Singleton {
     property var menuHid: []                  // uids of pinned popups the menu hid
     onMenuOpenChanged: {
         if (menuOpen) {
+            risky(riskMenu)
             menuHid = menuHid.concat(popups.filter(p => p.entry.pinned).map(p => p.uid))
             dismissAll()
             return
@@ -101,16 +103,51 @@ Singleton {
         for (const p of waiting) pop(p)
     }
 
-    // Survive Quickshell's reload on save (a restart still starts empty, as mako did). The history goes over as JSON
+    // The list outlives a crash and a restart too (#5950; every nightdrive update restarts the desktop): each change goes
+    // to a file in the runtime dir, which is memory, the user's own and gone at logout, as messages' texts shouldn't
+    // reach the disk. The rows come back without popups, sounds or signals, and without the app's buttons: the server
+    // that knew them is gone.
+    // A row can be what crashes the bar, as it is read back or as the menu draws it. So the file says while that is under
+    // way (persist.risk), and a start after a crash that finds the mark begins empty: else each start or each opening of
+    // the menu crashed again, and the third time leaves the bar off (hypr/scripts/desktop-shell).
+    readonly property string session: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || ""
+    readonly property int riskStart: 10000    // ms after a crash
+    readonly property int riskMenu: 5000      // ms after the menu opens
+    FileView {
+        id: keepView
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/nightdrive/notifications.json"
+        // Written at once: the mark has to be there before the crash it is for
+        blockLoading: true; blockWrites: true; printErrors: false; atomicWrites: true
+    }
+    // Not before the file is read (begun): the list's own first [] is a change too, and it emptied the file
+    function keep() { if (persist.begun) keepView.setText(Keep.pack(session, history, persist.risk)) }
+    function risky(ms) { persist.risk = true; riskTimer.interval = ms; riskTimer.restart(); keep() }
+    Timer { id: riskTimer; onTriggered: { persist.risk = false; s.keep() } }
+    function restore() {
+        const crashed = !!Quickshell.env("NIGHTDRIVE_QS_CRASHED")
+        const rows = Keep.unpack(keepView.text(), session, Date.now(), crashed)
+        persist.uid = Math.max(persist.uid, Keep.lastUid(rows))
+        persist.begun = true
+        if (crashed) risky(riskStart)
+        history = rows
+    }
+
+    // Survive Quickshell's reload on save, with the notifications still open. The history goes over as JSON
     // text: a JS array can't move to the reloaded config's engine ("JSValue can't be reassigned"), it came back undefined.
     PersistentProperties {
         id: persist
         reloadableId: "notifs"
         property string historyJson: "[]"
         property int uid: 0
+        property bool risk: false             // see restore()
+        property bool begun: false            // false only as Quickshell starts: then the list is the file's
         // The server hands the open notifications over again after a reload: only these get their popup back
         property string shownJson: "[]"
         onLoaded: {
+            // With a list already it is a reload from a Notifs.qml that had no begun yet (an update's)
+            if (!begun && historyJson === "[]") { s.restore(); return }
+            begun = true
+            if (risk) s.risky(s.riskStart)
             try { s.history = JSON.parse(historyJson) } catch (e) { s.history = [] }
             try { s.shownAtReload = JSON.parse(shownJson) } catch (e) { s.shownAtReload = [] }
         }
@@ -118,6 +155,7 @@ Singleton {
     onPopupsChanged: persist.shownJson = JSON.stringify(popups.map(p => p.uid))
     onHistoryChanged: {
         persist.historyJson = JSON.stringify(history)
+        keep()
         // A row that went (×, Clear, pushed out, replaced, expired) closes its notification: the app may stop waiting on it
         // (over a copy: each expire() closes one, and closed() replaces `live` while this goes on)
         const open = Object.entries(live)

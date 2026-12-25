@@ -15,6 +15,7 @@ Item {
     required property var player
     required property var actions
     readonly property var rec: store.current
+    readonly property alias transcript: transcript
     readonly property bool compact: width < 400   // the two-pane view of a 720 px window (419) keeps its words
     signal back()
     signal openSettings()

@@ -13,19 +13,10 @@ import qs.kit
 // right click offers it all (EntryMenu).
 ShellRoot {
     id: shell
-    // Where it was, over a reload on save (kit/AppKeep): the source, the filter and the sidebar's folds
-    AppKeep {
-        name: "logs"
-        state: ({ source: store.source, level: store.level, words: store.words,
-                  ownOpen: nav.ownOpen, unitsOpen: nav.unitsOpen })
-        onLoaded: kept => {
-            if (!kept) return
-            nav.ownOpen = kept.ownOpen !== false; nav.unitsOpen = !!kept.unitsOpen
-            store.level = kept.level || "debug"; store.words = kept.words || ""
-            list.filter.field.text = store.words
-            if (kept.source) store.open(kept.source)
-        }
-    }
+    // Where it is, over a restart, an update and a crash (#5906)
+    LogsKeep { id: logsKeep; store: store; nav: nav; list: list; keys: keys }
+    // `logs restart` (kit/app.sh) asks this first: the place is written, and comes back whole
+    IpcHandler { target: "leave"; function quit(): void { logsKeep.leave(); Qt.quit() } }
     FloatingWindow {
         id: win
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
@@ -33,7 +24,9 @@ ShellRoot {
         implicitWidth: 1200
         implicitHeight: 760
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: quit()
+        // The user's own close: the next start has the open log alone
+        function quit() { logsKeep.close(); Qt.quit() }
 
         AppLook { id: c; compact: win.width < 900 }
         Store { id: store }
@@ -152,6 +145,7 @@ ShellRoot {
             target: "logs"
             // `logs open SOURCE [--at TIME]`: that source, at that time once its entries are in
             function openSource(source: string, at: string): void {
+                logsKeep.drop()
                 store.open(source)
                 if (at) atWait.time = at
                 keys.toList()
@@ -185,6 +179,7 @@ ShellRoot {
                 marking: ({ count: store.markCount, rows: () => store.chosen(), toggle: i => store.toggleMark(i), set: (i, on) => store.setMark(i, on),
                             all: () => store.markAll(), clear: () => store.clearMarks() })
                 does: ({
+                    quit: () => win.quit(),
                     move: d => win.step(d),
                     ends: last => last ? win.last() : win.first(),
                     open: () => store.index < 0 ? win.showPicked() : store.toggle(store.index),
@@ -198,7 +193,7 @@ ShellRoot {
                     undo: () => toast.act(),
                     reload: () => store.reload()
                 })
-                navDoes: ({ "delete": () => win.removeFile(store.current) })
+                navDoes: ({ quit: () => win.quit(), "delete": () => win.removeFile(store.current) })
                 own: ({
                     e: () => list.filter.next(),
                     f: () => store.following = !store.following,

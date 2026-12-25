@@ -146,6 +146,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
   - Add to calendar puts it in the calendar picked. When it is in one already, an updated invitation offers Update and a cancelled one Remove: nothing changes in your calendar until you press it.
   - Accept, Maybe and Decline send your answer to the organiser (a reply their calendar reads, from the account the invitation came to; the card says to whom), and Calendar keeps it with the event. Accept or Maybe also puts a new one in the calendar picked, which the card names.
   - Nothing goes until you press one; if something fails, the card keeps the reason until the next press.
+- **Where you were:** after a restart, an update or a crash Mail opens on the same account, folder, search and thread, scrolled as it was. Closed by you (⌘W, Ctrl+Q, `nightmail quit`) it opens on the same folder, its list at the top.
 
 ### Writing a message
 

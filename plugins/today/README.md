@@ -36,6 +36,7 @@ row under them, *N more in Mail* (or *Inbox*), opens the app.
 
 - Below 720 px the sidebar and the list take turns, and the cards go in one column when the list is narrower than 720 px.
 - A part whose app isn't installed isn't there.
+- **Where you were:** after a restart, an update or a crash Today opens on the same view, row and scroll. Closed by you it opens on the same view, from its top.
 
 ## The morning invitation
 

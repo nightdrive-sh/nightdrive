@@ -13,6 +13,7 @@ Install it from Launcher › System › Install or with `nightdrive apps install
 - **Search** finds a podcast by its name, maker or topic, or takes a feed's address. Its page shows the episodes before you subscribe.
 - **For you:** write what you like (*games and their history*), and [Claude](#with-claude) picks up to four podcasts, each with why and its newest episode. `p` plays that before you subscribe.
 - **The player** is at the window's foot; its cover opens Now playing. Closing the window stops it, and how far you are is kept.
+- **Where you were:** after a restart, an update or a crash the window opens on the same page, row and scroll, paused. Closed by you it opens on the same row of the sidebar.
 - **The media keys** reach it while the window is open: F8 plays and pauses, F7 and F9 skip back and on, and so do a headset's buttons. Dictation pauses it.
 - **On another device:** what plays there shows here too (*On iPhone*), and Space goes on from there. Started there while it plays here, it stops here.
 

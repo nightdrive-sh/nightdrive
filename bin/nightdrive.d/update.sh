@@ -283,8 +283,8 @@ update() {
     # template. Its supervisor starts a new one; a session from before it gets one, which stops the old hypridle only
     # once it runs: it is the only lock handler (#4743)
     "$repo/config/hypr/scripts/idle" restart || missed+=("hypridle's new config: $repo/config/hypr/scripts/idle restart")
-    # Starts with the session (hypr/autostart.lua): a session from before it gets it now; where it runs, this one exits
-    setsid -f "$repo/config/hypr/scripts/clipboard-keep" </dev/null >/dev/null 2>&1 {update_lockfd}>&-
+    # Starts with the session (hypr/autostart.lua): a session from before it gets it now; one that runs is left alone
+    hyprctl eval 'NightdriveDaemon("clipboard-keep", "start")' >/dev/null
   fi
   # The old top bar (before Quickshell drew it, 13.10.2026), also when updating over SSH. Quickshell reloads its own files.
   pkill -x waybar || true

@@ -1,0 +1,52 @@
+/* What a low tile shows larger than 2×1 (tilefaces.js, #5960): in place of its icon, name and state */
+.tile-face:empty { display: none; }
+.tile.low:not(.deck):has(> .tile-face:not(:empty)) > :is(.tile-ic, .tile-text) { display: none; }
+.tile.low:not(.deck) > .tile-face { position: absolute; inset: 0; padding: 10px 14px; overflow: hidden; border-radius: inherit;
+  display: flex; flex-direction: column; justify-content: center; }
+.tile.low:not(.deck) > .tile-face:empty { display: none; }
+
+.tf-words, .tf-side { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tf-words > *, .tf-side > :not(.tf-btns) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tf-words b, .tf-side b { font-weight: 500; font-size: var(--fs-body); line-height: 1.3; color: var(--title); }
+.tf-words span, .tf-side span { font-size: var(--fs-small); line-height: 1.4; color: var(--muted); }
+.tile-face em { font-style: normal; white-space: nowrap; }
+
+/* 4×1: the newest item under the app's name */
+.tf-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tf-ic { flex: none; width: 44px; height: 44px; border-radius: 11px; background: var(--sel); color: var(--accent);
+         display: flex; align-items: center; justify-content: center; }
+.tf-words small { display: flex; justify-content: space-between; font-size: var(--fs-caption); line-height: 1.3; color: var(--dim); }
+.tf-words small em { color: var(--accent); }
+
+/* 4×2, 4×3: the app's name and count, then the rows, sharing the height */
+.tf-list { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tf-cap { flex: none; display: flex; align-items: center; gap: 9px; height: 26px; color: var(--primary); font-size: var(--fs-body); }
+.tf-cap b { flex: 1; font-weight: 600; color: var(--accent); }
+.tf-cap em { padding: 1px 8px; border-radius: 6px; background: var(--sel); color: var(--accent); font-size: var(--fs-small); }
+.tf-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; padding-top: 4px; }
+.tf-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tf-row em { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-small); color: var(--dim); }
+.tile[data-at="3"] .tf-rows .tf-row b { font-weight: 400; color: var(--text); }
+.tf-pic { flex: none; position: relative; width: 36px; height: 36px; border-radius: 7px; background: var(--sel); color: var(--accent);
+          display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.tf-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tf-pic.tf-mid { width: 52px; height: 52px; border-radius: 9px; }
+.tf-pic.tf-big { width: 100px; height: 100px; border-radius: 12px; }
+
+/* A player: the cover, what plays and its buttons, the playhead, and at 4×3 what else there is */
+.tf-player { flex: none; display: flex; gap: 14px; }
+.tf-side b { font-size: var(--fs-text); }
+.tf-btns { display: flex; align-items: center; gap: 4px; margin: auto 0 0 -6px; }
+.tf-btn { flex: none; width: 40px; height: 40px; border-radius: 20px; color: var(--text); font-size: 20px;
+          display: flex; align-items: center; justify-content: center; padding: 0; }
+.tf-btn:active { background: var(--sel); }
+.tf-btn.tf-main { width: 44px; height: 44px; border-radius: 22px; background: var(--primary); color: var(--bg); }
+.tf-main svg { fill: currentColor; }
+.tf-side .tf-main:first-child { margin-left: 6px; }
+.tf-head { flex: none; display: flex; align-items: center; gap: 8px; height: 30px; font-size: var(--fs-caption); color: var(--muted);
+           font-variant-numeric: tabular-nums; }
+.tf-track { flex: 1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.tf-track i { display: block; height: 100%; width: 0; background: var(--primary); }
+.tf-more, .tile.deck > .tile-face { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.tile.deck > .tile-face:empty { display: none; }
+.tf-sec { font-size: var(--fs-caption); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--primary); }

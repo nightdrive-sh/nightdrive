@@ -63,6 +63,7 @@ In Settings › Claude › Access, the Notes row lets Claude list (also by folde
 - **The Launcher's search** (⌘Space) finds your notes by title, folder or #tag, and `Enter` opens one here; its New note row starts one. Settings › Launcher › Include notes leaves the notes out.
 - **Apostrophe** is optional: ⇧Enter opens the note in it when it's installed (Install › Recommended), else in what opens Markdown here.
 - **Saved elsewhere:** what another app saves meanwhile (Apostrophe, Claude) shows at once. If it changes the note while you have unsaved text in it, Notes doesn't write over it: Keep mine (⌘S) or Keep theirs. Closed before you pick, what you wrote goes into a new note in the same folder, "Title (not saved)". A note renamed or moved elsewhere while you write stays open under its new name; one trashed leaves what you hadn't saved in such a note.
+- **Where you were:** after a restart, an update or a crash Notes opens on the same folder or tag, search and note, scrolled as it was. Closed by you (⌘W, ⌘Q, `notes quit`) it opens on the same folder or tag, its newest note shown.
 
 ## Signals
 

@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent          # plugins/notes/app
-END = "    // Where the window is, and what is being written"
+END = "    // Where the window is over a restart or a crash"
 
 # In the window: each step waits for its condition (polled), then acts
 STEPS = r'''

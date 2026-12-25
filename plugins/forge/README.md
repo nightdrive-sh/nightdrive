@@ -58,6 +58,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - **[Ready at a time](#ready-at-a-time):** say when it should finish instead of starting it now.
 - **In the top bar and on your phone:** how far the print is and the time left, with the camera, Pause and Stop.
 - **History** of every print with its photo and how it came out; type a print's name in the Launcher to print it again or open it.
+- **Where you were:** after a restart, an update or a crash Forge opens on the same print or template, its fields as you typed them, scrolled as it was. Closed by you it opens on the same row of the sidebar, from its top.
 
 ![Forge's menu in the top bar while it prints](forge-menu.jpg)
 

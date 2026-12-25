@@ -96,5 +96,6 @@ A knob sends once it comes to rest (`launchkey.knob.1`, its `value` 0–100), a 
 - On a locked screen only the volume, Deck and Home Assistant's actions work.
 - A PlayStation controller isn't known here yet: its home button opens [Games](../games/README.md) as before.
 - A device is a file in `devices/`: its controls, what they send and their places on the drawing.
+- **Where you were:** after a restart, an update or a crash Controllers opens on the same device and control. Closed by you it opens on the same device.
 
 Needs: a Novation Launchkey MK3 (25, 37, 49, 61 or 88), or an Xbox controller over [Bluetooth](../../docs/top-bar.md#bluetooth) or a cable

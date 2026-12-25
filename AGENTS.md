@@ -30,6 +30,8 @@ To check a change, run `bin/nightdrive verify` from its checkout first: the size
 the branch's commits, the tests of the changed files, the plugin and sandbox checks where they apply, a load of each app
 whose QML changed (offscreen, its QML errors with file and line), and the shots asked for (`--shot NAME[=IPC…]`, `--win NAME=CMD`), printing only the findings and the pictures' paths (`--help`). The commands
 below are for what it doesn't do.
+An app over its load budget (`budget:` in verify, `bench_budget_test.py` in CI) should load less at start; `nightdrive
+bench ITEM` times it to its first frame (docs/commands.md).
 Its `review:` line says whether a new agent reviews the diff before the branch lands: past ~100 lines of code, or a risky
 path. Judge a risk its paths don't tell yourself (a delete, a send, a permission in an ordinary file): then it is needed
 too. How, and the reviewer's prompt: [`REVIEW.md`](REVIEW.md).
@@ -55,6 +57,9 @@ knows it by `CLAUDECODE=1`); it needs no agent-warn, but say it opened, as the u
 Don't press Enter over IPC on rows that act on real things (Home Assistant devices, Power).
 On a machine without Hyprland, or to leave the user's desktop alone, use the headless container: `nightdrive sandbox
 check` (exit 1 with the findings) and `nightdrive sandbox shot NAME`, `ipc …` for the rest (docs/sandbox.md; no agent-warn there).
+A program that stays for the session is `daemon("NAME", cmd)` in `config/hypr/autostart.lua` (a plugin's: `p.daemon` in its `hyprland.lua`), never a
+plain `hl.exec_cmd`: `hypr/scripts/daemon` runs it as `nightdrive-daemon-NAME.service`, which brings it back after a crash (`daemons_test.py` holds to it).
+A new or changed service (a unit, such a program): `nightdrive sandbox crash` kills them all and says which come back (~1.5 min).
 Each checkout has its own sandbox; a session that needs one apart from others in the same checkout adds `--name ID` to every
 command, and ends with `--name ID down`. `nightdrive sandbox list` shows them all: remove only your own.
 

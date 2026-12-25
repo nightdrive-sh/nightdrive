@@ -202,6 +202,7 @@ QtObject {
     // Opens the thread of a message in the inbox (or wherever it is now, if it has left it), then calls then().
     property int finding: 0
     function openMessage(id, then) {
+        keeper.drop()
         const q = nm.idQuery(id), mine = ++finding
         nm.run(["search", "--output=files", "--exclude=false", q], files => {
             // …/<account>/<folder>/cur/<file>: the account shown becomes the message's (the one whose inbox has it,

@@ -10,7 +10,7 @@ plugin off in Blueman's settings at start, so there are never two. The rest of B
 Like Blueman's, the battery is added to Connected once the device reports it ("Connected 80%"). A mouse whose driver
 knows only steps (battery-steps) gets "Connected, battery low" when it is, otherwise nothing: BlueZ's percentage of it is
 made up (#4650). The driver comes about when BlueZ's percentage does, so a mouse's or keyboard's waits a moment for it.
-Started by hyprland.lua; listens to BlueZ on the system bus. One instance only (flock).
+Started by autostart.lua; listens to BlueZ on the system bus. One instance only (flock).
 These are bluetooth.connected's and .disconnected's default rules (config/signals/devices.json, #3778), shown here
 rather than by the bus (shown_by: the battery joins the card later, and its button acts on the device): each asks
 rules_shown first, so `rules mute default:bluetooth.connected`, or a rule of the user's that says instead, keeps it away.

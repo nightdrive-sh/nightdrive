@@ -19,7 +19,9 @@ ShellRoot {
         implicitWidth: 860
         implicitHeight: 600
         color: c.bg
-        onClosed: unsent.quit()
+        onClosed: quit()
+        // The user's own close: the next start has the group alone
+        function quit() { homeKeep.close(); unsent.quit() }
 
         AppLook { id: c; compact: win.width < 900 }
         Store { id: store }
@@ -104,10 +106,10 @@ ShellRoot {
         // `nighthome` brings the window forward through the kit (app.sh waits for this target to answer)
         IpcHandler {
             target: "nighthome"
-            function room(id: string): void { win.pickRoom(id) }
+            function room(id: string): void { homeKeep.drop(); win.pickRoom(id) }
             function add(): void { edits.add() }
             function jump(): void { jump.show() }      // ⌘K's menu, for pictures
-            function page(key: string): void { win.inPage = true; page.goTo(key) }
+            function page(key: string): void { homeKeep.drop(); win.inPage = true; page.goTo(key) }
             // Claude shown or hidden, and a line to it as its field sends it (tests)
             function claude(shown: bool): void { win.showClaude(shown) }
             function ask(text: string): void { win.showClaude(true); claude.send(text) }
@@ -209,7 +211,7 @@ ShellRoot {
                     undo: () => { if (!win.writing) edits.turn(true) },
                     claude: () => claude.turn(win.claudeShown, on => win.showClaude(on)),
                     sidebar: () => win.turnSidebar(),
-                    quit: () => unsent.quit()
+                    quit: () => win.quit()
                 })
                 does: Object.assign({
                     move: d => page.move(0, d),
@@ -347,12 +349,15 @@ ShellRoot {
         }
     }
 
+    // Where it is, over a restart, an update and a crash (#5906)
+    HomeKeep { id: homeKeep; win: win; store: store; page: page }
     // What is written to Claude and not sent, on disk until it is (#5048)
     AppDraft {
         id: unsent
         name: "home"
         value: claude.unsent
         put: saved => { claude.putBack(saved); return true }
+        leave: () => { homeKeep.leave(); unsent.quit() }
         onFailed: why => toast.show(why, { danger: true })
     }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)

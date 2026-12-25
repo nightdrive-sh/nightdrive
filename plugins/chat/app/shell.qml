@@ -25,7 +25,7 @@ ShellRoot {
         // bring forward and killed and started it again, a wait of seconds; and chatd kept notifying with Chat closed
         onClosed: win.quit()
         // The reading place written first (#5228): the window's last scroll may not be on the disk yet
-        function quit() { conv.keepNow(); Qt.quit() }
+        function quit() { keeper.close(); conv.keepNow(); Qt.quit() }
 
         // No one at the conversation: another window has the keyboard, or nothing was touched for a minute (#5716). A
         // video playing elsewhere (an inhibitor) doesn't make them a reader
@@ -112,6 +112,7 @@ ShellRoot {
             target: store
             function onRowsChanged() {
                 if (win.pendingOpen) { const p = win.pendingOpen.split("\n"); win.openConversation(p[0], p[1]); return }
+                if (keeper.waiting) return          // the last one open comes back (ChatKeep)
                 if (win.firstPicked || !chat.started || store.picked || !store.rows.length) return
                 win.firstPicked = true
                 store.pickAt(0)
@@ -285,7 +286,7 @@ ShellRoot {
             target: "chat"
             // Everything at once, as after a while of use: for the pictures and a quick look
             function demo(nick: string): void {
-                if (!chat.demo) { store.picked = ""; chat.showDemo(nick || "aurora") }
+                if (!chat.demo) { keeper.demoComes(); store.picked = ""; chat.showDemo(nick || "aurora") }
                 store.pickAt(0); win.toSide()
             }
             // A notification's Open (#5164): that channel or person, once Chat has it
@@ -557,18 +558,7 @@ ShellRoot {
         Component.onCompleted: Qt.callLater(welcome.focusNow)
     }
 
-    // Over a reload (a change to the app's QML): the conversation open and its look; the made-up world as it was. The
-    // real one comes back from soju by itself (chatd runs anew), the row open once it is there again.
-    AppKeep {
-        name: "chat"
-        state: ({ demo: chat.demo, me: chat.me, picked: store.picked, look: store.personLook })
-        onLoaded: k => {
-            if (!k) return
-            store.personLook = k.look || "bubbles"
-            if (k.demo && k.me) chat.showDemo(k.me)
-            if (k.picked) store.pick(k.picked)
-            win.toSide()
-        }
-    }
+    // Where the window is, over a restart, a crash and a reload (#5906)
+    ChatKeep { id: keeper; win: win; chat: chat; store: store; conv: conv; search: messageSearch; panes: panes }
     AppReload {}
 }

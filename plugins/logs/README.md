@@ -36,6 +36,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | ⌘B | Hide or show the sidebar |
 
 - A window keeps the last 5000 entries of its source; it reads the last 1000 when the source opens.
+- **Where you were:** after a restart, an update or a crash Logs opens on the same source, filter and entry, or follows on. Closed by you it follows the same source from its end, without the filter.
 - A signal's rules (`rule.fired`) show under the signal that fired them.
 - `log.error` comes from the logs you picked with `a` (or `logs alert add`), at error or worse and from then on: at most one a minute per log (the rest counted in its `count`), its message cut to 300 characters with codes and keys hidden. A service of its own follows them (`nightdrive-logs-alert.service`), running only while one is picked (`logs uninstall` stops it, `logs install` starts it again). A service's Python traceback counts as an error, as in the window. The signal bus itself can't be picked.
 - What goes to Claude has its codes, keys and passwords hidden first, as `logs_recent`'s; at most the last 50 marked entries, each trace its last 60 lines, and fewer when they don't fit in one request (about 96 KB).

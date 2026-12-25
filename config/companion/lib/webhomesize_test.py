@@ -1,0 +1,158 @@
+"""The home's tiles resized by the handle on their corner (#5960), on a phone and an iPad: before one is, the home is as it
+was; Reader's corner dragged snaps it to 4×2 with its headlines in it and the others around it, none over another; Done
+and a reload leave it so. Sessions has nothing more to show and stops at 2×1, an order without sizes keeps them, and a tap
+on a handle changes nothing. Music and Notes at their largest, Reader as its icon alone. The demo's server in a headless
+Chromium with touch, one at a time (webhomeedit_test.py's). SHOTS=DIR keeps its pictures.
+
+    .github/ci/check.py --test config/companion/lib/webhomesize_test.py
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import webhomeedit_test as edit  # noqa: E402
+
+DRIVE = edit.DRIVE[:edit.DRIVE.index("// A finger that moves at once")] + r"""
+const tile = i => `document.querySelector('[data-tile="${i}"]')`;
+const box = i => ev(`(() => { const e = ${tile(i)}; return { x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight, at: e.dataset.at }; })()`);
+// How much any two tiles are over each other, and the furthest one is past the home's side
+const over = () => ev(`(() => { const b = [...document.querySelectorAll("section.home .tile")].map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
+  let n = 0; b.forEach((p, i) => b.slice(i + 1).forEach(q => { if (p.x + p.w > q.x + 1 && q.x + q.w > p.x + 1 && p.y + p.h > q.y + 1 && q.y + q.h > p.y + 1) n++; })); return n; })()`);
+const handle = i => ev(`(() => { const e = ${tile(i)}; e.scrollIntoView({ block: "center" }); const r = e.querySelector(".tile-handle").getBoundingClientRect();
+  return { x: r.left + 22, y: r.top + 22, left: e.classList.contains("from-right") }; })()`);
+// Its corner taken to where the size's would be, by so many px across (away from the tile) and down, as
+// far as the screen goes: held there, the home scrolls the size it has into view
+const pull = async (i, dx, dy, name, want, slow = 12) => {
+  const p = await handle(i); await sleep(150);
+  await touch("touchStart", p.x, p.y);
+  await glide(p, { x: p.x + (p.left ? -dx : dx), y: Math.min(p.y + dy, H - 12) }, slow);
+  // Low on the screen it is held down at its edge until the size comes
+  if (want) await until(`${tile(i)}.dataset.at >= "${want}"`, 3000);
+  await sleep(want ? 250 : 350);
+  const got = { ...(await box(i)), over: await over() };
+  if (name) await shot(name);
+  await touch("touchEnd"); await sleep(400);
+  return got;
+};
+const hold = async i => { const p = await mid(i); await sleep(150); await touch("touchStart", p.x, p.y); await sleep(700); await touch("touchEnd"); await sleep(450); };
+const done = async () => {
+  const p = await ev(`(() => { const r = document.querySelector(".arrange-done").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  await touch("touchStart", p.x, p.y); await touch("touchEnd"); await sleep(500); };
+const reload = async () => { await ev(`localStorage.clear()`); await cmd("Page.reload"); await sleep(300); await until(ready); await sleep(900); };
+
+out.sized0 = await ev(`document.querySelector("section.home").matches(".sized") || !!document.querySelector("[data-at]")`);
+out.hidden = await ev(`getComputedStyle(${tile("reader")}.querySelector(".tile-handle")).display`);
+await hold("reader");
+let p = await handle("reader");
+await touch("touchStart", p.x, p.y); await sleep(100); await touch("touchEnd"); await sleep(300);
+out.tap = await ev(`document.querySelector("section.home").matches(".sized")`);
+out.still = await ev(arranging);
+// ... nor does one moved a little and let go near the size it had
+p = await handle("reader");
+await touch("touchStart", p.x, p.y); await glide(p, { x: p.x + 7, y: p.y + 3 }, 3); await sleep(100); await touch("touchEnd"); await sleep(400);
+out.wobble = await ev(`[document.querySelector("section.home").matches(".sized"), localStorage.getItem("nightdrive.home.order")]`);
+const b = await box("reader"), wide = +W > 600;
+out.dragged = await pull("reader", wide ? 176 - (b.w - 160) : b.w, 96, "resizing", 3);
+out.dropped = { ...(await box("reader")), over: await over(), order: await ev(seen) };
+out.rows = await ev(`[...${tile("reader")}.querySelectorAll(".tf-row b")].map(e => e.textContent)`);
+out.clean = await ev(`[...document.querySelectorAll("section.home .tile")].every(e => !e.style.margin && !e.matches(".sizing, .landing"))
+  && !document.querySelector("section.home").style.paddingBottom`);
+await done();
+out.ended = !(await ev(arranging));
+await reload();
+await ev(`${tile("reader")}.scrollIntoView({ block: "center" })`); await sleep(200);
+out.reloaded = { ...(await box("reader")), over: await over(), order: await ev(seen) };
+await shot("sized");
+out.home = await ev(`import("/api.js").then(m => m.store.state.home)`);
+// One with nothing more to show gives a little and stays 2×1
+await hold("sessions");
+out.stops = await pull("sessions", 250, 180);
+out.stopped = await box("sessions");
+// An order alone doesn't send the sizes this page has, which may be old
+out.alone = await ev(`import("/homeorder.js").then(m => { m.setOrder(m.order()); return localStorage.getItem("nightdrive.home.order"); })`);
+// What comes next is asked for again when it didn't come
+await cmd("Network.enable"); await cmd("Network.setBlockedURLs", { urls: ["*/api/deck/playing*"] });
+// Straight down, a narrow one widens by itself
+out.down = await pull("notes", 0, 190, "", 4);
+out.music = await pull("deck", 0, 185, "", 4);
+await cmd("Network.setBlockedURLs", { urls: [] });
+// Laid out anew while they wiggle (the iPad turned), the handles are on the side with room
+if (wide) {
+  await cmd("Emulation.setDeviceMetricsOverride", { width: 820, height: 1180, screenWidth: 820, screenHeight: 1180, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  out.sides = await ev(`(() => { const h = document.querySelector("section.home"), l = h.offsetLeft + 16; return [...h.querySelectorAll(".tile.low")]
+    .filter(e => e.matches(".from-right") !== (h.clientWidth - 32 - (e.offsetLeft - l) - e.offsetWidth < e.offsetLeft - l - 1)).map(e => e.dataset.tile); })()`);
+  await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, screenWidth: +W, screenHeight: +H, deviceScaleFactor: 1, mobile: true });
+}
+await done();
+await until(`${tile("deck")}.querySelectorAll(".tf-row").length`, 9000);
+out.excerpts = await ev(`[...${tile("notes")}.querySelectorAll(".tf-row span")].filter(e => e.textContent).length`);
+out.next = await ev(`${tile("deck")}.querySelectorAll(".tf-row").length`);
+await shot("large");
+out.over = await over();
+// Each size of each, for the pictures; nothing runs out of its tile sideways
+const kinds = ["deck", "reader", "notes", "podcasts"];
+out.spills = [];
+for (const [n, size] of [["icons", "1x1"], ["small", "2x1"], ["line", "4x1"], ["list", "4x2"], ["most", "4x3"]]) {
+  await ev(`import("/homeorder.js").then(m => { m.setOrder(${JSON.stringify(["tasks", "today", ...kinds])}, ${JSON.stringify(Object.fromEntries(kinds.map(k => [k, size])))});
+    return import("/api.js"); }).then(m => m.store.listeners.forEach(f => f(m.store.state)))`);
+  await sleep(250);
+  await ev(`${tile("deck")}.scrollIntoView({ block: "start" })`); await sleep(100);
+  out.spills.push(...await ev(`[...document.querySelectorAll(".sized .tile.low")].flatMap(t => { const r = t.getBoundingClientRect();
+    return [...t.querySelectorAll(":scope > :not(.tile-handle), .tf-row, .tf-cap, .tf-sec, .tf-head, .tf-btn, .dk-btn, .dk-bar")].filter(e => { const c = e.getBoundingClientRect();
+      return c.width && (c.right > r.right + 1 || c.left < r.left - 1 || c.bottom > r.bottom + 1 || c.top < r.top - 1); }).map(e => t.dataset.tile + " ${size} " + e.className); })`));
+  await shot(n);
+}
+// An order alone, as a page from before there were sizes sends it, leaves them
+out.old = await ev(`fetch("/api/home/${wide ? "pad" : "phone"}", { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" },
+  body: JSON.stringify({ order: ["tasks", "today", "notes", "deck"] }) }).then(r => r.ok)`);
+await sleep(300);
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
+
+
+@unittest.skipUnless(edit.CHROMIUM and edit.NODE, "needs Chromium and Node for a headless page")
+class HomeSizeTest(unittest.TestCase):
+    def check(self, width, height, motion="move"):
+        s, orders = edit.HomeEditTest.drive(width, height, motion, DRIVE)
+        self.assertFalse(s["sized0"])
+        self.assertEqual(s["hidden"], "none")
+        self.assertFalse(s["tap"])
+        self.assertTrue(s["still"])
+        self.assertEqual(s["wobble"], [False, None])
+        self.assertNotIn("sizes", s["alone"])
+        self.assertEqual(s.get("sides", []), [])
+        self.assertEqual((s["dragged"]["at"], s["dragged"]["over"]), ("3", 0), s["dragged"])
+        self.assertEqual((s["dropped"]["at"], s["dropped"]["over"]), ("3", 0), s["dropped"])
+        self.assertEqual(len(s["rows"]), 3)
+        self.assertTrue(s["clean"] and s["ended"])
+        self.assertEqual(s["reloaded"], s["dropped"])
+        self.assertEqual(s["reloaded"]["order"][:2], ["tasks", "today"])
+        self.assertEqual(list(s["home"]["sizes"].values()), [{"reader": "4x2"}])
+        self.assertEqual((s["stops"]["at"], s["stopped"]["at"]), ("1", "1"))
+        self.assertGreater(s["stops"]["w"], s["stopped"]["w"])      # it gives
+        self.assertEqual((s["down"]["at"], s["music"]["at"]), ("4", "4"), s)
+        self.assertGreater(s["excerpts"], 2)
+        self.assertEqual(s["next"], 2)
+        self.assertEqual(s["over"], 0)
+        self.assertEqual(s["spills"], [])
+        self.assertTrue(s["old"])
+        self.assertEqual(list(orders.values()), [["tasks", "today", "notes", "deck"]])
+        return s
+
+    def test_phone(self):
+        s = self.check(390, 844)
+        self.assertGreater(s["reloaded"]["w"], 340)         # its whole width
+
+    def test_ipad(self):
+        s = self.check(1180, 820)
+        self.assertLess(s["reloaded"]["w"], 400)            # half the home
+
+    def test_reduced_motion(self):
+        self.check(390, 844, "reduce")
+
+
+if __name__ == "__main__":
+    unittest.main()

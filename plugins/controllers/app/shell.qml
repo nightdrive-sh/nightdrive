@@ -10,11 +10,28 @@ import "Actions.js" as Actions
 // right the picked control's actions (Picker), below the drawing in a narrow window. The look is the demo's "side"
 // (docs/demos/controllers). An action given counts at once: the service (../lib/service.py) follows the settings.
 ShellRoot {
-    AppKeep {
+    // Where it was, over a restart, an update and a crash (the kit's AppPlace, #5906): the device, and each one's picked
+    // control. After the user closed the window only the device stays. The devices are read first
+    AppPlace {
+        id: place
         name: "controllers"
-        state: ({ at: win.at, picked: win.picked })
-        onLoaded: kept => { if (kept) { win.at = kept.at; win.picked = kept.picked } }
+        wait: true
+        rest: ({ device: win.device ? win.device.id : "" })
+        state: ({ device: win.device ? win.device.id : "", picked: win.picked })
+        property var kept: null
+        onLoaded: k => { kept = k || {}; putBack() }
+        // A device that is gone leaves the first one, a control that is gone its device's first
+        function putBack() {
+            const k = kept
+            if (!k || !store.devices.length) return
+            kept = null
+            win.at = Math.max(0, store.devices.findIndex(d => d.id === k.device))
+            win.picked = Object.assign({}, k.picked)
+            done()
+        }
     }
+    // `controllers restart` (kit/app.sh) asks this first: the place is written, and comes back whole
+    IpcHandler { target: "leave"; function quit(): void { place.leave(); Qt.quit() } }
     FloatingWindow {
         id: win
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
@@ -22,7 +39,9 @@ ShellRoot {
         implicitWidth: 1400
         implicitHeight: 860
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: quit()
+        // The user's own close: the next start has the device alone
+        function quit() { place.close(); Qt.quit() }
 
         AppLook { id: c; compact: win.width < 900 }
         readonly property bool tight: width < 1100     // narrower panes beside the drawing, which needs the room
@@ -97,7 +116,7 @@ ShellRoot {
                 it = null
             }
         }
-        Connections { target: store; function onDevicesChanged() { wanted.take() } }
+        Connections { target: store; function onDevicesChanged() { place.putBack(); wanted.take() } }
 
         RowLayout {
             id: content
@@ -115,7 +134,9 @@ ShellRoot {
                 rows: win.device ? win.device.controls : []; index: win.index
                 onPicked: i => win.pick(rows[i].id)
                 marks: false
+                navDoes: ({ quit: () => win.quit() })
                 does: ({
+                    quit: () => win.quit(),
                     // In the actions' search ↑ comes here (the field gives ↓ itself), on the drawing they are its directions
                     move: d => { if (picker.typing) picker.move(d); else win.step(0, d) },
                     open: (row, i, t) => { if (t === "l" || t === "→") win.step(1, 0); else win.start() },

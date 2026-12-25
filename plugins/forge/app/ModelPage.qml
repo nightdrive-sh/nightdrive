@@ -12,6 +12,7 @@ Item {
     required property var draft
     required property var actions
     property string leftOver: ""                // of a plate just made: the models that had no room on it
+    readonly property alias view: flick         // its choices, which scroll (ForgeKeep)
     property var preview: null                  // Preview: the model alone, full screen (f)
     signal back()
     signal leave()                              // the copies field is done: the keys back to the window

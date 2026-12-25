@@ -44,6 +44,7 @@ usage() {
   row "update check"             "Look for new changes (runs every 6 h and notifies)"
   row "update status [--json]"   "What waits: Nightdrive's changes, dnf's packages, Flatpak updates, whether to restart"
   row "channel [stable|dev]"     "Which branch updates follow: stable (main) or dev, the bigger changes first"
+  row "doctor [--fix|--json]"    "What is wrong with this desktop and how to put it right: links, services, config, Hub, disk; --fix offers the safe fixes"
   row "version"                  "The release this desktop is at, and its channel"
   row "minimal [--dry-run]"      "An install on Fedora KDE to Fedora Minimal: KDE goes, your own apps stay"
   section "Desktop"
@@ -65,6 +66,7 @@ usage() {
   row "low-power [on|off|toggle]" "Low Power Mode on a laptop: status (--json); suggest on|off at 10 %"
   row "game-mode [playing|on|off|toggle]" "Game Mode: no CPU power saving while a game runs, or always; status (--json)"
   row "games [list [--all]|launch ID]" "The games here (.desktop and Steam); --all adds Steam games not installed (--json)"
+  row "games check [--all|GAME…]" "Which Steam games work here: the last results (--json), or start each for a moment to see"
   row "bar-style COMMAND"        "The top bar's look: opacity, icons, highlight, icon-opacity"
   row "nightlight [on|off]"      "Night light's warm tint: status, on, off, toggle (--json)"
   row "appearance"               "Wallpaper, theme, night light and the top bar's look now, as JSON"
@@ -133,6 +135,7 @@ usage() {
   row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots, whether it needs a review), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
   row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, record, keys, close, list, check)"
+  row "bench [ITEM…]"            "How fast the apps, the launcher, the menus and the shell open, and the change since the last time (--json, --list)"
   row "demo [NAME]"              "A web demo of a look or motion, from docs/demos, in the browser (--print: its address); without a name, the list"
   row "software-catalog"         "Rebuild Install › Software's lists from Flathub"
   row "agent-warn [\"WHAT\"]"    "For coding agents: warn before the Launcher or a menu opens"
@@ -145,6 +148,7 @@ case ${1:-} in
   update) case ${2:-} in check) check ;; status|card|run) exec "$scripts/updates" "${@:2}" ;; *) update ;; esac ;;
   channel) channel "${2:-}" "${3:-}" ;;
   version|--version) version ;;
+  doctor) exec python3 -I "$repo/config/doctor/doctor.py" "${@:2}" ;;   # docs/commands.md
   release) exec "$scripts/release" "${@:2}" ;;                          # AGENTS.md › Branches
   region) exec "$repo/config/hypr/scripts/region" "${@:2}" ;;         # Settings › Region
   topbar) case ${2:-} in
@@ -185,6 +189,7 @@ case ${1:-} in
   verify) exec "$scripts/verify" "${@:2}" ;;                          # its --help; AGENTS.md
   sandbox) exec "$repo/config/sandbox/sandbox" "${@:2}" ;;             # docs/sandbox.md
   testwin) exec "$scripts/testwin" "${@:2}" ;;                        # docs/sandbox.md, AGENTS.md
+  bench) exec "$scripts/bench" "${@:2}" ;;                            # docs/commands.md
   demo) demo "${@:2}" ;;                                              # docs/demos/README.md
   minimal) exec "$repo/config/minimal/minimal" "${@:2}" ;;             # docs/install.md › From Fedora KDE to Minimal
   # topbar adjust: config/topbar/local.adjust.conf over adjust.conf; software-catalog: config/quickshell/data/software.json

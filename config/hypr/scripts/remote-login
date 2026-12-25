@@ -13,7 +13,7 @@
 #   setup             the zone and the default zone without ssh, once; sshd already on (an install from before,
 #                     23.10.2026): its networks now are trusted, so nothing stops working. Exit 1 if it had nothing to
 #                     do, 2 if it failed or needs root (over ssh firewalld lets no one but root in)
-#   watch             started by hyprland.lua: a network joined for the first time while sshd is on asks with a
+#   watch             started by autostart.lua: a network joined for the first time while sshd is on asks with a
 #                     notification whether to allow remote login from it, and so does a trusted cable behind another
 #                     router
 # sshd itself refuses root and, once ~/.ssh/authorized_keys has a key, passwords: config/system/sshd*.conf, put in
@@ -106,6 +106,12 @@ ask() {
   ) </dev/null >/dev/null 2>&1 9>&- &
 }
 
+# Every network joined now that has no answer
+ask_active() {
+  local c
+  for c in $(active); do needs_asking "$c" && ask "$c" "$(nmcli -g connection.id connection show "$c" 2>/dev/null)"; done
+}
+
 # firewall-cmd with only its error, for the notification (-q would hide that too). "Not authorized" (253: its password
 # prompt cancelled, or over ssh) is what Settings passes over without one; a prompt left unanswered ends in D-Bus's
 # 25 s reply timeout instead (254), told in plain words
@@ -188,19 +194,27 @@ setup() {
   echo "Remote login: SSH now only over Tailscale and on the networks it trusts"
 }
 
+RETRY=${NIGHTDRIVE_REMOTE_LOGIN_RETRY:-5}   # seconds before listening to NetworkManager again (the test sets it short)
 # One notification per connection joined while sshd is on, until it is answered; dismissed, it asks the next time
 watch() {
   exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/remote-login-watch.lock"
   flock -n 9 || exit 0
-  local line dev uuid name type got
-  nmcli monitor 9>&- | while read -r line; do   # 9>&-: a monitor outliving this one mustn't keep the lock
-    [[ $line =~ ^([^:]+):\ connected$ ]] || continue
-    dev=${BASH_REMATCH[1]}
-    sshd_on && has_firewalld || continue
-    IFS=$'\t' read -r type uuid name < <(conn_of "$dev")
-    [[ ($type == wifi || $type == ethernet) && -n $uuid ]] || continue
-    # ask runs in the background (without the lock), so the next network's event isn't held up by an unanswered one
-    needs_asking "$uuid" && ask "$uuid" "$name"
+  local line dev uuid name type again=""
+  # nmcli ends when NetworkManager's bus or itself is gone: again after RETRY seconds, not at the next login (#5926)
+  while :; do
+    # What was joined meanwhile (not at the start: the networks of the login are asked about as they connect)
+    [[ -z $again ]] || { sshd_on && has_firewalld && ask_active; }
+    again=1
+    nmcli monitor 9>&- | while read -r line; do   # 9>&-: a monitor outliving this one mustn't keep the lock
+      [[ $line =~ ^([^:]+):\ connected$ ]] || continue
+      dev=${BASH_REMATCH[1]}
+      sshd_on && has_firewalld || continue
+      IFS=$'\t' read -r type uuid name < <(conn_of "$dev")
+      [[ ($type == wifi || $type == ethernet) && -n $uuid ]] || continue
+      # ask runs in the background (without the lock), so the next network's event isn't held up by an unanswered one
+      needs_asking "$uuid" && ask "$uuid" "$name"
+    done
+    sleep "$RETRY"
   done
 }
 
@@ -230,7 +244,7 @@ case ${1:-} in
     fi
     sshd_unit enable || exit 1
     if has_firewalld; then
-      for c in $(active); do needs_asking "$c" && ask "$c" "$(nmcli -g connection.id connection show "$c" 2>/dev/null)"; done
+      ask_active
     fi
     exit 0 ;;
   off) sshd_unit disable ;;

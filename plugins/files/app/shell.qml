@@ -35,12 +35,14 @@ ShellRoot {
     }
 
     // launch: open the picked file as ⏎ would; unpack: unpack the picked archive (`files extract`, #3719)
-    // kept: where a window was before a reload (AppKeep below)
+    // kept: where a window was before a restart, a crash or a reload (AppPlace below)
     function open(path, select, launch, unpack, kept) {
+        place.open()        // the last one closed while Files still took the clipboard
         made++
         windows = windows.concat([{ id: made, path: path || "", select: select || "", launch: !!launch, unpack: !!unpack, kept: kept || null }])
     }
     function closed(w) {
+        if (windows.length === 1) place.close()     // the user's own close, said while the window is there to ask
         if (last === w) last = null
         windows = windows.filter(x => x.id !== w.key)
         if (!windows.length) quit()
@@ -49,26 +51,30 @@ ShellRoot {
     // there before, which p in another app then pastes (#4722). It ends once that copy has (a second or so), unless
     // a window opened meanwhile (ever: ⌘Q quits all the same).
     function quit(ever) {
+        place.close()       // after a leave() (a restart) it says nothing
         for (const w of instances.instances) w.leaveClaude()
         if (copying) copying.over.connect(() => { if (ever || !windows.length) Qt.quit() })
         else Qt.quit()
     }
+    // Windows back from a restart or a crash: a folder asked for then (`files DIR` started Files) gets one of its own
+    // beside them, not theirs
+    property bool cameBack: false
     // Where IPC goes: the window last active, else the newest; with none open (closed while Quickshell stayed), a new one
     function go(path, select) {
         const all = instances.instances
-        const w = last || (all.length ? all[all.length - 1] : null)
+        const w = cameBack ? null : last || (all.length ? all[all.length - 1] : null)
         if (w) w.go(path, select); else open(path, select)
     }
     // The same for a file to open as ⏎ would: no-app's, for a document no app opens (#3715)
     function goOpening(path) {
         const all = instances.instances
-        const w = last || (all.length ? all[all.length - 1] : null)
+        const w = cameBack ? null : last || (all.length ? all[all.length - 1] : null)
         if (w) { w.go(Format.parent(path), path); w.openFile(path) } else open(Format.parent(path), path, true)
     }
     // The same for an archive to unpack beside itself: another app's, through `files extract` (#3719)
     function goExtracting(path) {
         const all = instances.instances
-        const w = last || (all.length ? all[all.length - 1] : null)
+        const w = cameBack ? null : last || (all.length ? all[all.length - 1] : null)
         if (w) { w.go(Format.parent(path), path); w.extractFile(path) } else open(Format.parent(path), path, false, true)
     }
     // A change to the sidebar's folders (a bookmark, one moved) reaches every window's
@@ -76,19 +82,31 @@ ShellRoot {
     // The settings' folder made before the first write could need it (FileView doesn't make it)
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", configDir])
 
-    // Every window's place over Quickshell's reload on save (#4178): the windows open again where they were, the one
-    // last active last, so it is in front. A first start opens one window, as before
-    AppKeep {
+    // Every window's place, over a restart, an update and a crash (#5905) and Quickshell's reload on save (#4178): the
+    // windows open again where they were, the one last active last, so it is in front. A first start opens one window,
+    // and one after the user closed the last window opens at that one's place in the sidebar
+    AppPlace {
+        id: place
         name: "files"
         state: ({ windows: instances.instances.map(w => w.place), last: instances.instances.indexOf(shell.last) })
+        rest: {
+            const w = shell.last || instances.instances[instances.instances.length - 1]
+            return w && w.side ? { windows: [w.side], rest: true } : null
+        }
+        more: ({ reload: true })
         onLoaded: kept => {
             const ws = kept && kept.windows ? kept.windows : []
             if (!ws.length) { shell.open("", ""); return }
             const order = ws.map((w, i) => i).filter(i => i !== kept.last)
             if (kept.last >= 0 && kept.last < ws.length) order.push(kept.last)
             for (const i of order) shell.open("", "", false, false, ws[i])
+            shell.cameBack = !kept.reload && !kept.rest
         }
     }
+    // Only for what started Files: a folder asked for later goes to the window last active
+    Timer { interval: 5000; running: shell.cameBack; onTriggered: shell.cameBack = false }
+    // `files restart` (kit/app.sh)
+    IpcHandler { target: "leave"; function quit(): void { place.leave(); shell.quit(true) } }
     // A change to Files' QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 

@@ -118,7 +118,7 @@ Item {
     function namedAt(i) { return i >= 0 && i < lines.length && !!lines[i].named }
     function markerOf(id) { return chat.marker ? chat.marker(id) : "" }
     // The place of the one left is kept; not where none follows (the window going: its list may be emptied already)
-    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } follow.glide.stop(); follow.marked = false; hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
+    onIdChanged: { if (id !== quietId) quietId = ""; if (id) { keepPlace(shownId); places.flush() } follow.glide.stop(); follow.marked = false; hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         const msgs = chat.messages(id)
@@ -129,7 +129,7 @@ Item {
         if (i > 0) follow.centre(i)
         else if (further) { list.positionViewAtBeginning(); follow.on = follow.atEnd() }
         else follow.toEnd()
-        if (visible) chat.seen(id)
+        if (visible) seen()
         settled = msgs.length > 0
         placing = false
         nearTop()
@@ -159,7 +159,7 @@ Item {
         list.positionViewAtIndex(n, ListView.Beginning)
         const item = list.itemAtIndex(n)
         follow.settleAt(item ? item.y + p.off : list.contentY)
-        if (visible) chat.seen(id)
+        if (visible) seen()
         settled = true
         placing = false
         countBelow()
@@ -247,13 +247,36 @@ Item {
             chat.loadOlder(id)
     }
     // One pane: j k pick rows without showing them, so they are seen once the conversation comes
-    onVisibleChanged: if (visible && id) chat.seen(id)
+    onVisibleChanged: if (visible && id) seen()
+    // Back after a restart or a crash (ChatKeep), with no one to say they are there: what came meanwhile stays unread
+    // until the user does something, a key, the pointer, a scroll
+    property string quietId: ""
+    function seen() { if (id !== quietId) chat.seen(id) }
+    function acted() { if (!quietId) return; quietId = ""; if (visible && id) seen() }
+    Connections {
+        target: root.c
+        enabled: root.quietId !== ""
+        ignoreUnknownSignals: true
+        function onKeyboardChanged() { root.acted() }
+        function onPointerAwayChanged() { root.acted() }
+    }
+    Connections { target: composer; enabled: root.quietId !== ""; function onTextChanged() { root.acted() } }
+    Connections { target: touch; enabled: root.quietId !== ""; function onScrolled() { root.acted() } }
+    HoverHandler {
+        enabled: root.quietId !== ""
+        property var from: null         // the window opening under a pointer standing still is no move
+        onPointChanged: {
+            const p = point.scenePosition
+            if (!from) from = p
+            else if (Math.abs(p.x - from.x) + Math.abs(p.y - from.y) > 4) root.acted()
+        }
+    }
     // A line in the conversation open is seen while it shows
     Connections {
         target: root.chat
         function onRevisionChanged() {
             root.rebuild()
-            if (root.visible) root.chat.seen(root.id)
+            if (root.visible) root.seen()
             // A page that didn't come (an error) while looking for the place: asked again, a few times at most
             if (root.seeking && !root.chat.loadingOlder(root.id)) Qt.callLater(root.arrive)
             placeSoon.restart()

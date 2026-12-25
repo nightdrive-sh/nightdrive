@@ -21,7 +21,7 @@ ShellRoot {
         implicitWidth: 1080
         implicitHeight: 700
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: { deckKeep.close(); Qt.quit() }       // the user's own close: the next start has the section alone
 
         // The look, as Mail's: the apps' kit (kit/AppLook.qml)
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
@@ -86,7 +86,7 @@ ShellRoot {
         function toggleClaude() { claude.turn(claudeShown, on => showClaude(on)) }
         // Ctrl+Q closes the window, what is written to Claude kept first; the music plays on. ⌘Q, Hyprland's, quits the
         // player too (plugins/deck/quit-commands)
-        function quit() { unsent.quit() }
+        function quit() { deckKeep.close(); unsent.quit() }
         function showClaude(on) {
             // Without a Claude (no Claude Code, no Tasks, or not asked yet) nothing would show: the sections stay, and why
             if (on && !claude.can) { claude.turn(false, shown => { if (shown) win.showClaude(true) }); return }
@@ -232,14 +232,15 @@ ShellRoot {
         // (the sections, a search field's focus) isn't a view to go back from. Deck keeps no views ahead: no forward.
         AppMouseNav { enabled: content.enabled; onBack: if (win.nav.stack.length > 1) win.nav.back() }
     }
-    // Where the window is over a reload on save (#4178)
-    DeckKeep { win: win }
+    // Where the window is, over a restart, a crash and a reload on save (#5905, #4178)
+    DeckKeep { id: deckKeep; win: win }
     // What is written to Claude and not sent, on disk until it is (#5048)
     AppDraft {
         id: unsent
         name: "deck-claude"
         value: claude.unsent
         put: saved => { claude.putBack(saved); return true }
+        leave: () => { deckKeep.leave(); unsent.quit() }
         onFailed: why => appToast.show(why, { danger: true })
     }
 

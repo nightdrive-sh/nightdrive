@@ -50,4 +50,5 @@ look at each one after it.
 | `photos` | Photos, a photo library to come: the timeline, zooming out, going years back, a photo open; it opens with what was picked, the bottom bar has the ways not taken | #5720 |
 | `podcasts` | Podcasts, an app to come: the same app in the window and on the phone, kept in step; it opens with what was picked, the strip over the bottom bar has the ways not taken | #5738 |
 | `studio-ipad` | Studio's controls on an iPad: the synth a row at a time with its curve, effects, the mixer, by several fingers; it opens with the size and grip picked, the bottom strip has the others | #5725 |
+| `tiles` | Companion's home: its tiles from an icon to 4×3 by dragging a corner, a larger one showing more; a phone and an iPad | #5953 |
 | `template` | Where a new demo starts | #5502 |

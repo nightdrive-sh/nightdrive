@@ -45,6 +45,7 @@ Item {
     // while a delegate on its way out still reads it
     property var rowData: []
     readonly property var current: index >= 0 && index < rows.count ? rows.get(index) : null
+    signal built()                               // rows made anew: TodayKeep puts the picked one back
     signal changed(string said)                  // a task done, a day set: the toast says so (said: its words)
 
     // The sections there are: a source not installed has none; suggestions only on a light day, once asked for or once made
@@ -189,6 +190,7 @@ Item {
             if (keep && rows.get(r).title === keep) { i = r; break }
         }
         index = i
+        built()
     }
     onViewChanged: build()
 

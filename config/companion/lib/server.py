@@ -517,6 +517,9 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
                 self.state.tasks.mark(n, what == "done", (body or {}).get("anyway") is True)
             case ["presence"]:
                 self.state.presence.set(body.get("away"))
+            case ["home", kind]:
+                # the home's tiles as they were put and sized on a phone or an iPad (homeorder.py, #5945, #5960)
+                self.state.home.set(kind, body.get("order"), body.get("sizes"))
             case ["actions", n, "run"]:
                 demo or control.run_action(int(n), self.state.actions)
             case ["actions", n]:

@@ -142,6 +142,13 @@ Item {
     }
     Rectangle { y: root.headRow + root.laneH; width: parent.width; height: 1; color: root.c.divider }
 
+    // The hour at the top, for the window's place (CalendarKeep): resume() puts it back, also over the morning a view
+    // that comes up starts from, until resumed()
+    readonly property alias topHour: hours.topHour
+    property real startHour: -1
+    function resume(h) { startHour = h; hours.topHour = h; hours.place() }
+    function resumed() { startHour = -1 }
+
     // The hours
     Flickable {
         id: hours
@@ -161,7 +168,7 @@ Item {
             contentY = Math.max(0, Math.min(24 * root.hourH - height, topHour * root.hourH))
             placing = false
         }
-        function toMorning() { topHour = root.scrollTo - 10 / root.hourH; place() }
+        function toMorning() { topHour = root.startHour >= 0 ? root.startHour : root.scrollTo - 10 / root.hourH; place() }
         onContentYChanged: if (!placing) topHour = contentY / root.hourH
         onHeightChanged: place()
         Component.onCompleted: toMorning()

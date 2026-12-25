@@ -135,6 +135,7 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
 - **The trash** is the desktop's, the one other file managers and `gio trash` use (a USB stick's stays on the stick, and so does a network drive's mounted in home).
 - **Deleting:** `d` asks before anything goes to it, a drop on Trash too (Undo brings it back), and says so when home's own folders (Documents…), the sidebar's or home's hidden ones (`.config`…) are among them; home itself, the folders above it and the trash never go.
 - **In the trash,** `u` puts the picked files back where they were, `d` deletes them for good after asking, and ⌘⇧⌫ or Empty empties it; what can't be deleted (no permission) stays, and the message says which.
+- **Where you were:** after a restart, an update or a crash Files opens every window again, in its folder with its file picked, scrolled as it was. When you close the last one, the next opens at its place in the sidebar. A folder gone meanwhile leaves the one it was in.
 
 ### Claude's proposals
 

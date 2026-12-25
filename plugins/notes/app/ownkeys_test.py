@@ -83,7 +83,7 @@ ASKED = {
                   ("        creator.running = true", '        asked.push("create")')),
     "NoteView.qml": (("    function undoOutside(redo) {", '    property var asked: []\n    function undoOutside(redo) { asked.push(redo ? "redo" : "undo"); return true\n       '),),
     "shell.qml": (("        AppTestKeys {}", PROBE + "        AppTestKeys {}"),
-                  ("        function quit() {", '        function quit() { probe.asked.push("quit"); return')),
+                  ("        function quit(own) {", '        function quit(own) { probe.asked.push("quit"); return')),
 }
 KEYS = ("j k h l o g G t n r d s x c v p e w a f m J K 1 3 5 9 / ? Up Down Left Right Return shift+Return Escape Tab Home End Delete BackSpace F2 "
         "Space shift+Space Prior Next shift+Up shift+Down shift+Tab ctrl+Up ctrl+Down meta+Up meta+Down ctrl+BackSpace meta+BackSpace ctrl+n "

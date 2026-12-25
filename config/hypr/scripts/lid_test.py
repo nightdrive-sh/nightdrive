@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lid")
@@ -170,6 +171,27 @@ class LidGuardTest(unittest.TestCase):
         self.assertIn("removed relock's stale note", self.log())
         self.assertFalse(os.path.exists(self.note))
         self.assertEqual(self.call("settled"), 0)
+
+    def test_watch_listens_again_when_gdbus_ends(self):
+        # Killed, gdbus took the watcher with it, and the lid went unheard until the next login (#5926)
+        starts = os.path.join(self.fake, "gdbus")
+        bindir = os.path.join(self.dir, "bin")
+        for name, body in (("gdbus", '#!/bin/sh\necho "$*" >> "$FAKE/gdbus"\n'), ("hyprctl", "#!/bin/sh\n"),
+                           ("busctl", "#!/bin/sh\necho b false\n"), ("sleep", "#!/bin/sh\nexec /usr/bin/sleep 0.05\n")):
+            with open(os.path.join(bindir, name), "w") as f:
+                f.write(body)
+            os.chmod(os.path.join(bindir, name), 0o755)
+        p = subprocess.Popen([SCRIPT, "watch"], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            if os.path.exists(starts):
+                with open(starts) as f:
+                    if sum("monitor" in line for line in f) >= 2:
+                        return
+            time.sleep(0.05)
+        self.fail("gdbus monitor wasn't started again")
 
 
 if __name__ == "__main__":

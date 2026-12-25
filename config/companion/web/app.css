@@ -323,8 +323,8 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .dbottom { display: flex; flex-direction: column; gap: 10px; flex: none; }
 .detail.dock-row .dfoot { order: -1; }     /* its line ("asks in its terminal") over the field */
 .detail.dock-row .dfoot:empty { display: none; }
-/* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own above the field's row, and in your
-   line after, each a chip by its name */
+/* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own over the Answer box's buttons
+   (inside a thread's field: writerow.css), and in your line after, each a chip by its name */
 .cm-send { flex-wrap: wrap; }
 .mp-pics { flex: 1 0 100%; order: -1; }
 .mp-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

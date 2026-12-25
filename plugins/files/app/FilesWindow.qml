@@ -24,10 +24,11 @@ FloatingWindow {
     property string startSelect: ""
     property bool startOpen: false        // and opened as ⏎ would (`files open-file`, no-app's: says no app opens it)
     property bool startExtract: false     // or unpacked beside itself (`files extract`: an archive from another app)
-    // Or where it was before Quickshell's reload on save (WindowPlace, #4178): in place of the above
+    // Or where it was before a restart, a crash or a reload on save (WindowPlace, #5905): in place of the above
     property var startKept: null
     WindowPlace { id: windowPlace; win: win }
     readonly property var place: windowPlace.place
+    readonly property var side: windowPlace.side
     // Another app's Open or Save window (picker.qml, lib/portal.py): the request, and PickBar under the window
     property var pickRequest: null
     title: pickRequest ? pickRequest.title : "Files"

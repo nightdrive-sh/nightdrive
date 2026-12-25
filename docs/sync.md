@@ -120,6 +120,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Translate | `~/.config/nightdrive/translate/` | `translate/` | – |
 | Files | `~/.config/nightdrive/files/` | `files/` | – (when it starts) |
 | Companion's buttons | `~/.config/nightdrive/companion.json` | `companion.json` | – |
+| Companion's home | in `settings/`: the order and sizes of its tiles, a phone's and an iPad's | `companion.json` (`home-phone`, `home-pad`, `home-phone-sizes`, `home-pad-sizes`) | – (read when used) |
 | Claude's access | `~/.config/nightdrive/claude-access.json`, `claude-allowed.json` | `claude/` | – |
 | Claude writes | `claude-write.json`; the instructions in `settings/` (from `~/.config/nightdrive/claude-write.txt`) | `claude/write.txt` | – |
 | Claude in the bar | `claude-bar-mode*` | `claude/bar.json` | – (watched) |

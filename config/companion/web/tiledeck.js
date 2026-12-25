@@ -10,6 +10,8 @@ import { esc, post, store } from "./api.js";
 import { put } from "./tile.js";
 import { icon } from "./icons.js";
 import { openDeck } from "./deck.js";
+import { data as queued, loadPlaying, onDeck } from "./deckdata.js";
+import { picture, row } from "./tilefaces.js";
 
 const KEEP = "nightdrive.deck";     // localStorage: the last track seen { title, artist, album, cover, duration_ms }
 const TICK_MS = 1000;               // the playhead moves this often while playing
@@ -131,8 +133,30 @@ function render(el) {
   tick(el);
 }
 
+// Its largest size has what comes next too (#5960), which the state leaves out and nothing tells of: asked for as long as
+// the tile is that large, soon when the answer is another track's or none came, else now and then. The rest of its sizes
+// are deck.css's, of the same parts
+const NEXT_SOON_MS = 4000, NEXT_MS = 30000;
+let nextAsked = -Infinity;
+function askNext() {
+  if (!deck || deck.last) return;
+  const p = queued.playing, right = p?.title === deck.title && p?.album === deck.album;
+  if (performance.now() - nextAsked < (right ? NEXT_MS : NEXT_SOON_MS)) return;
+  nextAsked = performance.now();
+  loadPlaying();
+}
+function upNext(at) {
+  if (at < 4 || !deck || deck.last) return "";
+  askNext();
+  // (the answer from before a skip may still have what plays now)
+  const next = (queued.playing?.queue || []).filter(t => t.title !== deck.title || t.artist !== deck.artist).slice(0, 2);
+  return next.length ? `<div class="tf-sec">Up next</div>${next.map(t => row(
+    picture(t.album_uri && `/api/deck/art?uri=${encodeURIComponent(t.album_uri)}`, "music"),
+    t.title, t.artist, t.duration_ms ? clock(t.duration_ms) : "")).join("")}` : "";
+}
+
 export const deckTile = {
-  id: "deck", name: "Now playing", size: "low", plugin: "deck", computer: true, app: "deck", open: openDeck,
+  id: "deck", name: "Now playing", size: "low", plugin: "deck", computer: true, app: "deck", open: openDeck, on: [onDeck], face: upNext,
   html: () => `<span class="tile-ic"></span>
     <div class="tile-text"><div class="tile-name"></div><div class="tile-state"></div></div>
     <div class="dk-bar" hidden><span class="dk-now"></span><span class="dk-track"><i class="dk-fill"></i></span><span class="dk-len"></span></div>
@@ -141,5 +165,8 @@ export const deckTile = {
 };
 
 setInterval(() => {
-  if (deck?.playing && document.visibilityState === "visible") tick(document.querySelector('[data-tile="deck"]'));
+  if (document.visibilityState !== "visible") return;
+  const el = document.querySelector('[data-tile="deck"]');
+  if (deck?.playing) tick(el);
+  if (el?.dataset.at === "4" && el.offsetParent) askNext();
 }, TICK_MS);

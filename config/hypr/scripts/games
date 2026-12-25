@@ -6,6 +6,9 @@
   games launch ID [--json]     start one (ID from list: desktop:<file id> or steam:<appid>); one already running is
                                brought forward instead (--json says running: true then); one not installed opens
                                Steam's install dialog (installing: true)
+  games check [--json]         what the last check found of each installed game: plays, opens (a still window) or fails
+  games check --all | GAME…    start each of Steam's games (or those named, by id or name) for a moment, see whether its
+                               window draws, close it, and keep the result (games_check.py); takes the screen meanwhile
   games steam-running          the appid of the Steam game running now, or nothing
 games_library.py finds them; gamepad-home (the Xbox button) opens the Launcher's Games page."""
 
@@ -16,6 +19,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import games_check  # noqa: E402
 import games_library  # noqa: E402
 import games_running  # noqa: E402
 
@@ -92,6 +96,7 @@ def main(argv):
         running = {g["id"] for g in here if g["running"]}
         for g in games:
             g["running"] = g["id"] in running
+        games_check.add_to(games)
         error = "" if readable else LIBRARY_ERROR
         if as_json:
             print(json.dumps({"games": games, **({"library_error": error} if error else {})}, ensure_ascii=False))
@@ -130,6 +135,10 @@ def main(argv):
         elif running:
             print(f"{game['name']} is running: brought it forward")
         return 0
+    if cmd == "check":
+        # --all is the check's own here: every installed game of Steam's
+        status = games_check.main(args[1:] + ["--all"] * show_all, as_json, games_library.all_games())
+        return usage() if status == 2 else status
     if cmd == "steam-running":
         appid = games_library.steam_game_running()
         if appid:

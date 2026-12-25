@@ -6,6 +6,8 @@
 //   when    drawn only while it says so (Desktop: in the app, bridge 5)
 //   computer  it needs the computer: it dims with it off (off.js, off.css), as Sessions' view does
 //   on      the data's own listeners (onTasks …) it is drawn again on, besides the state
+//   face(at)  what a low one shows larger than 2×1 (tilefaces.js, #5960): the HTML at homepack.js SIZES[at], "" for its
+//           name and state alone; without it the tile stops at 2×1. tick(el): what moves in it by itself
 //   html()  its markup once; render(el) fills it, each time anything it reads may have changed
 import { esc } from "./api.js";
 import { icon } from "./icons.js";

@@ -9,6 +9,7 @@ import qs.displays as Displays
 //   open()                  ⏎ on the picked one
 //   own, ownRepeats         its own keys, over the window's (kit/AppKeys.qml)
 //   show(what)              opened at something in it: an output, an area
+//   at                      where it is now, as show() takes it (SettingsKeep.qml)
 Loader {
     id: pane
     required property QtObject c

@@ -10,6 +10,13 @@
 /* min-height: two lines (of 1.4) and the padding, which fit() (writerow.js) grows from */
 .wr-field textarea { flex: 1 0 100%; min-width: 0; box-sizing: border-box; min-height: calc(2.8em + 10px); resize: none; background: none;
                      border: none; padding: 8px 10px 2px; font-size: 16px; line-height: 1.4; color: var(--text); outline: none; overflow-y: auto; }
+/* The pictures over the words (msgpics.js, #5938): one row, more than fit scroll sideways. The box's padding and this
+   make their left edge the words' own; a × keeps a thumbnail's size, not the row's buttons' */
+.wr-field .mp-pics { flex: 1 0 100%; min-width: 0; box-sizing: border-box; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+                     overscroll-behavior-x: contain; padding: 8px 10px 0; }
+.wr-field .mp-pics::-webkit-scrollbar { display: none; }
+.wr-field .tk-pic { flex: none; }
+.wr-field .tk-pic button { width: 22px; height: 22px; border-radius: 11px; background: rgba(0, 0, 0, .6); color: #fff; }
 .wr-tools { display: contents; }
 .wr-field button { width: 44px; height: 44px; border-radius: 22px; flex: none; padding: 0; border: none;
                    display: inline-flex; align-items: center; justify-content: center; background: none; color: var(--muted); }

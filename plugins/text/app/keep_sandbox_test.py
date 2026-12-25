@@ -378,7 +378,7 @@ class KeepTest(unittest.TestCase):
         self.addCleanup(first.wait, 10)
         self.addCleanup(first.kill)
         time.sleep(2)
-        self.assertEqual(self.docs(), [])
+        self.assertEqual(self.state(), [("a.txt", "hello", False, False)])   # the first one's place, not its draft
         # Its own text of the same file is beside the first one's, not over it
         self.open(self.file)
         self.ipc("probe", "type", "OTHER")

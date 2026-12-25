@@ -20,7 +20,9 @@ ShellRoot {
         implicitWidth: size.tallW
         implicitHeight: size.tallH
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: quit()
+        // The user's own close, over a recording that goes on: the next start is on the newest recording
+        function quit() { recorderKeep.close(); Qt.quit() }
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         Store {
@@ -96,6 +98,7 @@ ShellRoot {
                 marking: ({ count: marks.count, rows: () => marks.recs, toggle: i => marks.toggleAt(i),
                             set: (i, on) => marks.set(store.recordings[i], on), all: () => marks.all(), clear: () => marks.clear() })
                 does: Object.assign({
+                    quit: () => win.quit(),
                     "new": () => store.newOne(),
                     // The toast's Undo (a rename, a trash), and only an Undo: an export's toast offers Show, which ⌘Z mustn't run
                     undo: () => { if (toast.action === "Undo") toast.act() },
@@ -211,6 +214,10 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
     }
 
+    // Where it is, over a restart, an update and a crash (#5906)
+    RecorderKeep { id: recorderKeep; win: win; store: store; player: player; list: recordingList; transcript: view.transcript }
+    // `recorder restart` (kit/app.sh) asks this first: the place is written, and comes back whole
+    IpcHandler { target: "leave"; function quit(): void { recorderKeep.leave(); Qt.quit() } }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

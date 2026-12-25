@@ -19,7 +19,7 @@ ShellRoot {
         implicitWidth: 1200
         implicitHeight: 800
         color: c.bg
-        onClosed: { place.save(); Qt.quit() }
+        onClosed: keep.close()
 
         AppLook { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
@@ -50,11 +50,11 @@ ShellRoot {
                 const g = going
                 // A library still being gone through has none yet: where to go is kept for when they come
                 if (store.photos.length || !store.reading) going = null
-                grid.show(store.photos, g.y, g.file)
+                grid.show(store.photos, g.y, g.file, g.top)
                 if (g.seek && grid.index >= 0) grid.pick(grid.index)
-                if (g.open && grid.index >= 0) viewer.show(grid.index)
+                if (g.open && g.file && grid.file === g.file) viewer.show(grid.index)
             } else grid.photos = store.photos
-            if (!keep.live) keep.done()
+            if (!going && !keep.live) keep.done()
         }
         // One in the other's place: a notification's Open may come while either is there
         function showSettings() { cloudPanel.visible = false; settings.open() }
@@ -78,27 +78,14 @@ ShellRoot {
             function onWrongChanged() { if (store.wrong) Qt.callLater(win.leave) }
         }
 
-        // The photo's place over a reload of the app's files
-        AppKeep {
-            id: keep
-            name: "photos"
-            wait: true
-            state: ({ view: win.view, y: grid.contentY, file: grid.file, open: viewer.open })
-            onLoaded: k => {
-                win.going = k ? { y: k.y, file: k.file, open: k.open } : {}
-                if (k && k.view) { win.view = k.view; store.open(k.view) }
-                else if (store.ready) win.arrived("")
-            }
-        }
-
         IpcHandler {
             target: "photos"
             // A view by its folder's path, "" the timeline; a photo of the shown view opened by its path; a size step
             function view(name: string): void { win.show(name) }
             function open(file: string): void { const i = grid.lay.at.get(file); if (i !== undefined) viewer.show(i) }
             function size(step: int): void { grid.zoomTo(step) }
-            function openSettings(): void { win.showSettings() }        // the kit's `photos settings`
-            function openCloud(): void { win.showCloud() }
+            function openSettings(): void { if (win.going) win.going.open = false; win.showSettings() }        // the kit's `photos settings`
+            function openCloud(): void { if (win.going) win.going.open = false; win.showCloud() }
             function openStorageBox(): void { boxPanel.open() }
             function state(): string {
                 return JSON.stringify({ view: win.view, count: grid.count, index: grid.index, file: grid.file, step: grid.step, y: Math.round(grid.contentY),
@@ -126,6 +113,7 @@ ShellRoot {
                 menu: menu
                 onViewPicked: v => win.show(v)
                 onSettingsAsked: win.showSettings()
+                onQuitAsked: keep.close()
             }
             NavSidebar {
                 id: nav
@@ -287,5 +275,7 @@ ShellRoot {
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
     }
 
+    // Where the window is, over a restart, a crash and a reload on save (#5906)
+    PhotosKeep { id: keep; win: win; grid: grid; viewer: viewer; store: store; onSaving: place.save() }
     AppReload {}
 }

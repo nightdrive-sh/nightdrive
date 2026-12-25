@@ -118,18 +118,35 @@ FloatingWindow {
         const s = pages.itemAtIndex(page - 1)
         return s ? f(s) : null
     }
-    // A page to go to once the document is read: after a reload, the one it was on
-    property int resumePage: -1
+    // The place to go to once the document is read, after a restart, a crash or a reload: { page, y }. Held a moment
+    // after that too: the window gets its size from the compositor then, and the pages theirs with it
+    property var at: null
+    property bool cameBack: false           // its file is from before that: gone meanwhile, the window needn't say so
+    Timer { id: held; interval: 1500; onTriggered: win.at = null }
+    function putBack() { if (at && doc.ready) pages.restore(at.page, at.y) }
+    Connections {
+        target: pages
+        enabled: held.running
+        function onWidthChanged() { Qt.callLater(win.putBack) }
+        function onHeightChanged() { Qt.callLater(win.putBack) }
+        function onMovementStarted() { win.at = null }      // the user's own scroll
+    }
+    Connections { target: doc; function onMissingChanged() { if (doc.missing && win.cameBack) Qt.callLater(app.gone, win) } }
+    // Nothing open, as a window starts
+    function clear() { cameBack = false; at = null; placing = false; doc.open("") }
     property var recalled: null             // where this file was left, the last time it was open
 
-    function open(path) {
+    // back: where the window was in it before a restart, a crash or a reload. Set before the file is read, which may be
+    // at once
+    function open(path, back) {
         // A prompt still up for the last file goes (as Esc): its answer would be tried on this one
         if (prompt.done) prompt.answer(false)
         gave = false
         placeLater.stop()
         keepPlace()
         placing = true
-        resumePage = -1
+        at = back || null
+        cameBack = !!back
         recalled = places.recall(path)
         pages.fit = recalled && recalled.fit === "page" ? "page" : recalled ? "width" : pages.fit
         pages.own = recalled && recalled.own > 0 ? Z.clamp(recalled.own) : 0
@@ -143,13 +160,13 @@ FloatingWindow {
         target: doc
         function onSizesChanged() {
             if (!doc.sizes.length) return
-            const p = win.resumePage, r = win.recalled
-            win.resumePage = -1
+            const p = win.at, r = win.recalled
             win.recalled = null
             Qt.callLater(() => {
-                // After a reload, the page it was on; else where the file was left, the last time
-                if (p < 0 && r && r.page < doc.sizes.length) pages.restore(r.page, r.y || 0)
-                else pages.goTo(Math.max(0, p))
+                // Back from a restart, where the window was; else where the file was left, the last time
+                if (p) { win.putBack(); held.restart() }
+                else if (r && r.page < doc.sizes.length) pages.restore(r.page, r.y || 0)
+                else pages.goTo(0)
                 win.placing = false
                 places.touch(doc.path)      // opened again: among the newest, moved or not (review)
                 // A search left open searches the new file, from its first page
@@ -168,18 +185,16 @@ FloatingWindow {
     }
     Connections { target: doc; function onLockedChanged() { Qt.callLater(win.askPassword) } }
 
-    // Over Quickshell's reload (an update, a change to the app) each window opens again on its file, page and zoom
-    // (shell.qml's AppKeep)
-    readonly property var kept: ({ path: doc.path, page: pages.page, fit: pages.fit, own: pages.own, tab: side.tab,
+    // Over a restart, a crash and a reload each window opens again on its file, page and zoom (shell.qml's AppPlace)
+    readonly property var kept: ({ path: doc.path, page: at ? at.page : pages.page, y: at ? at.y : Math.round(pages.pageY), fit: pages.fit, own: pages.own, tab: side.tab,
                                    sidebar: ownSidebar })
     function resume(k) {
         if (k.sidebar === true || k.sidebar === false) ownSidebar = k.sidebar
         if (k.tab) side.tab = k.tab
         if (!k.path) return
         pages.fit = k.fit === "page" ? "page" : "width"
-        open(k.path)
+        open(k.path, { page: k.page || 0, y: k.y || 0 })
         pages.own = k.own > 0 ? Z.clamp(k.own) : 0
-        resumePage = k.page || 0
     }
 
     function zoomBy(how) {

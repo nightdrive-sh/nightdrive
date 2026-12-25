@@ -23,6 +23,7 @@ ColumnLayout {
     readonly property int index: cur
     function pick(i) { pickRow(i) }
     function open() { openAt(cur, col) }
+    readonly property string at: areas[cur] ? areas[cur].id : ""      // what show() takes to come back here
     signal leaving()                               // back to the page: ← or h on the first column
     readonly property var own: ({
         "←": e => sideways(-1, e), "→": e => sideways(1, e), h: e => sideways(-1, e), l: e => sideways(1, e),

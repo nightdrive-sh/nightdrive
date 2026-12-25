@@ -50,7 +50,7 @@ ShellRoot {
         property var reading: null                 // the job whose file is being read
         function waiting() { return (reading ? [reading] : []).concat(queue) }
         function open(path) { queue.push({ path: path, kept: null }); next() }
-        // kept: one a reload or the last window left (TextKeep.place; with an id it came from disk), its unsaved text
+        // kept: one a reload or the last window left (TextKeep.entry; with an id it came from disk), its unsaved text
         // put back over the file's
         function openKept(kept) { queue.push({ path: kept.path || "", kept: kept }); next() }
         function next() {
@@ -84,11 +84,12 @@ ShellRoot {
         // something was typed there already, when each stays, the kept one as an untitled doc
         function openAlready(i, kept) {
             const d = docs[i]
-            if (!kept || typeof kept.text !== "string") { show(i); return }
+            const front = !kept || kept.shown !== false
+            if (!kept || typeof kept.text !== "string") { if (front) show(i); return }
             if (d.dirty && d.area.text !== kept.text) { rescue(kept, d.name + " has other changes"); return }
             d.restore(kept)
             keep.opened(d, kept)
-            show(i)
+            if (front) show(i)
             came(d, kept)
         }
         // Kept text whose file can't take it (moved, deleted, on a drive that is away): an untitled doc with its name
@@ -110,7 +111,7 @@ ShellRoot {
             d.savingChanged.connect(() => { if (d.saving) keep.sync() })
             d.saved.connect(keep.sync)             // its draft goes at once, not to come back after a kill
             docs = docs.concat([d])
-            // After a reload the one shown before it is shown again (shown: false for the others)
+            // After a reload or a restart the one shown before it is shown again (shown: false for the others)
             if (!kept || kept.shown !== false) show(docs.length - 1)
         }
 
@@ -208,7 +209,6 @@ ShellRoot {
             target: "text"
             function open(path: string): void { win.open(path) }
             function quit(): void { win.quit() }
-            function leave(): void { keep.leave(true) }     // `text quit`, `text restart`: unasked, what isn't saved kept
         }
 
         // The app's own; the shared ones are in AppKeys below

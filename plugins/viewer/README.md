@@ -38,6 +38,7 @@ where you left it.
 - A PDF locked with a password asks for it. One that isn't a PDF, or is damaged, says so.
 - Each PDF opens in a window of its own, so two attachments from Mail stay open side by side. One already open comes forward instead of opening twice; two of the same name are told apart in the title ("invoice.pdf (2)"). ⌘W closes a window, ⌘Q all of them.
 - A PDF opened again comes back on the page and at the zoom you left it, for the last 50 files.
+- **Where you were:** after a restart, an update or a crash Viewer opens every window again, on its file, page and zoom. When you close the last one, it starts with nothing open. A file gone meanwhile takes its window with it.
 - ⌘P prints as Files' Print does: a printer on this network, the copies, the pages ("1-3, 5"), two-sided where it can.
 - ⌘S saves a copy where you choose, starting in Downloads. A PDF opened from Mail is a temporary file that goes: save it to keep it.
 - For reading only: no forms to fill in, no notes or highlights on the pages.

@@ -12,11 +12,10 @@ import qs.kit
 // KeyHelp.qml), Ask Claude.
 ShellRoot {
     id: shell
-    AppKeep {
-        name: "today"
-        state: ({ view: store.view })
-        onLoaded: kept => { if (kept && kept.view) store.view = kept.view }
-    }
+    // Where the window is, over a restart, a crash and a reload on save (#5906)
+    TodayKeep { id: todayKeep; store: store; list: list }
+    // kit/app.sh's restart: not the user's own close, so all of the place comes back
+    IpcHandler { target: "leave"; function quit(): void { todayKeep.leave(); Qt.quit() } }
     FloatingWindow {
         id: win
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
@@ -24,7 +23,7 @@ ShellRoot {
         implicitWidth: 1100
         implicitHeight: 780
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: { todayKeep.close(); Qt.quit() }       // the user's own close: the next start has the view alone
 
         AppLook { id: c; compact: win.width < 900 }
         Store { id: store; onChanged: said => toast.show(said) }

@@ -108,6 +108,7 @@ Item {
     function scrollToNotes() {
         if (!track || drums) { flick.contentY = 0; return }
         Qt.callLater(() => {
+            if (resumeAt) return putView()
             let sum = 0
             for (const n of work) sum += n.key
             const key = work.length ? Math.round(sum / work.length) : 60
@@ -257,6 +258,21 @@ Item {
         flick.contentX = f.x
     }
     // For checks: the grid's width in pixels and where the view is
+    // Where the view is, in beats and rows, and back there (StudioKeep): a window of another width has the same bar at its
+    // left. Held a moment, as the song's opening shows the track's notes and the window takes its size meanwhile
+    property var resumeAt: null
+    function place() { return resumeAt || { zoom: zoom, beat: flick.contentX / ppb, row: flick.contentY / rowH } }
+    function resume(p) {
+        resumeAt = p
+        zoom = Math.max(minZoom, Math.min(maxZoom, p.zoom || 1))
+        putView()
+        resumed.restart()
+    }
+    function putView() {
+        flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, (resumeAt.beat || 0) * ppb))
+        flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, (resumeAt.row || 0) * rowH))
+    }
+    Timer { id: resumed; interval: 500; onTriggered: { roll.putView(); roll.resumeAt = null } }
     function zoomState() { return { zoom: zoom, width: flick.contentWidth, viewX: flick.contentX, view: flick.width, ppb: ppb } }
 
     // ---- The selection, the keys' edits (Studio.qml) and the functions IPC calls for checks and pictures

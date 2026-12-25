@@ -19,6 +19,7 @@ PdfDocument {
     property real maxH: 0
     // Locked with a password: the window asks for it, again while the one given is wrong
     readonly property bool locked: status === PdfDocument.Error && error === "incorrect password"
+    readonly property bool missing: status === PdfDocument.Error && error === "file not found"
     readonly property bool wrong: locked && password !== ""    // the password given didn't open it
     property bool refused: false               // the user didn't give one: what stays is the message
     // The document's contents (its outline, if it has one), flattened in order: [{ title, level, page, y }], y in points
@@ -46,7 +47,7 @@ PdfDocument {
         function onModelReset() { Qt.callLater(doc.readOutline) }
         function onRowsInserted() { Qt.callLater(doc.readOutline) }
     }
-    readonly property var problem: status !== PdfDocument.Error || (locked && !refused) ? null : explain(error)
+    readonly property var problem: !path || status !== PdfDocument.Error || (locked && !refused) ? null : explain(error)
 
     // A file URL for any path: # % ? and spaces taken as the name's own characters
 

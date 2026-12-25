@@ -45,7 +45,7 @@ AppKeys {
         // With the songs open, ⌘Z takes back a song moved to the trash while its Undo shows (as Files' does)
         undo: () => { if (!(studio.showSongs && studio.toast.act())) song.undo() },
         settings: () => studio.showSettings = !studio.showSettings,
-        quit: () => studio.leave()
+        quit: () => studio.close()
     }, inSong ? songDoes : inSongs ? songsDo : {})
 
     readonly property var songsDo: ({

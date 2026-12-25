@@ -20,7 +20,7 @@ ShellRoot {
         implicitHeight: 820
         color: c.bg
         // Closing the window (⌘W) quits Contacts, as Mail: a process left without its window would only look open
-        onClosed: keep.quit()
+        onClosed: quit()
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
@@ -36,9 +36,9 @@ ShellRoot {
             // A new contact with a name and an address in it (`contacts new NAME EMAIL`: Mail's Add to contacts)
             function createWith(name: string, email: string): void { if (win.loaded) win.newContact(name, email); else win.newNext = { name: name, email: email } }
             function edit(): void { win.edit() }
-            function search(text: string): void { win.source = 0; searchField.text = text; win.filter(""); list.forceActiveFocus() }
+            function search(text: string): void { keep.drop(); win.source = 0; searchField.text = text; win.filter(""); list.forceActiveFocus() }
             // One person's card (`contacts show WHO`: the launcher's Open in Contacts, Mail's sender), once the list is read
-            function card(who: string): void { if (win.loaded) win.showWho(who); else win.showNext = who }
+            function card(who: string): void { keep.drop(); if (win.loaded) win.showWho(who); else win.showNext = who }
         }
 
         readonly property int headerHeight: 22  // the sidebar's title line and the list's search line, as Mail's
@@ -153,7 +153,7 @@ ShellRoot {
         }
         // The contact the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
         function move(d) { if (shown.length) pick(Math.max(0, Math.min(shown.length - 1, c.stepFrom(listView, current, d)))) }
-        function quit() { keep.quit() }
+        function quit() { keep.close(); keep.quit() }        // the user's own: the next start has the sidebar's row alone
         function scrollCard(dy) {
             card.cancelFlick()
             card.contentY = Math.max(0, Math.min(card.contentHeight - card.height, card.contentY + dy))
@@ -497,8 +497,9 @@ ShellRoot {
         }
         AppToast { id: toast; c: win.look }
     }
-    // Where the window is, over a reload on save (#4178), and a contact being edited, over anything (#5048)
-    ContactsKeep { id: keep; win: win; searchField: searchField; editor: editor }
+    // Where the window is, over a restart, a crash and a reload on save (#5906, #4178), and a contact being edited, over
+    // anything (#5048)
+    ContactsKeep { id: keep; win: win; searchField: searchField; editor: editor; view: listView; card: card }
 
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload { onReloading: keep.tick++ }      // the last second of an edit with it

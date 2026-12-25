@@ -13,6 +13,7 @@ AppKeys {
     required property var menu              // PhotoMenu
     signal viewPicked(string view)
     signal settingsAsked()
+    signal quitAsked()
 
     app: "photos"
     list: grid
@@ -32,7 +33,7 @@ AppKeys {
     // What is done to photos is the same on the timeline and with one open (acts.targets())
     readonly property var changing: ({
         "delete": () => acts.remove(), copy: () => acts.copy(), undo: () => acts.undo(),
-        "new": () => acts.askNewFolder(""), newFolder: () => acts.askNewFolder(""), settings: () => settingsAsked()
+        "new": () => acts.askNewFolder(""), newFolder: () => acts.askNewFolder(""), settings: () => settingsAsked(), quit: () => quitAsked()
     })
     does: Object.assign({}, changing, viewing ? ({
         move: d => viewer.go(d),
@@ -43,7 +44,7 @@ AppKeys {
         move: d => grid.moveRow(d),
         open: () => { if (grid.index >= 0) viewer.show(grid.index) }
     }))
-    navDoes: ({})
+    navDoes: ({ quit: () => quitAsked() })
 
     own: viewing ? viewOwn : gridOwn
     navOwn: ({ Space: () => side.fold(side.index) ? undefined : pass, "⌘⇧⌫": () => acts.empty() })

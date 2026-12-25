@@ -1,6 +1,6 @@
 .pragma library
 
-// Where the thread list stands when it has been read again (#4714), as plain logic for place_test.py; Reading.qml does
+// Where the thread list stands when it has been read again (#4714), as plain logic for listplace_test.py; Reading.qml does
 // what it says. The keys act on the thread the list stands on, so a wrong answer here is a wrong thread in Trash.
 
 // The list now instead of was, the same folder read again (a sync, a move): { index, found, picked }. The thread the

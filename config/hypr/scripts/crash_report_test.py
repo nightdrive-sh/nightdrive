@@ -84,7 +84,9 @@ class Watch(unittest.TestCase):
 
     def watch(self, *crashes):
         self.crashes(*crashes)
-        subprocess.run([SCRIPT, "watch"], env=self.env, timeout=20, check=True)
+        r = subprocess.run([SCRIPT, "watch"], env=self.env, timeout=20, capture_output=True, text=True)
+        # journalctl's end is a failure, or systemd leaves the watcher down (Restart=on-failure, #5926)
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "crash-report: journalctl ended"))
         return self.lines()
 
     def read(self, name):

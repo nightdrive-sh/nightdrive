@@ -23,23 +23,46 @@ APPS = {
     "example": "config/quickshell/kit-example",
     "maps": "plugins/maps/app",
     "reader": "plugins/reader/app",
+    "mail": "plugins/mail/app",
+    "notes": "plugins/notes/app",
+    "files": "plugins/files/app",
+    "deck": "plugins/deck/app",
+    "settings": "config/settings",
+    "calendar": "plugins/calendar/app",
+    "chat": "plugins/chat/app",
+    "contacts": "plugins/contacts/app",
+    "controllers": "plugins/controllers/app",
+    "disk-usage": "plugins/disk-usage/app",
+    "forge": "plugins/forge/app",
+    "games": "plugins/games/app",
+    "garage": "plugins/garage/app",
+    "home": "plugins/home/app",
+    "inbox": "plugins/inbox/app",
+    "logs": "plugins/logs/app",
+    "photos": "plugins/photos/app",
+    "podcasts": "plugins/podcasts/app",
+    "recorder": "plugins/recorder/app",
+    "story": "plugins/story/app",
+    "studio": "plugins/studio/app",
+    "text": "plugins/text/app",
+    "today": "plugins/today/app",
+    "viewer": "plugins/viewer/app",
 }
-# Those that don't yet, and the task that gives it to them
-PENDING = {name: "#5905" for name in ("mail", "notes", "files", "deck")} | {name: "#5906" for name in (
-    "calendar", "chat", "contacts", "controllers", "disk-usage", "forge", "games", "garage", "home", "inbox", "logs",
-    "photos", "podcasts", "recorder", "settings", "story", "studio", "text", "today", "viewer")}
-# And those that never will, and why
-WITHOUT = {"tasks": "its window is hidden, not closed, and keeps its own place (ViewKeep, #4011)"}
+# Those that have none, and why
+WITHOUT = {
+    "tasks": "its window is hidden, not closed, and keeps its own place (ViewKeep, #4011)",
+    "welcome": "a first start's steps, gone through once",
+}
 
 
 class Apps(unittest.TestCase):
     def test_every_app_is_listed(self):
-        found = {p.parent.parent.name for p in ROOT.glob("plugins/*/app/shell.qml")} | {"settings", "example"}
-        self.assertEqual(found, set(APPS) | set(PENDING) | set(WITHOUT))
-        self.assertEqual(len(found), len(APPS) + len(PENDING) + len(WITHOUT), "an app is in two lists")
+        found = {p.parent.parent.name for p in ROOT.glob("plugins/*/app/shell.qml")} | {"settings", "welcome", "example"}
+        self.assertEqual(found, set(APPS) | set(WITHOUT))
+        self.assertEqual(len(found), len(APPS) + len(WITHOUT), "an app is in two lists")
 
     def folder(self, name):
-        return ROOT / (APPS.get(name) or ("config/settings" if name == "settings" else f"plugins/{name}/app"))
+        return ROOT / (APPS.get(name) or ("config/welcome" if name == "welcome" else f"plugins/{name}/app"))
 
     def qml(self, name):
         folder = self.folder(name)
@@ -54,11 +77,11 @@ class Apps(unittest.TestCase):
                 # Whose exit it is: the user's close, and the one kit/app.sh asks for
                 self.assertIn("place.close()", text)
                 self.assertIn("place.leave()", text)
-                self.assertRegex(text, r'target: "leave"')
+                self.assertRegex(text, r'target: "leave"|AppDraft \{', "AppDraft has the handler too")
                 self.assertIn("placeapp", (self.folder(name) / "place_test.py").read_text())
 
-    def test_the_others_have_none_yet(self):
-        for name in [*PENDING, *WITHOUT]:
+    def test_the_others_have_none(self):
+        for name in WITHOUT:
             self.assertNotRegex(self.qml(name), r"\bAppPlace \{", f"{name} has one: move it to APPS")
 
 

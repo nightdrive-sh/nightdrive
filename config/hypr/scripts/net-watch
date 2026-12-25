@@ -3,7 +3,7 @@
 check of its own: it listens to NM's D-Bus properties and logind's PrepareForSleep, so it costs nothing while
 nothing changes. NM checks every `interval` seconds (config/system/nm-connectivity.conf, 60) and at once after any
 change of the link; when it finds trouble, it checks again every few seconds until it clears.
-  net-watch            run (hyprland.lua starts it at login; one at a time)
+  net-watch            run (autostart.lua starts it at login; one at a time)
   net-watch status     on | off: whether it notifies (Settings › Notifications › Internet connection)
   net-watch on|off     turn the notifications on or off; the bar's icon shows the state either way
 When it tells is net_watch_rules.py's: a drop that holds 10 s, none for a while after login or waking, nothing when a

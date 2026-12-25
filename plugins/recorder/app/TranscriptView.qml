@@ -16,6 +16,7 @@ Item {
     required property var player
     property bool compact: false
     readonly property var rec: store.current
+    readonly property alias view: flick
     readonly property var job: rec ? store.job(rec.name) : null
     readonly property bool working: !!job && job.state !== "failed"
     readonly property bool hasText: !!rec && !!rec.transcript

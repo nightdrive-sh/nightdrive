@@ -44,6 +44,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 - **Radio** plays Deck's genres, your favourites first, and your own (`deck genre add`).
 - **History** lists the albums you played in the last 30 days.
 - **Christmas** shows up from 15 November to 6 January (`7`, ⌘7): about 200 Christmas songs picked by Claude, mostly American and British, evergreens and less-heard ones. Play shuffles them; `Enter` plays from that song, then the rest in a shuffle. Needs Deck 0.2.0 or newer.
+- **Where you were:** after a restart, an update or a crash Deck's window opens on the same section, artist, album or search, scrolled as it was. Closed by you it opens on the same section, its list at the top.
 - The music plays in `deck serve`, Deck without its screen; the window only talks to it. `deck tui` gives you Deck's own screen in a terminal.
 - Started at login (Settings › Apps › Startup), Deck waits up to 5 minutes for the network. If you are still offline then, opening Deck later starts it.
 
