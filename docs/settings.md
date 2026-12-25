@@ -19,7 +19,7 @@ settings.
 - **Computer name and Remote login** may ask for your password; cancelled, they stay as they were.
 - **Wi-Fi** lists the networks: Enter joins one, and asks for the password of a new one. The one in use opens to its addresses
   (Enter or `c` copies one), Disconnect and Forget; `d` forgets any saved one, its password too.
-- **[Places](reminders.md#places)** names the network you are on, and a place opens to its networks.
+- **[Locations](reminders.md#locations)** names the network you are on, and a location opens to its networks.
 - **Tailscale**: Enter on a machine copies its address.
 - **Headphones** (Sound), while they are connected: battery, listening mode, music or calls, equalizer and volume limit.
 - **[Printers](printing.md)** (System): Enter makes one the default, `d` cancels a job, and a test page asks first.

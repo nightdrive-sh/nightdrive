@@ -5,7 +5,7 @@
   "sections": [
     { "name": "", "rows": [
       {"id": "wifi", "name": "Wi-Fi", "glyph": "wifi", "words": "wlan wireless internet password dns ip router connect join forget"},
-      {"id": "places", "name": "Places", "glyph": "map-pin", "words": "location work home arrive leave"},
+      {"id": "places", "name": "Locations", "glyph": "map-pin", "words": "places place location work home arrive leave"},
       {"id": "tailscale", "name": "Tailscale", "glyph": "shield-check", "words": "vpn tailnet machines log in", "needs": ["plugin:tailscale"]}
     ] }
   ]

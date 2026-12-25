@@ -61,6 +61,6 @@ Column {
             onClicked: s.pick(modelData)
         }
     }
-    MenuNote { width: parent.width; text: s.places.length ? "" : "Places to start at are made with nightdrive places add." }
+    MenuNote { width: parent.width; text: s.places.length ? "" : "Locations to start at are made with nightdrive places add." }
     MenuNote { width: parent.width; variant: "danger"; text: s.error }
 }

@@ -47,7 +47,7 @@ class Places:
         # which the app tries again
         if code != 1 or why == "places failed" or "Traceback" in err:
             return 500, {"error": why}
-        return 404 if why.startswith("No place called") else 400, {"error": why}
+        return 404 if why.startswith(("No location called", "No place called")) else 400, {"error": why}
 
     def get(self):
         return self._do(["phone", "list"])

@@ -37,7 +37,7 @@
     {
       "name": "maps_route",
       "title": "Get directions",
-      "description": "The way from one place to another by car, by bike or on foot: minutes, km, via (the street it goes the longest on), toll, ferry, steps ({text, metres}; steps_left_out: how many more there are) and other_ways. The answer's from and to say which places were taken: check them when an end was an address, and name its town. The times know nothing of the traffic, and there is no public transport. Where the user's own Places are (home, work) isn't told to Claude: ask them for an address.",
+      "description": "The way from one place to another by car, by bike or on foot: minutes, km, via (the street it goes the longest on), toll, ferry, steps ({text, metres}; steps_left_out: how many more there are) and other_ways. The answer's from and to say which places were taken: check them when an end was an address, and name its town. The times know nothing of the traffic, and there is no public transport. Where the user's own Locations are (home, work) isn't told to Claude: ask them for an address.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -56,7 +56,7 @@
     {
       "name": "maps_chargers",
       "title": "Find charging points",
-      "description": "Charging points for electric cars in Finland, from the operators' open data (Fintraffic): those nearest a point (near), or those within 2 km of the car's way from one place to another (from and to), in driving order. Give near, or from and to. Each has name, where, operators, kw (its strongest that fits), points (how many), free (how many now, of all that fit; null: not known), free_kw (the strongest of the free ones; 0: none is), price (now, per kWh or hour, of the plugs of free_kw, else of kw; with VAT unless it says + VAT; null: not known, don't guess), price_notes (what else it costs and on what terms: tell the user those that matter), place (LAT,LNG, for maps_place, maps_route and maps_favourite_add) and km: from near as the crow flies, or from the start along the way, with km_aside from it. Along a way only those of 50 kW and more come unless power is given; left_out tells how many more there are. trouble says why the free ones aren't known. It knows nothing of the car's range, nor of other countries. Where the user's own Places are isn't told to Claude: ask them for an address.",
+      "description": "Charging points for electric cars in Finland, from the operators' open data (Fintraffic): those nearest a point (near), or those within 2 km of the car's way from one place to another (from and to), in driving order. Give near, or from and to. Each has name, where, operators, kw (its strongest that fits), points (how many), free (how many now, of all that fit; null: not known), free_kw (the strongest of the free ones; 0: none is), price (now, per kWh or hour, of the plugs of free_kw, else of kw; with VAT unless it says + VAT; null: not known, don't guess), price_notes (what else it costs and on what terms: tell the user those that matter), place (LAT,LNG, for maps_place, maps_route and maps_favourite_add) and km: from near as the crow flies, or from the start along the way, with km_aside from it. Along a way only those of 50 kW and more come unless power is given; left_out tells how many more there are. trouble says why the free ones aren't known. It knows nothing of the car's range, nor of other countries. Where the user's own Locations are isn't told to Claude: ask them for an address.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -77,7 +77,7 @@
     {
       "name": "maps_favourites",
       "title": "List your Maps favourites",
-      "description": "The places the user saved in Maps: place, name (their own), kind, where, at, note. With is_place true come the names of their Places (home, work), never where they are, and favourites at one are left out. Refused while Settings › Claude › Access › Maps › Your favourites is off, as it is at first: then ask the user for an address.",
+      "description": "The places the user saved in Maps: place, name (their own), kind, where, at, note. With is_place true come the names of their Locations (home, work), never where they are, and favourites at one are left out. Refused while Settings › Claude › Access › Maps › Your favourites is off, as it is at first: then ask the user for an address.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["maps", "claude", "favourites"],
       "mask": ["favourites.note"],

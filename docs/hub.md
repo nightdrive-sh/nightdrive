@@ -225,7 +225,7 @@ computer with Maps.
   name and icon win, and two notes are put one under the other.
 - One removed on another computer goes to `~/.local/state/nightdrive/hub/trash/maps` here.
 - The files stay readable by you alone, and the Hub's Ask Claude doesn't get them.
-- Your Places among them come with [`nightdrive sync`](sync.md), not from here.
+- Your Locations among them come with [`nightdrive sync`](sync.md), not from here.
 
 ## Podcasts
 
@@ -381,7 +381,7 @@ python3-cryptography; nothing there needs sudo. Settings › Hub shows whether i
   until Done there, and the phone isn't told again. *Done* and *Later* pressed on the phone go
   through the Hub when the computer doesn't answer, and the computer does them as it wakes: one done on the phone never
   shows there. The phone needs the Hub's address (its computers' screen › Hub).
-- **Which reminders:** those with a time. Waking, login and places happen on the computer; your phone's arrival at a place waits on the Hub for it. Do Not Disturb on a computer
+- **Which reminders:** those with a time. Waking, login and locations happen on the computer; your phone's arrival at a location waits on the Hub for it. Do Not Disturb on a computer
   that is off doesn't hold them.
 - **Another machine:** `rules on` there moves it, even when the old one is gone; what is left on the old one sends
   nothing. A computer that leaves the Hub takes its reminders along.

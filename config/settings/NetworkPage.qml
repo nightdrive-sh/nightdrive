@@ -2,7 +2,7 @@ import Quickshell
 import qs
 import qs.prefs
 
-// Network: Wi-Fi, Places and Tailscale (the launcher's WifiLevels, PlacesLevels and TailscaleLevels, and the top bar's menus).
+// Network: Wi-Fi, Locations and Tailscale (the launcher's WifiLevels, PlacesLevels and TailscaleLevels, and the top bar's menus).
 // Each is a page of its own. What the page itself shows of them is read as it opens; the rest, again and again, only
 // while its own page is open
 SettingsPage {
@@ -67,11 +67,11 @@ SettingsPage {
     // This network: the places it is in, each a switch, and a new one. Its id is the network's: on another one the page closes
     function here(ssid) {
         const mine = places.places.filter(p => p.wifi.includes(ssid)).map(p => p.name)
-        return { id: "here:" + ssid, kind: "page", name: ssid, title: ssid + " is…", glyph: "map-pin-plus", section: "This network", text: mine.join(", ") || "Not a place",
+        return { id: "here:" + ssid, kind: "page", name: ssid, title: ssid + " is…", glyph: "map-pin-plus", section: "This network", text: mine.join(", ") || "Not a location",
             rows: places.places.map(p => ({ id: "in:" + p.name, name: p.name, glyph: "map-pin", on: p.wifi.includes(ssid), off: places.busy,
                     set: on => on ? places.add(p.name, ssid) : places.forget(p.name, ssid) }))
-                .concat([{ id: "new", kind: "text", name: "New place…", title: ssid + " is…", glyph: "plus", action: "Add", hint: "A name for where you are: work, home.",
-                    check: name => places.find(name) ? "There is a place by that name already" : "", save: name => places.add(name, ssid) }]) }
+                .concat([{ id: "new", kind: "text", name: "New location…", title: ssid + " is…", glyph: "plus", action: "Add", hint: "A name for where you are: work, home.",
+                    check: name => places.find(name) ? "There is a location by that name already" : "", save: name => places.add(name, ssid) }]) }
     }
     // Whether it is the home or work of Maps (plugins/maps/lib/homework.py has the names)
     function which(name) {
@@ -82,7 +82,7 @@ SettingsPage {
         const ssid = places.ssid, off = places.busy
         const removing = { question: "Remove " + p.name + "?", detail: "Its networks stay saved.", action: "Remove", run: () => places.remove(p.name) }
         const offMap = { question: "Remove " + p.name + " from the map?", detail: (p.wifi.length ? "Its Wi-Fi networks stay. " : "") + "Your phone will no longer tell when you come and go.", action: "Remove", run: () => places.offMap(p.name) }
-        return { id: "place:" + p.name, kind: "page", name: p.name, glyph: p.here ? "map-pin-check" : "map-pin", section: "Places", note: places.nets(p), text: p.here ? "Here" : "",
+        return { id: "place:" + p.name, kind: "page", name: p.name, glyph: p.here ? "map-pin-check" : "map-pin", section: "Locations", note: places.nets(p), text: p.here ? "Here" : "",
             off: off, remove: removing, rows: p.wifi.map(w => ({ id: netId(w), kind: "item", name: w, glyph: "wifi", text: w === ssid ? "Now" : "", section: "Networks", off: off,
                     remove: { question: "Take " + w + " off " + p.name + "?", action: "Remove", run: () => places.forget(p.name, w) } }))
                 .concat(ssid && !p.wifi.includes(ssid) ? [{ id: "add-now", kind: "action", name: "Add " + ssid, glyph: "plus", text: "The Wi-Fi now", section: "Networks", off: off,
@@ -92,7 +92,7 @@ SettingsPage {
                     save: w => places.add(p.name, w) }],
                 // The circle is set on the phone (Companion), or in Maps by the address, Home's and Work's
                 p.centre ? [{ id: "phone", kind: "info", name: "Arrival area", glyph: "smartphone", section: "On the map",
-                    text: "Within " + p.centre.radius + " m" + (p.centre.address ? " of " + p.centre.address : ""), note: p.phone ? undefined : "Works once Companion on your phone follows your places" }] : [],
+                    text: "Within " + p.centre.radius + " m" + (p.centre.address ? " of " + p.centre.address : ""), note: p.phone ? undefined : "Works once Companion on your phone follows your locations" }] : [],
                 Plugins.has("maps") && which(p.name) ? [{ id: "address", kind: "action", opens: true, name: p.centre ? "Change address…" : "Add address…", glyph: "map", section: "On the map",
                     text: "In Maps", off: off, run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/maps", "address", which(p.name)]) }] : [],
                 p.centre ? [{ id: "off-map", kind: "action", name: "Remove " + p.name + " from the map", glyph: "map-pin-off", section: "On the map", off: off, ask: offMap, run: offMap.run }] : [],
@@ -100,8 +100,8 @@ SettingsPage {
     }
     readonly property var placeRows: (places.ssid ? [here(places.ssid)]
             : [{ id: "nowhere", kind: "info", name: places.loaded ? "Not on Wi-Fi now" : "…", glyph: "wifi-off", section: "This network",
-                 note: places.loaded ? "A place is a Wi-Fi network you name" : undefined }])
-        .concat(places.loaded && !places.places.length ? [{ id: "none", kind: "info", name: "No places yet", glyph: "map-pin", section: "Places",
+                 note: places.loaded ? "A location is a Wi-Fi network you name" : undefined }])
+        .concat(places.loaded && !places.places.length ? [{ id: "none", kind: "info", name: "No locations yet", glyph: "map-pin", section: "Locations",
             note: "Remind and Schedule can wait for arriving at one or leaving it" }] : places.places.map(place))
 
     function machine(p, section) {

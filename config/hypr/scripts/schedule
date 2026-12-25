@@ -259,8 +259,8 @@ def cmd_add(a):
     on = ev["on"] if ev else None
     at = None if on else timers.when(a.when, now, MAX_MINUTES)
     if not on and at is None:
-        refuse("Minutes up to a week (15, 90m, 2h, 1h30m), a time of day (14:45), wake, login, arrive PLACE or "
-               "leave PLACE; a moment (@UNIX) not past and within a week")
+        refuse("Minutes up to a week (15, 90m, 2h, 1h30m), a time of day (14:45), wake, login, arrive LOCATION or "
+               "leave LOCATION; a moment (@UNIX) not past and within a week")
     if start and not on:
         refuse("--from goes with an event (arrive work --from 05:00): a time is its own already")
     if dry and not [w for w in a.command if w.strip()]:   # the time alone, as the launcher's first step checks it

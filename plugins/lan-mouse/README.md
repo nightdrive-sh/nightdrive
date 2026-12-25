@@ -21,7 +21,7 @@ One mouse and keyboard for this computer and another one beside it, a Mac, Windo
 
 - The mouse is dimmed while sharing is off and lit while the pointer is on the other computer. A click opens its menu; a right click turns sharing on or off.
 - The menu lists the computers, which side each is on, and when the pointer last crossed. A click on one turns it off or on until Lan Mouse restarts.
-- Start: manually, at login, or at a place you made with `nightdrive places add` (its Wi-Fi). At a place it starts on getting there and at login there, and stops when the computer leaves (your phone out for lunch doesn't count): two rules in Launcher › Tools › Rules, which the menu takes away again when you pick another.
+- Start: manually, at login, or at a location you made with `nightdrive places add` (its Wi-Fi). At a location it starts on getting there and at login there, and stops when the computer leaves (your phone out for lunch doesn't count): two rules in Launcher › Tools › Rules, which the menu takes away again when you pick another.
 
 ## What the plugin looks after
 
@@ -35,7 +35,7 @@ One mouse and keyboard for this computer and another one beside it, a Mac, Windo
 | --- | --- |
 | `lanmouse status` | Running or not, the computers, where the pointer is (`--json`) |
 | `lanmouse start`, `lanmouse stop` | Sharing on or off |
-| `lanmouse start-at manual` | Start: manually (`login`, or a place's name) |
+| `lanmouse start-at manual` | Start: manually (`login`, or a location's name) |
 | `lanmouse window` | Lan Mouse's own window |
 | `lan-mouse cli list` | Lan Mouse's own command line |
 

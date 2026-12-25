@@ -42,7 +42,7 @@ class Parse(unittest.TestCase):
         self.assertIn("work, Home", str(e.exception))
         with self.assertRaises(events.WhenError) as e:
             events.parse("leave", [])
-        self.assertIn("no places yet", str(e.exception))
+        self.assertIn("no locations yet", str(e.exception))
 
 
 class From(unittest.TestCase):

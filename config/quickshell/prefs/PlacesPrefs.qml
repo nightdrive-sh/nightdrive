@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 
-// Places: names for Wi-Fi networks (work = "OfficeWiFi"), which Remind and Schedule can wait for arriving at or leaving.
+// Locations (places in the code): names for Wi-Fi networks (work = "OfficeWiFi"), which Remind and Schedule can wait for arriving at or leaving.
 // hypr/scripts/places does the work (its file ~/.config/nightdrive/places.json); this keeps no copy of its rules
 Scope {
     id: p
@@ -35,7 +35,7 @@ Scope {
         id: writer
         name: "places"
         onWritten: (job, text, code) => {
-            if (code !== 0) p.failed(text.trim() || "places failed")
+            if (code !== 0) p.failed(text.trim() || "The change failed")
             if (writer.busy) return
             p.written = true
             p.read()

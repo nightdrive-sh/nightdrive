@@ -112,11 +112,11 @@ def check_name(name):
     """name, trimmed, if it can be a place's: else PlaceError. Not starting with - so it never reads as an option."""
     name = (name or "").strip()
     if not name:
-        raise PlaceError("A place needs a name, such as work or home.")
+        raise PlaceError("A location needs a name, such as work or home.")
     if len(name) > MAX_NAME:
-        raise PlaceError(f"A place's name is at most {MAX_NAME} characters.")
+        raise PlaceError(f"A location's name is at most {MAX_NAME} characters.")
     if name.startswith("-") or re.search(r"[\x00-\x1f\x7f]", name):
-        raise PlaceError(f"{name!r} can't be a place's name: no control characters, and not starting with -.")
+        raise PlaceError(f"{name!r} can't be a location's name: no control characters, and not starting with -.")
     return name
 
 
@@ -261,10 +261,10 @@ def put(rows, name, previous):
             rows.remove(place)
         return None
     if not isinstance(previous, dict):
-        raise PlaceError("put takes a place as JSON, or null.")
+        raise PlaceError("put takes a location as JSON, or null.")
     new = _clean([dict(previous, name=check_name(previous.get("name", name)))])
     if not new:
-        raise PlaceError("put takes a place as JSON, or null.")
+        raise PlaceError("put takes a location as JSON, or null.")
     if place is None:
         rows.append(new[0])
     else:
@@ -282,5 +282,5 @@ def snapshot(rows, name):
 
 def unknown(rows, name):
     names = ", ".join(r["name"] for r in rows)
-    return (f"No place called {name!r}. " + (f"The places: {names}. " if names else "There are no places yet. ")
+    return (f"No location called {name!r}. " + (f"The locations: {names}. " if names else "There are no locations yet. ")
             + "Add one with: nightdrive places add NAME [SSID…]")

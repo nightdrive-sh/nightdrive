@@ -143,7 +143,7 @@ def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, bus=te
 def text(result):
     """The check's result for a person: where it is, what happened."""
     lines = [f"{'Arrived at' if e['event'] == 'arrive' else 'Left'} {e['place']}" for e in result["events"]]
-    lines.append("Here: " + (", ".join(result["here"]) or "no known place"))
+    lines.append("Here: " + (", ".join(result["here"]) or "no known location"))
     if result["next_check"]:
-        lines.append("Checks again at " + timers.clock(result["next_check"]) + " (a place's network has gone)")
+        lines.append("Checks again at " + timers.clock(result["next_check"]) + " (a location's network has gone)")
     return "\n".join(lines)

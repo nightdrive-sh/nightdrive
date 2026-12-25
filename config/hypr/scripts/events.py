@@ -40,14 +40,14 @@ def parse(text, rows=None):
         return None
     if on not in PLACED:
         if len(words) > 1:
-            raise WhenError(f"{on} takes no place: {on} alone")
+            raise WhenError(f"{on} takes no location: {on} alone")
         return {"on": on}
     rows = places.load() if rows is None else rows
     name = words[1].strip() if len(words) > 1 else ""
     if not name:
         known = ", ".join(r["name"] for r in rows)
-        raise WhenError(f"Which place: {on} PLACE" + (f" ({known})" if known else
-                        ". There are no places yet: nightdrive places add NAME [SSID…]"))
+        raise WhenError(f"Which location: {on} LOCATION" + (f" ({known})" if known else
+                        ". There are no locations yet: nightdrive places add NAME [SSID…]"))
     place = places.find(rows, name)
     if not place:
         raise WhenError(places.unknown(rows, name))

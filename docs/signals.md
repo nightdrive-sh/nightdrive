@@ -27,7 +27,7 @@ rules use most.
 - Sleep and wake, lock and unlock, the lid, and whether you are at the computer.
 - Sleep, Lock, Log out, Restart, Shut down, Do Not Disturb, Game mode and Low power, as requests a rule may stop.
 - Claude Code sessions starting, asking you, finishing and ending.
-- Devices, the network and places (below); the battery's charge (`battery.level`, at most once a minute); each sound
+- Devices, the network and locations (below); the battery's charge (`battery.level`, at most once a minute); each sound
   output's volume and mute (`audio.volume`, `audio.muted`); each Tailscale device online or not
   (`tailscale.peer.online`, asked every minute).
 - How it is set: the keyboard layout in use (`keyboard.layout`), a theme you change (`theme.changed`), Night Light
@@ -322,7 +322,7 @@ Devices pass as they change, never by polling:
   `time.zone`.
 - Keep Awake's state `keep_awake` (`on`, `until`, and `held`, why a program keeps the computer from sleeping).
 
-### Network, Companion and places
+### Network, Companion and locations
 
 - `network.up` and `.down`: the internet works or doesn't. A drop counts after 10 s, never at sleep or just after
   waking.
@@ -331,12 +331,12 @@ Devices pass as they change, never by polling:
 - Companion: `companion.connected` and `.disconnected` (`device` its Tailscale name: ipad, iphone) and the state
   `companion.active` (`on`) per device. A device back within 2 minutes of a drop (a network change, the app in the
   background) was never away, and one never seen before (`new`) shows a notification.
-- Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`, empty at none).
+- Locations (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`, empty at none).
   "When the computer is unlocked at home" is `unlock` with `--while 'place.current place eq home'`.
-- Your phone arrives and leaves too, once it watches the places ([Reminders](reminders.md#places)): `by` in
-  `place.arrive` and `place.leave` is `wifi` (the computer) or `phone`. `place.current` is the computer's place only, the
+- Your phone arrives and leaves too, once it watches the locations ([Reminders](reminders.md#locations)): `by` in
+  `place.arrive` and `place.leave` is `wifi` (the computer) or `phone`. `place.current` is the computer's location only, the
   phone's is the state `place.phone`. The one that tells first is the only one told, so a rule about the computer's own
-  leaving goes on its state, `was` being the place before: `place.current --if 'was eq work' --if 'place ne work'`.
+  leaving goes on its state, `was` being the location before: `place.current --if 'was eq work' --if 'place ne work'`.
 
 `nightdrive signals list` has each one's data.
 

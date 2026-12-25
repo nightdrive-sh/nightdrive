@@ -1,7 +1,7 @@
-# Reminders, scheduled commands and places
+# Reminders, scheduled commands and locations
 
 A **reminder** tells you something later, a **scheduled command** runs something later (or gives Claude a message), and
-a **place** lets either wait until you arrive somewhere or leave.
+a **location** lets either wait until you arrive somewhere or leave.
 
 ## When
 
@@ -13,9 +13,9 @@ Both take the same times, in the Launcher and in a terminal:
 | `22:45` | at that time, the next one |
 | `wake` | the first unlock after the computer next wakes |
 | `login` | the next login |
-| `"arrive work"`, `"leave work"` | on arriving at or leaving a [place](#places) |
+| `"arrive work"`, `"leave work"` | on arriving at or leaving a [location](#locations) |
 
-`--from 05:00` with a place means not before then: "when I get to work", said in the evening, waits for the morning.
+`--from 05:00` with a location means not before then: "when I get to work", said in the evening, waits for the morning.
 
 Both wait over a logout or a restart, and nothing comes or runs behind the lock: it waits for the unlock.
 
@@ -90,35 +90,35 @@ cancelled here too ([Claude follows up](claude.md#claude-follows-up)).
 | `run ID` | runs one now |
 | `cancel ID`, `cancel all`, `uncancel ID` | takes one away, or gives it back |
 
-## Places
+## Locations
 
-A place is a name for the Wi-Fi networks where you are, so your computer needs no location service. At the office, pick
-Settings › Network › Places › *network* › New place…, run `nightdrive places add work`, or tell Claude "this network is work".
+A location is a name for the Wi-Fi networks where you are, so your computer needs no location service. At the office, pick
+Settings › Network › Locations › *network* › New location…, run `nightdrive places add work`, or tell Claude "this network is work".
 
-Enter on a place lists its networks: `d` takes one off, and *Add another network…* adds one by its name. A network may be in two
-places (eduroam).
+Enter on a location lists its networks: `d` takes one off, and *Add another network…* adds one by its name. A network may be in two
+locations (eduroam).
 
-**Arriving** is joining one of the place's networks after 2 hours away, so a lunch nap doesn't count and a weekend
+**Arriving** is joining one of the location's networks after 2 hours away, so a lunch nap doesn't count and a weekend
 asleep does. **Leaving** is its network gone for 3 minutes.
 
-**Your phone** can tell it too, so "when I come home" works with the computer at home all along. The place needs a circle
+**Your phone** can tell it too, so "when I come home" works with the computer at home all along. The location needs a circle
 (a centre and a radius, 150 m by default), and Companion on the phone watches it.
 
 - Either one is enough, and when both tell the same arrival, it comes once.
 - The phone's arrival counts after 10 minutes away, its leaving at once.
 - [Maps](../plugins/maps/README.md#home-and-work) sets Home's and Work's by their address, which stays with the circle.
 - Only "arrived" and "left" leave the phone, never where it is; a circle's centre does when you set it there.
-  It stays in `places.json`: Claude sees that a phone watches the place, not the centre or its address.
+  It stays in `places.json`: Claude sees that a phone watches the location, not the centre or its address.
 - With the computer off, the phone tells the [Hub](hub.md), and the reminder comes once the computer is on.
-- A rule can tell them apart (`by`: `wifi` or `phone`; [Signals](signals.md#network-companion-and-places)).
+- A rule can tell them apart (`by`: `wifi` or `phone`; [Signals](signals.md#network-companion-and-locations)).
 
 | `nightdrive places …` | |
 |---|---|
-| (alone), `here` | the places and whether you're there; where you are (`--json`) |
+| (alone), `here` | the locations and whether you're there; where you are (`--json`) |
 | `add work` | names the network you're on |
 | `add home "Koti" "Koti 5G"` | names others |
 | `centre home 60.17 24.94 200` | the circle for your phone, its radius in metres (`--address=TEXT` shows it by its address); `centre home none` takes it off |
-| `remove NAME`, `forget NAME SSID` | takes away a place, or one of its networks |
+| `remove NAME`, `forget NAME SSID` | takes away a location, or one of its networks |
 | `check` | notices arriving and leaving; runs by itself when the network changes, at waking, login and unlock |
 
 They are kept in `~/.config/nightdrive/places.json`, and `journalctl -t nightdrive-places` shows the arrivals.

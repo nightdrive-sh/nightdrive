@@ -171,7 +171,7 @@ ShellRoot {
         }
         function unsave(f) {
             if (!f.saved && f.which) { takeAddress(f.which); return }
-            if (!f.saved) { toast.show(f.name + " can be removed in Settings › Network › Places"); return }
+            if (!f.saved) { toast.show(f.name + " can be removed in Settings › Network › Locations"); return }
             favourites.remove(f, d => {
                 if (d.removed) toast.show(f.name + " removed from Favourites", { action: "Undo", run: () => favourites.save(d.removed) })
             })
@@ -486,7 +486,7 @@ ShellRoot {
             if (p.key) win.goFavourite(favourites.list.find(f => f.key === p.key) || p); else lookup.pick(p)
         }
         function openSettings(): void { settings.open() }
-        // `maps address home|work`, and Settings › Network › Places: asks for it
+        // `maps address home|work`, and Settings › Network › Locations: asks for it
         function address(which: string): void { if (["home", "work"].includes(which)) win.askAddress(which) }
         // The locate button, for the tests alone (MAPS_TESTS): a shell isn't to find out where the user is
         readonly property bool tests: Quickshell.env("MAPS_TESTS") === "1"

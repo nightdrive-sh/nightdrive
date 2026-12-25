@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import qs.prefs
 
-// The launcher's Settings › Places (Dashboard #3281, part 6 of #3275): names for Wi-Fi networks (work = "Feature"),
-// which Remind and Schedule can wait for arriving at or leaving. Places lists them; "This network (SSID) is…" puts the
+// The launcher's Settings › Locations (Dashboard #3281, part 6 of #3275): names for Wi-Fi networks (work = "Feature"),
+// which Remind and Schedule can wait for arriving at or leaving. It lists them; "This network (SSID) is…" puts the
 // Wi-Fi now in a place, an old one or one named there; a place's own level lists its networks, each forgotten with Enter
 // twice, and removes the place. prefs/PlacesPrefs.qml reads and changes them, as for Settings' window. RemindLevels and
 // ScheduleLevels read `places` here for their arrive and leave rows (eventRows, eventLabel), so the list is read when one
@@ -21,7 +21,7 @@ Item {
 
     readonly property var levels: ["places", "place", "placehere"]
     readonly property var inputs: ["placehere", "place"]   // text fields: ⌘⇧V pastes into them (ClipPicker)
-    readonly property var titles: ({ places: "Settings › Places", place: "Places › " + current, placehere: "Places › " + ssid() + " is…" })
+    readonly property var titles: ({ places: "Settings › Locations", place: "Locations › " + current, placehere: "Locations › " + ssid() + " is…" })
     readonly property var parents: ({ places: "settings", place: "places", placehere: "places" })
 
     function ssid() { return prefs.ssid }
@@ -63,9 +63,9 @@ Item {
         if (cur.kind === "placeforget") return "Enter twice or Cmd+Backspace twice: take " + cur.ssid + " off " + current
         if (cur.kind === "placeremove") return "Enter twice: remove " + current
         if (cur.kind === "placeopen") return "Enter: its networks  ·  Cmd+Backspace twice: remove it"
-        if (cur.kind === "nav") return "Enter: put " + cur.ssid + " in a place, an old one or a new one"
+        if (cur.kind === "nav") return "Enter: put " + cur.ssid + " in a location, an old one or a new one"
         if (cur.kind === "placeadd") return "Enter: add " + cur.ssid + " to " + cur.place
-        if (level === "placehere") return "Type a new place’s name, or pick one"
+        if (level === "placehere") return "Type a new location’s name, or pick one"
         if (level === "place") return "Type another network’s name to add it"
         return ""
     }
@@ -81,13 +81,13 @@ Item {
         if (level !== "places") return []
         const s = ssid(), inIt = s ? places.filter(p => p.wifi.indexOf(s) >= 0).map(p => p.name) : []
         const rows = [{ kind: "header", name: "This network" }].concat(
-            !s ? [{ kind: "note", name: loaded ? "Not on Wi-Fi now: a place is a Wi-Fi network you name" : "…" }]
+            !s ? [{ kind: "note", name: loaded ? "Not on Wi-Fi now: a location is a Wi-Fi network you name" : "…" }]
                : [{ kind: "nav", name: s + " is…", glyph: "map-pin-plus", target: "placehere", ssid: s,
-                    summary: inIt.length ? inIt.join(", ") : "not a place" }])
+                    summary: inIt.length ? inIt.join(", ") : "not a location" }])
         if (!places.length) return rows.concat(loaded ? [
             { kind: "note", name: "Name your networks: work, home. Then Remind and Schedule" },
             { kind: "note", name: "can wait for arriving at one or leaving it." }] : [])
-        return rows.concat([{ kind: "header", name: "Places" }], places.map(p => ({
+        return rows.concat([{ kind: "header", name: "Locations" }], places.map(p => ({
             kind: "placeopen", place: p.name, name: p.name, glyph: p.here ? "map-pin-check" : "map-pin", armKey: "place:" + p.name,
             summary: nets(p) + (p.here ? " · here" : "") })))
     }
@@ -96,7 +96,7 @@ Item {
         const s = ssid()
         if (!s) return launcher.hint("Not on Wi-Fi now")
         const old = typed !== "" ? find(typed) : null
-        const rows = typed !== "" && !old ? [{ kind: "placeadd", place: typed, ssid: s, name: "New place “" + typed + "”", glyph: "map-pin-plus" }] : []
+        const rows = typed !== "" && !old ? [{ kind: "placeadd", place: typed, ssid: s, name: "New location “" + typed + "”", glyph: "map-pin-plus" }] : []
         const others = places.filter(p => p.wifi.indexOf(s) < 0 && (typed === "" || p.name.toLowerCase().indexOf(typed.toLowerCase()) >= 0))
         return rows.concat(others.map(p => ({ kind: "placeadd", place: p.name, ssid: s, name: p.name, glyph: "map-pin",
                                               summary: "with " + nets(p) })),
@@ -115,7 +115,7 @@ Item {
             s && p.wifi.indexOf(s) < 0 ? [{ kind: "placeadd", place: p.name, ssid: s, name: "Add " + s, glyph: "wifi", summary: "the Wi-Fi now" }] : [],
             // The circle is set on the phone (Companion): here only that there is one, and whether a phone watches it
             p.centre ? [{ kind: "note", name: "Your phone counts as here within " + p.centre.radius + " m"
-                                              + (p.phone ? "" : ", once Companion on it watches your places") }] : [],
+                                              + (p.phone ? "" : ", once Companion on it watches your locations") }] : [],
             [{ kind: "placeremove", name: "Remove " + p.name, glyph: "trash-2", armKey: "placerm:" + p.name }])
     }
 
@@ -137,7 +137,7 @@ Item {
         }
         return false
     }
-    // ⌘⌫ (IPC deleteSelected) or Delete with nothing typed: a place in Places, a network in a place's level
+    // ⌘⌫ (IPC deleteSelected) or Delete with nothing typed: a place in the list, a network in a place's level
     function deleteSelected() {
         const l = launcher
         if ((l.level !== "places" && l.level !== "place") || l.query !== "") return false
@@ -157,6 +157,6 @@ Item {
     PlacesPrefs {
         id: prefs
         // In a notification: the row it came from may be gone by then
-        onFailed: why => Quickshell.execDetached(["notify-send", "-a", "Places", "Places", why])
+        onFailed: why => Quickshell.execDetached(["notify-send", "-a", "Locations", "Locations", why])
     }
 }

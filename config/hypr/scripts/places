@@ -63,7 +63,7 @@ def cmd_list(as_json, for_claude=False):
     lines = [f"{r['name']}: {wifi_text(r['wifi'])}" + (f", {centre_text(r['centre'])}" if r.get("centre") else "")
              + ("  (here)" if v["here"] else "") for r, v in zip(rows, views)]
     out({"places": views, "wifi": wifi}, as_json,
-        "\n".join(lines) or "No places yet. Add one with: nightdrive places add NAME [SSID…]")
+        "\n".join(lines) or "No locations yet. Add one with: nightdrive places add NAME [SSID…]")
 
 
 def cmd_here(as_json):
@@ -72,7 +72,7 @@ def cmd_here(as_json):
     if names:
         text = ", ".join(names)
     elif wifi:
-        text = f"Not at a known place (Wi-Fi: {', '.join(wifi)})"
+        text = f"Not at a known location (Wi-Fi: {', '.join(wifi)})"
     else:
         text = "Not on Wi-Fi"
     out({"wifi": wifi, "places": names}, as_json, text)
@@ -156,7 +156,7 @@ def cmd_put(name, previous, as_json):
     try:
         previous = json.loads(previous)
     except ValueError:
-        raise places.PlaceError("put takes a place as JSON, or null.")
+        raise places.PlaceError("put takes a location as JSON, or null.")
     with places.editing() as rows:
         place = places.put(rows, name, previous)
     out({"place": place and view(place)}, as_json, f"Set {place['name']} back" if place else f"Took {name} away")

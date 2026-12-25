@@ -81,20 +81,20 @@ class Tools(unittest.TestCase):
     def test_add_new_place_with_the_wifi_now_and_undo(self):
         out, notice = self.change("places_add", {"name": "Cafe"})
         self.assertEqual((out["name"], out["wifi"], out["created"]), ("Cafe", ["Guest"], True))
-        self.assertEqual(notice, "Place Cafe: Guest")
+        self.assertEqual(notice, "Location Cafe: Guest")
         self.places(self.undo_argv)
         self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["OfficeWiFi"]}])
 
     def test_add_to_a_place_in_other_case_and_undo(self):
         out, notice = self.change("places_add", {"name": "WORK", "wifi": ["OfficeWiFi 5G", "-dash"]})
         self.assertEqual(out["wifi"], ["OfficeWiFi", "OfficeWiFi 5G", "-dash"])
-        self.assertEqual(notice, "Place work: OfficeWiFi, OfficeWiFi 5G, -dash")
+        self.assertEqual(notice, "Location work: OfficeWiFi, OfficeWiFi 5G, -dash")
         self.places(self.undo_argv)
         self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["OfficeWiFi"]}])
 
     def test_remove_and_undo(self):
         out, notice = self.change("places_remove", {"name": "Work"})
-        self.assertEqual(notice, "Removed the place work")
+        self.assertEqual(notice, "Removed the location work")
         self.assertEqual(self.saved()["places"], [])
         self.places(self.undo_argv)
         self.assertEqual(self.saved()["places"], [{"name": "work", "wifi": ["OfficeWiFi"]}])

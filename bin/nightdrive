@@ -84,7 +84,7 @@ usage() {
   row "alarm TEXT"               "An alarm: a card on the main display and a sound until acknowledged, through Do not disturb; list, ack ID|all (--json)"
   row "power ACTION"             "Sleep, lock, logout, restart or shutdown, asking the signal bus's rules first (--by WHO, --dry-run, --json); --anyway past a program's lock"
   row "rules add|list|…"         "Rules on the signal bus (docs/signals.md › Rules): add ON … --notify/--tool/…, list, show, remove, restore, test"
-  row "places [COMMAND]"         "Places: names for Wi-Fi networks (work, home): list, here, add NAME [SSID…], centre NAME LAT LON [RADIUS] (for the phone), remove NAME, forget NAME SSID, check (--json)"
+  row "places [COMMAND]"         "Locations: names for Wi-Fi networks (work, home): list, here, add NAME [SSID…], centre NAME LAT LON [RADIUS] (for the phone), remove NAME, forget NAME SSID, check (--json)"
   row "clean [SECONDS]"          "Lock the keyboard and touchpad to clean them, 15 s or 5–60 (stop, status --json)"
   row "restart"                  "Restart the top bar, menus and notifications (Quickshell), e.g. after it crashed"
   row "topbar adjust"            "The top bar's icon and text sizes, live"

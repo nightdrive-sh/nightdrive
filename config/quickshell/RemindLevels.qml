@@ -3,7 +3,7 @@ import Quickshell
 
 // The launcher's Tools › Remind (Dashboard #3118): a quick reminder, a banner in N minutes (RemindToast.qml). Pick the minutes (or
 // type them: 25, 90m, 1h30m, or a time of day: 22:45, 22.45), or an event (wake, login, arriving at or leaving a place of
-// Settings › Places: PlacesLevels.qml, #3281), then type the message and Enter. The waiting ones are listed under the choices; Enter twice
+// Settings › Locations: PlacesLevels.qml, #3281), then type the message and Enter. The waiting ones are listed under the choices; Enter twice
 // (or ⌘⌫ twice) on one cancels it. hypr/scripts/remind does the work (a systemd timer, kept over a logout in a state
 // file); this reads its list. Launcher.qml asks it like its other level files (levels, titles, parents, items,
 // activate, footer, entered, deleteSelected).
@@ -90,7 +90,7 @@ Item {
                  : c ? [{ kind: "remindin", hm: c.hm, at: c.at, name: "At " + c.hm, glyph: "alarm-clock",
                           summary: "in " + span(Math.max(1, Math.round((c.at - now) / 60000))) }]
                  : n ? [{ kind: "remindin", min: n, name: "In " + span(n), glyph: "timer", summary: "at " + clock(now + n * 60000) }]
-                 : /^(arrive|leave)\s+\S/.test(q) ? launcher.hint("No such place: add it in Settings › Places")
+                 : /^(arrive|leave)\s+\S/.test(q) ? launcher.hint("No such location: add it in Settings › Locations")
                  : launcher.hint("Minutes up to a week (25, 90m, 1h30m), a time of day (22:45), wake or login")
         } else {
             rows = [{ kind: "header", name: "Remind in" }].concat(presets.map(m => ({

@@ -173,7 +173,7 @@ class Add(Stubbed):
         out = json.loads(run("--json", "wake", "Stretch", "--from", "05:00").stdout)
         self.assertEqual((out["when"], out["message"]), ("wake", "Stretch"))
         self.assertEqual(json.loads(run("--json").stdout)["reminders"][0]["id"], out["id"])
-        self.assertIn("No place called 'office'", run("arrive", "office", "x").stderr)
+        self.assertIn("No location called 'office'", run("arrive", "office", "x").stderr)
 
     def test_list_times_first_then_events(self):
         self.add("arrive work", "B")

@@ -115,7 +115,7 @@ class Library(Base):
             places.add([], "work", [])
 
     def test_unknown_place_lists_the_places(self):
-        with self.assertRaisesRegex(places.PlaceError, "The places: work.*places add"):
+        with self.assertRaisesRegex(places.PlaceError, "The locations: work.*places add"):
             places.remove([{"name": "work", "wifi": []}], "home")
 
     def test_forget_keeps_the_place(self):
@@ -176,7 +176,7 @@ class Command(Base):
         self.assertEqual(self.json("remove", "WORK"), {"name": "work", "removed": {"name": "work", "wifi": ["OfficeWiFi"]}})
         p = self.run_cmd("remove", "work", ok=False)
         self.assertEqual(p.returncode, 1)
-        self.assertIn("No place called", p.stderr)
+        self.assertIn("No location called", p.stderr)
 
     def test_show_then_put_is_the_undo(self):
         self.write({"places": [{"name": "work", "wifi": ["OfficeWiFi"]}]})

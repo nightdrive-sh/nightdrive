@@ -15,7 +15,7 @@ list. The window reads and changes them through this; `maps favourites` (bin/map
   favourites watch              the list as a line of JSON, now and after each change, by the Hub's sync too
 
 A favourite is favstore.py's file with saved: true, and place: the name of the Place it is as well, "" for none. A Place that
-isn't a favourite has saved: false and the key place:NAME; it is changed in Settings › Network › Places. Home and Work come
+isn't a favourite has saved: false and the key place:NAME; it is changed in Settings › Network › Locations. Home and Work come
 first, with which: "home" or "work" ("" for the others) and words, the names the search finds them by.
 """
 import json

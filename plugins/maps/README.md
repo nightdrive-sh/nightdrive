@@ -14,8 +14,8 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 
 - They come first in the sidebar, and a route's empty end offers them. The search and `maps route home work` know them as *home* or *koti*, *work* or *työ*.
 - `⇧H` is the route home, from the open place or one you choose.
-- They are two of your [Places](../../docs/reminders.md#places), not a list of Maps' own. A Place called home or work that you have gets the address and keeps its name and Wi-Fi networks, so *remind me when I get home* works with your phone too. One set already moves only when you give it another address.
-- `d` on the row removes the address, and ⌘Z brings it back. Settings › Network › Places can do both too, but asks first instead of an Undo.
+- They are two of your [Locations](../../docs/reminders.md#locations), not a list of Maps' own. A Location called home or work that you have gets the address and keeps its name and Wi-Fi networks, so *remind me when I get home* works with your phone too. One set already moves only when you give it another address.
+- `d` on the row removes the address, and ⌘Z brings it back. Settings › Network › Locations can do both too, but asks first instead of an Undo.
 
 ## Using it
 
@@ -45,7 +45,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps open "Mannerheimintie 10, Helsinki"` opens it at an address or a place, and `geo:` links from other apps open in it, unless you chose another app for them (Settings › Apps › Default apps).
 - `maps search WORDS` lists what it finds, those near where Maps was left first (`--at LAT,LNG` near elsewhere, `--limit N`); `maps here LAT,LNG` tells what is there, and `maps place ID` all of one place. `--json` for scripts.
 - **The Launcher's search** (⌘Space) finds your favourites, and its last row, *Search Maps for “…”*, looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include places turns them off.
-- **Favourites** are found in the search by their names too. Your [Places](../../docs/reminders.md#places) that have a centre are among them. *Use for reminders* (a right click on a favourite) makes one a Place: Remind and Schedule can then use it, and your phone tells when you come and go. It is changed in Settings › Network › Places.
+- **Favourites** are found in the search by their names too. Your [Locations](../../docs/reminders.md#locations) that have a centre are among them. *Use for reminders* (a right click on a favourite) makes one a Location: Remind and Schedule can then use it, and your phone tells when you come and go. It is changed in Settings › Network › Locations.
 - `maps address home` (or `work`) opens the window and asks for that address.
 - `maps favourites` lists them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
@@ -57,7 +57,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 
 `⇧L`, or the locate button, moves the map to where the computer is. It is read once for each press, not followed, and goes off the map in 10 minutes.
 
-- **On the Wi-Fi of one of your [Places](../../docs/reminders.md#places)** that has an address or a centre, that is where you are: the dot has the Place's name, and nothing is sent anywhere.
+- **On the Wi-Fi of one of your [Locations](../../docs/reminders.md#locations)** that has an address or a centre, that is where you are: the dot has the Location's name, and nothing is sent anywhere.
 - **Elsewhere** it is looked up with [GeoClue](https://gitlab.freedesktop.org/geoclue/geoclue), Fedora's location service. It sends the names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, to BeaconDB (or the service set in `/etc/geoclue`), which sees your address on the net too. Maps asks you before the first time, and ⌘, (`l`) changes the answer, on all your computers.
 - The circle is as wide as the answer is sure of. Known only to kilometres, as without Wi-Fi or where BeaconDB doesn't know the networks, it has no dot, and a card says so.
 - It isn't kept: Maps opens next where the map was before, and Recents don't have it. A route's empty *From* offers *My location*, and that route goes to Valhalla, its answer to the cache, as any.
@@ -69,7 +69,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 Claude finds places and their opening hours, charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
-- Where your Places are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
+- Where your Locations are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
 
 ## Routes
 

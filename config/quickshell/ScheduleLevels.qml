@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 
 // The launcher's Tools › Schedule (Dashboard #3152, part 5 of #3121): a command, or a message to Claude, run once later.
-// Pick when (minutes, a time of day, wake or login, arriving at or leaving a place of Settings › Places: PlacesLevels.qml,
+// Pick when (minutes, a time of day, wake or login, arriving at or leaving a place of Settings › Locations: PlacesLevels.qml,
 // #3281; or type it: 25, 1h30m, 14:45, arrive work), then type what and Enter. How the
 // line is read shows on its row before Enter (Run or Ask Claude), and the row under it is the other reading. The
 // waiting ones are listed under the choices: Enter twice (or ⌘⌫ twice) cancels one, Ctrl+Enter runs it now (a missed
@@ -72,7 +72,7 @@ Item {
         if (q !== "") {   // typed: the script says what time that is, or why not
             const row = fresh(level, launcher.query.trim())
             rows = !row ? launcher.hint("…")
-                 : row.error ? launcher.hint("Minutes up to a week (25, 90m, 1h30m), a time of day (14:45), wake, login or arrive PLACE")
+                 : row.error ? launcher.hint("Minutes up to a week (25, 90m, 1h30m), a time of day (14:45), wake, login or arrive LOCATION")
                  : [{ kind: "schedulewhen", when: launcher.query.trim(), name: whenLabel(row),
                       glyph: whenGlyph(row.clock ? "" : row.when),
                       summary: row.clock ? "in " + span(Math.max(1, row.minutes_left)) : undefined }]

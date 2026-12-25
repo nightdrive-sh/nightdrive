@@ -25,7 +25,7 @@
       {"id": "launcher-contacts", "name": "Contacts", "glyph": "contact", "words": "include people search", "needs": ["plugin:contacts"]},
       {"id": "launcher-notes", "name": "Notes", "glyph": "notebook-pen", "words": "include search", "needs": ["plugin:notes"]},
       {"id": "launcher-calendar", "name": "Calendar events", "glyph": "calendar", "words": "include search", "needs": ["plugin:calendar"]},
-      {"id": "launcher-maps", "name": "Places", "glyph": "map", "words": "include maps favourites search", "needs": ["plugin:maps"]}
+      {"id": "launcher-maps", "name": "Maps favourites", "glyph": "map", "words": "include places maps favourites search", "needs": ["plugin:maps"]}
     ] },
     { "name": "Mouse", "rows": [
       {"id": "scroll-speed", "name": "Scroll speed", "glyph": "mouse", "words": "mouse wheel scrolling fast slow", "note": "The trackpad has its own"}

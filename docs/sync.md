@@ -113,7 +113,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Screensaver | in `settings/` (from `idle`) | `idle.json` | `idle restart` |
 | Region | `~/.config/locale.conf` | `region.json` | `nightdrive region set` |
 | Browser | `~/.config/nightdrive/firefox` | `firefox.json` | `firefox-prefs apply` |
-| Places | `~/.config/nightdrive/places.json` | `places.json` | – |
+| Locations | `~/.config/nightdrive/places.json` | `places.json` | – |
 | Machines to wake | `~/.config/nightdrive/wake.json` | `wake.json` | – |
 | Text from a screenshot | `~/.config/nightdrive/ocr-languages` | `screenshot.json` | – |
 | Screen recording's sound | in `settings/`: the microphone and the computer's sound, recorded or not | `screen-recording.json` | – (read when it records) |
@@ -134,7 +134,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Recorder | `~/.config/recorder/settings.json`, but the mic | `recorder/` | – |
 | Photos | in `settings/`: the folders hidden from the timeline | `photos.json` (`hidden`) | – (read when used) |
 | Podcasts | in `settings/`: how far back and on a skip goes, and whether Up Next is downloaded by itself | `podcasts.json` (`back`, `on`, `downloads`) | – (watched) |
-| Maps | in `settings/`: the default travel mode, the units, which charging points show, whether Maps may find your location and whether Home and Work have been asked for (they are Places; its favourites go through the [Hub](hub.md#maps-favourites)) | `maps.json` (`mode`, `units`, `chargerPower`, `chargerPlug`, `locate`, `homeAsked`) | – (watched) |
+| Maps | in `settings/`: the default travel mode, the units, which charging points show, whether Maps may find your location and whether Home and Work have been asked for (they are Locations; its favourites go through the [Hub](hub.md#maps-favourites)) | `maps.json` (`mode`, `units`, `chargerPower`, `chargerPlug`, `locate`, `homeAsked`) | – (watched) |
 | Forge in the top bar | in `settings/` (what it shows, changed with a right click on its icon) | `forge.json` (`bar`) | – (read at each update) |
 | Controllers | in `settings/`: the action of each knob, pad and button you changed (`"launchkey-mk3.knob1": "volume.system"`, `""` for none) | `controllers.json` | – (watched) |
 | Studio | in `settings/`: the metronome, on or off, its volume and the count-in | `studio.json` | – (watched) |
@@ -168,7 +168,7 @@ themselves.
   sync brings a mail, contacts or calendar account, sync says which ones still need their password on this machine.
 - **History and one-time state**: Claude's undo log, usage, questions and leads; Deck's and Tasks' undo and trash;
   reminders and scheduled runs (they fire on the machine that made them, else twice; the
-  [Hub](hub.md#reminders-on-the-hub) can tell your phone a reminder while that machine is off); seen places, failed units,
+  [Hub](hub.md#reminders-on-the-hub) can tell your phone a reminder while that machine is off); seen locations, failed units,
   crash reports muted, the welcome and the apps once offered, plugins' installed markers, the launcher's history.
 - **Files written from settings**: `~/.cache`, GTK and dconf, `hypridle.conf`, `plugins.d/`.
 - **App data**: Tasks, Notes, Maps' favourites and the rest go through the Hub's own sync, by file, not by `nightdrive sync`.

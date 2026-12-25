@@ -181,8 +181,8 @@ def cmd_add(a):
         die(str(e), 2)
     at = None if ev else when(a.when, now)
     if not ev and at is None:
-        die("Minutes up to a week (15, 90m, 2h, 1h30m), a time of day (22:45), wake, login, arrive PLACE or "
-            "leave PLACE; a moment (@UNIX) not past and within a week", 2)
+        die("Minutes up to a week (15, 90m, 2h, 1h30m), a time of day (22:45), wake, login, arrive LOCATION or "
+            "leave LOCATION; a moment (@UNIX) not past and within a week", 2)
     if start and not ev:
         die("--from goes with an event (arrive work --from 05:00): a time is its own already", 2)
     message = " ".join(a.message).strip() or DEFAULT_MESSAGE

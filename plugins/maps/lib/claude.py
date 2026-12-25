@@ -36,7 +36,7 @@ STEPS = 60          # of the best way; a drive across a country has hundreds
 CHARGERS = 60       # along a route, from its start
 CLOSED = ("The user hasn't let Claude see their favourites (Settings › Claude › Access › Maps › Your favourites). "
           "Ask them for an address instead.")
-PLACE = "%s is one of the user's Places, and where those are isn't told to Claude. Ask them for an address, or tell them Maps shows it."
+PLACE = "%s is one of the user's Locations, and where those are isn't told to Claude. Ask them for an address, or tell them Maps shows it."
 
 
 def allowed():

@@ -127,7 +127,7 @@ AREAS = {
                  "modify": "subscribes, changes Up Next and plays an episode",
                  "delete": "unsubscribes"},
     # Read allowed on Normal: places and routes are the public map's. Where the user goes isn't: a choice of its own, off
-    # there as Contacts' addresses are, and where their Places are never (plugins/maps/lib/claude.py, #5934)
+    # there as Contacts' addresses are, and where their Locations are never (plugins/maps/lib/claude.py, #5934)
     "maps": {"name": "Maps", "glyph": "map", "app": True,
              "read": "finds places, addresses and directions (search words go to Photon, a route's start "
                      "and destination to FOSSGIS)",
@@ -135,7 +135,7 @@ AREAS = {
              "options": [
                  {"id": "favourites", "name": "Your favourites",
                   "on": "Claude sees the places you saved in Maps, with their addresses and notes. It knows the "
-                        "names of home, work and other places used for reminders, but never where they are, nor a favourite saved at one.",
+                        "names of home, work and other locations used for reminders, but never where they are, nor a favourite saved at one.",
                   "off": "Claude doesn't see what you saved in Maps and can't get directions to a favourite by its name."},
                  SECRETS]},      # a favourite's note may have a door code
     "deck": {"name": "Deck", "glyph": "disc-3", "app": True,
@@ -197,9 +197,9 @@ AREAS = {
                    "read": "sees your wallpaper and theme",
                    "modify": "changes the wallpaper, theme, colour, night light and bar style"},
     "sound-display": {"name": "Sound and display", "glyph": "volume-2",
-                      "read": "reads the volume, outputs, screens, network, places, Bluetooth, battery and the computers to wake",
-                      "modify": "sets the volume, output and brightness; a screen's scale or resolution, Low Power Mode, the network off; adds places; wakes another computer",
-                      "delete": "removes places"},
+                      "read": "reads the volume, outputs, screens, network, locations, Bluetooth, battery and the computers to wake",
+                      "modify": "sets the volume, output and brightness; a screen's scale or resolution, Low Power Mode, the network off; adds locations; wakes another computer",
+                      "delete": "removes locations"},
     "screen": {"name": "What's on screen", "glyph": "scan-eye",
                "read": "takes a picture of a window on screen and looks at it; sees your latest screen recording's name",
                "modify": "saves a picture of the screen in Screenshots, records the screen into Videos (both always ask)",
