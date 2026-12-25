@@ -103,7 +103,8 @@ const measured = async (sel, name) => {
       .filter(x => x.r.width && x.r.left > end && !x.b.closest(".dk-switch"));
     return { gap: dot.left - Math.max(end, chev?.width ? chev.right : 0), dots: h.querySelectorAll(".vh-link").length, dot: dot.width,
              before: buttons.filter(x => x.r.left < dot.right).length, count: buttons.length,
-             shapes: [...new Set(buttons.map(x => x.r.width + "x" + x.r.height + " " + x.s.borderRadius))] };
+             // a session's End is a pill with its word, as a run's Done (#5752, #6027)
+             shapes: [...new Set(buttons.filter(x => !x.b.matches('.pill[data-act="close"]')).map(x => x.r.width + "x" + x.r.height + " " + x.s.borderRadius))] };
   })())`));
 };
 // The home's tiles don't all come at once, nor does the state
