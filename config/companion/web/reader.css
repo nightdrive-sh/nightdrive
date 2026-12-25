@@ -106,3 +106,4 @@
   .ra-page { padding: 12px 6px 48px; font-size: 20.5px; }
   .ra-page h1 { font-size: 28px; }
 }
+.rd-retry { display: flex; margin: 20px auto 0; }     /* under the words of an error, with no stories to show */

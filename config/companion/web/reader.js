@@ -20,8 +20,8 @@ import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
 import { pageTo } from "./pageslide.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
-import { data, feed, feedName, fetchNow, freshList, laterCount, leaveLater, load, newCount, onReader, opened, savedCount,
-         stale, stories } from "./readerdata.js";
+import { data, feed, feedName, fetchNow, freshList, laterCount, leaveLater, load, newCount, onReader, opened, reset,
+         savedCount, stale, stories } from "./readerdata.js";
 import { ago, articleClick, showArticle, stop } from "./readerart.js";
 
 const LOOK_MS = 30000;          // the open view asks again this often (a ?since= look: small)
@@ -30,7 +30,7 @@ const HOME_LOOK_MS = 5 * 60000; // the home's card's look, the view closed
 const NARROW_PX = 1100;         // the frame narrower than this: the sidebar a drawer
 const PAGE = 60;                // cards drawn at a time; more as the list scrolls to its end
 const MODE_KEY = "reader-mode";
-let view = null;                // { el, source, open: a story's id or null, limit, drawer }
+let view = null;                // { el, source, open: a story's id or null, limit, drawer, shown: what its element has drawn }
 let lastLook = 0;
 const wide = viewsWide;
 const front = () => (localStorage.getItem(MODE_KEY) || "front") === "front";
@@ -51,7 +51,8 @@ export function openReader() {
   });
   document.body.append(el);
   enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
-  view = { el, source: "new", open: null, limit: PAGE, drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
+  view = { el, source: "new", open: null, limit: PAGE, drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }),
+           shown: { side: "", list: "" } };
   freshList();      // the view opened anew is New picked anew: ranked by its scores, without the last visit's reads
   el.addEventListener("click", click);
   edgeSwipe(el, back);
@@ -127,7 +128,7 @@ function subtitle(list) {
 
 function emptyHtml() {
   if (!data.loaded) return `<div class="af-empty">Loading…</div>`;
-  if (data.error) return `<div class="af-empty">${esc(data.error)}</div>`;
+  if (data.error) return `<div class="af-empty">${esc(data.error)}<button class="pill rd-retry">Try again</button></div>`;
   if (!data.feeds.length) return `<div class="af-empty">No feeds yet. Add one in Reader on the computer (⌘V or ⌘N).</div>`;
   return `<div class="af-empty">${{ new: "Nothing new.", later: "Nothing to read later. A story's clock button puts it here.",
     saved: "Nothing saved. A story's bookmark button keeps it here." }[view.source] || "No stories."}</div>`;
@@ -158,10 +159,10 @@ function rowsHtml(list) {
     </button>`).join("");
 }
 
-let shown = { side: "", list: "" };
+// shown is the view's own: kept over a close, the next one's empty list was taken for drawn and stayed blank (#6028)
 function render() {
   if (!view) return;
-  const { el } = view;
+  const { el, shown } = view;
   const list = stories(view.source);
   const isFront = front();
   el.classList.toggle("rd-front", isFront);
@@ -171,7 +172,7 @@ function render() {
   const side = sideHtml(), rows = !list.length ? emptyHtml() : isFront ? cardsHtml(list) : rowsHtml(list);
   if (side !== shown.side) rewrite(el.querySelector(".af-rows"), side);
   if (rows !== shown.list) rewrite(el.querySelector(".rd-list"), rows);
-  shown = { side, list: rows };
+  view.shown = { side, list: rows };
   const name = SOURCES.find(s => s.key === view.source)?.name || feedName(view.source) || "Reader";
   // The computer's Reader reached no feed at its last fetch: its kept stories read as ever, and it fetches once back
   const sub = (data.offline ? "Offline · " : "") + subtitle(list);
@@ -231,6 +232,7 @@ function click(e) {
     return render();
   }
   if (e.target.closest(".rd-fetch")) return fetchNow();
+  if (e.target.closest(".rd-retry")) { reset(); return look(true); }
   const story = e.target.closest("[data-id]");
   if (story && e.target.closest(".rd-list")) open(story.dataset.id);
 }

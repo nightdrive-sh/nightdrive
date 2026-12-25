@@ -23,7 +23,7 @@ import { onPanes, viewsWide } from "./sidepanel.js";
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
 const SEARCH_MS = 250;
 const NARROW_PX = 1100;         // the frame narrower than this: the folders a drawer (the list and the note need the rest)
-let view = null;    // { el, scope: { kind: all|folder|tag, value }, query, found, drawer: open(on) }
+let view = null;    // { el, scope: { kind: all|folder|tag, value }, query, found, drawer: open(on), shown: what its element has drawn }
 let lastLook = 0;
 
 // The list and what is open side by side: a landscape iPad with the side panel closed (sidepanel.js)
@@ -47,7 +47,7 @@ export function openNotes() {
   document.body.append(el);
   enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, scope: { kind: "all", value: "" }, query: "", found: null,
-           drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
+           drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }), shown: { side: "", rows: "" } };
   el.addEventListener("click", click);
   wireSearch(el, { find, delay: SEARCH_MS });
   initNotePage(el.querySelector(".nnote"), {
@@ -147,14 +147,14 @@ function syncLine() {
   return [count, sync].filter(Boolean).map(esc).join(" · ");
 }
 
-let shown = { side: "", rows: "" };
+// shown is the view's own: kept over a close, the next one's empty list was taken for drawn and stayed blank (#6028)
 function render() {
   if (!view) return;
-  const { el } = view;
+  const { el, shown } = view;
   const side = sideHtml(), rows = rowsHtml();
   if (side !== shown.side) rewrite(el.querySelector(".af-rows"), side);
   if (rows !== shown.rows) rewrite(el.querySelector(".nrows"), rows);
-  shown = { side, rows };
+  view.shown = { side, rows };
   // the count and the sync under the scope's name
   setHead(el, esc(scopeName()), syncLine());
   // a phone's head has no such line (viewhead.css, #4432): its trouble shows as a mark, red for an error

@@ -46,6 +46,9 @@ export async function load() {
   changed();
 }
 
+// Try again after an error with nothing to show: loading once more, until load() has the answer
+export function reset() { data.loaded = false; data.error = ""; changed(); }
+
 // The list picked anew: what was read meanwhile goes from New, and New is ranked by the scores again
 export function freshList() { readNow = {}; keepLater = ""; rankAt = null; }
 // The story closed: one read to its end leaves Read later's list now. What was read stays on New, dimmed, in its place,
