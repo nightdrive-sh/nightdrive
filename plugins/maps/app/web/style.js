@@ -106,8 +106,12 @@ export function style(look, font, lang) {
          { filter: ['all', point, open], layout: { 'text-letter-spacing': 0.06 } })
     text('suburb', 'place', byZoom(10, 10, 15, 13), p.quiet,
          { minzoom: 10.5, maxzoom: 16, filter: isClass(['suburb', 'quarter', 'neighbourhood', 'hamlet', 'island']) })
-    text('village', 'place', byZoom(9, 10.5, 15, 16), p.label, { minzoom: 8.5, maxzoom: 16, filter: isClass(['village']) })
-    const order = { 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] }
+    // A name whose place a charging point's mark has taken moves beside it, rather than going away
+    // (in ems; the far ones clear a big ring)
+    const off = (y, x) => ['top', [0, y], 'bottom', [0, -y], 'left', [x, 0], 'right', [-x, 0]]
+    const aside = { 'text-variable-anchor-offset': ['center', [0, 0], ...off(1, 1.4), ...off(2.1, 2.3)], 'text-justify': 'auto' }
+    text('village', 'place', byZoom(9, 10.5, 15, 16), p.label, { minzoom: 8.5, maxzoom: 16, filter: isClass(['village']), layout: aside })
+    const order = { ...aside, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] }
     text('town', 'place', byZoom(6, 10.5, 14, 19), p.label, { minzoom: 6, maxzoom: 16, filter: isClass(['town']), layout: order })
     text('city', 'place', byZoom(4, 11, 12, 23), p.label, { minzoom: 3.5, maxzoom: 15, weight: 700, filter: isClass(['city']), layout: order })
     text('country-name', 'place', byZoom(1, 10, 6, 17), p.label, { maxzoom: 7, weight: 700, filter: isClass(['country']),

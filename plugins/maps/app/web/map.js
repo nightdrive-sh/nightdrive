@@ -110,7 +110,7 @@ window.maps = {
         ends = given
         drawEnds(map, ends, look)
     },
-    // The charging points: [[lng, lat, kW, 'free' | 'none' | 'unknown', …] …], or null for none
+    // The charging points: [[lng, lat, kW, 'free' | 'none' | 'unknown', free, how many] …], or null for none
     chargers(given) { setChargers(map, given) },
     // The same picture once more (WebMap.qml, as the window goes out of sight)
     again() { if (map) map.triggerRepaint() },

@@ -295,7 +295,7 @@ ShellRoot {
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + 46 : chip.visible ? 74 : 0
                 // With a route's listed, those alone
-                chargers: !chargers.on ? null : win.charging ? win.beside.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state]) : chargers.sites || []
+                chargers: !chargers.on ? null : win.charging ? win.beside.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total]) : chargers.sites || []
                 onLightAsked: win.turnLight()
                 onChargersAsked: win.showChargers()
                 onChargerAsked: at => { if (route.picking) win.giveEnd(route.spot(at)); else { chargers.pick(at); map.clear(at) } }
