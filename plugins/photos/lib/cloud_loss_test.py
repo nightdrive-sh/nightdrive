@@ -13,14 +13,19 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import library  # noqa: E402
-from cloud import rebuild, remote  # noqa: E402
+from cloud import plan, rebuild, remote  # noqa: E402
 from cloud_case import Case  # noqa: E402
 from cloud_moved_case import Away  # noqa: E402
 from cloud_room_case import SIZE, data  # noqa: E402
 
 
 class Held(Case):
+    KEEPS = True
+
     def begin(self, n):
+        self.kept(n, lambda: self.send(n))
+
+    def send(self, n):
         for i in range(n):
             self.add(f"A/{i}.jpg")
         self.set_up()
@@ -164,9 +169,10 @@ class Held(Case):
         self.assertMirrored()
 
     def test_renumbered(self):
-        """Many places with other bytes, but every photo is here"""
-        self.begin(100)
-        for i in reversed(range(100)):
+        """Many places with other bytes, but every photo is here. Many: plan.MANY and over; each is a move of its own in the cloud"""
+        n = plan.MANY + 5
+        self.begin(n)
+        for i in reversed(range(n)):
             (self.top / f"A/{i}.jpg").rename(self.top / f"A/{i + 1}.jpg")
         got = self.photos("upload")
         self.assertEqual((got["failed"], got["held"]), ([], 0))

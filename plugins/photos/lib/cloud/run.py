@@ -40,7 +40,7 @@ def enter(cloud, there, st=None):
         raise Stop("writer", f"{got['host']} writes this cloud, and only one computer can. If that one is no longer in use: "
                    f"photos cloud setup {there.spec} --take-over", got["host"])
     if st:
-        last = there.last_run()
+        last = got["run"]
         if last > st["run"]:
             raise Stop("state", f"The record of what the cloud has is older than the cloud; {state.REBUILD}.")
         if last < (st["marked"] or 0):

@@ -35,6 +35,8 @@ def data(n, more=b""):
 
 @unittest.skipUnless(case.READY, "needs python3-gobject, gdk-pixbuf2 and libgexiv2")
 class Room(Case):
+    KEEPS = True
+
     def shot(self, n, folder="A", more=b""):
         """The nth, each a day newer than the one before by its file's time"""
         p = self.add(f"{folder}/{n}.jpg", data(n, more))
@@ -43,6 +45,9 @@ class Room(Case):
 
     def begin(self, n=6, keep=3):
         """n in the cloud, of which keep fit in the limit"""
+        self.kept((n, keep), lambda: self.sent_away(n, keep))
+
+    def sent_away(self, n, keep):
         for i in range(n):
             self.shot(i)
         self.set_up()

@@ -20,9 +20,12 @@ from cloud_room_case import DAY, SIZE, Room, data  # noqa: E402
 class Fetch(Room):
     def setUp(self):
         super().setUp()
-        self.begin(4, keep=2)
-        self.free()
+        self.kept("two freed", self.two_freed)
         self.first = self.top / "A/0.jpg"
+
+    def two_freed(self):
+        self.sent_away(4, keep=2)
+        self.free()
 
     def fetch(self, *files, ok=True):
         got = self.photos("fetch", *(files or [self.first]), changes=True)
@@ -222,6 +225,9 @@ class Shown(Room):
 
     def setUp(self):
         super().setUp()
+        self.kept("two years freed", self.two_years_freed)
+
+    def two_years_freed(self):
         for y in (2020, 2021, 2022):
             self.add(f"T/{y}.jpg", sample.with_exif(sample.picture(80, 60), taken=f"{y}:06:15 12:00:00"))
         self.set_up()

@@ -69,6 +69,10 @@ def _sent(err):
     return int(float(got[-1][0]) * 1024 ** (b"KMGT".index(got[-1][1][:1]) + 1 if got[-1][1] else 0)) if got else 0
 
 
+def _last_run(names):
+    return max((int(m[1]) for n in names if (m := RUN.fullmatch(n))), default=0)
+
+
 def said(err):
     """rclone's own reason, from the last line that has one"""
     err = "\n".join(x for x in err.splitlines() if not re.search(r" NOTICE: .* ETA ", x))
@@ -302,8 +306,8 @@ class Remote:
     # ── Its own folder ──
 
     def library(self):
-        """{id, machine, host, root, writers}: library.json, with the machine that writes it now; None when this isn't a
-        Photos Cloud"""
+        """{id, machine, host, root, writers, run}: library.json, with the machine that writes it now and the last run's
+        number, of one look at the folder: each is a connection of its own. None when this isn't a Photos Cloud"""
         names = self.names(CONTROL) or []
         if posixpath.basename(LIBRARY) not in names:
             return None
@@ -312,7 +316,7 @@ class Remote:
             got = json.loads(self._ask("cat", self.at(LIBRARY)))
             if last:
                 got.update(json.loads(self._ask("cat", self.at(f"{CONTROL}/writer-{last}.json"))))
-            return {**{k: str(got[k]) for k in ("id", "machine", "host", "root")}, "writers": last}
+            return {**{k: str(got[k]) for k in ("id", "machine", "host", "root")}, "writers": last, "run": _last_run(names)}
         except (ValueError, KeyError, TypeError):
             raise Stop("elsewhere", f"{self.at(CONTROL)} can't be read, and it tells whose the folder is.") from None
 
@@ -326,7 +330,7 @@ class Remote:
             return f.read()
 
     def last_run(self):
-        return max((int(m[1]) for n in self.names(CONTROL) or [] if (m := RUN.fullmatch(n))), default=0)
+        return _last_run(self.names(CONTROL) or [])
 
     def keep(self, path, data):
         """A file that tells whose the cloud is: whole under its name or not there at all, as half of one would stop everything"""

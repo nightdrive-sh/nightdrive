@@ -16,7 +16,10 @@ class Away(Room):
 
     def setUp(self):
         super().setUp()
-        self.begin(4, keep=2)
+        self.kept("away", self.freed_two)
+
+    def freed_two(self):
+        self.sent_away(4, keep=2)
         self.free()
         self.room(10**9)
         self.ask("sync")

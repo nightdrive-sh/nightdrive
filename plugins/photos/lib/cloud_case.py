@@ -4,6 +4,7 @@
 After every run the test asks assertSafe(): the library here is as it was, everything the cloud ever had whole is still
 there (in its place or in its trash), and each photo on record as verified is in the cloud with those bytes."""
 import contextlib
+import copy
 import hashlib
 import json
 import os
@@ -64,10 +65,19 @@ esac
 """
 
 
+HOMES = tempfile.TemporaryDirectory()
+KEPT = {}               # {what a test begins with: (its home, what the test knows of it)}
+
+
 @unittest.skipUnless(REAL, "needs rclone")
 class Case(unittest.TestCase):
+    KEEPS = False       # whether kept() is used: every test's home is then at the same path, which the records have in them
+
     def setUp(self):
-        self.home = Path(tempfile.mkdtemp())
+        self.home = Path(HOMES.name, "home") if self.KEEPS else Path(tempfile.mkdtemp())
+        if self.KEEPS:
+            shutil.rmtree(self.home, True)          # a test may begin again for each of what it tries
+            self.home.mkdir()
         self.addCleanup(shutil.rmtree, self.home, True)
         self.top, self.box = self.home / "Pictures", self.home / "box"
         self.top.mkdir()
@@ -85,6 +95,28 @@ class Case(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         self.had = set()        # what the cloud has had whole, by its bytes
+
+    def kept(self, what, make):
+        """make() fills a new home with what several tests begin with, once: the others get a copy of it. A library sent to the
+        cloud is some 50 starts of rclone, which were most of these tests' time (#5998)"""
+        if any(self.top.iterdir()) or self.box.exists() or conf.file().exists():
+            return make()       # the test has begun by itself: it isn't only what make() makes
+        if what not in KEPT:
+            make()
+            home = Path(HOMES.name, f"kept-{len(KEPT)}")
+            shutil.copytree(self.home, home, symlinks=True)
+            KEPT[what] = home, copy.deepcopy({k: v for k, v in vars(self).items() if k in ("had", "mine", "sent")})
+            return None
+        home, knows = KEPT[what]
+        shutil.copytree(home, self.home, symlinks=True, dirs_exist_ok=True)
+        vars(self).update(copy.deepcopy(knows))
+        # A copy's ctime is its own: without this each photo here would look touched since it was sent
+        with contextlib.closing(sqlite3.connect(self.record())) as db, db:
+            for path, size, mtime in db.execute("SELECT path, size, mtime FROM photos WHERE here").fetchall():
+                st = os.stat(self.top / os.fsdecode(path))
+                self.assertEqual((st.st_size, st.st_mtime_ns), (size, mtime))
+                db.execute("UPDATE photos SET ctime = ? WHERE path = ?", (st.st_ctime_ns, path))
+        return None
 
     # ── The library ──
 
