@@ -18,7 +18,7 @@ are in [The top bar](top-bar.md).
 ## Default apps
 
 Settings › Apps › Default apps (or `nightdrive defaults`) picks what opens links, mail, folders, text, code,
-images, video, music, PDFs and calendar files, and which terminal ⌘Enter opens: kitty, Ghostty, foot, Alacritty or
+images, video, music, PDFs, calendar files and map (`geo:`) links, and which terminal ⌘Enter opens: kitty, Ghostty, foot, Alacritty or
 WezTerm. Hyper B, F and E open the browser, Files and Email you chose.
 
 - **Text files** (.txt, .csv, .json) open in Nightdrive's Text until you choose another editor, and so does code until

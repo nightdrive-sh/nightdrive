@@ -51,6 +51,20 @@ class Route(unittest.TestCase):
         last = best["steps"][-1]
         self.assertEqual((last["glyph"], [last["lng"], last["lat"]]), ("flag", best["line"][-1]))
 
+    def test_the_settings_way_of_travel_and_units(self):
+        self.assertEqual(self.ask(FROM, TO)["mode"], "car")
+        settings = self.home / ".config/nightdrive/settings"
+        settings.mkdir(parents=True)
+        (settings / "maps.json").write_text('{"mode": "foot", "units": "miles"}')
+        self.assertEqual(self.ask(FROM, TO)["mode"], "foot")
+        self.assertEqual(self.ask(FROM, TO, "--mode", "bike")["mode"], "bike")
+        self.assertIn("1.6 mi", self.run_cli(FROM, TO).stdout)
+        (settings / "maps.json").write_text("{}")
+        self.env["LC_TIME"] = "en_GB.UTF-8"
+        self.assertIn("1.6 mi", self.run_cli(FROM, TO).stdout, "by the region")
+        self.env["LC_TIME"] = "fi_FI.UTF-8"
+        self.assertIn("2.7 km", self.run_cli(FROM, TO).stdout)
+
     def test_how_it_is_asked(self):
         for mode, costing in (("car", "auto"), ("bike", "bicycle"), ("foot", "pedestrian")):
             self.ask(FROM, TO, "--mode", mode)

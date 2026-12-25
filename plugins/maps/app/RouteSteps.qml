@@ -11,7 +11,6 @@ ColumnLayout {
     required property QtObject c
     required property QtObject route
     property bool active: false
-    readonly property bool imperial: ["us", "uk"].includes(Regional.key)
     signal shown(int step)
     spacing: 2
 
@@ -42,7 +41,7 @@ ColumnLayout {
                 Text {
                     visible: row.modelData.metres > 0
                     textFormat: Text.PlainText
-                    text: M.distance(row.modelData.metres, root.imperial)
+                    text: M.distance(row.modelData.metres, Prefs.imperial)
                     color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
                 }
             }

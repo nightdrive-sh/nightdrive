@@ -43,7 +43,7 @@ ANY_COMMAND = re.compile(r"(?:ba|z|da|fi|k|c|tc)?sh|python[\d.]*|perl|ruby|node|
                          r"sponge|sqlite3|busybox|toybox|socat|expect|at|batch|crontab|"
                          r"hyprctl|qs|quickshell|gio|xdg-open|gtk-launch|kitty|foot|ghostty|alacritty|wezterm|tmux|"
                          r"screen|systemctl|dbus-send|gdbus|busctl|"
-                         r"nightdrive|nightmail|contacts|calendar|notes|tasks|ferry|home-assistant|software-\w+")
+                         r"nightdrive|nightmail|contacts|calendar|notes|maps|tasks|ferry|home-assistant|software-\w+")
 # One subcommand that runs whatever follows it: Bash(uv run *) is as open as Bash(uv *)
 ANY_SUBCOMMAND = re.compile(r"(?:uv (?:tool )?run|npm (?:exec|x)|pnpm (?:exec|dlx)|yarn dlx|poetry run|pipx run|"
                             r"git -c|hyprctl dispatch|flatpak run|docker run|podman run|gio (?:launch|open)|"

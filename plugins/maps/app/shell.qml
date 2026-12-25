@@ -171,6 +171,7 @@ ShellRoot {
                     "delete": () => win.favourite && win.favourite.saved ? win.unsave(win.favourite) : keys.pass,
                     undo: () => toast.act(),
                     reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask() },
+                    settings: () => settings.open(),
                     quit: () => win.quit()
                 })
                 navDoes: ({
@@ -287,6 +288,12 @@ ShellRoot {
             onSaved: (given, target, said) => win.save(given, target, said)
             onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
         }
+        SettingsPanel {
+            id: settings
+            c: win.look
+            behind: content
+            onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+        }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
     }
@@ -325,6 +332,17 @@ ShellRoot {
         // `maps open WORDS`: the first place they find; `maps geo:…`
         function find(text: string): void { if (route.picking) route.cancel(); keys.toList(); search.find(text) }
         function link(uri: string): void { keys.toList(); win.link(uri) }
+        // `maps show PLACE`, the Launcher's: a place as `maps search --json` or `maps favourites --json` gives it.
+        // Not named show: qs takes that for its own subcommand
+        function card(json: string): void {
+            let p = null
+            try { p = JSON.parse(json) } catch (e) {}
+            if (!p || typeof p.name !== "string" || typeof p.lat !== "number" || typeof p.lng !== "number") return
+            if (route.picking) route.cancel()
+            keys.toList()
+            if (p.key) win.goFavourite(favourites.list.find(f => f.key === p.key) || p); else lookup.pick(p)
+        }
+        function openSettings(): void { settings.open() }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
             lookup.close()

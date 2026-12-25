@@ -28,7 +28,7 @@ AppFloatCard {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: root.route.picking ? (root.route.to ? "To " + root.route.to.name : root.route.from ? "From " + root.route.from.name : "A route")
-                : root.way ? M.duration(root.way.seconds) + "  ·  " + M.distance(root.way.metres, ["us", "uk"].includes(Regional.key)) : root.route.trouble || "Finding the way…"
+                : root.way ? M.duration(root.way.seconds) + "  ·  " + M.distance(root.way.metres, Prefs.imperial) : root.route.trouble || "Finding the way…"
             color: root.route.trouble ? root.c.danger : root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
         }
         AppIconButton {

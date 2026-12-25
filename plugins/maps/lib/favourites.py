@@ -99,10 +99,13 @@ def save(given):
     return doc
 
 
-def remove(key):
+def remove(key, updated=None):
+    """updated: only while it is as it was then (the undo of a save)"""
     try:
         with store.locked():
             old = store.read(key)
+            if old and updated and old["updated"] != updated:
+                raise Refused(f"{old['name']} has been changed since: remove it in Maps, if it is to go.")
             store.file(key).unlink(missing_ok=True)
     except ValueError as e:
         raise Refused(str(e)) from e

@@ -14,6 +14,7 @@ import geolink
 import nominatim
 import osmplace
 import photon
+import prefs
 import valhalla
 
 
@@ -64,7 +65,10 @@ def end(words, lang):
     return found[0]
 
 
-def far(metres):
+def far(metres, imperial):
+    if imperial:
+        miles = metres / 1609.344
+        return f"{round(metres / 0.3048, -1):.0f} ft" if miles < 0.1 else f"{miles:.1f} mi" if miles < 99.95 else f"{miles:.0f} mi"
     return f"{metres} m" if metres < 1000 else f"{metres / 1000:.1f} km" if metres < 99950 else f"{metres / 1000:.0f} km"
 
 
@@ -74,12 +78,13 @@ def long(seconds):
 
 
 def tell_route(d):
+    imperial = prefs.imperial()
     print(f"{d['from']['name']} → {d['to']['name']}, {valhalla.WORDS[d['mode']]}")
     for i, r in enumerate(d["routes"]):
         more = [f"via {r['via']}"] * bool(r["via"]) + ["toll"] * r["toll"] + ["ferry"] * r["ferry"]
-        print(f"{'' if i == 0 else 'or '}{long(r['seconds'])}, {far(r['metres'])}{'  (' + ', '.join(more) + ')' if more else ''}")
+        print(f"{'' if i == 0 else 'or '}{long(r['seconds'])}, {far(r['metres'], imperial)}{'  (' + ', '.join(more) + ')' if more else ''}")
         for s in r["steps"] if i == 0 else []:
-            print(f"  {far(s['metres']) if s['metres'] else '':>8}  {s['text']}")
+            print(f"  {far(s['metres'], imperial) if s['metres'] else '':>8}  {s['text']}")
 
 
 def main():
@@ -107,7 +112,7 @@ def main():
     s = command("route", "the way from one place to another")
     s.add_argument("start", metavar="FROM", help="LAT,LNG, a favourite's name, or an address or a place")
     s.add_argument("end", metavar="TO")
-    s.add_argument("--mode", choices=valhalla.MODES, default="car")
+    s.add_argument("--mode", choices=valhalla.MODES, help="default: as in Maps' settings, else car")
     # South of the equator a place begins as an option does; with a space before it, argparse takes it for what it is
     a = ap.parse_args([" " + v if re.match(r"-\d", v) else v for v in sys.argv[1:]])
 
@@ -120,8 +125,8 @@ def main():
         elif a.do == "here":
             found = nominatim.here(*a.point, a.zoom, a.lang)
         elif a.do == "route":
-            ends = [end(w, a.lang) for w in (a.start, a.end)]
-            found = {"mode": a.mode, "from": ends[0], "to": ends[1], "routes": valhalla.route(*((p["lat"], p["lng"]) for p in ends), a.mode)}
+            ends, mode = [end(w, a.lang) for w in (a.start, a.end)], a.mode or prefs.mode()
+            found = {"mode": mode, "from": ends[0], "to": ends[1], "routes": valhalla.route(*((p["lat"], p["lng"]) for p in ends), mode)}
         else:
             found = geolink.read(a.uri)
     except fetch.Error as e:

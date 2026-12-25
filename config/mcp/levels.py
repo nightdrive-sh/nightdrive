@@ -62,6 +62,11 @@ OPTIONS = {
     # what Claude doesn't need, so they stay hidden on Open too; the user may show them area by area
     **{area: {"secrets": {"strict": False, "normal": False, "open": False}}
        for area in ("mail", "calendar", "notes", "recorder", "ferry", "tasks")},
+    # Where the user goes: as Contacts' addresses (#5934)
+    "maps": {
+        "favourites": {"strict": False, "normal": False, "open": True},
+        "secrets": {"strict": False, "normal": False, "open": False},
+    },
     # The apps whose notifications are a code or a vault's (#1884), as claude-write's BLOCKED_CLASSES are the windows
     # nothing is sent from: by the name a notification shows, on every level, the user may take one off
     "notifications": {

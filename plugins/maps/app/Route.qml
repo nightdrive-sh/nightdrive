@@ -12,7 +12,7 @@ Item {
     property var from: null
     property var to: null
     property string mode: "car"
-    readonly property var modes: ["car", "bike", "foot"]
+    readonly property var modes: Prefs.modes
 
     property var routes: []             // [{ seconds, metres, via, toll, ferry, line, box, steps }], Valhalla's best first
     property int index: 0               // the one picked
@@ -27,7 +27,10 @@ Item {
 
     // To a place, or with none, to one picked first; from the end there was, if any
     function begin(p) {
-        if (!open) { from = null; to = null }
+        if (!open) {
+            from = null; to = null
+            if (Prefs.mode) mode = Prefs.mode       // the settings' own; without one, the mode used last
+        }
         open = true
         // A point just clicked, whose card hadn't its address yet: it is asked for here
         const bare = p && !p.id && !p.kind && /^-?\d+\.\d{5}, -?\d+\.\d{5}$/.test(p.name)

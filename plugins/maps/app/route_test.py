@@ -128,6 +128,31 @@ class Route(unittest.TestCase):
         app.until(lambda s: self.route(app)["to"] == "Testikatu 1")
         self.assertEqual(self.route(app)["to"], "Testikatu 1")
 
+    def test_the_settings(self):
+        app = self.open()
+        app.call("maps", "openSettings")
+        app.press("m", "m", "m", "u", "u", "Escape")            # on foot, in miles
+        kept = app.home / ".config/nightdrive/settings/maps.json"
+        app.until(lambda s: kept.is_file() and json.loads(kept.read_text()) == {"mode": "foot", "units": "miles"})
+        app.press("2", "R", "Escape", "Tab", "k", "Return")
+        self.assertEqual(self.found(app)["mode"], "foot")
+        self.assertTrue(any("1.6 mi" in t for t in app.state()["texts"]))
+        app.press("m")
+        self.assertEqual(self.route(app)["mode"], "car", "m changes this route's alone")
+        self.assertEqual(json.loads(kept.read_text())["mode"], "foot")
+
+    def test_a_place_the_launcher_gives(self):
+        app = self.open()
+        place = {"id": "", "name": "Test Café", "kind": "Café", "glyph": "coffee", "lat": 61.5, "lng": 23.77, "address": ["Testikatu 1"],
+                 "full": ["Testikatu 1"], "brief": "", "cc": "fi", "zoom": 16.5, "box": None}
+        app.call("maps", "card", json.dumps(place))
+        app.until(lambda s: self.where(app)["place"])
+        at = self.where(app)
+        self.assertEqual((at["place"]["name"], at["place"]["kind"], round(at["lat"], 1)), ("Test Café", "Café", 61.5))
+        self.assertEqual(app.state()["nav"][0]["label"], "Test Café", "it goes to Recents")
+        app.call("maps", "card", "no place")
+        self.assertEqual(self.where(app)["place"]["name"], "Test Café")
+
     def test_a_narrow_window_has_it_on_the_map(self):
         app = self.open()
         app.press(width=560)

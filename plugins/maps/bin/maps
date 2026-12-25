@@ -4,6 +4,7 @@ set -uo pipefail
 
 APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
 QS_DIR=$APP_DIR/app                                     # Maps' own Quickshell config, apart from the desktop's shell
+DEFAULT_APPS=$APP_DIR/../../config/hypr/scripts/default-apps    # geo: links (install)
 
 # shellcheck disable=SC2034  # read by kit/app.sh, sourced below
 APP_TITLE=Maps
@@ -22,6 +23,7 @@ Usage: maps [command]
   here LAT,LNG     what is there [--json]
   route FROM TO    the way there: [--mode car|bike|foot] [--json]; each end LAT,LNG, a favourite's name or an address
   favourites       the places you saved, and your Places with a centre [--json]
+  settings         its settings (⌘,): how you go, kilometres or miles
   at LAT,LNG[,ZOOM]  open it there (60.17,24.94; ZOOM 2 the world … 14 a town's streets … 20)
   restart          close and open again (after a change to the app)
   quit             close Maps
@@ -38,20 +40,32 @@ at() {
   open_ipc go "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[6]:-14}"
 }
 
+# Maps also becomes the one that opens geo: links while none is chosen; the user's own choice stays (--if-unset)
+install_app() {
+  entry_add nightdrive-maps
+  "$DEFAULT_APPS" set maps nightdrive-maps.desktop --if-unset
+}
+uninstall_app() {
+  app_command quit >/dev/null 2>&1 || true
+  "$DEFAULT_APPS" forget maps nightdrive-maps.desktop || true
+  entry_remove nightdrive-maps
+}
+
 find_or_link() { case $1 in geo:*) open_ipc link "$1" ;; *) open_ipc find "$1" ;; esac; }
 
 case ${1:-open} in
   at)             at "${2:-}" ;;
   search|place|here|route) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
   favourites)     exec python3 "$APP_DIR/lib/favourites.py" "${@:2}" ;;
+  claude)         exec python3 "$APP_DIR/lib/claude.py" "${@:2}" ;;     # Claude's tools (mcp.json)
   open)           if (($# > 1)); then shift; find_or_link "$*"; else app_command open; fi ;;
   geo:*)          open_ipc link "$1" ;;
-  install)        entry_add nightdrive-maps ;;
-  uninstall)      app_command quit >/dev/null 2>&1 || true; entry_remove nightdrive-maps ;;
+  show)           open_ipc card "${2:-}" ;;     # a place as search --json gives it (the Launcher's, MapsLevels.qml)
+  install)        install_app ;;
+  uninstall)      uninstall_app ;;
   help|-h|--help) usage ;;
-  settings)       usage >&2; exit 2 ;;      # none yet
   *)
-    app_command "$@"; status=$?             # open (the default), restart, quit, log
+    app_command "$@"; status=$?             # open (the default), settings, restart, quit, log
     ((status == 2)) && usage >&2
     exit $status
     ;;

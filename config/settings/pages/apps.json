@@ -15,7 +15,8 @@
       {"id": "firefox", "name": "Firefox", "glyph": "globe", "words": "browser tabs tab bar links new window", "needs": ["firefox"]},
       {"id": "forge", "name": "Forge", "glyph": "box", "words": "3d printer", "run": ["~/.local/bin/nightforge", "settings"], "needs": ["plugin:forge"]},
       {"id": "home-assistant", "name": "Home Assistant", "glyph": "house", "note": "What the Launcher shows of it", "words": "home buttons lights types", "needs": ["plugin:home-assistant"]},
-      {"id": "mail", "name": "Mail", "glyph": "mail", "words": "email accounts signature", "run": ["~/.local/bin/nightmail", "settings"], "needs": ["plugin:mail"]}
+      {"id": "mail", "name": "Mail", "glyph": "mail", "words": "email accounts signature", "run": ["~/.local/bin/nightmail", "settings"], "needs": ["plugin:mail"]},
+      {"id": "maps", "name": "Maps", "glyph": "map", "words": "units kilometres miles route car bike", "run": ["~/.local/bin/maps", "settings"], "needs": ["plugin:maps"]}
     ] }
   ]
 }

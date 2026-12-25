@@ -13,8 +13,7 @@ Item {
     property bool routed: false         // a route is on the map
     readonly property color ink: light ? "#3a3540" : c.text
     readonly property color ground: light ? "#ccffffff" : Qt.rgba(c.solid.r, c.solid.g, c.solid.b, 0.75)
-    readonly property bool imperial: ["us", "uk"].includes(Regional.key)     // Settings › Region
-    readonly property var scale: view ? M.scale(view, 110, imperial) : null
+    readonly property var scale: view ? M.scale(view, 110, Prefs.imperial) : null
     height: 38
 
     Rectangle {

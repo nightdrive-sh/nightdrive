@@ -98,7 +98,7 @@ ColumnLayout {
                 spacing: 1
                 component Line: Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; font.family: root.c.font }
                 Line {
-                    text: M.duration(way.modelData.seconds) + "  ·  " + M.distance(way.modelData.metres, root.imperial)
+                    text: M.duration(way.modelData.seconds) + "  ·  " + M.distance(way.modelData.metres, Prefs.imperial)
                     color: way.taken ? root.c.title : root.c.text; font.pixelSize: Theme.size.text; font.weight: way.taken ? Theme.weight.demibold : Theme.weight.normal
                     font.features: { "tnum": 1 }
                 }
@@ -110,5 +110,4 @@ ColumnLayout {
             }
         }
     }
-    readonly property bool imperial: ["us", "uk"].includes(Regional.key)     // Settings › Region, as the map's scale
 }

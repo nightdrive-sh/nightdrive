@@ -38,6 +38,7 @@ QtObject {
             Shared.line("panes", "To the sidebar, and back"),
             Shared.line("sidebar")] },
         { title: "Window", keys: [
+            Shared.line("settings"),
             Shared.line("help"),
             Shared.line("quit")] }
     ]
