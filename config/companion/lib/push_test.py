@@ -250,7 +250,7 @@ class OnTheBus(unittest.TestCase):
         self.assertGreater(len(self.relay.wait(3)), 2)
         self.relay.code = 201
         n, end = 0, time.time() + WAIT
-        while not self.watch.stuck.told and time.time() < end:
+        while not self.watch.stuck.told[1] and time.time() < end:
             time.sleep(0.01)
         n = len(self.relay.got)
         self.emit("graphics.stuck", hang, kind="state")
@@ -277,6 +277,22 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(self.relay.got, [])
         self.emit("dnd", {"on": False}, kind="state")
         self.assertEqual(len(self.relay.wait(1)), 1)
+
+    def test_a_stopped_desktop_reaches_the_phone_that_missed_it(self):
+        codes = {"a": [201], "b": [0, 0, 201]}          # b's relay is away twice
+        asked = []
+
+        def send(sub, *a, **kw):
+            asked.append(sub["name"])
+            return codes[sub["name"]].pop(0)
+        store = push.Store(os.path.join(self.home, "two.json"))
+        store.change(lambda subs: subs.update({d: {"name": d, "endpoint": d} for d in codes}))
+        stuck = pushwatch.stuckpush.Stuck(push.Pusher(store, send=send, key=lambda: "key"), retry=0.02)
+        stuck.handle({"on": True, "since": "two"})
+        end = time.time() + WAIT
+        while stuck.running and time.time() < end:
+            time.sleep(0.01)
+        self.assertEqual(sorted(asked), ["a", "b", "b", "b"])
 
     def test_a_reminder_reaches_every_device(self):
         other = Phone()

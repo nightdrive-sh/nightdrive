@@ -1,6 +1,6 @@
 """graphics.py: graphics.stuck from the kernel's line and a Hyprland that doesn't answer (#5968), never from load alone.
 The journal and hyprctl are made up (scripts in a throwaway PATH), so neither the desktop's nor its bus is reached."""
-import os, re, socket, sys, tempfile, threading, time, unittest
+import itertools, os, re, socket, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -17,13 +17,15 @@ class Base(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = tmp.name
         self.told = os.path.join(self.dir, graphics.TOLD)
-        self.sent, self.over, self.bus = [], 0, True
+        self.sent, self.sinces, self.over, self.bus = [], [], 0, True
+        self.stamps = itertools.count(1)
 
     def send(self, topic, data, kind):
         self.assertEqual((topic, kind), ("graphics.stuck", "state"))
         if self.bus and data["on"]:
-            self.assertTrue(data["since"])
-            self.sent.append(data["line"])
+            if data["since"] not in self.sinces:       # a repeat of the same hang is no new one
+                self.sinces.append(data["since"])
+                self.sent.append(data["line"])
         elif self.bus:
             self.over += 1
         return self.bus
@@ -38,7 +40,8 @@ class Looks(Base):
         self.g = self.new()
 
     def new(self):
-        return graphics.Graphics(self.send, self.told, answers=lambda: self.says, clock=lambda: self.now)
+        return graphics.Graphics(self.send, self.told, answers=lambda: self.says, clock=lambda: self.now,
+                                 stamp=lambda: str(next(self.stamps)))
 
     def looks(self, *answers):
         for self.says in answers:
@@ -98,10 +101,26 @@ class Looks(Base):
     def test_a_bus_that_was_away_gets_it_later(self):
         self.bus = False
         self.g.timed_out(LINE)
-        self.assertEqual(self.looks(False, False, False), graphics.MISS_PAUSE_S)
+        self.looks(False, False, False)
+        self.assertEqual(self.sent, [])
         self.bus = True
         self.looks(False)
         self.assertEqual(len(self.sent), 1)
+
+    def test_an_end_is_told_whatever_the_bus_did(self):
+        # The real Sender keeps what the bus didn't take and gives it later, so an end must always follow
+        self.bus = False
+        self.g.timed_out(LINE)
+        self.looks(False, False, False)
+        self.looks(*[True] * graphics.OVER)
+        self.assertEqual(self.over, 0)
+        self.bus = True
+        self.looks(True)
+        self.assertEqual(self.over, 1)
+        self.assertFalse(os.path.exists(self.told))
+        self.g.timed_out(LINE)
+        self.looks(False, False, False)
+        self.assertEqual(self.sinces, ["2"])            # the next hang, with a since of its own
 
 
 class Whole(Base):

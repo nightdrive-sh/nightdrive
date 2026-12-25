@@ -56,44 +56,56 @@ def hyprland_answers(environ=None):
         return None       # no hyprctl: nothing can be said
 
 
+def stamp():
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
 class Graphics:
     """timed_out(line) for each of the kernel's lines, look() after it for as long as it gives the seconds to the next.
-    send(topic, data, kind) → whether the bus took it; told: the file that says this hang was told."""
+    send(topic, data, kind) → whether the bus took it; told: the file that keeps the hang there is, as it was sent."""
 
-    def __init__(self, send, told, answers=hyprland_answers, clock=time.monotonic):
-        self.send, self.told, self.answers, self.clock = send, told, answers, clock
-        self.until, self.line, self.since = 0, "", ""
+    def __init__(self, send, told, answers=hyprland_answers, clock=time.monotonic, stamp=stamp):
+        self.send, self.told, self.answers, self.clock, self.stamp = send, told, answers, clock, stamp
+        self.until, self.line = 0, ""
         self.misses = self.answered = 0
 
     def timed_out(self, line):
         self.line = line.strip()
         self.until = self.clock() + WATCH_S
 
+    def hang(self):
+        """The hang there is, as its state's data, or None."""
+        try:
+            with open(self.told) as f:
+                return json.load(f)
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):       # cut short: a hang all the same
+            return {"on": True, "since": "", "line": ""}
+
     def look(self):
         """One look at Hyprland → seconds until the next, or None when there is nothing more to watch."""
-        told = os.path.exists(self.told)
+        hang = self.hang()
         if self.answers() is not False:
             self.misses = 0
             self.answered += 1
-            if told and self.answered >= OVER:
+            # The file goes once the bus has the end: until then the next look says it again
+            if hang and self.answered >= OVER and self.send("graphics.stuck", {"on": False, "since": "", "line": ""}, "state"):
                 os.unlink(self.told)
-                told, self.since = False, ""
-                self.send("graphics.stuck", {"on": False, "since": "", "line": ""}, "state")
-            return PAUSE_S if told or self.clock() < self.until else None
+                hang = None
+            return PAUSE_S if hang or self.clock() < self.until else None
         self.answered = 0
         self.misses += 1
-        if told:
-            return PAUSE_S
-        if self.misses < MISSES:
-            return MISS_PAUSE_S
-        # The same since at each try: Companion knows a hang by it
-        self.since = self.since or time.strftime("%Y-%m-%dT%H:%M:%S%z")
-        if self.send("graphics.stuck", {"on": True, "since": self.since, "line": self.line}, "state"):
-            print("graphics: stopped, and Hyprland doesn't answer: told", flush=True)
-            with open(self.told, "w"):
-                pass
-            return PAUSE_S
-        return MISS_PAUSE_S     # a bus that was away is tried again with the next look
+        if not hang:
+            if self.misses < MISSES:
+                return MISS_PAUSE_S
+            hang = {"on": True, "since": self.stamp(), "line": self.line}
+            with open(self.told, "w") as f:
+                json.dump(hang, f)
+            print("graphics: stopped, and Hyprland doesn't answer", flush=True)
+        # The same at each look, as the bus may have been away or lost it: Companion knows a hang by its since
+        self.send("graphics.stuck", hang, "state")
+        return PAUSE_S
 
 
 class Lines:

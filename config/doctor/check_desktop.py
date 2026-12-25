@@ -22,7 +22,11 @@ def session():
 
 
 def silent():
-    """Whether Hyprland leaves two more questions unanswered, 10 s apart."""
+    """Whether Hyprland runs and leaves two more questions unanswered, 10 s apart. One that crashed isn't silent: a new
+    login brings it back."""
+    env = {**os.environ, **session()}
+    if not session_env.display(os.path.join(env.get("XDG_RUNTIME_DIR", ""), "hypr"), env.get(session_env.SIGNATURE)):
+        return False
     for _ in range(2):
         time.sleep(10)
         out = run(["hyprctl", "version"], timeout=5, env=session())

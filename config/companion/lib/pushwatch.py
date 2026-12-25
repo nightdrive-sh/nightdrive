@@ -192,7 +192,7 @@ class Watch:
         self.dnd = False
         self.seen = 0           # signals handled: the tests wait on it
         self.connect = connect or bus
-        self.stuck = stuckpush.Stuck(pusher.push)
+        self.stuck = stuckpush.Stuck(pusher)
         pusher.dnd = lambda: self.dnd
 
     def handle(self, msg):
@@ -213,10 +213,14 @@ class Watch:
             self.dnd = ask_dnd(f)
             self.stuck.handle(ask(f, stuckpush.TOPIC))
             f.write(json.dumps({"op": "watch", "patterns": TOPICS}).encode() + b"\n")
+            # Asked again once watching, answered among the signals: one that changed in between would be missed
+            f.write(json.dumps({"op": "state", "patterns": ["dnd", stuckpush.TOPIC]}).encode() + b"\n")
             f.flush()
             for line in f:
                 try:
-                    self.handle(json.loads(line))
+                    msg = json.loads(line)
+                    for m in msg["signals"] if isinstance(msg.get("signals"), list) else [msg]:
+                        self.handle(m)
                 except (ValueError, AttributeError, KeyError, TypeError) as e:
                     print("companion: push:", e, flush=True)
 
