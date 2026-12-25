@@ -1,5 +1,5 @@
 /* The row for writing to Claude (writerow.js, #4990), under every thread: a task's and a project manager's, a
-   session's and Ask Claude's. One box: the words over its whole width, two lines tall from the start, and the buttons in
+   session's and Ask Claude's. One box: the words over its whole width, two lines tall at least, and the buttons in
    a row of their own under them, a finger's size (#5792; beside the words they took a phone's row from them): Picture at
    the left, at the right the view's own and the round place, the microphone's while it is empty, Send's once it has words. */
 .wrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; flex: none; }
@@ -17,6 +17,13 @@
 .wr-field .mp-pics::-webkit-scrollbar { display: none; }
 .wr-field .tk-pic { flex: none; }
 .wr-field .tk-pic button { width: 22px; height: 22px; border-radius: 11px; background: rgba(0, 0, 0, .6); color: #fff; }
+/* Untouched, one row (#6027): the field is always there, and two lines and the buttons' row took a phone's conversation
+   60 px more. .rest is writerow.js's: no words and not focused. The buttons keep their places as it opens, the microphone and Send at the lower right */
+.wrow.rest .wr-field { flex-wrap: nowrap; }
+.wrow.rest .wr-pic { order: -1; margin-right: 0; }
+.wrow.rest textarea { flex: 1 1 0; min-height: 0; height: calc(1.4em + 12px) !important; /* over fit()'s */ padding: 6px 4px; overflow: hidden; }
+.wrow.rest:has(.wr-pic[hidden]) textarea { padding-left: 10px; }
+.wr-field textarea:placeholder-shown { white-space: nowrap; text-overflow: ellipsis; }   /* a hint too long for it ends in … */
 .wr-tools { display: contents; }
 .wr-field button { width: 44px; height: 44px; border-radius: 22px; flex: none; padding: 0; border: none;
                    display: inline-flex; align-items: center; justify-content: center; background: none; color: var(--muted); }

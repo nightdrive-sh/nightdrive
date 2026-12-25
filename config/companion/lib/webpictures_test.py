@@ -46,7 +46,7 @@ class El {
   fire(k, e = {}) { for (const fn of this.on[k] || []) fn({ preventDefault() {}, stopPropagation() {}, target: this, ...e }); }
   querySelector(q) { return this.parts[q] ||= new El(); }
   querySelectorAll() { return []; }
-  prepend() {} append() {} before() {} focus() {} blur() {} click() {}
+  prepend() {} append() {} before() {} setAttribute() {} focus() {} blur() {} click() {}
 }
 globalThis.document = { createElement: () => new El(), activeElement: null };
 globalThis.getComputedStyle = () => ({ lineHeight: "22", paddingTop: "0", paddingBottom: "0" });
@@ -141,7 +141,6 @@ const el = new El();
 const bar = writeBar(el, "s", { atEnd: () => true, toEnd() {}, to: async (w, f) => { sent.push([w, f]); return true; },
                                 pictures: () => where });
 const wb = rowOf();
-bar.open();
 await choose("a.jpg");
 wb.parts["textarea"].value = "what is it";
 wb.parts[".wr-go"].fire("click");
@@ -168,7 +167,7 @@ class MessagePictures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("msgpics.js", "taskthread.js", "keepplace.js", "writebar.js", "writerow.js", "fieldmic.js"):
+            for name in ("msgpics.js", "taskthread.js", "keepplace.js", "writebar.js", "messagehint.js", "writerow.js", "fieldmic.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             for name, text in STUBS.items():
                 with open(os.path.join(d, name), "w") as f:

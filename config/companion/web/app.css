@@ -211,7 +211,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 /* a long name or line ends in … (the frame's name is a flex box for Tasks' tag, which takes no ellipsis) */
 .dhead .af-name { display: block; }
 .dhead .af-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dhead .pill[data-act="close"] { flex: none; padding: 0 14px; }   /* End while the field is docked (#5752) */
+.dhead .pill[data-act="close"] { flex: none; padding: 0 14px; }   /* End (#5752) */
 .dhead .pill.dtask { flex: none; height: 44px; padding: 0 14px; }   /* a Tasks run's Done, at the head's end (#3975) */
 @media (max-width: 719px) { .dhead .af-name { font-size: 21px; } }
 .close { width: 44px; height: 44px; border-radius: 22px; background: var(--hover); border: 1px solid var(--border); flex: none;
@@ -315,14 +315,9 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .md hr { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
 .msg code, .msg table { font-size: var(--msg-small); }
 @media (max-width: 719px) { .msg :is(h4, h5, h6) { font-size: var(--fs-lead); } .msg h3 { font-size: var(--fs-large); } }
-/* The field for writing in a session's view and Ask Claude's (writebar.js): the row (writerow.css) at the
-   computer in place of the buttons; docked (away, #4990) always there, the session's Stop inside it */
-.wbar { display: flex; gap: 10px; align-items: flex-end; flex: none; }
-.wbar[hidden], .detail.writing .dfoot { display: none; }
-.wbar .wrow { flex: 1; min-width: 0; }
+/* Under a session's conversation: what it asks (askcard.js) and the field (writebar.js) */
 .dbottom { display: flex; flex-direction: column; gap: 10px; flex: none; }
-.detail.dock-row .dfoot { order: -1; }     /* its line ("asks in its terminal") over the field */
-.detail.dock-row .dfoot:empty { display: none; }
+.dbottom .dfoot:empty { display: none; }
 /* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own over the Answer box's buttons
    (inside a thread's field: writerow.css), and in your line after, each a chip by its name */
 .cm-send { flex-wrap: wrap; }
@@ -336,12 +331,11 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .detail { top: var(--vtop, 0); bottom: auto; height: var(--vh, 100%); }
 html.kb .detail { padding-bottom: 8px; }
 /* Under it to the screen's bottom, its own ground: iPad's floating shortcut bar (a hardware keyboard, #4986) covers
-   only its middle, and the page behind showed there (the sessions' tiles, Show, Stop and Answer twice under the field) */
+   only its middle, and the page behind showed there (the sessions' tiles, with their Show, Stop and Answer, under the field) */
 .detail::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); }
 .dfoot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .dfoot .pill.main { flex: 0 1 220px; }
 .dfoot .meta { font-size: var(--fs-body); color: var(--muted); }   /* a state in brackets, as a tile's words: nothing to do here */
-.dfoot .heard { flex-basis: 100%; font-size: var(--fs-lead); color: var(--accent); line-height: 1.45; }   /* Answer held: the words */
 .dfoot .code { flex-basis: 100%; background: var(--card); border: 1px solid var(--caution); border-radius: 10px; padding: 10px 12px;
                font: var(--fs-small)/1.45 var(--mono); color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
 
@@ -411,12 +405,9 @@ html.kb .detail { padding-bottom: 8px; }
   body:is(.at-home, :has(.left > .swiping)) .top { grid-template-columns: minmax(0, 1fr) auto; }
   body:is(.at-home, :has(.left > .swiping)) .top-l { display: none; }
   body:is(.at-home, :has(.left > .swiping)) .top-c { justify-content: flex-start; }
-  /* End, Write and Answer on one row: Answer from its own width, growing into what is left, instead of 220px */
+  /* Deny, This session and Allow on one row: Allow from its own width, growing into what is left, instead of 220px */
   .dfoot .pill.main { flex: 1 1 auto; }
   .dfoot .pill { padding: 0 14px; }
-  /* End, Stop, Write and Answer (a session at work): Stop and Write as their icons alone */
-  .dfoot .pill.squeeze { padding: 0; width: 44px; flex: none; }
-  .dfoot .pill.squeeze span { display: none; }
   /* a tile's three buttons (a finished session's Show, End and Answer, #3219) inside its edges */
   .tile .row .pill { padding: 0 14px; }
 }

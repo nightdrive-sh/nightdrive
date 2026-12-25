@@ -1,12 +1,12 @@
 // Web kit: ClaudeThread, AppSendButton (config/companion/kit/README.md)
 // The row for writing to Claude under a conversation (#4990), one for every thread: a task's and a project manager's
-// (taskthread.js) and a session's or Ask Claude's (writebar.js). The words, two lines tall from the start and growing
-// with them up to MAX_LINES, and under them a row of buttons (#5792): Picture (msgpics.js, #4793) at the left, at the
+// (taskthread.js) and a session's or Ask Claude's (writebar.js). Untouched it is one row, its hint between the buttons
+// (#6027, writerow.css); written in, the words are two lines tall and grow up to MAX_LINES, and under them is the row of buttons (#5792): Picture (msgpics.js, #4793) at the left, at the
 // right the microphone while it is empty (fieldmic.js: dictation into it) or Send once it has words or a picture: the
 // kit's arrow (AppSendButton.qml), as the desktop's fields have it (#5752). Pictures picked are in the box too, as the
 // desktop's (ClaudePaste), but over the words: under them are the buttons (#5938).
 // Send sends the pictures first (the message names them by the paths the computer kept them at), then the words through
-// send(words, files, ctx); its false brings the words back into the field (unless something new was written
+// send(words, files, ctx, dictated); its false brings the words back into the field (unless something new was written
 // meanwhile), and the pictures stay for Send again, sent already. ⌘ or Ctrl + Enter sends (an iPad's keyboard); Enter
 // alone is a new line, as on a phone's keyboard.
 import { icon } from "./icons.js";
@@ -16,16 +16,15 @@ import { canDictate, fieldMic } from "./fieldmic.js";
 
 const MAX_LINES = 8;       // then it scrolls inside: the conversation keeps most of a phone's screen
 
-// opts: send(words, files, ctx) → true once they got there; pictures() → msgpics.js's place for them, null while none
+// opts: send(words, files, ctx, dictated: talked with the microphone held) → true once they got there; pictures() → msgpics.js's place for them, null while none
 // can go; begin() → ctx, taken before the pictures go (the task it was written for); changed() as the row's height
-// changes; label: the field's name; escape() for Esc in the field (the default lets go of the field).
-// Returns { el, area, fit(), focus(), put(words), clear(), typing(), placeholder(text), refresh(), tools(html) }
-export function writeRow({ send, pictures, begin = () => null, changed = () => {}, label = "Message Claude", escape = null }) {
+// changes. Returns { el, area, fit(), put(words), clear(), typing(), hint(text), refresh(), tools(html) }
+export function writeRow({ send, pictures, begin = () => null, changed = () => {} }) {
   const el = document.createElement("div");
   el.className = "wrow";
   // Every button inside the field's box, under the words so they have its whole width (#5792): Picture, then at the
   // right the view's own (tools(), a session's Stop) and the microphone or Send
-  el.innerHTML = `<div class="wr-field"><textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
+  el.innerHTML = `<div class="wr-field"><textarea rows="1" enterkeyhint="enter"></textarea>
       <button class="wr-pic" aria-label="Picture">${icon("plus", 22)}</button>
       <span class="wr-tools"></span>
       <button class="wr-mic" aria-label="Dictate">${icon("mic", 21)}</button>
@@ -34,7 +33,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
   const micBtn = el.querySelector(".wr-mic"), goBtn = el.querySelector(".wr-go");
   let uploading = false, sending = false, pics = null, mic = null;
   pics = messagePictures(el.querySelector(".wr-field"), picBtn, area, { to: () => pictures(), changed: () => { swap(); changed(); } });
-  mic = canDictate ? fieldMic(micBtn, area, { put: w => { area.value = w; fit(); }, send: () => go(),
+  mic = canDictate ? fieldMic(micBtn, area, { put: w => { area.value = w; fit(); }, send: () => go(true),
                                      changed: swap }) : null;
 
   // The microphone while there is nothing to send (and while it listens, to stop it), Send otherwise
@@ -45,6 +44,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     goBtn.hidden = talk;
     picBtn.hidden = !pictures();
     el.classList.toggle("has-words", has);
+    el.classList.toggle("rest", !has && document.activeElement !== area);
   }
 
   // As tall as its words, up to MAX_LINES
@@ -53,6 +53,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     // taller, whose scroll at its end then went up by as much and stayed there once the row was back: with three
     // lines or more the thread jumped up at each key, and back with the next line that came (#5887)
     el.style.height = `${el.offsetHeight}px`;
+    swap();       // first: with words the field is their whole width (writerow.css)
     area.style.height = "0px";      // then scrollHeight is the words' own, not the box's
     // border-box: its height is the words, their padding and the border (scrollHeight has the first two)
     const st = getComputedStyle(area);
@@ -60,11 +61,10 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     const most = (parseFloat(st.lineHeight) || 22) * MAX_LINES + parseFloat(st.paddingTop) + parseFloat(st.paddingBottom) + edge;
     area.style.height = `${Math.min(area.scrollHeight + edge, most)}px`;
     el.style.height = "";
-    swap();
     changed();
   }
 
-  async function go() {
+  async function go(dictated = false) {
     mic?.stop();
     const words = area.value.trim();
     const withPics = pics.count() > 0;
@@ -92,23 +92,25 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     fit();
     sending = true;
     let ok = false;
-    try { ok = await send(words, files, ctx); } finally { sending = false; }
+    try { ok = await send(words, files, ctx, dictated); } finally { sending = false; }
     if (ok) pics.clear();
     else if (!area.value.trim()) { area.value = words; fit(); }
   }
 
+  // Touched, it opens to its two lines; left empty, it is one row again
+  for (const ev of ["focus", "blur"]) area.addEventListener(ev, fit);
   area.addEventListener("input", () => { mic?.stop(); fit(); });
   area.addEventListener("keydown", e => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); }
-    // Esc is the field's (it lets go of it, or the field closes), not the view's under it, which closes on Esc
+    // Esc is the field's (it lets go of it), not the view's under it, which closes on Esc
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
       if (mic?.listening()) return mic.stop();
-      escape ? escape() : area.blur();
+      area.blur();
     }
   });
-  goBtn.addEventListener("click", go);
+  goBtn.addEventListener("click", () => go());
   // A tap on the box itself, between the buttons too, is a tap on the words; pressed it keeps the keyboard up
   const box = el.querySelector(".wr-field");
   box.addEventListener("click", e => { if (e.target === e.currentTarget) area.focus(); });
@@ -119,14 +121,18 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
 
   return {
     el, area, fit,
-    focus: () => area.focus(),
     put(words) { area.value = words; fit(); },
     // Another thread's: its words and pictures go
     clear() { mic?.stop(); area.value = ""; pics.clear(); fit(); },
     typing: () => document.activeElement === area,
-    placeholder(text) { area.placeholder = text; },
+    // what it says while empty (messagehint.js), its name too
+    hint(text) {
+      if (area.placeholder === text) return;
+      area.placeholder = text;
+      area.setAttribute("aria-label", text.replace(/…$/, ""));
+    },
     refresh: swap,          // pictures() may say otherwise now (the computer came or went)
-    // the view's buttons in the box, before the microphone or Send (a session's Stop away, detail.js); "" for none
+    // the view's buttons in the box, before the microphone or Send (Stop while Claude works: detail.js, ask.js); "" for none
     tools(html) {
       const t = el.querySelector(".wr-tools");
       if (t.innerHTML !== html) t.innerHTML = html;

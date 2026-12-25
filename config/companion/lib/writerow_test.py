@@ -1,7 +1,7 @@
 """The row for writing to Claude (web/writerow.js, fieldmic.js, #4990): the microphone inside the field while it is
 empty, Send once it has words or a picture; a tap on the microphone dictates into the field (a second tap stops it,
-nothing sent), held it sends when let go, as Answer did. A session's field (writebar.js) docked while away is there
-without Write, and back at the computer stays open only while it holds words. A listening whose button left the
+nothing sent), held it sends when let go, as Answer did. A session's field (writebar.js) is always there and
+keeps its words while its view is closed (#6027). A listening whose button left the
 page stops by itself, and a second Send while one is on its way sends nothing. The page's modules run in node with
 the DOM and the speech recognition made up.
 
@@ -52,7 +52,7 @@ class El {
   addEventListener(k, fn) { (this.on[k] ||= []).push(fn); }
   fire(k, e = {}) { for (const fn of this.on[k] || []) fn({ preventDefault() {}, stopPropagation() {}, target: this, ...e }); }
   querySelector(q) { return this.parts[q] ||= new El(); }
-  prepend() {} append() {} before() {} focus() { document.activeElement = this; } blur() { document.activeElement = null; }
+  prepend() {} append() {} before() {} setAttribute() {} focus() { document.activeElement = this; } blur() { document.activeElement = null; }
 }
 globalThis.document = { createElement: () => new El(), activeElement: null };
 globalThis.getComputedStyle = () => ({ lineHeight: "22", paddingTop: "0", paddingBottom: "0" });
@@ -128,42 +128,58 @@ await wait(10);
 out.once = sent.slice();
 P.shelf.n = 0;
 
-// A session's field: docked (away) it is there without Write; back at the computer it stays while it holds words
+// Untouched it is one row; focused, or with words, it opens
+row.el.parts["textarea"].value = ""; row.el.parts["textarea"].fire("input");
+const rests = () => row.el.classList.contains("rest");
+out.rest = [rests()];
+area.focus(); area.fire("focus"); out.rest.push(rests());
+area.blur(); area.fire("blur"); out.rest.push(rests());
+row.put("words"); out.rest.push(rests());
+row.put("");
+
+// A session's field (writebar.js): there from the start, nothing focused; hidden only while something is asked, its
+// words kept; closed and opened again it has them, each session its own
 const { writeBar } = await import(dir + "/writebar.js");
-const made = [];
-const create = document.createElement;
-document.createElement = () => { const e = create(); made.push(e); return e; };
-const view = new El();
-const bar = writeBar(view, "s", { atEnd: () => true, toEnd() {} });
-const barEl = made[0], barArea = made.find(e => e.parts[".wr-go"]).parts["textarea"];
-out.closed = barEl.hidden;
-bar.dock(true);
-out.docked = [barEl.hidden, view.classList.contains("docked"), view.classList.contains("writing")];
-barArea.value = "half written";
-bar.dock(false);
-out.undockedWords = [barEl.hidden, barArea.value, view.classList.contains("writing")];
-bar.dock(true); barArea.value = ""; document.activeElement = null;
-bar.dock(false);
-out.undockedEmpty = barEl.hidden;
-// Behind Write: a tap on the conversation puts it away with its words kept, but not one on something in it, nor the
-// one that ends selecting its text
-const talk = view.parts[".log"], plain = { closest: () => null };
-// something in it by its tag or attribute, as the bar's own selector names it
-const thing = name => ({ closest: q => q.split(",").some(x => x.trim() === name) ? {} : null });
-let picked = "";
-globalThis.getSelection = () => picked;
-bar.open(); barArea.value = "half";
-out.tapThings = ["a", "button", "img", "audio", "[role=button]", "[data-from]", "[data-added]"]
-  .filter(n => { talk.fire("click", { target: thing(n) }); return barEl.hidden; });
-// Hidden while a permission waits: a tap then doesn't close it, and it comes back with its words
-bar.shown(false); talk.fire("click", { target: plain }); bar.shown(true);
-out.tapWhileAsked = [barEl.hidden, barArea.value];
-picked = "some words"; talk.fire("click", { target: plain });
-out.tapSelecting = barEl.hidden;
-picked = ""; talk.fire("click", { target: plain });
-out.tapLog = [barEl.hidden, barArea.value];
-bar.dock(true); talk.fire("click", { target: plain });
-out.tapDocked = barEl.hidden;
+const C = await import(dir + "/compose.js");
+const at = { atEnd: () => true, toEnd() {} };
+const open = (id, opts = {}) => { const el = new El(); let made; el.append = e => { made = e; }; const bar = writeBar(el, id, { ...at, ...opts });
+                       return { bar, el: made, area: made.parts["textarea"], go: made.parts[".wr-go"] }; };
+document.activeElement = null;
+const one = open("s");
+out.there = [one.el.hidden, document.activeElement === null];
+one.area.value = "half written"; one.area.fire("input");
+one.bar.shown(false);
+out.asked = one.el.hidden;
+one.bar.shown(true);
+out.answered = [one.el.hidden, one.area.value];
+const again = open("s"), other = open("t");
+out.again = [again.area.value, other.area.value];
+again.go.fire("click"); await wait(10);
+out.sentOnce = [C.sent.length, open("s").area.value];
+// The send fails after the view closed: its words are there when it opens again, but never over newer ones
+const fails = {}; const late = () => new Promise(r => { fails.now = () => r(false); });
+const gone1 = open("f", { to: late });
+gone1.area.value = "lost words"; gone1.area.fire("input"); gone1.go.fire("click");
+fails.now(); await wait(10);
+out.failed = open("f").area.value;
+const gone2 = open("f", { to: late });
+gone2.area.value = "old"; gone2.area.fire("input"); gone2.go.fire("click");
+const newer = open("f"); newer.area.value = "newer"; newer.area.fire("input");
+fails.now(); await wait(10);
+out.newer = open("f").area.value;
+// Held to talk, the words go as dictated (Ask Claude's unsure mark, #3122); sent by Send they don't
+const how = [];
+const ask = open("", { to: async (w, f, c, dictated) => { how.push([w, dictated]); return true; } });
+ask.area.value = "typed"; ask.area.fire("input"); ask.go.fire("click"); await wait(10);
+const askMic = ask.el.parts[".wr-mic"];
+askMic.fire("pointerdown"); S.recs.at(-1).say("spoken");
+Date.now = () => now() + 1000; askMic.fire("pointerup"); Date.now = now;
+await wait(500);
+out.how = how;
+
+// One rule for what the field says, in the desktop's words
+const { messageHint } = await import(dir + "/messagehint.js");
+out.hints = [{}, { started: false }, { done: true }, { pm: true }, { pm: true, started: false }].map(messageHint);
 console.log(JSON.stringify(out));
 """
 
@@ -173,7 +189,7 @@ class WriteRow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("writerow.js", "fieldmic.js", "writebar.js"):
+            for name in ("writerow.js", "fieldmic.js", "writebar.js", "messagehint.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             for name, text in STUBS.items():
                 with open(os.path.join(d, name), "w") as f:
@@ -208,19 +224,31 @@ class WriteRow(unittest.TestCase):
     def test_one_send_at_a_time(self):
         self.assertEqual(self.got["once"], ["once"])
 
-    def test_docked_field_is_there_without_write(self):
-        self.assertTrue(self.got["closed"])
-        self.assertEqual(self.got["docked"], [False, True, False])
+    def test_one_row_until_touched(self):
+        self.assertEqual(self.got["rest"], [True, False, True, False])
 
-    def test_back_at_the_computer_keeps_words(self):
-        self.assertEqual(self.got["undockedWords"], [False, "half written", True])
-        self.assertTrue(self.got["undockedEmpty"])
+    def test_the_field_is_always_there(self):
+        self.assertEqual(self.got["there"], [False, True])       # shown, and no keyboard by itself
+        self.assertTrue(self.got["asked"])
+        self.assertEqual(self.got["answered"], [False, "half written"])
 
-    def test_tap_on_the_conversation_puts_the_field_away(self):
-        self.assertEqual(self.got["tapLog"], [True, "half"])
-        self.assertEqual([self.got[k] for k in ("tapSelecting", "tapDocked")], [False, False])
-        self.assertEqual(self.got["tapThings"], [])
-        self.assertEqual(self.got["tapWhileAsked"], [False, "half"])
+    def test_words_are_there_when_opened_again(self):
+        self.assertEqual(self.got["again"], ["half written", ""])
+        self.assertEqual(self.got["sentOnce"], [1, ""])
+
+    def test_a_failed_sends_words_after_the_view_closed(self):
+        self.assertEqual(self.got["failed"], "lost words")
+        self.assertEqual(self.got["newer"], "newer")
+
+    def test_only_held_words_are_dictated(self):
+        self.assertEqual(self.got["how"], [["typed", False], ["spoken", True]])
+
+    def test_the_hint_is_the_desktops(self):
+        app = os.path.join(WEB, "../../../plugins/tasks/app")
+        desktop = "".join(open(os.path.join(app, f)).read() for f in ("PmPane.qml", "Thread.qml"))
+        for hint in self.got["hints"]:
+            with self.subTest(hint):
+                self.assertIn(f'"{hint}"', desktop)
 
 
 if __name__ == "__main__":

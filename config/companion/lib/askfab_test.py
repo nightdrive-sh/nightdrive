@@ -130,11 +130,18 @@ out.deeper = await ev("history.length") - depth;    // each time the same one st
 
 // Words being written are there when it opens again
 await press(".askfab"); await opened();
-await click('.askview [data-ask="write"]');
+out.field = await ev(`!!document.querySelector(".askview .wrow").getClientRects().length && document.activeElement !== document.querySelector(".askview textarea")`);
+{   // a pull that starts on the field leaves the drawer where it is
+  const was = (await at(".askview")).top;
+  await pull(".askview .wrow textarea", 300, { end: false });
+  out.fieldPull = Math.round((await at(".askview")).top - was);
+  await touch("touchEnd"); await sleep(400);
+  out.fieldPull = [out.fieldPull, await ev(shown)];
+}
 await ev(`(() => { const a = document.querySelector(".askview textarea"); a.value = "half a request"; a.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 await back(); await closed();
 await press(".askfab"); await opened();
-out.draft = await ev(`!document.querySelector(".askview .wbar").hidden && document.querySelector(".askview textarea").value`);
+out.draft = await ev(`document.querySelector(".askview textarea").value`);
 await ev(`(() => { const a = document.querySelector(".askview textarea"); a.value = ""; a.dispatchEvent(new Event("input", { bubbles: true })); })()`);
 await back(); await closed();
 
@@ -219,7 +226,7 @@ await ev(`__vv(null)`); await sleep(200);
 out.after = await ev(fabShows);
 await click('[data-app="sessions"]'); await sleep(700);
 await click('.sessions .tile.done [data-act="open"]');
-await until(`!!document.querySelector("body > .detail .dfoot button")`); await sleep(1300);
+await until(`!!document.querySelector("body > .detail .wrow button")`); await sleep(1300);
 out.session = await ev(fabShows);
 await shot("session");
 await answered(); await opened();
@@ -317,6 +324,8 @@ class AskFabTest(unittest.TestCase):
             self.assertTrue(s[way], way)
         self.assertEqual(s["pops"], 0)
         self.assertEqual(s["deeper"], 1)
+        self.assertTrue(s["field"])                             # there at once, no keyboard by itself
+        self.assertEqual(s["fieldPull"], [0, True])
         self.assertEqual(s["draft"], "half a request")
         self.assertTrue(s["heard"] and s["said"] and s["quiet"])
         self.assertEqual(s["listened"], 1)

@@ -8,6 +8,9 @@ import { icon } from "./icons.js";
 const known = new Map();     // number → done, as the computer said last (or as we made it)
 const waits = new Map();     // number → what its Done asks about first (#4303): files uncommitted, why it waits
 
+// Whether task N is done, as far as is known here
+export const isDone = n => known.get(n) === true;
+
 // The button's HTML, or "" until the task's state is known (fetch() first) or when it isn't a task of Tasks'
 export function taskButtonHTML(n, cls = "") {
   if (!n || !known.has(n)) return "";

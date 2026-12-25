@@ -13,6 +13,7 @@ import { clock } from "./region.js";
 import { logHTML } from "./steps.js";
 import { messageHTML, withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
+import { messageHint } from "./messagehint.js";
 import { line } from "./threadline.js";
 import { toEnd } from "./toend.js";
 import { workingLine } from "./working.js";
@@ -35,7 +36,7 @@ const TASK = {
     : t.session ? ["The session has said nothing yet.", ""]
     : t.waiting_by ? [`No session of its own: #${t.waiting_by}'s session did its work and asks there.`, ""]
     : ["No session yet.", "A message below starts the work, as Do task does on the computer."],
-  placeholder: t => t.done ? "Message Claude: opens the task again…" : t.session ? "Message Claude…" : "Message Claude: starts the session…",
+  hint: t => messageHint({ started: !!t.session, done: !!t.done }),
   label: k => `#${k}`,
 };
 export const PM = {
@@ -44,7 +45,7 @@ export const PM = {
   to: k => k,
   empty: t => t.session ? ["The project manager has said nothing yet.", ""]
     : ["No project manager yet.", "A message below starts it in the project's folder, as on the computer."],
-  placeholder: t => t.session ? `Message ${t.name || "the project manager"}…` : "Message the project manager: starts it…",
+  hint: t => messageHint({ pm: true, started: !!t.session }),
   label: () => "the project manager",
 };
 
@@ -109,7 +110,7 @@ export function threadView(el, src = TASK) {
     ask(asks ? asker : null);
     working(on && st.kind === "working" && !asks);
     el.classList.toggle("asks", asks);
-    row.placeholder(src.placeholder(t));
+    row.hint(src.hint(t));
     if (html === sig && !force) return;
     const first = !sig || (opening && te.following());
     sig = html;

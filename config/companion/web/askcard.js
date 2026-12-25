@@ -10,12 +10,12 @@ import { keepScroll, questionClick, questionHTML } from "./question.js";
 // Whether it waits on something answered here; not a question only its terminal shows (act.js ASKS)
 export const asksHere = s => !!s && (s.state === "permission" && !!s.permission || !!s.question);
 
-// s: the session in the state. end: a button of the view's own at the row's start (a session's End)
-export function askHTML(s, end = "") {
-  if (s.state !== "permission") return `${questionHTML(s)}${end}`;
+// s: the session in the state
+export function askHTML(s) {
+  if (s.state !== "permission") return questionHTML(s);
   const p = s.permission;
   // Review: the request whole before its Allow (permission.js); none: too long to show here
-  return `<div class="code">${esc(p.tool)}${p.what ? ": " + esc(p.what) : ""}</div>${end}
+  return `<div class="code">${esc(p.tool)}${p.what ? ": " + esc(p.what) : ""}</div>
       ${p.allow ? "" : '<span class="meta">[Too long to show here whole: answer it at the computer]</span>'}
       ${p.allow && !p.review ? kindLine(p) : ""}<span class="spacer"></span>
       <button class="pill" data-act="deny" data-request="${esc(p.request)}">Deny</button>

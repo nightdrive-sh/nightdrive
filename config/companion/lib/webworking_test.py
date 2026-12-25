@@ -66,10 +66,15 @@ SCRIPT = r"""
   const writing = root => {
     const el = [...document.querySelectorAll(`${root} .wrow`)].find(seen);
     if (!el) return null;
-    const area = el.querySelector("textarea"), a = area.getBoundingClientRect(), box = el.querySelector(".wr-field").getBoundingClientRect();
+    const area = el.querySelector("textarea"), lines = () => area.getBoundingClientRect().height / parseFloat(getComputedStyle(area).lineHeight);
+    const rest = lines();                       // one row until it is touched (#6027)
+    area.focus(); area.dispatchEvent(new Event("focus"));      // no window has the keyboard here
+    const a = area.getBoundingClientRect(), box = el.querySelector(".wr-field").getBoundingClientRect();
     const buttons = [...el.querySelectorAll("button")].filter(seen).map(b => b.getBoundingClientRect());
-    return { lines: a.height / parseFloat(getComputedStyle(area).lineHeight), button: Math.min(...buttons.map(b => b.height)),
+    const row = { rest, hint: area.placeholder, lines: lines(), button: Math.min(...buttons.map(b => b.height)),
              under: buttons.length > 1 && buttons.every(b => b.top >= a.bottom && b.top === buttons[0].top && b.bottom <= box.bottom) };
+    area.blur(); area.dispatchEvent(new Event("blur"));
+    return row;
   };
   // root's Working line or card (what), between its log and its field, all on the screen
   const look = async (root, what, below) => {
@@ -131,6 +136,10 @@ SCRIPT = r"""
   await until("the session", () => $("body > .detail .log .msg"));
   await until("the session's Working", () => seen($("body > .detail .cworking")));
   out.session = { ...await look("body > .detail", ".cworking", ".dbottom"), head: $("body > .detail .dhead").textContent };
+  // The project manager's conversation opened from Sessions, not from Tasks
+  dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "run-demo-pm" }, cancelable: true }));
+  await until("the manager's session", () => $("body > .detail:not(.leaving) .dhead").textContent.includes("PM") && seen($("body > .detail:not(.leaving) .wrow")));
+  out.pmSession = writing("body > .detail:not(.leaving)");
   await now("ended");
   await until("the session's end", () => !seen($("body > .detail .cworking")));
   return JSON.stringify(out);
@@ -237,12 +246,18 @@ class WorkingLineTest(unittest.TestCase):
         self.assertTrue(self.seen["pm"]["stop"])
 
     def test_the_buttons_are_under_the_words(self):
-        for where in ("pm", "task"):         # a session's field is behind Write at the computer
+        for where in ("pm", "task", "session"):
             with self.subTest(where):
                 row = self.seen[where]["row"]
+                self.assertLess(row["rest"], 2, row)
                 self.assertGreaterEqual(row["lines"], 2, row)
                 self.assertGreaterEqual(row["button"], 44, row)
                 self.assertTrue(row["under"], row)
+
+    def test_a_manager_is_named_the_same_from_sessions_and_tasks(self):
+        self.assertEqual(self.seen["pm"]["row"]["hint"], "Message the Project Manager…")
+        self.assertEqual(self.seen["pmSession"]["hint"], self.seen["pm"]["row"]["hint"])
+        self.assertEqual(self.seen["session"]["row"]["hint"], "Message Claude…")
 
     def test_it_goes_with_the_turn(self):
         self.assertEqual(self.seen["pmEnded"], {"stop": False, "card": False})

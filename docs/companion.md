@@ -51,8 +51,8 @@ A tile for each Claude Code session, in places that stay put: project managers' 
   - What it did before its newest text is one line, *14 steps, 3 notes · Bash, Read, Edit*, that a tap opens. The newest step shows while it works; a failed or denied one is counted in red.
   - A new answer longer than the screen stops at its first line; the round ↓ goes to its end. The same in a task's, a project manager's and Ask Claude's conversation.
   - Scrolled back, the ↓ glides to the newest and follows again.
-- **Writing:** *Answer* to hold and talk, *Write* (or a tap on *Answer*) to type in a field under the conversation (a tap on the conversation puts it away, your words kept); ⌘ or Ctrl + Enter sends from a keyboard. While *Away* the field is there at once with *Stop* inside it, and *End* is at the top. *End* closes the session's window on the computer.
-- **A field to Claude** (a session's, a task's, a project manager's, Ask Claude's) is two lines tall and grows with your words, its buttons under them: *+* adds pictures, the round one at the right is the microphone while the field is empty and Send once it has words.
+- **Writing:** the field is always under the conversation, with *Stop* inside it while Claude works; ⌘ or Ctrl + Enter sends from a keyboard. A question or a permission request takes its place until answered. Words you haven't sent wait there while the session is closed. *End*, at the top, closes the session's window on the computer.
+- **A field to Claude** (a session's, a task's, a project manager's, Ask Claude's) is one row until you tap it, then grows with your words, its buttons under them: *+* adds pictures, the round one at the right is the microphone while the field is empty and Send once it has words.
 - **The microphone in a field:** tap and talk, and the words come into the field to check; hold it, and they go when you let go. What you send shows at once, faded until the session has it; words that don't get there have *Send again*.
 
 **Tasks' runs** (Do task, `tasks_run`, a project's manager) are tiles too, with the task's number and title:
@@ -118,9 +118,9 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
   - Hold the round button and talk: let go and it is sent, and the drawer opens with it.
   - Pull the drawer down, tap beside it or go Back to close it: the drawer opens again where you were, with the words you were writing.
   - With the computer off the button is dimmed, unless the Hub's Ask Claude is there.
-  - In the drawer, hold *Ask* (*Answer* once there is a conversation) and talk; let go and it is sent. *Write* types instead.
-  - *Stop* ends a request; *New* starts a new chat, as does a request after 15 minutes.
-  - Claude has Nightdrive's tools and your Access, as at the desk. A dictated request it wasn't sure of, or one that failed, shows its answer large with the field open.
+  - The field at its foot is a session's: write, tap its microphone to talk into it, or hold it to talk and send.
+  - *Stop* in the field ends a request; *New* starts a new chat, as does a request after 15 minutes.
+  - Claude has Nightdrive's tools and your Access, as at the desk. A dictated request it wasn't sure of, or one that failed, shows its answer large.
 - **Ask Claude on the Hub:** with the computer off, the iOS app can use the [Hub's Ask Claude](hub.md#ask-claude-on-the-hub). The conversation says *On the Hub* at its top: Claude reads and changes your tasks, notes and Inbox there, nothing else (no Mail, Deck, devices or the web), up to 30 requests a day.
   - The two conversations stay apart, and the view shows the newer one: with the computer back, the Hub's stays until the computer's is used again (at the desk too). A request while the other machine's is in view starts a new conversation where it goes.
 - **Pictures for Claude:** *+* under the words in a task's conversation, a session's and Ask Claude's adds pictures (photos, camera, files, or pasted) into the field over the words, scaled as a new task's. Each is kept on the computer where the desktop keeps a pasted one (the task's attachments, the project's folder, else Companion's own for 30 days), and the message names it. Not with the Hub's Ask Claude.

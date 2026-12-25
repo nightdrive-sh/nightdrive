@@ -1,10 +1,10 @@
 // Ask Claude's view (#3184, #4397): the desktop's Ask Claude conversation in a drawer, as its toast shows it
 // (docs/claude.md): your requests, each step Claude takes, its answer as it is written, and the cards of what it found.
 // The same conversation as the desktop's, so one started here goes on there and the other way round (askdata.js).
-// Hold Ask (Answer once there is a conversation) to talk, let go and it is sent as a dictated request; a tap, or
-// Write, opens the field. Stop ends a turn at work; New empties the view, and the next request starts a conversation.
-// A dictated request's answer that Claude marked unsure (its question back), or an error, is shown large with the
-// field open (#3122): you didn't see what was heard before it went.
+// The field is always under it (writebar.js, #6027): its microphone held sends what was said as a dictated request when
+// let go. Stop, inside it, ends a turn at work; New empties the view, and the next request starts a conversation.
+// A dictated request's answer that Claude marked unsure (its question back), or an error, is shown large
+// (#3122): you didn't see what was heard before it went.
 // It is a drawer (#5789): it slides up from the bottom over whatever view is open, which stays as it was under it, from
 // the floating button (askfab.js). A pull down (sheetdrag.js), its handle, the shade over it, Esc or
 // Back close it (a step in the browser's history), and it opens again where the conversation was, words being written too.
@@ -16,11 +16,11 @@ import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
 import { markdown } from "./markdown.js";
-import { holdToTalk, Recognition } from "./speech.js";
 import { atUnder, leave, moved, release, take } from "./drawerstep.js";
 import { pullDown, rise, sink } from "./sheetdrag.js";
 import { uaSlid } from "./viewslide.js";
 import { writeBar } from "./writebar.js";
+import { messageHint } from "./messagehint.js";
 import { filesHTML } from "./msgpics.js";
 import { toEnd } from "./toend.js";
 import { onViewport } from "./keyboard.js";
@@ -30,8 +30,10 @@ import { players } from "./media.js";
 import { when } from "./off.js";
 
 const Cards = await import("./shared/AskClaudeCards.js").catch(() => null);
-let view = null;           // the drawer while it is open: { host, el, shade, bar, holding, logSig, headSig, footSig, te, top, drawn, asked: a request going, or its conversation }
+let view = null;           // the drawer while it is open: { host, el, shade, bar, logSig, headSig, te, top, drawn, asked: a request going, or its conversation }
 let made = null;           // the same, kept while it is closed
+// Inside the field while Claude works, as a session's (detail.js)
+const STOP = `<button data-ask="stop" aria-label="Stop">${icon("square", 17, 2.2)}</button>`;
 let next = null;           // a notification's view to open once it has closed (its event's detail)
 
 function make() {
@@ -39,23 +41,22 @@ function make() {
   host.className = "scrim askscrim";      // a sheet: the views under it leave Esc and their swipes to it
   host.innerHTML = `<div class="ask-shade"></div><div class="askview" role="dialog" aria-modal="true" aria-label="Ask Claude">
     <button class="ask-grab" data-ask="close" aria-label="Close"></button>
-    <header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer></div>`;
+    <header class="dhead af-head"></header><div class="log"></div></div>`;
   const el = host.querySelector(".askview"), shade = host.querySelector(".ask-shade"), box = el.querySelector(".log");
-  const v = { host, el, shade, holding: false, logSig: "", headSig: "", footSig: "", top: 0, conv: "", drawn: "", asked: false };
+  const v = { host, el, shade, logSig: "", headSig: "", top: 0, conv: "", drawn: "", asked: false };
   // the round ↓ while you read back, and the following, as every thread's; a long answer from its start (#5889)
   const te = v.te = toEnd(box);
   v.bar = writeBar(el, "", { atEnd: te.following, toEnd: te.pin,
-                             to: (words, files) => request(v, words, false, files.map(f => f.path)),
+                             to: (words, files, ctx, dictated) => !waits() && request(v, words, dictated, files.map(f => f.path)),
                              // pictures go with a request on the computer, not to the Hub's (#4793)
-                             pictures: () => onHub() ? null : "ask", label: "Write to Claude" });
+                             pictures: () => onHub() ? null : "ask" });
+  v.bar.hint(messageHint());
   el.addEventListener("click", e => {
     const b = e.target.closest("button[data-ask]");
     if (!b) return;
     if (b.dataset.ask === "close") return close();
     if (b.dataset.ask === "new") return fresh();
     if (b.dataset.ask === "stop") return stop();
-    if (b.dataset.ask === "write") return v.bar.open();
-    if (b.dataset.ask === "talk" && !Recognition) return v.bar.open();
   });
   shade.addEventListener("click", close);
   pullDown(el, shade, { heads: [el.querySelector(".ask-grab"), el.querySelector(".dhead")], log: box, close });
@@ -76,11 +77,17 @@ export function openAsk() {
   rise(view.el, view.shade);
 }
 
-// A dictated request, from the drawer's button or the floating one (askfab.js): it goes, the drawer showing it
+// Claude still on the last request: said, and what was to go stays in the field, as on the desktop
+function waits() {
+  if (conv.busy) toast("Claude is still on the last request");
+  return conv.busy;
+}
+
+// A dictated request, from the floating button (askfab.js): it goes, the drawer showing it
 export function say(words) {
   openAsk();
-  // Claude still on the last request: the words wait in the field, as on the desktop; those that didn't get there too
-  if (conv.busy) { view.bar.put(words); return toast("Claude is still on the last request"); }
+  // the words that can't go yet wait in the field, those that didn't get there too
+  if (waits()) return view.bar.put(words);
   request(view, words, true).then(ok => { if (!ok) made.bar.put(words); });
 }
 
@@ -117,7 +124,6 @@ function shut({ now = false } = {}) {
   v.top = v.el.querySelector(".log").scrollTop;
   v.conv = conv.id;
   v.bar.rest();
-  Object.assign(v, { holding: false, footSig: "" });
   view = null;
   release();
   sink(v.el, v.shade, () => { if (view !== v) v.host.remove(); }, { now });
@@ -171,7 +177,7 @@ function draw() {
   if (look && last >= 0) parts[last] = parts[last].replace(/^<div class="(msg claude md|ask-error)/, '<div class="$1 looked');
   if (conv.live) parts.push(`<div class="msg claude md">${markdown(conv.live)}</div>`);
   else if (conv.busy) parts.push(`<div class="ask-step thinking">${icon("bot", 16)}<span>Claude is working…</span></div>`);
-  // Claude wasn't sure what you meant, or the request failed: said large over its answer, the field open (#3122)
+  // Claude wasn't sure what you meant, or the request failed: said large under its answer, over the field (#3122)
   if (look) parts.push(`<div class="ask-look">${look === "unsure" ? "Claude asks: answer it below" : "It didn't go through: say it again below"}</div>`);
   const host = esc(store.state?.host || "the computer");
   const other = elsewhere();
@@ -193,8 +199,6 @@ function draw() {
   const key = `${conv.id}|${conv.loaded}`;
   if (key !== view.drawn && view.asked !== true && view.asked !== conv.id) view.te.follow();
   view.drawn = key;
-  if (look && look !== view.looked) { view.looked = look; view.bar.open(); }
-  if (!look) view.looked = "";
   frame();
 }
 
@@ -207,42 +211,8 @@ function frame() {
     <button class="af-tool" data-ask="new" aria-label="New chat">${glyph("plus")}<span>New</span></button>
     <button class="af-back" data-ask="close" aria-label="Close">${glyph("chevron-down")}</button>`;
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
-  const word = conv.entries.length ? "Answer" : "Ask";
-  const foot = conv.busy
-    ? `<span class="spacer"></span><button class="pill quiet" data-ask="stop">${icon("square", 14, 2.2)}Stop</button>`
-    : `<span class="spacer"></span>
-       <button class="pill" data-ask="write" aria-label="Write">${icon("keyboard", 16)}<span>Write</span></button>
-       <button class="pill main" data-ask="talk">${icon("mic", 16)}${word}</button>`;
-  if (view.holding || foot === view.footSig) return;
-  view.footSig = foot;
-  view.el.querySelector(".dfoot").innerHTML = foot;
-  talk();
-}
-
-// Ask held: the words show above the buttons as they come, and go to Claude when you let go, as dictated
-function talk() {
-  const b = view.el.querySelector('.dfoot button[data-ask="talk"]');
-  if (!b || !Recognition) return;
-  const heard = () => {
-    let el = view?.el.querySelector(".dfoot .heard");
-    if (view && !el) { el = document.createElement("div"); el.className = "heard"; view.el.querySelector(".dfoot").prepend(el); }
-    return el;
-  };
-  const end = () => {
-    if (!view) return;
-    view.holding = false;
-    view.el.querySelector(".dfoot .heard")?.remove();
-    frame();
-  };
-  holdToTalk(b, {
-    started: () => { view.holding = true; heard().textContent = "Listening…"; },
-    heard: w => { const el = heard(); if (el) el.textContent = `“${w}”`; },
-    tapped: () => { end(); view?.bar.open(); },
-    done: w => {
-      end();
-      if (w) say(w);
-    },
-  });
+  view.bar.shown(true);       // and whether a picture can go now (the Hub's Ask Claude takes none)
+  view.bar.tools(conv.busy ? STOP : "");
 }
 
 // The app's tapped notification of an Ask Claude answer (protocol.md › Push: its open is "ask")

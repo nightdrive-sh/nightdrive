@@ -1,92 +1,56 @@
-// The field for writing in a session's view and Ask Claude's (#3370): the row every thread has (writerow.js, #4990)
-// under the conversation, not a box over it, so the conversation scrolls while you write and you see what you answer.
-// At the computer Write opens it (and a tap on Answer: talking is the button's, a tap is for the keyboard) in place of
-// the view's buttons (app.css); a tap on the conversation or Esc gives them back, the words kept (a × beside it took
-// the words' room, #5752). It stays open after Send for the next words. Docked (a session's view while you are away,
-// detail.js) it is always there, as a project manager's page has it; Esc only lets go of the field.
-// It is an element of its own beside the footer, which frame() redraws with every state: the words being written
-// survive that, and a change between the two ways. Send goes the way every other way of sending into a session goes
-// (compose.js send: your words show at once at the end of the conversation, faded, pending.js); words that don't get
-// there come back into the field.
+// The field for writing in a session's view (detail.js) and Ask Claude's (ask.js): the row every thread has
+// (writerow.js, #4990), always there under the conversation (#6027: at the computer it was behind Write and Answer).
+// It is an element of its own beside what the view redraws with every state, so the words being written survive that;
+// and they are kept as the view closes, for when it opens again. Send goes the way every other way of sending into a
+// session goes (compose.js send: your words show at once at the end of the conversation, faded, pending.js); words that
+// don't get there come back into the field.
 import { send } from "./compose.js";
 import { withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
 
-// What in a conversation takes a tap for itself: links, folds, pictures, players, another session's message
-// (threadline.js) and an added task's card (addedcard.js)
-const OWN_TAP = "a, button, img, input, label, summary, audio, video, [role=button], [data-from], [data-added]";
+const drafts = new Map();     // session → { words } written to it and not sent, its newest field's own
 
-// The bar inside the view's element el, for session id. atEnd() and toEnd() keep the conversation's end in sight
-// as the field opens, grows and shrinks; to(words, pictures): where the words go instead of the session (Ask Claude's
-// view, ask.js), true once they got there; pictures(): where a picture goes (msgpics.js's to), null while none can.
-// Returns { open, rest, put(words), shown(visible), dock(on), tools(html) }.
+// The bar at the end of the element el, for session id. atEnd() and toEnd() keep the conversation's end in sight as the
+// field grows and shrinks; to(words, pictures, dictated): where the words go instead of the session (Ask Claude's
+// view), true once they got there; pictures(): where a picture goes (msgpics.js's to), null while none can.
+// Returns { rest, put(words), shown(visible), hint(text), tools(html) }.
 export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id, withPictures(words, files)),
-                                   pictures = () => `session:${id}`, label = "Write to the session" }) {
-  const bar = document.createElement("div");
-  bar.className = "wbar";
-  bar.hidden = true;
-  let opened = false, allowed = true, docked = false;
-  const keepEnd = () => { if (atEnd()) toEnd(); };
-  const row = writeRow({ send: (words, files) => to(words, files), pictures, label, changed: keepEnd,
-                         escape: () => docked ? row.area.blur() : close() });
-  row.placeholder("Write it");
-  bar.append(row.el);
-  el.querySelector(".dfoot").before(bar);
-
-  const show = () => {
-    const end = atEnd();
-    bar.hidden = !((opened || docked) && allowed);
-    row.refresh();
-    el.classList.toggle("writing", !bar.hidden && !docked);
-    el.classList.toggle("docked", docked);
-    if (end) toEnd();
+                                   pictures = () => `session:${id}` }) {
+  const kept = drafts.get(id)?.words;
+  const draft = { words: kept || "" };
+  drafts.set(id, draft);
+  let row = null;
+  const changed = () => {
+    if (!row) return;       // writeRow is still making it
+    if (atEnd()) toEnd();
+    // Words that come back after their view closed (the send failed) don't go over those written in a newer one
+    const now = drafts.get(id);
+    if (now === draft || !now.words) now.words = row.area.value;
   };
-  const open = () => {
-    opened = true;
-    show();
-    row.fit();
-    row.focus();
-  };
-  const close = () => {
-    opened = false;
-    row.area.blur();
-    show();
-  };
-
-  // A tap on the conversation, not on what does something of its own there (a link, steps to unfold, a picture), nor
-  // the end of selecting its text
-  el.querySelector(".log").addEventListener("click", e => {
-    // hidden: a question or a permission waits, and the field comes back after it
-    if (bar.hidden || docked || e.target.closest(OWN_TAP) || String(getSelection())) return;
-    close();
-  });
-  // The bar's clicks are its own: the view's handler (detail.js) acts on the buttons under it, and on the view's own
-  // put inside the field (tools: Stop)
+  row = writeRow({ send: to, pictures, changed });
+  const bar = row.el;
+  el.append(bar);
+  // The bar's clicks are its own: the view's handler acts only on its own buttons put inside the field (tools: Stop)
   bar.addEventListener("click", e => { if (!e.target.closest(".wr-tools")) e.stopPropagation(); });
+  if (kept) row.put(kept);
 
   return {
-    open,
-    // the view goes out of sight (Ask Claude's drawer): the field stays only while it holds words
-    rest() { if (row.area.value.trim()) row.area.blur(); else close(); },
-    // words to check before they go (Ask Claude's, dictated while Claude is still on the last request)
-    // after those written there already
-    put(words) { row.put([row.area.value.trimEnd(), words].filter(Boolean).join(" ")); open(); },
+    // the view goes out of sight (Ask Claude's drawer)
+    rest: () => row.area.blur(),
+    // words to check before they go (Ask Claude's, dictated while Claude is still on the last request), after those
+    // written there already
+    put(words) { row.put([row.area.value.trimEnd(), words].filter(Boolean).join(" ")); },
     // Hidden while a question or a permission is what the session waits on (its answers are the footer's); the
     // words written stay in it
     shown(visible) {
-      if (visible === allowed) return;
-      allowed = visible;
-      show();
+      row.refresh();
+      if (bar.hidden !== visible) return;
+      const end = atEnd();
+      bar.hidden = !visible;
+      if (visible) row.fit();      // words put in it meanwhile had no height to measure
+      if (end) toEnd();
     },
+    hint: row.hint,
     tools: row.tools,       // the view's buttons inside the field (writerow.js)
-    // Always there (away from the computer), or behind Write; what is written stays either way
-    dock(on) {
-      if (on === docked) return;
-      docked = on;
-      // back at the computer it stays open while it holds words or the keyboard: they aren't hidden behind Write
-      if (!on) opened = row.typing() || !!row.area.value.trim();
-      show();
-      if (!bar.hidden) row.fit();
-    },
   };
 }

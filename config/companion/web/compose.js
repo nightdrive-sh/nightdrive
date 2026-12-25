@@ -12,6 +12,7 @@ import { messagePictures, withPictures } from "./msgpics.js";
 import { icon } from "./icons.js";
 import { holdToTalk, Recognition } from "./speech.js";
 import { track } from "./pending.js";
+import { messageHint } from "./messagehint.js";
 
 // Where the words go, as a request
 function pathFor(t) {
@@ -27,6 +28,14 @@ function nameOf(t) {
   if (t === "new") return "a new session";
   const s = session(t);
   return s?.name || s?.project || "a session";
+}
+
+// What its empty field says: Claude's as every field to it; the words for a question or another window aren't a message
+function hintOf(t, own) {
+  if (own) return "Your own answer…";
+  if (t === "new") return messageHint({ started: false });
+  const s = session(t === "window" ? store.state?.active?.session : t);
+  return s || t !== "window" ? messageHint({ pm: !!s?.pm }) : `Write to ${nameOf(t)}…`;
 }
 
 // Sends the words to t; true when it went. Shared with the panel (dictate.js).
@@ -51,7 +60,7 @@ export function compose(target = "window", { title: own, words: give, write: typ
     <button class="mic" aria-label="Hold to dictate">${icon("mic", 44, 1.6)}</button>
     <div class="hint said" aria-live="polite"></div>
     <div class="writing" hidden>
-      <textarea placeholder="Write it"></textarea>
+      <textarea placeholder="${esc(hintOf(t, !!give))}"></textarea>
       <div class="row cm-send"><button class="pill pic" hidden>${icon("image-plus", 16)}Picture</button><span class="spacer"></span>
         <button class="pill main go">${icon("arrow-up", 16, 1.75)}Send</button></div>
     </div>
