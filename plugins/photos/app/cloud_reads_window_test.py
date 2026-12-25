@@ -8,12 +8,12 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cloud_window_test  # noqa: E402
+import cloud_window_case  # noqa: E402
 import window_test  # noqa: E402
 
 
 @unittest.skipUnless(shutil.which("rclone"), "needs rclone")
-class Reads(cloud_window_test.Base):
+class Reads(cloud_window_case.Base):
     def setUp(self):
         def fill(home, env):
             desk = home / "desk"

@@ -200,6 +200,18 @@ class Shards(Repo):
         walls = [shares.wall(light, took) + shares.wall(heavy, took) for light, heavy in parts]
         self.assertLess(max(walls) - min(walls), 0.2 * max(walls), walls)
 
+    def test_the_busy_ones_are_apart(self):
+        """However long the others are, a share has no more of them side by side than it must, and each file is in one still"""
+        busy = [f"plugins/photos/lib/cloud_{n}_test.py" for n in range(6)]
+        files = [f"{n}_test.py" for n in range(30)] + busy
+        took = {**{f"{n}_test.py": 10 * n for n in range(30)}, **{f: 190 - 10 * i for i, f in enumerate(busy)}}
+        dealt = [shares.share(files, n, 3, took) for n in (1, 2, 3)]
+        self.assertEqual(sorted(sum(dealt, [])), sorted(files))
+        self.assertEqual([sum(f in busy for f in s) for s in dealt], [2, 2, 2])
+        walls = [shares.wall(s, took) for s in dealt]
+        self.assertLess(max(walls) - min(walls), 0.2 * max(walls), walls)
+        self.assertTrue(all(s == sorted(s, key=lambda f: -took[f]) for s in dealt))     # the longest isn't begun last
+
     def test_the_times_are_read_from_cis_log(self):
         log = ["tests 1/2\tCheck\t2026-12-25T21:00:00Z test: ok   a/b_test.py (4 tests, 2 skipped: needs a, b (c), 20.9 s)\n",
                "tests 1/2\tCheck\t2026-12-25T21:00:00Z test: FAIL c_test.py (? tests, 300.0 s)\n", "test: 3 of 4 done\n"]

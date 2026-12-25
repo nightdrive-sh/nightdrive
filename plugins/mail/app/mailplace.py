@@ -1,0 +1,89 @@
+"""For the tests of Mail's place (place*_test.py, MailKeep.qml, #5905): Mail with a made-up account (writing_app.py) and a folder of the
+user's own, the thread open in its middle and the list scrolled away from it, as kit/placeapp.py's tests have it"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(Path(__file__).resolve().parent)]
+import placeapp  # noqa: E402
+from placeapp import until  # noqa: E402
+from writing_app import Mail  # noqa: E402
+
+THREADS = 50
+READ = """(() => { const t = win.threads[win.current], l = win.list, i = l.indexAt(20, l.contentY + 3)
+    return { ready: win.accounts.length === 2 && !win.mailReading.turning && mailKeep.live, account: win.account.id, folder: win.folderDir, title: win.folders[win.folder].dir,
+             thread: t ? t.subject : "", shown: win.messages.length > 0 && t && win.mailReading.shown === t.thread, y: Math.round(win.readerView.contentY),
+             top: i, dy: i >= 0 && l.itemAtIndex(i) ? Math.round(l.contentY - l.itemAtIndex(i).y) : 0, rows: win.threads.length, query: win.search.text, compose: composeWin.visible } })()"""
+
+
+class Place(placeapp.Base):
+    name = "mail"
+
+    folder = "Offers"
+
+    def setUp(self):
+        self.m = Mail()
+        self.addCleanup(self.m.close)
+        for folder in ("INBOX", self.folder):
+            (self.m.root / "one" / folder / "cur").mkdir(parents=True, exist_ok=True)
+            for i in range(THREADS):
+                self.m.insert(f"one/{folder}", f"From: Them <them{i}@example.com>\nTo: one@example.org\nSubject: {folder} {i:02}\n"
+                              f"Date: Mon, 02 Mar 2026 {23 - i // 3:02}:{59 - i % 3 * 10}:00 +0000\nMessage-ID: <{folder}{i}@example.com>\n\n"
+                              + "Words of it.\n\n" * 120, "-unread")
+
+    @property
+    def file(self):
+        return self.m.home / ".local/state/mail/place.json"
+
+    @property
+    def proc(self):
+        return self.m.proc
+
+    def start(self):
+        self.m.start()
+        self.assertTrue(until(lambda: self.read().get("ready"), 30), self.log())
+
+    def read(self):
+        try:
+            return self.m.js(READ)
+        except AssertionError:
+            return {}
+
+    def ipc(self, what, target="probe"):
+        if target == "leave":
+            self.m.ipc("leave", "quit")
+        elif what == "shut":
+            self.m.js("win.visible = false; win.closed(); 0")
+        else:
+            self.m.js(f'win.pickAccount(0); win.pickFolder(win.folders.findIndex(f => f.dir === "{self.folder}")); 0')
+
+    def log(self):
+        return self.m.tail()
+
+    def kill(self):
+        self.m.proc.kill()
+        self.m.proc.wait()
+
+    def no_errors(self):
+        self.assertNotRegex(self.log(), r"AppPlace|TypeError|ReferenceError")
+
+    def there(self, now):
+        return now.get("title") == self.folder and now["rows"] == THREADS and now["shown"]
+
+    def went(self):
+        self.start()
+        until(lambda: self.m.js("win.folders.length") > 6)
+        self.ipc("go")
+        self.assertTrue(until(lambda: self.there(self.read())), f"{self.read()}\n{self.log()}")
+        self.m.js("win.open(20); 0")
+        self.assertTrue(until(lambda: self.read()["thread"] == f"{self.folder} 20" and self.read()["shown"]), self.read())
+        self.still()
+        self.m.js("win.list.contentY = win.list.originY + 300; win.readerView.contentY = 500; 0")
+        now = self.still()
+        self.assertEqual(now["y"], 500, now)
+        self.assertGreater(now["top"], 2)
+        return now
+
+    def rest(self, now):
+        return (now["account"], now["title"], now["folder"], now["thread"], now["y"], now["top"] <= 0, now["rows"]) \
+            == ("one", self.folder, self.folder, f"{self.folder} 00", 0, True, THREADS)

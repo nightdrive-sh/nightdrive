@@ -5,7 +5,8 @@ the others (by name alone one took twice another's time, #5998).
   gh run view RUN --log | .github/ci/shares.py     writes times.txt anew from a run of CI, passed or not
 
 times.txt has the files of LISTED s or more, `seconds path`; one it doesn't have, a new test's too, counts as OTHER. So it
-may be old: a share only gets longer by what has changed since. Make it anew when a share nears 8 minutes (ci.yml)."""
+may be old: a share only gets longer by what has changed since. Make it anew when a share nears 8 minutes (ci.yml); it says
+then which files have grown too long for one."""
 import heapq
 import os
 import re
@@ -14,10 +15,15 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TIMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "times.txt")
 LISTED = 20
+LONG = 150      # s: half of a file's limit (tests.py), which a slower machine with busy neighbours may take the rest of
 WORKERS = 4     # the cores of a machine of CI's
 OTHER = 3       # s: what the rest take, on average
 # Its shared keys pressed in five places are a few windows at once: on a machine's 4 cores, after the rest (#5667)
 HEAVY = "appkeys_test.py"
+# These keep more than a core busy from start to end (rclone or a slicer started hundreds of times over), where a window's
+# test mostly waits. Side by side they slow each other: three on one machine took half as long again and more, and two of them went
+# over their limit (#5998)
+BUSY = re.compile(r"plugins/(photos/lib/cloud_|forge/lib/)")
 RESULT = re.compile(r"test: (?:ok  |FAIL) (\S+_test\.py) \(.*, ([\d.]+) s\)\s*$")
 
 
@@ -36,18 +42,25 @@ def wall(files, took):
 
 def share(files, n, of, took=None):
     """The nth of so many shares, its longest files first. The heavy ones run after the rest, so a share waits for its
-    longest: those of a length go together, as many to a share as it takes. The others, from the longest, go to the share
-    with the least so far."""
+    longest: those of a length go together, as many to a share as it takes. The busy ones go to the share with the least of
+    them, so as few as can be run side by side. The others, from the longest, go to the share with the least so far."""
     took = times() if took is None else took
     heavy, light = ([f for f in sorted(files, key=lambda f: (-took.get(f, OTHER), f)) if f.endswith(HEAVY) == h] for h in (True, False))
     each = -(-len(heavy) // of) or 1
     last = [heavy[i * each:(i + 1) * each] for i in range(of)]
     load = [wall(part, took) * WORKERS for part in last]
     first = [[] for _ in range(of)]
-    for f in light:
-        least = min(range(of), key=lambda i: (load[i], i))
+    busy = [0.0] * of
+    for f in sorted(light, key=lambda f: not BUSY.match(f)):        # the sort keeps the longest first in both
+        if BUSY.match(f):
+            least = min(range(of), key=lambda i: (busy[i], load[i], i))
+            busy[least] += took.get(f, OTHER)
+        else:
+            least = min(range(of), key=lambda i: (load[i], i))
         first[least].append(f)
         load[least] += took.get(f, OTHER)
+    # The longest first here too, or a busy one that comes late would be what the share waits for
+    first[n - 1].sort(key=lambda f: -took.get(f, OTHER))
     return first[n - 1] + last[n - 1]
 
 
@@ -71,6 +84,9 @@ def main():
         fh.write(f"# Written by shares.py from a run of CI: {len(took)} files, {sum(took.values()):.0f} s\n")
         for s, f in sorted(((round(s), f) for f, s in took.items() if s >= LISTED), key=lambda x: (-x[0], x[1])):
             fh.write(f"{s} {f}\n")
+    for f, s in sorted(took.items(), key=lambda x: -x[1]):
+        if s >= LONG and not f.endswith(HEAVY):
+            print(f"shares.py: {f} takes {s:.0f} s: make it faster, or split it by what it tests (#5998)", file=sys.stderr)
 
 
 if __name__ == "__main__":

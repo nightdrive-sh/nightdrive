@@ -1,0 +1,87 @@
+"""Photos Cloud's settings and details in Photos' window (#5861)"""
+import shutil
+import sys
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cloud_window_case  # noqa: E402
+
+
+@unittest.skipUnless(shutil.which("rclone"), "needs rclone")
+class Settings(cloud_window_case.Freed):
+    def test_how_it_stands_and_its_settings(self):
+        self.stands("Up to date")
+        self.app.call("photos", "openCloud")
+        self.says("Only in the cloud", "Last read back whole", "Towards the limit")
+        self.app.press("ctrl+,")
+        self.assertNotIn("Last read back whole", self.says("Make room on this computer"))
+        self.app.press("s")
+        self.becomes(lambda s: not s["auto"])
+        self.app.press("r")
+        self.becomes(lambda s: not s["free"])
+        # On again asks first, and the limit is the one there was: the field's whole gigabytes aren't it
+        self.app.press("r")
+        self.says("Keep only the newest")
+        self.assertFalse(self.cloud("status")["free"])
+        self.app.press("Return")
+        self.assertEqual(self.becomes(lambda s: s["free"])["limit"], 1000)
+        self.app.press("Escape")
+        self.assertEqual(self.cloud("status")["limit"], 1000)
+
+    def test_the_limit_as_typed(self):
+        self.stands("Up to date")
+        self.app.call("photos", "openSettings")
+        self.says("Make room on this computer")
+        limits = lambda: {self.cloud("status")["limit"] for _ in range(6)}      # noqa: E731
+        # Half typed it is nothing yet, however long it takes, and Escape takes it back
+        self.app.press("l", "3")
+        self.says("Set the Limit to 3 GB")
+        time.sleep(1.5)
+        self.assertEqual(limits(), {1000})
+        self.app.press("Escape")
+        self.assertFalse([t for t in self.app.state()["texts"] if "Set the Limit" in t])
+        # More of them stay: at once, and it stays so with the panel open and closed
+        self.app.press("l", "2", "5", "Return")
+        self.becomes(lambda s: s["limit"] == 25 * 10**9)
+        self.assertEqual(limits(), {25 * 10**9})
+        self.app.press("Escape")
+        self.assertEqual(limits(), {25 * 10**9})
+        # Fewer: asked first
+        self.app.call("photos", "openSettings")
+        self.says("Make room on this computer")
+        self.app.press("l", "1", "0", "Return")
+        self.says("Keep only the newest 10 GB")
+        self.assertEqual(limits(), {25 * 10**9})
+        self.app.press("Return")
+        self.becomes(lambda s: s["limit"] == 10 * 10**9)
+        self.assertEqual(limits(), {10 * 10**9})
+        # Another program's change is shown, and not taken back
+        self.cloud("free", "--limit", "70GB")
+        self.app.press("Escape")
+        self.app.call("photos", "openSettings")
+        self.says("70")
+        self.assertEqual(limits(), {70 * 10**9})
+
+    def test_a_setting_does_not_wait_for_originals(self):
+        """Removal turned off while many originals come: at once, not once they are here"""
+        slow = self.app.home / ".local/bin/rclone"
+        slow.write_text('#!/bin/bash\n[[ " $* " == *" cat "* ]] && sleep 15\nexec %s "$@"\n' % shutil.which("rclone"))
+        slow.chmod(0o755)
+        self.addCleanup(slow.unlink)
+        self.stands("Up to date")
+        self.app.press("Home", "shift+F10")
+        self.says("Keep on This Computer")
+        self.app.press("Down", "Down", "Down", "Down", "Down", quiet=0)
+        self.app.ask({"keys": ["Return"], "quiet": 0})
+        self.app.call("photos", "openSettings")
+        began = time.monotonic()
+        self.app.ask({"keys": ["r"], "quiet": 0})
+        self.becomes(lambda s: not s["free"])
+        self.assertLess(time.monotonic() - began, 12)
+        self.assertFalse(list(self.top.glob("*.jpg")))
+
+
+if __name__ == "__main__":
+    unittest.main()
