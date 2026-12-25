@@ -110,11 +110,11 @@ AppSidebar {
 
     AppMenu {
         id: menu
-        property var place: null
+        property var row: null          // not place: AppMenu has a function of that name, and wouldn't open
         c: root.c
         search: false; menuWidth: 240
         function openFor(i, p, at) {
-            place = p
+            row = p
             // While an end of a route is picked, a row is only that
             if (root.route.open) return
             const address = [{ text: p.empty ? "Add address" : "Change address", glyph: "map-pin", act: "address" }]
@@ -129,10 +129,10 @@ AppSidebar {
         }
         onPicked: item => {
             if (item.act === "clear") root.cleared()
-            else if (item.act === "address") root.addressAsked(place.which)
-            else if (item.act === "edit") root.edited(place)
-            else if (item.act === "place") root.placeAsked(place)
-            else root.removed(place)
+            else if (item.act === "address") root.addressAsked(row.which)
+            else if (item.act === "edit") root.edited(row)
+            else if (item.act === "place") root.placeAsked(row)
+            else root.removed(row)
         }
     }
 }
