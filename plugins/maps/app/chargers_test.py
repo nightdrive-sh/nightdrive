@@ -24,6 +24,9 @@ class Chargers(unittest.TestCase):
         def fill(home, env):
             state = home / ".local/state/maps"
             state.mkdir(parents=True, exist_ok=True)
+            settings = home / ".config/nightdrive/settings"
+            settings.mkdir(parents=True, exist_ok=True)
+            (settings / "maps.json").write_text('{"homeAsked": true}')      # address_test.py's
             at = {"view": {"lat": 60.17, "lng": 24.94, "zoom": 13}, "shade": ""}
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
         app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_AFIR": base, "MAPS_VALHALLA": ways, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": ways},
@@ -54,7 +57,7 @@ class Chargers(unittest.TestCase):
         self.sites(app, 2)
         app.press("P", "C")
         self.sites(app, 5)
-        self.assertEqual(json.loads((app.home / ".config/nightdrive/settings/maps.json").read_text()), {"chargerPlug": "ccs"})
+        self.assertEqual(json.loads((app.home / ".config/nightdrive/settings/maps.json").read_text()), {"chargerPlug": "ccs", "homeAsked": True})
         app.until(lambda s: '"chargers":true' in (app.home / ".local/state/maps/place.json").read_text().replace(" ", ""))
         app.proc.kill()
         app.proc.wait()
