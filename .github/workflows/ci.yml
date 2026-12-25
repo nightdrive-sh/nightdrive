@@ -25,42 +25,66 @@ jobs:
     strategy:
       fail-fast: false # a failure in one share doesn't hide another's
       matrix:
-        # The tests take 6 shares: 677 files were 41 minutes of one worker's time, 10.5 of a machine's 4 workers, so
-        # ~3 each; two more for the apps' 24 appkeys_test.py, whose windows are busy (#5667). When a share nears 8 minutes, add one here and to every OF (#5053).
+        # The tests take 14 shares: on 25.12.2026 1238 files were ~4.5 hours of one worker's time, 4 workers a machine, and
+        # 6 shares ran into --limit (#5998). The apps' appkeys_test.py, whose windows are busy (#5667), are dealt out evenly by tests.share.
+        # When a share nears 8 minutes, add one here and to every OF (#5053).
         include:
           - { part: scripts and secrets, args: --no-tests --secrets }
-          - { part: tests 1/6, args: --tests-only --shard 1/6 --limit 720 }
-          - { part: tests 2/6, args: --tests-only --shard 2/6 --limit 720 }
-          - { part: tests 3/6, args: --tests-only --shard 3/6 --limit 720 }
-          - { part: tests 4/6, args: --tests-only --shard 4/6 --limit 720 }
-          - { part: tests 5/6, args: --tests-only --shard 5/6 --limit 720 }
-          - { part: tests 6/6, args: --tests-only --shard 6/6 --limit 720 }
+          - { part: tests 1/14, args: --tests-only --shard 1/14 --limit 720 }
+          - { part: tests 2/14, args: --tests-only --shard 2/14 --limit 720 }
+          - { part: tests 3/14, args: --tests-only --shard 3/14 --limit 720 }
+          - { part: tests 4/14, args: --tests-only --shard 4/14 --limit 720 }
+          - { part: tests 5/14, args: --tests-only --shard 5/14 --limit 720 }
+          - { part: tests 6/14, args: --tests-only --shard 6/14 --limit 720 }
+          - { part: tests 7/14, args: --tests-only --shard 7/14 --limit 720 }
+          - { part: tests 8/14, args: --tests-only --shard 8/14 --limit 720 }
+          - { part: tests 9/14, args: --tests-only --shard 9/14 --limit 720 }
+          - { part: tests 10/14, args: --tests-only --shard 10/14 --limit 720 }
+          - { part: tests 11/14, args: --tests-only --shard 11/14 --limit 720 }
+          - { part: tests 12/14, args: --tests-only --shard 12/14 --limit 720 }
+          - { part: tests 13/14, args: --tests-only --shard 13/14 --limit 720 }
+          - { part: tests 14/14, args: --tests-only --shard 14/14 --limit 720 }
     permissions:
       contents: read
     # Fedora, as users run: its Python parses the scripts, and ShellCheck and gitleaks come as its signed packages,
     # not as downloads or third-party actions. By tag, not digest: Fedora's registry drops an old digest within
     # weeks, and this job holds no secret and can write nothing.
-    container: registry.fedoraproject.org/fedora:44
+    container:
+      image: registry.fedoraproject.org/fedora:44
+      # An init as PID 1, as on every desktop: GitHub's own (tail) never reaps, so a process whose parent was killed
+      # stayed there dead, and a test that waited for its end saw it alive (#5998)
+      options: --init
     steps:
-      # The tests' own needs besides: the Python libraries the plugins import, and the commands the scripts under
-      # test run (node for the apps' JavaScript, jq, lua for Hyprland's config, gio with the MIME database, xdg-mime
-      # with mimetype, xdg-user-dir, notmuch, khal, fd, restic, rclone, ssh-keyscan, dbus-run-session, pgrep and ps, qemu-img, and qs for
-      # the QML, which runs offscreen and is measured with the UI's own fonts; Viewer's with Qt's PDFium, on PDFs pycairo
-      # makes), as a Nightdrive desktop has them.
-      # Chromium is too big and the Hub's checkout is another repo: the tests that need them skip themselves, and the
-      # log names each skip's reason.
-      - name: Install the tools
-        run: >-
-          dnf -y -q install git-core python3 openssl ShellCheck gitleaks nodejs ImageMagick jq gnupg2 ghostscript cups-filters
-          tzdata jq lua glib2 shared-mime-info xdg-user-dirs notmuch khal ffmpeg-free fd-find ripgrep restic
-          python3-icalendar python3-dateutil python3-vobject python3-cryptography python3-numpy
-          python3-gobject gdk-pixbuf2 glycin-loaders exiv2 libgexiv2 turbojpeg libxkbcommon poppler-utils xdg-utils perl-File-MimeInfo dbus-daemon desktop-file-utils
-          procps-ng qemu-img openssl quickshell rsms-inter-vf-fonts jetbrains-mono-fonts openscad bubblewrap alsa-lib
-          qt6-qtpdf python3-cairo rclone openssh-clients playerctl
+      - name: Install git
+        run: dnf -y -q install git-core
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # gitleaks reads every commit
           persist-credentials: false
+      # Quickshell comes from here, as users have it: Fedora's own is an older snapshot, on which Maps doesn't start and
+      # an app crashes as it is closed (#5998)
+      - name: Nightdrive's COPR
+        run: ./setup-hyprland-repo.sh
+      # The tests' own needs besides: the Python libraries the plugins import, and the commands the scripts under
+      # test run (node for the apps' JavaScript, jq, lua for Hyprland's config, gio with the MIME database, xdg-mime
+      # with mimetype, xdg-user-dir, notmuch, khal, fd, restic, rclone, ssh-keyscan, dbus-run-session, pgrep and ps, setpriv, qemu-img, and qs for
+      # the QML, which runs offscreen and is measured with the UI's own fonts; Viewer's with Qt's PDFium, on PDFs pycairo
+      # makes, and Maps' with QtWebEngine), as a Nightdrive desktop has them.
+      # Chromium is too big and the Hub's checkout is another repo: the tests that need them skip themselves, and the
+      # log names each skip's reason.
+      - name: Install the tools
+        run: >-
+          dnf -y -q install python3 openssl ShellCheck gitleaks nodejs ImageMagick jq gnupg2 ghostscript cups-filters
+          tzdata jq lua glib2 shared-mime-info xdg-user-dirs notmuch khal ffmpeg-free fd-find ripgrep restic
+          python3-icalendar python3-dateutil python3-vobject python3-cryptography python3-numpy
+          python3-gobject gdk-pixbuf2 glycin-loaders exiv2 libgexiv2 turbojpeg libxkbcommon poppler-utils xdg-utils perl-File-MimeInfo dbus-daemon desktop-file-utils
+          procps-ng util-linux qemu-img openssl quickshell rsms-inter-vf-fonts jetbrains-mono-fonts openscad bubblewrap alsa-lib
+          qt6-qtpdf qt6-qtwebengine python3-cairo rclone openssh-clients playerctl
+      # The COPR's repo file lets dnf go on without it when it doesn't answer, and Fedora's Quickshell would come instead
+      - name: The versions under test
+        run: |
+          rpm -q --qf '%{name} %{version}-%{release} %{arch} (%{vendor})\n' quickshell qt6-qtbase qt6-qtwebengine
+          rpm -q --qf '%{vendor}' quickshell | grep -qF '@nightdrive' || { echo "Quickshell isn't from Nightdrive's COPR"; exit 1; }
       - name: Check
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"

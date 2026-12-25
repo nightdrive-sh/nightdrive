@@ -189,6 +189,22 @@ class Shards(Repo):
             seen += [line.split()[2] for line in out.splitlines() if line.startswith("test: ok")]
         self.assertEqual(sorted(seen), [f"{n}_test.py" for n in "abcdefg"])
 
+    def test_the_heavy_ones_are_dealt_out_evenly(self):
+        files = sorted([f"{n}/a_test.py" for n in "abcdefg"] + [f"{n}/appkeys_test.py" for n in "aaabbbcd"])
+        shares = [tests.share(files, n, 4) for n in (1, 2, 3, 4)]
+        self.assertEqual(sorted(sum(shares, [])), files)
+        self.assertEqual([sum(f.endswith("appkeys_test.py") for f in s) for s in shares], [2] * 4)
+
+
+class AsRoot(Repo):
+    @unittest.skipUnless(os.geteuid() == 0, "not root: every permission holds already")
+    def test_a_file_that_can_not_be_read_holds_as_root(self):
+        self.files(a="import os\nopen('x', 'w').close()\nos.chmod('x', 0)\ntry:\n    open('x')\nexcept PermissionError:\n    pass\nelse:\n    raise SystemExit(1)")
+        _, ok, _, _, _, out = tests.run_one(self.root, "a_test.py")
+        self.assertTrue(ok, out)
+
+
+class Refused(unittest.TestCase):
     def test_a_wrong_share_is_refused(self):
         self.assertEqual(check.shard("2/3"), (2, 3))
         for text in "0/3", "4/3", "x", "1":

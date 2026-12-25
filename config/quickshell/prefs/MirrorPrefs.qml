@@ -27,9 +27,10 @@ Scope {
     function pair(code) { Quickshell.execDetached([script, "pin", code]) }
 
     Timer { interval: 2000; repeat: true; running: p.active; triggeredOnStart: true; onTriggered: p.read() }
+    // hostname's own errors stay out: Sh reads them with the answer, and a computer without it found no screens (#5998)
     Sh {
         id: reader
-        script: 'c="$HOME/.local/bin/doubletake-ctl"; [ -x "$c" ] || exit 0; "$c" status; echo; "$c" devices; echo; printf "{\\"self\\": \\"%s\\"}\\n" "$(hostname -I)"'
+        script: 'c="$HOME/.local/bin/doubletake-ctl"; [ -x "$c" ] || exit 0; "$c" status; echo; "$c" devices; echo; printf "{\\"self\\": \\"%s\\"}\\n" "$(hostname -I 2>/dev/null)"'
         onResult: text => {
             const parts = text.trim().split(/\n(?=\{)/)   // three JSON objects: status, devices, and this computer's addresses
             let st = null, dev = null

@@ -18,6 +18,7 @@ import concurrent.futures
 import contextlib
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -70,7 +71,19 @@ def isolated_env(home):
     # CI's checkout belongs to another user than the container's root, and git refuses such a repo unless it is named
     # safe. ci.yml names it in root's ~/.gitconfig, which a throwaway home doesn't have (#4540)
     env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0=ROOT)
+    # Chromium won't start as root with its own sandbox, and Maps' map (QtWebEngine) starts with the app (#5998)
+    if os.geteuid() == 0:
+        env.update(QTWEBENGINE_DISABLE_SANDBOX="1")
     return env
+
+
+def as_a_user():
+    """The start of a test's command where the tests run as root, as in CI's container: root without the two capabilities
+    that let it read and write whatever a file's permissions say. So a test of a file that can't be read, or a folder
+    that can't be written, holds there as on a desktop, and needs no skip (#5998)."""
+    if os.geteuid() != 0 or not shutil.which("setpriv"):
+        return []
+    return ["setpriv", "--bounding-set", "-dac_override,-dac_read_search", "--inh-caps", "-dac_override,-dac_read_search", "--"]
 
 
 class Running:
@@ -162,7 +175,7 @@ def run_one(root, f, running=None):
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
           tempfile.NamedTemporaryFile(prefix="ci-test-out-") as output):
         # -u: what the test prints stays in its place, before the failures that end the output, and shows if it is cut
-        p = running.start(f, [sys.executable, "-I", "-u", f, "-v"], output, cwd=root, env=isolated_env(home),
+        p = running.start(f, [*as_a_user(), sys.executable, "-I", "-u", f, "-v"], output, cwd=root, env=isolated_env(home),
                           stdin=subprocess.DEVNULL)
         if p:
             try:
@@ -235,6 +248,14 @@ def run_files(root, todo, jobs, deadline):
     return results, [f for f, _, _ in cut]
 
 
+def share(files, n, of):
+    """The nth of so many shares: every of-th file, and every of-th of the heavy ones, dealt out by themselves from the
+    other end. By name alone one share had five of them and another one, and the longest share is CI's time (#5998)."""
+    heavy = [f for f in files if f.endswith(HEAVY)]
+    light = [f for f in files if not f.endswith(HEAVY)]
+    return light[n - 1::of] + heavy[of - n::of]
+
+
 def run(root, jobs=None, only=None, shard=None, limit=None):
     """Run every test file (or only those, paths relative to root), report each as it ends, and return the number that
     failed. shard (n, of) takes every of-th file, for CI's jobs side by side; limit ends the run after that many
@@ -252,7 +273,7 @@ def run(root, jobs=None, only=None, shard=None, limit=None):
             return len(missing)
         files = list(only)
     if shard:
-        files = files[shard[0] - 1::shard[1]]
+        files = share(files, *shard)
     todo = [f for f in files if f not in SKIP]
     # The ones that keep every core busy by themselves come after the rest, never beside them: a test that drags and waits
     # in a window (Home's columns_test) timed out there (#5667)
