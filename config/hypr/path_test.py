@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """`check.py --test config/hypr/path_test.py`: the session's PATH has the user's own commands, once (#5984). path.lua with
-a stand-in hl, and environment.d's line against it, as the two must agree."""
-import re
+a stand-in hl, and environment.d's file against it, as the two must agree."""
+import os
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CONF = HERE.parent / "environment.d/50-nightdrive-path.conf"
+GENERATOR = "/usr/lib/systemd/user-environment-generators/30-systemd-environment-d-generator"
 HOME = "/home/someone"
 OWN = f"{HOME}/.local/bin:{HOME}/bin"
 STAND_IN = 'hl = { env = function(k, v) print(k .. "=" .. v) end }; dofile("path.lua")'
@@ -32,9 +34,17 @@ class PathTest(unittest.TestCase):
     def test_no_path_at_all(self):
         self.assertEqual(self.path(None), f"PATH={OWN}:/usr/local/bin:/usr/bin")
 
-    def test_the_users_systemd_gets_the_same(self):
-        line = re.search(r"^PATH=.*$", CONF.read_text(), re.M).group()
-        self.assertEqual(line.replace("$HOME", HOME).replace("$PATH", "/usr/bin"), self.path("/usr/bin"))
+    @unittest.skipUnless(os.access(GENERATOR, os.X_OK), "needs systemd's environment.d generator")
+    def test_the_users_systemd_gets_the_same_at_every_reload(self):
+        with tempfile.TemporaryDirectory() as home:
+            conf = Path(home, ".config/environment.d")
+            conf.mkdir(parents=True)
+            shutil.copy(CONF, conf)
+            env = {"HOME": home, "PATH": "/usr/bin"}
+            for _ in range(3):      # systemd gives a daemon-reload's run what the last one made
+                out = subprocess.run([GENERATOR], env=env, capture_output=True, text=True, check=True).stdout
+                env.update(line.split("=", 1) for line in out.splitlines() if "=" in line)
+                self.assertEqual(env["PATH"].replace(home, HOME), self.path("/usr/bin")[5:])
 
     def test_fedoras_bashrc_adds_nothing_to_it(self):
         rc = 'if ! [[ "$PATH" =~ "$HOME/.local/bin:$HOME/bin:" ]]; then PATH="$HOME/.local/bin:$HOME/bin:$PATH"; fi; echo "PATH=$PATH"'
