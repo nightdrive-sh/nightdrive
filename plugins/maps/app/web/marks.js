@@ -57,7 +57,7 @@ export function clearPill(map, given) {
     pill = given
     if (map) makeWay(map)
 }
-const PILL = [32, 19]       // half its width and height, px
+const PILL = [41, 19]       // half its width and height, px
 function makeWay(map) {
     const zoom = map.getZoom(), px = 512 * 2 ** zoom, r = zoom < ICONS ? 7 : 13
     const p = pill && maplibregl.MercatorCoordinate.fromLngLat([pill[0], pill[1]])
