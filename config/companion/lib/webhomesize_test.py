@@ -52,9 +52,11 @@ out.still = await ev(arranging);
 p = await handle("reader");
 await touch("touchStart", p.x, p.y); await glide(p, { x: p.x + 7, y: p.y + 3 }, 3); await sleep(100); await touch("touchEnd"); await sleep(400);
 out.wobble = await ev(`[document.querySelector("section.home").matches(".sized"), localStorage.getItem("nightdrive.home.order")]`);
-const b = await box("reader"), wide = +W > 600;
+const b = await box("reader"), low = async () => (await box("inbox")).h, wide = +W > 600;
+out.low = [await low()];
 out.dragged = await pull("reader", wide ? 176 - (b.w - 160) : b.w, 96, "resizing", 3);
 out.dropped = { ...(await box("reader")), over: await over(), order: await ev(seen) };
+out.low.push(await low());
 out.rows = await ev(`[...${tile("reader")}.querySelectorAll(".tf-row b")].map(e => e.textContent)`);
 out.clean = await ev(`[...document.querySelectorAll("section.home .tile")].every(e => !e.style.margin && !e.matches(".sizing, .landing"))
   && !document.querySelector("section.home").style.paddingBottom`);
@@ -126,6 +128,7 @@ class HomeSizeTest(unittest.TestCase):
         self.assertEqual(s.get("sides", []), [])
         self.assertEqual((s["dragged"]["at"], s["dragged"]["over"]), ("3", 0), s["dragged"])
         self.assertEqual((s["dropped"]["at"], s["dropped"]["over"]), ("3", 0), s["dropped"])
+        self.assertEqual(s["low"], [88, 88] if width > 600 else [72, 72])     # a size given makes no other tile higher
         self.assertEqual(len(s["rows"]), 3)
         self.assertTrue(s["clean"] and s["ended"])
         self.assertEqual(s["reloaded"], s["dropped"])
@@ -145,6 +148,9 @@ class HomeSizeTest(unittest.TestCase):
     def test_phone(self):
         s = self.check(390, 844)
         self.assertGreater(s["reloaded"]["w"], 340)         # its whole width
+
+    def test_large_phone(self):
+        self.check(440, 956)
 
     def test_ipad(self):
         s = self.check(1180, 820)
