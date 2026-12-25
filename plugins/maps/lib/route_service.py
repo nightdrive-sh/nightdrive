@@ -1,5 +1,6 @@
 """A stand-in for Valhalla in the tests (route_test.py, app/route_test.py): its answer from the Central Station to the Olympic
-Stadium in Helsinki, as it was on 25.12.2026 (route_answer.json), with another way beside it."""
+Stadium in Helsinki, as it was on 25.12.2026 (route_answer.json), with another way beside it. By a stop it is that way once for each
+part, as the service has a leg for each."""
 import copy
 import json
 import threading
@@ -14,7 +15,13 @@ ADDRESS = {"osm_type": "node", "osm_id": 7, "lat": "61.5", "lon": "23.77", "cate
            "boundingbox": ["61", "62", "23", "24"], "address": {"road": "Testikatu", "house_number": "1", "city": "Testby", "country_code": "fi"}}
 
 
-def answer():
+def answer(places=2):
+    if places > 2:
+        trip = copy.deepcopy(ANSWER["trip"])
+        trip["legs"] = [copy.deepcopy(trip["legs"][0]) for _ in range(places - 1)]
+        for k in ("time", "length"):
+            trip["summary"][k] *= places - 1
+        return {"trip": trip}
     other = copy.deepcopy(ANSWER)
     other["trip"]["summary"].update(time=700, length=3.1, has_toll=True)
     return {**ANSWER, "alternates": [other]}
@@ -37,7 +44,7 @@ def start(test):
                 self.say(200, ADDRESS)
                 return
             asked.append((url.path, json.loads(parse_qs(url.query)["json"][0]), self.headers["User-Agent"]))
-            self.say(*(asked.refuse or (200, answer())))
+            self.say(*(asked.refuse or (200, answer(len(asked[-1][1]["locations"])))))
 
         def say(self, status, body):
             try:

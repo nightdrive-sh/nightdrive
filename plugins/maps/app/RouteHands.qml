@@ -1,0 +1,104 @@
+import QtQuick
+import "Stops.js" as Stops
+
+// What the window's keys, clicks and buttons do to an open route: its places given, moved and taken away, its ways and steps gone
+// to. In the sidebar its rows are one list to the keys: the places (Route.places), then the ways, then the steps or chargers.
+Item {
+    id: root
+    required property QtObject win
+    required property QtObject route
+    required property QtObject lookup
+    required property QtObject services
+    required property QtObject chargers
+    required property QtObject here
+    required property Item map
+    required property Item toast
+    required property Item keys
+    required property Item search
+
+    readonly property int ways: route.places.length         // where the ways begin among the rows, and what comes under them
+    readonly property int under: ways + route.routes.length
+    readonly property int count: under + (win.charging ? win.beside.length : route.way ? route.way.steps.length : 0)
+    readonly property int index: route.spot >= 0 ? route.spot
+        : win.charging && win.beside.some(win.isPlace) ? under + win.beside.findIndex(win.isPlace)
+        : !route.way ? -1 : win.charging || route.step < 0 ? ways + route.index : under + route.step
+    function go(i) {
+        if (i < ways) { goPlace(i); return }
+        route.spot = -1
+        if (i < under) { route.show(i - ways); return }
+        const n = i - under
+        if (win.charging) { if (win.beside[n]) lookup.pick(chargers.bare(win.beside[n]), true); return }
+        const s = route.way && route.way.steps[n]
+        if (!s) return
+        route.step = n
+        map.goTo(map.beside({ lng: s.lng, lat: s.lat, zoom: Math.max(16, map.view.zoom) }), 900)
+    }
+    function goPlace(i) {
+        const p = route.places[i]
+        if (!p) return
+        route.spot = i
+        map.toSee(p)
+    }
+
+    function start(p) { search.field.text = ""; lookup.close(); services.close(); route.begin(p) }
+    // The place asked for: a favourite, a found place or a point of the map
+    function give(p) {
+        if (!p) return
+        // My location: looked up first. Known only roughly it is no end, and the card says so
+        if (p.here) { keys.toList(); here.find(spot => { if (route.picking) root.give(spot) }); return }
+        const why = route.take(p)
+        if (why) toast.show(why)
+        else if (!route.picking) { search.field.text = ""; keys.toList() }
+    }
+
+    // The place on the card where it lengthens the way least, or without one, one asked for, last before the end
+    readonly property bool open: route.open && !route.picking
+    readonly property bool addable: open && !!lookup.place && !route.has(lookup.place)
+    function add() {
+        if (!open) return
+        if (route.full) { toast.show("A route can have up to " + route.most + " stops"); return }
+        if (!lookup.place) { route.chooseStop(); return }
+        if (!addable) { toast.show("That place is already on the route"); return }
+        const p = lookup.place, trip = route.trip
+        search.field.text = ""
+        const i = route.add(p)
+        lookup.close()
+        services.close()
+        if (i >= 0) toast.show("Added as stop " + Stops.letter(i + 1), { action: "Undo", run: () => {
+            if (!still(trip)) return
+            const at = route.places.findIndex(o => route.same(o, p))
+            if (at >= 0) route.drop(at)
+        } })
+    }
+    // Whether it is the same route for an Undo. A place being picked is let go: its slot may not be there after it
+    function still(trip) {
+        if (route.trip !== trip || !route.from || !route.to) return false
+        if (route.picking) { search.field.text = ""; route.cancel() }
+        return true
+    }
+    // Another place on the card, by a click on the map: the keys' row is that one's, if it has one
+    Connections { target: root.lookup; function onPlaceChanged() { if (root.lookup.place) root.route.spot = -1 } }
+    function remove(i) {
+        const p = route.places[i], trip = route.trip
+        if (!open || !p) return
+        if (!route.stops.length) { toast.show("A route needs a start and a destination"); return }
+        const before = route.places, picked = route.spot
+        route.drop(i)
+        if (picked >= 0) route.spot = Math.min(picked, route.places.length - 1)
+        const after = route.places
+        toast.show(p.name + " removed from the route", { action: "Undo", run: () => {
+            if (!still(trip)) return
+            // As it was; on a route changed meanwhile, where it fits best
+            if (after.length === route.places.length && after.every((o, n) => route.same(o, route.places[n]))) {
+                route.order(before)
+                before.forEach(route.name)         // an address that came meanwhile isn't in them
+            } else route.add(p)
+        } })
+    }
+    function move(d) {
+        const i = route.spot, j = i + d
+        if (!open || i < 0) return false
+        if (j >= 0 && j < route.places.length) route.move(i, j)
+        return true
+    }
+}

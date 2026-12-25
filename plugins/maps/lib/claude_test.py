@@ -77,6 +77,15 @@ class Claude(unittest.TestCase):
         self.assertNotIn("line", json.dumps(d))
         self.assertEqual(self.ask("route", "--", FROM, "kamppi")["to"]["name"], "Kamppi", "an address or a place by its words")
 
+    def test_a_route_by_stops(self):
+        d = self.ask("route", "--", FROM, TO, "-33.85,24.9", "kamppi")
+        self.assertEqual([p["at"] for p in d["stops"]], ["-33.85000,24.90000", d["stops"][1]["at"]])
+        self.assertEqual(d["stops"][1]["name"], "Kamppi")
+        self.assertEqual([(p["from"], p["to"], p["minutes"], p["km"], p["first_step"]) for p in d["parts"]][1:],
+                         [("-33.85000, 24.90000", "Kamppi", 10, 2.7, 13), ("Kamppi", d["to"]["name"], 10, 2.7, 25)])
+        self.assertEqual(d["other_ways"], [])
+        self.assertNotIn("parts", self.ask("route", "--", FROM, TO))
+
     def test_favourites_only_when_allowed(self):
         self.keep({**COTTAGE, "name": "Kamppi"})
         self.assertIn("Your favourites", self.refused("favourites"))
@@ -123,7 +132,8 @@ class Claude(unittest.TestCase):
         self.keep({**HOME, "id": "N14", "name": "Koti", "lat": 62.5})                       # another word for it, off its centre
         self.assertEqual(self.ask("favourites"), {"favourites": [{"name": "Home", "is_place": True}]})
         for name in ("Home", "koti", "KOTI ", "work", "työ"):
-            for args in (("route", "--", name, TO), ("route", "--", FROM, name), ("chargers", "--route", name, TO)):
+            for args in (("route", "--", name, TO), ("route", "--", FROM, name), ("chargers", "--route", name, TO), ("route", "--", FROM, TO, "61.1,25.1", name),
+                         ("chargers", "--route", FROM, TO, "--via", name)):
                 said = self.refused(*args)
                 self.assertIn("isn't told", said)
                 self.assertNotRegex(said, r"6[23]\.\d|Secret")

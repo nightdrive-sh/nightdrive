@@ -33,21 +33,31 @@ export function pickMark(map, key = picked) {
     zoomMarks(map)
 }
 
-// A route's ends: a ring where it begins, and the picked place's pin (pinOf) where it goes
+// A route's places, [{ lng, lat, letter, end, beside }]: each its letter on a disc, the end's on the picked place's pin (pinOf).
+// One with a mark of its own there (beside: how far up to clear it, px) has the disc over that, so both can be read
 let ends = []
 export function drawEnds(map, given, look) {
     for (const m of ends) m.remove()
     ends = []
     if (!map || !given) return
-    const ring = document.createElement('div')
-    ring.style.cssText = `width:12px;height:12px;border-radius:50%;background:${look.light ? '#ffffff' : look.ground};border:5px solid ${look.primary};box-shadow:0 1px 4px #0006`
-    if (given.from) ends.push(new maplibregl.Marker({ element: ring, anchor: 'center' }).setLngLat([given.from.lng, given.from.lat]).addTo(map))
-    if (given.to) ends.push(pinOf(given.to, look).addTo(map))
+    for (const p of given) {
+        if (p.end && !p.beside) { ends.push(pinOf(p, look, p.letter).addTo(map)); continue }
+        const disc = document.createElement('div')
+        disc.className = 'letter'
+        disc.textContent = p.letter
+        ends.push(new maplibregl.Marker({ element: disc, anchor: 'center', offset: [0, -(p.beside || 0)] }).setLngLat([p.lng, p.lat]).addTo(map))
+    }
 }
-export function pinOf(at, look) {
+export function pinOf(at, look, letter = '') {
     const el = document.createElement('div'), edge = look.light ? '#ffffff' : look.ground
     el.innerHTML = `<svg style="display:block" width="30" height="38" viewBox="0 0 30 38"><path d="M15 36.5C9 28 2.5 22 2.5 14.5a12.5 12.5 0 0 1 25 0C27.5 22 21 28 15 36.5Z"
-        fill="${look.primary}" stroke="${edge}" stroke-width="2"/><circle cx="15" cy="14.5" r="4.5" fill="${edge}"/></svg>`
+        fill="${look.primary}" stroke="${edge}" stroke-width="2"/>${letter ? '' : `<circle cx="15" cy="14.5" r="4.5" fill="${edge}"/>`}</svg>`
+    if (letter) {
+        const words = document.createElement('div')
+        words.className = 'letter bare'
+        words.textContent = letter
+        el.append(words)
+    }
     return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([at.lng, at.lat])
 }
 

@@ -5,15 +5,15 @@ map needs (a route's line has thousands of points) and without what the user kee
   search [--near LAT,LNG] [--limit N] -- WORDS   places and addresses
   search --kind KIND --near LAT,LNG [--open]     the nearest restaurants, petrol stations … (services.py)
   place PLACE                                    all of one
-  route [--mode MODE] -- FROM TO                 the way there
-  chargers --near LAT,LNG | --route FROM TO      charging points (Finland) [--power N] [--connector C]
+  route [--mode MODE] -- FROM TO [STOP …]        the way there, by the stops in their order
+  chargers --near LAT,LNG | --route FROM TO [--via STOP …]   charging points (Finland) [--power N] [--connector C]
   favourites                                     those saved in Maps
   save [--name NAME] [--note TEXT] -- PLACE      puts one in Favourites
   unsave KEY UPDATED                             save's undo, while it is as save left it
 
 PLACE is an id search gave (N1378007268) or LAT,LNG; a route's end may be a favourite's name or an address too.
 Where the user's Places are (home, work) is never told, as `nightdrive places list --for-claude` leaves it out: not by a
-favourite of a Place's name or at one, nor by a route to one, nor by a search that begins where the map was left, which is
+favourite of a Place's name or at one, nor by a route to or by one, nor by a search that begins where the map was left, which is
 often home. The other favourites, whose names and addresses tell where one goes, come only with Access › Maps › Your
 favourites on (NIGHTDRIVE_MCP_OPTIONS); with it off they are as if they weren't there.
 """
@@ -122,14 +122,16 @@ def told(words, names, shown, lang):
         return None
 
 
-def ends(a):
-    """Both; one that is searched for, near the other when that is known"""
+def places(a):
+    """A route's, in their order; one that is searched for, near another that is known: the one before it first"""
     names, shown = known()
-    words = [" ".join(w.split()) for w in (a.start, a.end)]
+    if len(a.via) > valhalla.STOPS:
+        raise fetch.Error(f"Too many stops: at most {valhalla.STOPS}.")
+    words = [" ".join(w.split()) for w in (a.start, *a.via, a.end)]
     out = [told(w, names, shown, a.lang) for w in words]
-    for i in (0, 1):
+    for i in range(len(out)):
         if not out[i]:
-            other = out[1 - i]
+            other = next((p for p in (*reversed(out[:i]), *out[i + 1:]) if p), None)
             found = photon.search(words[i], other and (other["lat"], other["lng"]), None, 1, a.lang)
             if not found:
                 raise fetch.Error(f"Nothing found for {words[i]}.")
@@ -142,10 +144,13 @@ def way(r):
 
 
 def route(a):
-    both, mode = ends(a), a.mode or prefs.mode()
-    ways = valhalla.route(*((p["lat"], p["lng"]) for p in both), mode)
+    by, mode = places(a), a.mode or prefs.mode()
+    ways = valhalla.route([(p["lat"], p["lng"]) for p in by], mode)
     steps = [{"text": s["text"], "metres": s["metres"]} for s in ways[0]["steps"]]
-    return {"mode": mode, "from": short(both[0]), "to": short(both[1]), **way(ways[0]), "steps": steps[:STEPS],
+    parts = [{"from": by[i]["name"], "to": by[i + 1]["name"], "minutes": round(p["seconds"] / 60), "km": round(p["metres"] / 1000, 1), "first_step": p["step"] + 1}
+             for i, p in enumerate(ways[0]["parts"])]
+    return {"mode": mode, "from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]], "parts": parts} if len(by) > 2 else {}),
+            **way(ways[0]), "steps": steps[:STEPS],
             "steps_left_out": max(0, len(steps) - STEPS), "other_ways": [way(r) for r in ways[1:]]}
 
 
@@ -162,11 +167,13 @@ def chargers_of(a):
     import chargers
     if a.route:
         a.start, a.end = a.route
-        both = ends(a)
-        d = chargers.between(*both, a.connector, a.power)
+        by = places(a)
+        d = chargers.between(by, a.connector, a.power)
         rows = [charging(p) for p in d["sites"]]
-        return {"from": short(both[0]), "to": short(both[1]), "at_least_kw": d["power"], "chargers": rows[:CHARGERS],
+        return {"from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]]} if a.via else {}), "at_least_kw": d["power"], "chargers": rows[:CHARGERS],
                 "left_out": max(0, len(rows) - CHARGERS), "country": d["country"], "trouble": d["trouble"]}
+    if a.via:
+        raise fetch.Error("Stops need from and to.")
     d = chargers.near(*a.near, a.connector, a.power or 0, a.limit)
     return {"chargers": [charging(p) for p in d["sites"]], "country": d["country"], "trouble": d["trouble"]}
 
@@ -223,11 +230,13 @@ def main():
     s = command("route")
     s.add_argument("start")
     s.add_argument("end")
+    s.add_argument("via", nargs="*")
     s.add_argument("--mode", choices=valhalla.MODES)
     s = command("chargers")
     where = s.add_mutually_exclusive_group(required=True)
     where.add_argument("--near", type=cli.point)
     where.add_argument("--route", nargs=2)
+    s.add_argument("--via", nargs="+", default=[])
     s.add_argument("--power", type=cli.power)
     s.add_argument("--connector", choices=("ccs", "type2", "chademo"), default="")
     s.add_argument("--limit", type=cli.limit, default=8)

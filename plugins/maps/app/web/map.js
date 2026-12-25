@@ -114,7 +114,7 @@ window.maps = {
     picked(key) { pickMark(map, key) },
     // The ways from one place to another: { lines: [[[lng, lat] …] …], index (the one picked) }, or null
     route(given) { setRoute(map, given) },
-    // Its ends, { from, to }, each { lng, lat } or null
+    // Its places as marks.js's drawEnds takes them, or null
     ends(given) {
         ends = given
         drawEnds(map, ends, look)

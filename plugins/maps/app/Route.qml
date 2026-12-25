@@ -1,16 +1,25 @@
 import QtQuick
 import qs.kit
+import "Stops.js" as Stops
 
-// The way from one place to another (lib/valhalla.py): its ends, how it is gone and what was found. An end is a place of
-// Lookup's or a favourite. While one is picked (picking), the search, a favourite and a click on the map give it (take) instead
-// of showing the place. Open with nothing to pick, it always has both ends.
+// The way from one place to another (lib/valhalla.py): its ends, the stops between them, how it is gone and what was found.
+// Each is a place of Lookup's or a favourite. While one is picked (picking), the search, a favourite and a click on the map give
+// it (take) instead of showing the place. Open with nothing to pick, it always has both ends. Its places are one list to what
+// orders them (places: the start, the stops, the end), and no place is in it twice.
 Item {
     id: root
     required property QtObject lookup
     property bool open: false
-    property string picking: ""         // "from", "to", or "": both are known
+    property string picking: ""         // "from", "to", "stop", or "": all are known
+    property int slot: 0                // the stop being picked: its place among stops, their count for a new one
     property var from: null
     property var to: null
+    property var stops: []
+    readonly property var places: [from].concat(stops, [to])
+    readonly property int most: 8       // lib/valhalla.py's STOPS
+    readonly property bool full: stops.length >= most
+    property int spot: -1               // the one of places the sidebar's keys are on, -1: none
+    property int trip: 0                // which route this is, for an Undo that comes after it is closed
     property string mode: "car"
     readonly property var modes: Prefs.modes
 
@@ -28,28 +37,58 @@ Item {
     // To a place, or with none, to one picked first; from `start`, or the end there was, if any
     function begin(p, start) {
         if (!open) {
-            from = null; to = null
+            from = null; to = null; stops = []
             if (Prefs.mode) mode = Prefs.mode       // the settings' own; without one, the mode used last
         }
         open = true
-        // A point just clicked, whose card hadn't its address yet: it is asked for here
-        const bare = p && !p.id && !p.kind && /^-?\d+\.\d{5}, -?\d+\.\d{5}$/.test(p.name)
-        if (p) { to = bare ? spot({ lat: p.lat, lng: p.lng }) : p; name("to") }
-        if (start) from = start
+        if (start) { from = start; stops = []; trip++ }     // a route of its own
+        if (p) { to = whole(p); name(to) }
         if (from && to && same(from, to)) from = null
+        stops = stops.filter(s => ![from, to].some(e => e && same(e, s)))
         ask()
         next()
     }
     function choose(end) { open = true; picking = end; pick() }
-    // The end being picked. False when it is the other end's place, which leads nowhere
+    // One of places to be picked anew
+    function choosePlace(i) {
+        if (i <= 0 || i > stops.length) { choose(i <= 0 ? "from" : "to"); return }
+        slot = i - 1
+        choose("stop")
+    }
+    function chooseStop() { slot = stops.length; choose("stop") }
+    // The place being picked. "" when it is taken, else why it isn't: one that is on the route already leads nowhere
     function take(p) {
-        const end = picking, other = end === "from" ? to : from
-        if (!end || other && same(p, other)) return false
-        root[end] = p
-        name(end)
+        const end = picking, own = end === "from" ? from : end === "to" ? to : stops[slot]
+        if (!end) return "No route is open"
+        if (places.some(o => o && o !== own && same(p, o)))
+            return end !== "stop" && [from, to].some(o => o && o !== own && same(p, o)) ? "Start and destination can't be the same" : "That place is already on the route"
+        if (end === "stop") stops = stops.slice(0, slot).concat([p], stops.slice(slot + 1)); else root[end] = p
+        name(p)
         ask()
         next()
-        return true
+        return ""
+    }
+    function has(p) { return places.some(o => o && same(o, p)) }
+    // A stop where it lengthens the way least, or at `at` among the stops; its place there, -1 when it isn't put
+    function add(p, at) {
+        if (!open || !from || !to || full || has(p)) return -1
+        p = whole(p)
+        const i = at === undefined ? Stops.best(places, p, way) : Math.max(0, Math.min(stops.length, at))
+        stops = stops.slice(0, i).concat([p], stops.slice(i))
+        name(p)
+        ask()
+        return i
+    }
+    // One of places away, or to another place among them. The first is always the start and the last the end
+    function drop(i) { if (stops.length && places[i]) order(places.filter((p, n) => n !== i)) }
+    function move(i, j) {
+        if (i === j || !from || !to || !places[i] || !places[j]) return
+        order(Stops.moved(places, i, j))
+        spot = j
+    }
+    function order(list) {
+        from = list[0]; to = list[list.length - 1]; stops = list.slice(1, -1)
+        ask()
     }
     function next() {
         picking = !to ? "to" : !from ? "from" : ""
@@ -57,31 +96,34 @@ Item {
     }
     // Leaves the picking: the ends stay as they were, and without both there is no way to show
     function cancel() { if (from && to) picking = ""; else close() }
-    function close() { open = false; picking = ""; from = null; to = null; ask() }
+    function close() { open = false; picking = ""; from = null; to = null; stops = []; trip++; ask() }
     function swap() {
         if (!from || !to) return
-        const f = from
-        from = to; to = f
-        ask()
+        // The one being picked is the same one after it; a new stop goes last either way
+        if (picking === "stop" && slot < stops.length) slot = stops.length - 1 - slot
+        else if (picking === "from" || picking === "to") picking = picking === "from" ? "to" : "from"
+        order(places.slice().reverse())
     }
     function go(how) { if (how === mode || !modes.includes(how)) return; mode = how; ask() }
     function turnMode() { go(modes[(modes.indexOf(mode) + 1) % modes.length]) }
-    function show(i) { if (routes[i]) { index = i; step = -1; found() } }
+    function show(i) { if (routes[i]) { index = i; step = -1; spot = -1; found() } }
     function same(a, b) { return a.lat.toFixed(5) === b.lat.toFixed(5) && a.lng.toFixed(5) === b.lng.toFixed(5) }
 
     // What a click on the map gives (MapView's asked), as a place: its address comes after (name)
-    function spot(at) {
+    function pointAt(at) {
         return { id: at.id || "", name: at.name || at.lat.toFixed(5) + ", " + at.lng.toFixed(5), unnamed: !at.name, glyph: "map-pin", kind: "",
                  brief: "", address: [], lat: at.lat, lng: at.lng, zoom: 16 }
     }
-    function name(end) {
-        const p = root[end]
+    // A point just clicked, whose card hadn't its address yet: it is asked for here
+    function whole(p) { return !p.id && !p.kind && /^-?\d+\.\d{5}, -?\d+\.\d{5}$/.test(p.name) ? pointAt({ lat: p.lat, lng: p.lng }) : p }
+    function name(p) {
         if (!p || !p.unnamed) return
         namer.run(lookup.args("here", "--", p.lat + "," + p.lng), there => {
             if (!there || !there.name) return               // its coordinates do
             const named = Object.assign({}, p, { name: there.name, unnamed: false })
-            if (from === p) from = named
-            else if (to === p) to = named                   // swapped meanwhile, too
+            if (from === p) from = named                    // wherever it is by now
+            else if (to === p) to = named
+            else if (stops.includes(p)) stops = stops.map(s => s === p ? named : s)
         })
     }
 
@@ -89,29 +131,30 @@ Item {
     function ask(quietly) {
         still = quietly === true
         asker.drop()
-        routes = []; index = 0; step = -1; trouble = ""
+        routes = []; index = 0; step = -1; spot = -1; trouble = ""
         if (open && from && to) wait.restart(); else wait.stop()
     }
     Timer {
         id: wait
         interval: 300
-        onTriggered: asker.ask(root.lookup.args("route", "--mode=" + root.mode, "--", root.at(root.from), root.at(root.to)), (d, error) => {
+        onTriggered: asker.ask(root.lookup.args("route", "--mode=" + root.mode, ...root.via, "--", root.at(root.from), root.at(root.to)), (d, error) => {
             root.trouble = error
             if (!d) return
             root.routes = d.routes
             if (!root.still) root.found()
         })
     }
+    readonly property var via: stops.map(s => "--via=" + at(s))
     function at(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
 
-    // Over a restart (AppPlace): the ends and the mode; the way is read again, from the disk mostly. Not one from Current
+    // Over a restart (AppPlace): the places and the mode; the way is read again, from the disk mostly. Not one from Current
     // location (now): it would be on the disk, and no longer true
-    readonly property var kept: open && from && to && !from.now && !to.now ? { from: bare(from), to: bare(to) } : null
-    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, lat: p.lat, lng: p.lng } }
+    readonly property var kept: open && from && to && !places.some(p => p.now) ? { from: bare(from), to: bare(to), stops: stops.map(bare) } : null
+    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, kind: p.kind || "", lat: p.lat, lng: p.lng } }
     function restore(k) {
         const whole = p => p && typeof p.name === "string" && typeof p.lat === "number" && typeof p.lng === "number"
         if (!k || !whole(k.from) || !whole(k.to)) return
-        from = k.from; to = k.to; open = true
+        from = k.from; to = k.to; stops = Array.isArray(k.stops) ? k.stops.filter(whole).slice(0, most) : []; open = true
         ask(true)
     }
     Ask { id: asker; command: root.lookup.command }

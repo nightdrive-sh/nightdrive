@@ -56,7 +56,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's ends and stops to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
 
 ## Services nearby
 
@@ -89,15 +89,21 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 *Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map and its steps in the sidebar, where a click on one shows its place. Alternative routes, when there are any, are grey: click one, or its row.
 
+**Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar asks for a place and puts it last, before the destination. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops and no place twice, and with stops there are no alternative routes. Time spent at a stop isn't counted.
+
 | Keys | |
 | --- | --- |
 | `m` | Switch between Car, Bike and Walk. A new route starts with the one last used, or the default chosen in Settings |
-| `b` | Reverse the route |
+| `b` | Reverse the route, its stops too |
+| `n` | Add a stop: the open place, or one you choose. Without a route, a new one |
+| `⌥↑` `⌥↓` in the sidebar | Move a stop, the start or the destination |
+| `d` in the sidebar | Remove a stop (`⌘Z` brings it back) |
+| `⏎` in the sidebar | Choose another place in a stop's stead |
 | `1`–`3` | Alternative routes, the best first |
-| `j` `k` in the sidebar | Next, previous route or step |
+| `j` `k` in the sidebar | Next, previous place, route or step |
 | `Esc` | Close the route |
 
-- `maps route FROM TO [--mode car|bike|foot]` gives the directions, by car unless Settings says otherwise; each end is coordinates, `home`, `work`, a favourite's name, or an address or a place. `--json` for scripts.
+- `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions, by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. `--json` for scripts (`parts`: from each place to the next).
 - Times know nothing of the traffic, and there is no guidance as you go.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
@@ -113,7 +119,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 - On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone.
 - It doesn't know your car: neither its range nor where you should stop.
 - What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
-- `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
+- `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
 
 The places and prices are read once a day, the free ones each minute while they show (every five when you are in another window).
 

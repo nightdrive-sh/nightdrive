@@ -121,6 +121,9 @@ class Chargers(unittest.TestCase):
         self.assertEqual(way["power"], 50)
         slow = self.ask("cli.py", "chargers", "--json", "--power=0", "--route", FROM, TO)["sites"]
         self.assertEqual(len(slow), 4)
+        by = self.ask("cli.py", "chargers", "--json", "--route", FROM, TO, "--via", "60.18,24.93")
+        self.assertEqual((by["stops"][0]["lat"], by["way"]["metres"]), (60.18, 2 * way["way"]["metres"]))
+        self.assertIn("--via needs --route", self.run_it("cli.py", "chargers", "--via", STOCKMANN).stderr)
         words = self.run_it("cli.py", "chargers", "--near", STOCKMANN).stdout
         self.assertIn("Stockmann Helsinki, Mannerheimintie 1, Helsinki  180 kW  3 of 4 free  0.35 €/kWh", words)
         self.assertIn("availability unknown", words)
@@ -159,6 +162,8 @@ class Chargers(unittest.TestCase):
         self.assertEqual((first["name"], first["kw"], first["points"], first["free"], first["price"]), ("Stockmann Helsinki", 180, 2, 1, "0.35 €/kWh"))
         d = self.ask("claude.py", "chargers", "--route", FROM, TO)
         self.assertEqual((len(d["chargers"]), d["at_least_kw"], d["country"]), (3, 50, "Finland"))
+        by = self.ask("claude.py", "chargers", "--route", FROM, TO, "--via", "60.18,24.93", "--power=50")
+        self.assertEqual(by["stops"][0]["at"], "60.18000,24.93000")
         self.assertIsNone(d["chargers"][2]["free"], "not known is no zero")
 
 

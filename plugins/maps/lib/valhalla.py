@@ -1,7 +1,7 @@
 """The way from one place to another: Valhalla on FOSSGIS's public server (valhalla1.openstreetmap.de), by car, by bike or on
-foot. Its rules, as routing.openstreetmap.de/about.html quotes them: a request a second at most (fetch.get's gap), a User-Agent
+foot, also by stops on the way. Its rules, as routing.openstreetmap.de/about.html quotes them: a request a second at most (fetch.get's gap), a User-Agent
 that names the app, no heavy use, the credit and a link to fix the map in sight (app/MapFoot.qml). So one route is asked at a
-time, only once both ends are known, and kept for a day: it knows nothing of the traffic."""
+time, only once all its places are known, and kept for a day: it knows nothing of the traffic."""
 import json
 import os
 import re
@@ -13,6 +13,7 @@ GAP = 0 if os.environ.get("MAPS_VALHALLA") else 1.1
 AGE = 24 * 3600
 TIMEOUT = 25            # seconds: across a continent takes it a while
 OTHERS = 2              # other ways asked for beside the best one
+STOPS = 8               # between the two ends: FOSSGIS's server takes ten places in all (its error 150)
 MODES = {"car": "auto", "bike": "bicycle", "foot": "pedestrian"}
 WORDS = {"car": "by car", "bike": "by bike", "foot": "on foot"}
 
@@ -41,22 +42,29 @@ def decode(text):
     return out
 
 
+def _said(m, on):
+    """A manoeuvre in words. Valhalla calls each stop's arrival one at the destination"""
+    return re.sub(r"\bdestination\b", "stop", m["instruction"]) if on and GLYPHS.get(m["type"]) == "flag" else m["instruction"]
+
+
 def _route(trip):
-    line, steps, streets = [], [], {}
-    for leg in trip["legs"]:
-        start = len(line)
+    """parts: from each place to the next, { metres, seconds, step and point (where it begins in steps and line) }"""
+    line, steps, parts, streets = [], [], [], {}
+    for n, leg in enumerate(trip["legs"]):
+        start, on = len(line), n < len(trip["legs"]) - 1
         line += decode(leg["shape"])
+        parts.append({"metres": round(leg["summary"]["length"] * 1000), "seconds": round(leg["summary"]["time"]), "step": len(steps), "point": start})
         for m in leg["maneuvers"]:
             metres = round(m["length"] * 1000)
             first, last = start + m["begin_shape_index"], start + m["end_shape_index"]
             lng, lat = line[first]
-            steps.append({"text": m["instruction"], "glyph": GLYPHS.get(m["type"], "arrow-up"), "metres": metres, "seconds": round(m["time"]),
+            steps.append({"text": _said(m, on), "glyph": GLYPHS.get(m["type"], "arrow-up"), "metres": metres, "seconds": round(m["time"]),
                           "lat": lat, "lng": lng, "first": first, "last": last})
             for name in (m.get("street_names") or [])[:1]:
                 streets[name] = streets.get(name, 0) + metres
     s = trip["summary"]
     return {"metres": round(s["length"] * 1000), "seconds": round(s["time"]), "toll": bool(s.get("has_toll")), "ferry": bool(s.get("has_ferry")),
-            "via": sorted(streets, key=streets.get, reverse=True), "line": line, "steps": steps,
+            "via": sorted(streets, key=streets.get, reverse=True), "line": line, "steps": steps, "parts": parts,
             "box": [min(p[0] for p in line), min(p[1] for p in line), max(p[0] for p in line), max(p[1] for p in line)]}
 
 
@@ -66,18 +74,23 @@ def _refused(mode):
         if code == 154:
             most = re.search(r"(\d+) meters", said)
             return f"Too far {WORDS[mode]}" + (f": the limit is {int(most[1]) // 1000} km in a straight line." if most else ".")
+        if code == 150:
+            return f"Too many stops: at most {STOPS}."
         if code == 171:
-            return "There is no road or path near the start or destination."
+            return "There is no road or path near one of the places."
         if code in (170, 441, 442):
             return f"No route found {WORDS[mode]}."
         return None
     return words
 
 
-def route(start, end, mode="car"):
-    """The ways between two points, (lat, lng) each, the best first"""
-    asked = {"locations": [{"lat": round(lat, 5), "lon": round(lng, 5)} for lat, lng in (start, end)],
-             "costing": MODES[mode], "alternates": OTHERS, "language": "en-US", "units": "kilometers"}
+def route(places, mode="car"):
+    """The ways through two or more points, (lat, lng) each, the best first; with stops between the ends there is only one, as
+    Valhalla has other ways between two points alone"""
+    if len(places) > STOPS + 2:
+        raise fetch.Error(f"Too many stops: at most {STOPS}.")
+    asked = {"locations": [{"lat": round(lat, 5), "lon": round(lng, 5)} for lat, lng in places],
+             "costing": MODES[mode], **({"alternates": OTHERS} if len(places) == 2 else {}), "language": "en-US", "units": "kilometers"}
     d = fetch.get(BASE, "route", {"json": json.dumps(asked, separators=(",", ":"))}, AGE, GAP, service="route service", timeout=TIMEOUT,
                   refused=_refused(mode))
     try:

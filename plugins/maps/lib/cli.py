@@ -80,13 +80,33 @@ def long(seconds):
     return f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
 
 
+def places(start, via, last, lang):
+    """A route's places in their order"""
+    if len(via) > valhalla.STOPS:       # before each is searched for
+        raise fetch.Error(f"Too many stops: at most {valhalla.STOPS}.")
+    return [end(w, lang) for w in (start, *via, last)]
+
+
+def through(d):
+    return " → ".join(p["name"] for p in (d["from"], *d["stops"], d["to"]))
+
+
+def letter(n):
+    """The n:th place of a route, as the window has it"""
+    return chr(ord("A") + n)
+
+
 def tell_route(d):
     imperial = prefs.imperial()
-    print(f"{d['from']['name']} → {d['to']['name']}, {valhalla.WORDS[d['mode']]}")
+    print(f"{through(d)}, {valhalla.WORDS[d['mode']]}")
     for i, r in enumerate(d["routes"]):
         more = [f"via {r['via']}"] * bool(r["via"]) + ["toll"] * r["toll"] + ["ferry"] * r["ferry"]
         print(f"{'' if i == 0 else 'or '}{long(r['seconds'])}, {far(r['metres'], imperial)}{'  (' + ', '.join(more) + ')' if more else ''}")
-        for s in r["steps"] if i == 0 else []:
+        heads = {p["step"]: (n, p) for n, p in enumerate(r["parts"])} if d["stops"] else {}
+        for at, s in enumerate(r["steps"] if i == 0 else []):
+            if at in heads:
+                n, p = heads[at]
+                print(f"{letter(n)} → {letter(n + 1)}  {long(p['seconds'])}, {far(p['metres'], imperial)}")
             print(f"  {far(s['metres'], imperial) if s['metres'] else '':>8}  {s['text']}")
 
 
@@ -99,8 +119,10 @@ def power(text):
 def chargers(a):
     import chargers as points
     if a.route:
-        ends = [end(w, a.lang) for w in a.route]
-        return {"from": ends[0], "to": ends[1], **points.between(*ends, a.connector, a.power, a.way)}
+        all_of = places(a.route[0], a.via, a.route[1], a.lang)
+        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], **points.between(all_of, a.connector, a.power, a.way)}
+    if a.via:
+        raise fetch.Error("--via needs --route FROM TO.")
     at = a.near or last()[0]
     if not at:
         raise fetch.Error("Give a location: --near LAT,LNG or --route FROM TO.")
@@ -110,7 +132,7 @@ def chargers(a):
 def tell_chargers(d):
     imperial = prefs.imperial()
     if "way" in d:
-        print(f"{d['from']['name']} → {d['to']['name']}, {far(d['way']['metres'], imperial)}: {d['power']} kW or more")
+        print(f"{through(d)}, {far(d['way']['metres'], imperial)}: {d['power']} kW or more")
     for s in d["sites"]:
         free = f"{s['free']} of {s['total']} free" if s["state"] != "unknown" else "availability unknown"
         slower = f" ({s['kw_free']:g} kW)" if 0 < s["kw_free"] < s["kw"] else ""
@@ -184,14 +206,18 @@ def main():
     s.add_argument("--zoom", type=float, default=18)
     s = command("link", "read a geo: link")
     s.add_argument("uri")
+    def via(s):
+        s.add_argument("--via", action="append", default=[], metavar="STOP", help=f"a stop on the way, in their order (repeatable, at most {valhalla.STOPS})")
     s = command("route", "directions from one place to another")
     s.add_argument("start", metavar="FROM", help="LAT,LNG, home, work, a favourite's name, an address or a place")
     s.add_argument("end", metavar="TO")
+    via(s)
     s.add_argument("--mode", choices=valhalla.MODES, help="default: the one in Maps' settings, or car")
     s = command("chargers", "charging points near a place or along a driving route (Finland)")
     where = s.add_mutually_exclusive_group()
     where.add_argument("--near", type=point, help="LAT,LNG (default: the last map view)")
     where.add_argument("--route", nargs=2, metavar=("FROM", "TO"), help="along a route; FROM and TO as in maps route")
+    via(s)
     s.add_argument("--power", type=power, help="minimum kW (default: any, or 50 along a route)")
     s.add_argument("--connector", choices=("ccs", "type2", "chademo"), default="")
     s.add_argument("--limit", type=limit, default=10, help="how many to list near a place")
@@ -215,8 +241,9 @@ def main():
         elif a.do == "here":
             found = nominatim.here(*a.point, a.zoom, a.lang)
         elif a.do == "route":
-            ends, mode = [end(w, a.lang) for w in (a.start, a.end)], a.mode or prefs.mode()
-            found = {"mode": mode, "from": ends[0], "to": ends[1], "routes": valhalla.route(*((p["lat"], p["lng"]) for p in ends), mode)}
+            all_of, mode = places(a.start, a.via, a.end, a.lang), a.mode or prefs.mode()
+            found = {"mode": mode, "from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1],
+                     "routes": valhalla.route([(p["lat"], p["lng"]) for p in all_of], mode)}
         elif a.do == "chargers":
             found = chargers(a)
         elif a.do == "where":

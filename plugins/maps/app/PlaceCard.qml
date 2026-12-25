@@ -27,6 +27,8 @@ AppFloatCard {
     signal copied(string text, string what)
     signal saveAsked()
     signal routeAsked()
+    property bool stoppable: false      // a route is open, and this place isn't on it
+    signal stopAsked()
 
     readonly property string website: {
         const its = charging && chargers.card ? (chargers.card.operators.find(o => /^https?:/.test(o.website)) || {}).website : ""
@@ -169,6 +171,7 @@ AppFloatCard {
             Flow {
                 width: parent.width
                 spacing: 8
+                AppButton { visible: root.stoppable; c: root.c; glyph: "plus"; label: "Add stop"; tip: "Add to the route as a stop"; keys: "n"; tipAlign: "left"; onClicked: root.stopAsked() }
                 AppButton { c: root.c; glyph: "route"; label: "Directions"; tip: "Directions to this place"; keys: "⇧R"; tipAlign: "left"; onClicked: root.routeAsked() }
                 AppButton {
                     c: root.c; glyph: root.usual || root.saved ? "pencil" : "star"; label: root.usual ? "Change address" : root.saved ? "Edit" : "Save"

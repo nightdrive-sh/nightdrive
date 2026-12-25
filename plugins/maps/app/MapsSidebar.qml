@@ -4,8 +4,8 @@ import qs
 import qs.kit
 
 // Beside the map: Favourites (the places saved, and your Places), and under them the places looked up last that aren't among
-// them. Each row goes there. The rows are one list to the keys: Favourites first, then Recents. With a route open its ends are
-// on top (RoutePane), and while services are searched for they have the sidebar (ServiceList); its ways and steps are the rows then, but while an end is picked, when these give one.
+// them. Each row goes there. The rows are one list to the keys: Favourites first, then Recents. With a route open its places are
+// on top (RoutePane), and while services are searched for they have the sidebar (ServiceList); its places, ways and steps are the rows then (RouteHands), but while a place is picked, when these give one.
 AppSidebar {
     id: root
     required property QtObject favourites
@@ -21,6 +21,9 @@ AppSidebar {
     property var recents: []            // [{ place, at }], at: its place in Lookup's
     property int index: -1              // the row picked, in both
     readonly property int saved: rows.length
+    signal stopRemoved(int index)       // one of the route's places
+    signal stopAsked()                  // another is wanted
+    readonly property int under: route.places.length + route.routes.length     // where the steps begin among the rows
     signal picked(int index)            // by a click; the keys' pick comes through AppKeys
     signal menuAsked(var place, bool recent, point at)      // a right click: PlaceMenu, at a point of the window's
     title: "Maps"
@@ -57,6 +60,8 @@ AppSidebar {
         c: root.c; route: root.route
         index: root.steps ? root.index : -1; active: root.activeFocus
         onShown: i => root.picked(i)
+        onRemoved: i => root.stopRemoved(i)
+        onAddAsked: root.stopAsked()
     }
     AppSegments {
         visible: root.steps && root.chargers.byCar && !!root.route.way
@@ -72,15 +77,15 @@ AppSidebar {
         active: root.steps && root.charging; visible: active
         sourceComponent: RouteChargers {
             c: root.c; chargers: root.chargers
-            at: root.index - root.route.routes.length; active: root.activeFocus
-            onShown: i => root.picked(root.route.routes.length + i)
+            at: root.index - root.under; active: root.activeFocus
+            onShown: i => root.picked(root.under + i)
         }
     }
     RouteSteps {
         visible: root.steps && !root.charging
         c: root.c; route: root.route
         active: root.activeFocus
-        onShown: i => root.picked(root.route.routes.length + i)
+        onShown: i => root.picked(root.under + i)
     }
     AppNavSection { visible: root.own; c: root.c; text: "Favourites" }
     Repeater {

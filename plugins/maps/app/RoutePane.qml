@@ -4,7 +4,7 @@ import qs
 import qs.kit
 import "MapMath.js" as M
 
-// The sidebar's top while a route is open: where from, where to, how, and the ways found. Under it come its steps
+// The sidebar's top while a route is open: its places (RoutePlaces), how, and the ways found. Under it come its steps
 // (RouteSteps), or Favourites and Recents while an end is picked (MapsSidebar).
 ColumnLayout {
     id: root
@@ -12,48 +12,24 @@ ColumnLayout {
     required property QtObject route
     property int index: -1              // the row of the sidebar's the keys are on
     property bool active: false
+    readonly property int ways: route.places.length      // the rows before the ways
     signal shown(int index)
+    signal removed(int index)           // one of the places
+    signal addAsked()
     spacing: 2
-
-    component End: Rectangle {
-        id: end
-        property string which
-        property string word
-        readonly property var place: root.route[which]
-        readonly property bool picked: root.route.picking === which
-        Layout.fillWidth: true
-        implicitHeight: 34
-        radius: 8
-        color: picked ? root.c.sel : over.hovered ? root.c.hover : "transparent"
-        border.color: picked ? root.c.primary : root.c.line
-        Text {
-            id: label
-            x: 12; anchors.verticalCenter: parent.verticalCenter
-            width: 36
-            textFormat: Text.PlainText
-            text: end.word
-            color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
-        }
-        Text {
-            anchors { left: label.right; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            text: end.place ? end.place.name : end.picked ? "Search or click the map" : "Choose a place"
-            color: end.place ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
-        }
-        HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.route.choose(end.which) }
-    }
 
     RowLayout {
         Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset
         spacing: 4
-        ColumnLayout {
-            spacing: 6
-            End { which: "from"; word: "From" }
-            End { which: "to"; word: "To" }
+        RoutePlaces {
+            c: root.c; route: root.route
+            index: root.index; active: root.active
+            onRemoved: i => root.removed(i)
+            onAddAsked: root.addAsked()
         }
         ColumnLayout {
+            Layout.alignment: Qt.AlignTop
+            Layout.topMargin: 4
             spacing: 14
             Layout.preferredWidth: 26
             AppIconButton { c: root.c; glyph: "x"; tip: "Close route"; keys: "Esc"; tipAlign: "right"; onClicked: root.route.close() }
@@ -62,7 +38,7 @@ ColumnLayout {
     }
     AppSegments {
         Layout.fillWidth: true
-        Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 6
+        Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.topMargin: 6; Layout.bottomMargin: 6
         c: root.c; glyphs: true; fills: true
         options: [{ label: "Car", glyph: "car", tip: "By car", keys: "m" }, { label: "Bike", glyph: "bike", tip: "By bike", keys: "m" },
                   { label: "Walk", glyph: "footprints", tip: "On foot", keys: "m" }]
@@ -92,9 +68,9 @@ ColumnLayout {
             glyph: ({ car: "car", bike: "bike", foot: "footprints" })[root.route.mode]
             glyphColor: taken ? root.c.accent : root.c.dim
             implicitHeight: 50
-            selected: root.index === index
+            selected: root.index === root.ways + index
             active: root.active
-            onClicked: root.shown(index)
+            onClicked: root.shown(root.ways + index)
             Column {
                 anchors { left: parent.left; leftMargin: 40; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 spacing: 1

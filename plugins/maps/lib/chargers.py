@@ -203,9 +203,9 @@ def along(way, connector="", power=0, aside=ASIDE):
     return {"sites": out, "read": now["read"], "trouble": now["trouble"], "country": source.COUNTRY}
 
 
-def between(start, end, connector="", power=None, number=0):
-    """Those along one of the car's ways between two places of the search's, fast ones unless a power is given"""
-    ways = valhalla.route((start["lat"], start["lng"]), (end["lat"], end["lng"]), "car")
+def between(places, connector="", power=None, number=0):
+    """Those along one of the car's ways through places of the search's, fast ones unless a power is given"""
+    ways = valhalla.route([(p["lat"], p["lng"]) for p in places], "car")
     if number >= len(ways):
         raise fetch.Error("That route is no longer available.")
     least = FAST if power is None else power

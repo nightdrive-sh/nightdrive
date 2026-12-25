@@ -54,6 +54,8 @@ Item {
     // The marks on the map: with a route's listed (`listed`, else null), those alone
     property var listed: null
     readonly property var marks: !on ? null : listed ? listed.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total]) : sites || []
+    // Whether a place has a mark of the layer's now
+    function marked(p) { return on && (isOne(p) || p.kind === osmKind) && marks.some(s => M.metres(p.lng, p.lat, s[0], s[1]) < 60) }
     // The picked one's, or null. A saved place may be a little off its site (lib/chargers.py's NEAR) until its card has told
     // which it is; one the filter leaves out has its mark from the card
     readonly property var mark: {
@@ -94,11 +96,11 @@ Item {
     }
 
     // The route's
-    readonly property string along: on && byCar && route.way ? JSON.stringify([route.at(route.from), route.at(route.to), route.index].concat(filter)) : ""
+    readonly property string along: on && byCar && route.way ? JSON.stringify([route.places.map(route.at), route.index].concat(filter)) : ""
     onAlongChanged: { beside = null; besideTrouble = ""; readBeside() }
     function readBeside() {
         if (!along) { finder.drop(); return }
-        finder.ask(lookup.args("chargers", "--way=" + route.index, ...filter, "--route", route.at(route.from), route.at(route.to)), (d, error) => {
+        finder.ask(lookup.args("chargers", "--way=" + route.index, ...route.via, ...filter, "--route", route.at(route.from), route.at(route.to)), (d, error) => {
             besideTrouble = error || d.trouble
             if (d) beside = d
         })

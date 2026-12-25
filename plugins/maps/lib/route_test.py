@@ -77,7 +77,7 @@ class Route(unittest.TestCase):
 
     def test_refused(self):
         for code, said, want in ((154, "Path distance exceeds the max distance limit: 100000 meters", "Too far on foot: the limit is 100 km in a straight line."),
-                                 (171, "No suitable edges near location", "There is no road or path near the start or destination."),
+                                 (171, "No suitable edges near location", "There is no road or path near one of the places."),
                                  (442, "No path could be found for input", "No route found on foot."),
                                  (999, "?", "The route service returned an error (400).")):
             self.asked.refuse = (400, {"error_code": code, "error": said})
@@ -110,6 +110,27 @@ class Route(unittest.TestCase):
             d = self.ask(*ends)
             self.assertEqual((d["from"]["name"], d["to"]["name"], d["routes"][0]["metres"]), ("Home", "Work", 2653))
         self.assertIn("Home → Work, by car", self.run_cli("home", "work").stdout)
+
+    def test_by_stops(self):
+        d = self.ask(FROM, TO, "--via", "60.175,24.93", "--via=-33.85,24.9")
+        self.assertEqual([p["name"] for p in d["stops"]], ["60.17500, 24.93000", "-33.85000, 24.90000"])
+        asked = self.asked[-1][1]
+        self.assertEqual([p["lat"] for p in asked["locations"]], [60.1709, 60.175, -33.85, 60.1868], "the stops in the order given")
+        self.assertNotIn("alternates", asked, "it has other ways between two places alone")
+        (way,), n = d["routes"], len(self.ask(FROM, TO)["routes"][0]["steps"])
+        self.assertEqual([(p["metres"], p["seconds"], p["step"]) for p in way["parts"]], [(2653, 579, 0), (2653, 579, n), (2653, 579, 2 * n)])
+        self.assertEqual(way["line"][way["parts"][1]["point"]], way["line"][0], "each part's own beginning on the line")
+        self.assertEqual(way["metres"], 3 * 2653)
+        arrivals = [way["steps"][i * n - 1]["text"] for i in (1, 2, 3)]
+        self.assertTrue(all("stop" in t and "destination" not in t for t in arrivals[:2]) and "destination" in arrivals[2], arrivals)
+        said = self.run_cli(FROM, TO, "--via", "60.175,24.93").stdout
+        self.assertIn("→ 60.17500, 24.93000 →", said)
+        self.assertIn("\nA → B  10 min, 2.7 km\n", said)
+        self.assertIn("\nB → C  10 min, 2.7 km\n", said)
+        self.assertEqual(len(self.ask(FROM, TO)["routes"][0]["parts"]), 1)
+        asked = len(self.asked)
+        r = self.run_cli(FROM, TO, *[f"--via=60.17,24.{n}" for n in range(10, 19)])
+        self.assertEqual((r.returncode, r.stderr.strip(), len(self.asked)), (1, "Too many stops: at most 8.", asked))
 
     def test_in_words(self):
         r = self.run_cli(FROM, TO)

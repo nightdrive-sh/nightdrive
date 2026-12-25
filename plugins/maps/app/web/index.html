@@ -27,6 +27,10 @@
   .mark i { transition: transform .15s, box-shadow .15s }
   .mark.picked i, .far .mark.picked i { transform: scale(1.25); color: var(--edge); box-shadow: 0 0 0 2.5px var(--mark), 0 0 0 4px var(--edge), 0 2px 8px #0008 }
   .mark.picked b, .far .mark.picked b { top: 36px; visibility: visible }
+  /* A route's place (marks.js): its letter on a disc, or bare in the end's pin. Over the favourites' marks */
+  .letter { box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--edge); background: var(--mark); color: var(--edge);
+            font: 700 13px/20px var(--names); text-align: center; box-shadow: 0 1px 4px #0006; z-index: 2 }
+  .letter.bare { position: absolute; top: 3px; left: 3px; border-color: transparent; background: none; box-shadow: none }
   /* Where this computer is (here.js): the same size from any height, the Place's name under it */
   .here, .here.mark { width: 20px; height: 20px }
   .here i, .here.mark i, .far .here.mark i { display: block; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #fff;
