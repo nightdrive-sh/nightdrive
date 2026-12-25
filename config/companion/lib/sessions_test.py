@@ -19,7 +19,7 @@ class WindowTest(unittest.TestCase):
         s = sessions.Sessions()
         runs = {sessions.SESSIONS: found, "clients": clients, "activewindow": {}}
         with mock.patch.object(sessions, "_run_json", lambda argv, d: runs.get(argv[-1], d)), \
-                mock.patch.object(sessions.sessionscan, "scan", lambda script: (runs[script], True)), \
+                mock.patch.object(sessions.sessionscan.Scan, "scan", lambda self, script: (runs[script], True)), \
                 mock.patch.object(sessions.transcript, "last", return_value=""), \
                 mock.patch.object(sessions, "STATE", tempfile.mkdtemp()):
             s.look()
@@ -46,7 +46,7 @@ class ParentTest(unittest.TestCase):
     def tiles(self, found, clients=()):
         runs = {sessions.SESSIONS: found, "clients": list(clients), "activewindow": {}}
         with mock.patch.object(sessions, "_run_json", lambda argv, d: runs.get(argv[-1], d)), \
-                mock.patch.object(sessions.sessionscan, "scan", lambda script: (runs[script], True)), \
+                mock.patch.object(sessions.sessionscan.Scan, "scan", lambda self, script: (runs[script], True)), \
                 mock.patch.object(sessions.transcript, "last", return_value=""), \
                 mock.patch.object(sessions, "STATE", tempfile.mkdtemp()):
             return sessions.Sessions().look()

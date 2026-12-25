@@ -6,8 +6,10 @@ counts as none only once a scan has answered. The real `cached` runs a stand-in 
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -30,6 +32,12 @@ class ScanTest(unittest.TestCase):
         shutil.copy(CACHED, self.tmp)
         self.script = os.path.join(self.tmp, "claude-sessions")
         self.clients = CLIENTS
+        # A live process named claude, for the window's session
+        claude = os.path.join(self.tmp, "claude")
+        shutil.copy(shutil.which("sleep"), claude)
+        self.claude = subprocess.Popen([claude, "60"])
+        self.addCleanup(self.end)
+        self.window = {**WINDOW, "pid": self.claude.pid}
         for p in (mock.patch.object(sessions, "SESSIONS", self.script),
                   mock.patch.object(sessions, "_run_json",
                                     lambda argv, d: self.clients if argv[-1] == "clients" else d),
@@ -42,6 +50,10 @@ class ScanTest(unittest.TestCase):
         os.environ.pop("XDG_RUNTIME_DIR", None)
         self.sessions = sessions.Sessions()
 
+    def end(self):
+        self.claude.kill()
+        self.claude.wait()
+
     def look(self, rows, code=0, before=""):
         with open(self.script, "w") as f:
             f.write(f"#!/bin/bash\n{before}\ncat <<'END'\n{'' if rows is None else json.dumps(rows)}\nEND\nexit {code}\n")
@@ -51,23 +63,54 @@ class ScanTest(unittest.TestCase):
     BOTH = ["0xa1", "run-" + RUN["id"]]
 
     def test_a_scan_too_slow_keeps_them(self):
-        self.assertEqual(self.look([WINDOW, RUN]), self.BOTH)
+        self.assertEqual(self.look([self.window, RUN]), self.BOTH)
         self.assertFalse(self.sessions.blind)
-        with mock.patch.object(sessionscan, "TIMEOUT", 0.3):
-            self.assertEqual(self.look([], before="exec sleep 2"), self.BOTH)
+        with mock.patch.object(sessionscan, "TIMEOUT", 0.2):
+            self.assertEqual(self.look([], before="sleep 1"), self.BOTH)
         self.assertTrue(self.sessions.blind)          # nor are they written to the Hub as they were
-        self.assertEqual(self.look([]), [])           # it answered: they ended
+        self.assertEqual(self.sessions.look(), [])    # the same scan's answer, late: they ended
         self.assertTrue(self.sessions.known)
 
+    def test_a_scan_that_never_ends_is_stopped(self):
+        with mock.patch.object(sessionscan, "TIMEOUT", 0.2), mock.patch.object(sessionscan, "GIVE_UP", 0):
+            began = time.monotonic()
+            self.look([], before="sleep 30")
+            self.assertLess(time.monotonic() - began, 10)
+        self.assertIsNone(self.sessions.scan.running)
+        self.assertEqual(self.look([RUN]), self.BOTH[1:])
+
     def test_tasks_or_hyprland_without_an_answer(self):
-        self.look([WINDOW, RUN])
-        self.assertEqual(self.look([WINDOW], code=1), self.BOTH)
+        self.look([self.window, RUN])
+        self.assertEqual(self.look([self.window], code=1), self.BOTH)
         self.assertEqual(self.look(None, code=1), self.BOTH)
         self.clients = None
-        self.assertEqual(self.look([WINDOW, RUN]), self.BOTH)
+        self.assertEqual(self.look([self.window, RUN]), self.BOTH)
         self.assertTrue(self.sessions.blind)
         self.clients = []                             # the window closed, whatever the scan says
         self.assertEqual(self.look(None, code=1), self.BOTH[1:])
+
+    def test_an_ended_session_isnt_typed_into(self):
+        """Its terminal is still open, with a shell in it"""
+        self.look([self.window, RUN])
+        self.assertEqual(self.look([], code=1), self.BOTH[1:])      # the windows were read: it isn't among them
+        self.look([self.window, RUN])
+        self.end()
+        self.assertEqual(self.look(None, code=1), self.BOTH[1:])
+        with self.assertRaises(ValueError):
+            self.sessions.window("0xa1")
+
+    def test_a_run_now_in_a_terminal_is_there_once(self):
+        self.look([RUN])
+        self.assertEqual(self.look([{**self.window, "id": RUN["id"]}], code=1), ["0xa1"])
+
+    def test_not_known_before_hyprland_answered(self):
+        self.clients = None
+        with mock.patch.object(sessions.shutil, "which", return_value="/usr/bin/hyprctl"):
+            self.assertEqual(self.look([self.window]), [])
+            self.assertFalse(self.sessions.known)
+            self.clients = CLIENTS
+            self.assertEqual(self.look([self.window]), ["0xa1"])
+            self.assertTrue(self.sessions.known)
 
     def test_not_known_before_the_first_answer(self):
         self.assertEqual(self.look(None, code=1), [])

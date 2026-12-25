@@ -13,6 +13,7 @@ them tiles whose id is run-<session id>, answered through the `tasks` command (#
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 
@@ -132,13 +133,13 @@ class Sessions:
         self.active = {}               # the window that has the keyboard: where the dictation button types
         self.runs = {}                 # the Tasks runs the last look found: their id → taskruns.Run
         self.scan = sessionscan.Scan()
-        self.clients = {}              # Hyprland's windows as it last told them, by address
+        self.clients = None            # Hyprland's windows as it last told them, by address; None: not once yet
         self.blind = False             # the last look had no answer from Hyprland, or none whole from the scan
 
     @property
     def known(self):
         """Whether an empty list means no sessions, not that none could be read yet"""
-        return self.scan.known
+        return self.scan.known and (self.clients is not None or not shutil.which("hyprctl"))
 
     def look(self):
         # The bar's last scan while it is a few seconds old (topbar/scripts/cached, #3999), else a scan of its own
@@ -150,7 +151,7 @@ class Sessions:
         self.blind = not (answered and self.scan.whole)
         if answered:
             self.clients = {c.get("address"): c for c in got}
-        clients = self.clients
+        clients = self.clients or {}
         win = _run_json(["hyprctl", "-j", "activewindow"], {})
         active = win.get("address", "") if isinstance(win, dict) else ""
         out, seen, listed, runs = [], {}, {}, {}
