@@ -39,6 +39,7 @@ GridLayout {
 
     // The picked screen: the main one until one is picked, and one that went (a device let go) gives its turn
     property string picked: ""
+    readonly property string at: picked         // what show() takes to come back here
     readonly property var current: screens.byId(picked) || screens.screens.find(s => s.main && s.on) || screens.screens[0] || null
     function cycle(d) {
         const l = screens.screens

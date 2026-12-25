@@ -20,7 +20,9 @@ ShellRoot {
         implicitWidth: 960
         implicitHeight: 680
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: quit()
+        // The user's own close: the next start has the page alone
+        function quit() { settingsKeep.close(); Qt.quit() }
 
         AppLook { id: c; compact: win.width < 900 }
         KeyHelp { id: keyHelp }
@@ -206,6 +208,7 @@ ShellRoot {
             function openAt(page: string, row: string): void { openView(page, row, "") }
             // With what to show in a row's view: an output in Arrange displays, "AREA" or "AREA details" in Claude's access
             function openView(page: string, row: string, what: string): void {
+                settingsKeep.drop()
                 search.text = ""
                 win.place(page, row, what)
                 keys.toList()         // not by keys: that would pick the first row in place of one not there
@@ -245,7 +248,9 @@ ShellRoot {
                     const to = c.stepFrom(walls, win.index, d * across), row = i => Math.floor(i / across)
                     if (to >= 0 && row(to) <= row(count - 1)) win.pick(clamp(to, count))
                 }
+                navDoes: ({ quit: () => win.quit() })
                 does: ({
+                    quit: () => win.quit(),
                     open: row => win.view ? win.view.open() : win.open(row),
                     copy: () => {
                         const row = win.view || win.searching || win.grid ? null : win.shown[win.index], control = row && Rows.control(row, moved.controls)
@@ -396,10 +401,9 @@ ShellRoot {
         ClipCopy { id: clip }
     }
 
-    AppKeep {
-        name: "settings"
-        state: ({ page: win.page, row: win.searching ? "" : win.trail[0]?.id || win.shown[win.index]?.id || "", search: win.filter !== "" ? "" : search.text })
-        onLoaded: kept => { if (kept) { search.text = kept.search; win.place(kept.page, kept.row) } }
-    }
+    // Where it is, over a restart, an update and a crash (#5906)
+    SettingsKeep { id: settingsKeep; win: win; model: model; controls: moved.controls; search: search; keys: keys; list: list; walls: walls }
+    // `settings restart` (kit/app.sh) asks this first: the place is written, and comes back whole
+    IpcHandler { target: "leave"; function quit(): void { settingsKeep.leave(); Qt.quit() } }
     AppReload {}
 }
