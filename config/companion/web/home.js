@@ -21,7 +21,8 @@ import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
 import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, podcastsCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
-import { arrange, doneEditing, holding } from "./homeedit.js";
+import { arrange, doneEditing, editing, holding } from "./homeedit.js";
+import { sides } from "./homesize.js";
 import { place } from "./homelayout.js";
 import { put } from "./tile.js";
 import { keepPlace } from "./keepplace.js";
@@ -61,6 +62,7 @@ function draw(list) {
     if (el === next) next = el.nextElementSibling; else box.insertBefore(el, next);
   }
   place(box, list, sizes());
+  if (editing()) sides(box);
 }
 
 function create(t) {
@@ -100,6 +102,7 @@ new ResizeObserver(() => {
   wide = box.clientWidth;
   if (holding()) { drawn = ""; late = true; return; }
   if (box.classList.contains("sized")) keep(() => place(box, shown, sizes()));
+  if (editing()) sides(box);
 }).observe(box);
 // A picture that doesn't come leaves the icon under it
 box.addEventListener("error", e => { if (e.target.closest?.(".tf-pic")) e.target.remove(); }, true);
@@ -113,7 +116,7 @@ arrange(box, {
   drop(ids, id, size) {
     // put back where it was: nothing to keep
     if (size || ids.join(" ") !== shown.map(t => t.id).join(" ")) {
-      setOrder(moved(order(), ids, id), size ? { ...sizes(), [id]: size } : sizes());
+      setOrder(moved(order(), ids, id), size ? { ...sizes(), [id]: size } : undefined);
     }
     drawn = "";       // tried in other places meanwhile
     render();

@@ -48,6 +48,10 @@ let p = await handle("reader");
 await touch("touchStart", p.x, p.y); await sleep(100); await touch("touchEnd"); await sleep(300);
 out.tap = await ev(`document.querySelector("section.home").matches(".sized")`);
 out.still = await ev(arranging);
+// ... nor does one moved a little and let go near the size it had
+p = await handle("reader");
+await touch("touchStart", p.x, p.y); await glide(p, { x: p.x + 7, y: p.y + 3 }, 3); await sleep(100); await touch("touchEnd"); await sleep(400);
+out.wobble = await ev(`[document.querySelector("section.home").matches(".sized"), localStorage.getItem("nightdrive.home.order")]`);
 const b = await box("reader"), wide = +W > 600;
 out.dragged = await pull("reader", wide ? 176 - (b.w - 160) : b.w, 96, "resizing", 3);
 out.dropped = { ...(await box("reader")), over: await over(), order: await ev(seen) };
@@ -65,11 +69,24 @@ out.home = await ev(`import("/api.js").then(m => m.store.state.home)`);
 await hold("sessions");
 out.stops = await pull("sessions", 250, 180);
 out.stopped = await box("sessions");
+// An order alone doesn't send the sizes this page has, which may be old
+out.alone = await ev(`import("/homeorder.js").then(m => { m.setOrder(m.order()); return localStorage.getItem("nightdrive.home.order"); })`);
+// What comes next is asked for again when it didn't come
+await cmd("Network.enable"); await cmd("Network.setBlockedURLs", { urls: ["*/api/deck/playing*"] });
 // Straight down, a narrow one widens by itself
 out.down = await pull("notes", 0, 190, "", 4);
 out.music = await pull("deck", 0, 185, "", 4);
+await cmd("Network.setBlockedURLs", { urls: [] });
+// Laid out anew while they wiggle (the iPad turned), the handles are on the side with room
+if (wide) {
+  await cmd("Emulation.setDeviceMetricsOverride", { width: 820, height: 1180, screenWidth: 820, screenHeight: 1180, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  out.sides = await ev(`(() => { const h = document.querySelector("section.home"), l = h.offsetLeft + 16; return [...h.querySelectorAll(".tile.low")]
+    .filter(e => e.matches(".from-right") !== (h.clientWidth - 32 - (e.offsetLeft - l) - e.offsetWidth < e.offsetLeft - l - 1)).map(e => e.dataset.tile); })()`);
+  await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, screenWidth: +W, screenHeight: +H, deviceScaleFactor: 1, mobile: true });
+}
 await done();
-await sleep(600);
+await until(`${tile("deck")}.querySelectorAll(".tf-row").length`, 9000);
 out.excerpts = await ev(`[...${tile("notes")}.querySelectorAll(".tf-row span")].filter(e => e.textContent).length`);
 out.next = await ev(`${tile("deck")}.querySelectorAll(".tf-row").length`);
 await shot("large");
@@ -104,6 +121,9 @@ class HomeSizeTest(unittest.TestCase):
         self.assertEqual(s["hidden"], "none")
         self.assertFalse(s["tap"])
         self.assertTrue(s["still"])
+        self.assertEqual(s["wobble"], [False, None])
+        self.assertNotIn("sizes", s["alone"])
+        self.assertEqual(s.get("sides", []), [])
         self.assertEqual((s["dragged"]["at"], s["dragged"]["over"]), ("3", 0), s["dragged"])
         self.assertEqual((s["dropped"]["at"], s["dropped"]["over"]), ("3", 0), s["dropped"])
         self.assertEqual(len(s["rows"]), 3)

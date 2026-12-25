@@ -55,7 +55,8 @@ async function send() {
   if (mine[k] !== made) { triedAt = -Infinity; send(); }       // moved again meanwhile
 }
 
-export function setOrder(ids, given = sizes()) {
+// given: the sizes, when one was changed; else only the order is sent, as the sizes here may be older than the computer's
+export function setOrder(ids, given = mine[kind()]?.sizes) {
   mine[kind()] = { order: ids, sizes: given };
   keep();
   takenAt = 0;

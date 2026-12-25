@@ -133,14 +133,23 @@ function render(el) {
   tick(el);
 }
 
-// Its largest size has what comes next too (#5960), which the state leaves out: asked for as the track changes. The
-// rest of its sizes are deck.css's, of the same parts
-let askedFor = "";
+// Its largest size has what comes next too (#5960), which the state leaves out and nothing tells of: asked for as long as
+// the tile is that large, soon when the answer is another track's or none came, else now and then. The rest of its sizes
+// are deck.css's, of the same parts
+const NEXT_SOON_MS = 4000, NEXT_MS = 30000;
+let nextAsked = -Infinity;
+function askNext() {
+  if (!deck || deck.last) return;
+  const p = queued.playing, right = p?.title === deck.title && p?.album === deck.album;
+  if (performance.now() - nextAsked < (right ? NEXT_MS : NEXT_SOON_MS)) return;
+  nextAsked = performance.now();
+  loadPlaying();
+}
 function upNext(at) {
   if (at < 4 || !deck || deck.last) return "";
-  const track = `${deck.title}|${deck.album}`;
-  if (track !== askedFor) { askedFor = track; loadPlaying(); }
-  const next = (queued.playing?.queue || []).slice(0, 2);
+  askNext();
+  // (the answer from before a skip may still have what plays now)
+  const next = (queued.playing?.queue || []).filter(t => t.title !== deck.title || t.artist !== deck.artist).slice(0, 2);
   return next.length ? `<div class="tf-sec">Up next</div>${next.map(t => row(
     picture(t.album_uri && `/api/deck/art?uri=${encodeURIComponent(t.album_uri)}`, "music"),
     t.title, t.artist, t.duration_ms ? clock(t.duration_ms) : "")).join("")}` : "";
@@ -156,5 +165,8 @@ export const deckTile = {
 };
 
 setInterval(() => {
-  if (deck?.playing && document.visibilityState === "visible") tick(document.querySelector('[data-tile="deck"]'));
+  if (document.visibilityState !== "visible") return;
+  const el = document.querySelector('[data-tile="deck"]');
+  if (deck?.playing) tick(el);
+  if (el?.dataset.at === "4" && el.offsetParent) askNext();
 }, TICK_MS);

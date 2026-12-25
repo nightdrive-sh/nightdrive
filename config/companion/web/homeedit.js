@@ -133,10 +133,10 @@ function drop() {
   home.released();
 }
 
-// The handle let go: the size is kept, and the home drawn with it
-function dropped() {
+// The handle let go: the size is kept, and the home drawn with it. cancelled: the system took the finger, nothing is
+function dropped(cancelled) {
   droppedAt = performance.now();
-  dropSize();
+  dropSize(cancelled);
   sides(box);
   home.released();
 }
@@ -178,7 +178,7 @@ export function arrange(el, what) {
   for (const n of ["pointerup", "pointercancel"]) addEventListener(n, e => {
     if (press?.id === e.pointerId) unpress();
     if (drag?.id === e.pointerId) drop();
-    if (sizing(e.pointerId)) dropped();
+    if (sizing(e.pointerId)) dropped(n === "pointercancel");
   });
   // The home's own scroll under a tile that is up; not passive, so that it can be stopped
   box.addEventListener("touchmove", e => { if ((drag || sizing()) && e.cancelable) e.preventDefault(); }, { passive: false });

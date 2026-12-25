@@ -51,6 +51,9 @@ function begin() {
     const at = left ? Math.max(0, right - w) : Math.min(x, g.cols - w);
     return { name, x: at, cx: ox + (left ? at * px : (at + w) * px - g.gap), cy: oy + (y + h) * py - g.gap };
   });
+  // The size it has, or is nearest to in a home without them: let go at that, nothing was changed
+  const off = z => Math.hypot(z.cx - (left ? p.x : p.x + p.w), z.cy - p.y - p.h);
+  s.first = el.dataset.at ? +el.dataset.at : s.sizes.reduce((b, z, i) => off(z) < off(s.sizes[b]) ? i : b, 0);
   Object.assign(s, { moved: true, t, list, left, row: y, oy, py, dx: f.x - (left ? p.x : p.x + p.w), dy: f.y - p.y - p.h });
   s.letTall = holdTall(box);
   // Room under the last row, so a home that gets shorter meanwhile isn't scrolled up from under the finger
@@ -115,7 +118,7 @@ function scrollOn() {
   if (s) s.frame = requestAnimationFrame(scrollOn);
 }
 
-export function dropSize() {
+export function dropSize(cancelled) {
   const d = s;
   s = null;
   if (!d.moved) return;
@@ -125,6 +128,7 @@ export function dropSize() {
   slideAll(box, () => {
     d.letTall();
     box.style.paddingBottom = "";
+    if (cancelled || d.at === d.first) return d.home.drop(d.list.map(t => t.id), d.t.id);
     const talls = d.list.filter(t => t.size === "tall").map(t => t.id);
     d.home.drop([...talls, ...reading(d.places)], d.t.id, d.sizes[d.at].name);
   }, el);
