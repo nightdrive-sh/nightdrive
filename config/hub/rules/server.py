@@ -110,7 +110,7 @@ class Service(Shelf):
         self.keep(self.round, stop, pause)
 
     def strange(self):
-        self.runner.give({})        # another Hub answers: these rules were for the one before
+        self.runner.give({})
 
 
 def main(argv=None):

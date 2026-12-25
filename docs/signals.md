@@ -184,9 +184,10 @@ nightdrive rules add home_assistant.state --if 'entity eq binary_sensor.leak' --
   known only on the computer.
 - **It does** a notification on your phone, and in Home Assistant only this, by the entity's id: on and off (lights,
   switches, fans, thermostats, media players, helpers), brightness, closing a cover, locking a lock, running a scene
-  or a button (which may open something, as may a switch wired to a door: those are for you to leave out). No unlocking or opening, not in a scene either, and no script, automation, command or Claude, whatever
+  or a button (which may open something, as may a switch wired to a door: those are for you to leave out). No unlocking or opening, not in a scene either (one that doesn't tell what it sets, as some integrations' don't, isn't run), and no script, automation, command or Claude, whatever
   Access allows.
 - **A time** is by the clock of the computer that made the rule, also when the Hub is in another time zone.
+- **Removed or moved back**, it runs on the Hub until the next sync: seconds, or until this computer is online again.
 - `rules list` says when it last ran and what failed.
 - When Home Assistant alone can do it all (its sensor, its light), its own automation is the better place: Claude can
   make one. A rule on the Hub is for what needs your phone's notification or sits with your other rules.

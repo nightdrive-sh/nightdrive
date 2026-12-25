@@ -12,7 +12,9 @@ The machine may be a shared one, at work, and a long-lived token has every right
   why nightdrive update only lists the command for newer code.
 
 On looks first (nothing changed there), and tries from there which of this computer's Home Assistant addresses answers
-(HA_URLS, without a token), by ha.py's rule: https, or http over the tailnet. It says what it will do and asks.
+(HA_URLS, without a token), by ha.py's rule: https, or http over the tailnet. This computer's own localhost is tried only
+when the Hub is here too: on another machine that name is another one's port, which any user there could be listening on
+for the token. It says what it will do and asks. One another person has set up there isn't replaced.
 Off: the unit, the code and the token's file gone; the token is deleted in Home Assistant by its user.
 """
 import getpass
@@ -20,6 +22,7 @@ import os
 import re
 import shlex
 import sys
+import urllib.parse
 
 import rules_setup as rs
 
@@ -35,7 +38,7 @@ HA_LIB = "plugins/home-assistant/lib"
 FILES = [f for f in rs.FILES if not f.endswith("/server.py")] + [
     "config/hub/rules/home.py", "config/hub/rules/ha.py"] + [
     HA_LIB + "/%s.py" % n for n in ("api", "network", "opens", "presence", "ws")]
-OWN = "http://127.0.0.1:8123"               # Home Assistant on the Hub's own machine
+LOOPBACK = re.compile(r"localhost|127\.[0-9.]+|::1|0\.0\.0\.0", re.I)
 
 HOW = """
 Make the Hub a user of its own in Home Assistant, so that its token can do as little as possible:
@@ -188,11 +191,12 @@ def look(ssh, cfg):
     facts, fixes = rs.look(ssh, cfg)
     if fixes:
         return facts, fixes
-    _, out, _ = ssh.run("sh -s", input=ask.PROBE + "sed -n 's/^ExecStart=.*--service \\([0-9a-f]*\\) .*/home=\\1/p' "
-                        "%s 2>/dev/null\n" % UNIT)
+    _, out, _ = ssh.run("sh -s", input=ask.PROBE + "sed -n '%s; %s' %s 2>/dev/null\n" % (
+        "s/^ExecStart=.*--service \\([0-9a-f]*\\) .*/home=\\1/p", "s/^ExecStart=.*--hub-id \\([^ ]*\\) .*/homehub=\\1/p", UNIT))
     got = [ln.split("=", 1) for ln in out.splitlines() if "=" in ln]
     facts.update((k, remote.clean(v)) for k, v in got if k in ("systemd", "creds"))
     facts["unit"] = next((v for k, v in reversed(got) if k == "home" and re.fullmatch("[0-9a-f]+", v)), "")
+    facts["unit_hub"] = next((remote.clean(v) for k, v in reversed(got) if k == "homehub"), "")
     if not facts["systemd"].isdigit() or int(facts["systemd"]) < 250 or facts.get("creds") != "yes":
         fixes.append("systemd-creds of systemd 250 or newer, which encrypts the token, isn't there")
     if not facts["python"].startswith("/usr/"):
@@ -201,17 +205,19 @@ def look(ssh, cfg):
     return facts, fixes
 
 
-def answering(ssh, facts):
-    """The first of the addresses that answers there as Home Assistant, or None, each said."""
-    tried = [*urls(), OWN]
+def answering(ssh, facts, here):
+    """The first of the addresses that answers there as Home Assistant, or None, each said. here: the Hub's machine is
+    this one, whose localhost the addresses mean."""
+    tried = [u for u in urls() if here or not LOOPBACK.fullmatch(urllib.parse.urlsplit(u).hostname or "")]
+    if not tried:
+        return None
     got = probe(ssh, facts["python"], "find", *tried)
     for n, u in enumerate(tried):
         code = got.get("ha%d" % n, "?")
         if code == "401":
             return u
-        if u != OWN:
-            print("  %s: %s" % (u, "plain http, only over the tailnet from there" if code == "no way" else
-                                "no Home Assistant there (%s)" % code))
+        print("  %s: %s" % (u, "plain http, only over the tailnet from there" if code == "no way" else
+                            "no Home Assistant there (%s)" % code))
     return None
 
 
@@ -236,9 +242,19 @@ def token(ssh, facts, url):
     elif got.get("admin") != "401":
         why = "Couldn't tell whether that token's user is an administrator (%s)." % got.get("admin", "no answer")
     if why:
-        ssh.run(remote.sh('rm -f "%s"' % TOKEN))
         print(why + " Nothing was changed there.", file=sys.stderr)
     return not why
+
+
+def clean(ssh):
+    """The token's file and the copied code gone from there, whatever stopped this."""
+    try:
+        gone = not ssh.run(remote.sh('rm -f "%s"; rm -rf "$HOME/%s"' % (TOKEN, STAGE)))[0]
+    except RuntimeError:            # SshError too
+        gone = False
+    if not gone:
+        print("The token may still be on %s: remove $XDG_RUNTIME_DIR/%s-token there, or delete the token in Home "
+              "Assistant." % (ssh.target, NAME), file=sys.stderr)
 
 
 def put_there(ssh, facts, new_token, unit_text):
@@ -296,7 +312,11 @@ def on(target, again, ssh, sync, update):
     if update and not same:
         print("Its service isn't there: nightdrive hub setup %s rules ha on" % target, file=sys.stderr)
         return 1
-    url = None if update else answering(ssh, facts)
+    if facts["unit"] and not same and facts["unit_hub"] != cfg["server"]:
+        print("%s already has %s, for another Hub: maybe another person's. If it is yours: nightdrive hub setup %s rules "
+              "ha off, then this again." % (ssh.target, NAME, target), file=sys.stderr)
+        return 1
+    url = None if update else answering(ssh, facts, target == "here")
     if not update and not url:
         print("No address of Home Assistant's answers that machine%s. It needs https, or Tailscale on Home Assistant's "
               "machine." % ("" if urls() else " (this computer has none: nightdrive plugins install home-assistant)"))
@@ -315,11 +335,16 @@ def on(target, again, ssh, sync, update):
     if not remote.confirm("Go ahead?"):
         print("Nothing changed on %s." % ssh.target)
         return 0
-    if new and not token(ssh, facts, url):
-        return 1
     text = None if update else unit(facts["python"], cfg["url"], cfg["server"], service, url)
-    if not put_there(ssh, facts, new, text):
-        ssh.run(remote.sh('rm -f "%s"; rm -rf "$HOME/%s"' % (TOKEN, STAGE)))
+    done = False
+    try:
+        if new and not token(ssh, facts, url):
+            return 1
+        done = put_there(ssh, facts, new, text)
+    finally:                # a lost connection and Ctrl-C too
+        if not done:
+            clean(ssh)
+    if not done:
         return 1
     if told(service, sync):
         return 1
@@ -333,12 +358,17 @@ def off(target, ssh, sync):
     if sync:
         rs.sync_now(quiet=True)
     _, out, _ = ssh.run(remote.sh("sed -n 's/^ExecStart=.*--service \\([0-9a-f]*\\) .*/\\1/p' %s 2>/dev/null" % UNIT))
+    ha = remind_hub.service().get("ha")
+    known = ha.get("service") if isinstance(ha, dict) else None
+    if out.strip() and out.strip() != known and not remote.confirm(
+            "The %s on %s isn't the one your Hub uses: maybe another person's. Remove it?" % (NAME, ssh.target)):
+        print("Nothing changed on %s." % ssh.target)
+        return 0
     print("Removing Home Assistant's part from %s (sudo asks there):" % ssh.target)
     code, _, _ = ssh.run(remote.sh(env() + ROOT_OFF), tty=True)
     if code:
         print("It didn't go (above), so it is still on.", file=sys.stderr)
         return code
-    ha = remind_hub.service().get("ha")
     if isinstance(ha, dict) and (rs.same_place(remind_hub.service(), target) or ha.get("service") == out.strip()):
         code = told(None, sync)
     print("Removed. The token still works until you delete it in Home Assistant, as its user: profile › Security › "

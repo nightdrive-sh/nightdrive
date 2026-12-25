@@ -62,7 +62,7 @@ class Service(Shelf):
         self.runner.give(self.mine())
 
     def strange(self):
-        self.runner.give({})        # another Hub answers: these rules were for the one before
+        self.runner.give({})
 
     # Home Assistant
 

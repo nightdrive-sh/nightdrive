@@ -4,6 +4,7 @@ follow it as a client of the Hub like any computer.
 """
 import hashlib
 import json
+import time
 
 import client as hubclient
 
@@ -11,6 +12,7 @@ NAME = "remind"
 WAIT = 50                 # s the Hub holds a changes request (its most is 55: protocol.md)
 SLACK = 15                # the connection's own timeout past that
 RETRY = (2, 5, 15, 30, 60)     # s before an unreachable Hub is asked again, one step longer per failure
+LEFT = 3600               # s without the Hub until its rules stop: it may have moved to another machine (strange)
 SIZE = 64 << 10           # bytes: no file of the collection is near it, so a bigger one isn't read
 
 
@@ -101,15 +103,16 @@ class Shelf:
         return s if isinstance(s, dict) and s.get("on") else {}
 
     def strange(self):
-        """Another Hub answers at the address."""
+        """Another Hub answers at the address, or none has for LEFT s: a service left behind by a Hub that moved would do
+        everything a second time."""
 
     def keep(self, step, stop, pause):
         """step() over and over, a Hub out of reach or another one waited out between."""
-        fails = 0
+        fails, last = 0, time.monotonic()
         while not stop():
             try:
                 step()
-                fails = 0
+                fails, last = 0, time.monotonic()
                 continue
             except hubclient.Offline as e:
                 why = str(e)
@@ -122,6 +125,10 @@ class Shelf:
             self.hub.close()
             self.fresh = True
             fails += 1
+            if last is not None and time.monotonic() - last > LEFT:
+                log("the Hub has been away for an hour: the rules stop until it answers")
+                self.strange()
+                last = None
             if fails in (1, len(RETRY)):
                 log("the Hub: %s" % why)
             pause(RETRY[min(fails, len(RETRY)) - 1])

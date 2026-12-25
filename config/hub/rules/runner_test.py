@@ -4,61 +4,16 @@ reached; a `for` over Home Assistant's restart and over its absence; the Hub awa
 
     .github/ci/check.py --test config/hub/rules/runner_test.py
 """
-import datetime
 import os
 import sys
 import unittest
-import zoneinfo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from rulescase import Relay, server  # noqa: E402  first: it puts phones.py on the path
-import runner  # noqa: E402
-
-T = "home_assistant.state"
-PHONE = {"key": "PEM", "subs": {"phone": {"endpoint": "https://notify.nightdrive.sh/a", "at": 1}}}
-DOOR = [{"field": "entity", "op": "eq", "value": "binary_sensor.door"}, {"field": "state", "op": "eq", "value": "on"}]
-NOTIFY = {"type": "notify", "title": "Door {state}"}
-LIGHT = {"type": "tool", "tool": "home_assistant_set", "args": {"entity": "light.hall", "state": "on"}}
+from runnercase import DOOR, LIGHT, NOTIFY, House, RunnerCase, T, runner, ts  # noqa: E402
 
 
-def ts(*a, zone="Europe/Helsinki"):
-    return datetime.datetime(*a, tzinfo=zoneinfo.ZoneInfo(zone)).timestamp()
-
-
-class House:
-    def __init__(self):
-        self.done = []
-
-    def act(self, a):
-        self.done.append(a["args"]["state"])
-
-
-class RunnerTest(unittest.TestCase):
-    def runner(self, *rules, home=None, now=None, ran=None):
-        self.now, self.wrote, self.relay = now or ts(2026, 12, 25, 21, 59), {}, Relay()
-        self.offline = False
-
-        def write(path, data):
-            if self.offline:
-                raise server.hubclient.Offline("no Hub")
-            self.wrote[path] = data
-        r = runner.Runner(write, self.relay, home, lambda: self.now)
-        r.pushes.key = lambda pem: pem
-        self.files = {"push/a.json": PHONE, **(ran or {})}
-        for i, rule in enumerate(rules):
-            self.files["rules/a/r%d.json" % i] = {"id": "r%d" % i, "hub": True, "created": 1, "zone": "Europe/Helsinki",
-                                                  **rule}
-        r.load(self.files)
-        return r
-
-    def at(self, r, seconds):
-        self.now += seconds
-        r.tick()
-
-    def titles(self):
-        return [d["title"] for _, d in self.relay.sent]
-
+class RunnerTest(RunnerCase):
     def test_a_time_in_the_rules_zone(self):
         rule = {"on": "clock", "at": "22:00", "do": [{"type": "notify", "title": "Bed"}]}
         r = self.runner(rule, dict(rule, zone="Europe/London", do=[{"type": "notify", "title": "Tea"}]),
@@ -111,9 +66,6 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual({}, self.runner(dict(clock, do=[NOTIFY]), home=House()).rules)
         self.assertEqual(["ran/a/r1.json"], runner.stale({"rules/a/r0.json": {}, "ran/a/r0.json": {}, "ran/a/r1.json": {}}))
 
-    def came(self, r, state, eid="binary_sensor.door", since=None):
-        r.came([(eid, state, "Door", since)])
-
     def test_for(self):
         home = House()
         r = self.runner({"on": T, "if": DOOR, "for": 600, "do": [LIGHT, NOTIFY]}, home=home)
@@ -158,7 +110,12 @@ class RunnerTest(unittest.TestCase):
         r = self.runner({"on": "clock", "at": "22:00", "do": [LIGHT], "while": [
             {"topic": T, "key": "sun.sun", "field": "state", "op": "eq", "value": "below_horizon"}]}, home=House())
         self.at(r, 61)
+        self.assertEqual([], self.relay.sent, "it may answer any second")
+        self.assertGreater(r.next_in(), 30, "nor is it asked over and over")
+        self.at(r, 120)
         self.assertIn("couldn't be checked", self.relay.sent[0][1]["body"])
+        self.at(r, 600)
+        self.assertEqual(1, len(self.relay.sent))
 
     def test_too_often(self):
         home = House()

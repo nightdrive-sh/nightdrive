@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,7 @@ import rules_setup_test as base  # noqa: E402
 import fakehome  # noqa: E402
 import rules_ha_setup as ha_setup  # noqa: E402
 
+LOOPBACK = ha_setup.LOOPBACK
 GOOD = "good" + "x" * 40
 ADMIN = "admin" + "x" * 40
 
@@ -59,13 +61,19 @@ class HaSetupTest(base.RulesSetupTest):
         self.addCleanup(self.house.stop)
         self.unit = root / "home.service"
         for p in (mock.patch.object(ha_setup, "UNIT", str(self.unit)),
-                  mock.patch.object(ha_setup, "OWN", self.house.url),       # loopback, as Home Assistant on that machine
+                  mock.patch.object(ha_setup, "LOOPBACK", re.compile("(?!)")),      # the made-up one is at 127.0.0.1
                   mock.patch.object(ha_setup.getpass, "getpass", lambda q: self.token)):
             p.start()
             self.addCleanup(p.stop)
         self.token = GOOD
+        self.urls(self.house.url)
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, self.on())
+
+    def urls(self, urls):
+        """This computer's addresses of Home Assistant."""
+        conf = Path(os.environ["XDG_CONFIG_HOME"]) / "nightdrive/home-assistant"
+        conf.write_text('HA_URLS="%s"\nHA_TOKEN=%s\n' % (urls, GOOD))
 
     def ha(self, state="on", code=0, again=False):
         out = io.StringIO()
@@ -126,12 +134,41 @@ class HaSetupTest(base.RulesSetupTest):
             self.assertIn(why, self.ha(code=1))
             self.assertNotIn("sudo", self.log.read_text())
             self.assertNotIn("ha", self.service())
-        with mock.patch.object(ha_setup, "OWN", "http://127.0.0.1:9"):
-            conf = Path(os.environ["XDG_CONFIG_HOME"]) / "nightdrive/home-assistant"
-            conf.write_text('HA_URLS="http://10.255.255.1:8123 http://x;id"\nHA_TOKEN=%s\n' % GOOD)
-            said = self.ha(code=1)
-            self.assertIn("http://10.255.255.1:8123: plain http, only over the tailnet", said)
-            self.assertNotIn(";id", json.dumps(self.machine.commands) + said)
+        self.urls("http://10.255.255.1:8123 http://x;id")
+        said = self.ha(code=1)
+        self.assertIn("http://10.255.255.1:8123: plain http, only over the tailnet", said)
+        self.assertNotIn(";id", json.dumps(self.machine.commands) + said)
+
+    def test_localhost_there_is_anybodys(self):
+        """This computer's localhost is another machine's port there: neither tried nor given the token."""
+        self.token = GOOD
+        with mock.patch.object(ha_setup, "LOOPBACK", LOOPBACK):
+            self.assertIn("No address", self.ha(code=1))
+            self.assertEqual(set(), self.house.asked)
+            self.assertNotIn(self.house.url, json.dumps(self.machine.commands))
+
+    def test_another_persons_is_left_alone(self):
+        self.ha()
+        theirs = ha_setup.unit("/usr/bin/python3", "https://other:8470", "another-hub", "0123456789abcdef", "https://ha")
+        self.unit.write_text(theirs)
+        self.log.write_text("")
+        self.assertIn("another person's", self.ha(code=1))
+        with mock.patch.object(base.rules_setup.remote, "confirm", lambda q: False):
+            self.assertIn("Nothing changed", self.ha("off"))
+        self.assertNotIn("sudo", self.log.read_text())
+        self.assertIn("ha", self.service())
+
+    def test_a_connection_lost_leaves_no_token(self):
+        for name in ("probe", "put_there"):
+            real = getattr(ha_setup, name)
+
+            def lost(ssh, facts, *a, real=real, name=name):
+                if name == "put_there" or a[0] == "token":
+                    raise RuntimeError("the connection was lost")
+                return real(ssh, facts, *a)
+            with mock.patch.object(ha_setup, name, lost):
+                self.assertIn("was lost", self.ha(code=1))      # ha() looks for the token's file
+            self.assertNotIn("ha", self.service())
 
     def test_after_a_move_it_is_set_up_anew(self):
         self.ha()

@@ -30,6 +30,7 @@ Dashboard #3752). hypr/scripts/rules runs it.
         from it, another tool's rows (claude_view.py)
   rules mute|unmute default:TOPIC [--json] a default notification off, or back on (rules_defaults.py)
   rules hub ID on|off [--json]             a rule of yours moved to the Hub, or back to this computer
+  rules hub forget COMPUTER [--json]       another computer that is no more: the Hub stops running its rules
   rules show ID [--json]
   rules remove ID|all [--json]             kept for restore; all: your own, not schedule's, remind's or Mail's
   rules restore ID [--json]                a removed one back (the undo of a remove)
@@ -387,11 +388,29 @@ def cmd_remove(a):
 
 
 def cmd_hub(a):
+    if a.id == "forget":
+        return forget_computer(a)
+    if a.state not in ("on", "off"):
+        fail("rules hub ID on|off, or rules hub forget COMPUTER", 2)
     r, bad = rules_hub.mark(a.id, a.state == "on")
     if r is None:
         fail("rules hub: " + "; ".join(bad))
     tell_bus()
-    out(r, a.json, describe(r))
+    out(r, a.json, describe(r) + ("" if a.state == "on" else "\n    The Hub stops running it at the next sync, within "
+                                  "seconds when it answers (nightdrive hub sync)."))
+
+
+def forget_computer(a):
+    """The rules of a computer that was lost or installed anew go on in the Hub until somebody says otherwise."""
+    have = rules_hub.others()
+    if a.state not in have:
+        fail("rules hub forget: " + ("which computer? Others with rules in the Hub: " +
+                                     ", ".join(f"{n} ({k})" for n, k in have.items()) if have else
+                                     "the Hub has no other computer's rules"))
+    rules_hub.forget(a.state)
+    rules_hub.remind_hub.kick()
+    out({"forgot": a.state}, a.json, f"The Hub forgets {a.state}: its rules, reminders and phones, from the next sync. If "
+        "it is still in use, it puts them back at its own.")
 
 
 def cmd_mute(a):
@@ -480,7 +499,7 @@ def run():
         p.add_argument("--json", action="store_true")
     p = sub.add_parser("hub", help="run a rule on the Hub's machine, or here")
     p.add_argument("id")
-    p.add_argument("state", choices=("on", "off"))
+    p.add_argument("state", nargs="?", metavar="on|off")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("test", help="which rules a signal would fire now")
     p.add_argument("topic")

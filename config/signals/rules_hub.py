@@ -13,6 +13,7 @@ that has Home Assistant's token: rules_ha_setup.py).
   and the Hub are.
 """
 import os
+import shutil
 import time
 
 import remind_hub
@@ -60,7 +61,14 @@ def missing(rule):
         return "The Hub's service is from before rules: " + SETUP % (where(), "update")
     if check.needs_home(rule) and not has_home():
         return "The Hub has no Home Assistant yet: " + SETUP % (where(), "ha on")
+    if any(a["type"] == "notify" for a in rule["do"]) and not has_phone():
+        return "No phone gets this computer's notifications, and the Hub's go nowhere else: Companion › Notifications"
     return ""
+
+
+def has_phone():
+    subs = phones.read(os.path.join(remind_hub.folder(), "push", phones.host() + ".json"), {}).get("subs")
+    return isinstance(subs, dict) and bool(subs)
 
 
 def wants(rule):
@@ -76,7 +84,44 @@ def mirror(rules):
     for rid in remind_hub.ids("rules"):
         if rid not in rows:
             changed |= remind_hub.drop("rules", rid)
-    return changed
+    return renamed() or changed
+
+
+def renamed():
+    """This computer has a new name: what it left under the old one goes, or the Hub would run each rule twice and
+    nothing here could stop it. The last name is kept beside the rules, not told by the machine id, which copies of
+    one installation share → whether there was something."""
+    path, now = os.path.expanduser("~/.local/state/nightdrive/remind-host.json"), phones.host()
+    was = phones.read(path, {}).get("host")
+    if was == now:
+        return False
+    gone = isinstance(was, str) and bool(phones.REMIND_ID.fullmatch(was)) and forget(was)
+    phones.write(path, {"host": now})
+    return gone
+
+
+def others():
+    """The other computers whose rules the Hub has: {name: how many}."""
+    top = os.path.join(remind_hub.folder(), "rules")
+    try:
+        names = sorted(n for n in os.listdir(top) if n != phones.host() and phones.REMIND_ID.fullmatch(n))
+        return {n: k for n in names if (k := len(os.listdir(os.path.join(top, n))))}
+    except OSError:
+        return {}
+
+
+def forget(host):
+    """What the Hub does for a computer that is no more: its rules, reminders and phones → whether there was something."""
+    there = False
+    for path in [os.path.join(remind_hub.folder(), kind, host) for kind in ("rules", "waiting", "answers", "places")]:
+        if os.path.isdir(path):
+            there = True
+            shutil.rmtree(path, ignore_errors=True)
+    try:
+        os.unlink(os.path.join(remind_hub.folder(), "push", host + ".json"))
+        return True
+    except OSError:
+        return there
 
 
 def ran(rid):

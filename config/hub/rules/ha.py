@@ -122,6 +122,9 @@ class Home:
         if presence.presence(domain, eid, attrs):
             raise Failed("%s says whether anyone is home: a rule in the Hub doesn't set it" % name)
         if domain == "scene":
+            sets = attrs.get("entity_id")
+            if not isinstance(sets, list) or not sets:      # some integrations' scenes
+                raise Failed("Home Assistant doesn't tell what %s sets, so a rule in the Hub doesn't run it" % name)
             hits = opens.opens_in(self, now)
             if hits:
                 raise Failed("%s sets %s: a rule in the Hub opens and unlocks nothing" % (name, ", ".join(sorted(hits))))

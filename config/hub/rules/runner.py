@@ -8,14 +8,17 @@ It is the bus's engine (rules_engine.py) cut to what such a rule may be, on the 
   late, else it is let go: nothing here turns a device on hours late.
 - A state's first value is how things stand, not a change. One that goes unavailable and comes back as it was (Home
   Assistant started again) hasn't changed either, but going unavailable is a change a rule may wait for.
-- Home Assistant out of reach: its changes are missed, and a condition can't be asked. A change found within LATE s of
-  the loss counts, an older one is how things stand. A `for` whose time passed meanwhile still tells the phone, but
-  switches nothing.
+- Home Assistant out of reach: its changes are missed, and a condition can't be asked (a time waits for it LATE s).
+  A change found within LATE s of the loss counts, an older one is how things stand: each entity by itself, as a Home
+  Assistant that starts gives some late, or as unavailable first (doubt). A `for` whose time passed meanwhile still
+  tells the phone, but switches nothing.
+- Each action looks at the clock again: the one before it may have waited for Home Assistant half a minute.
 - Each run is noted on the Hub, ran/HOST/ID.json, for the computer's lists, for a once rule's leaving, and so that a
   restart doesn't run it again. The Hub out of reach doesn't stop a rule: the note goes when it can.
 - What fails is told on the phones of the rule's computer, once: the same failure of a rule again only a day later.
   A notification that reached no phone is tried again for LATER s, as it does no harm late.
 """
+import datetime
 import re
 import threading
 import time
@@ -39,9 +42,12 @@ TOLD = 24 * 3600          # s before the same failure is told again
 SAVE_AGAIN = 30           # s between tries to note a run
 IDLE = 60                 # s: the longest wait, so a clock set right is noticed
 FAULT = 10                # s after a fault, so one that comes again doesn't fill the log
-MOST = 200                # rules
+MOST = 500                # rules of one computer: as many as it keeps itself (rules_store.MAX_RULES)
 FILE = re.compile(r"(rules|ran)/([A-Za-z0-9_-]{1,64})/([A-Za-z0-9_-]{1,64})\.json")
 GONE = ("unavailable", "unknown")
+TOO_LATE = "Its time passed while the Hub was held up, so it wasn't done"
+NO_PHONE = "No phone gets this computer's notifications (Companion › Notifications)"
+NOT_SENT = "The notification didn't reach the phone in an hour"
 
 
 def number(v):
@@ -76,6 +82,8 @@ class Runner:
         self.spent, self.rate = set(), rules_rate.Rate()
         self.states, self.real, self.held = {}, {}, {}      # entity → its signal; its last real state; counts it stopped
         self.lost = clock()      # since when Home Assistant's states aren't known, None while they are
+        self.doubt = {}          # entity → since when its real state isn't known: a loss, until it says one again
+        self.ran = {}            # rule → when it was due as it last ran
         self.notes, self.save_at = {}, 0
         self.unsent, self.told = [], {}
 
@@ -96,8 +104,9 @@ class Runner:
 
     def load(self, files):
         self.files, now = files, self.clock()
-        rules, ran = {}, {}
-        for path, d in sorted(files.items()):
+        rules, ran, count = {}, {}, {}
+        # A run the Hub hasn't been told of yet counts too: a once rule mustn't come back with the Hub
+        for path, d in sorted({**files, **self.notes}.items()):
             m = FILE.fullmatch(path)
             if not m:
                 continue
@@ -112,8 +121,13 @@ class Runner:
                 if self.said.get(path) != why:
                     log("%s left out: %s" % (path, "; ".join(why)[:300]))
                 self.said[path] = why
-            elif check.needs_home(d) == (self.home is not None) and len(rules) < MOST:
-                rules[key] = dict(d, id=key)
+            elif check.needs_home(d) == (self.home is not None):
+                count[m.group(2)] = count.get(m.group(2), 0) + 1
+                if count[m.group(2)] <= MOST:
+                    rules[key] = dict(d, id=key)
+                elif self.said.get(path) != MOST:
+                    self.said[path] = MOST
+                    log("%s left out: more than %d rules of one computer" % (path, MOST))
         self.spent = {k for k in self.spent if k in rules} | {k for k, r in rules.items() if r.get("once") and ran.get(k)}
         self.rules = {k: r for k, r in rules.items() if k not in self.spent}
         live = list(self.rules.values())
@@ -131,7 +145,9 @@ class Runner:
             clocks[key] = (goes, rules_time.next_time(r, after, zone(r)))
         self.due = clocks
         wanted = set(self.entities())
-        self.states = {e: m for e, m in self.states.items() if e in wanted}
+        for d in (self.states, self.doubt, self.real, self.held):
+            for e in [e for e in d if e not in wanted]:
+                del d[e]
         if files:
             self.first = False
 
@@ -147,17 +163,24 @@ class Runner:
         """Home Assistant went out of reach."""
         if self.lost is None:
             self.lost = self.clock()
+            for eid in self.states:
+                self.doubt.setdefault(eid, self.lost)
 
     def came(self, rows):
-        """What Home Assistant told (ha.poll's rows): after a loss, how things stand; else changes."""
+        """What Home Assistant told (ha.poll's rows; after a loss every entity it has): for an entity in doubt for long,
+        how things stand; else changes."""
         now = self.clock()
-        long_gone = self.lost is not None and now - self.lost > LATE
         new = False
+        if self.lost is not None:       # one it doesn't have yet, or any more, isn't as it was before the loss
+            has = {row[0] for row in rows}
+            rows = list(rows) + [(eid, "unavailable", None, None) for eid in self.states if eid not in has]
         for eid, state, name, since in rows:
-            if long_gone or eid not in self.states:
-                new = self.stands(eid, state, name, number(since) or now) or new
+            if eid not in self.states or now - self.doubt.get(eid, now) > LATE:
+                new = self.stands(eid, state, name, number(since)) or new
             else:
                 self.changed(eid, state, name)
+            if state not in GONE:
+                self.doubt.pop(eid, None)
         self.lost = None
         if new:
             # The counts of what holds already, each from its own time (one long past it counts as done)
@@ -173,42 +196,80 @@ class Runner:
                                      "name": name or (had["data"]["name"] if had else eid)}}
         return self.states[eid]
 
-    def stands(self, eid, state, name, ts):
-        """→ whether it is news: not what was known."""
-        had = self.states.get(eid)
-        if had and had["data"]["state"] == state:
+    def stands(self, eid, state, name, since):
+        """since: when Home Assistant says it became so, or 0 → whether it is news: not what was known."""
+        had, now = self.states.get(eid), self.clock()
+        if had and had["data"]["state"] == state and state in GONE:
             return False
-        self.signal(eid, state, name, ts)
-        if state not in GONE:
-            self.real[eid] = state
-        self.held.pop(eid, None)
-        self.stop_counts(lambda key: key == eid)
+        moved = since > self.doubt.get(eid, since)      # it changed after it was last known, whatever it is now
+        if had and had["data"]["state"] == state:
+            if moved:
+                self.signal(eid, state, name, since)
+                self.unfinished(eid)
+            return moved
+        self.signal(eid, state, name, since or now)
+        if state in GONE:
+            self.hold(eid)
+            return True
+        self.release(eid)
+        if moved or self.real.get(eid) != state:
+            self.unfinished(eid)
+        self.real[eid] = state
         return True
 
-    def stop_counts(self, changed):
-        """The counts that no longer hold, and those of a changed entity's own."""
-        for k in list(self.durations.armed):
-            r = self.rules.get(k[0])
-            if r is None or changed(k[1]) or not rules_match.while_holds(r, r["on"], k[1], self.current):
+    def broken(self, k):
+        """Whether what a count (rule, entity) counts no longer holds."""
+        r, msg = self.rules.get(k[0]), self.states.get(k[1])
+        return r is None or msg is None or not rules_match.matches(r, msg, self.current)
+
+    def unfinished(self, eid):
+        """The entity's counts still going start again from its new time. A finished one stays: Home Assistant's own
+        start gives every entity a new time, and a light mustn't come on again for that."""
+        for k, (at, _) in list(self.durations.armed.items()):
+            if k[1] == eid and at != float("inf"):
                 del self.durations.armed[k]
+
+    def hold(self, eid):
+        """The entity went unavailable: the counts that end by it are kept aside, for its coming back as it was."""
+        for k, v in list(self.durations.armed.items()):
+            if self.broken(k):
+                self.held.setdefault(eid, {})[k] = v
+                del self.durations.armed[k]
+
+    def release(self, eid):
+        """It has a real state again. Its counts go on as if it had never been away where the rule still matches (as it
+        was, or a sensor still over the limit), unless another entity of the rule is away: then they wait for that one."""
+        for k, v in self.held.pop(eid, {}).items():
+            r = self.rules.get(k[0])
+            if r is None:
+                continue
+            asked = [k[1]] + [c["key"].lower() for c in r.get("while", ()) if c.get("key")]
+            away = next((e for e in asked if e in self.states and self.states[e]["data"]["state"] in GONE), None)
+            if away:
+                self.held.setdefault(away, {}).setdefault(k, v)
+            else:
+                self.durations.armed.setdefault(k, v)
+        for kept in self.held.values():         # those that wait for another entity are over if this one ends them
+            for k in [k for k in kept if k[1] == eid]:
+                r = self.rules.get(k[0])
+                if r is None or not rules_match.matches(dict(r, **{"while": []}), self.states[eid], self.current):
+                    del kept[k]
+        for k in [k for k in self.durations.armed if self.broken(k)]:
+            del self.durations.armed[k]
 
     def changed(self, eid, state, name):
         now, had = self.clock(), self.states[eid]
-        if had["data"]["state"] == state:
+        was = had["data"]["state"]
+        if was == state:
             return
-        back = had["data"]["state"] in GONE and self.real.get(eid, state) == state
+        back = was in GONE and self.real.get(eid, state) == state
         msg = self.signal(eid, state, name, now)
-        if state in GONE and had["data"]["state"] not in GONE:
-            before = dict(self.durations.armed)
-            self.durations.on_signal(msg, self.current, now)
-            self.held[eid] = {k: v for k, v in before.items() if k not in self.durations.armed}
+        if state in GONE:
+            self.hold(eid)
         else:
-            for k, v in (self.held.pop(eid, {}) if back else {}).items():
-                if k[0] in self.rules:
-                    self.durations.armed.setdefault(k, v)       # as if it had never gone; asked again just below
-            self.durations.on_signal(msg, self.current, now)
+            self.release(eid)
+        self.durations.on_signal(msg, self.current, now)
         if state not in GONE:
-            self.held.pop(eid, None)
             self.real[eid] = state
         if not back:
             for r in self.index.fired(msg, self.current):
@@ -216,10 +277,14 @@ class Runner:
 
     # Time
 
+    def blocked(self, r):
+        """A time's condition that can't be asked now: Home Assistant isn't there, or hasn't told its states yet."""
+        return bool(r.get("while")) and self.lost is not None
+
     def next_in(self):
         """Seconds until something here is to be done."""
         now = self.clock()
-        times = [at for _, at in self.due.values() if at] + [n for _, n, *_ in self.unsent]
+        times = [at + LATE if at <= now and self.blocked(self.rules[k]) else at for k, (_, at) in self.due.items() if at] + [n for _, n, *_ in self.unsent]
         if self.lost is None:
             times += [at for at, _ in self.durations.armed.values()]
         if self.notes:
@@ -230,21 +295,22 @@ class Runner:
         self.news.wait(min(most, self.next_in()))
 
     def tick(self):
-        now = self.clock()
         for key, (goes, at) in list(self.due.items()):
-            if at is None or at > now:
-                continue
+            now = self.clock()
             r = self.rules[key]
-            self.due[key] = (goes, rules_time.next_time(r, now, zone(r)))
-            if now - at > LATE:
-                log("%s: its time passed %d s ago, let go" % (key, now - at))
+            if at is None or at > now or self.blocked(r) and now - at < LATE:
                 continue
+            self.due[key] = (goes, rules_time.next_time(r, now, zone(r)))
+            day = rules_time.DAYS[datetime.datetime.fromtimestamp(at, zone(r)).weekday()]
             msg = {"t": "clock", "kind": "event", "src": "hub", "ts": now,
-                   "data": {"at": r["at"], "late": int(now - at)}}
-            if r.get("while") and self.lost is not None:
+                   "data": {"at": r["at"], "day": day, "late": int(now - at)}}
+            if self.blocked(r):
                 self.failed(r, at, ["Home Assistant doesn't answer the Hub, so its condition couldn't be checked"])
+            elif now - at > LATE:
+                self.failed(r, at, [TOO_LATE])
             elif rules_match.while_holds(r, "clock", "", self.current):
                 self.fire(r, msg, at)
+        now = self.clock()
         if self.lost is None:
             late = {k for k, (at, _) in self.durations.armed.items() if at < now - LATE}
             for r, msg in self.durations.tick(now):
@@ -253,8 +319,8 @@ class Runner:
                                          "was switched"])
                 else:
                     self.fire(r, msg, now)
-        self.send_again(now)
-        self.save(now)
+        self.send_again()
+        self.save()
 
     def turn(self):
         self.wait()
@@ -289,7 +355,11 @@ class Runner:
             try:
                 if a["type"] == "notify":
                     title, body = (fill.fill(a.get(k, ""), msg) for k in ("title", "body"))
-                    self.notify(key, title.strip() or r.get("label") or r["on"], body)
+                    if not self.notify(key, title.strip() or r.get("label") or r["on"], body, at):
+                        why.append(NO_PHONE)
+                elif self.clock() - at > LATE:
+                    if TOO_LATE not in why:
+                        why.append(TOO_LATE)
                 elif self.home:
                     self.home.act(a)
             except Exception as e:      # noqa: BLE001: one action's failure doesn't stop the rest, nor the other rules
@@ -307,36 +377,47 @@ class Runner:
             self.told[(key, text)] = now
             self.notify(key, "A rule failed: " + (r.get("label") or r["on"]), text)
 
-    def notify(self, key, title, body):
-        """To the phones of the rule's computer; again a while when none took it."""
+    def notify(self, key, title, body, at=None):
+        """To the phones of the rule's computer; again a while when none took it. at: the run's, noted as failed when it
+        never went → whether there is a phone."""
         host, now = key.partition("/")[0], self.clock()
         data = phones.content({"title": title, "body": body, "app": "rules"})
         if not self.pushes.devices(host):
             log("%s: no phone gets %s's notifications" % (key, host))
-        elif not self.pushes.push(data, host):
-            self.unsent.append((now + LATER, now + AGAIN, host, data))
+            return False
+        if not self.pushes.push(data, host):
+            self.unsent = self.unsent[-49:] + [(now + LATER, now + AGAIN, host, data, key, at)]
+        return True
 
     def everyone(self, title, body):
         """What concerns every rule here, to each of their computers' phones."""
         for host in sorted({k.partition("/")[0] for k in self.rules}):
             self.notify(host + "/", title, body)
 
-    def send_again(self, now):
-        left = []
-        for end, at, host, data in self.unsent:
-            if at > now:
-                left.append((end, at, host, data))
-            elif not self.pushes.push(data, host) and now < end:
-                left.append((end, now + AGAIN, host, data))
-        self.unsent = left[-50:]
+    def send_again(self):
+        """Those whose time it is, until one doesn't go: with the relay away each takes seconds, and a rule's time may
+        be now."""
+        for one in list(self.unsent):
+            end, again, host, data, key, at = one
+            now = self.clock()
+            if again > now:
+                continue
+            self.unsent.remove(one)
+            if self.pushes.push(data, host):
+                continue
+            if now < end:
+                self.unsent.append((end, self.clock() + AGAIN, host, data, key, at))
+            elif at is not None and self.ran.get(key) == at:
+                self.note(key, at, NOT_SENT)
+            return
 
     def note(self, key, at, error=""):
+        self.ran[key] = at
         self.notes["ran/%s.json" % key] = {"id": key.partition("/")[2], "at": int(at), **({"error": error} if error else {})}
-        self.save_at = 0
-        self.save(self.clock())
+        self.save()
 
-    def save(self, now):
-        if now < self.save_at:
+    def save(self):
+        if self.clock() < self.save_at:
             return
         for path, data in list(self.notes.items()):
             try:
@@ -344,7 +425,7 @@ class Runner:
             except (hubclient.Offline, hubclient.ServerChanged, hubclient.HubError, OSError, KeyError, ValueError) as e:
                 if not self.save_at:
                     log("%s waits for the Hub: %s" % (path, e))
-                self.save_at = now + SAVE_AGAIN
+                self.save_at = self.clock() + SAVE_AGAIN
                 return
             del self.notes[path]
         self.save_at = 0

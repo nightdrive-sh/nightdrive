@@ -17,6 +17,7 @@ import rules_time
 
 TOPIC = "home_assistant.state"
 ENTITY = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
+ID = re.compile(r"[A-Za-z0-9_-]{1,64}")          # phones.REMIND_ID
 MOST_ENTITIES = 50        # a rule: more is a runaway script's
 SET, BRIGHTNESS = "home_assistant_set", "home_assistant_brightness"
 # (domain, state) → Home Assistant's service. What isn't here isn't done from the Hub
@@ -102,6 +103,8 @@ def problems(rule):
     """Why the Hub can't run this rule, as texts; [] when it can. The rule's general form is checked elsewhere
     (rules_store.problems; whole(), on the Hub)."""
     out = [f"no {k} there" for k in ONLY_HERE if k in rule]
+    if "id" in rule and not (isinstance(rule["id"], str) and ID.fullmatch(rule["id"])):
+        out.append("its id is the name of its file there: letters, digits, - and _, at most 64")
     on = rule.get("on")
     if on not in ("clock", TOPIC):
         out.append(f"it waits there for a time (clock) or a Home Assistant entity ({TOPIC}), not {on!r}: the rest is "

@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from rulescase import Case, Computer, server, testhub  # noqa: E402  first: it puts phones.py on the path
 import due  # noqa: E402
+import shelf  # noqa: E402
 
 
 class AsleepTest(Case):
@@ -181,6 +182,19 @@ class ServiceTest(Case):
         self.run_until(lambda: bool(self.relay.sent), pause)
         state["hub"].stop()
         self.assertEqual([2, 5], waits)
+
+    def test_a_hub_away_for_long_stops_the_rules(self):
+        """It may have moved, with another service there running them: one left behind goes quiet."""
+        given = []
+        shelf.LEFT, left = -1, shelf.LEFT
+        self.addCleanup(setattr, shelf, "LEFT", left)
+        self.svc.runner.give = given.append
+
+        def away():
+            raise server.hubclient.Offline("gone")
+        turns = iter([False, False, True])
+        self.svc.keep(away, lambda: next(turns), lambda s: None)
+        self.assertEqual([{}], given, "once")
 
     def test_another_hub_there_gets_nothing(self):
         self.due()
