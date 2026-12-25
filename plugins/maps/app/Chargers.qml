@@ -72,8 +72,9 @@ Item {
         for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside"]) delete q[k]
         return q
     }
-    // One clicked: its place comes with its card
+    // One clicked: its place comes with its card. The picked one again is as it was, as its card isn't read anew
     function pick(at) {
+        if (picked === at.lat + "," + at.lng) return
         lookup.set({ id: "", name: kind, kind: kind, glyph: "ev-charger", lat: at.lat, lng: at.lng, address: [], full: [], brief: "", cc: "", zoom: 16, box: null })
     }
     readonly property string picked: isOne(lookup.place) ? lookup.place.lat + "," + lookup.place.lng : ""
