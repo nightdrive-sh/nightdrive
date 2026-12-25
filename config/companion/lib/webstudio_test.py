@@ -174,9 +174,9 @@ class StudioPageTest(unittest.TestCase):
         low = home["low"]
         self.assertEqual(["studio", "reader"], [t["id"] for t in low[-2:]])     # the last cards (Reader's: #5420)
         self.assertEqual("2 songs", home["state"])
-        self.assertEqual(10, len(low))                              # Now playing … Recorder, Podcasts, Desktop, Studio, Reader
-        # Four rows with Podcasts' card (#5741), Now playing one of them
-        self.assertEqual([2, 2, 3, 3], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
+        self.assertEqual(9, len(low))                               # Now playing … Recorder, Podcasts, Desktop, Studio, Reader
+        # Three rows of three, Now playing one of them
+        self.assertEqual([3, 3, 3], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
         self.assertFalse(home["scrolls"])                           # all of it on one screen
         self.assertLessEqual(max(t["bottom"] for t in low), home["height"])
         self.check_view(s)
@@ -185,8 +185,8 @@ class StudioPageTest(unittest.TestCase):
         s = self.drive(390, 844)
         low = json.loads(s["home"])["low"]
         self.assertEqual(["studio", "reader"], [t["id"] for t in low[-2:]])
-        # A phone keeps two in a row: Now playing across, the nine others in twos, the last alone
-        self.assertEqual([1, 2, 2, 2, 2, 1], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
+        # A phone keeps two in a row: Now playing across, the eight others in twos
+        self.assertEqual([1, 2, 2, 2, 2], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
         self.check_view(s)
 
 
