@@ -241,7 +241,8 @@ class TasksWindow(Kept, unittest.TestCase):
         self.copy(plugin / "app", READS_PARTS, TASKS_APP)
         (plugin / "app/shell.qml").write_text(READS)
         stub(plugin / "lib/cli.py", "print('{}')\n")
-        stub(plugin / "lib/watch.py", "import time\ntime.sleep(600)\n")
+        # Until the window that reads it has gone, not a sleep that outlives it (#5963)
+        stub(plugin / "lib/watch.py", "import select\np = select.poll()\np.register(1, 0)\np.poll()\n")
         (self.home / "repo/config/topbar").mkdir(parents=True)
         (self.home / "repo/config/topbar/scripts").symlink_to(REPO / "config/topbar/scripts")
         return plugin / "app"

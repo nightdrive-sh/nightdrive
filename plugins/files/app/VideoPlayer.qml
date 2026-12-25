@@ -4,8 +4,8 @@ import qs.kit
 import "Video.js" as Video
 
 // A video's player in the previews (#3430): its frame (peek.py's `poster`) until it plays, the video over it
-// (VideoSurface, Qt Multimedia, loaded here only where Video.js found it: the caller checks Video.supported first and
-// otherwise shows the frame as before), and the controls under it (PlayerBar, as a sound's). A click on the picture
+// (VideoSurface, Qt Multimedia, loaded here as the first one plays and only where Video.js found it: the caller checks
+// Video.supported first and otherwise shows the frame as before), and the controls under it (PlayerBar, as a sound's). A click on the picture
 // plays or pauses it. As AudioPlayer: the caller binds `path` to the file while it is shown and to "" when it isn't, so
 // another file, the big preview closing or the pane hiding stops it; `autoplay` starts each new path at once (the big
 // preview), the pane waits for a click. `fill`: the picture takes the height it is given (the big preview); without it
@@ -21,6 +21,11 @@ Item {
     property bool fill: false
     property real maxHeight: 400
     property string error: ""
+    // Set as the first video is asked to play or seek, and kept. Making the surface loads Qt Multimedia's FFmpeg and all
+    // its libraries, and the window stands still for it (~0.5 s): not at Files' start, where it was half of the time
+    // (#5942), nor as a video is only picked in the list
+    property bool wanted: false
+    property var todo: null                   // [function, argument] of the surface, asked before there was one
     readonly property var surface: loader.item
     readonly property bool playing: !!surface && surface.playing
     readonly property real length: duration > 0 ? duration : surface ? surface.length : 0
@@ -30,12 +35,23 @@ Item {
     implicitHeight: (fill ? 240 : Math.min(maxHeight, width * aspect)) + gap + bar.implicitHeight + (error ? errorText.implicitHeight : 0)
     readonly property real gap: big ? 10 : 6
 
-    function play() { if (path && surface) surface.play() }
-    function toggle() { if (path && surface) surface.toggle() }
-    function skip(d) { if (path && surface) surface.skip(d) }
+    function play() { ask("play") }
+    function toggle() { ask("toggle") }
+    function skip(d) { ask("skip", d) }
+    function seek(t) { ask("seek", t) }
+    function ask(what, arg) {
+        if (!path) return
+        if (surface) surface[what](arg)
+        else { todo = [what, arg]; wanted = true }
+    }
+    function doAsked() {
+        const t = todo
+        todo = null
+        if (t && path && surface) surface[t[0]](t[1])
+    }
 
     // Later, so the surface has taken the new path (and stopped the old one) first
-    onPathChanged: { error = ""; if (autoplay && path) Qt.callLater(() => { if (root.path && !root.playing) root.play() }) }
+    onPathChanged: { error = ""; todo = null; if (autoplay && path) Qt.callLater(() => { if (root.path && !root.playing) root.play() }) }
 
     Item {
         id: screen
@@ -55,8 +71,9 @@ Item {
             id: loader
             anchors.fill: parent
             // Never without the module: the caller shows the frame instead, but this player is made all the same
-            active: Video.supported(root)
+            active: root.wanted && Video.supported(root)
             source: "VideoSurface.qml"
+            onLoaded: Qt.callLater(root.doAsked)    // later: the Binding below gives it its path first
         }
         Binding { target: loader.item; property: "path"; value: root.path; when: loader.status === Loader.Ready }
         Connections {
@@ -93,9 +110,9 @@ Item {
         playing: root.playing
         position: root.surface ? root.surface.position : 0
         duration: root.length
-        ready: root.path !== "" && !!root.surface
+        ready: root.path !== ""
         onToggled: root.toggle()
-        onSeeked: t => { if (root.surface) root.surface.seek(t) }
+        onSeeked: t => root.seek(t)
     }
     Text {
         id: errorText

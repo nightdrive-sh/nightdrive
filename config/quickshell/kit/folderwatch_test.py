@@ -1,5 +1,9 @@
-"""folderwatch.py: a tree followed as its folders come, go and move, no event of its own making, and a root made later."""
+"""folderwatch.py: a tree followed as its folders come, go and move, no event of its own making, a root made later, and
+a helper that ends with its window."""
 import os
+import select
+import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -101,6 +105,65 @@ class TreeTest(unittest.TestCase):
             pass
         self.assertEqual(folderwatch.read(fd, 1), [(wd, b"caf\xe9", folderwatch.CREATE, 0)])
         self.assertEqual(folderwatch.read(fd, 0), [])
+
+
+# A helper that says its pid, waits for a line on stdin (the test's, not its parent's) and only then asks to end with
+# its parent, as one whose Python was slow to start
+HELPER = """
+import os, sys, time
+sys.path.append(sys.argv[1])
+import folderwatch
+os.write(2, b"%d\\n" % os.getpid())
+sys.stdin.readline()
+folderwatch.end_with_parent()
+os.write(2, b"on\\n")
+time.sleep(60)
+"""
+# The window: starts the helper with a pipe of its own to read, and stays until it is killed
+WINDOW = """
+import subprocess, sys, time
+p = subprocess.Popen([sys.executable, "-I", "-c", *sys.argv[1:]], stdout=subprocess.PIPE)
+time.sleep(60)
+"""
+
+
+class EndWithParentTest(unittest.TestCase):
+    def setUp(self):
+        self.window = subprocess.Popen([sys.executable, "-I", "-c", WINDOW, HELPER, os.path.dirname(folderwatch.__file__)],
+                                       stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.addCleanup(self.window.stderr.close)
+        self.addCleanup(self.window.stdin.close)
+        self.addCleanup(self.window.wait)
+        self.addCleanup(self.window.kill)
+        self.helper = os.pidfd_open(int(self.window.stderr.readline()))     # not its pid, which may be another's later
+        self.addCleanup(os.close, self.helper)
+        self.addCleanup(self.stop)
+
+    def stop(self):
+        try:
+            signal.pidfd_send_signal(self.helper, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def ended(self, seconds):
+        return bool(select.select([self.helper], [], [], seconds)[0])
+
+    def go(self):
+        self.window.stdin.write(b"\n")
+        self.window.stdin.flush()
+
+    def test_a_parent_gone_before_it_asked(self):
+        self.window.kill()
+        self.window.wait()
+        self.go()
+        self.assertTrue(self.ended(10), "still running with its parent gone")
+
+    def test_a_parent_that_goes_later(self):
+        self.go()
+        self.assertEqual(self.window.stderr.readline(), b"on\n")
+        self.assertFalse(self.ended(0.3), "ended with its parent there")
+        self.window.kill()
+        self.assertTrue(self.ended(10), "still running with its parent gone")
 
 
 if __name__ == "__main__":
