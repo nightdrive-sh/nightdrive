@@ -77,6 +77,8 @@ class Case(unittest.TestCase):
         self.home = Path(HOMES.name, "home") if self.KEEPS else Path(tempfile.mkdtemp())
         if self.KEEPS:
             shutil.rmtree(self.home, True)          # a test may begin again for each of what it tries
+            if self.home.exists():                  # one that failed left a folder shut: only its own failure is told
+                self.home.rename(tempfile.mkdtemp(dir=HOMES.name))
             self.home.mkdir()
         self.addCleanup(shutil.rmtree, self.home, True)
         self.top, self.box = self.home / "Pictures", self.home / "box"

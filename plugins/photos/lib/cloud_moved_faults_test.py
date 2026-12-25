@@ -26,7 +26,7 @@ class Breaks(Away):
 
     def test_moves_that_break(self):
         for fault in ("move down", "move kill", "move kill-before", "moveto kill", "hashsum down", "hashsum kill", "lsjson down",
-                      "lsjson kill 4", "lsjson down 5", "rcat down", "cat down 1"):
+                      "lsjson kill 3", "lsjson down 4", "rcat down", "cat down 1"):
             with self.subTest(fault):
                 self.setUp()
                 self.begin_moves()
@@ -40,6 +40,10 @@ class Breaks(Away):
                     self.act("move", "--back", self.top / "B/0.jpg", self.top / "A/9.jpg")
                 self.fault.write_text(fault + "\n")
                 self.run_photos("cloud", "upload", "--json")
+                # The counted ones come where they are meant to: at the look before the first move, and at the one after the last
+                if fault in ("lsjson kill 3", "lsjson down 4"):
+                    self.assertFalse(self.fault.exists())
+                    self.assertEqual([(self.box / f"{d}/0.jpg").exists() for d in "AB"], [fault == "lsjson kill 3", fault == "lsjson down 4"])
                 self.assertSafe()
                 self.assertWhole()
                 self.fault.unlink(missing_ok=True)
@@ -52,7 +56,7 @@ class Breaks(Away):
                 self.assertFollowed()
 
     def test_a_deletion_that_breaks(self):
-        for fault in ("move down", "move kill", "move kill-before", "lsjson kill 3"):
+        for fault in ("move down", "move kill", "move kill-before", "lsjson kill 2"):
             with self.subTest(fault):
                 self.setUp()
                 self.act("trash", self.top / "A/0.jpg")
@@ -60,6 +64,8 @@ class Breaks(Away):
                 self.had = set(self.sent.values()) - {b for p, b in self.sent.items() if p.startswith(remote.CONTROL)}
                 self.fault.write_text(fault + "\n")
                 self.run_photos("cloud", "upload", "--json")
+                if fault == "lsjson kill 2":            # it comes before the move to the trash
+                    self.assertEqual((self.fault.exists(), (self.box / "A/0.jpg").exists()), (False, True))
                 self.assertSafe()
                 self.fault.unlink(missing_ok=True)
                 self.photos("upload")
