@@ -6,7 +6,7 @@ import qs
 // with one state rather than buttons side by side. Each option is { label, glyph, tip, keys }; compact shows the glyphs
 // alone (a narrow window), and the tip says the rest. picked(i) on a click: the view sets current itself.
 // glyphs shows the glyph beside the word, and fills shares the width it is given equally among the parts (a sidebar's
-// switch, Maps' Car | Bike | On foot); where the two don't fit a part together, the glyphs give way, in every part (#6007).
+// switch, Maps' Car | Bike | Walk); where the two don't fit a part together, the glyphs give way, in every part (#6007).
 // Part of the apps' kit (README.md).
 Rectangle {
     id: root

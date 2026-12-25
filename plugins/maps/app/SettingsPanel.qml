@@ -76,7 +76,7 @@ AppPanel {
         Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Default travel mode" } KeyCap { c: p.c; keys: "m" } }
         AppSegments {
             c: p.c
-            options: [{ label: "Last used" }, { label: "Car" }, { label: "Bike" }, { label: "On foot" }]
+            options: [{ label: "Last used" }, { label: "Car" }, { label: "Bike" }, { label: "Walk" }]
             current: p.modes.indexOf(Prefs.mode)
             onPicked: i => Prefs.setMode(p.modes[i])
         }

@@ -77,7 +77,7 @@ Claude finds places and their opening hours, charging points ("where can I charg
 
 | Keys | |
 | --- | --- |
-| `m` | Switch between car, bike and on foot. A new route starts with the one last used, or the default chosen in Settings |
+| `m` | Switch between Car, Bike and Walk. A new route starts with the one last used, or the default chosen in Settings |
 | `b` | Reverse the route |
 | `1`–`3` | Alternative routes, the best first |
 | `j` `k` in the sidebar | Next, previous route or step |

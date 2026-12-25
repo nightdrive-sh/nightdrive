@@ -26,7 +26,7 @@ ShellRoot {
         AppLook { id: look }
         component Way: AppSegments {
             c: look
-            options: [{ label: "Car", glyph: "car" }, { label: "Bike", glyph: "bike" }, { label: "On foot", glyph: "footprints" }]
+            options: [{ label: "Car", glyph: "car" }, { label: "Bike", glyph: "bike" }, { label: "Walk", glyph: "footprints" }]
         }
         Column {
             Way { id: plain }

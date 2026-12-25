@@ -25,7 +25,7 @@ QtObject {
             Shared.line("close", "Close the card")] },
         { title: "Route", keys: [
             ["⇧H", "Directions home, from the open place or one you choose"],
-            ["m", "Switch between car, bike and on foot"],
+            ["m", "Switch between Car, Bike and Walk"],
             ["b", "Reverse the route"],
             Shared.line("views", "Alternative routes and directions"),
             Shared.like("move", "↑ ↓  j k", "Previous, next route or step (in the sidebar)"),
