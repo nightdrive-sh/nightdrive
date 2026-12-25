@@ -34,14 +34,12 @@
 .sized > .tile[data-at="0"] > :not(.tile-ic, .tile-handle) { display: none; }
 .sized > .tile.low[data-at="0"][data-at] .tile-ic { left: calc(50% - var(--ic) / 2); }
 
-/* The handle: an arc on the corner, larger to a finger */
+/* The handle: an arc on the lower right corner, larger to a finger */
 .tile-handle { display: none; }
 .arranging section.home > .tile > .tile-handle { display: block; position: absolute; z-index: 1; right: -10px; bottom: -10px; width: 44px; height: 44px;
   touch-action: none; cursor: nwse-resize; opacity: 1; }
-.arranging section.home > .tile.from-right > .tile-handle { right: auto; left: -10px; cursor: nesw-resize; }
 .tile-handle::before { content: ""; position: absolute; right: 7px; bottom: 7px; width: 22px; height: 22px; border: solid var(--accent);
   border-width: 0 5px 5px 0; border-bottom-right-radius: 20px; filter: drop-shadow(0 0 2px #000); }
-.from-right > .tile-handle::before { right: auto; left: 7px; border-width: 0 0 5px 5px; border-radius: 0 0 0 20px; }
 .arranging section.home > .tile.lifted > .tile-handle { display: none; }
 .sizing > .tile-handle::before { border-color: var(--primary); }
 

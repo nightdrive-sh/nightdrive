@@ -3,11 +3,11 @@
 // a quick move still scrolls. Done in the top bar (app.js), a tap beside the tiles or Escape ends it; until then a tap
 // opens nothing. Tasks and Today, whose row fills the screen, stay over the low ones until they have a size.
 // While one is up the places are the CSS `order` alone: the tile under the finger moved in the page would lose its touch.
-// Let go, the home draws them so for good (home.js). Meanwhile each low tile has a handle on a corner that resizes it
+// Let go, the home draws them so for good (home.js). Meanwhile each tile has a handle on its lower right corner that resizes it
 // (homesize.js, #5960).
 import { holdTall } from "./homelayout.js";
 import { edgeScroll, offset, place, slide, slideAll, still } from "./homeslide.js";
-import { dropSize, grab, resize, sides, sizing } from "./homesize.js";
+import { dropSize, grab, resize, sizing } from "./homesize.js";
 
 const HOLD_MS = 500;         // iOS's long press
 const LIFT_MS = 160;         // ... and once they wiggle
@@ -30,7 +30,6 @@ function set(to) {
   if (on === to) return;
   on = to;
   document.body.classList.toggle("arranging", on);
-  if (on) sides(box);
   for (const fn of listeners) fn(on);
 }
 
@@ -129,7 +128,6 @@ function drop() {
   const done = () => d.el.classList.remove("landing");
   const a = slide(d.el, o.x, o.y);
   if (a) a.finished.then(done, done); else done();
-  sides(box);
   home.released();
 }
 
@@ -137,7 +135,6 @@ function drop() {
 function dropped(cancelled) {
   droppedAt = performance.now();
   dropSize(cancelled);
-  sides(box);
   home.released();
 }
 

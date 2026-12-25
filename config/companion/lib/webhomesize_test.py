@@ -21,13 +21,13 @@ const box = i => ev(`(() => { const e = ${tile(i)}; return { x: e.offsetLeft, y:
 const over = () => ev(`(() => { const b = [...document.querySelectorAll("section.home .tile")].map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
   let n = 0; b.forEach((p, i) => b.slice(i + 1).forEach(q => { if (p.x + p.w > q.x + 1 && q.x + q.w > p.x + 1 && p.y + p.h > q.y + 1 && q.y + q.h > p.y + 1) n++; })); return n; })()`);
 const handle = i => ev(`(() => { const e = ${tile(i)}; e.scrollIntoView({ block: "center" }); const r = e.querySelector(".tile-handle").getBoundingClientRect();
-  return { x: r.left + 22, y: r.top + 22, left: e.classList.contains("from-right") }; })()`);
-// Its corner taken to where the size's would be, by so many px across (away from the tile) and down, as
+  return { x: r.left + 22, y: r.top + 22 }; })()`);
+// Its corner taken to where the size's would be, by so many px across and down, as
 // far as the screen goes: held there, the home scrolls the size it has into view
 const pull = async (i, dx, dy, name, want, slow = 12) => {
   const p = await handle(i); await sleep(150);
   await touch("touchStart", p.x, p.y);
-  await glide(p, { x: p.x + (p.left ? -dx : dx), y: Math.min(p.y + dy, H - 12) }, slow);
+  await glide(p, { x: Math.min(p.x + dx, W - 2), y: Math.min(p.y + dy, H - 12) }, slow);
   // Low on the screen it is held down at its edge until the size comes
   if (want) await until(`${tile(i)}.dataset.at >= "${want}"`, 3000);
   await sleep(want ? 120 : 350);
@@ -88,14 +88,6 @@ await cmd("Network.enable"); await cmd("Network.setBlockedURLs", { urls: ["*/api
 out.down = await pull("notes", 0, 190, "", 4);
 out.music = await pull("deck", 0, 185, "", 4);
 await cmd("Network.setBlockedURLs", { urls: [] });
-// Laid out anew while they wiggle (the iPad turned), the handles are on the side with room
-if (wide) {
-  await cmd("Emulation.setDeviceMetricsOverride", { width: 820, height: 1180, screenWidth: 820, screenHeight: 1180, deviceScaleFactor: 1, mobile: true });
-  await sleep(500);
-  out.sides = await ev(`(() => { const h = document.querySelector("section.home"), l = h.offsetLeft + 16; return [...h.querySelectorAll(".tile.low")]
-    .filter(e => e.matches(".from-right") !== (h.clientWidth - 32 - (e.offsetLeft - l) - e.offsetWidth < e.offsetLeft - l - 1)).map(e => e.dataset.tile); })()`);
-  await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, screenWidth: +W, screenHeight: +H, deviceScaleFactor: 1, mobile: true });
-}
 await done();
 await until(`${tile("deck")}.querySelectorAll(".tf-row").length`, 9000);
 out.excerpts = await ev(`[...${tile("notes")}.querySelectorAll(".tf-row span")].filter(e => e.textContent).length`);
@@ -123,6 +115,21 @@ await sleep(300);
 
 # Tasks and Today, the tall ones
 TALL = START + r"""
+// The right column's: its handle is on the right too, and pulled to the edge it widens to the left
+const sizes = (order, given) => ev(`import("/homeorder.js").then(m => { m.setOrder(${JSON.stringify(order)}, ${JSON.stringify(given)}); return import("/api.js"); }).then(m => m.store.listeners.forEach(f => f(m.store.state)))`);
+const four = ["tasks", "today", "deck", "reader"];
+await sizes(four, Object.fromEntries(four.map(k => [k, "2x1"]))); await sleep(400);
+await hold("reader");
+out.right = [await box("reader"), await pull("reader", 26, 0, "right"), await box("reader")];
+out.corners = await ev(`[...document.querySelectorAll("section.home .tile")].every(e => { const h = e.querySelector(".tile-handle"); return h.offsetLeft > e.offsetWidth / 2 && h.offsetTop > 0; })`);
+await done();
+if (!wide) {
+  // An icon in the last column gets no room to pull twice: held at the edge it takes the next width, and the next
+  await sizes(["tasks", "today", "reader"], { tasks: "2x1", today: "1x1", reader: "1x1" }); await sleep(400);
+  await hold("reader");
+  out.icon = [await box("reader"), await pull("reader", 26, 0, "", 2)];
+  await done();
+}
 // Tasks made lower: it and Today are among the others then, and an unsized home has them over those as before
 await ev(`import("/homeorder.js").then(m => { m.setOrder(["today", "tasks", "deck"], {}); return import("/api.js"); }).then(m => m.store.listeners.forEach(f => f(m.store.state)))`);
 await sleep(400);
@@ -180,7 +187,6 @@ class HomeSizeTest(unittest.TestCase):
         self.assertTrue(s["still"])
         self.assertEqual(s["wobble"], [False, None])
         self.assertNotIn("sizes", s["alone"])
-        self.assertEqual(s.get("sides", []), [])
         self.assertEqual((s["dragged"]["at"], s["dragged"]["over"]), ("3", 0), s["dragged"])
         self.assertEqual((s["dropped"]["at"], s["dropped"]["over"]), ("3", 0), s["dropped"])
         self.assertEqual(s["low"], [88, 88] if width > 600 else [66, 66])     # a size given makes no other tile higher
@@ -202,6 +208,13 @@ class HomeSizeTest(unittest.TestCase):
 
     def tall(self, width, height, motion="move"):
         s, _ = edit.HomeEditTest.drive(width, height, motion, TALL)
+        was, held, kept = s["right"]
+        self.assertEqual((was["at"], held["at"], kept["at"], held["over"]), ("1", "2", "2", 0), s["right"])
+        self.assertAlmostEqual(kept["x"] + kept["w"], was["x"] + was["w"], delta=1)      # its right edge stays
+        self.assertLess(kept["x"], was["x"])
+        self.assertTrue(s["corners"])
+        if "icon" in s:
+            self.assertEqual([t["at"] for t in s["icon"]], ["0", "2"], s["icon"])
         self.assertEqual([t.get("at") for t in s["tall0"]], [None, None])
         self.assertEqual((s["tall"]["at"], s["tall"]["over"], s["talls"][0]["at"]), ("3", 0, "3"), s["tall"])
         self.assertIn(s["talls"][1]["at"], ("3", "4", "5"))
