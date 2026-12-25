@@ -25,6 +25,7 @@ import sys
 import cli
 import favourites
 import fetch
+import homework
 import nominatim
 import osmplace
 import photon
@@ -85,7 +86,9 @@ def known():
 
 
 def is_place(name, names):
-    return any(favourites.places.same(name, n) for n in names)
+    """Whether it is one of the Places' names, or another word for their home or work (koti)"""
+    which = homework.which_of(name)
+    return any(favourites.places.same(name, n) or which and which == homework.which_of(n) for n in names)
 
 
 def find(ref, lang):
@@ -108,6 +111,8 @@ def told(words, names, shown, lang):
     for f in shown:
         if f["name"].casefold() == words.casefold():
             return f
+    if homework.which_of(words):
+        raise fetch.Error("Where the user's %s is isn't told to Claude. Ask them for an address." % homework.which_of(words))
     if nominatim.ID.fullmatch(words):
         return find(words, lang)
     try:

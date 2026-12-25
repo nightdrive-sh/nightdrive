@@ -8,7 +8,7 @@ import qs.kit
 
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
-// (Favourites, saved with FavouritePanel, and Recents; a route's ends, ways and steps, from Route);
+// (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; a route's ends, ways and steps, from Route);
 // the charging points Chargers (their choices ChargerFilter); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
@@ -45,22 +45,57 @@ ShellRoot {
         readonly property var favourite: favourites.of(lookup.place)
         // Recents without those that are favourites, which have their row over them; at: the place in lookup's
         readonly property var recents: lookup.recents.map((r, i) => ({ place: r, at: i })).filter(r => !favourites.of(r.place))
+        // The sidebar's Favourites: Home and Work are there without an address too, to be given one, but not as a route's end
+        readonly property var mine: route.open ? favourites.list : favourites.rows
+        readonly property Item finder: address.visible ? address.finder : search      // the search in use
+        property string blank: ""           // "home" or "work" without an address, whose row the keys are on: ⏎ asks for it
+        Connections { target: lookup; function onPlaceChanged() { if (lookup.place) win.blank = "" } }
         property int pointed: -1            // while a route's end is picked: the row the keys are on, given by ⏎
-        readonly property int navCount: nav.steps ? route.routes.length + (charging ? beside.length : route.way ? route.way.steps.length : 0) : favourites.list.length + recents.length
+        readonly property int navCount: nav.steps ? route.routes.length + (charging ? beside.length : route.way ? route.way.steps.length : 0) : mine.length + recents.length
         readonly property int navIndex: {
             if (route.picking) return pointed
             if (route.open && charging && beside.some(isPlace)) return route.routes.length + beside.findIndex(isPlace)
             if (route.open) return !route.way ? -1 : charging ? route.index : route.step < 0 ? route.index : route.routes.length + route.step
-            if (favourite) return favourites.list.indexOf(favourite)
+            if (blank && !lookup.place) return mine.findIndex(f => f.empty && f.which === blank)
+            if (favourite) return mine.indexOf(favourite)
             const i = lookup.place ? recents.findIndex(r => lookup.same(r.place, lookup.place)) : -1
-            return i < 0 ? -1 : favourites.list.length + i
+            return i < 0 ? -1 : mine.length + i
         }
         function goNav(i) {
-            const saved = favourites.list.length
-            if (route.picking) { giveEnd(i < saved ? favourites.list[i] : (recents[i - saved] || {}).place); return }
+            const saved = mine.length
+            if (route.picking) { giveEnd(i < saved ? mine[i] : (recents[i - saved] || {}).place); return }
             if (route.open) { goStep(i - route.routes.length, i); return }
-            if (i < saved) goFavourite(favourites.list[i])
+            blank = i < saved && mine[i].empty ? mine[i].which : ""
+            if (blank) lookup.close()
+            else if (i < saved) goFavourite(mine[i])
             else if (recents[i - saved]) lookup.pick(recents[i - saved].place, true)
+        }
+        // Home and Work ----------------------------------------------------------------------------------------------
+        function askAddress(which) {
+            blank = ""
+            lookup.close()
+            if (route.open) route.close()
+            if (search.field.text) search.field.text = ""
+            keys.toList()
+            address.begin(which)
+        }
+        function giveAddress(which, p, move) {
+            favourites.giveAddress(which, p, move, d => {
+                const f = favourites.usual(which)
+                if (f) map.goTo({ lat: f.lat, lng: f.lng, zoom: 14 }, 1600)
+                toast.show(d.undo.name + (d.undo.was ? " has a new address" : " is on the map"), { action: "Undo", run: () => favourites.back(d.undo) })
+            })
+        }
+        function takeAddress(which) {
+            favourites.takeAddress(which, d => toast.show(d.undo.name + " has no address now", { action: "Undo", run: () => favourites.back(d.undo) }))
+        }
+        // From the place on the card, or one asked for
+        function routeHome() {
+            const home = favourites.usual("home"), from = lookup.place
+            if (!home) { askAddress("home"); return }
+            search.field.text = ""
+            lookup.close()
+            route.begin(home, from)
         }
         // Charging points --------------------------------------------------------------------------------------------
         property bool besides: false        // a route's chargers were asked for in its steps' place
@@ -105,7 +140,9 @@ ShellRoot {
         }
         // Save, or a saved one's name, icon and note
         function keepPlace() {
+            if (!lookup.place && blank) { askAddress(blank); return }
             if (!lookup.place) return keys.pass
+            if (favourite && !favourite.saved && favourite.which) { askAddress(favourite.which); return }
             if (favourite && favourite.saved) { panel.begin(favourite); return }
             if (lookup.busy && !lookup.place.kind) { toast.show("Still looking it up: a moment"); return }
             if (chargers.unread) { toast.show(chargers.cardTrouble ? "It can't be saved until the operators' data is read" : "Still reading it: a moment"); return }
@@ -121,6 +158,7 @@ ShellRoot {
             }, () => { saving = null; if (!panel.visible) panel.begin(target, said) })
         }
         function unsave(f) {
+            if (!f.saved && f.which) { takeAddress(f.which); return }
             if (!f.saved) { toast.show(f.name + " is one of your Places: they are in Settings › Network"); return }
             favourites.remove(f, d => {
                 if (d.removed) toast.show(f.name + " removed from Favourites", { action: "Undo", run: () => favourites.save(d.removed) })
@@ -138,8 +176,8 @@ ShellRoot {
         }
         function dropRow(i) {
             if (route.open) return
-            const saved = favourites.list.length, row = i < saved ? favourites.list[i] : (recents[i - saved] || {}).place
-            if (row) drop(row)
+            const saved = mine.length, row = i < saved ? mine[i] : (recents[i - saved] || {}).place
+            if (row && !row.empty) drop(row)
         }
         // On its way out, what is written in the panel first on the disk
         function quit() { place.close(); draft.quit() }
@@ -187,7 +225,7 @@ ShellRoot {
                     },
                     copy: () => { if (lookup.place) win.copy(card.fullAddress, "Address") },
                     rename: () => win.keepPlace(),          // one not saved yet gets its name as it is
-                    "delete": () => win.favourite && win.favourite.saved ? win.unsave(win.favourite) : keys.pass,
+                    "delete": () => win.favourite && (win.favourite.saved || win.favourite.which) ? win.unsave(win.favourite) : keys.pass,
                     undo: () => toast.act(),
                     reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask() },
                     settings: () => settings.open(),
@@ -195,11 +233,12 @@ ShellRoot {
                 })
                 navDoes: ({
                     "delete": i => win.dropRow(i), rename: () => win.keepPlace(),
-                    open: () => { if (!route.picking || win.pointed < 0) return keys.pass; win.goNav(win.pointed) }
+                    open: () => { if (win.blank && !route.open) { win.askAddress(win.blank); return } if (!route.picking || win.pointed < 0) return keys.pass; win.goNav(win.pointed) }
                 })
                 own: ({
                     f: () => win.keepPlace(),
                     "⇧R": () => win.startRoute(lookup.place),
+                    "⇧H": () => win.routeHome(),
                     m: () => { if (!route.open) return keys.pass; route.turnMode() },
                     b: () => { if (!route.open) return keys.pass; route.swap() },
                     w: () => card.openWebsite(),
@@ -213,7 +252,7 @@ ShellRoot {
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 })
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"] })
+                navOwn: ({ "⇧H": own["⇧H"], m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"] })
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -224,10 +263,11 @@ ShellRoot {
                 Layout.fillWidth: keys.onePane
                 z: 1
                 c: win.look
-                favourites: favourites; route: route; recents: win.recents; index: win.navIndex
+                favourites: favourites; rows: win.mine; route: route; recents: win.recents; index: win.navIndex
                 chargers: chargers; charging: win.charging
                 onSideAsked: yes => win.showBeside(yes)
-                onPicked: i => { win.goNav(i); if (keys.onePane) keys.toList() }
+                onPicked: i => { win.goNav(i); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
+                onAddressAsked: which => win.askAddress(which)
                 onRemoved: p => win.drop(p)
                 onEdited: f => panel.begin(f)
                 onPlaceAsked: f => win.makePlace(f)
@@ -241,6 +281,7 @@ ShellRoot {
                 Layout.fillHeight: true
                 c: win.look
                 light: win.light
+                home: favourites.usual("home"); homeKnown: favourites.known
                 // The card at the left, or in a narrow window at the foot, over the map's credit
                 readonly property bool slim: width < 640
                 pin: lookup.place
@@ -315,6 +356,19 @@ ShellRoot {
                         color: chargers.trouble ? win.look.danger : win.look.text; font.family: win.look.font; font.pixelSize: Theme.size.body
                     }
                 }
+                HomeWorkCard {
+                    id: address
+                    c: win.look
+                    lookup: lookup; favourites: favourites
+                    view: map.view
+                    free: !lookup.place && !route.open && !search.open
+                    x: 16; y: sieve.visible && sieve.under ? 108 : 70
+                    width: Math.min(340, map.width - x - 64)        // the search's, clear of the zoom buttons
+                    room: map.height - y - 52
+                    onGiven: (which, place, move) => win.giveAddress(which, place, move)
+                    onRemoved: which => win.takeAddress(which)
+                    onClosed: if (!nav.activeFocus && !search.field.activeFocus && !panel.visible && !settings.visible) map.forceActiveFocus()
+                }
                 RouteChip {
                     id: chip
                     c: win.look
@@ -333,6 +387,7 @@ ShellRoot {
                     room: map.height - y - 52
                     hint: route.picking ? (route.picking === "from" ? "Where from? Or click the map" : "Where to? Or click the map") : "Search a place or an address"
                     routes: !route.open
+                    offers: route.picking ? favourites.list.filter(f => f.which && ![route.from, route.to].some(e => e && route.same(e, f))) : []
                     onRouteAsked: win.startRoute(null)
                     onPicked: place => { if (route.picking) { win.giveEnd(place); return } keys.toList(); if (place.key) win.goFavourite(place); else lookup.pick(place) }
                 }
@@ -349,6 +404,8 @@ ShellRoot {
             id: settings
             c: win.look
             behind: content
+            favourites: favourites
+            onAddressAsked: which => { close(); win.askAddress(which) }
             onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
@@ -402,6 +459,8 @@ ShellRoot {
             if (p.key) win.goFavourite(favourites.list.find(f => f.key === p.key) || p); else lookup.pick(p)
         }
         function openSettings(): void { settings.open() }
+        // `maps address home|work`, and Settings › Network › Places: asks for it
+        function address(which: string): void { if (["home", "work"].includes(which)) win.askAddress(which) }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
             lookup.close()
@@ -417,7 +476,7 @@ ShellRoot {
                                                   chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, bare: win.bare,
                                                       trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", favourites: favourites.list.map(f => f.name),
-                                                  found: search.open ? search.found.map(p => p.name) : [], index: search.index,
+                                                  asking: address.visible ? address.which : "", found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
                                                   route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, picking: route.picking, mode: route.mode,
                                                       busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]) } : null }, map.view))
         }

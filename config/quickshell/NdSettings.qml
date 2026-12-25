@@ -29,6 +29,8 @@ Scope {
     property bool hereExists: false
     property bool migrated: false    // migrate() started
     property bool moved: false       // and done
+    readonly property bool known: read || moved      // values are what the disk has, not only empty as it isn't read yet
+    property bool read: false
     property var pending: null       // the changes of a write that failed for the missing folder, set again once it is made
 
     function parse(t) {
@@ -107,7 +109,7 @@ Scope {
         id: view
         path: s.file; watchChanges: true; onFileChanged: reload(); printErrors: false
         atomicWrites: true
-        onLoaded: { s.shared = s.parse(text()); s.combine() }
+        onLoaded: { s.shared = s.parse(text()); s.combine(); s.read = true }
         onLoadFailed: {
             s.shared = ({})
             s.combine()

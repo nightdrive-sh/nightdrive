@@ -27,12 +27,15 @@ class Route(unittest.TestCase):
             (state / "recents.json").write_text(json.dumps([
                 {"id": "", "name": n, "kind": "Place", "glyph": "map", "lat": lat, "lng": lng, "address": ["Finland"], "brief": "", "zoom": 14}
                 for n, (lat, lng) in (("Station", HERE), ("Stadium", THERE))]))
+            settings = home / ".config/nightdrive/settings"
+            settings.mkdir(parents=True, exist_ok=True)
+            (settings / "maps.json").write_text('{"homeAsked": true}')      # address_test.py's
             at = {"view": {"lat": 60.17, "lng": 24.94, "zoom": 12}, "shade": ""}
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
         app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_VALHALLA": base, "MAPS_PHOTON": none, "MAPS_NOMINATIM": base},
                           stays=("favourites.py watch", "--lang=en-POSIX"))     # QtWebEngine's, whose arguments are one string
         self.addCleanup(app.close)
-        app.until(lambda s: len(s["nav"]) == 2)
+        app.until(lambda s: len(s["nav"]) == 4)
         return app
 
     def where(self, app):
@@ -47,7 +50,7 @@ class Route(unittest.TestCase):
 
     def test_from_a_card_to_a_place_of_the_sidebar(self):
         app = self.open()
-        app.press("2", "R")                             # Stadium's card, Route here
+        app.press("4", "R")                             # Stadium's card, Route here
         r = self.route(app)
         self.assertEqual((r["to"], r["picking"]), ("Stadium", "from"))
         self.assertIsNone(self.where(app)["place"], "the card gives way")
@@ -83,7 +86,7 @@ class Route(unittest.TestCase):
         self.assertEqual([a[1]["costing"] for a in self.asked], ["auto", "bicycle", "pedestrian", "pedestrian"])
         app.press("Escape")
         self.assertIsNone(self.route(app))
-        self.assertEqual([n["label"] for n in app.state()["nav"]], ["Station", "Stadium"])
+        self.assertEqual([n["label"] for n in app.state()["nav"]][2:], ["Station", "Stadium"])
 
     def test_one_request_for_keys_in_a_row(self):
         app = self.open()
@@ -133,8 +136,8 @@ class Route(unittest.TestCase):
         app.call("maps", "openSettings")
         app.press("m", "m", "m", "u", "u", "Escape")            # on foot, in miles
         kept = app.home / ".config/nightdrive/settings/maps.json"
-        app.until(lambda s: kept.is_file() and json.loads(kept.read_text()) == {"mode": "foot", "units": "miles"})
-        app.press("2", "R", "Escape", "Tab", "k", "Return")
+        app.until(lambda s: kept.is_file() and json.loads(kept.read_text()) == {"homeAsked": True, "mode": "foot", "units": "miles"})
+        app.press("4", "R", "Escape", "Tab", "k", "Return")
         self.assertEqual(self.found(app)["mode"], "foot")
         self.assertTrue(any("1.6 mi" in t for t in app.state()["texts"]))
         app.press("m")
@@ -149,7 +152,7 @@ class Route(unittest.TestCase):
         app.until(lambda s: self.where(app)["place"])
         at = self.where(app)
         self.assertEqual((at["place"]["name"], at["place"]["kind"], round(at["lat"], 1)), ("Test Café", "Café", 61.5))
-        self.assertEqual(app.state()["nav"][0]["label"], "Test Café", "it goes to Recents")
+        self.assertEqual(app.state()["nav"][2]["label"], "Test Café", "it goes to Recents")
         app.call("maps", "card", "no place")
         self.assertEqual(self.where(app)["place"]["name"], "Test Café")
 

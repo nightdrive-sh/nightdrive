@@ -7,7 +7,7 @@ import qs
 Scope {
     id: p
     property bool active: false     // reads again and again: another network may be joined meanwhile
-    property var places: []         // places list --json: [{ name, wifi: [SSIDs], here, phone, centre: { lat, lon, radius } | null }]
+    property var places: []         // places list --json: [{ name, wifi: [SSIDs], here, phone, centre: { lat, lon, radius, address? } | null }]
     property var wifi: []           // the SSIDs now (usually one)
     property bool loaded: false     // read once: until then "…" rather than "no places"
     property bool busy: false       // from a change until the list is read again
@@ -25,6 +25,7 @@ Scope {
     function add(name, ssid) { change(["add", name, ssid]) }
     function forget(name, ssid) { change(["forget", name, ssid]) }
     function remove(name) { change(["remove", name]) }
+    function offMap(name) { change(["centre", name, "none"]) }
     function change(args) {
         busy = true
         writer.write([script].concat(args, ["--json"]))

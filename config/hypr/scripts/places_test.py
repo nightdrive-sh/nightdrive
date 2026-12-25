@@ -189,6 +189,15 @@ class Command(Base):
         self.run_cmd("put", "--", snap["name"], snap["previous"])
         self.assertEqual([p["name"] for p in self.read()["places"]], ["work"])
 
+    def test_a_centre_with_its_address(self):
+        self.write({"places": [{"name": "home", "wifi": ["Koti"]}]})
+        out = self.json("centre", "home", "60.1", "24.9", "--address= Testikatu  1,\nTestby")
+        self.assertEqual(out["centre"], {"lat": 60.1, "lon": 24.9, "radius": 150, "address": "Testikatu 1, Testby"})
+        self.assertIn("150 m around Testikatu 1, Testby", self.run_cmd().stdout)
+        self.assertNotIn("Testikatu", self.run_cmd("list", "--json", "--for-claude").stdout)
+        self.assertEqual(self.json("centre", "home", "60.1", "24.9", "300")["centre"]["address"], "Testikatu 1, Testby", "another radius")
+        self.assertNotIn("address", self.json("centre", "home", "60.2", "24.9")["centre"], "it moved: that address is no longer its own")
+
     def test_usage(self):
         self.assertEqual(self.run_cmd("remove", ok=False).returncode, 2)
         self.assertEqual(self.run_cmd("nope", ok=False).returncode, 2)

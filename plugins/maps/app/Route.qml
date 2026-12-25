@@ -25,8 +25,8 @@ Item {
     signal found()                      // the way there, to be shown whole
     signal pick()                       // an end is to be picked
 
-    // To a place, or with none, to one picked first; from the end there was, if any
-    function begin(p) {
+    // To a place, or with none, to one picked first; from `start`, or the end there was, if any
+    function begin(p, start) {
         if (!open) {
             from = null; to = null
             if (Prefs.mode) mode = Prefs.mode       // the settings' own; without one, the mode used last
@@ -35,6 +35,7 @@ Item {
         // A point just clicked, whose card hadn't its address yet: it is asked for here
         const bare = p && !p.id && !p.kind && /^-?\d+\.\d{5}, -?\d+\.\d{5}$/.test(p.name)
         if (p) { to = bare ? spot({ lat: p.lat, lng: p.lng }) : p; name("to") }
+        if (start) from = start
         if (from && to && same(from, to)) from = null
         ask()
         next()

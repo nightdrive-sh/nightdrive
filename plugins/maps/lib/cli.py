@@ -56,9 +56,12 @@ def end(words, lang):
     except argparse.ArgumentTypeError:
         pass
     import favourites           # here: the search as one types has no use for it
-    mine = next((f for f in favourites.every() if f["name"].casefold() == " ".join(words.split()).casefold()), None)
+    import homework
+    mine = homework.named(favourites.every(), words)
     if mine:
         return mine
+    if homework.which_of(words):        # what the search would find by that word is no one's home
+        raise fetch.Error(f"Maps doesn't know where {homework.which_of(words)} is: give its address with maps address {homework.which_of(words)}.")
     found = photon.search(words, *last(), 1, lang)
     if not found:
         raise fetch.Error(f"Nothing found for {words}.")
@@ -141,7 +144,7 @@ def main():
     s = command("link", "a geo: link read")
     s.add_argument("uri")
     s = command("route", "the way from one place to another")
-    s.add_argument("start", metavar="FROM", help="LAT,LNG, a favourite's name, or an address or a place")
+    s.add_argument("start", metavar="FROM", help="LAT,LNG, home, work, a favourite's name, or an address or a place")
     s.add_argument("end", metavar="TO")
     s.add_argument("--mode", choices=valhalla.MODES, help="default: as in Maps' settings, else car")
     s = command("chargers", "charging points near a place, or along a route by car (Finland)")

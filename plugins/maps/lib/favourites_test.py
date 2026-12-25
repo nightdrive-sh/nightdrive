@@ -123,7 +123,7 @@ class Command(unittest.TestCase):
         f = self.ask("save", given=CAFE)["saved"]       # its folder is made only now
         self.assertEqual(names(), ["Café Å"])
         self.places({"name": "home", "wifi": [], "centre": {"lat": 60.2, "lon": 24.9, "radius": 150}})
-        self.assertEqual(names(), ["Café Å", "home"])
+        self.assertEqual(names(), ["home", "Café Å"], "home comes first")
         self.ask("remove", f["key"])
         self.assertEqual(names(), ["home"])
 

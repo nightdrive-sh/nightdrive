@@ -8,6 +8,15 @@ It finds the way from one place to another by car, by bike or on foot, with its 
 
 For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route.
 
+## Home and Work
+
+The first time, Maps asks where they are; `Esc` skips, and it doesn't ask again. A row at the top of the sidebar, or ⌘, (`h`, `w`), gives an address later or another one.
+
+- They come first in the sidebar, and a route's empty end offers them. The search and `maps route home work` know them as *home* or *koti*, *work* or *työ*.
+- `⇧H` is the route home, from the place on the card or one asked for.
+- They are two of your [Places](../../docs/reminders.md#places), not a list of Maps' own. A Place called home or work that you have gets the address and keeps its name and Wi-Fi networks, so *remind me when I get home* works with your phone too. One set already moves only when you give it another address.
+- `d` on the row takes the address away, and ⌘Z brings it back. Settings › Network › Places has both too.
+
 ## Using it
 
 | Keys | |
@@ -28,7 +37,7 @@ For an electric car it shows Finland's [charging points](#charging-points): thei
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
 | `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
 | ⌘R | Load the map again, and a route that failed |
-| ⌘, | Settings: how a new route goes, kilometres or miles, which charging points show |
+| ⌘, | Settings: Home's and Work's address, how a new route goes, kilometres or miles, which charging points show |
 | `?` | Maps' keys |
 
 - `maps at 60.17,24.94` opens it at a place; a third number is the zoom (2 the world, 14 a town's streets).
@@ -36,18 +45,19 @@ For an electric car it shows Finland's [charging points](#charging-points): thei
 - `maps search WORDS` lists what it finds, those near where Maps was left first (`--at LAT,LNG` near elsewhere, `--limit N`); `maps here LAT,LNG` tells what is there, and `maps place ID` all of one place. `--json` for scripts.
 - **The Launcher's search** (⌘Space) finds your favourites, and its *Search Maps for it* row looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include places turns them off.
 - **Favourites** are found in the search by their names too. Your [Places](../../docs/reminders.md#places) that have a centre are among them. *Make it a Place* (a right click on a favourite) lets Remind and Schedule use one, and your phone tell when you come and go; a Place is changed in Settings › Network › Places.
-- `maps favourites` lists them (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.
+- `maps address home` (or `work`) opens the window asking for that address.
+- `maps favourites` lists them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.
 - `maps route FROM TO` tells the way in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
-- On a first start it opens at your time zone's city. Maps doesn't ask where you are.
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io); a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
+- On a first start it opens at Home if you have given it, else at your time zone's city. Maps doesn't look up where you are.
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
 
 ## With Claude
 
 Claude finds places and their opening hours, charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and the way from one place to another ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
-- Where your Places are (home, work) it never gets, not by a route to one or a favourite saved at one either.
+- Where your Places are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either.
 
 ## Routes
 
@@ -61,7 +71,7 @@ Claude finds places and their opening hours, charging points ("where can I charg
 | `j` `k` in the sidebar | On through the ways and the steps |
 | `Esc` | Close the route |
 
-- `maps route FROM TO [--mode car|bike|foot]` tells the way and its steps, by car unless Settings says otherwise; each end is coordinates, a favourite's name, or an address or a place. `--json` for scripts.
+- `maps route FROM TO [--mode car|bike|foot]` tells the way and its steps, by car unless Settings says otherwise; each end is coordinates, `home`, `work`, a favourite's name, or an address or a place. `--json` for scripts.
 - Times know nothing of the traffic, and there is no guidance as you go.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.

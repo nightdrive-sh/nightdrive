@@ -10,9 +10,10 @@ leaving one (Dashboard #3275). `nightdrive places …` runs it; Claude's tools (
   places add NAME [SSID…] [--json] adds the networks to NAME (made if it isn't there); without SSID the Wi-Fi now.
                                    --json: {name, wifi, place: {name, wifi, here}, added, created,
                                    shared: {ssid: [other places]}}
-  places centre NAME LAT LON [RADIUS] [--json]
+  places centre NAME LAT LON [RADIUS] [--address=TEXT] [--json]
                                    the circle (radius in metres, 150) where the user's phone counts as being there;
-                                   the place is made if it isn't there. --json: {place, centre, created}
+                                   the place is made if it isn't there. TEXT is the address it was found by (Maps
+                                   gives it), shown with the place. --json: {place, centre, created}
   places centre NAME none [--json] takes the circle off
   places phone watch|event         what the phone says, JSON on stdin; `phone hub` does what came through the Hub, and
                                    `phone list` gives what it is to watch (place_report.py; Companion runs these)
@@ -37,7 +38,7 @@ import place_check  # noqa: E402  arriving and leaving (place_check.py, place_ru
 import place_phone  # noqa: E402  the same by the user's phone (place_phone.py, place_report.py)
 
 USAGE = ("usage: places [list|here|add NAME [SSID…]|remove NAME|forget NAME SSID|show NAME|put NAME JSON"
-         "|centre NAME LAT LON [RADIUS]|centre NAME none|phone watch|event|hub|list|check [--sleep|--wake]] [--json]")
+         "|centre NAME LAT LON [RADIUS] [--address=TEXT]|centre NAME none|phone watch|event|hub|list|check [--sleep|--wake]] [--json]")
 
 
 def out(data, as_json, text):
@@ -53,7 +54,7 @@ def view(r, wifi=None):
 
 
 def centre_text(c):
-    return f"{c['radius']} m around {c['lat']}, {c['lon']}"
+    return f"{c['radius']} m around {places.address_of(c) or '%s, %s' % (c['lat'], c['lon'])}"
 
 
 def cmd_list(as_json, for_claude=False):
@@ -95,7 +96,9 @@ def cmd_add(name, ssids, as_json):
 
 
 def cmd_centre(name, args, as_json):
-    """args: LAT LON [RADIUS], or none"""
+    """args: LAT LON [RADIUS] [--address=TEXT], or none"""
+    address = next((a.partition("=")[2] for a in args if a.startswith("--address=")), None)
+    args = [a for a in args if not a.startswith("--address=")]
     with places.editing() as rows:
         if args == ["none"]:
             place, created = places.clear_centre(rows, name), False
@@ -104,7 +107,7 @@ def cmd_centre(name, args, as_json):
                 lat, lon, *radius = [float(a) for a in args]
             except ValueError:
                 raise places.PlaceError("centre NAME LAT LON [RADIUS], as 60.1699 24.9384 150, or centre NAME none")
-            place, created = places.set_centre(rows, name, lat, lon, *radius[:1])
+            place, created = places.set_centre(rows, name, lat, lon, radius[0] if radius else None, address)
     with place_check.locked_state() as state:
         place_phone.forget(state, place["name"])    # another circle: where the phone is, is asked anew
     c = place.get("centre")
@@ -184,7 +187,7 @@ def main(argv):
             print(json.dumps(places.snapshot(places.load(), rest[0]), ensure_ascii=False))
         elif cmd == "put" and len(rest) == 2:
             cmd_put(rest[0], rest[1], as_json)
-        elif cmd == "centre" and 2 <= len(rest) <= 4:
+        elif cmd == "centre" and 2 <= len(rest) <= 5:
             cmd_centre(rest[0], rest[1:], as_json)
         elif cmd == "phone" and len(rest) == 1 and rest[0] in ("watch", "event", "hub", "list"):
             cmd_phone(rest[0])

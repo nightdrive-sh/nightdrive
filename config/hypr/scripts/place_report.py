@@ -174,5 +174,8 @@ def for_phone():
     """What the phone needs to watch (Companion's GET /api/places): each place and its circle, where this computer's
     file is on the Hub (host, and the Hub's id; null without one), and the key it signs its crossings there with."""
     hub = hub_side()
+
+    def circle(c):          # not its address (centre.address): the phone needs only where it is
+        return c and {k: c[k] for k in ("lat", "lon", "radius")}
     return {"host": hub.phones.host(), "hub": hub.hub_id(), "key": key(make=True),
-            "places": [{"place": r["name"], "centre": r.get("centre")} for r in places.load()]}
+            "places": [{"place": r["name"], "centre": circle(r.get("centre"))} for r in places.load()]}

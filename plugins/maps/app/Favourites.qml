@@ -10,9 +10,23 @@ Item {
     required property QtObject lookup
     property var list: []
     property bool loaded: false
+    property bool known: loaded         // or can't be read, so nothing waits for them for ever
     property string last: ""            // the key of the one picked last: two may be at one point
 
     signal failed(string why)
+
+    // Home and Work (lib/homework.py), or null while they have no address; the sidebar's rows have one to give it by then
+    function usual(which) { return list.find(f => f.which === which) || null }
+    readonly property var kinds: [{ which: "home", name: "Home", glyph: "house" }, { which: "work", name: "Work", glyph: "briefcase" }]
+    readonly property var rows: !loaded ? list : kinds.map(k => usual(k.which) || Object.assign({ empty: true }, k)).concat(list.filter(f => !f.which))
+    // place: Lookup's or a favourite. move: where there is an address already, which the user has seen
+    function giveAddress(which, place, move, then) {
+        const lines = place.full && place.full.length ? place.full : place.address || [], text = lines.join(", ")
+        const point = /^-?\d+\.\d+, -?\d+\.\d+$/.test(text || place.name)      // no address, only where it is
+        run(["address", which], then, { lat: place.lat, lng: place.lng, address: point ? "" : text || place.name, move: move })
+    }
+    function takeAddress(which, then) { run(["noaddress", which], then) }
+    function back(undo) { run(["back"], null, undo) }
 
     // The one a place on the card is, or null: the one picked, else a saved one before a Place
     function of(p) {
@@ -23,7 +37,7 @@ Item {
     // A favourite as a place for the card, without what is only a favourite's
     function bare(f) {
         const p = Object.assign({}, f)
-        for (const k of ["key", "saved", "place", "note", "radius", "created", "updated"]) delete p[k]
+        for (const k of ["key", "saved", "place", "note", "radius", "created", "updated", "which", "words"]) delete p[k]
         return p
     }
     function take(all) { list = all; loaded = true }
@@ -40,10 +54,11 @@ Item {
     function makePlace(f, then) { run(["place", f.key], then) }
     function unmakePlace(name, previous) { run(["unplace", name, previous]) }
 
-    // Those a search's words are in the name of; exact: whose name they are
+    // Those a search's words are in the name of, Home and Work by their other names too (koti); exact: whose name they are
     function named(words, exact) {
         const w = words.toLowerCase()
-        return list.filter(f => exact ? f.name.toLowerCase() === w : f.name.toLowerCase().includes(w))
+        return list.filter(f => exact ? [f.name.toLowerCase()].concat(f.words || []).includes(w)
+                                      : f.name.toLowerCase().includes(w) || (f.words || []).some(n => n.startsWith(w)))
     }
 
     readonly property var command: ["python3", Quickshell.shellDir + "/../lib/favourites.py"]
@@ -53,7 +68,7 @@ Item {
         running: true
         command: root.command.concat(["watch"])
         stdout: SplitParser { onRead: line => { try { root.take(JSON.parse(line)) } catch (e) { console.warn("Maps: favourites: " + e) } } }
-        onExited: again.restart()
+        onExited: { root.known = true; again.restart() }
     }
     Timer { id: again; interval: 5000; onTriggered: watch.running = true }
 }

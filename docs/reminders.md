@@ -106,8 +106,9 @@ asleep does. **Leaving** is its network gone for 3 minutes.
 
 - Either one is enough, and when both tell the same arrival, it comes once.
 - The phone's arrival counts after 10 minutes away, its leaving at once.
+- [Maps](../plugins/maps/README.md#home-and-work) sets Home's and Work's by their address, which stays with the circle.
 - Only "arrived" and "left" leave the phone, never where it is; a circle's centre does when you set it there.
-  It stays in `places.json`: Claude sees that a phone watches the place, not the centre.
+  It stays in `places.json`: Claude sees that a phone watches the place, not the centre or its address.
 - With the computer off, the phone tells the [Hub](hub.md), and the reminder comes once the computer is on.
 - A rule can tell them apart (`by`: `wifi` or `phone`; [Signals](signals.md#network-companion-and-places)).
 
@@ -116,7 +117,7 @@ asleep does. **Leaving** is its network gone for 3 minutes.
 | (alone), `here` | the places and whether you're there; where you are (`--json`) |
 | `add work` | names the network you're on |
 | `add home "Koti" "Koti 5G"` | names others |
-| `centre home 60.17 24.94 200` | the circle for your phone, its radius in metres; `centre home none` takes it off |
+| `centre home 60.17 24.94 200` | the circle for your phone, its radius in metres (`--address=TEXT` shows it by its address); `centre home none` takes it off |
 | `remove NAME`, `forget NAME SSID` | takes away a place, or one of its networks |
 | `check` | notices arriving and leaving; runs by itself when the network changes, at waking, login and unlock |
 

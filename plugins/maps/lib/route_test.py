@@ -99,6 +99,18 @@ class Route(unittest.TestCase):
         self.assertEqual(self.ask("60,25", "61, 25")["to"]["lat"], 61, "whole degrees")
         self.assertEqual(self.run_cli("Nowhere at all", FROM).stderr.strip(), "No connection to the search service.")
 
+    def test_home_and_work(self):
+        r = self.run_cli("home", "work")
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "Maps doesn't know where home is: give its address with maps address home."))
+        for which, (lat, lng) in (("home", route_service.FROM), ("work", route_service.TO)):
+            r = subprocess.run([sys.executable, HERE / "favourites.py", "address", which], env=self.env, capture_output=True, text=True, timeout=30,
+                               input=json.dumps({"lat": lat, "lng": lng, "address": "Testikatu 1"}))
+            self.assertEqual(r.returncode, 0, r.stderr)
+        for ends in (("home", "work"), ("Koti", "TYÖ")):
+            d = self.ask(*ends)
+            self.assertEqual((d["from"]["name"], d["to"]["name"], d["routes"][0]["metres"]), ("Home", "Work", 2653))
+        self.assertIn("Home → Work, by car", self.run_cli("home", "work").stdout)
+
     def test_in_words(self):
         r = self.run_cli(FROM, TO)
         self.assertIn("10 min, 2.7 km  (via Mannerheimintie)\n", r.stdout)

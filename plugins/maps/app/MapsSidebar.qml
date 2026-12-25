@@ -12,11 +12,13 @@ AppSidebar {
     required property QtObject route
     required property QtObject chargers
     property bool charging: false       // a route's chargers show in its steps' place
+    property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
     signal sideAsked(bool charging)
+    signal addressAsked(string which)
     readonly property bool steps: route.open && !route.picking
     property var recents: []            // [{ place, at }], at: its place in Lookup's
     property int index: -1              // the row picked, in both
-    readonly property int saved: favourites.list.length
+    readonly property int saved: rows.length
     signal picked(int index)            // by a click; the keys' pick comes through AppKeys
     signal removed(var place)           // the place, not its row: a sync may change the rows under an open menu
     signal edited(var favourite)
@@ -30,7 +32,8 @@ AppSidebar {
         property int at: -1
         property var place: ({})
         c: root.c
-        glyph: place.glyph || "map-pin"; label: place.name
+        glyph: place.glyph || "map-pin"; label: place.empty ? place.name + ": add address" : place.name
+        quiet: place.empty === true
         selected: root.index === at
         active: root.activeFocus
         onClicked: root.picked(at)
@@ -75,7 +78,7 @@ AppSidebar {
     }
     AppNavSection { visible: !root.steps; c: root.c; text: "Favourites" }
     Repeater {
-        model: root.steps ? [] : root.favourites.list
+        model: root.steps ? [] : root.rows
         delegate: Row {
             required property var modelData
             required property int index
@@ -86,7 +89,7 @@ AppSidebar {
         }
     }
     Hint {
-        visible: !root.steps && root.favourites.loaded && !root.saved
+        visible: !root.steps && root.favourites.loaded && !root.favourites.list.some(f => !f.which)
         title: "No favourites yet."
         text: "Save on a place's card, or f, keeps it here."
     }
@@ -116,15 +119,19 @@ AppSidebar {
             place = p
             // While an end of a route is picked, a row is only that
             if (root.route.open) return
-            const items = i >= root.saved ? [{ text: "Remove from Recents", glyph: "x", keys: "d", act: "remove" }, { text: "Clear Recents", glyph: "trash-2", act: "clear" }]
+            const address = [{ text: p.empty ? "Add its address" : "Change its address", glyph: "map-pin", act: "address" }]
+            const items = p.empty ? address
+                : p.which && !p.saved ? address.concat([{ text: "Remove its address", glyph: "trash-2", keys: "d", act: "remove" }])
+                : i >= root.saved ? [{ text: "Remove from Recents", glyph: "x", keys: "d", act: "remove" }, { text: "Clear Recents", glyph: "trash-2", act: "clear" }]
                 : !p.saved ? [{ text: "Save to Favourites", glyph: "star", act: "edit" }]
                 : [{ text: "Name, icon and note", glyph: "pencil", keys: "r", act: "edit" }]
-                    .concat(p.place ? [] : [{ text: "Make it a Place", glyph: "radius", act: "place" }],
+                    .concat(p.which ? address : [], p.place ? [] : [{ text: "Make it a Place", glyph: "radius", act: "place" }],
                             [{ text: "Remove from Favourites", glyph: "trash-2", keys: "d", act: "remove" }])
             openAt(root, root.mapFromItem(null, at.x, at.y), items)
         }
         onPicked: item => {
             if (item.act === "clear") root.cleared()
+            else if (item.act === "address") root.addressAsked(place.which)
             else if (item.act === "edit") root.edited(place)
             else if (item.act === "place") root.placeAsked(place)
             else root.removed(place)

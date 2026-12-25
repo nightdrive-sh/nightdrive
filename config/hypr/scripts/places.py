@@ -9,7 +9,8 @@ scheduled commands that wait for arriving at or leaving one. This file holds the
   on every computer. A spoofed SSID would only fire a reminder in the wrong place, and nothing secret goes with it.
 - centre {lat, lon, radius (m)}: the circle in which the user's phone counts as being there (#5790). The phone watches it
   itself and says only that it came or went (place_phone.py), so the centre is the only position kept here. Set from
-  the phone or with `places centre`. A place may have one with no Wi-Fi.
+  the phone, with `places centre`, or by its address in Maps (#5988), which then stays with it as centre.address: as
+  private as the centre, and gone with it once the circle moves. A place may have one with no Wi-Fi.
 - Names are free text compared without case ("Work" is work), and two places can't share one. One SSID may be in two
   places (eduroam at the office and at the campus, a chain café's network): each place is its own question, "am I
   there?", and both are true there. `add` says which others have it, so a slip is seen.
@@ -21,6 +22,7 @@ import contextlib, fcntl, json, math, os, re, subprocess
 KEY = "places"
 MAX_NAME = 40             # a word or two: it is said in a sentence ("when I arrive at work") and shown in lists
 MAX_SSID = 32             # 802.11's limit, in bytes
+MAX_ADDRESS = 200
 RADIUS = 150              # m around a centre, unless another is given: a house and its street, a geofence's own error
 RADII = (50, 5000)        # m: under it a phone's position isn't sure enough, over it "there" means little
 WIFI_ENV = "NIGHTDRIVE_PLACES_WIFI"   # the Wi-Fi now, one SSID a line, in place of nmcli's (the tests, the sandbox)
@@ -172,23 +174,35 @@ def view(r, wifi, watched=()):
             "phone": r["name"] in watched}
 
 
-def set_centre(rows, name, lat, lon, radius=None):
+def set_centre(rows, name, lat, lon, radius=None, address=None):
     """The circle of the place called name, making the place if there is none; without a radius it keeps the one it
-    has. → (place, created)"""
+    has, and without an address the one it has where the centre stays. → (place, created)"""
     name = check_name(name)
     place = find(rows, name)
+    old = (place or {}).get("centre") or {}
     if radius is None:
-        radius = ((place or {}).get("centre") or {}).get("radius", RADIUS)
+        radius = old.get("radius", RADIUS)
     centre = {"lat": lat, "lon": lon, "radius": radius}
     if not is_centre(centre):
         raise PlaceError(f"A centre is a latitude (-90–90), a longitude (-180–180) and a radius of {RADII[0]}–{RADII[1]} m.")
     centre = {"lat": round(lat, 6), "lon": round(lon, 6), "radius": round(radius)}     # 6 decimals: 10 cm
+    if address is None and (old.get("lat"), old.get("lon")) == (centre["lat"], centre["lon"]):
+        address = address_of(old)
+    address = " ".join((address or "").split())[:MAX_ADDRESS]
+    if address:
+        centre["address"] = address
     created = place is None
     if created:
         place = {"name": name, "wifi": []}
         rows.append(place)
     place["centre"] = centre
     return place, created
+
+
+def address_of(centre):
+    """The address a centre was given by, "" for one set from the phone or by its coordinates"""
+    a = (centre or {}).get("address")
+    return a if isinstance(a, str) else ""
 
 
 def clear_centre(rows, name):

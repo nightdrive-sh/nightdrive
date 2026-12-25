@@ -9,10 +9,14 @@ list. The window reads and changes them through this; `maps favourites` (bin/map
   favourites remove KEY         → {removed, all}; save of removed as it is brings it back
   favourites place KEY          makes a Place of it, or gives the Place of its name its centre. → {name, previous, all}
   favourites unplace NAME PREVIOUS    that undone → {all}
+  favourites address home|work  gives it the address in the JSON {lat, lng, address, move} (homework.py). → {undo, all}
+  favourites noaddress home|work      takes it away. → {undo, all}
+  favourites back               either undone, undo given as JSON → {all}
   favourites watch              the list as a line of JSON, now and after each change, by the Hub's sync too
 
 A favourite is favstore.py's file with saved: true, and place: the name of the Place it is as well, "" for none. A Place that
-isn't a favourite has saved: false and the key place:NAME; it is changed in Settings › Network › Places.
+isn't a favourite has saved: false and the key place:NAME; it is changed in Settings › Network › Places. Home and Work come
+first, with which: "home" or "work" ("" for the others) and words, the names the search finds them by.
 """
 import json
 import math
@@ -30,17 +34,16 @@ sys.path.append(str(SCRIPTS))
 sys.path.append(str(REPO / "config/quickshell/kit"))
 import places  # noqa: E402
 import folderwatch  # noqa: E402
+import homework  # noqa: E402
 
 NEAR = 200          # m between a favourite and the Place of its name, for them to be one: a centre set from the phone is a
 #                     few houses off
 QUIET = 0.15        # s without an event before a change is told: a sync writes many
-VIEWS = ("saved", "place", "details", "radius")     # the list's own, not the file's
-USUAL = {"home": "house", "koti": "house", "work": "briefcase", "office": "briefcase", "työ": "briefcase", "school": "school",
-         "koulu": "school", "gym": "dumbbell"}
+VIEWS = ("saved", "place", "details", "radius", "which", "words")     # the list's own, not the file's
+USUAL = {"school": "school", "koulu": "school", "gym": "dumbbell"}
 
 
-class Refused(Exception):
-    """Can't be done, said for the user"""
+Refused = homework.Refused
 
 
 def metres(a, b):
@@ -51,20 +54,30 @@ def metres(a, b):
 
 def spots():
     """The Places with a centre, as places of the map"""
-    return [{"key": "place:" + r["name"], "name": r["name"], "glyph": USUAL.get(r["name"].strip().casefold(), "map-pinned"), "kind": "Place",
-             "id": "", "lat": r["centre"]["lat"], "lng": r["centre"]["lon"], "radius": r["centre"]["radius"], "address": [], "full": [],
-             "brief": "", "cc": "", "zoom": 16, "box": None, "note": "", "saved": False, "place": r["name"]}
-            for r in places.load() if r.get("centre")]
+    rows, out = places.load(), []
+    first = {w: homework.find(rows, w) for w in homework.NAMES}
+    for r in rows:
+        c = r.get("centre")
+        if not c:
+            continue
+        kind, address = homework.which_of(r["name"]), places.address_of(c)
+        which = kind if kind and first[kind] is r else ""
+        out.append({"key": "place:" + r["name"], "name": r["name"], "kind": "Place", "id": "", "lat": c["lat"], "lng": c["lon"], "radius": c["radius"],
+                    "glyph": homework.GLYPHS.get(kind) or USUAL.get(r["name"].strip().casefold(), "map-pinned"),
+                    "address": [address] if address else [], "full": [address] if address else [], "brief": address, "cc": "", "zoom": 16,
+                    "box": None, "note": "", "saved": False, "place": r["name"], "which": which, "words": homework.NAMES[which] if which else ()})
+    return out
 
 
 def every():
     out, theirs = [], spots()
     for f in store.every():
-        same = next((p for p in theirs if places.same(p["name"], f["name"]) and metres(p, f) <= max(NEAR, p["radius"])), None)
+        same = next((p for p in theirs if (places.same(p["name"], f["name"]) or p["which"] and p["which"] == homework.which_of(f["name"])) and metres(p, f) <= max(NEAR, p["radius"])), None)
         if same:
             theirs.remove(same)
-        out.append({**f, "saved": True, "place": same["name"] if same else ""})
-    return sorted(out + theirs, key=lambda p: (p["name"].casefold(), p["key"]))
+        out.append({**f, "saved": True, "place": same["name"] if same else "",
+                    "which": same["which"] if same else "", "words": same["words"] if same else ()})
+    return sorted(out + theirs, key=lambda p: (["home", "work", ""].index(p["which"]), p["name"].casefold(), p["key"]))
 
 
 def save(given):
@@ -188,6 +201,13 @@ def main(argv):
             out = make_place(rest[0])
         elif do == "unplace" and len(rest) == 2:
             run_places("put", *rest, "--json")
+            out = {}
+        elif do == "address" and len(rest) == 1:
+            out = {"undo": homework.give(run_places, rest[0], json.load(sys.stdin))}
+        elif do == "noaddress" and len(rest) == 1:
+            out = {"undo": homework.take(run_places, rest[0])}
+        elif do == "back" and not rest:
+            homework.back(run_places, json.load(sys.stdin))
             out = {}
         else:
             print("usage: maps favourites [--json]", file=sys.stderr)

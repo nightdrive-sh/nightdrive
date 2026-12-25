@@ -34,7 +34,7 @@ Item {
         const search = { item: { kind: "mapsearch", name: "Search Maps", glyph: "map", from: "Maps", chevron: true }, text: "Search Maps",
                          extra: "place address map find" }
         if (!on) return [search]
-        return [search].concat(favourites.map(f => ({ item: Object.assign(row(f), { from: "Maps", footer: "Enter: open in Maps" }), text: f.name, extra: (f.full || f.address || []).join(" ") })))
+        return [search].concat(favourites.map(f => ({ item: Object.assign(row(f), { from: "Maps", footer: "Enter: open in Maps" }), text: f.name, extra: (f.full || f.address || []).concat(f.words || []).join(" ") })))
     }
     function rootTail(q) {
         const typed = launcher.query.trim()

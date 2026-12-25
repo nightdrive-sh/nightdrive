@@ -23,6 +23,7 @@ QtObject {
             ["f", "Save it to Favourites; a saved one's name, icon and note"],
             Shared.line("close", "Close its card")] },
         { title: "Route", keys: [
+            ["⇧H", "Route home, from the place found or one asked for"],
             ["m", "By car, by bike, on foot"],
             ["b", "The way back"],
             Shared.line("views", "Its ways, the best first, and its steps"),
@@ -34,8 +35,8 @@ QtObject {
             Shared.like("back", "h", "From the map to the sidebar (↑ ↓ j k pick)"),
             Shared.line("open", "Back to the map"),
             Shared.line("ends", "Its first, last row"),
-            Shared.line("rename", "Its name, icon and note, in Favourites"),
-            Shared.line("delete", "Take it out of Favourites or Recents"),
+            Shared.line("rename", "Its name, icon and note, in Favourites; Home's or Work's address"),
+            Shared.line("delete", "Take it out of Favourites or Recents; Home's or Work's address"),
             Shared.line("undo", "Put it back"),
             Shared.line("panes", "To the sidebar, and back"),
             Shared.line("sidebar")] },

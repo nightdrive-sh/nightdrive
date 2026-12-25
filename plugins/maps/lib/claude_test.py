@@ -110,6 +110,24 @@ class Claude(unittest.TestCase):
         self.keep({**HOME, "id": "N7"})                 # saved under Home, and asked for by its id
         self.assertNotIn("Home", self.refused("save", "--", "N7"))
 
+    def test_home_by_its_address_isnt_told_in_any_word(self):
+        self.allow(True)
+        given = json.dumps({"lat": 62.321, "lng": 26.654, "address": "Secretstreet 5, Testby"})
+        r = subprocess.run([sys.executable, HERE / "favourites.py", "address", "home"], env=self.env, capture_output=True, text=True, timeout=30, input=given)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.keep({**HOME, "id": "N14", "name": "Koti", "lat": 62.5})                       # another word for it, off its centre
+        self.assertEqual(self.ask("favourites"), {"favourites": [{"name": "Home", "is_place": True}]})
+        for name in ("Home", "koti", "KOTI ", "work", "työ"):
+            for args in (("route", "--", name, TO), ("route", "--", FROM, name), ("chargers", "--route", name, TO)):
+                said = self.refused(*args)
+                self.assertIn("isn't told", said)
+                self.assertNotRegex(said, r"6[23]\.\d|Secret")
+        self.assertEqual((self.routes, lookup_test.Service.asked), ([], []), "nor is the word searched for")
+        listed = subprocess.run([sys.executable, HERE.parents[2] / "config/hypr/scripts/places", "list", "--json", "--for-claude"], env=self.env,
+                                capture_output=True, text=True, timeout=30).stdout
+        self.assertIn("Home", listed)
+        self.assertNotRegex(listed, r"62\.3|Secret")
+
     def test_the_view_left_on_the_map_isnt_told(self):
         state = self.home / ".local/state/maps"
         state.mkdir(parents=True)

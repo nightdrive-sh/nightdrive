@@ -2,10 +2,13 @@ import QtQuick
 import qs
 import qs.kit
 
-// Maps' settings (⌘, or `maps settings`): how a route begins, the units and which charging points show. Saved as each is changed (Prefs).
+// Maps' settings (⌘, or `maps settings`): Home's and Work's address, how a route begins, the units and which charging points show.
+// Saved as each is changed (Prefs; the addresses are Places, asked by HomeWorkCard).
 AppPanel {
     id: p
+    required property QtObject favourites
     signal closed()
+    signal addressAsked(string which)
     visible: false
     cardWidth: Math.min(500, parent ? parent.width - 32 : 500)
     spacing: 20
@@ -23,6 +26,8 @@ AppPanel {
         else if (e.text === "p") Prefs.setPower(next(Prefs.powers, Prefs.power))
         else if (e.text === "c") Prefs.setPlug(next(Prefs.plugs, Prefs.plug))
         else if (e.text === "u") Prefs.setUnits(next(units, Prefs.units))
+        else if (e.text === "h") addressAsked("home")
+        else if (e.text === "w") addressAsked("work")
         else return
         e.accepted = true
     }
@@ -30,6 +35,38 @@ AppPanel {
     component Name: Text { textFormat: Text.PlainText; color: p.c.text; font.family: p.c.font; font.pixelSize: Theme.size.body }
 
     Text { text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
+    Column {
+        width: parent.width
+        spacing: 8
+        Repeater {
+            model: p.favourites.kinds
+            delegate: Item {
+                id: row
+                required property var modelData
+                readonly property var its: p.favourites.usual(modelData.which)
+                width: parent.width; height: change.height
+                Row {
+                    id: label
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+                    Name { anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name }
+                    KeyCap { c: p.c; keys: row.modelData.which[0] }
+                }
+                Name {
+                    anchors { left: label.right; leftMargin: 14; right: change.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    elide: Text.ElideRight
+                    text: !row.its ? "No address" : row.its.brief || row.its.lat.toFixed(5) + ", " + row.its.lng.toFixed(5)
+                    color: p.c.dim
+                }
+                AppButton {
+                    id: change
+                    anchors.right: parent.right
+                    c: p.c; label: row.its ? "Change" : "Add address"
+                    onClicked: p.addressAsked(row.modelData.which)
+                }
+            }
+        }
+    }
     Column {
         z: 2
         width: parent.width

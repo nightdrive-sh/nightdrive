@@ -29,6 +29,9 @@ Item {
     property bool placed: false         // place() has said where, or that it doesn't know
     property bool some: false           // a part of the map has come since it was loaded
     property string broken: ""          // why the page can't draw at all
+    property var home: null             // the user's Home, { lng, lat }: a first start opens there
+    property bool homeKnown: true       // whether there is one is known
+    onHomeKnownChanged: if (!view) begin()
     property bool zoneRead: false
     property string zone: ""
 
@@ -50,11 +53,12 @@ Item {
     signal chargerAsked(var at)         // a click on one: { lng, lat }
     signal wayAsked(int index)          // a click on another way of the route's
 
-    // Where it was last (AppPlace), or null on a first start: then the time zone's city
+    // Where it was last (AppPlace), or null on a first start: then Home, or the time zone's city
     function place(kept) { view = M.valid(kept); placed = true; begin() }
     function begin() {
         if (!placed || !zoneRead || (canDraw && !ready)) return
-        if (!view) view = M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
+        if (!view && !homeKnown) return
+        if (!view) view = home ? { lng: home.lng, lat: home.lat, zoom: 13 } : M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
         if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers() }
     }

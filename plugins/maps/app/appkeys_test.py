@@ -15,6 +15,7 @@ import appkeys  # noqa: E402
 import appkeys_case  # noqa: E402
 
 START = {"lat": 60.17, "lng": 24.94, "zoom": 12}
+NONE = ["Home: add address", "Work: add address"]        # the sidebar's first rows
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
@@ -22,13 +23,17 @@ class Maps(appkeys_case.Case):
     # QtWebEngine's processes by their last word: Chromium writes their arguments anew, as one string
     APP, FOLDER, STAYS = "maps", "plugins/maps/app", ("favourites.py watch", "--lang=en-POSIX")
     # With the second of Recents picked: its card shows, and the sidebar's keys have a row before it and one after
-    PLACES = {"map": ["2"], "sidebar": ["2", "Tab"], "narrow map": ["2"], "narrow sidebar": ["2", "Tab"]}
+    # (1 and 2 are Home and Work, without an address)
+    PLACES = {"map": ["4"], "sidebar": ["4", "Tab"], "narrow map": ["4"], "narrow sidebar": ["4", "Tab"]}
     ENV = {"QS_WEBENGINE": "", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"}
 
     @classmethod
     def fill(cls, home, env):
         state = home / ".local/state/maps"
         state.mkdir(parents=True, exist_ok=True)
+        settings = home / ".config/nightdrive/settings"
+        settings.mkdir(parents=True, exist_ok=True)
+        (settings / "maps.json").write_text('{"homeAsked": true}')      # address_test.py's
         at = {"view": START, "shade": ""}
         # Without ids nothing is asked of the services about them
         (state / "recents.json").write_text(json.dumps([
@@ -37,7 +42,7 @@ class Maps(appkeys_case.Case):
         (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
 
     def ready(self, s):
-        return len(s["nav"]) == 3
+        return len(s["nav"]) == 5
 
     def count(self, s):             # the only rows are the sidebar's
         return len(s["nav"])
@@ -95,15 +100,15 @@ class Maps(appkeys_case.Case):
 
     def test_recents_by_the_keys(self):
         app = self.fresh()
-        app.press("Tab", "Home")
+        app.press("3", "Tab")
         self.assertEqual(self.where(app)["place"]["name"], "Oulu")
         self.assertAlmostEqual(self.where(app)["lat"], 65.01, 1)
         app.press("j")
         self.assertEqual(self.where(app)["place"]["name"], "Turku")
         app.press("d")
-        self.assertEqual([n["label"] for n in app.state()["nav"]], ["Oulu", "Vaasa"])
+        self.assertEqual([n["label"] for n in app.state()["nav"]], [*NONE, "Oulu", "Vaasa"])
         app.press("ctrl+z")
-        self.assertEqual([n["label"] for n in app.state()["nav"]], ["Oulu", "Turku", "Vaasa"])
+        self.assertEqual([n["label"] for n in app.state()["nav"]], [*NONE, "Oulu", "Turku", "Vaasa"])
         app.press("Tab", "Escape")
         self.assertIsNone(self.where(app)["place"], "Esc closes the card")
 
@@ -112,25 +117,25 @@ class Maps(appkeys_case.Case):
 
     def test_a_place_saved_changed_and_removed(self):
         app = self.fresh()
-        app.press("2", "f", "ctrl+a", *"Aura", "Return")        # Turku, under a name of one's own
-        app.until(lambda s: [n["label"] for n in s["nav"]] == ["Aura", "Oulu", "Vaasa"])
+        app.press("4", "f", "ctrl+a", *"Aura", "Return")        # Turku, under a name of one's own
+        app.until(lambda s: [n["label"] for n in s["nav"]] == [*NONE, "Aura", "Oulu", "Vaasa"])
         self.assertEqual(self.where(app)["favourite"], "Aura", "Favourites come first, and Recents leaves it out")
         app.press("r", "ctrl+a", *"Boat", "Return")
-        app.until(lambda s: s["nav"][0]["label"] == "Boat")
+        app.until(lambda s: s["nav"][2]["label"] == "Boat")
         app.press("f", *"x", "Escape")
-        self.assertEqual(self.names(app)[0], "Boat", "Esc leaves it as it was")
+        self.assertEqual(self.names(app)[2], "Boat", "Esc leaves it as it was")
         app.press("Tab", "j")
         self.assertEqual(self.where(app)["place"]["name"], "Oulu", "on from Favourites to Recents")
         app.press("k", "d")
-        app.until(lambda s: len(s["nav"]) == 3 and "Boat" not in [n["label"] for n in s["nav"]])
-        self.assertEqual(self.names(app), ["Oulu", "Turku", "Vaasa"])
+        app.until(lambda s: len(s["nav"]) == 5 and "Boat" not in [n["label"] for n in s["nav"]])
+        self.assertEqual(self.names(app), [*NONE, "Oulu", "Turku", "Vaasa"])
         app.press("ctrl+z")
-        app.until(lambda s: s["nav"][0]["label"] == "Boat")
+        app.until(lambda s: s["nav"][2]["label"] == "Boat")
 
     def test_a_favourite_is_found_by_its_name(self):
         app = self.fresh()
-        app.press("3", "f", "ctrl+a", *"Granny", "Return")
-        app.until(lambda s: s["nav"][0]["label"] == "Granny")
+        app.press("5", "f", "ctrl+a", *"Granny", "Return")
+        app.until(lambda s: s["nav"][2]["label"] == "Granny")
         app.press("Escape", "ctrl+f", *"gran")
         app.until(lambda s: self.where(app)["found"] == ["Granny"])        # offline too
         app.press("Return")
@@ -139,7 +144,7 @@ class Maps(appkeys_case.Case):
 
     def test_offline_the_picked_favourite_is_gone_to(self):
         app = self.fresh()
-        for n, name in (("1", "Gym-a"), ("2", "Gym-b")):
+        for n, name in (("3", "Gym-a"), ("4", "Gym-b")):
             app.press(n, "f", "ctrl+a", *name, "Return")
             app.until(lambda s, name=name: name in [x["label"] for x in s["nav"]])
         app.press("Escape", "ctrl+f", *"gym")
@@ -151,11 +156,11 @@ class Maps(appkeys_case.Case):
 
     def test_undo_keeps_what_was_looked_up_since(self):
         app = self.fresh()
-        app.press("1", "Tab", "d")
+        app.press("3", "Tab", "d")
         app.call("maps", "find", "61.5, 23.77")
-        app.until(lambda s: len(s["nav"]) == 3)
+        app.until(lambda s: len(s["nav"]) == 5)
         app.press("ctrl+z")
-        self.assertEqual([n["label"] for n in app.state()["nav"]], ["61.50000, 23.77000", "Oulu", "Turku", "Vaasa"])
+        self.assertEqual([n["label"] for n in app.state()["nav"]], [*NONE, "61.50000, 23.77000", "Oulu", "Turku", "Vaasa"])
 
     def test_the_search(self):
         app = self.fresh()
@@ -164,7 +169,7 @@ class Maps(appkeys_case.Case):
         app.until(lambda s: self.where(app)["place"])
         at = self.where(app)
         self.assertEqual((at["place"]["name"], at["found"]), ("60.45000, 22.27000", []))
-        self.assertEqual(app.state()["nav"][0]["label"], "60.45000, 22.27000")
+        self.assertEqual(app.state()["nav"][2]["label"], "60.45000, 22.27000")
         self.assertFalse(app.state()["field"])
         app.press("ctrl+f", "ctrl+a", *"Turku")
         app.until(lambda s: any("No connection" in t for t in s["texts"]))

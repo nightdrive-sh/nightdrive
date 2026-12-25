@@ -13,6 +13,7 @@ AppFloatCard {
     property bool brief: false          // little room: the week's hours folded
     property var favourite: null        // the saved place, or the Place, it is
     readonly property bool saved: !!favourite && favourite.saved
+    readonly property bool usual: !saved && !!favourite && !!favourite.which       // Home or Work
     readonly property var found: lookup.place || ({ name: "", kind: "", glyph: "map-pin", address: [], lat: 0, lng: 0 })
     // Under the name it was saved by, and then with the whole address: the found one leaves out what its own name says
     readonly property var place: !favourite || favourite.name === found.name ? found
@@ -163,8 +164,8 @@ AppFloatCard {
                 spacing: 8
                 AppButton { c: root.c; glyph: "route"; label: "Route here"; tip: "The way there"; keys: "⇧R"; tipAlign: "left"; onClicked: root.routeAsked() }
                 AppButton {
-                    c: root.c; glyph: "star"; label: root.saved ? "Saved" : "Save"; on: root.saved
-                    tip: root.saved ? "Its name, icon and note" : "Save to Favourites"; keys: "f"; tipAlign: "left"
+                    c: root.c; glyph: root.usual ? "pencil" : "star"; label: root.usual ? "Change address" : root.saved ? "Saved" : "Save"; on: root.saved
+                    tip: root.usual ? "Give another address" : root.saved ? "Its name, icon and note" : "Save to Favourites"; keys: "f"; tipAlign: "left"
                     onClicked: root.saveAsked()
                 }
                 AppButton { c: root.c; glyph: "copy"; label: "Copy address"; tip: "Copy the address"; keys: "c"; tipAlign: "left"; onClicked: root.copied(root.fullAddress, "Address") }

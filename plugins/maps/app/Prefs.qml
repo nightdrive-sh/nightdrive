@@ -19,6 +19,10 @@ Singleton {
     readonly property var powers: [0, 50, 150]
     readonly property string plug: plugs.includes(file.values.chargerPlug) ? file.values.chargerPlug : ""
     readonly property int power: powers.includes(file.values.chargerPower) ? file.values.chargerPower : 0
+    // Whether Home and Work have been asked for (HomeWorkCard), once on all your computers
+    readonly property bool known: file.known
+    readonly property bool homeAsked: file.values.homeAsked === true
+    function setHomeAsked() { if (!homeAsked) file.set({ homeAsked: true }) }
     function setPlug(p) { file.set({ chargerPlug: p || null }) }
     function setPower(kw) { file.set({ chargerPower: kw || null }) }
     function setMode(m) { file.set({ mode: m || null }) }
