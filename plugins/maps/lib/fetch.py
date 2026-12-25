@@ -1,6 +1,7 @@
-"""HTTP for Maps' search (photon.py, nominatim.py): a GET that answers JSON, kept on the disk, and never faster than the
-service allows. Both are free public services: Nominatim's policy asks for a request a second at most, a name in the
-User-Agent and that answers are kept (operations.osmfoundation.org/policies/nominatim), Photon's for fair use."""
+"""HTTP for Maps' services (photon.py, nominatim.py, valhalla.py): a GET that answers JSON, kept on the disk, and never faster than the
+service allows. All are free public services: Nominatim's policy asks for a request a second at most, a name in the
+User-Agent and that answers are kept (operations.osmfoundation.org/policies/nominatim), Photon's for fair use, and
+valhalla.py tells the third's."""
 import fcntl
 import hashlib
 import json
@@ -68,9 +69,16 @@ def _turn(host, gap):
         time.sleep(gap)
 
 
-def get(base, path, params, age, gap=0):
+def _words(refused, error):
+    try:
+        return refused(json.loads(error.read(LIMIT))) if refused and 400 <= error.code < 500 else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOUT, refused=None):
     """The JSON at base/path?params, from the disk when it is younger than `age` seconds. Without a network an older one
-    does too."""
+    does too. refused(answer) gives the words for what the service says no to, None for the usual ones."""
     url = f"{base.rstrip('/')}/{path}?{urlencode(params)}"
     kept = folder() / (hashlib.sha1(url.encode()).hexdigest() + ".json")
     data = _read(kept, age)
@@ -79,16 +87,16 @@ def get(base, path, params, age, gap=0):
     if gap:
         _turn(base, gap)
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=timeout) as r:
             data = json.loads(r.read(LIMIT))
     except urllib.error.HTTPError as e:
         if e.code == 429:
-            raise Error("The search service asks to wait a moment.") from e
-        raise Error(f"The search service answered with an error ({e.code}).") from e
+            raise Error(f"The {service} asks to wait a moment.") from e
+        raise Error(_words(refused, e) or f"The {service} answered with an error ({e.code}).") from e
     except (OSError, ValueError) as e:
         old = _read(kept, float("inf"))
         if old is not None:
             return old
-        raise Error("The search service can't be read." if isinstance(e, ValueError) else "No connection to the search service.") from e
+        raise Error(f"The {service} can't be read." if isinstance(e, ValueError) else f"No connection to the {service}.") from e
     _write(kept, data)
     return data

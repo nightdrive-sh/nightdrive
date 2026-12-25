@@ -1,0 +1,40 @@
+import QtQuick
+import qs
+import qs.kit
+import "MapMath.js" as M
+
+// The route in a line over the map, while the sidebar with its steps is away (a narrow window, or hidden): how, how long and
+// how far. A click opens the steps.
+AppFloatCard {
+    id: root
+    required property QtObject route
+    readonly property var way: route.way
+    signal opened()
+    width: row.width + 20; height: 44
+    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.opened(); onWheel: w => w.accepted = true }
+    Row {
+        id: row
+        x: 14; height: parent.height
+        spacing: 10
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: Icons.g(({ car: "car", bike: "bike", foot: "footprints" })[root.route.mode]); font.family: Icons.familyLight; font.pixelSize: 17
+            color: root.c.accent
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, root.parent.width - 130)
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            text: root.route.picking ? (root.route.to ? "To " + root.route.to.name : root.route.from ? "From " + root.route.from.name : "A route")
+                : root.way ? M.duration(root.way.seconds) + "  ·  " + M.distance(root.way.metres, ["us", "uk"].includes(Regional.key)) : root.route.trouble || "Finding the way…"
+            color: root.route.trouble ? root.c.danger : root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
+        }
+        AppIconButton {
+            anchors.verticalCenter: parent.verticalCenter
+            c: root.c; glyph: "x"; tip: "Close the route"; keys: "Esc"; tipSide: "above"
+            onClicked: root.route.picking ? root.route.cancel() : root.route.close()
+        }
+    }
+}

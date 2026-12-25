@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Maps' search and places: for the window (app/Lookup.qml) and `maps search` (bin/maps), as JSON or as lines to read."""
+"""Maps' search, places and routes: for the window (app/Lookup.qml, app/Route.qml) and `maps search` (bin/maps), as JSON or as
+lines to read."""
 import argparse
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
 import fetch
 import geolink
 import nominatim
+import osmplace
 import photon
+import valhalla
 
 
 def point(text):
@@ -44,6 +48,40 @@ def tell(p):
     print(f"{p['name']}  ({p['kind']}{', ' + p['brief'] if p['brief'] else ''})  {where}")
 
 
+def end(words, lang):
+    """A route's end: coordinates, a favourite by its name, or the first place the search finds."""
+    try:
+        return osmplace.spot(*point(words))         # whole degrees too, which in the search are words
+    except argparse.ArgumentTypeError:
+        pass
+    import favourites           # here: the search as one types has no use for it
+    mine = next((f for f in favourites.every() if f["name"].casefold() == " ".join(words.split()).casefold()), None)
+    if mine:
+        return mine
+    found = photon.search(words, *last(), 1, lang)
+    if not found:
+        raise fetch.Error(f"Nothing found for {words}.")
+    return found[0]
+
+
+def far(metres):
+    return f"{metres} m" if metres < 1000 else f"{metres / 1000:.1f} km" if metres < 99950 else f"{metres / 1000:.0f} km"
+
+
+def long(seconds):
+    minutes = max(1, round(seconds / 60))
+    return f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
+
+
+def tell_route(d):
+    print(f"{d['from']['name']} → {d['to']['name']}, {valhalla.WORDS[d['mode']]}")
+    for i, r in enumerate(d["routes"]):
+        more = [f"via {r['via']}"] * bool(r["via"]) + ["toll"] * r["toll"] + ["ferry"] * r["ferry"]
+        print(f"{'' if i == 0 else 'or '}{long(r['seconds'])}, {far(r['metres'])}{'  (' + ', '.join(more) + ')' if more else ''}")
+        for s in r["steps"] if i == 0 else []:
+            print(f"  {far(s['metres']) if s['metres'] else '':>8}  {s['text']}")
+
+
 def main():
     language = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split("_")[0]
     ap = argparse.ArgumentParser(prog="maps", allow_abbrev=False)
@@ -66,7 +104,12 @@ def main():
     s.add_argument("--zoom", type=float, default=18)
     s = command("link", "a geo: link read")
     s.add_argument("uri")
-    a = ap.parse_args()
+    s = command("route", "the way from one place to another")
+    s.add_argument("start", metavar="FROM", help="LAT,LNG, a favourite's name, or an address or a place")
+    s.add_argument("end", metavar="TO")
+    s.add_argument("--mode", choices=valhalla.MODES, default="car")
+    # South of the equator a place begins as an option does; with a space before it, argparse takes it for what it is
+    a = ap.parse_args([" " + v if re.match(r"-\d", v) else v for v in sys.argv[1:]])
 
     try:
         if a.do == "search":
@@ -76,6 +119,9 @@ def main():
             found = nominatim.lookup(a.id, a.lang)
         elif a.do == "here":
             found = nominatim.here(*a.point, a.zoom, a.lang)
+        elif a.do == "route":
+            ends = [end(w, a.lang) for w in (a.start, a.end)]
+            found = {"mode": a.mode, "from": ends[0], "to": ends[1], "routes": valhalla.route(*((p["lat"], p["lng"]) for p in ends), a.mode)}
         else:
             found = geolink.read(a.uri)
     except fetch.Error as e:
@@ -83,6 +129,8 @@ def main():
         return 1
     if a.json or a.do == "link":
         print(json.dumps(found, ensure_ascii=False))
+    elif a.do == "route":
+        tell_route(found)
     elif not found:
         print("Nothing found.", file=sys.stderr)
     else:

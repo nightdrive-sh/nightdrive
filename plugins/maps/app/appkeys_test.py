@@ -19,7 +19,8 @@ START = {"lat": 60.17, "lng": 24.94, "zoom": 12}
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Maps(appkeys_case.Case):
-    APP, FOLDER, STAYS = "maps", "plugins/maps/app", ("favourites.py watch", "QtWebEngineProcess")
+    # QtWebEngine's processes by their last word: Chromium writes their arguments anew, as one string
+    APP, FOLDER, STAYS = "maps", "plugins/maps/app", ("favourites.py watch", "--lang=en-POSIX")
     # With the second of Recents picked: its card shows, and the sidebar's keys have a row before it and one after
     PLACES = {"map": ["2"], "sidebar": ["2", "Tab"], "narrow map": ["2"], "narrow sidebar": ["2", "Tab"]}
     ENV = {"QS_WEBENGINE": "", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"}

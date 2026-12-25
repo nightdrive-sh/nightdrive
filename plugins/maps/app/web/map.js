@@ -2,10 +2,11 @@
 // ("@maps " and JSON), which WebMap.qml reads. No web channel: that would be one more package for a handful of words.
 import * as maplibregl from './vendor/maplibre-gl.mjs'
 import { style } from './style.js'
-import { drawMarks, lookMarks, markOf, zoomMarks } from './marks.js'
+import { drawEnds, drawMarks, lookMarks, markOf, pinOf, zoomMarks } from './marks.js'
+import { OTHER, redraw, setRoute, setStep } from './route.js'
 
 const tell = said => console.log('@maps ' + JSON.stringify(said))
-let map = null, look = null, pinned = null, marks = []
+let map = null, look = null, pinned = null, marks = [], ends = null
 
 const place = () => {
     const c = map.getCenter()
@@ -29,6 +30,9 @@ function clicked(e) {
 const NAMED = ['poi-dot', 'poi', 'station']
 function asked({ x, y }, at, mark) {
     if (mark) return tell({ mark })
+    // Another way there than the one picked
+    const way = map.getLayer(OTHER) && map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: [OTHER] })[0]
+    if (way) return tell({ way: way.properties.i })
     const layers = NAMED.filter(id => map.getLayer(id))
     const f = map.queryRenderedFeatures([[x - 5, y - 5], [x + 5, y + 5]], { layers })[0]
     at = at.wrap()          // a map moved over the date line counts on past 180
@@ -46,12 +50,7 @@ function asked({ x, y }, at, mark) {
 let pin = null
 function drawPin(at) {
     if (pin) pin.remove()
-    pin = null
-    if (!map || !at) return
-    const el = document.createElement('div'), edge = look.light ? '#ffffff' : look.ground
-    el.innerHTML = `<svg style="display:block" width="30" height="38" viewBox="0 0 30 38"><path d="M15 36.5C9 28 2.5 22 2.5 14.5a12.5 12.5 0 0 1 25 0C27.5 22 21 28 15 36.5Z"
-        fill="${look.primary}" stroke="${edge}" stroke-width="2"/><circle cx="15" cy="14.5" r="4.5" fill="${edge}"/></svg>`
-    pin = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([at.lng, at.lat]).addTo(map)
+    pin = map && at ? pinOf(at, look).addTo(map) : null
 }
 
 function open(view) {
@@ -66,6 +65,7 @@ function open(view) {
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
     map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target)) })
+    map.on('style.load', () => redraw(map))
     map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand
     map.on('zoom', () => zoomMarks(map))
@@ -88,6 +88,7 @@ window.maps = {
         look = given
         if (map) { map.setStyle(style(look, look.font, look.lang)); lookMarks(map, look) }
         drawPin(pinned)
+        drawEnds(map, ends, look)
     },
     // The picked place's pin, { lng, lat }, or null
     pin(at) {
@@ -99,6 +100,15 @@ window.maps = {
         marks = given
         drawMarks(map, marks)
     },
+    // The ways from one place to another: { lines: [[[lng, lat] …] …], index (the one picked) }, or null
+    route(given) { setRoute(map, given) },
+    // Its ends, { from, to }, each { lng, lat } or null
+    ends(given) {
+        ends = given
+        drawEnds(map, ends, look)
+    },
+    // The step of it looked at, { lng, lat }, or null
+    step(at) { setStep(map, at) },
     // To a view: at once (ms 0), eased, or flown to when it is far
     go(view, ms, by) {
         if (!map) return

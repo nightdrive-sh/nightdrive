@@ -1,0 +1,92 @@
+"""The way from one place to another: Valhalla on FOSSGIS's public server (valhalla1.openstreetmap.de), by car, by bike or on
+foot. Its rules, as routing.openstreetmap.de/about.html quotes them: a request a second at most (fetch.get's gap), a User-Agent
+that names the app, no heavy use, the credit and a link to fix the map in sight (app/MapFoot.qml). So one route is asked at a
+time, only once both ends are known, and kept for a day: it knows nothing of the traffic."""
+import json
+import os
+import re
+
+import fetch
+
+BASE = os.environ.get("MAPS_VALHALLA") or "https://valhalla1.openstreetmap.de"
+GAP = 0 if os.environ.get("MAPS_VALHALLA") else 1.1
+AGE = 24 * 3600
+TIMEOUT = 25            # seconds: across a continent takes it a while
+OTHERS = 2              # other ways asked for beside the best one
+MODES = {"car": "auto", "bike": "bicycle", "foot": "pedestrian"}
+WORDS = {"car": "by car", "bike": "by bike", "foot": "on foot"}
+
+# Its manoeuvres' numbers (valhalla.github.io, Turn-by-turn API) as icons
+GLYPHS = {n: glyph for glyph, numbers in {
+    "navigation": (1, 2, 3), "flag": (4, 5, 6), "arrow-up": (7, 8, 17, 22), "arrow-up-right": (9, 18, 20, 23, 37),
+    "corner-up-right": (10, 11), "undo-2": (12, 13), "corner-up-left": (14, 15), "arrow-up-left": (16, 19, 21, 24, 38),
+    "merge": (25,), "rotate-ccw": (26, 27), "ship": (28, 29), "arrow-up-down": (39, 40, 41)}.items() for n in numbers}
+
+
+def decode(text):
+    """An encoded polyline of six decimals, as [[lng, lat] …]"""
+    out, at, i = [], [0, 0], 0
+    while i < len(text):
+        for axis in (0, 1):
+            shift = value = 0
+            while True:
+                bits = ord(text[i]) - 63
+                i += 1
+                value |= (bits & 31) << shift
+                shift += 5
+                if bits < 32:
+                    break
+            at[axis] += ~(value >> 1) if value & 1 else value >> 1
+        out.append([round(at[1] / 1e6, 6), round(at[0] / 1e6, 6)])
+    return out
+
+
+def _route(trip):
+    line, steps, streets = [], [], {}
+    for leg in trip["legs"]:
+        start = len(line)
+        line += decode(leg["shape"])
+        for m in leg["maneuvers"]:
+            metres = round(m["length"] * 1000)
+            first, last = start + m["begin_shape_index"], start + m["end_shape_index"]
+            lng, lat = line[first]
+            steps.append({"text": m["instruction"], "glyph": GLYPHS.get(m["type"], "arrow-up"), "metres": metres, "seconds": round(m["time"]),
+                          "lat": lat, "lng": lng, "first": first, "last": last})
+            for name in (m.get("street_names") or [])[:1]:
+                streets[name] = streets.get(name, 0) + metres
+    s = trip["summary"]
+    return {"metres": round(s["length"] * 1000), "seconds": round(s["time"]), "toll": bool(s.get("has_toll")), "ferry": bool(s.get("has_ferry")),
+            "via": sorted(streets, key=streets.get, reverse=True), "line": line, "steps": steps,
+            "box": [min(p[0] for p in line), min(p[1] for p in line), max(p[0] for p in line), max(p[1] for p in line)]}
+
+
+def _refused(mode):
+    def words(answer):
+        code, said = answer.get("error_code"), str(answer.get("error") or "")
+        if code == 154:
+            most = re.search(r"(\d+) meters", said)
+            return f"That is too far {WORDS[mode]}" + (f": {int(most[1]) // 1000} km at most, as the crow flies." if most else ".")
+        if code == 171:
+            return "There is no road or path near one of the ends."
+        if code in (170, 441, 442):
+            return f"There is no way there {WORDS[mode]}."
+        return None
+    return words
+
+
+def route(start, end, mode="car"):
+    """The ways between two points, (lat, lng) each, the best first"""
+    asked = {"locations": [{"lat": round(lat, 5), "lon": round(lng, 5)} for lat, lng in (start, end)],
+             "costing": MODES[mode], "alternates": OTHERS, "language": "en-US", "units": "kilometers"}
+    d = fetch.get(BASE, "route", {"json": json.dumps(asked, separators=(",", ":"))}, AGE, GAP, service="route service", timeout=TIMEOUT,
+                  refused=_refused(mode))
+    try:
+        routes = [_route(t["trip"]) for t in [d, *(d.get("alternates") or [])]]
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as e:
+        raise fetch.Error("The route service's answer can't be read.") from e
+    # Each by the street it goes the longest on that no way before it was named by
+    named = set()
+    for r in routes:
+        r["via"] = next((s for s in r["via"] if s not in named), "")
+        named.add(r["via"])
+    return routes

@@ -26,7 +26,10 @@ ShellRoot { Timer { running: true; interval: 1; onTriggered: {
         offset: [M.offset(at(0, 5), 1, 0), M.offset({ lng: 179.9, lat: 0, zoom: 5 }, -179.9, 1)],
         city: M.placeView({ lng: 25, lat: 60, zoom: 11, box: [24.8, 59.9, 25.2, 60.3] }, 800, 600, at(0, 3)),
         country: M.placeView({ lng: 2, lat: 47, zoom: 5, box: [-178, -50, 172, 51] }, 800, 600, at(0, 3)),
-        cafe: [M.placeView({ lng: 2, lat: 47, zoom: 16.5, box: null }, 800, 600, at(0, 3)).zoom, M.placeView({ lng: 2, lat: 47, zoom: 16.5 }, 800, 600, at(0, 18)).zoom] }))
+        cafe: [M.placeView({ lng: 2, lat: 47, zoom: 16.5, box: null }, 800, 600, at(0, 3)).zoom, M.placeView({ lng: 2, lat: 47, zoom: 16.5 }, 800, 600, at(0, 18)).zoom],
+        route: M.boxView([24.8, 59.9, 25.2, 60.3], 800, 600), spot: M.boxView([25, 60, 25, 60], 800, 600),
+        long: [40, 999, 2653, 179078].map(m => M.distance(m, false)), miles: [40, 2653, 179078].map(m => M.distance(m, true)),
+        took: [5, 579, 3599, 7488].map(M.duration) }))
     Qt.quit()
 } } }
 """
@@ -62,6 +65,17 @@ class MapMath(unittest.TestCase):
         self.assertEqual((self.r["far"]["lng"], self.r["far"]["zoom"]), (-170, 20))
         self.assertLess(self.r["far"]["lat"], 85.06)
         self.assertTrue(-180 <= self.r["over"]["lng"] < -170, "on over the date line")
+
+    def test_a_route_whole_and_in_words(self):
+        r = self.r["route"]
+        self.assertAlmostEqual(r["lng"], 25, 6)
+        px = 512 * 2 ** r["zoom"]
+        self.assertLessEqual(0.4 / 360 * px, 800.01)
+        self.assertAlmostEqual(r["lat"], 60.1, 1)
+        self.assertEqual(self.r["spot"]["zoom"], 17, "two ends side by side aren't looked at from any closer")
+        self.assertEqual(self.r["long"], ["40 m", "999 m", "2.7 km", "179 km"])
+        self.assertEqual(self.r["miles"], ["130 ft", "1.6 mi", "111 mi"])
+        self.assertEqual(self.r["took"], ["1 min", "10 min", "1 h 0 min", "2 h 5 min"])
 
     def test_a_found_place_fits_the_window(self):
         near, over = self.r["offset"]

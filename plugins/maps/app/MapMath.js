@@ -50,6 +50,26 @@ function placeView(p, w, h, now) {
     return valid({ lng: p.lng, lat: p.lat, zoom: zoom })
 }
 
+// The view a box [west, south, east, north] shows whole in, in `w` x `h` px
+function boxView(box, w, h) {
+    const [west, south, east, north] = box, top = y(north, 0), foot = y(south, 0)
+    const wide = Math.log2(w / (Math.max(1e-6, east - west) / 360 * WORLD)), high = Math.log2(h / Math.max(1e-6, foot - top))
+    return valid({ lng: (west + east) / 2, lat: lat((top + foot) / 2, 0), zoom: Math.min(wide, high, 17) })
+}
+
+// A route's length and time in words
+function distance(metres, imperial) {
+    if (imperial) {
+        const miles = metres / 1609.344
+        return miles < 0.1 ? Math.round(metres / 0.3048 / 10) * 10 + " ft" : (miles < 99.95 ? miles.toFixed(1) : Math.round(miles)) + " mi"
+    }
+    return metres < 1000 ? Math.round(metres) + " m" : (metres < 99950 ? (metres / 1000).toFixed(1) : Math.round(metres / 1000)) + " km"
+}
+function duration(seconds) {
+    const all = Math.max(1, Math.round(seconds / 60)), hours = Math.floor(all / 60)
+    return hours ? hours + " h " + all % 60 + " min" : all + " min"
+}
+
 // The scale bar: the longest round length (1, 2 or 5 and noughts) that fits in `most` px: { label, width }
 function scale(v, most, imperial) {
     const metres = EARTH * Math.cos(v.lat * Math.PI / 180) / size(v.zoom)       // a pixel's

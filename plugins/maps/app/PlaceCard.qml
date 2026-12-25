@@ -23,6 +23,7 @@ AppFloatCard {
 
     signal copied(string text, string what)
     signal saveAsked()
+    signal routeAsked()
 
     function openWebsite() { if (!details.website) return false; Qt.openUrlExternally(details.website); return true }
 
@@ -149,6 +150,7 @@ AppFloatCard {
             Flow {
                 width: parent.width
                 spacing: 8
+                AppButton { c: root.c; glyph: "route"; label: "Route here"; tip: "The way there"; keys: "⇧R"; tipAlign: "left"; onClicked: root.routeAsked() }
                 AppButton {
                     c: root.c; glyph: "star"; label: root.saved ? "Saved" : "Save"; on: root.saved
                     tip: root.saved ? "Its name, icon and note" : "Save to Favourites"; keys: "f"; tipAlign: "left"

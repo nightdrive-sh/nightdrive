@@ -33,6 +33,9 @@ Item {
 
     property var pin: null              // the picked place, { lng, lat }
     property var marks: []              // the favourites, but the picked one, which has the pin: [{ key, name, glyph, lng, lat }], glyph the icon's character
+    property var way: null              // the route: { lines, index } with the one picked, or null
+    property var ends: null             // its { from, to }, those there are, or null
+    property var step: null             // the step of it looked at, { lng, lat }
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
@@ -41,6 +44,7 @@ Item {
     // A click on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
     signal asked(var at)
     signal markAsked(string key)        // a click on a favourite's mark
+    signal wayAsked(int index)          // a click on another way of the route's
 
     // Where it was last (AppPlace), or null on a first start: then the time zone's city
     function place(kept) { view = M.valid(kept); placed = true; begin() }
@@ -48,7 +52,7 @@ Item {
         if (!placed || !zoneRead || (canDraw && !ready)) return
         if (!view) view = M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks() }
+        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -92,6 +96,17 @@ Item {
     onPinChanged: showPin()
     function showMarks() { if (canDraw && ready) web.item.run("marks", marks) }
     onMarksChanged: showMarks()
+    function showWay() { if (canDraw && ready) web.item.run("route", way) }
+    onWayChanged: showWay()
+    function showEnds() { if (canDraw && ready) web.item.run("ends", ends) }
+    onEndsChanged: showEnds()
+    function showStep() { if (canDraw && ready) web.item.run("step", step) }
+    onStepChanged: showStep()
+    // A route whole, under the search and beside the zoom buttons
+    function toBox(box) {
+        const v = M.boxView(box, Math.max(120, width - coverLeft - 130), Math.max(120, height - coverFoot - 170))
+        return !!v && goTo(M.pan(v, -coverLeft / 2, coverFoot / 2 - 20), 1200)
+    }
     function toOpened() {
         if (!view) return
         const there = M.same(target || view, opened)
@@ -112,6 +127,7 @@ Item {
         }
         if (m.asked) asked(m.asked)
         if (m.mark) markAsked(m.mark)
+        if (m.way !== undefined) wayAsked(m.way)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }
         if (m.error) { console.warn("Maps: " + m.error); failed = true }
@@ -176,5 +192,5 @@ Item {
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }
-    MapFoot { c: root.c; light: root.light; view: root.view; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    MapFoot { c: root.c; light: root.light; view: root.view; routed: !!root.way; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
 }

@@ -12,13 +12,20 @@ QtObject {
             ["t", "Light or dark map"],
             ["drag", "Move the map; the wheel, two fingers or a pinch zoom"],
             ["double click", "Zoom in there"],
-            Shared.line("reload", "Load the map again")] },
+            Shared.line("reload", "Load the map again, and a route that failed")] },
         { title: "Search and the place found", keys: [
             Shared.line("search", "Search (↑ ↓ pick, ⏎ goes there)"),
             Shared.line("copy", "Copy the place's address"),
             ["w", "Open its website"],
+            ["⇧R", "Route here; without a place, one asked for"],
             ["f", "Save it to Favourites; a saved one's name, icon and note"],
             Shared.line("close", "Close its card")] },
+        { title: "Route", keys: [
+            ["m", "By car, by bike, on foot"],
+            ["b", "The way back"],
+            Shared.line("views", "Its ways, the best first, and its steps"),
+            Shared.like("move", "↑ ↓  j k", "In the sidebar: its ways and steps, each on the map"),
+            Shared.line("close", "Close the route")] },
         { title: "Favourites and Recents, in the sidebar", keys: [
             Shared.line("views"),
             Shared.line("stepView"),

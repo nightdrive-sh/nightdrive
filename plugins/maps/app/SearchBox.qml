@@ -22,7 +22,11 @@ AppFloatCard {
     readonly property bool answered: foundFor === words && foundFor !== ""
     readonly property bool open: field.activeFocus && words.length > 1 && (found.length > 0 || trouble !== "" || answered)
 
+    property string hint: "Search a place or an address"
+    property bool routes: false         // its button for a route shows
+
     signal picked(var place)
+    signal routeAsked()
 
     // An address given to the app (`maps open`): its first find is gone to. near: where a link says to look
     function find(text, near) { field.text = text; first = true; ask(near, true) }
@@ -60,9 +64,9 @@ AppFloatCard {
         id: field
         c: root.c
         x: 14; y: 7
-        width: parent.width - x - (clear.visible ? 38 : 14)
+        width: parent.width - x - (clear.visible || way.visible ? 38 : 14)
         reach: 6
-        placeholder: "Search a place or an address"
+        placeholder: root.hint
         onTextChanged: { root.first = false; if (activeFocus || !text) wait.restart() }
         onActiveFocusChanged: if (activeFocus) Qt.callLater(() => {
             const i = Window.activeFocusItem
@@ -87,6 +91,16 @@ AppFloatCard {
         glyph: asker.busy ? "loader-circle" : "x"; spinning: asker.busy
         tip: "Clear"; tipAlign: "right"
         onClicked: { field.text = ""; root.ask(); field.forceActiveFocus() }
+    }
+
+    AppIconButton {
+        id: way
+        visible: root.routes && !clear.visible
+        c: root.c
+        anchors.right: parent.right; anchors.rightMargin: 9
+        y: field.y + (field.height - height) / 2
+        glyph: "route"; tip: "The way from one place to another"; keys: "⇧R"; tipAlign: "right"
+        onClicked: root.routeAsked()
     }
 
     ListView {
