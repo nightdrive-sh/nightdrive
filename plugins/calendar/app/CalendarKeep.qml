@@ -59,11 +59,20 @@ Scope {
         of: root.win.searching ? "/" + root.searchView.query : root.win.view + " " + root.win.day
     }
 
+    // The calendar picked, by its id, as soon as the calendars are read: also after a start so slow that the rest was
+    // given up on. Until then it is still the kept one's, or that start would write All calendars over it
+    readonly property string sourceId: !win.loaded && kept ? kept.source || "" : (win.sources[win.source] || {}).id || ""
+    Connections { target: root.win; function onLoadedChanged() { root.pickSource() } }
+    function pickSource() {
+        const i = kept && win.loaded ? win.sources.findIndex(s => s.id === kept.source) : -1
+        if (i >= 0) win.source = i
+    }
+
     AppPlace {
         id: place
         name: "calendar"
         wait: true
-        rest: ({ source: (root.win.sources[root.win.source] || {}).id || "" })
+        rest: ({ source: root.sourceId })
         state: {
             const w = root.win, e = root.eventPanel.shown ? root.eventPanel.event : null
             // A search put back whose results are still to come: what it is to stand on
@@ -71,7 +80,7 @@ Scope {
             const at = due || (w.searching || w.view === "agenda" ? root.list.currentEvent : null)
             const hours = w.view === "week" ? root.weekHours : w.view === "day" ? root.dayHours : null
             return {
-                view: w.view, day: w.day, today: w.day === w.today, source: (w.sources[w.source] || {}).id || "",
+                view: w.view, day: w.day, today: w.day === w.today, source: root.sourceId,
                 sidebar: w.sidebarChoice, claude: w.claudeShown,
                 // By its own day: an event of the month may be on another than the one picked
                 event: e ? { calendar: e.calendar, uid: e.uid, day: e.start.slice(0, 10) } : due && due.open ? due : null,
@@ -87,6 +96,7 @@ Scope {
             if (!k) { done(); return }
             root.kept = k
             const w = root.win
+            root.pickSource()
             w.sidebarChoice = k.sidebar === undefined ? null : k.sidebar
             w.claudeShown = !!k.claude
             w.view = k.view || "month"
@@ -101,19 +111,17 @@ Scope {
                     else root.searchView.list.forceActiveFocus()        // its results are still to come
                 })
             }
-            // An event open over the view, once its range is read
-            else if (k.event) { w.pending = k.event; if (w.range === w.eventsRange) w.openPending() }
+            // An event open over the view, once its range is read. Not yesterday's over the new today, which may not have it
+            else if (k.event && (!k.today || k.day === w.day)) { w.pending = k.event; if (w.range === w.eventsRange) w.openPending() }
             if (k.form) Qt.callLater(() => { root.editor.resume(k.form); root.resumed = true })
         }
     }
-    // The calendar picked, by its id, once the calendars are read, and then the agenda's event, with the range's events
+    // The agenda's event and the scroll, with the range's events
     readonly property bool read: win.loaded && win.eventsRange !== "" && win.eventsRange === win.range
     onReadChanged: Qt.callLater(putBack)
     function putBack() {
         if (!kept || place.live || !read) return
         const k = kept, w = win
-        const i = w.sources.findIndex(s => s.id === k.source)
-        if (i >= 0) w.source = i
         if (!k.searching && k.view === "agenda" && k.at) {
             const r = agenda.rows.find(x => x.event && x.event.uid === k.at.uid && x.event.start === k.at.start)
             agenda.current = r ? r.n : Math.max(0, Math.min(k.at.n, agenda.eventCount - 1))

@@ -26,6 +26,8 @@ class Text(placeapp.Case):
                 win.docs[1].area.cursorPosition = 500; win.docs[1].scrollTo(1200)
             }
             function type(): void { win.newDoc(); win.doc.area.text = "in no file"; win.docs[0].area.insert(0, "mine "); win.show(1) }
+            function write(): void { win.show(0); win.docs[0].area.insert(0, "again ") }
+            function save(): void { win.docs[0].save() }
             function shut(): void { win.closed() }"""
 
     def make(self):
@@ -76,6 +78,25 @@ class Text(placeapp.Case):
         self.ipc("open", str(self.root / "three.txt"), target="text")
         self.assertTrue(until(lambda: len(self.read()["docs"]) == 4), self.read())
         self.assertEqual(self.still()["shown"], "three.txt")
+
+    def test_a_draft_that_is_another_windows(self):
+        """Another Text that still runs holds one.txt's draft: saving the file here leaves its text on the disk"""
+        self.unsaved()
+        self.restart()
+        folder = self.root / "home/state/nightdrive/text/unsaved"
+        theirs = next(f for f in folder.glob("*.json") if "mine " in f.read_text())
+        text = theirs.read_text()
+        away = self.root / "theirs"
+        theirs.rename(away)                 # not among those taken, as one held isn't
+        self.start()
+        self.still()
+        away.rename(theirs)
+        self.ipc("write")
+        self.assertTrue(until(lambda: any("again " in f.read_text() for f in folder.glob("*.json") if f != theirs)))
+        self.ipc("save")
+        self.assertTrue(until(lambda: "again " in (self.root / "one.txt").read_text()), self.read())
+        self.still(2)
+        self.assertEqual(theirs.read_text(), text)
 
     def test_a_file_gone_is_left_out(self):
         self.went()

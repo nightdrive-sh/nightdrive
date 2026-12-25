@@ -25,19 +25,24 @@ Scope {
     function close() { place.close() }
     function leave() { place.leave() }
 
+    // The made-up world (`chat demo`) isn't the user's place: theirs from before it is what stays on the disk. A restart
+    // ends the demo, and a reload keeps it (more)
+    property var mine: null
+    function demoComes() { mine = waiting ? { rest: { picked: kept.picked }, state: kept } : { rest: place.rest, state: place.state } }
+
     AppPlace {
         id: place
         name: "chat"
         wait: true
-        // The made-up world (`chat demo`) isn't the user's place: a restart ends it, and a reload keeps it (more)
-        rest: root.chat.demo ? null : ({ picked: root.store.picked })
-        state: root.chat.demo ? null : ({
+        rest: root.chat.demo ? root.mine && root.mine.rest : ({ picked: root.store.picked })
+        state: root.chat.demo ? root.mine && root.mine.state : ({
             picked: root.store.picked, look: root.store.personLook, people: root.panes.peopleWanted, at: root.panes.at,
             searching: root.store.view === "search", query: root.search.searchField.text
         })
-        more: root.chat.demo ? { demo: root.chat.me, picked: root.store.picked, look: root.store.personLook } : null
+        more: root.chat.demo ? { demo: root.chat.me, picked: root.store.picked, look: root.store.personLook, mine: root.mine } : null
         onLoaded: k => {
             if (k && k.demo) {
+                root.mine = k.mine
                 root.chat.showDemo(k.demo)
                 root.store.personLook = k.look || "bubbles"
                 if (k.picked) root.store.pick(k.picked)

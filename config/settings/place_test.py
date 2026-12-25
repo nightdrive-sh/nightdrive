@@ -88,6 +88,20 @@ class Row(Data, placeapp.Case):
         now = self.still()
         self.assertEqual((now["page"], now["row"]), ("sound", "volume"))
 
+    def test_the_users_pick_before_the_row_comes(self):
+        """The kept row still to come (a network, read late): the user's own pick meanwhile stays theirs"""
+        self.went()
+        self.restart()
+        text = self.file.read_text()
+        self.assertIn(f'"row":"{self.row}"', text)
+        self.file.write_text(text.replace(f'"row":"{self.row}"', '"row":"late"'))
+        self.launch()
+        self.assertTrue(until(lambda: (self.read() or {}).get("rows")), self.log())
+        self.assertFalse(self.read()["ready"])
+        self.ipc("nth", "0")
+        self.assertTrue(until(lambda: self.read()["ready"], 2), "given up at once, not after the wait")
+        self.assertEqual(self.read()["top"], 0)
+
     def test_what_is_gone(self):
         self.went()
         self.restart()

@@ -13,7 +13,7 @@ import placeapp  # noqa: E402
 from placeapp import until  # noqa: E402
 
 FORGE = """#!%s
-import json, os, sys
+import json, os, sys, time
 home = os.path.expanduser("~/")
 a = sys.argv[1:]
 prints = json.load(open(home + "prints.json"))
@@ -21,7 +21,9 @@ with open(home + "asked", "a") as f:
     f.write(" ".join(a) + "\\n")
 if a[0] == "list": print(json.dumps(prints))
 elif a[0] == "show": print(json.dumps(next(p for p in prints if p["id"] == a[1])))
-elif a[0] == "status": print(open(home + "status.json").read())
+elif a[0] == "status":
+    if os.path.exists(home + "slow"): time.sleep(3)
+    print(open(home + "status.json").read())
 elif a[0] == "materials": print("[]")
 elif a[0] == "history": print(json.dumps([{"id": p["id"], "name": p["name"], "at": 1000 + i, "state": "done", "seconds": 60, "copies": 1, "material": "pla"} for i, p in enumerate(prints)][::-1]))
 elif a[0] == "templates": print(open(home + "templates.json").read())
@@ -43,6 +45,7 @@ class Data(placeapp.Base):
                     page: win.pageOpen ? draft.printId : "", template: win.templateOpen && form.template ? form.template.id : "", width: win.templateOpen ? form.values.width || "" : "",
                     history: h && win.view === "history" ? h.id : "", rows: history.rows.length, y: Math.round(v.contentY - (v.originY || 0)), listY: Math.round(library.list.contentY - library.list.originY) }) }
             function go(): void { """ + self.go + """ }
+            function pick(i: int): void { store.pickAt(i) }
             function shut(): void { win.closed() }"""
 
     def prints(self, *gone):
@@ -165,6 +168,16 @@ class Printing(Data, placeapp.Round):
 
     def rest(self, now):
         return now["view"] == "printing"
+
+    def test_a_print_picked_before_the_printer_answers(self):
+        self.went()
+        self.restart()
+        (self.root / "home/slow").touch()
+        self.start()
+        self.ipc("pick", "7")
+        self.assertEqual((self.read()["view"], self.read()["picked"]), ("library", "p7"))
+        now = self.still(5)
+        self.assertEqual((now["view"], now["picked"]), ("library", "p7"))
 
     def test_it_ended_meanwhile(self):
         self.went()

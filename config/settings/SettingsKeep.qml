@@ -66,7 +66,9 @@ Scope {
         stepping = false
         step()
     }
-    property string on: ""                // the row picked here so far: another one is the user's own pick
+    // The row picked here so far: another one is the user's own pick. None while the kept one is still to come (a network),
+    // which the window then picks by itself
+    property var on: ""
     function stands() { const r = win.shown[win.index]; return r ? r.id : "" }
     Connections {
         target: root.model
@@ -78,7 +80,7 @@ Scope {
         function onPageChanged() { root.drop() }
         function onTrailChanged() { root.drop() }
         function onShownChanged() { Qt.callLater(root.step) }
-        function onIndexChanged() { if (root.win.index >= 0 && root.on !== "" && root.stands() !== root.on) root.drop() }
+        function onIndexChanged() { if (root.win.index >= 0 && root.on !== "" && [root.on, root.kept.row].indexOf(root.stands()) < 0) root.drop() }
     }
     Connections { target: root.search; enabled: root.kept !== null && root.begun && !root.stepping; function onTextChanged() { root.drop() } }
     onControlsChanged: Qt.callLater(step)
@@ -95,7 +97,7 @@ Scope {
             win.enter(row, trail.length ? "" : kept.view)
         }
         stepping = false
-        on = stands()
+        on = win.index < 0 ? null : stands()
         if (!trail.length && (win.view || kept.search || !kept.row || Rows.find(win.shown, kept.row) >= 0)) finish()
     }
     function finish() {

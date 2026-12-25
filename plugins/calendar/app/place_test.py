@@ -12,12 +12,14 @@ import placeapp  # noqa: E402
 from placeapp import until  # noqa: E402
 
 CALENDAR = """#!%s
-import datetime, json, os, sys
+import datetime, json, os, sys, time
 a = sys.argv[1:]
 gone = os.path.exists(os.path.expanduser("~/gone"))
 if a[0] == "calendars":
     print(json.dumps({"calendars": [{"id": i, "name": i.title(), "color": "#fff", "read_only": False, "events": 0} for i in ("home", "work")]}))
 elif a[0] == "events":
+    if os.path.exists(os.path.expanduser("~/slow")):
+        time.sleep(6)
     first, last = map(datetime.date.fromisoformat, a[-2:])
     out = []
     if "--search" in a:
@@ -48,7 +50,7 @@ class Data(placeapp.Base):
                 return JSON.stringify({ ready: win.loaded && win.eventsRange !== "" && win.eventsRange === win.range, view: win.view, day: win.day, today: win.today,
                     source: win.sources[win.source].id, open: eventPanel.shown ? eventPanel.event.uid : "", at: l.currentEvent ? l.currentEvent.uid : "",
                     top: l.count ? l.indexAt(60, l.contentY + 3) : -1, hour: w ? Math.round(w.topHour * 10) / 10 : -1,
-                    searching: win.searching, query: searchView.text, found: searchView.shown, inField: searchView.inField }) }
+                    searching: win.searching, query: searchView.text, found: searchView.shown, inField: searchView.inField, said: toast.text }) }
             function go(): void { """ + self.go + """ }
             function next(): void { """ + self.then + """ }
             function shut(): void { win.closed() }"""
@@ -90,6 +92,17 @@ class Agenda(Data, placeapp.Case):
         now = self.still()
         self.assertEqual((now["view"], now["day"], now["open"], now["top"]), ("agenda", was["day"], "", was["top"]))
         self.assertEqual(now["at"], "work-2027-03-21-09", "the one in its place")
+
+    def test_a_slow_start_keeps_the_calendar(self):
+        """A read slower than the wait for it (4 s)"""
+        self.went()
+        self.restart()
+        (self.root / "home/slow").touch()
+        self.start()
+        self.still(1.5)
+        now = self.read()
+        self.assertEqual((now["view"], now["source"]), ("agenda", "work"))
+        self.assertEqual(self.kept()["rest"], {"source": "work"})
 
     def test_what_is_asked_for_at_the_start(self):
         self.went()
@@ -143,6 +156,23 @@ class Today(Data, placeapp.Base):
         self.start()
         now = self.still()
         self.assertEqual(now["day"], now["today"])
+
+
+class TodayEvent(Data, placeapp.Base):
+    go = 'win.setView("day"); win.openEvent(win.byDay[win.today][0])'
+
+    def test_yesterdays_event_over_the_new_today(self):
+        """It isn't looked for in today's, which would say in red that it is gone"""
+        self.start()
+        self.still()
+        self.ipc("go")
+        self.assertTrue(until(lambda: self.read()["open"]), self.log())
+        self.restart()
+        text = self.file.read_text()
+        self.file.write_text(text.replace(self.kept()["place"]["day"], "2027-01-01"))
+        self.start()
+        now = self.still()
+        self.assertEqual((now["day"], now["open"], now["said"]), (now["today"], "", ""))
 
 
 if __name__ == "__main__":

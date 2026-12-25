@@ -13,7 +13,9 @@ import placeapp  # noqa: E402
 from placeapp import until  # noqa: E402
 
 CARDS = r'''
-import json, os
+import json, os, time
+if os.path.exists(os.path.expanduser("~/slow")):
+    time.sleep(6)
 def person(n):
     name = f"{chr(65 + n // 4)}da Test {n:02}"
     return {"id": f"a/{n}", "uid": str(n), "account": "a", "name": name, "sort": name, "given": name, "family": "", "nickname": "",
@@ -77,6 +79,15 @@ class Group(Data, placeapp.Case):
             was = self.still()
             self.restart()
             self.back(was)
+
+    def test_a_slow_start_keeps_the_group(self):
+        """A first read slower than the wait for it (5 s)"""
+        self.went()
+        self.restart()
+        (self.root / "home/slow").touch()
+        self.start()
+        self.assertEqual(self.still(1.5)["source"], "Friends")
+        self.assertEqual(self.kept()["rest"], {"sourceId": "group:g"})
 
     def test_gone_meanwhile(self):
         self.went()

@@ -100,10 +100,12 @@ Scope {
     }
     // The files open before a restart or a crash in their order, each with its draft, if it has one; then the drafts of
     // none of them. A file asked for meanwhile (`text FILE` started Text) stays the one shown.
-    // An untitled one without a draft was empty: it doesn't come back
+    // An untitled one without a draft was empty: it doesn't come back.
+    // A draft not among those taken is another window's that still runs, or couldn't be read: the file opens without its
+    // id, or saving it here would drop that text
     function putBack(spots, drafts) {
         const asked = win.docs.length > 0 || win.waiting().length > 0
-        const all = spots.map(s => Object.assign({}, s, drafts.find(d => s.draft && d.id === s.draft), { cursor: s.cursor }))
+        const all = spots.map(s => Object.assign({}, s, { draft: "" }, drafts.find(d => s.draft && d.id === s.draft), { cursor: s.cursor }))
                          .filter(s => s.path || s.id)
                          .concat(drafts.filter(d => !spots.some(s => s.draft === d.id)))
         for (const s of all) win.openKept(asked ? Object.assign(s, { shown: false }) : s)

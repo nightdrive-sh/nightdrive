@@ -107,6 +107,15 @@ class Channel(Data, placeapp.Case):
         self.assertTrue(until(lambda: self.read()["unread"] == 0), self.read())
         self.assertEqual([(e["cmd"], e["target"], e["time"]) for e in self.asked()], [("seen", "#two", at(109))])
 
+    def test_the_demo_leaves_the_place(self):
+        was = self.went()
+        self.ipc("demo", "aurora", target="chat")
+        self.assertTrue(until(lambda: self.read()["picked"] not in ("", "net/#two")), self.read())
+        time.sleep(1.5)
+        self.assertEqual(self.kept()["rest"], {"picked": "net/#two"})
+        self.restart()
+        self.back(was)
+
     def test_a_channel_left_meanwhile_leaves_the_first(self):
         self.went()
         self.restart()

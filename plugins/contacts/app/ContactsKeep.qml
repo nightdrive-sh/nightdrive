@@ -75,7 +75,8 @@ Scope {
         id: place
         name: "contacts"
         wait: true
-        readonly property string sourceId: { const s = root.win.sources[root.win.source] || {}; return s.kind + ":" + (s.id || "") }
+        // Until the first read it is still the kept one's: a start slower than the timer below would write All contacts
+        readonly property string sourceId: { if (!root.win.loaded && root.kept) return root.kept.sourceId || ""; const s = root.win.sources[root.win.source] || {}; return s.kind + ":" + (s.id || "") }
         rest: ({ sourceId: sourceId })
         state: {
             const w = root.win
@@ -101,7 +102,7 @@ Scope {
     // card, the scrolls, the keys, the edit
     Connections {
         target: root.win
-        enabled: root.kept !== null && !place.live
+        enabled: root.kept !== null        // also after the timer below: the source comes all the same
         function onLoadedChanged() {
             const k = root.kept, w = root.win
             w.source = Math.max(0, w.sources.findIndex(s => s.kind + ":" + (s.id || "") === k.sourceId))
@@ -131,6 +132,7 @@ Scope {
         win.keepNext = ""
         win.source = 0
         searchField.text = ""
+        kept = null
         place.done()
     }
     Timer { interval: 5000; running: root.kept !== null && !place.live; onTriggered: place.done() }

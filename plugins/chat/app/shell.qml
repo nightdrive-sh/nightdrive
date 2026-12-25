@@ -286,7 +286,7 @@ ShellRoot {
             target: "chat"
             // Everything at once, as after a while of use: for the pictures and a quick look
             function demo(nick: string): void {
-                if (!chat.demo) { store.picked = ""; chat.showDemo(nick || "aurora") }
+                if (!chat.demo) { keeper.demoComes(); store.picked = ""; chat.showDemo(nick || "aurora") }
                 store.pickAt(0); win.toSide()
             }
             // A notification's Open (#5164): that channel or person, once Chat has it

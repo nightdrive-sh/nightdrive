@@ -71,6 +71,15 @@ Scope {
         }
     }
 
+    // Nor over the user's own doings in the library meanwhile
+    Connections {
+        target: root.store
+        enabled: root.wantPrinting && place.live
+        function onQueryChanged() { root.wantPrinting = false }
+        function onGroupChanged() { root.wantPrinting = false }
+        function onPickedChanged() { root.wantPrinting = false }
+    }
+
     function putBack() {
         const k = kept, w = win, s = store
         if (!k || !s.loaded) return
