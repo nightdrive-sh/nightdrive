@@ -33,6 +33,13 @@ const DATA = {
     { title: "Repairing a radio from 1958", source: "Workbench", time: "2 h", art: 5 },
     { title: "Why old maps put east at the top", source: "Off the Chart", time: "3 h", art: 4 },
   ],
+  // Last edited first
+  notes: [
+    { title: "Cabin packing list", text: "Lamp oil, the good knife, wool socks", time: "9:14", folder: "Home" },
+    { title: "Ideas for the balcony", text: "Two long boxes on the rail, thyme in the", time: "Yesterday", folder: "Home" },
+    { title: "Proofs, round two", text: "Page 12: the caption is a line too low", time: "Yesterday", folder: "Work" },
+    { title: "Books to look for", text: "The one about lighthouses Noor mentioned", time: "Tue", folder: "Reading" },
+  ],
   tasks: [
     { title: "Send the signed offer", due: "10:00", list: "Work" },
     { title: "Book the train to Turku", due: "Today", list: "Home" },

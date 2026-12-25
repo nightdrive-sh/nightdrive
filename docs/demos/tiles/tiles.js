@@ -59,7 +59,9 @@ const APPS = [
     big => DATA.tasks.slice(0, big ? 4 : 3).map(t => row(`<i class="circle"></i>`, t.title, big ? t.list : "", t.due)).join("")),
   { id: "sessions", icon: "terminal", name: "Sessions", max: 1, state: () => "2 working" },
   { id: "inbox", icon: "inbox", name: "Inbox", max: 1, state: () => "All read" },
-  { id: "notes", icon: "note", name: "Notes", max: 1, state: () => "48 notes" },
+  listApp("notes", "note", "Notes", () => "48 notes", () => "48 notes",
+    () => [DATA.notes[0].title, `Edited ${DATA.notes[0].time} · ${DATA.notes[0].folder}`],
+    big => DATA.notes.slice(0, big ? 4 : 3).map(n => row("", n.title, big ? `${n.text}…` : "", n.time)).join("")),
   { id: "studio", icon: "keyboard-music", name: "Studio", max: 1, state: () => "6 songs" },
 ];
 const APP = Object.fromEntries(APPS.map(a => [a.id, a]));
