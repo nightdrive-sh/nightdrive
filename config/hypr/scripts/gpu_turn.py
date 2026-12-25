@@ -367,7 +367,7 @@ def take_now(kind):
         if turn.waited:
             refuse_failed()         # by the one waited for
     except BaseException as e:
-        turn.how = {"refused": str(e) or type(e).__name__}
+        turn.how = {"refused": f"ended while it waited ({e.code})" if isinstance(e, SystemExit) else str(e) or type(e).__name__}
         turn.release()
         raise
     gpu_history.write("started", turn.id)
@@ -443,6 +443,12 @@ def run(cmd, kind, with_load):
     env = {**os.environ, IN_TURN: kind}
     if not applies():
         os.execvpe(cmd[0], cmd, env)
+
+    def end(sig, _):
+        raise SystemExit(128 + sig)
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(sig) != signal.SIG_IGN:     # nohup's
+            signal.signal(sig, end)     # while it waits: the log says so
     with take(kind, with_load) as turn:
         # Ended with this process, whose turn is over then. Its locks aren't passed on: what the command leaves running
         # (a sandbox's container) would hold them

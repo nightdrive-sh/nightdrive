@@ -100,11 +100,24 @@ class Ends(Log):
         self.assertIn("has it now", self.shown())
         p.kill()
         p.wait()
-        self.assertIn("no end: its program was killed (SIGKILL) or crashed\n", self.shown())
+        self.assertIn("no end: its program was killed or crashed\n", self.shown())
         gpu_turn.take("heavy").release()
         first, second = self.turns()
         self.assertEqual((first["how"], second["how"]), ({"lost": "killed"}, {"why": ""}))
         self.assertIn("crashed, noticed at", self.shown())
+
+    def test_a_waiting_one_never_reads_as_a_holder(self):
+        self.holder()
+        for sig, code in ((signal.SIGTERM, 143), (signal.SIGKILL, -9)):
+            p, _ = self.run_(name="waits")
+            self.until(lambda: gpu_turn.everyone()[1] == [p.pid])
+            p.send_signal(sig)
+            self.assertEqual(p.wait(10), code)
+        gpu_history.sweep()
+        said = self.shown()
+        self.assertEqual(said.count("  no turn  "), 2)
+        self.assertIn("got none: ended while it waited (143)", said)
+        self.assertIn("never had it: it went while it waited", said)
 
     def test_the_mac_went_down(self):
         with mock.patch.object(gpu_history, "boot", lambda: "the boot before"):
@@ -175,6 +188,21 @@ class File(Log):
         with open(gpu_history.file(), "a") as f:
             f.write('{"t": 1, "eve')
         self.assertEqual(len(self.turns()), 1)
+        gpu_turn.take("heavy").release()        # the next line isn't lost with it
+        self.assertEqual([t["how"] for t in self.turns()], [{"why": ""}] * 2)
+
+    def test_nobody_reads_why_it_isnt_written(self):
+        (self.dir / "gpu-turns.jsonl").mkdir()
+        with mock.patch.object(gpu_history.sys, "stderr", mock.Mock(write=mock.Mock(side_effect=BrokenPipeError))):
+            gpu_history.write("asked", "x")
+
+    def test_who_has_it_now_is_always_there(self):
+        holder, _ = self.holder("--light")
+        for _ in range(3):
+            gpu_turn.take("light").release()
+        said = self.shown("2")
+        self.assertIn(f"(pid {holder.pid}, ", said)
+        self.assertEqual((said.count("has it now"), said.count("given back")), (1, 2))
 
     def test_how_many(self):
         self.assertIn("No turns", self.shown())
@@ -225,6 +253,16 @@ class Timeout(Log):
         # A new one later has a record of its own
         self.record(watch, at + 0.5 + gpu_timeout.BURST)
         self.assertEqual(len(json.loads(self.shown("--json"))["timeouts"]), 2)
+
+    def test_one_killed_long_ago_isnt_said_to_have_ended_just_then(self):
+        p, _ = self.holder()
+        p.kill()
+        p.wait()
+        self.record(gpu_timeout.Watch(), time.time())
+        block = self.shown().partition("THE GPU")[2]
+        self.assertIn("was killed or crashed at some time from ", block)
+        self.assertNotIn("after: ", block)
+        self.assertNotIn("before: ", block)
 
     def test_from_the_kernels_log_itself(self):
         # As journalctl gives it, through the thread's own reading

@@ -49,7 +49,7 @@ def boot():
 def opened(path):
     """The log, locked: another may have made it the .1 while this waited for the lock."""
     while True:
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        fd = os.open(path, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             if os.fstat(fd).st_size <= KEPT and os.path.samestat(os.fstat(fd), os.stat(path)):
@@ -72,13 +72,19 @@ def write(event, turn="", path=None, **more):
         os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
         fd = opened(path)
         try:
-            os.write(fd, line.encode(errors="replace"))
+            size = os.fstat(fd).st_size
+            # After a line the machine's going down cut short, this one would be lost with it
+            cut = size and os.pread(fd, 1, size - 1) != b"\n"
+            os.write(fd, (b"\n" if cut else b"") + line.encode(errors="replace"))
             fcntl.flock(fd, fcntl.LOCK_UN)      # the disk may be slow: nobody waits for it but this one
             os.fsync(fd)
         finally:
             os.close(fd)
     except OSError as e:
-        print(f"(the GPU's log isn't written: {e})", file=sys.stderr)
+        try:
+            print(f"(the GPU's log isn't written: {e})", file=sys.stderr)
+        except OSError:
+            pass            # nobody reads it: the turn goes on
 
 
 def read():
@@ -168,10 +174,12 @@ def ending(t, now):
             return "has it now" if "started" in t else "waits"
         t = {**t, "how": {"lost": "killed" if t.get("boot") == now else "boot"}}
     how = t["how"]
+    if how.get("lost") and "started" not in t:
+        return "never had it: it went while it waited"
     if how.get("lost") == "boot":
         return "no end: the Mac went down or was restarted"
     if how.get("lost"):
-        return "no end: its program was killed (SIGKILL) or crashed" + (
+        return "no end: its program was killed or crashed" + (
             f", noticed at {time.strftime('%H:%M:%S', time.localtime(t['ended']))}" if "ended" in t else "")
     if "refused" in how:
         return f"got none: {how['refused']}"
@@ -197,6 +205,8 @@ def clock(t):
 def turn_lines(t, now):
     start, end = t.get("started"), t.get("ended")
     held = span((end or time.time()) - start) if start and (end or lives(t, now)) and "lost" not in t.get("how", {}) else "–"
+    if not start:
+        held = "no turn"
     waited = f"waited {span(start - t['asked'])}; " if start and start - t["asked"] >= 1 else ""
     return [f"{clock(start or t['asked'])}  {t['kind']}{', inside another turn' if t.get('inside') else ''}  {held}  "
             f"{gpu_who.told(t['who'])}", f"    {waited}{ending(t, now)}"]
@@ -211,11 +221,16 @@ def timeout_lines(r, every, now):
         out.append(f"    (looked at {span(r['t'] - at)} after it)")
     out += [f"    had the turn ({h['kind']}): {gpu_who.told(h)}" for h in r["had"]] or ["    nobody had the turn"]
     out += [f"    waited: {gpu_who.told(w)}" for w in r["waiting"]]
+    had = [t for t in every if t.get("started", at + 1) <= at and "ended" in t]
+    known = [t for t in had if "lost" not in t["how"]]
     out += [f"    had ended {span(at - t['ended'])} before: {gpu_who.told(t['who'])}: {ending(t, now)}"
-            for t in every if "started" in t and 0 <= at - t.get("ended", 0) <= BEFORE]
+            for t in known if 0 <= at - t["ended"] <= BEFORE]
     # One that ends as the GPU stops is noted only after the kernel's line
     out += [f"    ended {span(t['ended'] - at)} after: {gpu_who.told(t['who'])}: {ending(t, now)}"
-            for t in every if "started" in t and t["started"] <= at < t.get("ended", 0) <= at + BEFORE]
+            for t in known if at < t["ended"] <= at + BEFORE]
+    # A killed one's end is only when that was noticed, maybe hours later
+    out += [f"    was killed or crashed at some time from {clock(t['started'])} to {clock(t['ended'])}: {gpu_who.told(t['who'])}"
+            for t in had if t["how"].get("lost") == "killed" and t["ended"] >= at - BEFORE]
     out += [f"    had the GPU open: {gpu_who.told(u)}" for u in r["users"]]
     if r.get("passed"):
         out.append(f"    with an open file of theirs: {', '.join(r['passed'])}")
@@ -225,17 +240,19 @@ def timeout_lines(r, every, now):
 
 
 def show(most=SHOWN, as_json=False):
-    """The last turns, oldest first, and the timeouts since the first of them (without any turn: all)."""
+    """The last turns, oldest first, with those that wait or have it now, and the timeouts since the first of the last
+    (without any turn: all)."""
     records = read()
     every = list(turns(records).values())
     faults = {r["at"]: r for r in records if r["event"] == "fault"}
     last = every[-most:] if most > 0 else []
     since = last[0]["asked"] if len(last) < len(every) and last else 0
+    now = boot()
+    last = [t for t in every[:len(every) - len(last)] if "ended" not in t and lives(t, now)] + last
     timeouts = [{**r, "fault": faults.get(r["at"], {})} for r in records if r["event"] == "timeout" and r["at"] >= since]
     if as_json:
         print(json.dumps({"turns": last, "timeouts": timeouts}, ensure_ascii=False))
         return 0
-    now = boot()
     rows = [(t.get("started") or t["asked"], turn_lines(t, now)) for t in last]
     rows += [(r["at"], timeout_lines(r, every, now)) for r in timeouts]
     for _, lines in sorted(rows, key=lambda r: r[0]):
