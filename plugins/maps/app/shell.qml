@@ -293,6 +293,7 @@ ShellRoot {
                 // The pin and a route's ends have marks of their own
                 marks: favourites.list.filter(f => f !== win.favourite && !(route.open && [route.from, route.to].some(e => e && route.same(e, f))))
                     .map(f => ({ key: f.key, name: f.name, glyph: Icons.g(f.glyph || "map-pin"), lng: f.lng, lat: f.lat }))
+                wordsTop: sieve.visible && sieve.under ? 120 : 68
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + 46 : chip.visible ? 74 : 0
                 // With a route's listed, those alone
@@ -307,10 +308,10 @@ ShellRoot {
                     id: opener
                     c: win.look
                     visible: !keys.navShown
-                    x: 16; y: 16; width: 36; height: 36
+                    x: 16; y: 16; width: 44; height: 44
                     AppIconButton {
                         anchors.centerIn: parent
-                        c: win.look; width: 28; height: 28; glyphSize: 16; hitSize: 34
+                        c: win.look; width: 36; height: 36; glyphSize: 20; hitSize: 40
                         glyph: "panel-left"; tip: "Search and places"; keys: "Tab"
                         onClicked: keys.toSidebar()
                     }
@@ -324,8 +325,9 @@ ShellRoot {
                     visible: !!lookup.place && !search.open
                     brief: map.slim
                     x: map.slim ? 12 : 16
-                    y: map.slim ? map.height - 46 - height : sieve.visible && sieve.under ? 108 : 70
-                    width: map.slim ? map.width - 24 : 340
+                    y: map.slim ? map.height - 46 - height : sieve.visible && sieve.under ? 120 : 70
+                    // At the foot of a low window it would come up to the zoom buttons: beside them there
+                    width: !map.slim ? 340 : map.height * 0.55 - 46 < map.toolsFoot + 8 ? map.width - x - map.toolsRoom : map.width - 24
                     room: map.slim ? map.height * 0.45 : map.height - y - 52
                     onCopied: (text, what) => win.copy(text, what)
                 }
@@ -335,17 +337,17 @@ ShellRoot {
                     chargers: chargers
                     visible: chargers.on && !search.open
                     // Beside the zoom buttons, or under the search where that leaves no room
-                    readonly property bool under: search.x + search.width + width + 76 > map.width
-                    x: under ? 16 : map.width - 64 - width
-                    y: under ? 62 : 16
+                    readonly property bool under: search.x + search.width + 12 + width + map.toolsRoom > map.width
+                    x: under ? 16 : map.width - map.toolsRoom - width
+                    y: under ? 68 : 16
                 }
                 AppFloatCard {
                     c: win.look
                     visible: chargers.on && said.text !== "" && !map.failed && !search.open
                     // Under the search and the filter, clear of the zoom buttons
-                    readonly property real room: map.width - 16 - 64
-                    x: sieve.under ? 16 : (map.width - width) / 2
-                    y: sieve.under ? 108 : 68
+                    readonly property real room: map.width - 16 - map.toolsRoom
+                    x: sieve.under ? 16 : Math.min((map.width - width) / 2, map.width - map.toolsRoom - width)
+                    y: sieve.under ? 120 : 68
                     width: Math.min(said.implicitWidth + 28, room); height: said.height + 18
                     Text {
                         id: said
@@ -364,8 +366,8 @@ ShellRoot {
                     lookup: lookup; favourites: favourites
                     view: map.view
                     free: !lookup.place && !route.open && !search.open
-                    x: 16; y: sieve.visible && sieve.under ? 108 : 70
-                    width: Math.min(340, map.width - x - 64)        // the search's, clear of the zoom buttons
+                    x: 16; y: sieve.visible && sieve.under ? 120 : 70
+                    width: Math.min(340, map.width - x - map.toolsRoom)        // the search's, clear of the zoom buttons
                     room: map.height - y - 52
                     onGiven: (which, place, move) => win.giveAddress(which, place, move)
                     onRemoved: which => win.takeAddress(which)
@@ -377,6 +379,7 @@ ShellRoot {
                     route: route
                     visible: route.open && !keys.navShown && !(map.slim && card.visible)
                     x: map.slim ? 12 : 16; y: map.height - 60 - height
+                    room: map.width - x - map.toolsRoom       // a low window has the buttons down to it
                     onOpened: keys.toSidebar()
                 }
                 SearchBox {
@@ -384,8 +387,8 @@ ShellRoot {
                     c: win.look
                     lookup: lookup; favourites: favourites
                     view: map.view
-                    x: opener.visible ? 60 : 16; y: 16
-                    width: Math.min(opener.visible ? 340 - 44 : 340, map.width - x - 64)
+                    x: opener.visible ? 68 : 16; y: 16
+                    width: Math.min(opener.visible ? 340 - 52 : 340, map.width - x - map.toolsRoom)
                     room: map.height - y - 52
                     hint: route.picking ? (route.picking === "from" ? "Where from? Or click the map" : "Where to? Or click the map") : "Search a place or an address"
                     routes: !route.open

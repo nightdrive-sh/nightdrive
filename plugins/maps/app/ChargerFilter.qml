@@ -5,7 +5,7 @@ import qs.kit
 AppFloatCard {
     id: root
     required property QtObject chargers
-    width: row.width + 8; height: 36
+    width: row.width + 16; height: 44           // the search's height, beside it
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = true }
     Row {
         id: row

@@ -9,6 +9,7 @@ AppFloatCard {
     id: root
     required property QtObject route
     readonly property var way: route.way
+    property real room: 400             // the width it may take
     signal opened()
     width: row.width + 20; height: 44
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.opened(); onWheel: w => w.accepted = true }
@@ -24,7 +25,7 @@ AppFloatCard {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, root.parent.width - 130)
+            width: Math.min(implicitWidth, root.room - 97)     // the glyph, the button and the gaps
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: root.route.picking ? (root.route.to ? "To " + root.route.to.name : root.route.from ? "From " + root.route.from.name : "A route")

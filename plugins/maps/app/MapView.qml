@@ -44,6 +44,10 @@ Item {
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
+    // The buttons at the top right: what they take from the right edge, with a gap to what is beside them, and where they end
+    readonly property real toolsRoom: tools.width + 28
+    readonly property real toolsFoot: tools.y + tools.height
+    property real wordsTop: 68              // where its own words show: under the search, and what else is there
 
     signal lightAsked()
     // A click on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
@@ -114,7 +118,7 @@ Item {
     onChargersChanged: showChargers()
     // A route whole, under the search and beside the zoom buttons
     function toBox(box) {
-        const v = M.boxView(box, Math.max(120, width - coverLeft - 130), Math.max(120, height - coverFoot - 170))
+        const v = M.boxView(box, Math.max(120, width - coverLeft - 2 * toolsRoom), Math.max(120, height - coverFoot - 170))
         return !!v && goTo(M.pan(v, -coverLeft / 2, coverFoot / 2 - 20), 1200)
     }
     function toOpened() {
@@ -174,13 +178,13 @@ Item {
     AppFloatCard {
         c: root.c
         visible: root.failed
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 68                               // under the search
-        width: Math.min(offline.implicitWidth + 28, parent.width - 32); height: offline.implicitHeight + 18
+        x: Math.min((parent.width - width) / 2, parent.width - root.toolsRoom - width)
+        y: root.wordsTop
+        width: Math.min(offline.implicitWidth + 28, parent.width - 16 - root.toolsRoom); height: offline.implicitHeight + 18
         Text {
             id: offline
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, root.width - 60)
+            width: Math.min(implicitWidth, root.width - 16 - root.toolsRoom - 28)
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: "Part of the map didn't load. ⌘R tries again"
@@ -189,14 +193,15 @@ Item {
     }
 
     AppFloatCard {
+        id: tools
         c: root.c
         anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 16
-        width: 36; height: buttons.height + 8
+        width: 44; height: buttons.height + 8         // as wide as the search is high
         Column {
             id: buttons
             anchors.centerIn: parent
             spacing: 2
-            component Tool: AppIconButton { c: root.c; width: 28; height: 28; glyphSize: 16; hitSize: 34; tipAlign: "right" }
+            component Tool: AppIconButton { c: root.c; width: 36; height: 36; glyphSize: 20; hitSize: 40; tipAlign: "right" }
             Tool { glyph: "plus"; tip: "Zoom in"; keys: "+"; onClicked: root.zoomBy(1) }
             Tool { glyph: "minus"; tip: "Zoom out"; keys: "−"; onClicked: root.zoomBy(-1) }
             Tool { glyph: "undo-2"; tip: "Where it opened, and back"; keys: "0"; onClicked: root.toOpened() }
