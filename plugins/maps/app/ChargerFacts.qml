@@ -72,7 +72,7 @@ Column {
                 text: (who.modelData.unknown === who.modelData.total ? "Nothing heard since " : "Last change ") + M.ago(root.now - who.modelData.last)
             }
             PlaceHours { visible: !!who.modelData.hours; width: parent.width; c: root.c; hours: who.modelData.hours || ({ raw: "", now: null, week: null, holiday: false }); unfolded: false }
-            Words { visible: !who.modelData.hours; text: "Opening times not known" }
+            Words { visible: !who.modelData.hours; text: who.modelData.hours_differ ? "Its posts have different opening times" : "Opening times not known" }
             Words { visible: who.modelData.phone !== ""; text: "Help: " + who.modelData.phone }
         }
     }

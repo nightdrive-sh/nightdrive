@@ -86,6 +86,14 @@ class Chargers(unittest.TestCase):
         self.assertIn("Nothing heard since 26 days ago", texts)
         self.assertIn("Opening times not known", texts)
 
+    def test_one_not_read_yet_isnt_saved(self):
+        app = self.open()
+        self.asked.refuse = 503
+        app.call("maps", "card", json.dumps({"id": "", "name": "Charging point", "kind": "Charging point", "glyph": "ev-charger", "lat": 60.175243, "lng": 24.938409, "address": []}))
+        app.until(lambda s: any("503" in t for t in s["texts"]))
+        app.press("f")
+        self.assertIn("It can't be saved until the operators' data is read", app.state()["texts"])
+
     def test_along_a_route(self):
         app = self.open()
         app.call("maps", "way", *HERE, *THERE, "car")
@@ -96,7 +104,7 @@ class Chargers(unittest.TestCase):
         self.assertEqual([n for n, _ in self.points(app)["beside"]], ["Stockmann Helsinki", "Alvar Aallon katu", "Kuortaneenkatu"])
         texts = app.state()["texts"]
         self.assertIn("180 kW · 1/2 free · 0.35 €/kWh", texts)
-        self.assertIn("Chargers · 3", texts)
+        self.assertIn("3  ·  50 kW and more, within 2.0 km", texts)
         app.press("Tab", "j")
         app.until(lambda s: self.where(app)["route"]["index"] == 1 and self.points(app)["beside"])        # the other way's own
         app.press("j", "j")

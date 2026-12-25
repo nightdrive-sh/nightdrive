@@ -110,7 +110,8 @@ def tell_chargers(d):
         print(f"{d['from']['name']} → {d['to']['name']}, {far(d['way']['metres'], imperial)}: {d['power']} kW and more")
     for s in d["sites"]:
         free = f"{s['free']} of {s['total']} free" if s["state"] != "unknown" else "free ones not known"
-        print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {free}  {s['price'] or 'price not known'}  {s['lat']:.5f},{s['lng']:.5f}")
+        slower = f" ({s['kw_free']:g} kW)" if 0 < s["kw_free"] < s["kw"] else ""
+        print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {free}{slower}  {s['price'] or 'price not known'}  {s['lat']:.5f},{s['lng']:.5f}")
     if not d["sites"]:
         print(f"No charging points {'on the way' if 'way' in d else 'near there'}. Only those of {d['country']} are known.")
     if d["trouble"]:

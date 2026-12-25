@@ -25,6 +25,8 @@ Item {
     readonly property bool besideBusy: finder.busy
     readonly property bool byCar: route.open && route.mode === "car"
 
+    // Clicked, and its card not read yet (or never): it has neither its name nor its address
+    readonly property bool unread: isOne(lookup.place) && lookup.place.name === kind && !card
     function isOne(p) { return !!p && p.kind === kind }
     function turnPlug() { Prefs.setPlug(next(Prefs.plugs, Prefs.plug)) }
     function turnPower() { Prefs.setPower(next(Prefs.powers, Prefs.power)) }
@@ -47,7 +49,7 @@ Item {
     // A row of the route's as a place, without what is only a row's
     function bare(p) {
         const q = Object.assign({}, p)
-        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "metres", "aside"]) delete q[k]
+        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside"]) delete q[k]
         return q
     }
     // One clicked: its place comes with its card

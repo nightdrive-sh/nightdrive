@@ -98,7 +98,8 @@ ShellRoot {
         function goFavourite(f, clicked) {
             favourites.last = f.key
             const p = favourites.bare(f)
-            if (!p.id && !(p.address || []).length) lookup.here({ lat: p.lat, lng: p.lng, zoom: p.zoom, name: p.name, exact: true, quiet: true })
+            if (chargers.isOne(p)) lookup.set(p)
+            else if (!p.id && !(p.address || []).length) lookup.here({ lat: p.lat, lng: p.lng, zoom: p.zoom, name: p.name, exact: true, quiet: true })
             else { lookup.set(p); lookup.read() }
             if (clicked) map.clear(p); else map.toPlace(lookup.place)
         }
@@ -107,6 +108,7 @@ ShellRoot {
             if (!lookup.place) return keys.pass
             if (favourite && favourite.saved) { panel.begin(favourite); return }
             if (lookup.busy && !lookup.place.kind) { toast.show("Still looking it up: a moment"); return }
+            if (chargers.unread) { toast.show(chargers.cardTrouble ? "It can't be saved until the operators' data is read" : "Still reading it: a moment"); return }
             panel.begin(lookup.place)
         }
         property var saving: null           // what the panel gave, until it is on the disk
@@ -251,7 +253,7 @@ ShellRoot {
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + 46 : chip.visible ? 74 : 0
                 // With a route's listed, those alone
-                chargers: !chargers.on ? null : win.charging ? win.beside.map(p => [p.lng, p.lat, p.kw, p.state]) : chargers.sites || []
+                chargers: !chargers.on ? null : win.charging ? win.beside.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state]) : chargers.sites || []
                 onLightAsked: win.turnLight()
                 onChargersAsked: win.showChargers()
                 onChargerAsked: at => { if (route.picking) win.giveEnd(route.spot(at)); else { chargers.pick(at); map.clear(at) } }

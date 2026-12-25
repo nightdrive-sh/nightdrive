@@ -147,7 +147,8 @@ def charging(p):
     """A charging point in short; what isn't known is null, never 0 free"""
     known = p["state"] != "unknown"
     out = {"place": at(p), "name": p["name"], "where": p["brief"], "operators": p["operators"], "kw": p["kw"], "points": p["total"],
-           "free": p["free"] if known else None, "price": p["price"] or None, "km": round(p["metres"] / 1000, 1)}
+           "free": p["free"] if known else None, "free_kw": p["kw_free"] if known else None,
+           "price": p["price"] or None, "price_notes": p["price_notes"], "km": round(p["metres"] / 1000, 1)}
     return {**out, "km_aside": round(p["aside"] / 1000, 1)} if "aside" in p else out
 
 

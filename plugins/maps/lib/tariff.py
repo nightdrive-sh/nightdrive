@@ -3,11 +3,11 @@ now with its VAT, what is added after some hours, and how it goes over the day. 
 price isn't known, and a rule this doesn't read is named rather than left out."""
 
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
-UNTAXED = "VAT not included"
 
 
-def money(value):
-    return f"{value:.2f} €"
+def money(value, unit="", taxed=True):
+    """A price with its unit; one whose VAT isn't in it, nor told, says so wherever it goes"""
+    return f"{value:.2f} €{unit}{'' if taxed else ' + VAT'}"
 
 
 def _price(part, taxed):
@@ -52,20 +52,23 @@ def _parts(tariff, kinds):
 
 def _hourly(tariff, kind, words, now, kw):
     """The lines of a price by the hour: from the start, or after how long"""
-    out = []
-    for rule, price, _ in _parts(tariff, (kind,)):
+    out, begun = [], False
+    for rule, price, taxed in _parts(tariff, (kind,)):
         if price and _day(rule, now) and _clock(rule, now) and _power(rule, kw):
             wait = rule.get("minDuration") or 0
-            line = f"{money(price)}/h{words}{' after ' + _after(wait) if wait else ''}"
+            if begun and not wait:
+                continue
+            line = f"{money(price, '/h', taxed)}{words}{' after ' + _after(wait) if wait else ''}"
             if line not in out:
                 out.append(line)
-            if not wait:
-                break           # the first that fits holds
+            if not wait and "maxDuration" not in rule:
+                break           # the first that fits holds, and this one to the end
+            begun = begun or not wait
     return out
 
 
 def one(tariff, now, kw):
-    """A tariff's price now for a connector of kw: {price, more}, or None when it has none for it"""
+    """A tariff's price now for a connector of kw: {price, more, fees}, or None when it has none for it"""
     # A price that starts only after a while is an addition (more), not the price
     energy = [(r, p, v) for r, p, v in _parts(tariff, ("ENERGY",)) if _day(r, now) and not r.get("minDuration")]
     mine = [x for x in energy if _power(x[0], kw)]
@@ -74,19 +77,19 @@ def one(tariff, now, kw):
     timed = [x for x in mine if "startTime" in x[0]] or mine[:1]
     more = []
     if current:
-        price = f"{money(current[1])}/kWh"
+        price = money(current[1], "/kWh", current[2])
         day = sorted({round(x[1], 2) for x in timed} | {round(current[1], 2)})
         if len(day) > 1:
-            more.append(f"{day[0]:.2f}–{day[-1]:.2f} € over the day")
+            more.append(f"{day[0]:.2f}–{day[-1]:.2f} €{'' if current[2] else ' + VAT'} over the day")
         slow = next((x for x in energy if "maxPower" in x[0] and not _power(x[0], kw) and _clock(x[0], now) and round(x[1], 2) != round(current[1], 2)), None)
         if slow:
-            more.append(f"{money(slow[1])}/kWh under {slow[0]['maxPower']:g} kW")
+            more.append(f"{money(slow[1], '/kWh', slow[2])} under {slow[0]['maxPower']:g} kW")
     elif energy:
         return None             # by the kWh, but not at this hour or power: no guess
     else:
         price = ""
-    for _, p, _ in [x for x in _parts(tariff, ("FLAT",)) if x[1] and _day(x[0], now) and _clock(x[0], now) and _power(x[0], kw)][:1]:
-        more.insert(0, f"{money(p)} a start")
+    for _, p, taxed in [x for x in _parts(tariff, ("FLAT",)) if x[1] and _day(x[0], now) and _clock(x[0], now) and _power(x[0], kw)][:1]:
+        more.insert(0, money(p, " a start", taxed))
     hourly, idle = _hourly(tariff, "TIME", "", now, kw), _hourly(tariff, "PARKING_TIME", "", now, kw)
     if not price and hourly and " after " not in hourly[0]:
         price = hourly.pop(0)
@@ -100,9 +103,9 @@ def one(tariff, now, kw):
         if not more:
             return None
         price, more = more[0], more[1:]
-    if not all(v for _, _, v in _parts(tariff, ("ENERGY", "TIME", "FLAT", "PARKING_TIME"))):
-        more.insert(0, UNTAXED)
-    return {"price": price, "more": more}
+    # What is paid from the first minute beside the price: a row that has room for the price alone says there is more
+    fees = any(" a start" in line or line.endswith(("/h", "/h + VAT")) for line in more)
+    return {"price": price, "more": more, "fees": fees}
 
 
 def valid(tariff, now):
@@ -110,14 +113,27 @@ def valid(tariff, now):
     return (tariff.get("start") or 0) <= now.timestamp() < (tariff.get("end") or float("inf"))
 
 
-def price(tariffs, now, kw):
-    """A connector's: {price, more, plan}, or None: not known. Of several, the ones paid without a contract; plan is "regular"
-    when it has only the operator's own customers' price. Different prices for the same plug are given both."""
-    tariffs = [t for t in tariffs if valid(t, now)]
-    open_ = [t for t in tariffs if t.get("type") == "AD_HOC_PAYMENT"]
-    found = [w for w in (one(t, now, kw) for t in open_ or tariffs) if w]
-    if not found:
+def join(costs):
+    """Several prices of one kind of plug as one: when they differ, each with its own additions. None when none is known"""
+    same = list({repr(c): c for c in costs if c}.values())
+    if not same:
         return None
-    prices = list(dict.fromkeys(w["price"] for w in found))
-    more = found[0]["more"] if len(prices) == 1 else []
-    return {"price": " or ".join(prices[:3]), "more": more, "plan": "regular" if not open_ and all(t.get("type") == "REGULAR" for t in tariffs) else ""}
+    out = same[0]
+    if len(same) > 1:
+        out = {"price": " or ".join(dict.fromkeys(c["price"] for c in same)), "more": [f"{c['price']}: {', '.join(c['more'])}" for c in same if c["more"]],
+               "fees": any(c["fees"] for c in same), "plan": "regular" if all(c.get("plan") for c in same) else ""}
+    return out if all(costs) else {**out, "more": [*out["more"], "not known for all of them"]}
+
+
+def price(tariffs, now, kw):
+    """A connector's: {price, more, fees, plan}, or None: not known. Of several, those for paying on the spot; plan is
+    "regular" when the operator gives only its regular price."""
+    tariffs = [t for t in tariffs if valid(t, now)]
+    spot = [t for t in tariffs if t.get("type") == "AD_HOC_PAYMENT"]
+    found = [{**w, "plan": "regular" if t.get("type") == "REGULAR" else ""} for t in spot or tariffs for w in [one(t, now, kw)] if w]
+    return join(found)
+
+
+def brief(cost):
+    """For a row: the price, and that there is more to pay from the start"""
+    return cost["price"] + (" + fees" if cost["fees"] else "") if cost else ""

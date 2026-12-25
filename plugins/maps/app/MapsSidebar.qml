@@ -54,8 +54,7 @@ AppSidebar {
         visible: root.steps && root.chargers.byCar && !!root.route.way
         Layout.leftMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
         c: root.c
-        readonly property int count: root.chargers.beside ? root.chargers.beside.sites.length : 0
-        options: [{ label: "Steps", tip: "What to do on the way" }, { label: "Chargers" + (root.chargers.beside ? " · " + count : ""), tip: "Charging points on the way", keys: "e" }]
+        options: [{ label: "Steps", tip: "What to do on the way" }, { label: "Chargers", tip: "Charging points on the way", keys: "e" }]
         current: root.charging ? 1 : 0
         onPicked: i => root.sideAsked(i === 1)
     }

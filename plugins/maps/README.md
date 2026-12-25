@@ -70,12 +70,12 @@ Claude finds places and their opening hours, charging points ("where can I charg
 
 `e`, or the charger button, shows where an electric car can be charged. **Finland only** for now; elsewhere the map says so.
 
-- Near, a mark tells a site's greatest power in kW and its state: filled with a bolt, some are free; outlined with a cross, none is; dashed with a question mark, it isn't known. Far out, a ring tells how many sites are there: click it to go nearer.
+- Near, a mark tells a site's greatest power in kW, that of the free ones when there are any, and its state: filled with a bolt, some are free; outlined with a cross, none is; dashed with a question mark, it isn't known. Far out, a ring tells how many sites are there: click it to go nearer.
 - `⇧P` picks the least power (any, 50, 150 kW) and `⇧C` the plug (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
-- On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the way in driving order, with how far on they are: of 50 kW and more, unless you picked a power. The map then shows those alone.
+- On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the way in driving order, with how far on they are: those of 50 kW and more, unless you picked a power. The map then shows those alone.
 - It doesn't know your car: neither its range nor where you should stop.
-- What isn't told is shown as not known. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as not known. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app.
+- What isn't told is shown as not known. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as not known. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
 - `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO` those on the way. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
 
 The places and prices are read once a day, the free ones each minute while they show (every five when you are in another window).

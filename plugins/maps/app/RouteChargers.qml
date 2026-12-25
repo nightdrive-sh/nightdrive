@@ -23,7 +23,7 @@ ColumnLayout {
         textFormat: Text.PlainText
         readonly property string which: !root.chargers.beside ? "" : (root.chargers.beside.power ? root.chargers.beside.power + " kW and more" : "Any power")
             + (Prefs.plug ? ", " + root.chargers.plugWords[Prefs.plug] : "") + ", within " + M.distance(2000, Prefs.imperial)
-        text: root.chargers.besideTrouble || (!root.chargers.beside ? "Finding chargers…" : root.list.length ? which
+        text: root.chargers.besideTrouble || (!root.chargers.beside ? "Finding chargers…" : root.list.length ? root.list.length + "  ·  " + which
             : "No charging points on the way (" + which + "). Only those of " + root.chargers.country + " are known.")
         color: root.chargers.besideTrouble ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
@@ -57,7 +57,8 @@ ColumnLayout {
             Line {
                 x: 40; y: 26
                 width: parent.width - 50
-                text: [row.modelData.kw + " kW", row.modelData.state === "unknown" ? "free not known" : row.modelData.free + "/" + row.modelData.total + " free",
+                text: [row.modelData.kw + " kW", row.modelData.state === "unknown" ? "free not known" : row.modelData.free + "/" + row.modelData.total + " free"
+                           + (row.modelData.kw_free && row.modelData.kw_free < row.modelData.kw ? " (" + row.modelData.kw_free + " kW)" : ""),
                        row.modelData.price || "price not known"].join(" · ")
                 color: root.c.dim; font.pixelSize: Theme.size.small
             }

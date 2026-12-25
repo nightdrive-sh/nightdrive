@@ -64,6 +64,10 @@ AppPanel {
             current: Prefs.powers.indexOf(Prefs.power)
             onPicked: i => Prefs.setPower(Prefs.powers[i])
         }
+    }
+    Column {
+        width: parent.width
+        spacing: 8
         Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "With the plug" } KeyCap { c: p.c; keys: "c" } }
         AppSegments {
             c: p.c

@@ -45,39 +45,38 @@ def _state(n):
 
 
 def fit(site, states, connector="", power=0):
-    """A site as a row, or None when nothing there fits"""
-    points, kw = [], 0
+    """A site as a row, or None when nothing there fits. kw is its strongest, kw_free the strongest that is free (0: none): a
+    yard whose 350 kW posts are all taken isn't one of 350 kW, free"""
+    points, kw, kw_free = [], 0, 0
     for s in site["stations"]:
         for point, plugs in s["points"]:
             mine = [c[1] for c in plugs if fits(c, connector, power)]
             if mine:
                 points.append(point)
                 kw = max(kw, *mine)
+                if states.get(point, "?")[0] == "f":
+                    kw_free = max(kw_free, *mine)
     if not points:
         return None
     n = count(points, states)
-    return {"lat": site["lat"], "lng": site["lng"], "kw": kw, "state": _state(n), **n}
+    return {"lat": site["lat"], "lng": site["lng"], "kw": kw, "kw_free": kw_free, "state": _state(n), **n}
 
 
 def _clock():
     return datetime.now(ZoneInfo(source.ZONE))
 
 
-def _join(costs):
-    """Posts of one kind at different prices: both, rather than one of them for all. None when none is known"""
-    same = list({json.dumps(c): c for c in costs if c}.values())
-    if not same:
-        return None
-    out = same[0] if len(same) == 1 else {"price": " or ".join(dict.fromkeys(c["price"] for c in same)), "more": [], "plan": ""}
-    return out if all(costs) else {**out, "more": [*out["more"], "not known for all of them"]}
+def _cost(site, row, prices, connector):
+    """What the points of a row's own power cost: those free now, when any is. None when it isn't known"""
+    now, kw = _clock(), row["kw_free"] or row["kw"]
+    return tariff.join([tariff.price([prices[t] for t in c[2] if t in prices], now, c[1]) for s in site["stations"] for _, plugs in s["points"]
+                        for c in plugs if fits(c, connector, kw) and c[1] == kw])
 
 
-def _strongest(site, row, prices, connector):
-    """What the points of a row's own power cost, "" when it isn't known"""
-    now = _clock()
-    cost = _join([tariff.price([prices[t] for t in c[2] if t in prices], now, c[1]) for s in site["stations"] for _, plugs in s["points"]
-                  for c in plugs if fits(c, connector, row["kw"])])
-    return (cost["price"] + (" + VAT" if tariff.UNTAXED in cost["more"] else "")) if cost else ""
+def _priced(site, row, prices, connector):
+    cost = _cost(site, row, prices, connector)
+    notes = (cost["more"] + ["the operator's regular price"] * bool(cost["plan"])) if cost else []
+    return {**row, "price": tariff.brief(cost), "price_notes": notes}
 
 
 def named(site):
@@ -94,10 +93,10 @@ def operators(site):
 
 
 def layer(connector="", power=0):
-    """Every site that fits, short: [lng, lat, kW, state, free, how many]"""
+    """Every site that fits, short: [lng, lat, kW, state, free, how many], the kW of the free ones when there are any"""
     here, now = source.sites(), source.states()
     rows = [r for r in (fit(s, now["states"], connector, power) for s in here["sites"]) if r]
-    return {"sites": [[r["lng"], r["lat"], r["kw"], r["state"], r["free"], r["total"]] for r in rows], "read": now["read"],
+    return {"sites": [[r["lng"], r["lat"], r["kw_free"] or r["kw"], r["state"], r["free"], r["total"]] for r in rows], "read": now["read"],
             "trouble": now["trouble"], "country": source.COUNTRY}
 
 
@@ -114,7 +113,7 @@ def _groups(stations, states, prices, now):
     order = list(WORDS)
     rows = []
     for (plug, kw), g in sorted(out.items(), key=lambda i: (order.index(i[0][0]), -i[0][1])):
-        rows.append({"plug": plug, "words": WORDS[plug], "kw": kw, "cost": _join(g["costs"]), **count(g["points"], states)})
+        rows.append({"plug": plug, "words": WORDS[plug], "kw": kw, "cost": tariff.join(g["costs"]), **count(g["points"], states)})
     return rows
 
 
@@ -128,10 +127,11 @@ def card(lat, lng):
     out = []
     for who in operators(site) or [""]:
         mine = [s for s in site["stations"] if s["operator"] == who]
-        raw = next((s["hours"] for s in mine if s["hours"]), "")
+        times = {s["hours"] for s in mine}
+        raw = times.pop() if len(times) == 1 else ""        # one post's hours aren't the others'
         points = list(dict.fromkeys(p for s in mine for p, _ in s["points"]))
         out.append({"name": who, "website": next((s["website"] for s in mine if s["website"]), ""), "phone": next((s["phone"] for s in mine if s["phone"]), ""),
-                    "hours": hours.read(raw, "fi", site["lat"], site["lng"], clock) if raw else None,
+                    "hours": hours.read(raw, "fi", site["lat"], site["lng"], clock) if raw else None, "hours_differ": bool(times),
                     "plugs": _groups(mine, now["states"], costs["tariffs"], clock), **count(points, now["states"])})
     return {"place": named(site), "operators": out, "states_read": now["read"], "prices_read": costs["read"], "trouble": now["trouble"],
             "credit": source.CREDIT}
@@ -143,7 +143,7 @@ def near(lat, lng, connector="", power=0, limit=10):
     for site in sorted((s for s in here["sites"] if source.metres(at, s) <= FAR), key=lambda s: source.metres(at, s)):
         row = fit(site, now["states"], connector, power)
         if row:
-            out.append({**named(site), "operators": operators(site), **row, "price": _strongest(site, row, costs, connector),
+            out.append({**named(site), "operators": operators(site), **_priced(site, row, costs, connector),
                         "metres": round(source.metres(at, site))})
             if len(out) == limit:
                 break
@@ -191,7 +191,7 @@ def along(way, connector="", power=0, aside=ASIDE):
             continue
         off, gone = min(_beside(site, line[i], line[i + 1]) for i in pieces)
         if off <= aside:
-            out.append({**named(site), "operators": operators(site), **row, "price": _strongest(site, row, costs, connector),
+            out.append({**named(site), "operators": operators(site), **_priced(site, row, costs, connector),
                         "metres": round(gone * scale), "aside": round(off)})
     out.sort(key=lambda r: r["metres"])
     return {"sites": out, "read": now["read"], "trouble": now["trouble"], "country": source.COUNTRY}
