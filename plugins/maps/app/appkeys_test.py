@@ -15,7 +15,7 @@ import appkeys  # noqa: E402
 import appkeys_case  # noqa: E402
 
 START = {"lat": 60.17, "lng": 24.94, "zoom": 12}
-NONE = ["Home: add address", "Work: add address"]        # the sidebar's first rows
+NONE = ["Add home address", "Add work address"]        # the sidebar's first rows
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")

@@ -58,10 +58,13 @@ class Address(unittest.TestCase):
     def test_a_first_start_asks_for_both(self):
         app = self.open()
         self.asks(app, "home")
+        self.assertIn("Where do you live?", app.state()["texts"])
+        self.assertFalse(any("Current address" in x for x in app.state()["texts"]), "there is none")
         self.assertTrue(app.state()["field"], "ready to type in")
         self.assertAlmostEqual(self.where(app)["lat"], 22.5, 0, "the time zone's city, as there is no home yet")
         app.press(*"60.1709, 24.9414", "Return")
         self.asks(app, "work")
+        self.assertIn("Where do you work?", app.state()["texts"])
         app.until(lambda s: "Home" in self.names(app))
         self.assertAlmostEqual(self.where(app)["lat"], 60.1709, 3, "the map goes there")
         app.press(*"test caf")
@@ -74,7 +77,7 @@ class Address(unittest.TestCase):
         kept = self.kept(app)
         self.assertEqual((kept["Home"].get("address"), kept["Work"]["address"]), ("60.17090, 24.94140", "Testikatu 1, Testby"))
         app.press("ctrl+z")
-        app.until(lambda s: self.names(app)[1] == "Work: add address")
+        app.until(lambda s: self.names(app)[1] == "Add work address")
         self.assertEqual(list(self.kept(app)), ["Home"])
 
     def test_skipped_it_stays_away(self):
@@ -93,7 +96,7 @@ class Address(unittest.TestCase):
         app.until(lambda s: len(s["nav"]) == 3 and self.where(app).get("zoom"))
         app.state(800)
         self.assertEqual(self.where(app)["asking"], "")
-        self.assertEqual(self.names(app)[:2], ["Home: add address", "Work: add address"])
+        self.assertEqual(self.names(app)[:2], ["Add home address", "Add work address"])
         # The row: the keys stop on it, ⏎ asks
         app.press("3", "Tab", "k")
         self.assertEqual(self.where(app)["asking"], "")
@@ -126,11 +129,11 @@ class Address(unittest.TestCase):
     def test_changed_taken_away_and_undone(self):
         app = self.open([HOME], used=True, settings={"homeAsked": True})
         app.press("1")
-        app.until(lambda s: self.where(app)["favourite"] == "home")
+        app.until(lambda s: self.where(app)["favourite"] == "Home")
         self.assertEqual(self.where(app)["place"]["address"], ["Homestreet 5, Testby"])
         app.press("f")
         self.asks(app, "home")
-        self.assertTrue(any("Now Homestreet 5, Testby" in t for t in app.state()["texts"]))
+        self.assertTrue(any("Current address: Homestreet 5, Testby" in t for t in app.state()["texts"]))
         app.press(*"test caf")
         app.until(lambda s: self.where(app)["found"] == ["Test Café"])
         app.press("Return")
@@ -138,30 +141,30 @@ class Address(unittest.TestCase):
         self.assertEqual(self.kept(app)["home"]["address"], "Testikatu 1, Testby")
         app.press("ctrl+z")
         app.until(lambda s: self.kept(app)["home"] == HOME["centre"])
-        app.until(lambda s: self.names(app)[0] == "home")
+        app.until(lambda s: self.names(app)[0] == "Home")
         app.press("1", "Tab", "d")
-        app.until(lambda s: self.names(app)[0] == "Home: add address")
+        app.until(lambda s: self.names(app)[0] == "Add home address")
         self.assertEqual(self.kept(app), {"home": None}, "its networks stay")
         app.press("ctrl+z")
-        app.until(lambda s: self.names(app)[0] == "home")
+        app.until(lambda s: self.names(app)[0] == "Home")
         self.assertEqual(self.kept(app)["home"], HOME["centre"])
 
     def test_found_in_finnish_and_a_route_home(self):
         app = self.open([HOME], used=True, settings={"homeAsked": True})
         app.press("ctrl+f", *"kot")
-        app.until(lambda s: self.where(app)["found"] == ["home"])
+        app.until(lambda s: self.where(app)["found"] == ["Home"])
         app.press("ctrl+a", "BackSpace", "Escape")
         app.press("R")
-        app.until(lambda s: self.where(app)["found"] == ["home"])       # where to: the empty field offers it
+        app.until(lambda s: self.where(app)["found"] == ["Home"])       # where to: the empty field offers it
         app.press("Return")
         app.until(lambda s: self.where(app)["route"]["picking"] == "from")
-        self.assertEqual((self.where(app)["route"]["to"], self.where(app)["found"]), ("home", []), "not both ends")
+        self.assertEqual((self.where(app)["route"]["to"], self.where(app)["found"]), ("Home", []), "not both ends")
         app.press("Escape", "Escape")
         self.assertIsNone(self.where(app)["route"])
         app.press("3", "H")             # from the café's card
         app.until(lambda s: (self.where(app)["route"] or {}).get("ways"))
         r = self.where(app)["route"]
-        self.assertEqual((r["from"], r["to"]), ("Test Café", "home"))
+        self.assertEqual((r["from"], r["to"]), ("Test Café", "Home"))
 
 
 if __name__ == "__main__":

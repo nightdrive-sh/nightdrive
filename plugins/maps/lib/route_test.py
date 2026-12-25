@@ -101,7 +101,7 @@ class Route(unittest.TestCase):
 
     def test_home_and_work(self):
         r = self.run_cli("home", "work")
-        self.assertEqual((r.returncode, r.stderr.strip()), (1, "Maps doesn't know where home is: give its address with maps address home."))
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "Maps doesn't know where home is. Add the address with: maps address home"))
         for which, (lat, lng) in (("home", route_service.FROM), ("work", route_service.TO)):
             r = subprocess.run([sys.executable, HERE / "favourites.py", "address", which], env=self.env, capture_output=True, text=True, timeout=30,
                                input=json.dumps({"lat": lat, "lng": lng, "address": "Testikatu 1"}))

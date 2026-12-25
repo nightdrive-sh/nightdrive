@@ -66,7 +66,7 @@ def take(run, which):
     _check(which)
     there = find(places.load(), which)
     if not there or not there.get("centre"):
-        raise Refused("It has no address.")
+        raise Refused("There is no address to remove.")
     _off(run, there)
     return {"name": there["name"], "was": there["centre"], "made": False}
 

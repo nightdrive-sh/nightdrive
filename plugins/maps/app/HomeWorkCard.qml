@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// Where is home, and where is work: one question at a time, on a card over the map that is in nobody's way: anything else on the
+// Where the user lives, and where they work: one question at a time, on a card over the map that is in nobody's way: anything else on the
 // map (a place's card, a route) comes instead of it, and it is there again after. Asked by itself once (Prefs.homeAsked), and
 // then from the sidebar's rows, Settings (⌘,) and `maps address`. The answers are the user's Places (lib/homework.py).
 AppFloatCard {
@@ -19,7 +19,6 @@ AppFloatCard {
     readonly property string which: queue[0] || ""
     readonly property bool asking: which !== ""
     readonly property var now: asking ? favourites.usual(which) : null
-    readonly property string name: which === "work" ? "Work" : "Home"
     readonly property bool due: favourites.loaded && Prefs.known && !Prefs.homeAsked && !asking
     onDueChanged: if (due) Qt.callLater(begin, "")
     Component.onCompleted: if (due) Qt.callLater(begin, "")
@@ -71,7 +70,7 @@ AppFloatCard {
             Text {
                 id: title
                 textFormat: Text.PlainText
-                text: root.which === "work" ? "Where is work?" : "Where is home?"
+                text: root.which === "work" ? "Where do you work?" : "Where do you live?"
                 color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             }
             Text {
@@ -83,9 +82,9 @@ AppFloatCard {
             }
         }
         Line {
+            visible: !!root.now             // only what the new one replaces: the question needs no more words
             color: root.c.text; font.pixelSize: Theme.size.body
-            text: !root.now ? root.name + " is then first in the sidebar, and found by its name in the search and for a route."
-                : "Now " + (root.now.brief || root.now.lat.toFixed(5) + ", " + root.now.lng.toFixed(5)) + ". The address you pick takes its place."
+            text: root.now ? "Current address: " + (root.now.brief || root.now.lat.toFixed(5) + ", " + root.now.lng.toFixed(5)) : ""
         }
         Rectangle {
             width: parent.width; height: finder.height
@@ -98,7 +97,7 @@ AppFloatCard {
                 view: root.view
                 width: parent.width
                 room: Math.max(150, root.room - 210)
-                hint: "Its address"
+                hint: "Street address"
                 onPicked: place => { const w = root.which, move = !!root.now; root.next(); root.given(w, place, move) }
                 Connections { target: finder.field; function onEscapePressed() { root.skip() } }
             }
@@ -108,7 +107,7 @@ AppFloatCard {
         Row {
             spacing: 8
             AppButton { c: root.c; glyph: root.now ? "x" : "skip-forward"; label: root.now ? "Cancel" : "Skip"; cap: "Esc"; onClicked: root.next() }
-            AppButton { visible: !!root.now; c: root.c; glyph: "trash-2"; label: "Remove the address"; onClicked: { const w = root.which; root.next(); root.removed(w) } }
+            AppButton { visible: !!root.now; c: root.c; glyph: "trash-2"; label: "Remove address"; onClicked: { const w = root.which; root.next(); root.removed(w) } }
         }
     }
 }

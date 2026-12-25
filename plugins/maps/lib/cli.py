@@ -61,7 +61,7 @@ def end(words, lang):
     if mine:
         return mine
     if homework.which_of(words):        # what the search would find by that word is no one's home
-        raise fetch.Error(f"Maps doesn't know where {homework.which_of(words)} is: give its address with maps address {homework.which_of(words)}.")
+        raise fetch.Error(f"Maps doesn't know where {homework.which_of(words)} is. Add the address with: maps address {homework.which_of(words)}")
     found = photon.search(words, *last(), 1, lang)
     if not found:
         raise fetch.Error(f"Nothing found for {words}.")

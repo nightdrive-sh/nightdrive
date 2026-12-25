@@ -10,12 +10,12 @@ For an electric car it shows Finland's [charging points](#charging-points): thei
 
 ## Home and Work
 
-The first time, Maps asks where they are; `Esc` skips, and it doesn't ask again. A row at the top of the sidebar, or ⌘, (`h`, `w`), gives an address later or another one.
+The first time, Maps asks where you live and where you work. `Esc` skips a question, and it isn't asked again. You can add or change an address later from the top of the sidebar or in ⌘, (`h`, `w`).
 
 - They come first in the sidebar, and a route's empty end offers them. The search and `maps route home work` know them as *home* or *koti*, *work* or *työ*.
-- `⇧H` is the route home, from the place on the card or one asked for.
+- `⇧H` is the route home, from the open place or one you pick.
 - They are two of your [Places](../../docs/reminders.md#places), not a list of Maps' own. A Place called home or work that you have gets the address and keeps its name and Wi-Fi networks, so *remind me when I get home* works with your phone too. One set already moves only when you give it another address.
-- `d` on the row takes the address away, and ⌘Z brings it back. Settings › Network › Places can do both too, but asks first instead of an Undo.
+- `d` on the row removes the address, and ⌘Z brings it back. Settings › Network › Places can do both too, but asks first instead of an Undo.
 
 ## Using it
 
@@ -45,7 +45,7 @@ The first time, Maps asks where they are; `Esc` skips, and it doesn't ask again.
 - `maps search WORDS` lists what it finds, those near where Maps was left first (`--at LAT,LNG` near elsewhere, `--limit N`); `maps here LAT,LNG` tells what is there, and `maps place ID` all of one place. `--json` for scripts.
 - **The Launcher's search** (⌘Space) finds your favourites, and its *Search Maps for it* row looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include places turns them off.
 - **Favourites** are found in the search by their names too. Your [Places](../../docs/reminders.md#places) that have a centre are among them. *Make it a Place* (a right click on a favourite) lets Remind and Schedule use one, and your phone tell when you come and go; a Place is changed in Settings › Network › Places.
-- `maps address home` (or `work`) opens the window asking for that address.
+- `maps address home` (or `work`) opens the window and asks for that address.
 - `maps favourites` lists them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.
 - `maps route FROM TO` tells the way in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.

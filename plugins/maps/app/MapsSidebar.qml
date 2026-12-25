@@ -32,7 +32,7 @@ AppSidebar {
         property int at: -1
         property var place: ({})
         c: root.c
-        glyph: place.glyph || "map-pin"; label: place.empty ? place.name + ": add address" : place.name
+        glyph: place.glyph || "map-pin"; label: place.empty ? "Add " + place.which + " address" : place.name
         quiet: place.empty === true
         selected: root.index === at
         active: root.activeFocus
@@ -89,7 +89,7 @@ AppSidebar {
         }
     }
     Hint {
-        visible: !root.steps && root.favourites.loaded && !root.favourites.list.some(f => !f.which)
+        visible: !root.steps && root.favourites.loaded && !root.favourites.list.length       // Home or Work is one too
         title: "No favourites yet."
         text: "Save on a place's card, or f, keeps it here."
     }
@@ -119,9 +119,9 @@ AppSidebar {
             place = p
             // While an end of a route is picked, a row is only that
             if (root.route.open) return
-            const address = [{ text: p.empty ? "Add its address" : "Change its address", glyph: "map-pin", act: "address" }]
+            const address = [{ text: p.empty ? "Add address" : "Change address", glyph: "map-pin", act: "address" }]
             const items = p.empty ? address
-                : p.which && !p.saved ? address.concat([{ text: "Remove its address", glyph: "trash-2", keys: "d", act: "remove" }])
+                : p.which && !p.saved ? address.concat([{ text: "Remove address", glyph: "trash-2", keys: "d", act: "remove" }])
                 : i >= root.saved ? [{ text: "Remove from Recents", glyph: "x", keys: "d", act: "remove" }, { text: "Clear Recents", glyph: "trash-2", act: "clear" }]
                 : !p.saved ? [{ text: "Save to Favourites", glyph: "star", act: "edit" }]
                 : [{ text: "Name, icon and note", glyph: "pencil", keys: "r", act: "edit" }]

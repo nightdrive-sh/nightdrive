@@ -81,7 +81,7 @@ SettingsPage {
     function place(p) {
         const ssid = places.ssid, off = places.busy
         const removing = { question: "Remove " + p.name + "?", detail: "Its networks stay saved.", action: "Remove", run: () => places.remove(p.name) }
-        const offMap = { question: "Take " + p.name + " off the map?", detail: (p.wifi.length ? "Its networks stay. " : "") + "Your phone no longer tells when you come or go.", action: "Take off", run: () => places.offMap(p.name) }
+        const offMap = { question: "Remove " + p.name + " from the map?", detail: (p.wifi.length ? "Its Wi-Fi networks stay. " : "") + "Your phone will no longer tell when you come and go.", action: "Remove", run: () => places.offMap(p.name) }
         return { id: "place:" + p.name, kind: "page", name: p.name, glyph: p.here ? "map-pin-check" : "map-pin", section: "Places", note: places.nets(p), text: p.here ? "Here" : "",
             off: off, remove: removing, rows: p.wifi.map(w => ({ id: netId(w), kind: "item", name: w, glyph: "wifi", text: w === ssid ? "Now" : "", section: "Networks", off: off,
                     remove: { question: "Take " + w + " off " + p.name + "?", action: "Remove", run: () => places.forget(p.name, w) } }))
@@ -91,11 +91,11 @@ SettingsPage {
                     hint: "Its name exactly as the list of networks has it.", check: w => p.wifi.includes(w) ? p.name + " has it already" : "",
                     save: w => places.add(p.name, w) }],
                 // The circle is set on the phone (Companion), or in Maps by the address, Home's and Work's
-                p.centre ? [{ id: "phone", kind: "info", name: "Your phone counts as here", glyph: "smartphone", section: "On the map",
-                    text: "Within " + p.centre.radius + " m" + (p.centre.address ? " of " + p.centre.address : ""), note: p.phone ? undefined : "Once Companion on it watches your places" }] : [],
-                Plugins.has("maps") && which(p.name) ? [{ id: "address", kind: "action", opens: true, name: p.centre ? "Change its address…" : "Add its address…", glyph: "map", section: "On the map",
+                p.centre ? [{ id: "phone", kind: "info", name: "Arrival area", glyph: "smartphone", section: "On the map",
+                    text: "Within " + p.centre.radius + " m" + (p.centre.address ? " of " + p.centre.address : ""), note: p.phone ? undefined : "Works once Companion on your phone follows your places" }] : [],
+                Plugins.has("maps") && which(p.name) ? [{ id: "address", kind: "action", opens: true, name: p.centre ? "Change address…" : "Add address…", glyph: "map", section: "On the map",
                     text: "In Maps", off: off, run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/maps", "address", which(p.name)]) }] : [],
-                p.centre ? [{ id: "off-map", kind: "action", name: "Take " + p.name + " off the map", glyph: "map-pin-off", section: "On the map", off: off, ask: offMap, run: offMap.run }] : [],
+                p.centre ? [{ id: "off-map", kind: "action", name: "Remove " + p.name + " from the map", glyph: "map-pin-off", section: "On the map", off: off, ask: offMap, run: offMap.run }] : [],
                 [{ id: "remove", kind: "action", name: "Remove " + p.name, glyph: "trash-2", section: "More", off: off, ask: removing, run: removing.run }]) }
     }
     readonly property var placeRows: (places.ssid ? [here(places.ssid)]

@@ -78,6 +78,9 @@ def every():
             theirs.remove(same)
         out.append({**f, "saved": True, "place": same["name"] if same else "",
                     "which": same["which"] if same else "", "words": same["words"] if same else ()})
+    for p in out + theirs:
+        if p["which"]:      # Home and Work as a heading has them; the Place keeps its own name, which rules and reminders go by
+            p["name"] = p["name"][:1].upper() + p["name"][1:]
     return sorted(out + theirs, key=lambda p: (["home", "work", ""].index(p["which"]), p["name"].casefold(), p["key"]))
 
 

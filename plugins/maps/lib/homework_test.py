@@ -39,7 +39,8 @@ class HomeWork(favourites_test.Command):
         d = self.ask("address", "home", given=STREET)
         place, = self.kept()
         self.assertEqual((place["name"], place["wifi"], place["wired"], place["centre"]["address"]), ("koti", ["Net"], ["dock"], STREET["address"]))
-        self.assertEqual(self.rows()[0][:2], ("koti", "home"))
+        self.assertEqual(self.rows()[0][:2], ("Koti", "home"), "shown with a capital")
+        self.assertEqual(self.kept()[0]["name"], "koti", "the Place keeps its name")
         self.ask("back", given=d["undo"])
         self.assertEqual(self.kept(), [{"name": "koti", "wifi": ["Net"], "wired": ["dock"]}])
 

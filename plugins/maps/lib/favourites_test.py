@@ -95,7 +95,7 @@ class Command(unittest.TestCase):
 
     def test_places_are_among_them(self):
         self.places({"name": "home", "wifi": ["Net"], "centre": {"lat": 60.2, "lon": 24.9, "radius": 150}}, {"name": "library", "wifi": ["Lib"]})
-        self.assertEqual([(p["name"], p["glyph"], p["saved"], p["place"]) for p in self.ask("--json")], [("home", "house", False, "home")])
+        self.assertEqual([(p["name"], p["glyph"], p["saved"], p["place"]) for p in self.ask("--json")], [("Home", "house", False, "home")])
         self.ask("save", given={**CAFE, "name": "Home", "lat": 60.2005, "lng": 24.9})
         self.assertEqual([(p["name"], p["saved"], p["place"]) for p in self.ask("--json")], [("Home", True, "home")], "one place, not two")
         self.assertIn("Home  (Café, Street 1, Testby)  60.20050,24.90000", self.run_it().stdout)
@@ -123,9 +123,9 @@ class Command(unittest.TestCase):
         f = self.ask("save", given=CAFE)["saved"]       # its folder is made only now
         self.assertEqual(names(), ["Café Å"])
         self.places({"name": "home", "wifi": [], "centre": {"lat": 60.2, "lon": 24.9, "radius": 150}})
-        self.assertEqual(names(), ["home", "Café Å"], "home comes first")
+        self.assertEqual(names(), ["Home", "Café Å"], "home comes first")
         self.ask("remove", f["key"])
-        self.assertEqual(names(), ["home"])
+        self.assertEqual(names(), ["Home"])
 
 
 class Merge(unittest.TestCase):

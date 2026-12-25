@@ -55,7 +55,7 @@ AppPanel {
                 Name {
                     anchors { left: label.right; leftMargin: 14; right: change.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
-                    text: !row.its ? "No address" : row.its.brief || row.its.lat.toFixed(5) + ", " + row.its.lng.toFixed(5)
+                    text: !row.its ? "Not set" : row.its.brief || row.its.lat.toFixed(5) + ", " + row.its.lng.toFixed(5)
                     color: p.c.dim
                 }
                 AppButton {

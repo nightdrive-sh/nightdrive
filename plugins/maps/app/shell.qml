@@ -79,15 +79,16 @@ ShellRoot {
             keys.toList()
             address.begin(which)
         }
+        function addressOf(which) { return which === "work" ? "Work address" : "Home address" }
         function giveAddress(which, p, move) {
             favourites.giveAddress(which, p, move, d => {
                 const f = favourites.usual(which)
                 if (f) map.goTo({ lat: f.lat, lng: f.lng, zoom: 14 }, 1600)
-                toast.show(d.undo.name + (d.undo.was ? " has a new address" : " is on the map"), { action: "Undo", run: () => favourites.back(d.undo) })
+                toast.show(addressOf(which) + (d.undo.was ? " changed" : " saved"), { action: "Undo", run: () => favourites.back(d.undo) })
             })
         }
         function takeAddress(which) {
-            favourites.takeAddress(which, d => toast.show(d.undo.name + " has no address now", { action: "Undo", run: () => favourites.back(d.undo) }))
+            favourites.takeAddress(which, d => toast.show(addressOf(which) + " removed", { action: "Undo", run: () => favourites.back(d.undo) }))
         }
         // From the place on the card, or one asked for
         function routeHome() {
