@@ -36,6 +36,7 @@ ShellRoot {
                                       : (running ? "Switching to " : "Starting ") + name + "…")
                 closeTimer.restart()
             }
+            onOpened: name => { toast.show("Opening " + name + "'s settings in Steam…"); closeTimer.restart() }
             onErrorChanged: if (error !== "") toast.show(error, { danger: true })
         }
         GameMode {
@@ -78,13 +79,12 @@ ShellRoot {
             const i = grid.currentIndex + step
             if (i < 0 || i >= shown.length) return
             grid.currentIndex = i
+            gamePage.row = 0
             keep()
         }
         function properties() {
             if (closeTimer.running || store.launching) return
             store.properties(picked)
-            toast.show("Opening " + picked.name + "'s settings in Steam…")
-            closeTimer.restart()
         }
         function play() {
             const g = picked

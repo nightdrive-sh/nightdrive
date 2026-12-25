@@ -109,6 +109,10 @@ class Notice(Buttons):
         self.press("BTN_SOUTH", XBOX)
         self.held = ""
         self.later(1)
+        self.held = "42"
+        self.press("BTN_SOUTH", XBOX)
+        self.running = "7"                          # a game started meanwhile
+        self.later(1)
         self.assertEqual(self.answers, [])
 
     def test_no_notice_no_answer(self):

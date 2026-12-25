@@ -232,7 +232,7 @@ class Pads:
         now = time.monotonic()
         if self.reply and now >= self.reply[1]:
             yes, self.reply = self.reply[0], None
-            if self.asked and self.notices.read() == self.asked:
+            if self.asked and self.notices.read() == self.asked and not games_library.steam_game_running():
                 games_notices.answer(yes)
         if self.armed and self.held and now >= self.next_repeat:
             self.send(self.held)

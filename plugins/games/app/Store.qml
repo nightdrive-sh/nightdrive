@@ -35,7 +35,23 @@ Item {
     }
 
     // Steam's own settings of a game (launch options, Proton)
-    function properties(game) { if (game) Quickshell.execDetached([cmd, "properties", game.id]) }
+    signal opened(string name)
+    function properties(game) {
+        if (!game || propProc.running) return
+        propProc.command = [cmd, "properties", game.id]
+        propProc.name = game.name
+        s.error = ""            // the same one twice is told twice
+        propProc.running = true
+    }
+    Process {
+        id: propProc
+        property string name: ""
+        stderr: StdioCollector { id: propErr }
+        onExited: code => {
+            if (code === 0) s.opened(name)
+            else s.error = propErr.text.trim() || "Couldn't open " + name + "'s settings"
+        }
+    }
 
     Process {
         id: listProc

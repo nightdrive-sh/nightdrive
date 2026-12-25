@@ -18,9 +18,10 @@ Item {
     signal back()
     signal beside(int step)
 
+    // The window sets it back to the first with another game (openPage, beside), never a change of `game`: a new list
+    // (every 5 s while Steam downloads) goes by the first game for a moment, and the row picked must hold
     property int row: 0
-    readonly property string gameId: game ? game.id : ""
-    onGameIdChanged: row = 0
+    readonly property int at: Math.min(row, rows.length - 1)
     readonly property var rows: {
         if (!game) return []
         const out = [{ id: "play", glyph: game.state === "library" ? "download" : "play",
@@ -31,12 +32,12 @@ Item {
         return out
     }
     function move(dir) {
-        if (dir === "up") row = Math.max(0, row - 1)
-        else if (dir === "down") row = Math.min(rows.length - 1, row + 1)
+        if (dir === "up") row = Math.max(0, at - 1)
+        else if (dir === "down") row = Math.min(rows.length - 1, at + 1)
         else beside(dir === "left" ? -1 : 1)
     }
     function act(i) {
-        const r = rows[i === undefined ? row : i]
+        const r = rows[i === undefined ? at : i]
         if (!r || busy) return
         if (r.id === "play") play()
         else properties()
@@ -108,7 +109,7 @@ Item {
                     id: line
                     required property var modelData
                     required property int index
-                    readonly property bool picked: index === page.row
+                    readonly property bool picked: index === page.at
                     width: parent.width
                     height: Math.round(48 * page.k)
                     radius: Math.round(10 * page.k)

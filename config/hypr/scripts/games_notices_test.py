@@ -62,10 +62,16 @@ class Choice(unittest.TestCase):
         came = iter((False, True))
         self.assertFalse(notices.skip_recommended(lambda: next(came), self.root), "Steam started meanwhile")
         self.assertEqual(self.read(), whole)
-        for text in (HEAD + "}\n", "", whole.replace('Recommended"\t\t"0"', 'Recommended"\t\t"1"')):
+        off = whole.replace('Recommended"\t\t"0"', 'Recommended"\t\t"1"')
+        for text, done in ((HEAD + "}\n", False), ("", False), (off, True)):
             self.write(text)
-            self.assertTrue(notices.skip_recommended(lambda: False, self.root))
+            self.assertEqual(notices.skip_recommended(lambda: False, self.root), done, "not used yet isn't done")
             self.assertEqual(self.read(), text)
+
+    def test_no_steam_or_no_login_yet_is_asked_again(self):
+        self.assertFalse(notices.skip_recommended(lambda: False, self.root), "no file")
+        self.assertFalse(notices.skip_recommended(lambda: False, ""))
+        self.assertFalse(notices.skip_recommended(lambda: False, os.path.join(self.root, "none")))
 
     def test_written_by_steam_meanwhile(self):
         self.write(HEAD + WEB + SEEN + END)
@@ -122,28 +128,36 @@ class Log(unittest.TestCase):
 
 
 class Answer(unittest.TestCase):
-    def keys(self, yes, clients):
+    def keys(self, yes, clients, locked=False):
         did = []
 
         def ask(*args):
             did.append(args[-1])
             return json.dumps(clients)
-        return notices.answer(yes, ask), did[1:]
+        return notices.answer(yes, ask, lambda: locked), did[1:]
 
-    def test_the_newest_of_steams_windows(self):
-        clients = [{"address": "0xa", "class": "steam", "title": "Steam", "focusHistoryID": 3},
-                   {"address": "0xb", "class": "steam", "title": "Tape to Tape", "focusHistoryID": 1},
-                   {"address": "0xc", "class": "firefox", "title": "steam", "focusHistoryID": 0}]
+    @staticmethod
+    def clients(front):
+        """Steam's main window, the notice and a browser, one of them in front"""
+        return [{"address": a, "class": c, "title": "Steam", "size": size, "focusHistoryID": 0 if a == front else i + 1}
+                for i, (a, c, size) in enumerate((("0xa", "steam", [1280, 800]), ("0xb", "steam", [700, 480]), ("0xc", "firefox", [900, 900])))]
+
+    def test_only_the_notice_in_front(self):
+        clients = self.clients("0xb")
+        for front in ("0xa", "0xc"):
+            self.assertEqual(self.keys(True, self.clients(front)), (False, []), "the player is in another window")
+        self.assertEqual(self.keys(True, clients, locked=True), (False, []))
+        self.assertTrue(self.keys(True, clients[1:])[0], "Steam in the tray")
         for yes, key in ((True, "Return"), (False, "Escape")):
             ok, did = self.keys(yes, clients)
             self.assertTrue(ok)
-            self.assertEqual(len(did), 2)
-            self.assertTrue(all("address:0xb" in d for d in did))
-            self.assertIn(f'key = "{key}"', did[1])
+            self.assertEqual(len(did), 1)
+            self.assertIn("address:0xb", did[0])
+            self.assertIn(f'key = "{key}"', did[0])
 
     def test_none_of_steams(self):
         self.assertEqual(self.keys(True, [{"address": "0xc", "class": "firefox", "title": "steam"}]), (False, []))
-        self.assertEqual(notices.answer(True, lambda *a: ""), False)
+        self.assertEqual(notices.answer(True, lambda *a: "", lambda: False), False)
 
 
 if __name__ == "__main__":

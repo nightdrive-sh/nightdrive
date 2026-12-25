@@ -24,19 +24,19 @@ class Pad(draftapp.Base):
     fields = """
             function read(): string {
                 return JSON.stringify({ ready: store.loaded, view: win.view, game: (win.picked || {}).name || "", page: win.onPage,
-                                        row: win.onPage ? gamePage.rows[gamePage.row].id : "", facts: gamePage.facts, busy: store.launching })
+                                        row: win.onPage ? gamePage.rows[gamePage.at].id : "", facts: gamePage.facts, error: store.error })
             }"""
 
     def make(self):
         self.plugin("games")
         self.probe()
         home = self.root / "home"
-        games = [{"id": f"steam:{i}", "name": f"Game {i}", "source": "steam", "installed": i < 5, "state": "installed" if i < 5 else "library",
+        games = self.games = [{"id": f"steam:{i}", "name": f"Game {i}", "source": "steam", "installed": i < 5, "state": "installed" if i < 5 else "library",
                   **({"size": 12_345_678_901, "played": 1766000000} if i < 5 else {})} for i in range(20)]
         (home / "games.json").write_text(json.dumps({"games": games}))
         script = home / ".config/hypr/scripts/games"
         script.parent.mkdir(parents=True)
-        script.write_text('#!/bin/sh\nif [ "$1" = list ]; then exec cat "$HOME/games.json"; fi\necho "$*" >> "$HOME/asked"\necho "{}"\n')
+        script.write_text('#!/bin/sh\nif [ "$1" = list ]; then exec cat "$HOME/games.json"; fi\necho "$*" >> "$HOME/asked"\n[ -e "$HOME/broken" ] && { echo "Steam is away" >&2; exit 1; }\necho "{}"\n')
         script.chmod(0o755)
 
     def setUp(self):
@@ -84,6 +84,18 @@ class Pad(draftapp.Base):
         self.press("x", "down", "a")
         self.closed()
         self.assertEqual(self.asked(), ["properties steam:2"])
+
+    def test_the_row_holds_as_the_list_changes(self):
+        self.assertEqual(self.press("right", "x", "down")["row"], "properties")
+        self.games[1]["size"] = 99_000_000_000
+        (self.root / "home/games.json").write_text(json.dumps({"games": self.games}))
+        self.assertTrue(until(lambda: "99 GB" in self.read().get("facts", "")), self.read())
+        self.assertEqual((self.read()["game"], self.read()["row"]), ("Game 1", "properties"))
+        (self.root / "home/broken").touch()
+        self.press("a")
+        self.assertTrue(until(self.asked))
+        self.assertTrue(until(lambda: self.read().get("error") == "Steam is away"), self.read())
+        self.assertIsNone(self.proc.poll(), "it stays open to say why")
 
     def test_start_from_the_page(self):
         self.press("x", "a")

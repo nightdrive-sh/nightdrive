@@ -11,10 +11,12 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 
 import games_check_steam as steamlog
 import games_library
+from testwin_shot import locked
 
 KEY = "Deck_ConfiguratorInterstitials"
 CHECKBOX = KEY + "Checkbox_GamepadRecommended"          # "1": never again
@@ -27,12 +29,14 @@ STEP = re.compile(r"GameAction \[AppID (\d+), ActionID (\d+)\] : LaunchApp (.*)"
 
 
 def with_choice(text):
-    """localconfig.vdf's text with the notice turned off; None when it is already, or when the file isn't as known."""
+    """localconfig.vdf's text with the notice turned off, the same text when it is already; None when the file isn't as known."""
     was = games_library.parse_vdf(text)
     store = was.get("UserLocalConfigStore", {})
     web = store.get("WebStorage") if isinstance(store, dict) else None
-    if not isinstance(web, dict) or web.get(CHECKBOX) == "1":
-        return None
+    if not isinstance(web, dict):
+        return None         # Steam hasn't been used here yet
+    if web.get(CHECKBOX) == "1":
+        return text
     want = {CHECKBOX: "1", **{k: v for k, v in OTHERS.items() if k not in web}}
     block = re.search(r'^\t"WebStorage"\r?\n\t\{(\r?\n)', text, re.M)
     if not block:
@@ -49,18 +53,19 @@ def with_choice(text):
 
 
 def skip_recommended(runs=steamlog.steam_runs, root=None):
-    """Turns "Grab a controller" off for the user of Steam. False while Steam runs: to be asked again. True once there is
-    nothing more to do, which a file that isn't as known is too."""
+    """Turns "Grab a controller" off for the user of Steam. True once it is off; False to be asked again: Steam runs,
+    isn't here or hasn't been logged in to yet, or its file couldn't be read or written."""
     root = games_library.steam_root() if root is None else root
-    if not root:
-        return True
-    for folder in games_library.steam_users(root):
+    folders = games_library.steam_users(root) if root else []
+    done = bool(folders)
+    for folder in folders:
         path = os.path.realpath(os.path.join(folder, "config", "localconfig.vdf"))
         try:
             with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
                 stat, text = os.fstat(f.fileno()), f.read()
             new = with_choice(text)
-            if new is None:
+            if new is None or new == text:
+                done = done and new is not None
                 continue
             if runs():
                 return False
@@ -78,9 +83,11 @@ def skip_recommended(runs=steamlog.steam_runs, root=None):
             finally:
                 if os.path.exists(tmp):
                     os.unlink(tmp)
-        except OSError:
-            continue
-    return True
+        except OSError as e:
+            if not isinstance(e, FileNotFoundError):
+                print(f"games: Steam's settings: {e}", file=sys.stderr, flush=True)
+            done = False
+    return done
 
 
 class Waiting:
@@ -126,14 +133,23 @@ def hyprctl(*args):
 
 
 def window(clients):
-    """The address of the notice's window: Steam's own that had the focus last, as a dialog takes it when it opens."""
-    ours = [c for c in clients if (c.get("class") or "").lower() == "steam" and c.get("mapped", True)
-            and "big picture" not in (c.get("title") or "").lower()]
-    return min(ours, key=lambda c: c.get("focusHistoryID", 1 << 30))["address"] if ours else ""
+    """The address of the notice's window, "" when the player is in another one: then the button is that one's. A notice is
+    always a small window of its own, so Steam's largest isn't it, unless it is the only one (Steam in the tray)."""
+    ours = [c for c in clients if (c.get("class") or "").lower() == "steam" and c.get("mapped", True)]
+    front = next((c for c in ours if c.get("focusHistoryID") == 0), None)
+    if not front or "big picture" in (front.get("title") or "").lower():
+        return ""
+
+    def area(c):
+        w, h = c.get("size") or (0, 0)
+        return w * h
+    return "" if len(ours) > 1 and area(front) == max(map(area, ours)) else front["address"]
 
 
-def answer(yes, ask=hyprctl):
-    """OK (Return) or Cancel (Escape) to the notice. False when its window isn't there."""
+def answer(yes, ask=hyprctl, locked=locked):
+    """OK (Return) or Cancel (Escape) to the notice. False when it isn't in front, or the screen is locked."""
+    if locked():
+        return False
     try:
         clients = json.loads(ask("-j", "clients"))
     except ValueError:
@@ -141,7 +157,5 @@ def answer(yes, ask=hyprctl):
     at = window(clients) if isinstance(clients, list) else ""
     if not re.fullmatch(r"0x[0-9a-f]+", at):
         return False
-    # Steam takes a key only into the window that has the focus
-    ask("dispatch", f'hl.dsp.focus({{ window = "address:{at}" }})')
     ask("dispatch", f'hl.dsp.send_shortcut({{ mods = "", key = "{"Return" if yes else "Escape"}", window = "address:{at}" }})')
     return True
