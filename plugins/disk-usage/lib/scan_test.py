@@ -41,6 +41,15 @@ class Scan(unittest.TestCase):
         self.assertEqual(scan.read_cache(HOME + "/Pictures")["total"], r["total"])
         self.assertTrue(scan.cache_file(HOME + "/Pictures").startswith(HOME + "/.cache/nightdrive/disk-usage/"))
 
+    def test_a_small_folder_on_a_big_disk(self):
+        """Its first scan guesses its size from the disk's: its entries came as one row of smaller items (#5998)"""
+        for n in "abc":
+            write(f"{HOME}/Small/{n}/file", 200_000)
+        with mock.patch.object(scan.walk, "disk", return_value={"size": 2 * 10**12, "free": 10**11, "used": 15 * 10**11}):
+            r = scan.scan(HOME + "/Small", progress=False)
+        self.assertEqual(sorted(k["n"] for k in r["tree"]["c"]), ["a", "b", "c"])
+        self.assertEqual(r["files"], 3)
+
     def run_scan(self, *args, **kw):
         """scan.py as a command of its own, its output strict UTF-8 as in a terminal"""
         env = {**os.environ, "PYTHONIOENCODING": "utf-8:strict"}

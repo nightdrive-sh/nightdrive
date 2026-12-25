@@ -26,7 +26,9 @@ CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or HOME + "/.local/state", "nightdrive", "disk-usage")
 FOLDERS = os.path.join(STATE_DIR, "folders.json")      # the folders you chose, newest first
 MAX_FOLDERS = 6
+LEAST = 64 * 1024      # bytes: an entry smaller than this always folds
 EARLY_FOLD = 20000     # while walking, an entry under 1/EARLY_FOLD of the expected total folds (memory stays small)
+CLOSER = 0.25          # a first scan whose own smaller items are this much of it is walked again, now that its size is known
 ROWS = 4000            # the finished tree keeps entries of 1/ROWS of the total and up
 REMOVABLE = ("/run/media/", "/media/", "/mnt/")         # where other disks are mounted
 TMP_HOURS = 24         # a .tmp left by a scan stopped while it wrote goes after this
@@ -79,10 +81,16 @@ def scan(path, progress=True, expect=0):
     # holds). Too much would fold away detail worth showing; too little only takes more memory.
     last = read_cache(path)
     expect = expect or (last["total"] if last else d["used"])
-    s = walk.Scan(path, max(64 * 1024, expect // EARLY_FOLD),
-                  (lambda f, b, p: say({"p": [f, b, p]})) if progress else None)
+    report = (lambda f, b, p: say({"p": [f, b, p]})) if progress else None
     started = time.monotonic()
+    s = walk.Scan(path, max(LEAST, expect // EARLY_FOLD), report)
     tree = s.run()
+    # A small folder on a big disk: all in it was under the disk's share, and showed as one row of smaller items. The
+    # window looks closer at a folder inside by itself, but not at the place it opens on (#5998)
+    folded = sum(k["s"] for k in tree.get("c", []) if k["k"] == walk.FOLD_KIND)
+    if s.keep > max(LEAST, tree["s"] // EARLY_FOLD) and folded >= CLOSER * tree["s"]:
+        s = walk.Scan(path, max(LEAST, tree["s"] // EARLY_FOLD), report)
+        tree = s.run()
     walk.prune(tree, tree["s"] // ROWS)
     result = {"path": path, "scanned": int(time.time()), "took": round(time.monotonic() - started, 1),
               "total": tree["s"], "files": s.files, "unreadable": s.unreadable, "others": s.others[:20],
