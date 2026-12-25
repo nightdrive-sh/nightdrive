@@ -167,6 +167,25 @@ gone2.area.value = "old"; gone2.area.fire("input"); gone2.go.fire("click");
 const newer = open("f"); newer.area.value = "newer"; newer.area.fire("input");
 fails.now(); await wait(10);
 out.newer = open("f").area.value;
+// ... and into one opened before it failed, where they stay as that is touched
+const gone3 = open("g", { to: late });
+gone3.area.value = "back"; gone3.area.fire("input"); gone3.go.fire("click");
+const seen = open("g"); fails.now(); await wait(10); seen.area.fire("blur");
+out.failedOpen = [seen.area.value, open("g").area.value];
+// Opened again while its picture was on its way: once sent, the words aren't there to send twice
+const slowPic = open("h");
+slowPic.area.value = "look"; slowPic.area.fire("input");
+const twin = open("h");
+slowPic.go.fire("click"); await wait(10);
+out.twice = [twin.area.value, open("h").area.value];
+// The view's Stop is the same button through every redraw; the microphone keeps a mouse that slides off it
+let writes = 0;
+Object.defineProperty(slowPic.el.querySelector(".wr-tools"), "innerHTML", { set() { writes++; }, get: () => "as the browser writes it" });
+slowPic.bar.tools("<b/>"); slowPic.bar.tools("<b/>"); slowPic.bar.tools("");
+out.tools = writes;
+let caught = null; mic.setPointerCapture = p => { caught = p; };
+mic.fire("pointerdown", { pointerId: 7 }); area.fire("input");
+out.capture = caught;
 // Held to talk, the words go as dictated (Ask Claude's unsure mark, #3122); sent by Send they don't
 const how = [];
 const ask = open("", { to: async (w, f, c, dictated) => { how.push([w, dictated]); return true; } });
@@ -239,6 +258,14 @@ class WriteRow(unittest.TestCase):
     def test_a_failed_sends_words_after_the_view_closed(self):
         self.assertEqual(self.got["failed"], "lost words")
         self.assertEqual(self.got["newer"], "newer")
+        self.assertEqual(self.got["failedOpen"], ["back", "back"])
+
+    def test_sent_words_are_not_left_in_a_newer_field(self):
+        self.assertEqual(self.got["twice"], ["", ""])
+
+    def test_presses_are_not_lost(self):
+        self.assertEqual(self.got["tools"], 2)
+        self.assertEqual(self.got["capture"], 7)
 
     def test_only_held_words_are_dictated(self):
         self.assertEqual(self.got["how"], [["typed", False], ["spoken", True]])

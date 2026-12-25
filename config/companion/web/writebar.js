@@ -8,7 +8,7 @@ import { send } from "./compose.js";
 import { withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
 
-const drafts = new Map();     // session → { words } written to it and not sent, its newest field's own
+const drafts = new Map();     // session → { words, put } of its newest field, written and not sent
 
 // The bar at the end of the element el, for session id. atEnd() and toEnd() keep the conversation's end in sight as the
 // field grows and shrinks; to(words, pictures, dictated): where the words go instead of the session (Ask Claude's
@@ -17,15 +17,18 @@ const drafts = new Map();     // session → { words } written to it and not sen
 export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id, withPictures(words, files)),
                                    pictures = () => `session:${id}` }) {
   const kept = drafts.get(id)?.words;
-  const draft = { words: kept || "" };
+  const draft = { words: kept || "", put: words => row.put(words) };
   drafts.set(id, draft);
   let row = null;
   const changed = () => {
     if (!row) return;       // writeRow is still making it
     if (atEnd()) toEnd();
-    // Words that come back after their view closed (the send failed) don't go over those written in a newer one
-    const now = drafts.get(id);
-    if (now === draft || !now.words) now.words = row.area.value;
+    const now = drafts.get(id), was = draft.words, words = row.area.value;
+    draft.words = words;
+    if (now === draft || words === was) return;
+    // The view was closed and opened again while this one's words were on their way: sent, they aren't the newer
+    // field's to send once more; not sent, they come back into it, but never over what was written there since
+    if (!words) { if (now.words === was) now.put(""); } else if (!now.words.trim()) now.put(words);
   };
   row = writeRow({ send: to, pictures, changed });
   const bar = row.el;

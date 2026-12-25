@@ -209,7 +209,6 @@ export function threadView(el, src = TASK) {
       const every = ["working", "asking", "permission"].includes(st.kind) ? LIVE_MS : IDLE_MS;
       if (Date.now() - lastLook >= every) look();
     },
-    focus: row.focus,
     on: () => computerOn(),       // the page's buttons that are the computer's dim while it is off
     typing: row.typing,
     pin: te.pin,                  // to its end, when it was there: the page changed its size (keyboardpage.js)

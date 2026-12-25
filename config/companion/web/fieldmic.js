@@ -68,6 +68,7 @@ export function fieldMic(button, area, { put, send, changed = () => {} }) {
   // Pressed, the button would take the focus and the keyboard would drop (or come up): the field keeps what it has
   button.addEventListener("pointerdown", e => {
     e.preventDefault();
+    try { button.setPointerCapture(e.pointerId); } catch {}     // a mouse let go beside the button ends it too
     downAt = Date.now();
     if (rec) return finish(false);     // the second tap: stop, the words stay to send
     held = false;

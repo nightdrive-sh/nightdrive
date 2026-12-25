@@ -31,7 +31,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
       <button class="wr-go" aria-label="Send">${icon("arrow-up", 23, 2)}</button></div>`;
   const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
   const micBtn = el.querySelector(".wr-mic"), goBtn = el.querySelector(".wr-go");
-  let uploading = false, sending = false, pics = null, mic = null;
+  let toolsHtml = "", uploading = false, sending = false, pics = null, mic = null;
   pics = messagePictures(el.querySelector(".wr-field"), picBtn, area, { to: () => pictures(), changed: () => { swap(); changed(); } });
   mic = canDictate ? fieldMic(micBtn, area, { put: w => { area.value = w; fit(); }, send: () => go(true),
                                      changed: swap }) : null;
@@ -134,8 +134,10 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     refresh: swap,          // pictures() may say otherwise now (the computer came or went)
     // the view's buttons in the box, before the microphone or Send (Stop while Claude works: detail.js, ask.js); "" for none
     tools(html) {
-      const t = el.querySelector(".wr-tools");
-      if (t.innerHTML !== html) t.innerHTML = html;
+      // compared as given: innerHTML reads back otherwise written, and a Stop made anew under the finger loses its press
+      if (html === toolsHtml) return;
+      toolsHtml = html;
+      el.querySelector(".wr-tools").innerHTML = html;
     },
   };
 }
