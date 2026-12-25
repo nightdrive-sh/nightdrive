@@ -27,6 +27,8 @@
 .tf-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tf-row em { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-small); color: var(--dim); }
 .tile[data-at="3"] .tf-rows .tf-row b { font-weight: 400; color: var(--text); }
+.tf-time { flex: none; min-width: 2.9em; font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tf-bar { flex: none; width: 3px; height: 18px; border-radius: 2px; }
 .tf-pic { flex: none; position: relative; width: 36px; height: 36px; border-radius: 7px; background: var(--sel); color: var(--accent);
           display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .tf-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -58,7 +60,7 @@
   .tf-ic svg { width: 28px; height: 28px; }
   .tf-line .tf-words > * { line-height: 1.25; }
   .tf-pic.tf-mid { width: 44px; height: 44px; }
-  .tile[data-at="4"] .tf-pic.tf-big { --big: 92px; }
+  .tile[data-at="4"] .tf-pic.tf-big { --big: 98px; }
   .tf-rows .tf-pic { width: 32px; height: 32px; }
   :is(.tf-more, .deck > .tile-face) .tf-row .tf-pic { width: 22px; height: 22px; border-radius: 5px; }
   :is(.tf-more, .deck > .tile-face) .tf-row .tf-pic svg { width: 14px; height: 14px; }

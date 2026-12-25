@@ -14,13 +14,14 @@ import { bridge, clock, cover, data as podcasts, left, live, onPlace, place, pla
 export const picture = (src, ic, cls = "") => `<span class="tf-pic ${cls}">${icon(ic, cls ? 32 : 18, 1.8)}${
   src ? `<img src="${esc(src)}" alt="" decoding="async">` : ""}</span>`;
 const words = (title, sub) => `<div class="tf-words"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
-export const row = (lead, title, sub, end) => `<div class="tf-row">${lead}${words(title, sub)}${end ? `<em>${esc(end)}</em>` : ""}</div>`;
+// at: what a tap on the row is told by, an attribute
+export const row = (lead, title, sub, end, at = "") => `<div class="tf-row"${at}>${lead}${words(title, sub)}${end ? `<em>${esc(end)}</em>` : ""}</div>`;
 
-const line = (ic, name, chip, title, sub) => `<div class="tf-line"><span class="tf-ic">${icon(ic, 24, 1.8)}</span>
+export const line = (ic, name, chip, title, sub) => `<div class="tf-line"><span class="tf-ic">${icon(ic, 24, 1.8)}</span>
   <div class="tf-words"><small>${name}<em>${chip}</em></small><b>${esc(title)}</b><span>${esc(sub)}</span></div></div>`;
-const list = (ic, name, chip, rows) => `<div class="tf-list"><div class="tf-cap">${icon(ic, 18, 1.8)}<b>${name}</b><em>${chip}</em></div>
+export const list = (ic, name, chip, rows) => `<div class="tf-list"><div class="tf-cap">${icon(ic, 18, 1.8)}<b>${name}</b><em>${chip}</em></div>
   <div class="tf-rows">${rows.join("")}</div></div>`;
-const by = (...parts) => parts.filter(Boolean).join(" · ");
+export const by = (...parts) => parts.filter(Boolean).join(" · ");
 
 export function readerFace(at) {
   const n = newCount(), top = reader.error ? [] : stories("new").filter(x => !x.read).slice(0, at > 3 ? 4 : 3);

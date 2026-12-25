@@ -1,7 +1,7 @@
 // The home's tiles put in an order of your own, as an iPhone's apps are (#5945): hold one (HOLD_MS) and they wiggle, the
 // held one is up under the finger; drag it and the others make room as it goes. Another is lifted with a short hold, as
 // a quick move still scrolls. Done in the top bar (app.js), a tap beside the tiles or Escape ends it; until then a tap
-// opens nothing. A tile stays among its own kind: Tasks and Today, whose row fills the screen, over the low ones.
+// opens nothing. Tasks and Today, whose row fills the screen, stay over the low ones until they have a size.
 // While one is up the places are the CSS `order` alone: the tile under the finger moved in the page would lose its touch.
 // Let go, the home draws them so for good (home.js). Meanwhile each low tile has a handle on a corner that resizes it
 // (homesize.js, #5960).
@@ -45,7 +45,7 @@ function lay(list) {
 // The place each spot among its own kind would give the tile: found by laying the home out so, once, as a tile's width
 // goes by its spot (home.js) and a phone's Now playing takes a whole row
 function spotsOf(t, list) {
-  const kin = list.filter(o => o.size === t.size), rest = list.filter(o => o !== t), top = box.scrollTop;
+  const over = home.over(), kin = list.filter(o => over.includes(o) === over.includes(t)), rest = list.filter(o => o !== t), top = box.scrollTop;
   const spots = kin.map((_, i) => {
     const others = kin.filter(o => o !== t), next = others[i];
     const at = next ? rest.indexOf(next) : others.length ? rest.indexOf(others.at(-1)) + 1 : list.indexOf(t);
@@ -156,8 +156,8 @@ function unpress() {
 }
 
 // el: the home. what: { can(): whether they may be put in order now, list(): the tiles on it in order, place(list): their
-// widths for an order, size(tile, size, pinned): that one tried in a size, the low tiles' places back, drop(ids, id, size):
-// the order to keep with the tile id just put down, or given that size, released(): what was not drawn meanwhile may be }
+// widths for an order, over(): those that stay over the others, size(given, pinned): sizes tried ({ id: "4x2" }), the places
+// back, drop(ids, id, given): the order to keep with the tile id just put down, or the sizes given, released(): what was not drawn meanwhile may be }
 export function arrange(el, what) {
   box = el;
   home = what;

@@ -5,6 +5,9 @@ section.home > .tile img { -webkit-user-drag: none; }
 /* A turned tile, or one held past the edge, doesn't widen the home; out over the page's side padding, so the one that is
    up isn't cut at its edge */
 .arranging section.home { overflow-x: hidden; margin-inline: -16px; padding-inline: 16px; }
+/* The browser's own keeping of the scroll moved the home from under the finger, as a tile resized has its inside written
+   anew (#5960): homeedit.js and homesize.js keep it themselves */
+.arranging section.home { overflow-anchor: none; }
 .arranging section.home > .tile { cursor: grab; }
 .arranging section.home > .tile:active { filter: none; }
 .arranging section.home > .tile.lifted { cursor: grabbing; }

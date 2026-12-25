@@ -15,6 +15,7 @@ import { esc, get, sheet, store, subscribe } from "./api.js";
 import { tallHtml, put, placeholder } from "./tile.js";
 import { icon } from "./icons.js";
 import { inApp, onOff, when as seenAt } from "./off.js";
+import { line, list, row as smallRow } from "./tilefaces.js";
 import * as T from "./todaydata.js";
 import { twelveHour } from "./region.js";
 
@@ -119,6 +120,38 @@ function body() {
   return `<div class="td-rows">${today}${tomorrow}</div>`;
 }
 
+// Smaller than its rows whole (#5960): what is on and to come, today's and then tomorrow's. A tap there on an event is its
+// sheet as in the rows (their data-i), and anywhere else the day in a sheet, as the page has no calendar of its own
+function ahead() {
+  const day = T.day(source(), new Date()), n = day.today.length;
+  return { all: [...day.today, ...day.tomorrow].map((e, i) => ({ e, i, later: i >= n })).filter(x => !x.e.past), day };
+}
+// For one event's room: today's with a time, the one on or the next, before those that last the whole day
+const first = all => all.find(x => !x.later && !x.e.all_day) || all[0];
+const known = () => !!source()?.installed;
+function brief() {
+  if (!known()) return error && !off ? esc(error) : "";
+  const { all } = ahead(), x = first(all.filter(x => !x.later));
+  return x ? `<span>${esc(x.e.all_day ? x.e.title : `${T.rowTime(x.e)} ${x.e.title}`)}</span>` : "<span>Nothing today</span>";
+}
+function face(at) {
+  if (!known()) return "";
+  const { all, day } = ahead(), left = all.filter(x => !x.later).length;
+  if (!all.length) return "";
+  const words = left ? `${left} today` : "Tomorrow", x = first(all), title = e => e.title || "(No title)";
+  const next = x.later || x.e.all_day ? words : x.e.on ? "Now" : day.next ? T.until(day.next.startAt, new Date()) : words;
+  if (at === 2) return line("calendar", "Today", next, `${T.rowTime(x.e)} ${title(x.e)}`, T.rowLine(x.e).join(" · "));
+  return list("calendar", `Today · ${T.dayName(new Date())}`, words, all.slice(0, at > 3 ? 4 : 3).map(({ e, i, later }) =>
+    smallRow(`<span class="tf-time">${esc(T.rowTime(e))}</span><i class="tf-bar" style="background:${colour(e.color)}"></i>`,
+      title(e), at > 3 ? T.rowLine(e).join(" · ") : "", later && left ? "Tomorrow" : "", ` data-i="${i}"`)));
+}
+function openDay() {
+  const s = sheet(`<div class="row"><span class="td-s-title">Today · ${esc(T.dayName(new Date()))}</span>
+      <button class="close" aria-label="Close">${icon("x", 18)}</button></div><div class="td-day">${body()}</div>`, { cls: "small td-sheet" });
+  s.el.querySelector(".close").onclick = s.close;
+  s.el.querySelector(".td-day").onclick = tap;
+}
+
 // Only whole rows. What goes first when they don't all fit: today's past ones from the earliest (what is on and to
 // come matters more), then from the end; a phone's tile grows with its rows, so there at most PHONE_ROWS show.
 // Tomorrow's title goes with its last row.
@@ -131,7 +164,7 @@ function fit(b) {
   const drop = [...rows.filter(r => r.classList.contains("past")),
                 ...rows.slice().reverse()];
   const visible = () => rows.filter(r => !r.hidden).length;
-  const over = () => phone.matches ? visible() > PHONE_ROWS : b.scrollHeight > b.clientHeight + 1;
+  const over = () => phone.matches && !b.parentElement.dataset.at ? visible() > PHONE_ROWS : b.scrollHeight > b.clientHeight + 1;
   while (over() && visible() > 1) {
     const r = drop.shift();
     if (!r) break;
@@ -158,9 +191,9 @@ function open(e) {
 
 function tap(e) {
   if (e.target.closest(".td-join")) return;        // the link opens by itself
-  const r = e.target.closest(".td-row");
+  const r = e.target.closest("[data-i]");
   const ev = r && shown[r.dataset.i];
-  if (ev) open(ev);
+  if (ev) open(ev); else if (e.target.closest(".tile.low")) openDay();
 }
 
 // The tile's element is drawn anew when the tiles change (home.js): one observer and one phone listener follow the
@@ -173,7 +206,7 @@ function wire(el) {
   wired = el;
   el.addEventListener("click", tap);
   el.addEventListener("keydown", e => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.closest(".td-row") && !e.target.closest(".td-join")) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.closest(".td-row, .tile.low") && !e.target.closest(".td-join")) {
       e.preventDefault();
       tap(e);
     }
@@ -183,7 +216,7 @@ function wire(el) {
 }
 
 export const todayTile = {
-  id: "today", name: "Today", size: "tall", plugin: "calendar", on: [onToday],
+  id: "today", name: "Today", size: "tall", icon: "calendar", plugin: "calendar", on: [onToday], brief, face,
   html: () => tallHtml("Today"),
   render: el => {
     if (!askedAt && !off) ask();
@@ -195,6 +228,10 @@ export const todayTile = {
     put(el, ".tile-foot", foot);
     el.classList.toggle("td-copy", off);
     el.classList.toggle("td-12h", twelveHour());   // a wider time column for "10:00 AM" (today.css)
+    // small, the whole of it is the day's button
+    const low = el.classList.contains("low");
+    if (low) { el.tabIndex = 0; el.setAttribute("role", "button"); el.setAttribute("aria-label", "Today"); }
+    else for (const a of ["tabindex", "role", "aria-label"]) el.removeAttribute(a);
     wire(el);
     fit(el.querySelector(".tile-body"));
   },

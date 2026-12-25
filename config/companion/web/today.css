@@ -53,6 +53,8 @@
 .td-sheet > .row:first-child { flex-wrap: nowrap; }
 .td-sheet .td-bar { min-height: 28px; flex: none; }
 .td-s-title { font-size: var(--fs-heading); font-weight: 600; color: var(--title); flex: 1; min-width: 0; }
+.td-day { max-height: 60vh; overflow-y: auto; }
+.tile[data-tile="today"].low { cursor: pointer; }
 .td-fact { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: var(--fs-text); }
 .td-fact svg { color: var(--muted); flex: none; }
 .td-fact > span { min-width: 0; }

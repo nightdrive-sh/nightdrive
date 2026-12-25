@@ -49,5 +49,5 @@ body.machine-off .tile.deck .tile-name { grid-row: 1 / 4; align-self: center; }
 .sized > .deck[data-at="4"] > .tile-face { grid-column: 1 / -1; grid-row: 5; }
 /* A phone's rows leave less: a cover of its own height there, and what comes next a line each */
 @media (max-width: 600px) {
-  .sized > .tile.deck.low[data-at="4"] { --ic: 92px; }
+  .sized > .tile.deck.low[data-at="4"] { --ic: 98px; }
 }

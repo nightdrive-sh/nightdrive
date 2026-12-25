@@ -15,6 +15,7 @@ import { picture, row } from "./tilefaces.js";
 
 const KEEP = "nightdrive.deck";     // localStorage: the last track seen { title, artist, album, cover, duration_ms }
 const TICK_MS = 1000;               // the playhead moves this often while playing
+const COVER_AGAIN_MS = [3000, 10000, 60000];     // a cover that didn't come is asked for again after these, the last over and over
 const HOLD_MS = 4000;               // a pressed ⏯ shows its new state this long before the computer's word on it
 
 let kept = load();
@@ -111,10 +112,18 @@ function bind(el) {
   });
 }
 
+let missed = {};         // the cover that didn't come: { cover, times, until }
+function coverMissed(id) {
+  const times = missed.cover === id ? missed.times + 1 : 1;
+  missed = { cover: id, times, until: Date.now() + COVER_AGAIN_MS[Math.min(times, COVER_AGAIN_MS.length) - 1] };
+}
 function cover(d) {
   if (!d?.cover) return icon("music", 24, 1.8);
-  // the app's copy may not reach it with the computer off: the note's icon then (onerror can't be inline under the CSP)
-  return `<img class="dk-cover" alt="" src="/api/deck/cover?v=${encodeURIComponent(d.cover)}">`;
+  // the app's copy may not reach it with the computer off, nor a computer just started its network: the note's icon until
+  // it is asked for again (onerror can't be inline under the CSP)
+  const again = missed.cover === d.cover ? missed.times : 0;
+  if (again && Date.now() < missed.until) return icon("music", 24, 1.8);
+  return `<img class="dk-cover" alt="" src="/api/deck/cover?v=${encodeURIComponent(d.cover)}${again ? `&again=${again}` : ""}">`;
 }
 
 function render(el) {
@@ -124,7 +133,10 @@ function render(el) {
   el.classList.toggle("playing", !!deck?.playing);
   put(el, ".tile-ic", cover(deck));
   const img = el.querySelector(".dk-cover");
-  if (img && !img.onerror) img.onerror = () => { img.outerHTML = icon("music", 24, 1.8); };
+  if (img && !img.onerror) {
+    const id = deck.cover;
+    img.onerror = () => { coverMissed(id); if (img.isConnected) render(el); };
+  }
   put(el, ".tile-name", esc(deck?.title || "Now playing"));
   // one line cut at its end: artist · album, the album giving way first
   const by = [deck?.last && "Last played", deck?.artist, deck?.album].filter(Boolean).map(esc).join(" · ");
@@ -167,6 +179,7 @@ export const deckTile = {
 setInterval(() => {
   if (document.visibilityState !== "visible") return;
   const el = document.querySelector('[data-tile="deck"]');
+  if (el && missed.until && missed.cover === deck?.cover && Date.now() >= missed.until && !el.querySelector(".dk-cover")) render(el);
   if (deck?.playing) tick(el);
   if (el?.dataset.at === "4" && el.offsetParent) askNext();
 }, TICK_MS);

@@ -18,6 +18,7 @@ import { placeholder, put } from "./tile.js";
 import { data as tasks, onTasks } from "./taskdata.js";
 import { model, needsRows, todayRows, onLive, Status } from "./taskstatus.js";
 import { taskRow } from "./taskrow.js";
+import { by, line, list, row } from "./tilefaces.js";
 
 const KEEP = "nightdrive.home.tasks";      // localStorage: "needs" or "today", the switch's last place
 const VIEWS = { needs: { name: "Needs you", empty: "Nothing needs you" }, today: { name: "Today", empty: "Nothing due today" } };
@@ -55,6 +56,28 @@ function draw() {
   return { body, counts };
 }
 
+// Smaller than its rows whole (#5960): what needs you, else what is due today, whichever has any; the switch isn't there
+function small() {
+  if (!tasks.loaded || !Status) return null;
+  const m = model(), needs = needsRows(m), kind = needs.length ? "needs" : "today";
+  return { rows: needs.length ? needs : todayRows(m), kind, words: needs.length ? "need you" : "today",
+           listOf: t => m.lists.find(l => l.id === t.list_id)?.name || "" };
+}
+function brief() {
+  const s = small();
+  if (!s) return "";
+  const n = s.rows.length;
+  return n ? `<span class="due"><b>${n}</b> ${n === 1 && s.kind === "needs" ? "needs you" : s.words}</span>` : "<span>Nothing due</span>";
+}
+function face(at) {
+  const s = small();
+  if (!s?.rows.length) return "";
+  const chip = `${s.rows.length} ${s.words}`, due = t => Status.dueText(t, s.kind), [t] = s.rows;
+  if (at === 2) return line("list-checks", "Tasks", chip, t.title, by(due(t), s.listOf(t)));
+  return list("list-checks", "Tasks", chip, s.rows.slice(0, at > 3 ? 4 : 3).map(t =>
+    row("", t.title, at > 3 ? s.listOf(t) : "", due(t), ` data-uid="${esc(t.uid)}"`)));
+}
+
 // A tap on the switch: its view here, kept; on a row: its task's page in the Tasks view; a task no computer has
 // numbered yet, or the rest of the tile, opens the view the tile shows (false: home.js opens it)
 function tap(e) {
@@ -71,7 +94,7 @@ function tap(e) {
     }
     return true;
   }
-  const r = e.target.closest(".tk-row");
+  const r = e.target.closest("[data-uid]");
   const n = Number(tasks.tasks.find(t => t.uid === r?.dataset.uid)?.number);
   if (n) dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: n }, cancelable: true }));
   else dispatchEvent(new CustomEvent("nightdrive:tasks-view", { detail: { view: mode } }));
@@ -93,7 +116,7 @@ let watched = null;
 const resized = new ResizeObserver(() => watched && fit(watched));
 
 export const tasksTile = {
-  id: "tasks", name: "Tasks", size: "tall", app: "tasks", on: [onTasks, onLive], tap,
+  id: "tasks", name: "Tasks", size: "tall", icon: "list-checks", app: "tasks", on: [onTasks, onLive], tap, brief, face,
   // tile.js tallHtml's head with the switch in the chip's place, and no foot
   html: () => `<div class="tile-head"><span class="tile-title">Tasks</span><span class="spacer"></span>
     <div class="nt-segs" role="tablist" aria-label="Tasks shown"></div></div><div class="tile-body"></div>`,

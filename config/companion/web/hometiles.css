@@ -1,3 +1,10 @@
+/* Tasks and Today have a low tile's parts too, for their small sizes (homelayout.js) */
+.tile.tall > :is(.tile-ic, .tile-text, .tile-face), .tile.low > :is(.tile-head, .tile-body, .tile-foot) { display: none; }
+/* In cells at their largest the height is the cells', and the rows those that fit whole */
+.sized > .tile.tall[data-at] { min-height: 0; }
+.sized > .tile.tall[data-at] > .tile-body { flex: 1; overflow: hidden; }
+.arranging section.home > .tile.tall { overflow: visible; }
+
 /* The home's low tiles in sizes (homelayout.js, #5960), once one has been given one: cells of about 80 px, each tile's
    place its own (grid-area), Tasks and Today in their row over them */
 .left > section.home.sized.sized { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: var(--row); }
@@ -29,13 +36,13 @@
 
 /* The handle: an arc on the corner, larger to a finger */
 .tile-handle { display: none; }
-.arranging .tile.low > .tile-handle { display: block; position: absolute; z-index: 1; right: -10px; bottom: -10px; width: 44px; height: 44px;
+.arranging section.home > .tile > .tile-handle { display: block; position: absolute; z-index: 1; right: -10px; bottom: -10px; width: 44px; height: 44px;
   touch-action: none; cursor: nwse-resize; opacity: 1; }
-.arranging .tile.low.from-right > .tile-handle { right: auto; left: -10px; cursor: nesw-resize; }
+.arranging section.home > .tile.from-right > .tile-handle { right: auto; left: -10px; cursor: nesw-resize; }
 .tile-handle::before { content: ""; position: absolute; right: 7px; bottom: 7px; width: 22px; height: 22px; border: solid var(--accent);
   border-width: 0 5px 5px 0; border-bottom-right-radius: 20px; filter: drop-shadow(0 0 2px #000); }
 .from-right > .tile-handle::before { right: auto; left: 7px; border-width: 0 0 5px 5px; border-radius: 0 0 0 20px; }
-.arranging .tile.lifted > .tile-handle { display: none; }
+.arranging section.home > .tile.lifted > .tile-handle { display: none; }
 .sizing > .tile-handle::before { border-color: var(--primary); }
 
 /* Held by it: over the others, still, its margins (homesize.js) taking it between two sizes */

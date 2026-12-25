@@ -9,6 +9,7 @@ import { edgeScroll, place, slideAll } from "./homeslide.js";
 import { moves } from "./viewslide.js";
 
 const SLOP_PX = 4;           // a tap on the handle changes nothing
+const TAKE_PX = 24;          // a first size like the look it had is taken when moved this far
 const STICK_PX = 10;         // the size it has holds on this much, so it doesn't flicker halfway between two
 const GIVE = .22, GIVE_PX = 26;      // how far the tile follows the finger between two sizes
 const ROOM_PX = 24;          // shown past the tile's edge when the home scrolls to it
@@ -19,10 +20,10 @@ const LAND_MS = 300;         // hometiles.css's way back from that, and a little
 let s = null;                // the resize under way
 export const sizing = pointer => !!s && (pointer === undefined || s.id === pointer);     // this finger's, or any
 
-// Each low tile's handle to the side it has more room on
+// Each tile's handle to the side it has more room on
 export function sides(box) {
   const w = box.clientWidth, left = box.offsetLeft;
-  for (const el of box.querySelectorAll(".tile.low")) {
+  for (const el of box.children) {
     const p = place(el);
     el.classList.toggle("from-right", w - (p.x - left) - p.w < p.x - left - 1);
   }
@@ -41,20 +42,29 @@ export function grab(e, el, box, home) {
 
 function begin() {
   const { box, home, el } = s, list = home.list(), t = list.find(o => o.id === el.dataset.tile), p = place(el);
-  const lows = [...box.querySelectorAll(".tile.low")].map(place), g = cells(box);
-  const ox = Math.min(...lows.map(o => o.x)), oy = Math.min(...lows.map(o => o.y)), px = g.cell + g.gap, py = g.row + g.gap;
+  // Tasks and Today come among the others both at once, the other one in the size it looks most like
+  const over = home.over(), first = over.includes(t), g = cells(box), given = {};
+  const high = z => z.h * (g.row + g.gap) - g.gap, tileOf = o => box.querySelector(`[data-tile="${o.id}"]`);
+  for (const o of first ? over : []) {
+    const h = tileOf(o).offsetHeight;
+    if (o !== t) given[o.id] = allowed(o).filter(z => z.w === 4).reduce((a, b) => Math.abs(high(b) - h) < Math.abs(high(a) - h) ? b : a).name;
+  }
+  const ours = list.filter(o => first || !over.includes(o)).map(o => place(tileOf(o)));
+  const ox = Math.min(...ours.map(o => o.x)), oy = Math.min(...ours.map(o => o.y)), px = g.cell + g.gap, py = g.row + g.gap;
   // Its cells: those it is over, when the home wasn't in cells yet
   const x = Math.round((p.x - ox) / px), right = Math.min(g.cols, Math.round((p.x + p.w + g.gap - ox) / px));
-  const y = Math.round((p.y - oy) / py), left = el.classList.contains("from-right"), f = finger();
+  const y = Math.round((p.y - oy) / py), shift = oy + y * py - p.y, left = el.classList.contains("from-right"), f = finger();
+  // (shift: how far its row is from where it was, up to half a row: the pull is measured without that)
   // Every size it can have here and where its handle's corner would be
   s.sizes = allowed(t).map(({ name, w, h }) => {
     const at = left ? Math.max(0, right - w) : Math.min(x, g.cols - w);
     return { name, x: at, cx: ox + (left ? at * px : (at + w) * px - g.gap), cy: oy + (y + h) * py - g.gap };
   });
-  // The size it has, or is nearest to in a home without them: let go at that, nothing was changed
-  const off = z => Math.hypot(z.cx - (left ? p.x : p.x + p.w), z.cy - p.y - p.h);
-  s.first = el.dataset.at ? +el.dataset.at : s.sizes.reduce((b, z, i) => off(z) < off(s.sizes[b]) ? i : b, 0);
-  Object.assign(s, { moved: true, t, list, left, row: y, oy, py, dx: f.x - (left ? p.x : p.x + p.w), dy: f.y - p.y - p.h });
+  // The size it has: let go at that, nothing was changed. In no cells yet, the one it is nearest to, for a small move
+  const off = z => Math.hypot(z.cx - (left ? p.x : p.x + p.w), z.cy - shift - p.y - p.h);
+  s.had = !!el.dataset.at;
+  s.first = s.had ? +el.dataset.at : s.sizes.reduce((b, z, i) => off(z) < off(s.sizes[b]) ? i : b, 0);
+  Object.assign(s, { moved: true, t, over: first ? [] : over, given, left, row: y, oy, py, dx: f.x - (left ? p.x : p.x + p.w), dy: f.y - p.y - p.h - shift });
   s.letTall = holdTall(box);
   // Room under the last row, so a home that gets shorter meanwhile isn't scrolled up from under the finger
   box.style.paddingBottom = `${parseFloat(getComputedStyle(box).paddingBottom) + SIZES.at(-1).h * py}px`;
@@ -94,7 +104,7 @@ export function resize(e) {
     if (s.at >= 0) navigator.vibrate?.(8);
     s.at = best;
     s.since = performance.now();
-    slideAll(s.box, () => { s.places = s.home.size(s.t, z.name, { id: s.t.id, x: z.x, y: s.row }); }, s.el);
+    slideAll(s.box, () => { s.given[s.t.id] = z.name; s.places = s.home.size(s.given, { id: s.t.id, x: z.x, y: s.row }); }, s.el);
   }
   settle(s.el, was, give(s.left ? z.cx - x : x - z.cx), give(y - z.cy), s.left);
 }
@@ -129,9 +139,8 @@ export function dropSize(cancelled) {
   slideAll(box, () => {
     d.letTall();
     box.style.paddingBottom = "";
-    if (cancelled || d.at === d.first) return d.home.drop(d.list.map(t => t.id), d.t.id);
-    const talls = d.list.filter(t => t.size === "tall").map(t => t.id);
-    d.home.drop([...talls, ...reading(d.places)], d.t.id, d.sizes[d.at].name);
+    if (cancelled || d.at === d.first && (d.had || Math.hypot(d.x - d.x0, d.y - d.y0) < TAKE_PX)) return d.home.drop(d.home.list().map(t => t.id), d.t.id);
+    d.home.drop([...d.over.map(t => t.id), ...reading(d.places)], d.t.id, d.given);
   }, el);
   settle(el, { ...was, y: was.y + box.scrollTop });
   setTimeout(() => {

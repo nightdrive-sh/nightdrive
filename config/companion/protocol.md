@@ -116,7 +116,7 @@ sets one: tiles' ids, each once, at most 64 (else 400). It is kept in the shared
 an order the computer hasn't taken yet and sends it once it answers.
 
 `home.sizes` has the sizes tiles were given (`web/homesize.js`, #5960), `{ kind: { tile: size } }`, a size `1x1`, `2x1`,
-`4x1`, `4x2` or `4x3` in cells; there only once a tile has one, and without any the home is laid out as before them. The
+`4x1`, `4x2`, `4x3` or (Tasks and Today) `4x6` in cells; there only once a tile has one, and without any the home is laid out as before them. The
 same `POST` takes them as `sizes`, the kind's whole; without it those there are stay. An app's content at each size is
 `web/tilefaces.js` (Now playing's `web/tiledeck.js`); a tile without one stops at `2x1`.
 

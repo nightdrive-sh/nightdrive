@@ -11,7 +11,7 @@ from pathlib import Path
 KINDS = ("phone", "pad")
 AREA = "companion"
 ID = re.compile(r"[a-z][a-z0-9-]{0,31}")
-SIZES = ("1x1", "2x1", "4x1", "4x2", "4x3")      # web/homepack.js SIZES
+SIZES = ("1x1", "2x1", "4x1", "4x2", "4x3", "4x6")      # web/homepack.js SIZES
 MOST = 64       # tiles a list may name: many times what the home has
 # config/companion/lib -> config/hypr/scripts/ndsettings.py
 SCRIPT = Path(__file__).resolve().parents[2] / "hypr" / "scripts" / "ndsettings.py"

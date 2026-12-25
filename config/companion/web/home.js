@@ -23,8 +23,8 @@ import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, reade
 import { edgeSwipe } from "./swipe.js";
 import { arrange, doneEditing, editing, holding } from "./homeedit.js";
 import { sides } from "./homesize.js";
-import { place } from "./homelayout.js";
-import { put } from "./tile.js";
+import { over, place } from "./homelayout.js";
+import { lowHtml, put } from "./tile.js";
 import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE } from "./viewslide.js";
 
@@ -42,10 +42,10 @@ const VIEWS = TILES.filter(t => t.app && !t.open);
 // `when`: a tile only some clients have (Desktop: the app's)
 const present = () => TILES.filter(t => (!t.plugin || (store.state?.plugins || []).includes(t.plugin)) && (!t.when || t.when()));
 
-// ... in the order they were put in (homeorder.js), the tall ones still first
+// ... in the order they were put in (homeorder.js), the tall ones still first while they have no sizes
 function ordered() {
-  const list = arranged(present());
-  return [...list.filter(t => t.size === "tall"), ...list.filter(t => t.size === "low")];
+  const list = arranged(present()), first = over(list, sizes());
+  return [...first, ...list.filter(t => !first.includes(t))];
 }
 
 // Only the tiles that come or go are touched: the others stay the elements they were. Writing the whole home anew emptied
@@ -69,8 +69,8 @@ function create(t) {
   const cls = ["tile", t.size, t.computer && "needs-computer", t.id === "deck" && "deck"].filter(Boolean).join(" ");
   const tap = t.app ? ` role="button" tabindex="0" data-app="${t.app}" aria-label="${esc(t.name)}"` : "";
   const made = document.createElement("template");
-  made.innerHTML = `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}${
-    t.face ? '<div class="tile-face"></div>' : ""}${t.size === "low" ? '<i class="tile-handle" aria-hidden="true"></i>' : ""}</div>`;
+  made.innerHTML = `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}${t.size === "tall" ? lowHtml(t.icon, t.name) : ""}${
+    t.face ? '<div class="tile-face"></div>' : ""}<i class="tile-handle" aria-hidden="true"></i></div>`;
   return made.content.firstElementChild;
 }
 
@@ -91,8 +91,9 @@ function write() {
 function fill(t) {
   const el = box.querySelector(`[data-tile="${t.id}"]`), at = +(el.dataset.at || 1);
   t.render(el);
+  if (t.brief) put(el, ".tile-state", t.brief());
   if (!t.face) return;
-  put(el, ".tile-face", at > 1 ? t.face(at) : "");
+  put(el, ".tile-face", at > 1 && at < 5 ? t.face(at) : "");
   t.tick?.(el);
 }
 // The home wider or narrower (the side panel, the iPad turned) has other cells; while a tile is up it waits
@@ -108,15 +109,16 @@ new ResizeObserver(() => {
 box.addEventListener("error", e => { if (e.target.closest?.(".tf-pic")) e.target.remove(); }, true);
 arrange(box, {
   can: known, list: () => shown, place: list => place(box, list, sizes()),
-  size(t, name, pinned) {
-    const at = place(box, shown, { ...sizes(), [t.id]: name }, pinned);
-    fill(t);
+  over: () => over(shown, sizes()),
+  size(given, pinned) {
+    const at = place(box, shown, { ...sizes(), ...given }, pinned);
+    shown.filter(t => given[t.id]).forEach(fill);
     return at;
   },
-  drop(ids, id, size) {
+  drop(ids, id, given) {
     // put back where it was: nothing to keep
-    if (size || ids.join(" ") !== shown.map(t => t.id).join(" ")) {
-      setOrder(moved(order(), ids, id), size ? { ...sizes(), [id]: size } : undefined);
+    if (given || ids.join(" ") !== shown.map(t => t.id).join(" ")) {
+      setOrder(moved(order(), ids, id), given && { ...sizes(), ...given });
     }
     drawn = "";       // tried in other places meanwhile
     render();
