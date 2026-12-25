@@ -4,7 +4,9 @@ without QtWebEngine (#5930): the view is worked out in the app, so it moves with
 import json
 import math
 import sys
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -127,6 +129,31 @@ class Maps(appkeys_case.Case):
         before = self.where(app)["lat"]
         app.press("Up", "Down")
         self.assertEqual(self.where(app)["lat"], before, "in the field the arrows are the list's")
+
+    def test_a_links_own_name_is_not_the_shops_there(self):
+        shop = {"osm_type": "node", "osm_id": 7, "lat": "61.5", "lon": "23.77", "category": "shop", "type": "clothes", "name": "Shop",
+                "boundingbox": ["61", "62", "23", "24"], "address": {"road": "Testikatu", "house_number": "1", "city": "Testby", "country_code": "fi"},
+                "extratags": {"website": "https://shop.example"}}
+
+        class Service(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(shop).encode())
+
+            def log_message(self, *_):
+                pass
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Service)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.ENV = {**self.ENV, "MAPS_NOMINATIM": f"http://127.0.0.1:{server.server_port}"}
+        app = self.fresh()
+        app.call("maps", "link", "geo:0,0?q=61.5,23.77(The office)")
+        app.until(lambda s: (self.where(app)["place"] or {}).get("address"))
+        p = self.where(app)["place"]
+        self.assertEqual((p["name"], p["id"], p["kind"], p["address"], p["details"]),
+                         ("The office", "", "Place on the map", ["Testikatu 1", "Testby"], None))
 
     def test_geo_links(self):
         app = self.fresh()

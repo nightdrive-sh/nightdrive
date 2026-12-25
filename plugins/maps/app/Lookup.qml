@@ -58,6 +58,8 @@ Item {
             trouble = error
             if (!found) return
             place = Object.assign({}, named(found, at.name), { lat: at.lat, lng: at.lng, zoom: at.zoom || found.zoom, box: null })
+            // A name of the link's own: the shop found at the point isn't it, so only the address is taken from there
+            if (at.name && !at.id) place = Object.assign({}, place, { id: "", kind: "Place on the map", glyph: "map-pin", details: null })
             readAt = Date.now()
             remember(place)
         })
