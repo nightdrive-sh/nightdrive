@@ -133,6 +133,17 @@ class Chargers(unittest.TestCase):
         self.assertEqual([s[k] for k in ("kw", "kw_free", "free", "price")], [180, 22, 2, "0.23 €/kWh"], "the price of those one can have")
         self.assertIn([22, "free", 2, 4], [s[2:] for s in self.ask("chargers.py", "layer")["sites"]])
 
+    def test_an_operator_that_has_given_up(self):
+        old = json.loads(json.dumps(next(f for f in self.asked.locations if f["properties"]["name"] == "Alvar Aallon katu")))
+        for e in old["properties"]["evses"]:
+            e["id"] = e["id"].replace("FI*PLG", "FI*HLN")
+        self.asked.locations = [*self.asked.locations, old]
+        self.assertIn([300, "free", 3, 4], [s[2:] for s in self.ask("chargers.py", "layer")["sites"]], "its posts aren't counted twice")
+        d = json.loads((self.cache / "sites.json").read_text())
+        (self.cache / "sites.json").write_text(json.dumps({**d, "format": 1}))
+        self.ask("chargers.py", "layer")
+        self.assertEqual(self.paths().count("/locations/all"), 2, "an older copy is read again at once")
+
     def test_opening_times_are_each_posts_own(self):
         yard = json.loads(json.dumps(self.asked.locations))
         aalto = next(f for f in yard if f["properties"]["name"] == "Alvar Aallon katu")

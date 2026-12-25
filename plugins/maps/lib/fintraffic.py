@@ -29,6 +29,10 @@ DAY, MINUTE = 24 * 3600, 55     # how old the places, and the states, may be
 WHOLE = 3600                    # the states whole again: what is taken out of service isn't in the changes
 AGAIN = 600                     # after a failed try, before the next
 SILENT = 24 * 3600              # an operator's feed with nothing new in this long is dead, and its states not known
+FORMAT = 2                      # of the copy on the disk: one of another is read again at once
+# Feeds still in the data though their operator has given the business up. Helen's went to Plugit on 1.9.2026, which lists most
+# of the same posts as its own: with both, a yard had twice its posts, half of them not known, and an old price beside the new
+GONE = {"FI*HLN"}
 SITE = 60                       # metres: stations this near one another are one site
 
 PLUGS = {"IEC_62196_T2_COMBO": "ccs", "IEC_62196_T2": "type2", "CHADEMO": "chademo", "MCS": "mcs", "DOMESTIC_F": "socket"}
@@ -120,7 +124,7 @@ def _station(f):
     who, address = p.get("operator") or {}, p.get("address") or {}
     details = who.get("details") or {}
     points = [[e["id"], [[PLUGS.get(c["standard"], "other"), _kw(c), c.get("tariffIds") or []] for c in e.get("connectors") or []]]
-              for e in p.get("evses") or []]
+              for e in p.get("evses") or [] if e["id"][:6] not in GONE]
     lng, lat = f["geometry"]["coordinates"][:2]
     return {"name": " ".join((p.get("name") or "").split()), "operator": " ".join((details.get("name") or who.get("id") or "").split()),
             "website": details.get("website") or "", "phone": p.get("helpPhone") or "",
@@ -177,12 +181,12 @@ def _renew():
     tariffs = {t["id"]: {**{k: t.get(k) for k in ("type", "taxIncluded", "elements", "minPrice")}, "start": _moment(t.get("startDateTime")),
                          "end": _moment(t.get("endDateTime"))} for t in _ask("tariffs/all")["tariffs"] if t["id"] in used and t.get("currency") == "EUR"}
     now = time.time()
-    _write("tariffs.json", {"read": now, "tariffs": tariffs})
-    _write("sites.json", {"read": now, "sites": gather(stations)})
+    _write("tariffs.json", {"format": FORMAT, "read": now, "tariffs": tariffs})
+    _write("sites.json", {"format": FORMAT, "read": now, "sites": gather(stations)})
 
 
 def _day_old(d):
-    return not d or not 0 <= time.time() - d["read"] < DAY
+    return not d or d.get("format") != FORMAT or not 0 <= time.time() - d["read"] < DAY
 
 
 def _kept(name):

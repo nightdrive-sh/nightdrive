@@ -1,6 +1,6 @@
 """A stand-in for Fintraffic's charging data in the tests (chargers_test.py, app/chargers_test.py): seven stations and their
-tariffs as they were on 25.12.2026 (charge_answer.json, a few posts of each; Source: Fintraffic / digitraffic.fi, CC BY 4.0),
-with states given here, as old as the test wants them."""
+tariffs as they were on 25.12.2026 (charge_answer.json, a few posts of each; Source: Fintraffic / digitraffic.fi, CC BY 4.0;
+one operator renamed, whose feed is silent), with states given here, as old as the test wants them."""
 import gzip
 import json
 import threading
@@ -29,7 +29,7 @@ def start(test):
         locations, tariffs = ANSWER["locations"], ANSWER["tariffs"]
     asked = Asked()
     points = [e["id"] for f in ANSWER["locations"] for e in f["properties"]["evses"]]
-    asked.states = {p: ["AVAILABLE", 26 * 24 * HOUR if p.startswith("FI*HLN") else 1.5 * HOUR] for p in points}       # one feed is dead
+    asked.states = {p: ["AVAILABLE", 26 * 24 * HOUR if p.startswith("FI*OLD") else 1.5 * HOUR] for p in points}       # one feed is dead
     asked.states["FI*AIM*ET184-IT1-4022-099*0991"] = ["CHARGING", 600]
     asked.states["FI*PLG*E32314"] = ["OUTOFORDER", 3 * 24 * HOUR]
 
