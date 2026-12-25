@@ -28,10 +28,10 @@ Item {
             const next = then
             then = null
             if (!d) { words = error; return }
-            if (d.need) { off = true; words = "This Wi-Fi isn't one of your Places with an address, and looking up where you are is off."; return }
+            if (d.need) { off = true; words = "Finding your location is turned off. You can turn it on in Settings."; return }
             spot = d
-            if (d.rough) words = "Only roughly known: somewhere in the circle, within " + about(d.accuracy) + "."
-            else if (next) { next({ id: "", now: true, name: "Current location", kind: "", glyph: "locate-fixed", brief: "", address: [], lat: d.lat, lng: d.lng, zoom: 16 }); return }
+            if (d.rough) words = "Approximate location: somewhere in the circle, within " + about(d.accuracy) + "."
+            else if (next) { next({ id: "", now: true, name: "My location", kind: "", glyph: "locate-fixed", brief: "", address: [], lat: d.lat, lng: d.lng, zoom: 16 }); return }
             found(d)
         })
     }

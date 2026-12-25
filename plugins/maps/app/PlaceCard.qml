@@ -97,7 +97,7 @@ AppFloatCard {
                         width: parent.width
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
-                        text: [root.place.kind || (root.lookup.busy ? "Looking it up…" : ""), root.details.cuisine || ""].filter(t => t).join(" · ")
+                        text: [root.place.kind || (root.lookup.busy ? "Loading…" : ""), root.details.cuisine || ""].filter(t => t).join(" · ")
                         color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
                     }
                 }
@@ -142,7 +142,7 @@ AppFloatCard {
                 text: root.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, "")
                 onClicked: root.openWebsite()
             }
-            Fact { glyph: "mail"; text: root.details.email || ""; tip: "Copy the address"; onClicked: root.copied(root.details.email, "Email address") }
+            Fact { glyph: "mail"; text: root.details.email || ""; tip: "Copy the email address"; onClicked: root.copied(root.details.email, "Email address") }
             Fact {
                 glyph: "accessibility"
                 text: ({ yes: "Wheelchair accessible", limited: "Partly wheelchair accessible", no: "Not wheelchair accessible" })[root.details.wheelchair] || ""
@@ -162,10 +162,10 @@ AppFloatCard {
             Flow {
                 width: parent.width
                 spacing: 8
-                AppButton { c: root.c; glyph: "route"; label: "Route here"; tip: "The way there"; keys: "⇧R"; tipAlign: "left"; onClicked: root.routeAsked() }
+                AppButton { c: root.c; glyph: "route"; label: "Directions"; tip: "Directions to this place"; keys: "⇧R"; tipAlign: "left"; onClicked: root.routeAsked() }
                 AppButton {
                     c: root.c; glyph: root.usual ? "pencil" : "star"; label: root.usual ? "Change address" : root.saved ? "Saved" : "Save"; on: root.saved
-                    tip: root.usual ? "Pick a new address" : root.saved ? "Its name, icon and note" : "Save to Favourites"; keys: "f"; tipAlign: "left"
+                    tip: root.usual ? "Choose a new address" : root.saved ? "Edit name, icon and note" : "Save to Favourites"; keys: "f"; tipAlign: "left"
                     onClicked: root.saveAsked()
                 }
                 AppButton { c: root.c; glyph: "copy"; label: "Copy address"; tip: "Copy the address"; keys: "c"; tipAlign: "left"; onClicked: root.copied(root.fullAddress, "Address") }

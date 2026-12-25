@@ -103,7 +103,7 @@ AppFloatCard {
             }
         }
         // What a new circle sets off (config/hypr/scripts/place_phone.py): nothing now, the phone's next coming and going
-        Line { text: "Kept in your Places: reminders and schedules use it, and Companion on your phone tells when you come and go." }
+        Line { text: "Reminders and schedules can use it, and Companion on your phone tells when you come and go." }
         Row {
             spacing: 8
             AppButton { c: root.c; glyph: root.now ? "x" : "skip-forward"; label: root.now ? "Cancel" : "Skip"; cap: "Esc"; onClicked: root.next() }

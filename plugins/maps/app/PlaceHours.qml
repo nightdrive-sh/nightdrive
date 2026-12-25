@@ -13,7 +13,7 @@ Column {
     readonly property string words: {
         if (!hours.week) return hours.raw
         if (!now) return "Opening hours"
-        if (now.always) return "Open round the clock"
+        if (now.always) return "Open 24 hours"
         if (!now.time) return "Closed"
         const at = Regional.time(now.time === "24:00" ? "00:00" : now.time), day = now.days >= 7 ? "next " + hours.week[0].day : now.days > 0 ? hours.week[now.days].day : ""
         if (now.open) return "Open until " + (now.days > 1 ? day + " " : "") + at
@@ -22,7 +22,7 @@ Column {
     function span(s) { return s.map(t => Regional.time(t === "24:00" ? "00:00" : t)).join(" – ") }
     function day(spans) {
         if (!spans.length) return "Closed"
-        return spans.map(s => s[0] === "00:00" && s[1] === "24:00" ? "Round the clock" : span(s)).join(", ")
+        return spans.map(s => s[0] === "00:00" && s[1] === "24:00" ? "Open 24 hours" : span(s)).join(", ")
     }
     spacing: 4
 
@@ -74,7 +74,7 @@ Column {
         width: parent.width
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        text: "The holiday may change today's hours."
+        text: "Holiday hours may differ."
         color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 }

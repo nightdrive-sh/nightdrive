@@ -6,4 +6,4 @@ cd "$(dirname "$(readlink -f "$0")")"
 
 rpm -q qt6-qtwebengine geoclue2 >/dev/null 2>&1 || sudo dnf install -y qt6-qtwebengine geoclue2
 bin/maps install
-echo "Maps is ready: Hyper+O (Caps Lock + O) or the Launcher opens it."
+echo "Maps is ready. Open it with Hyper+O (Caps Lock + O) or from the Launcher."

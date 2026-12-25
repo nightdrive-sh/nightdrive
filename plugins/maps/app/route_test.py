@@ -50,7 +50,7 @@ class Route(unittest.TestCase):
 
     def test_from_a_card_to_a_place_of_the_sidebar(self):
         app = self.open()
-        app.press("4", "R")                             # Stadium's card, Route here
+        app.press("4", "R")                             # Stadium's card, Directions
         r = self.route(app)
         self.assertEqual((r["to"], r["picking"]), ("Stadium", "from"))
         self.assertIsNone(self.where(app)["place"], "the card gives way")
@@ -103,7 +103,7 @@ class Route(unittest.TestCase):
         app.press(*"60.1868, 24.9271", "Return")        # where to, by its coordinates
         app.until(lambda s: self.route(app)["picking"] == "from")
         app.press("ctrl+a", *"60.1868, 24.9271", "Return")
-        app.until(lambda s: "The route's other end is there already" in s["texts"])
+        app.until(lambda s: "Start and destination can't be the same" in s["texts"])
         self.assertEqual(self.route(app)["picking"], "from")
         app.press("Escape", "Escape")
         self.assertIsNone(self.route(app), "one end is no route")
@@ -113,8 +113,8 @@ class Route(unittest.TestCase):
         app = self.open()
         self.asked.refuse = (400, {"error_code": 442, "error": "No path"})
         app.call("maps", "way", *HERE, *THERE, "bike")
-        s = app.until(lambda s: "There is no way there by bike." in s["texts"])
-        self.assertIn("There is no way there by bike.", s["texts"])
+        s = app.until(lambda s: "No route found by bike." in s["texts"])
+        self.assertIn("No route found by bike.", s["texts"])
         self.asked.refuse = None
         app.press("ctrl+r")
         self.assertTrue(self.found(app)["ways"], "⌘R asks again")

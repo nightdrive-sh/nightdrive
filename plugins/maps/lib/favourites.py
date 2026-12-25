@@ -35,6 +35,7 @@ sys.path.append(str(REPO / "config/quickshell/kit"))
 import places  # noqa: E402
 import folderwatch  # noqa: E402
 import homework  # noqa: E402
+import osmplace  # noqa: E402
 
 NEAR = 200          # m between a favourite and the Place of its name, for them to be one: a centre set from the phone is a
 #                     few houses off
@@ -63,7 +64,7 @@ def spots():
             continue
         kind, address = homework.which_of(r["name"]), places.address_of(c)
         which = kind if kind and first[kind] is r else ""
-        out.append({"key": "place:" + r["name"], "name": r["name"], "kind": "Place", "id": "", "lat": c["lat"], "lng": c["lon"], "radius": c["radius"],
+        out.append({"key": "place:" + r["name"], "name": r["name"], "kind": "", "id": "", "lat": c["lat"], "lng": c["lon"], "radius": c["radius"],
                     "glyph": homework.GLYPHS.get(kind) or USUAL.get(r["name"].strip().casefold(), "map-pinned"),
                     "address": [address] if address else [], "full": [address] if address else [], "brief": address, "cc": "", "zoom": 16,
                     "box": None, "note": "", "saved": False, "place": r["name"], "which": which, "words": homework.NAMES[which] if which else ()})
@@ -76,7 +77,7 @@ def every():
         same = next((p for p in theirs if (places.same(p["name"], f["name"]) or p["which"] and p["which"] == homework.which_of(f["name"])) and metres(p, f) <= (AT if p["brief"] else max(NEAR, p["radius"]))), None)
         if same:
             theirs.remove(same)
-        out.append({**f, "saved": True, "place": same["name"] if same else "",
+        out.append({**f, "kind": osmplace.OLD_KINDS.get(f.get("kind"), f.get("kind") or ""), "saved": True, "place": same["name"] if same else "",
                     "which": same["which"] if same else "", "words": same["words"] if same else ()})
     for p in out + theirs:
         if p["which"]:      # Home and Work as a heading has them; the Place keeps its own name, which rules and reminders go by
@@ -96,7 +97,7 @@ def save(given):
             if not old:
                 given = {**whole, **given}
             if not old and "lat" not in given:
-                raise Refused("It was removed from Favourites meanwhile.")
+                raise Refused("This favourite has been removed.")
             at = store.now()
             base = {**old, **was} if old and given.get("key") else None
             doc = {"created": at, "note": "", **(old or {}), **was, **given, "key": key, "updated": at}
@@ -109,10 +110,10 @@ def save(given):
             if old:
                 doc = store.merge(base, doc, old)
             if not doc:
-                raise Refused("The note is too long together with the one written on another computer.")
+                raise Refused("The note was also edited on another computer, and together they are too long.")
             store.write(doc)
     except (AttributeError, KeyError, TypeError, ValueError) as e:
-        raise Refused("That isn't a place that can be saved.") from e
+        raise Refused("This place can't be saved.") from e
     return doc
 
 
@@ -122,7 +123,7 @@ def remove(key, updated=None):
         with store.locked():
             old = store.read(key)
             if old and updated and old["updated"] != updated:
-                raise Refused(f"{old['name']} has been changed since: remove it in Maps, if it is to go.")
+                raise Refused(f"{old['name']} has been changed since. You can still remove it in Maps.")
             store.file(key).unlink(missing_ok=True)
     except ValueError as e:
         raise Refused(str(e)) from e
@@ -133,7 +134,7 @@ def run_places(*args):
     """The `places` command: it also tells the phone's part of a new circle, which its file alone wouldn't"""
     p = subprocess.run([sys.executable, "-I", str(SCRIPTS / "places"), *args], capture_output=True, text=True, timeout=30)
     if p.returncode:
-        raise Refused(p.stderr.strip() or "nightdrive places failed.")
+        raise Refused(p.stderr.strip() or "Something went wrong.")
     return json.loads(p.stdout)
 
 
@@ -143,10 +144,10 @@ def make_place(key):
     except ValueError as e:
         raise Refused(str(e)) from e
     if not f:
-        raise Refused("It isn't in Favourites any more.")
+        raise Refused("This favourite has been removed.")
     there = places.find(places.load(), f["name"])
     if there and there.get("centre"):
-        raise Refused(f"There is a Place called {there['name']} already, elsewhere. Give this one another name first.")
+        raise Refused(f"Reminders already use another place called {there['name']}. Rename this one first.")
     before = run_places("show", f["name"])
     run_places("centre", f["name"], str(f["lat"]), str(f["lng"]), "--json")
     return before
@@ -189,7 +190,7 @@ def main(argv):
             if as_json:
                 print(json.dumps(found, ensure_ascii=False))
             else:
-                print("\n".join(told(p) for p in found) or "No favourites yet: Save on a place's card in Maps makes one.")
+                print("\n".join(told(p) for p in found) or "No favourites yet. Save a place in Maps to add one.")
             return 0
         if do == "watch" and not rest:
             watch()

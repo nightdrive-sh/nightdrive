@@ -91,12 +91,12 @@ def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOU
             data = json.loads(r.read(LIMIT))
     except urllib.error.HTTPError as e:
         if e.code == 429:
-            raise Error(f"The {service} asks to wait a moment.") from e
-        raise Error(_words(refused, e) or f"The {service} answered with an error ({e.code}).") from e
+            raise Error(f"The {service} is busy. Try again in a moment.") from e
+        raise Error(_words(refused, e) or f"The {service} returned an error ({e.code}).") from e
     except (OSError, ValueError) as e:
         old = _read(kept, float("inf"))
         if old is not None:
             return old
-        raise Error(f"The {service} can't be read." if isinstance(e, ValueError) else f"No connection to the {service}.") from e
+        raise Error(f"The {service} sent an unexpected answer." if isinstance(e, ValueError) else f"Can't connect to the {service}.") from e
     _write(kept, data)
     return data

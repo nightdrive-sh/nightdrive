@@ -24,13 +24,13 @@ def point(text):
     except ValueError:
         lat = math.nan
     if not (abs(lat) <= 90 and abs(lng) <= 180):
-        raise argparse.ArgumentTypeError(f"not a place on the map: {text} (60.17,24.94)")
+        raise argparse.ArgumentTypeError(f"not valid coordinates: {text} (use LAT,LNG, such as 60.17,24.94)")
     return lat, lng
 
 
 def limit(text):
     if not text.isdecimal() or not 1 <= int(text) <= 20:
-        raise argparse.ArgumentTypeError("1 to 20")
+        raise argparse.ArgumentTypeError("must be from 1 to 20")
     return int(text)
 
 
@@ -61,7 +61,7 @@ def end(words, lang):
     if mine:
         return mine
     if homework.which_of(words):        # what the search would find by that word is no one's home
-        raise fetch.Error(f"Maps doesn't know where {homework.which_of(words)} is. Add the address with: maps address {homework.which_of(words)}")
+        raise fetch.Error(f"Your {homework.which_of(words)} address isn't set. Add it with: maps address {homework.which_of(words)}")
     found = photon.search(words, *last(), 1, lang)
     if not found:
         raise fetch.Error(f"Nothing found for {words}.")
@@ -92,7 +92,7 @@ def tell_route(d):
 
 def power(text):
     if not text.isdecimal() or int(text) > 5000:
-        raise argparse.ArgumentTypeError("kilowatts, a whole number (150)")
+        raise argparse.ArgumentTypeError("must be whole kilowatts, such as 150")
     return int(text)
 
 
@@ -103,20 +103,20 @@ def chargers(a):
         return {"from": ends[0], "to": ends[1], **points.between(*ends, a.connector, a.power, a.way)}
     at = a.near or last()[0]
     if not at:
-        raise fetch.Error("Near where? Give --near LAT,LNG or --route FROM TO.")
+        raise fetch.Error("Give a location: --near LAT,LNG or --route FROM TO.")
     return points.near(*at, a.connector, a.power or 0, a.limit)
 
 
 def tell_chargers(d):
     imperial = prefs.imperial()
     if "way" in d:
-        print(f"{d['from']['name']} → {d['to']['name']}, {far(d['way']['metres'], imperial)}: {d['power']} kW and more")
+        print(f"{d['from']['name']} → {d['to']['name']}, {far(d['way']['metres'], imperial)}: {d['power']} kW or more")
     for s in d["sites"]:
-        free = f"{s['free']} of {s['total']} free" if s["state"] != "unknown" else "free ones not known"
+        free = f"{s['free']} of {s['total']} free" if s["state"] != "unknown" else "availability unknown"
         slower = f" ({s['kw_free']:g} kW)" if 0 < s["kw_free"] < s["kw"] else ""
-        print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {free}{slower}  {s['price'] or 'price not known'}  {s['lat']:.5f},{s['lng']:.5f}")
+        print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {free}{slower}  {s['price'] or 'price unknown'}  {s['lat']:.5f},{s['lng']:.5f}")
     if not d["sites"]:
-        print(f"No charging points {'on the way' if 'way' in d else 'near there'}. Only those of {d['country']} are known.")
+        print(f"No charging points {'along the route' if 'way' in d else 'nearby'}. Only {d['country']} is covered.")
     if d["trouble"]:
         print(d["trouble"], file=sys.stderr)
 
@@ -135,7 +135,7 @@ def tell_where(d):
     if d["place"]:
         print(f"At {d['place']}  {spot}")
     else:
-        print(f"{'Only roughly: within' if d['rough'] else 'Within'} {far(d['accuracy'], prefs.imperial())} of  {spot}")
+        print(f"{'Approximate: within' if d['rough'] else 'Within'} {far(d['accuracy'], prefs.imperial())} of  {spot}")
 
 
 def main():
@@ -148,31 +148,31 @@ def main():
         s.add_argument("--json", action="store_true")
         s.add_argument("--lang", default=language if language.isalpha() and len(language) in (2, 3) else "")
         return s
-    s = command("search", "places and addresses by their name")
+    s = command("search", "find places and addresses")
     s.add_argument("words", nargs="+")
-    s.add_argument("--at", type=point, help="LAT,LNG: those near it first (default: where Maps was left)")
+    s.add_argument("--at", type=point, help="LAT,LNG: nearest first (default: the last map view)")
     s.add_argument("--zoom", type=float)
     s.add_argument("--limit", type=limit, default=8)
-    s = command("place", "all of one, by its id in OpenStreetMap (N1378007268)")
+    s = command("place", "details of a place, by its OpenStreetMap ID (N1378007268)")
     s.add_argument("id")
-    s = command("here", "what is at a point")
+    s = command("here", "what is at these coordinates")
     s.add_argument("point", type=point)
     s.add_argument("--zoom", type=float, default=18)
-    s = command("link", "a geo: link read")
+    s = command("link", "read a geo: link")
     s.add_argument("uri")
-    s = command("route", "the way from one place to another")
-    s.add_argument("start", metavar="FROM", help="LAT,LNG, home, work, a favourite's name, or an address or a place")
+    s = command("route", "directions from one place to another")
+    s.add_argument("start", metavar="FROM", help="LAT,LNG, home, work, a favourite's name, an address or a place")
     s.add_argument("end", metavar="TO")
-    s.add_argument("--mode", choices=valhalla.MODES, help="default: as in Maps' settings, else car")
-    s = command("chargers", "charging points near a place, or along a route by car (Finland)")
+    s.add_argument("--mode", choices=valhalla.MODES, help="default: the one in Maps' settings, or car")
+    s = command("chargers", "charging points near a place or along a driving route (Finland)")
     where = s.add_mutually_exclusive_group()
-    where.add_argument("--near", type=point, help="LAT,LNG (default: where Maps was left)")
-    where.add_argument("--route", nargs=2, metavar=("FROM", "TO"), help="each as route's, in driving order")
-    s.add_argument("--power", type=power, help="kW at least (default: any; along a route 50)")
+    where.add_argument("--near", type=point, help="LAT,LNG (default: the last map view)")
+    where.add_argument("--route", nargs=2, metavar=("FROM", "TO"), help="along a route; FROM and TO as in maps route")
+    s.add_argument("--power", type=power, help="minimum kW (default: any, or 50 along a route)")
     s.add_argument("--connector", choices=("ccs", "type2", "chademo"), default="")
-    s.add_argument("--limit", type=limit, default=10, help="near a place, how many")
+    s.add_argument("--limit", type=limit, default=10, help="how many to list near a place")
     s.add_argument("--way", type=int, choices=(0, 1, 2), default=0, help=argparse.SUPPRESS)      # the window's: which of the route's
-    s = command("where", "where this computer is")
+    s = command("where", "this computer's location")
     s.add_argument("--window", action="store_true", help=argparse.SUPPRESS)     # what is missing as an answer, for its question
     s.add_argument("--lookup", choices=("yes", "no"), help=argparse.SUPPRESS)
     # South of the equator a place begins as an option does; with a space before it, argparse takes it for what it is

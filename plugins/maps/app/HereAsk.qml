@@ -20,15 +20,15 @@ AppPanel {
         else if (e.text === "n") answer(e, false)
     }
     component Line: Text { width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; font.family: root.c.font }
-    Line { text: "Look up where you are?"; color: root.c.title; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
+    Line { text: "Find your location?"; color: root.c.title; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     Line {
-        text: "The names and ids of the Wi\u2011Fi networks around you" + (root.here.modem ? ", and of the mobile network's cell," : "") + " go to " + root.here.service + ", an outside service, each time you ask. On the Wi\u2011Fi of a Place that has an address nothing is sent."
+        text: "Each time you ask, the names and IDs of nearby Wi\u2011Fi networks " + (root.here.modem ? "and the mobile network cell " : "") + "are sent to " + root.here.service + ", an outside service. Nothing is sent on a Wi\u2011Fi network you have linked to an address, such as home."
         color: root.c.text; font.pixelSize: Theme.size.body
     }
     Flow {
         width: parent.width
         spacing: 8
-        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; glyph: "locate-fixed"; label: "Look it up"; cap: "⏎"; onClicked: root.here.answer(true) }
+        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; glyph: "locate-fixed"; label: "Find my location"; cap: "⏎"; onClicked: root.here.answer(true) }
         AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "No"; cap: "n"; onClicked: root.here.answer(false) }
     }
 }

@@ -38,7 +38,7 @@ ColumnLayout {
             anchors { left: label.right; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            text: end.place ? end.place.name : end.picked ? "Search or click the map" : "Pick a place"
+            text: end.place ? end.place.name : end.picked ? "Search or click the map" : "Choose a place"
             color: end.place ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
         }
         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
@@ -56,8 +56,8 @@ ColumnLayout {
         ColumnLayout {
             spacing: 14
             Layout.preferredWidth: 26
-            AppIconButton { c: root.c; glyph: "x"; tip: "Close the route"; keys: "Esc"; tipAlign: "right"; onClicked: root.route.close() }
-            AppIconButton { c: root.c; glyph: "arrow-up-down"; tip: "The way back"; keys: "b"; tipAlign: "right"; onClicked: root.route.swap() }
+            AppIconButton { c: root.c; glyph: "x"; tip: "Close route"; keys: "Esc"; tipAlign: "right"; onClicked: root.route.close() }
+            AppIconButton { c: root.c; glyph: "arrow-up-down"; tip: "Reverse route"; keys: "b"; tipAlign: "right"; onClicked: root.route.swap() }
         }
     }
     AppSegments {
@@ -68,7 +68,7 @@ ColumnLayout {
         onPicked: i => root.route.go(root.route.modes[i])
     }
     Text {
-        readonly property string said: root.route.picking ? "" : root.route.trouble || (root.route.busy ? "Finding the way…" : "")
+        readonly property string said: root.route.picking ? "" : root.route.trouble || (root.route.busy ? "Finding a route…" : "")
         visible: said !== ""
         Layout.fillWidth: true
         Layout.leftMargin: root.c.inset + 12; Layout.rightMargin: root.c.inset; Layout.topMargin: 8

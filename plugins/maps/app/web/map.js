@@ -86,7 +86,7 @@ window.maps = {
     // The window's look, font and language, and where to be: { lng, lat, zoom }
     start(given, view) {
         look = given
-        try { open(view) } catch (e) { tell({ broken: String(e && e.message || e).replace(/^WebGL2 is required[^]*/, 'It needs WebGL2, which the graphics driver here does not give.') }) }
+        try { open(view) } catch (e) { tell({ broken: String(e && e.message || e).replace(/^WebGL2 is required[^]*/, 'The map needs WebGL2, which your graphics driver doesn\'t support.') }) }
     },
     restyle(given) {
         look = given

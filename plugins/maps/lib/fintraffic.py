@@ -61,11 +61,11 @@ def _ask(path, **params):
             body = gzip.GzipFile(fileobj=r) if r.headers.get("Content-Encoding") == "gzip" else r
             return json.loads(body.read(LIMIT))
     except urllib.error.HTTPError as e:
-        raise fetch.Error("The charging data asks to wait a moment." if e.code == 429 else f"The charging data answered with an error ({e.code}).") from e
+        raise fetch.Error("The charging data service is busy. Try again in a moment." if e.code == 429 else f"The charging data service returned an error ({e.code}).") from e
     except ValueError as e:
-        raise fetch.Error("The charging data can't be read.") from e
+        raise fetch.Error("The charging data service sent an unexpected answer.") from e
     except (OSError, EOFError) as e:
-        raise fetch.Error("No connection to the charging data.") from e
+        raise fetch.Error("Can't connect to the charging data service.") from e
 
 
 @contextlib.contextmanager
@@ -184,7 +184,7 @@ def _renew():
         if s["points"] and not TRIAL.search(s["name"]):
             stations.append(s)
     if not stations:
-        raise fetch.Error("The charging data is empty.")
+        raise fetch.Error("No charging data is available right now.")
     used = {t for s in stations for _, plugs in s["points"] for c in plugs for t in c[2]}
     tariffs = {t["id"]: {**{k: t.get(k) for k in ("type", "taxIncluded", "elements", "minPrice")}, "start": _moment(t.get("startDateTime")),
                          "end": _moment(t.get("endDateTime"))} for t in _ask("tariffs/all")["tariffs"] if t["id"] in used and t.get("currency") == "EUR"}
@@ -207,7 +207,7 @@ def _kept(name):
                     _renew()
                 except (fetch.Error, OSError, KeyError, TypeError) as e:
                     if not d:
-                        raise e if isinstance(e, fetch.Error) else fetch.Error("The charging data can't be read.") from e
+                        raise e if isinstance(e, fetch.Error) else fetch.Error("The charging data service sent an unexpected answer.") from e
                     with contextlib.suppress(OSError):
                         (folder() / "sites.failed").touch()
                 d = _read(name) or d
@@ -270,7 +270,7 @@ def states():
                 if _minute_old(d):
                     d = _refresh(d)
         except (fetch.Error, OSError, KeyError, TypeError, AttributeError) as e:
-            trouble = str(e) if isinstance(e, fetch.Error) else "The charging data can't be read."
+            trouble = str(e) if isinstance(e, fetch.Error) else "The charging data service sent an unexpected answer."
             if not d or not 0 <= time.time() - d["read"] < AGAIN:
                 d = {"read": d["read"] if d else 0, "states": {}}
     newest = {}

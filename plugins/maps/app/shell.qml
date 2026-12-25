@@ -127,9 +127,9 @@ ShellRoot {
         // An end picked: a favourite, a found place or a point of the map
         function giveEnd(p) {
             if (!p) return
-            // Current location: looked up first. Known only roughly it is no end, and the card says so
+            // My location: looked up first. Known only roughly it is no end, and the card says so
             if (p.here) { keys.toList(); here.find(spot => { if (route.picking) giveEnd(spot) }); return }
-            if (!route.take(p)) toast.show("The route's other end is there already")
+            if (!route.take(p)) toast.show("Start and destination can't be the same")
             else if (!route.picking) { search.field.text = ""; keys.toList() }
         }
         // A step of the way's, from close; or one of the ways (under 0), whole
@@ -156,8 +156,8 @@ ShellRoot {
             if (!lookup.place) return keys.pass
             if (favourite && !favourite.saved && favourite.which) { askAddress(favourite.which); return }
             if (favourite && favourite.saved) { panel.begin(favourite); return }
-            if (lookup.busy && !lookup.place.kind) { toast.show("Still looking it up: a moment"); return }
-            if (chargers.unread) { toast.show(chargers.cardTrouble ? "It can't be saved until the operators' data is read" : "Still reading it: a moment"); return }
+            if (lookup.busy && !lookup.place.kind) { toast.show("Still loading, try again in a moment"); return }
+            if (chargers.unread) { toast.show(chargers.cardTrouble ? "Can't be saved: its details didn't load" : "Still loading, try again in a moment"); return }
             panel.begin(lookup.place)
         }
         property var saving: null           // what the panel gave, until it is on the disk
@@ -166,18 +166,18 @@ ShellRoot {
             favourites.save(given, d => {
                 saving = null
                 if (given.key) { toast.show("Saved"); return }
-                toast.show(d.saved.name + " is in Favourites", { action: "Undo", run: () => favourites.remove(d.saved) })
+                toast.show(d.saved.name + " saved to Favourites", { action: "Undo", run: () => favourites.remove(d.saved) })
             }, () => { saving = null; if (!panel.visible) panel.begin(target, said) })
         }
         function unsave(f) {
             if (!f.saved && f.which) { takeAddress(f.which); return }
-            if (!f.saved) { toast.show(f.name + " is one of your Places: they are in Settings › Network"); return }
+            if (!f.saved) { toast.show(f.name + " can be removed in Settings › Network › Places"); return }
             favourites.remove(f, d => {
                 if (d.removed) toast.show(f.name + " removed from Favourites", { action: "Undo", run: () => favourites.save(d.removed) })
             })
         }
         function makePlace(f) {
-            favourites.makePlace(f, d => toast.show(d.name + " is a Place now: Remind and Schedule know it",
+            favourites.makePlace(f, d => toast.show(d.name + " can now be used for reminders",
                                                     { action: "Undo", run: () => favourites.unmakePlace(d.name, d.previous) }))
         }
         // A row of the sidebar's: a favourite has a key
@@ -198,7 +198,7 @@ ShellRoot {
         function link(uri) {
             if (route.picking) route.cancel()       // the place itself is asked for, not a route's end
             linker.ask(lookup.args("link", "--", uri), (to, error) => {
-                if (!to) toast.show(error || "That link has no place in it.", { danger: true })
+                if (!to) toast.show(error || "This link has no location.", { danger: true })
                 else if (to.find) search.find(to.find, to.lat === null ? null : to)
                 else { lookup.here(Object.assign({ exact: true }, to)); map.toPlace(lookup.place) }
             })
@@ -329,7 +329,7 @@ ShellRoot {
                     AppIconButton {
                         anchors.centerIn: parent
                         c: win.look; width: 36; height: 36; glyphSize: 20; hitSize: 40
-                        glyph: "panel-left"; tip: "Search and places"; keys: "Tab"
+                        glyph: "panel-left"; tip: "Show sidebar"; keys: "Tab"
                         onClicked: keys.toSidebar()
                     }
                 }
@@ -406,9 +406,9 @@ ShellRoot {
                     x: opener.visible ? 68 : 16; y: 16
                     width: Math.min(opener.visible ? 340 - 52 : 340, map.width - x - map.toolsRoom)
                     room: map.height - y - map.creditRoom - 6
-                    hint: route.picking ? (route.picking === "from" ? "Where from? Or click the map" : "Where to? Or click the map") : "Search a place or an address"
+                    hint: route.picking ? (route.picking === "from" ? "Where from? Or click the map" : "Where to? Or click the map") : "Search for a place or address"
                     routes: !route.open
-                    offers: route.picking ? (route.picking === "from" ? [{ name: "Current location", kind: "", brief: "", glyph: "locate-fixed", here: true, lat: 0, lng: 0 }] : []).concat(favourites.list.filter(f => f.which && ![route.from, route.to].some(e => e && route.same(e, f)))) : []
+                    offers: route.picking ? (route.picking === "from" ? [{ name: "My location", kind: "", brief: "", glyph: "locate-fixed", here: true, lat: 0, lng: 0 }] : []).concat(favourites.list.filter(f => f.which && ![route.from, route.to].some(e => e && route.same(e, f)))) : []
                     onRouteAsked: win.startRoute(null)
                     onPicked: place => { if (route.picking) { win.giveEnd(place); return } keys.toList(); if (place.key) win.goFavourite(place); else lookup.pick(place) }
                 }

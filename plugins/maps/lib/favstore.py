@@ -53,7 +53,7 @@ def now():
 
 def file(key):
     if not isinstance(key, str) or not KEY.fullmatch(key):
-        raise ValueError(f"{key!r} isn't a favourite's key: give one as `maps favourites --json` has it")
+        raise ValueError(f"{key!r} isn't a favourite's key. See the keys with: maps favourites --json")
     return root() / f"{key}.json"
 
 

@@ -27,7 +27,10 @@ Item {
         shown(p)
         read()
     }
-    function set(p) { asker.drop(); trouble = ""; place = p }
+    function set(p) { asker.drop(); trouble = ""; place = today(p) }
+    // A kind kept on the disk in words Maps no longer uses, in today's (lib/osmplace.py's OLD_KINDS)
+    readonly property var oldKinds: ({ "Place": "", "Place on the map": "Dropped pin", "Sight": "Attraction" })
+    function today(p) { return p && p.kind in oldKinds ? Object.assign({}, p, { kind: oldKinds[p.kind] }) : p }
     function close() { set(null) }
 
     // Its details, by its id; quietly again when the place's hours have turned
@@ -35,7 +38,7 @@ Item {
         if (!place || !place.id) return
         const id = place.id
         asker.ask(args("place", "--", id), (found, error) => {
-            trouble = error || (found ? "" : "OpenStreetMap doesn't have it any more.")
+            trouble = error || (found ? "" : "This place is no longer in OpenStreetMap.")
             if (!found) return
             // Where the search or the click had it, and its name: a station's middle isn't where its mark is
             place = Object.assign({}, named(found, place.name), { lat: place.lat, lng: place.lng, zoom: place.zoom, box: place.box })
@@ -60,7 +63,7 @@ Item {
             if (!found) return
             place = Object.assign({}, named(found, at.name), { lat: at.lat, lng: at.lng, zoom: at.zoom || found.zoom, box: null })
             // A name of the link's own: the shop found at the point isn't it, so only the address is taken from there
-            if (at.name && !at.id) place = Object.assign({}, place, { id: "", kind: "Place on the map", glyph: "map-pin", details: null })
+            if (at.name && !at.id) place = Object.assign({}, place, { id: "", kind: at.quiet ? "" : "Dropped pin", glyph: "map-pin", details: null })
             readAt = Date.now()
             if (!at.quiet) remember(place)
         })
@@ -84,7 +87,7 @@ Item {
         onLoaded: {
             try {
                 const list = JSON.parse(text())
-                root.recents = list.filter(r => r && typeof r.name === "string" && typeof r.lat === "number" && typeof r.lng === "number")
+                root.recents = list.filter(r => r && typeof r.name === "string" && typeof r.lat === "number" && typeof r.lng === "number").map(root.today)
             } catch (e) { console.warn("Maps: recents.json can't be read: " + e) }
         }
     }

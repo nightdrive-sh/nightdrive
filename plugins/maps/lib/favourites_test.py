@@ -62,6 +62,11 @@ class Command(unittest.TestCase):
         self.ask("save", given={"name": "A point", "lat": 60.1, "lng": 24.1})
         self.assertEqual(len(self.ask("save", given={"name": "The same", "lat": 60.1000001, "lng": 24.1})["all"]), 2)
 
+    def test_a_kind_saved_in_older_words_is_told_in_todays(self):
+        for n, kind in enumerate(("Place", "Place on the map", "Sight", "Café")):
+            self.ask("save", given={"name": f"P{n}", "kind": kind, "lat": 60 + n, "lng": 24.1})
+        self.assertEqual([p["kind"] for p in self.ask("list", "--json")], ["", "Dropped pin", "Attraction", "Café"])
+
     def test_a_change_leaves_what_came_meanwhile(self):
         f = self.ask("save", given=CAFE)["saved"]
         was = {k: f[k] for k in ("name", "note", "glyph")}

@@ -73,10 +73,10 @@ AppPanel {
         z: 2
         width: parent.width
         spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "A new route goes" } KeyCap { c: p.c; keys: "m" } }
+        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Default travel mode" } KeyCap { c: p.c; keys: "m" } }
         AppSegments {
             c: p.c
-            options: [{ label: "As the last one" }, { label: "By car" }, { label: "By bike" }, { label: "On foot" }]
+            options: [{ label: "Last used" }, { label: "Car" }, { label: "Bike" }, { label: "On foot" }]
             current: p.modes.indexOf(Prefs.mode)
             onPicked: i => Prefs.setMode(p.modes[i])
         }
@@ -88,7 +88,7 @@ AppPanel {
         Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Distances" } KeyCap { c: p.c; keys: "u" } }
         AppSegments {
             c: p.c
-            options: [{ label: "As your region", tip: (Prefs.regionImperial ? "Miles" : "Kilometres") + ": Settings › Region" }, { label: "Kilometres" }, { label: "Miles" }]
+            options: [{ label: "Same as region", tip: (Prefs.regionImperial ? "Miles" : "Kilometres") + ", from Settings › Region" }, { label: "Kilometres" }, { label: "Miles" }]
             current: p.units.indexOf(Prefs.units)
             onPicked: i => Prefs.setUnits(p.units[i])
         }
@@ -96,10 +96,10 @@ AppPanel {
     Column {
         width: parent.width
         spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Charging points of at least" } KeyCap { c: p.c; keys: "p" } }
+        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Minimum charging power" } KeyCap { c: p.c; keys: "p" } }
         AppSegments {
             c: p.c
-            options: [{ label: "Any power" }, { label: "50 kW" }, { label: "150 kW" }]
+            options: [{ label: "Any" }, { label: "50 kW" }, { label: "150 kW" }]
             current: Prefs.powers.indexOf(Prefs.power)
             onPicked: i => Prefs.setPower(Prefs.powers[i])
         }
@@ -107,7 +107,7 @@ AppPanel {
     Column {
         width: parent.width
         spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "With the plug" } KeyCap { c: p.c; keys: "c" } }
+        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Plug type" } KeyCap { c: p.c; keys: "c" } }
         AppSegments {
             c: p.c
             options: [{ label: "Any" }, { label: "CCS" }, { label: "Type 2" }, { label: "CHAdeMO" }]
@@ -118,10 +118,10 @@ AppPanel {
     Column {
         width: parent.width
         spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Look up where you are by the Wi-Fi around" } KeyCap { c: p.c; keys: "l" } }
+        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Allow Maps to find my location" } KeyCap { c: p.c; keys: "l" } }
         AppSegments {
             c: p.c
-            options: [{ label: "When you ask", tip: "The networks' names and ids go to an outside service" }, { label: "No", tip: "Only at your Places" }]
+            options: [{ label: "On", tip: "When you ask, the names and IDs of nearby Wi-Fi networks are sent to an outside service" }, { label: "Off", tip: "Works only on Wi-Fi linked to an address, such as home" }]
             current: Prefs.locate === true ? 0 : Prefs.locate === false ? 1 : -1
             onPicked: i => Prefs.setLocate(i === 0)
         }

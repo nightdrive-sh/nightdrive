@@ -4,7 +4,7 @@ import qs.kit
 import "MapMath.js" as M
 
 // A charging point's part of the card (lib/chargers.py's card): by operator its plugs, how many of each are free and how old
-// that is, what it costs and when it is open. What the operators don't tell is said to be not known, never guessed.
+// that is, what it costs and when it is open. What the operators don't tell is said to be unknown, never guessed.
 Column {
     id: root
     required property QtObject c
@@ -21,13 +21,13 @@ Column {
         color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
     }
     // { price, more, plan }, or null
-    function cost(w) { return w ? [w.price].concat(w.more).join(" · ") + (w.plan ? " · the operator's regular price" : "") : "Price not known" }
-    function free(n) { return n.free ? n.free + " of " + n.total + " free" : n.unknown ? "Free ones not known" : n.broken === n.total ? "Out of order" : "None of " + n.total + " free" }
+    function cost(w) { return w ? [w.price].concat(w.more).join(" · ") + (w.plan ? " · regular price" : "") : "Price unknown" }
+    function free(n) { return n.free ? n.free + " of " + n.total + " free" : n.unknown ? "Availability unknown" : n.broken === n.total ? "Out of order" : "0 of " + n.total + " free" }
     function tint(n) { return n.free ? c.ok : n.unknown ? c.dim : c.warning }
 
     Words {
         visible: !root.card
-        text: root.chargers.cardTrouble || (root.chargers.cardBusy ? "Reading its plugs and prices…" : "")
+        text: root.chargers.cardTrouble || (root.chargers.cardBusy ? "Loading plugs and prices…" : "")
         color: root.chargers.cardTrouble ? root.c.danger : root.c.dim
     }
     Repeater {
@@ -69,17 +69,17 @@ Column {
             Words { visible: who.same; text: root.cost(who.modelData.plugs[0].cost); color: who.modelData.plugs[0].cost ? root.c.text : root.c.dim }
             Words {
                 visible: who.modelData.last > 0
-                text: (who.modelData.unknown === who.modelData.total ? "Nothing heard since " : "Last change ") + M.ago(root.now - who.modelData.last)
+                text: (who.modelData.unknown === who.modelData.total ? "Last update " : "Status changed ") + M.ago(root.now - who.modelData.last)
             }
             PlaceHours { visible: !!who.modelData.hours; width: parent.width; c: root.c; hours: who.modelData.hours || ({ raw: "", now: null, week: null, holiday: false }); unfolded: false }
-            Words { visible: !who.modelData.hours; text: who.modelData.hours_differ ? "Its posts have different opening times" : "Opening times not known" }
+            Words { visible: !who.modelData.hours; text: who.modelData.hours_differ ? "Opening hours vary by charger" : "Opening hours unknown" }
             Words { visible: who.modelData.phone !== ""; text: "Help: " + who.modelData.phone }
         }
     }
     Words { visible: !!root.card && root.chargers.cardTrouble !== ""; text: root.chargers.cardTrouble; color: root.c.danger }
     Words {
         visible: !!root.card
-        text: root.card ? "Source: Fintraffic / digitraffic.fi, CC BY 4.0" + (root.card.states_read ? ". Read " + M.ago(root.now - root.card.states_read) : "") + ", prices " + M.ago(root.now - root.card.prices_read) : ""
+        text: root.card ? "Source: Fintraffic / digitraffic.fi, CC BY 4.0" + (root.card.states_read ? ". Updated " + M.ago(root.now - root.card.states_read) : "") + ", prices " + M.ago(root.now - root.card.prices_read) : ""
         color: root.c.faint; font.pixelSize: Theme.size.caption
     }
 }

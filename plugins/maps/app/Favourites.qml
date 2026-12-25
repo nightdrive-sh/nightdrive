@@ -42,7 +42,7 @@ Item {
     function take(all) { list = all; loaded = true }
     function run(args, then, input, failing) {
         cli.run(args, (d, error) => {
-            if (!d) { failed(error || "That didn't work."); if (failing) failing(); return }
+            if (!d) { failed(error || "Something went wrong."); if (failing) failing(); return }
             take(d.all)
             if (then) then(d)
         }, input === undefined ? undefined : JSON.stringify(input))

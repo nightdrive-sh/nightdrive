@@ -114,20 +114,20 @@ class Lookup(unittest.TestCase):
         self.assertEqual((Service.asked[0][1]["zoom"], Service.asked[0][1]["accept-language"]), ("18", "fi"))
         self.ask("here", "--zoom=11.2", "--", "-33.85,151.2")
         self.assertEqual(Service.asked[1][1]["zoom"], "12", "a town from afar")
-        self.assertEqual(self.ask("here", "0.5,-30")["kind"], "Place on the map", "out at sea")
+        self.assertEqual(self.ask("here", "0.5,-30")["kind"], "Dropped pin", "out at sea")
 
     def test_offline_and_refused(self):
         self.ask("search", "kamppi")
         Service.status = 429
         r = self.run_cli("search", "other")
-        self.assertEqual((r.returncode, r.stderr.strip()), (1, "The search service asks to wait a moment."))
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "The search service is busy. Try again in a moment."))
         self.server.shutdown()
         self.server.server_close()
         for f in Path(self.env["XDG_CACHE_HOME"]).rglob("*.json"):
             os.utime(f, (1, 1))
         self.assertTrue(self.ask("search", "kamppi"), "an old answer, with no network")
         r = self.run_cli("search", "third")
-        self.assertEqual((r.returncode, r.stderr.strip()), (1, "No connection to the search service."))
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "Can't connect to the search service."))
 
     def test_a_request_a_second(self):
         old = os.environ.get("XDG_CACHE_HOME")

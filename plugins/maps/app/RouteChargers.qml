@@ -21,10 +21,10 @@ ColumnLayout {
         Layout.leftMargin: root.c.inset + 12; Layout.rightMargin: root.c.inset; Layout.topMargin: 8; Layout.bottomMargin: 4
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        readonly property string which: !root.chargers.beside ? "" : (root.chargers.beside.power ? root.chargers.beside.power + " kW and more" : "Any power")
+        readonly property string which: !root.chargers.beside ? "" : (root.chargers.beside.power ? root.chargers.beside.power + " kW or more" : "Any power")
             + (Prefs.plug ? ", " + root.chargers.plugWords[Prefs.plug] : "") + ", within " + M.distance(2000, Prefs.imperial)
-        text: root.chargers.besideTrouble || (!root.chargers.beside ? "Finding chargers…" : root.list.length ? root.list.length + "  ·  " + which
-            : "No charging points on the way (" + which + "). Only those of " + root.chargers.country + " are known.")
+        text: root.chargers.besideTrouble || (!root.chargers.beside ? "Finding charging points…" : root.list.length ? root.list.length + "  ·  " + which + " of the route"
+            : "No charging points along the route (" + which + "). Only " + root.chargers.country + " is covered.")
         color: root.chargers.besideTrouble ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Repeater {
@@ -57,9 +57,9 @@ ColumnLayout {
             Line {
                 x: 40; y: 26
                 width: parent.width - 50
-                text: [row.modelData.kw + " kW", row.modelData.state === "unknown" ? "free not known" : row.modelData.free + "/" + row.modelData.total + " free"
+                text: [row.modelData.kw + " kW", row.modelData.state === "unknown" ? "availability unknown" : row.modelData.free + "/" + row.modelData.total + " free"
                            + (row.modelData.kw_free && row.modelData.kw_free < row.modelData.kw ? " (" + row.modelData.kw_free + " kW)" : ""),
-                       row.modelData.price || "price not known"].join(" · ")
+                       row.modelData.price || "price unknown"].join(" · ")
                 color: root.c.dim; font.pixelSize: Theme.size.small
             }
         }

@@ -10,7 +10,7 @@ AppFloatCard {
     property bool abroad: false
     property real room: 300             // px it may take
     readonly property string words: !chargers.on ? "" : chargers.trouble ? chargers.trouble
-        : !chargers.sites ? (chargers.slow ? "Reading the charging points…" : "")
+        : !chargers.sites ? (chargers.slow ? "Loading charging points…" : "")
         : abroad ? "Charging points are shown only in " + chargers.country + "." : ""
     width: Math.min(said.implicitWidth + 28, room); height: said.height + 18
     Text {

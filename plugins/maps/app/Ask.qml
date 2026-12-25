@@ -35,7 +35,7 @@ Item {
             if (!done) return
             let data = null
             if (code === 0) try { data = JSON.parse(out.text) } catch (e) {}
-            done.then(data, code === 0 ? "" : err.text.trim().split("\n").pop() || "That didn't work.")
+            done.then(data, code === 0 ? "" : err.text.trim().split("\n").pop() || "Something went wrong.")
         }
     }
 }

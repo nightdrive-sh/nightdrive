@@ -58,7 +58,7 @@ class Here(unittest.TestCase):
         app = self.open()
         app.press("L")
         app.until(lambda s: self.where(app)["here"]["asks"])
-        self.assertTrue(any("networks around you go to " + self.where(app)["here"]["asks"] in t for t in app.state()["texts"]))
+        self.assertTrue(any("networks are sent to " + self.where(app)["here"]["asks"][:5] in t for t in app.state()["texts"]), "whose service it is (the texts are cut at 80)")
         app.press("Escape")
         self.here(app, asks="", shown=False)
         self.assertEqual((self.kept(app), self.geoclue.asked()), (None, []), "Esc is no answer")
@@ -78,7 +78,7 @@ class Here(unittest.TestCase):
         app.press("L")
         app.until(lambda s: self.where(app)["here"]["asks"])
         app.press("n")
-        app.until(lambda s: "is off" in self.where(app)["here"]["words"])
+        app.until(lambda s: "turned off" in self.where(app)["here"]["words"])
         self.assertEqual((self.kept(app), self.geoclue.asked()), (False, []))
         app.press("ctrl+,", "l", "Escape", "L")
         self.here(app, shown=True, words="")
@@ -92,7 +92,7 @@ class Here(unittest.TestCase):
     def test_rough_or_not_known_is_said(self):
         app = self.open(answers=((61.0, 25.0, 25000),), locate=True)
         app.press("H")
-        app.until(lambda s: self.where(app)["found"] == ["Current location"])
+        app.until(lambda s: self.where(app)["found"] == ["My location"])
         app.press("Return")
         app.until(lambda s: "within 25 km" in self.where(app)["here"]["words"])
         self.assertIn("within 25 km", self.where(app)["here"]["words"])
@@ -101,7 +101,7 @@ class Here(unittest.TestCase):
         self.geoclue.own.terminate()
         self.geoclue.own.wait()
         app.press("L")
-        app.until(lambda s: "isn't installed" in self.where(app)["here"]["words"])
+        app.until(lambda s: "needs GeoClue" in self.where(app)["here"]["words"])
         self.here(app, shown=False)
 
     def test_where_it_is_stays_in_the_window(self):
@@ -122,7 +122,7 @@ class Here(unittest.TestCase):
     def test_an_answer_too_late_is_not_taken(self):
         app = self.open(hold=True, locate=True)         # it was the wait for a better one, which a slow machine outlasted (#5998)
         app.press("H")
-        app.until(lambda s: self.where(app)["found"] == ["Current location"])
+        app.until(lambda s: self.where(app)["found"] == ["My location"])
         app.press("Return")
         app.until(lambda s: self.where(app)["here"]["busy"])
         app.until(lambda s: "Start" in self.geoclue.asked())
@@ -136,16 +136,16 @@ class Here(unittest.TestCase):
     def test_a_route_from_here(self):
         app = self.open(locate=True)
         app.press("H")              # home, from where?
-        app.until(lambda s: self.where(app)["found"] == ["Current location"])
+        app.until(lambda s: self.where(app)["found"] == ["My location"])
         app.press("Return")
         app.until(lambda s: (self.where(app)["route"] or {}).get("ways"))
         r = self.where(app)["route"]
-        self.assertEqual((r["from"], r["to"]), ("Current location", "Home"))
+        self.assertEqual((r["from"], r["to"]), ("My location", "Home"))
         ends = self.routes[-1][1]["locations"]
         self.assertAlmostEqual(ends[0]["lat"], SPOT[0], 4)
         app.state(1500)
         self.assertFalse((app.home / ".local/state/maps/recents.json").exists(), "Recents hasn't where the user was")
-        self.assertNotIn("Current location", (app.home / ".local/state/maps/place.json").read_text())
+        self.assertNotIn("My location", (app.home / ".local/state/maps/place.json").read_text())
 
 
 if __name__ == "__main__":

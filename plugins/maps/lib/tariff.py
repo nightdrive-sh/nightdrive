@@ -80,7 +80,7 @@ def one(tariff, now, kw):
         price = money(current[1], "/kWh", current[2])
         day = sorted({round(x[1], 2) for x in timed} | {round(current[1], 2)})
         if len(day) > 1:
-            more.append(f"{day[0]:.2f}–{day[-1]:.2f} €{'' if current[2] else ' + VAT'} over the day")
+            more.append(f"{day[0]:.2f}–{day[-1]:.2f} €{'' if current[2] else ' + VAT'} depending on the time of day")
         slow = next((x for x in energy if "maxPower" in x[0] and not _power(x[0], kw) and _clock(x[0], now) and round(x[1], 2) != round(current[1], 2)), None)
         if slow:
             more.append(f"{money(slow[1], '/kWh', slow[2])} under {slow[0]['maxPower']:g} kW")
@@ -89,22 +89,22 @@ def one(tariff, now, kw):
     else:
         price = ""
     for _, p, taxed in [x for x in _parts(tariff, ("FLAT",)) if x[1] and _day(x[0], now) and _clock(x[0], now) and _power(x[0], kw)][:1]:
-        more.insert(0, money(p, " a start", taxed))
+        more.insert(0, money(p, " per session", taxed))
     hourly, idle = _hourly(tariff, "TIME", "", now, kw), _hourly(tariff, "PARKING_TIME", "", now, kw)
     if not price and hourly and " after " not in hourly[0]:
         price = hourly.pop(0)
-    more += hourly + [f"{line} once full" if " after " not in line else f"{line}, also once full" for line in idle if line not in hourly and line != price]
+    more += hourly + [f"{line} after charging ends" if " after " not in line else f"{line}, also after charging ends" for line in idle if line not in hourly and line != price]
     if any(p for _, p, _ in _parts(tariff, ("CONGESTION_TIME",))):
-        more.append("a fee when the site is busy")
+        more.append("extra fee at busy times")
     least = tariff.get("minPrice") or {}
     if least.get("afterTaxes"):
-        more.append(f"at least {money(least['afterTaxes'])}")
+        more.append(f"minimum charge {money(least['afterTaxes'])}")
     if not price:
         if not more:
             return None
         price, more = more[0], more[1:]
     # What is paid from the first minute beside the price: a row that has room for the price alone says there is more
-    fees = any(" a start" in line or line.endswith(("/h", "/h + VAT")) for line in more)
+    fees = any(" per session" in line or line.endswith(("/h", "/h + VAT")) for line in more)
     return {"price": price, "more": more, "fees": fees}
 
 
@@ -122,7 +122,7 @@ def join(costs):
     if len(same) > 1:
         out = {"price": " or ".join(dict.fromkeys(c["price"] for c in same)), "more": [f"{c['price']}: {', '.join(c['more'])}" for c in same if c["more"]],
                "fees": any(c["fees"] for c in same), "plan": "regular" if all(c.get("plan") for c in same) else ""}
-    return out if all(costs) else {**out, "more": [*out["more"], "not known for all of them"]}
+    return out if all(costs) else {**out, "more": [*out["more"], "not known for all plugs"]}
 
 
 def price(tariffs, now, kw):

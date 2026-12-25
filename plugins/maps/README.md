@@ -4,7 +4,7 @@ A map of the world from [OpenStreetMap](https://www.openstreetmap.org)'s data, d
 
 Your favourites are in the sidebar and on the map, each with its icon (Home a house, Work a briefcase), the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
 
-It finds the way from one place to another by car, by bike or on foot, with its steps.
+It gives directions from one place to another by car, by bike or on foot, step by step.
 
 For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route.
 
@@ -13,7 +13,7 @@ For an electric car it shows Finland's [charging points](#charging-points): thei
 The first time, Maps asks where you live and where you work. `Esc` skips a question, and it isn't asked again. You can add or change an address later from the top of the sidebar or in ⌘, (`h`, `w`).
 
 - They come first in the sidebar, and a route's empty end offers them. The search and `maps route home work` know them as *home* or *koti*, *work* or *työ*.
-- `⇧H` is the route home, from the open place or one you pick.
+- `⇧H` is the route home, from the open place or one you choose.
 - They are two of your [Places](../../docs/reminders.md#places), not a list of Maps' own. A Place called home or work that you have gets the address and keeps its name and Wi-Fi networks, so *remind me when I get home* works with your phone too. One set already moves only when you give it another address.
 - `d` on the row removes the address, and ⌘Z brings it back. Settings › Network › Places can do both too, but asks first instead of an Undo.
 
@@ -21,34 +21,34 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 
 | Keys | |
 | --- | --- |
-| `/` ⌘F | Search: `↑` `↓` pick, `⏎` goes there; coordinates (`60.17, 24.94`) work too |
-| Click, or a right click | What is there |
-| `c` | Copy the place's address |
-| `w` | Open its website |
-| `f` | Save it to Favourites, with a name, an icon and a note of your own; on a saved one, change them (`r` too) |
-| `d` | Remove it from Favourites (⌘Z puts it back) |
-| `⇧R` | Route here; without a place, one asked for ([Routes](#routes)) |
-| `Esc` | Close its card, then the route |
+| `/` ⌘F | Search: `↑` `↓` to choose, `⏎` to open; coordinates (`60.17, 24.94`) work too |
+| Click, or a right click | Show what's there |
+| `c` | Copy the address |
+| `w` | Open the website |
+| `f` | Save to Favourites, with a name, an icon and a note of your own; on a saved one, edit them (`r` too) |
+| `d` | Remove from Favourites (⌘Z undoes it) |
+| `⇧R` | Directions to this place, or choose one ([Routes](#routes)) |
+| `Esc` | Close the card, then the route |
 | Arrows | Move the map (`j` `k` down and up) |
 | `+` `-` | Zoom in, out |
-| `0` | Where the map was when it opened; again, back to where you were |
-| `⇧L` | [Where this computer is](#where-you-are); `Esc` takes it off the map |
+| `0` | Back to the starting view; again, back to where you were |
+| `⇧L` | [My location](#where-you-are); `Esc` hides it |
 | `t` | Light or dark map |
-| `e` | Charging points on, off ([below](#charging-points)) |
+| `e` | Show or hide [charging points](#charging-points) |
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
 | `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
-| ⌘R | Load the map again, and a route that failed |
-| ⌘, | Settings: Home's and Work's address, how a new route goes, kilometres or miles, which charging points show, whether where you are may be looked up |
+| ⌘R | Reload the map, and a route that failed |
+| ⌘, | Settings: Home's and Work's address, the default travel mode, kilometres or miles, the charging points' minimum power and plug, whether Maps may find your location |
 | `?` | Maps' keys |
 
 - `maps at 60.17,24.94` opens it at a place; a third number is the zoom (2 the world, 14 a town's streets).
 - `maps open "Mannerheimintie 10, Helsinki"` opens it at an address or a place, and `geo:` links from other apps open in it, unless you chose another app for them (Settings › Apps › Default apps).
 - `maps search WORDS` lists what it finds, those near where Maps was left first (`--at LAT,LNG` near elsewhere, `--limit N`); `maps here LAT,LNG` tells what is there, and `maps place ID` all of one place. `--json` for scripts.
-- **The Launcher's search** (⌘Space) finds your favourites, and its *Search Maps for it* row looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include places turns them off.
-- **Favourites** are found in the search by their names too. Your [Places](../../docs/reminders.md#places) that have a centre are among them. *Make it a Place* (a right click on a favourite) lets Remind and Schedule use one, and your phone tell when you come and go; a Place is changed in Settings › Network › Places.
+- **The Launcher's search** (⌘Space) finds your favourites, and its last row, *Search Maps for “…”*, looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include places turns them off.
+- **Favourites** are found in the search by their names too. Your [Places](../../docs/reminders.md#places) that have a centre are among them. *Use for reminders* (a right click on a favourite) makes one a Place: Remind and Schedule can then use it, and your phone tells when you come and go. It is changed in Settings › Network › Places.
 - `maps address home` (or `work`) opens the window and asks for that address.
 - `maps favourites` lists them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.
-- `maps route FROM TO` tells the way in the terminal ([Routes](#routes)).
+- `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
 - **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
@@ -60,30 +60,30 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - **On the Wi-Fi of one of your [Places](../../docs/reminders.md#places)** that has an address or a centre, that is where you are: the dot has the Place's name, and nothing is sent anywhere.
 - **Elsewhere** it is looked up with [GeoClue](https://gitlab.freedesktop.org/geoclue/geoclue), Fedora's location service. It sends the names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, to BeaconDB (or the service set in `/etc/geoclue`), which sees your address on the net too. Maps asks you before the first time, and ⌘, (`l`) changes the answer, on all your computers.
 - The circle is as wide as the answer is sure of. Known only to kilometres, as without Wi-Fi or where BeaconDB doesn't know the networks, it has no dot, and a card says so.
-- It isn't kept: Maps opens next where the map was before, and Recents don't have it. A route's empty *From* offers *Current location*, and that route goes to Valhalla, its answer to the cache, as any.
+- It isn't kept: Maps opens next where the map was before, and Recents don't have it. A route's empty *From* offers *My location*, and that route goes to Valhalla, its answer to the cache, as any.
 - `maps where` tells it in the terminal (`--json` for scripts).
 - GeoClue answers only while an agent of its own runs, which lets other programs ask too. Maps starts it for the lookup and ends it after.
 
 ## With Claude
 
-Claude finds places and their opening hours, charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and the way from one place to another ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
+Claude finds places and their opening hours, charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Places are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
 
 ## Routes
 
-*Route here* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The way is then on the map and its steps in the sidebar, where a click on one shows its place. Other ways there, when there are any, are grey: click one, or its row.
+*Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map and its steps in the sidebar, where a click on one shows its place. Alternative routes, when there are any, are grey: click one, or its row.
 
 | Keys | |
 | --- | --- |
-| `m` | By car, by bike, on foot. A new route goes as the last one, or as chosen in Settings |
-| `b` | The way back |
-| `1`–`3` | The ways, the best first |
-| `j` `k` in the sidebar | On through the ways and the steps |
+| `m` | Switch between car, bike and on foot. A new route starts with the one last used, or the default chosen in Settings |
+| `b` | Reverse the route |
+| `1`–`3` | Alternative routes, the best first |
+| `j` `k` in the sidebar | Next, previous route or step |
 | `Esc` | Close the route |
 
-- `maps route FROM TO [--mode car|bike|foot]` tells the way and its steps, by car unless Settings says otherwise; each end is coordinates, `home`, `work`, a favourite's name, or an address or a place. `--json` for scripts.
+- `maps route FROM TO [--mode car|bike|foot]` gives the directions, by car unless Settings says otherwise; each end is coordinates, `home`, `work`, a favourite's name, or an address or a place. `--json` for scripts.
 - Times know nothing of the traffic, and there is no guidance as you go.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
@@ -94,12 +94,12 @@ Claude finds places and their opening hours, charging points ("where can I charg
 
 - Near, a mark tells a site's greatest power (`22 kW`), that of the free ones when there are any, and under it how many are free of all (`2/4`). Its look, and the sign before the power, tell the state: filled with a bolt, some are free; outlined with a cross, none is; dashed with a question mark, it isn't known. Where marks are close together one tells its power alone, or is a dot until you go nearer. Far out, a ring tells how many sites are there: click it to go nearer.
 - The picked one has a ring in your theme's colour and is always whole, from far out and when the filter leaves it out too.
-- `⇧P` picks the least power (any, 50, 150 kW) and `⇧C` the plug (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
+- `⇧P` changes the minimum power (any, 50, 150 kW) and `⇧C` the plug type (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
-- On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the way in driving order, with how far on they are: those of 50 kW and more, unless you picked a power. The map then shows those alone.
+- On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone.
 - It doesn't know your car: neither its range nor where you should stop.
-- What isn't told is shown as not known. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as not known. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
-- `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO` those on the way. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
+- What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
+- `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
 
 The places and prices are read once a day, the free ones each minute while they show (every five when you are in another window).
 

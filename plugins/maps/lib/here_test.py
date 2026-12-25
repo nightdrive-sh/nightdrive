@@ -75,7 +75,7 @@ class Where(unittest.TestCase):
 
     def test_a_rough_one_says_so(self):
         s = self.service((61.0, 25.0, 25000))
-        self.assertEqual(self.run_(s, "where", locate=True).stdout, "Only roughly: within 25.0 km of  61.00000,25.00000\n")
+        self.assertEqual(self.run_(s, "where", locate=True).stdout, "Approximate: within 25.0 km of  61.00000,25.00000\n")
 
     def test_one_network_at_two_places_apart_doesnt_tell(self):
         s = self.service((61.5, 23.77, 30))
@@ -88,11 +88,11 @@ class Where(unittest.TestCase):
     def test_refused_or_not_there(self):
         r = self.run_(self.service("deny"), "where", locate=True)
         self.assertEqual((r.returncode, r.stdout), (1, ""))
-        self.assertIn("doesn't let Maps ask", r.stderr)
+        self.assertIn("refused Maps' request", r.stderr)
         gone = self.service()
         gone.own.terminate()
         gone.own.wait()
-        self.assertIn("isn't installed", self.run_(gone, "where", locate=True).stderr)
+        self.assertIn("needs GeoClue", self.run_(gone, "where", locate=True).stderr)
 
     def test_never_to_claude(self):
         s = self.service((61.5, 23.77, 30))

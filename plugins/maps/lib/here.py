@@ -42,6 +42,6 @@ def known():
     """find() for the terminal, where a question can't be asked"""
     found = find()
     if "need" in found:
-        raise fetch.Error("This Wi-Fi isn't one of your Places with an address, and Maps may not look up where you are"
-                          f" (the Wi-Fi networks around, and with a modem the mobile cell, would go to {found['service']}). Allow it in Maps' settings: maps settings")
+        raise fetch.Error("Maps isn't allowed to find your location. It would send nearby Wi-Fi networks, and with a modem"
+                          f" the mobile cell, to {found['service']}. Allow it in Maps' settings: maps settings")
     return found

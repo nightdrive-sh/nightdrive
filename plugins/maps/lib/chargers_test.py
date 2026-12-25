@@ -81,14 +81,14 @@ class Chargers(unittest.TestCase):
     def test_without_the_service(self):
         self.asked.refuse = 503
         r = self.run_it("chargers.py", "layer")
-        self.assertEqual((r.returncode, r.stderr.strip()), (1, "The charging data answered with an error (503)."))
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "The charging data service returned an error (503)."))
         self.asked.refuse = 0
         self.ask("chargers.py", "layer")
         self.asked.refuse = 429
         self.older("sites.json", read=25 * 3600)
         self.older("states.json", read=300)
         d = self.ask("chargers.py", "layer")
-        self.assertEqual((len(d["sites"]), d["trouble"]), (6, "The charging data asks to wait a moment."))
+        self.assertEqual((len(d["sites"]), d["trouble"]), (6, "The charging data service is busy. Try again in a moment."))
         self.assertIn("free", [s[3] for s in d["sites"]], "five minutes old does")
         self.older("states.json", read=3000)
         self.assertEqual({s[3] for s in self.ask("chargers.py", "layer")["sites"]}, {"unknown"}, "an hour old doesn't")
@@ -123,9 +123,9 @@ class Chargers(unittest.TestCase):
         self.assertEqual(len(slow), 4)
         words = self.run_it("cli.py", "chargers", "--near", STOCKMANN).stdout
         self.assertIn("Stockmann Helsinki, Mannerheimintie 1, Helsinki  180 kW  3 of 4 free  0.35 €/kWh", words)
-        self.assertIn("free ones not known", words)
-        self.assertEqual(self.run_it("cli.py", "chargers", "--near=59.33,18.06").stdout, "No charging points near there. Only those of Finland are known.\n")
-        self.assertIn("Near where?", self.run_it("cli.py", "chargers").stderr)
+        self.assertIn("availability unknown", words)
+        self.assertEqual(self.run_it("cli.py", "chargers", "--near=59.33,18.06").stdout, "No charging points nearby. Only Finland is covered.\n")
+        self.assertIn("Give a location", self.run_it("cli.py", "chargers").stderr)
 
     def test_the_strongest_taken(self):
         for p in ("0992", "0991"):
@@ -171,7 +171,7 @@ class Parts(unittest.TestCase):
 
     def test_a_price_by_the_time_of_day(self):
         day = [("ENERGY", 0.30, {"startTime": "21:00", "endTime": "07:00"}), ("ENERGY", 0.40, {"startTime": "07:00", "endTime": "21:00"})]
-        self.assertEqual(self.price(*day), {"price": "0.40 €/kWh", "more": ["0.30–0.40 € over the day"], "fees": False, "plan": ""})
+        self.assertEqual(self.price(*day), {"price": "0.40 €/kWh", "more": ["0.30–0.40 € depending on the time of day"], "fees": False, "plan": ""})
         self.assertEqual(self.price(*day, now=self.MONDAY.replace(hour=23))["price"], "0.30 €/kWh")
         self.assertEqual(self.price(*day, now=self.MONDAY.replace(hour=3))["price"], "0.30 €/kWh")
 
@@ -184,12 +184,16 @@ class Parts(unittest.TestCase):
     def test_vat_power_and_fees(self):
         self.assertEqual(self.price(("ENERGY", 0.2, {}), taxed="NO")["price"], "0.25 €/kWh")
         bare = [{"taxIncluded": "NO", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 0.37}]}, {"priceComponents": [{"type": "CONGESTION_TIME", "price": 30}]}]}]
-        self.assertEqual(tariff.price(bare, self.MONDAY, 250), {"price": "0.37 €/kWh + VAT", "more": ["a fee when the site is busy"], "fees": False, "plan": ""})
+        self.assertEqual(tariff.price(bare, self.MONDAY, 250), {"price": "0.37 €/kWh + VAT", "more": ["extra fee at busy times"], "fees": False, "plan": ""})
         by_power = [("ENERGY", 1, {"maxPower": 50}), ("ENERGY", 0.39, {"minPower": 50})]
         self.assertEqual(self.price(*by_power, kw=150), {"price": "0.39 €/kWh", "more": ["1.00 €/kWh under 50 kW"], "fees": False, "plan": ""})
         self.assertEqual(self.price(*by_power, kw=22)["price"], "1.00 €/kWh")
         late = self.price(("ENERGY", 0.3, {}), ("FLAT", 0.5, {}), ("TIME", 6, {"minDuration": 2700}), ("PARKING_TIME", 6, {"minDuration": 2700}))
-        self.assertEqual((late["more"], tariff.brief(late)), (["0.50 € a start", "6.00 €/h after 45 min"], "0.30 €/kWh + fees"))
+        self.assertEqual((late["more"], tariff.brief(late)), (["0.50 € per session", "6.00 €/h after 45 min"], "0.30 €/kWh + fees"))
+        idle = self.price(("ENERGY", 0.3, {}), ("PARKING_TIME", 6, {}))
+        self.assertEqual((idle["more"], idle["fees"]), (["6.00 €/h after charging ends"], False), "nothing to pay from the start")
+        idle = self.price(("ENERGY", 0.3, {}), ("PARKING_TIME", 6, {"minDuration": 7200}))
+        self.assertEqual(idle["more"], ["6.00 €/h after 2 h, also after charging ends"])
         dearer = self.price(("TIME", 1, {"maxDuration": 14400}), ("TIME", 2, {"minDuration": 14400}))
         self.assertEqual((dearer["price"], dearer["more"]), ("1.00 €/h", ["2.00 €/h after 4 h"]))
 
@@ -198,7 +202,7 @@ class Parts(unittest.TestCase):
         without = tariff.price([{"taxIncluded": "NO", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 0.43}]}]}], self.MONDAY, 250)
         both = tariff.join([with_vat, without, without, None])
         self.assertEqual(both["price"], "0.39 €/kWh or 0.43 €/kWh + VAT")
-        self.assertEqual(both["more"], ["0.39 €/kWh: 0.30 € a start", "not known for all of them"])
+        self.assertEqual(both["more"], ["0.39 €/kWh: 0.30 € per session", "not known for all plugs"])
 
     def test_without_a_contract_first(self):
         t = [{"type": k, "taxIncluded": "YES", "elements": [{"priceComponents": [{"type": "ENERGY", "price": p}]}]} for k, p in (("REGULAR", 0.3), ("AD_HOC_PAYMENT", 0.5))]

@@ -111,12 +111,12 @@ class Chargers(unittest.TestCase):
         app.call("maps", "card", json.dumps(place))
         app.until(lambda s: self.points(app)["card"])
         texts = app.until(lambda s: "3 of 4 free" in s["texts"])["texts"]
-        for t in ("Plugit Finland Oy", "CCS  ·  300 kW", "1 out of order", "0.38 €/kWh · 12.00 €/h after 1 h", "Last change 1 h ago", "Open round the clock"):
+        for t in ("Plugit Finland Oy", "CCS  ·  300 kW", "1 out of order", "0.38 €/kWh · 12.00 €/h after 1 h", "Status changed 1 h ago", "Open 24 hours"):
             self.assertIn(t, texts)
         app.call("maps", "card", json.dumps({**place, "name": "Silent", "lat": 60.171575, "lng": 24.952292}))
-        texts = app.until(lambda s: "Free ones not known" in s["texts"])["texts"]
-        self.assertIn("Nothing heard since 26 days ago", texts)
-        self.assertIn("Opening times not known", texts)
+        texts = app.until(lambda s: "Availability unknown" in s["texts"])["texts"]
+        self.assertIn("Last update 26 days ago", texts)
+        self.assertIn("Opening hours unknown", texts)
 
     def test_one_not_read_yet_isnt_saved(self):
         app = self.open()
@@ -124,7 +124,7 @@ class Chargers(unittest.TestCase):
         app.call("maps", "card", json.dumps({"id": "", "name": "Charging point", "kind": "Charging point", "glyph": "ev-charger", "lat": 60.175243, "lng": 24.938409, "address": []}))
         app.until(lambda s: any("503" in t for t in s["texts"]))
         app.press("f")
-        self.assertIn("It can't be saved until the operators' data is read", app.state()["texts"])
+        self.assertIn("Can't be saved: its details didn't load", app.state()["texts"])
 
     def test_along_a_route(self):
         app = self.open()
@@ -136,7 +136,7 @@ class Chargers(unittest.TestCase):
         self.assertEqual([n for n, _ in self.points(app)["beside"]], ["Stockmann Helsinki", "Alvar Aallon katu", "Kuortaneenkatu"])
         texts = app.state()["texts"]
         self.assertIn("180 kW · 1/2 free · 0.35 €/kWh", texts)
-        self.assertIn("3  ·  50 kW and more, within 2.0 km", texts)
+        self.assertIn("3  ·  50 kW or more, within 2.0 km of the route", texts)
         app.press("Tab", "j")
         app.until(lambda s: self.where(app)["route"]["index"] == 1 and self.points(app)["beside"])        # the other way's own
         app.press("j", "j")

@@ -75,7 +75,7 @@ def _cost(site, row, prices, connector):
 
 def _priced(site, row, prices, connector):
     cost = _cost(site, row, prices, connector)
-    notes = (cost["more"] + ["the operator's regular price"] * bool(cost["plan"])) if cost else []
+    notes = (cost["more"] + ["regular price"] * bool(cost["plan"])) if cost else []
     return {**row, "price": tariff.brief(cost), "price_notes": notes}
 
 
@@ -207,7 +207,7 @@ def between(start, end, connector="", power=None, number=0):
     """Those along one of the car's ways between two places of the search's, fast ones unless a power is given"""
     ways = valhalla.route((start["lat"], start["lng"]), (end["lat"], end["lng"]), "car")
     if number >= len(ways):
-        raise fetch.Error("There is no such way.")
+        raise fetch.Error("That route is no longer available.")
     least = FAST if power is None else power
     return {"power": least, "way": {"metres": ways[number]["metres"], "seconds": ways[number]["seconds"]}, **along(ways[number], connector, least)}
 

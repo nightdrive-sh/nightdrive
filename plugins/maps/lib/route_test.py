@@ -76,17 +76,17 @@ class Route(unittest.TestCase):
         self.assertEqual(valhalla.GAP, 1.1, "a request a second at most, on the public server")
 
     def test_refused(self):
-        for code, said, want in ((154, "Path distance exceeds the max distance limit: 100000 meters", "That is too far on foot: 100 km at most, as the crow flies."),
-                                 (171, "No suitable edges near location", "There is no road or path near one of the ends."),
-                                 (442, "No path could be found for input", "There is no way there on foot."),
-                                 (999, "?", "The route service answered with an error (400).")):
+        for code, said, want in ((154, "Path distance exceeds the max distance limit: 100000 meters", "Too far on foot: the limit is 100 km in a straight line."),
+                                 (171, "No suitable edges near location", "There is no road or path near the start or destination."),
+                                 (442, "No path could be found for input", "No route found on foot."),
+                                 (999, "?", "The route service returned an error (400).")):
             self.asked.refuse = (400, {"error_code": code, "error": said})
             r = self.run_cli(FROM, TO, "--mode=foot")
             self.assertEqual((r.returncode, r.stderr.strip()), (1, want))
         self.asked.refuse = (429, {})
-        self.assertEqual(self.run_cli(FROM, TO).stderr.strip(), "The route service asks to wait a moment.")
+        self.assertEqual(self.run_cli(FROM, TO).stderr.strip(), "The route service is busy. Try again in a moment.")
         self.asked.refuse = (200, {"trip": {}})
-        self.assertEqual(self.run_cli(FROM, TO).stderr.strip(), "The route service's answer can't be read.")
+        self.assertEqual(self.run_cli(FROM, TO).stderr.strip(), "The route service sent an unexpected answer.")
 
     def test_between_favourites_and_south_of_the_equator(self):
         for name, lat in (("Made-up home", 60.1709), ("Made-up gym", -33.85)):
@@ -97,11 +97,11 @@ class Route(unittest.TestCase):
         self.assertEqual((d["from"]["name"], d["to"]["lat"]), ("Made-up home", -33.85))
         self.assertEqual(self.ask("-33.85,24.9", FROM)["from"]["lat"], -33.85)
         self.assertEqual(self.ask("60,25", "61, 25")["to"]["lat"], 61, "whole degrees")
-        self.assertEqual(self.run_cli("Nowhere at all", FROM).stderr.strip(), "No connection to the search service.")
+        self.assertEqual(self.run_cli("Nowhere at all", FROM).stderr.strip(), "Can't connect to the search service.")
 
     def test_home_and_work(self):
         r = self.run_cli("home", "work")
-        self.assertEqual((r.returncode, r.stderr.strip()), (1, "Maps doesn't know where home is. Add the address with: maps address home"))
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "Your home address isn't set. Add it with: maps address home"))
         for which, (lat, lng) in (("home", route_service.FROM), ("work", route_service.TO)):
             r = subprocess.run([sys.executable, HERE / "favourites.py", "address", which], env=self.env, capture_output=True, text=True, timeout=30,
                                input=json.dumps({"lat": lat, "lng": lng, "address": "Testikatu 1"}))

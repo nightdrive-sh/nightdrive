@@ -10,12 +10,14 @@ KINDS = {
     ("highway", "motorway"): "Motorway", ("highway", "pedestrian"): "Pedestrian street", ("highway", "footway"): "Footpath",
     ("highway", "path"): "Path", ("highway", "cycleway"): "Cycleway", ("highway", "track"): "Track",
     ("highway", "steps"): "Steps", ("highway", "platform"): "Platform", ("amenity", "cafe"): "Café", ("amenity", "atm"): "ATM",
-    ("amenity", "pub"): "Pub", ("amenity", "place_of_worship"): "Place of worship", ("tourism", "attraction"): "Sight",
+    ("amenity", "pub"): "Pub", ("amenity", "place_of_worship"): "Place of worship", ("tourism", "attraction"): "Attraction",
     ("tourism", "alpine_hut"): "Mountain hut", ("shop", "yes"): "Shop", ("shop", "convenience"): "Convenience store",
     ("shop", "department_store"): "Department store", ("shop", "doityourself"): "Hardware store", ("shop", "mall"): "Shopping centre",
     ("shop", "car_repair"): "Car repair", ("office", "government"): "Government office", ("office", "yes"): "Office",
     ("leisure", "fitness_centre"): "Gym", ("natural", "water"): "Lake", ("aeroway", "aerodrome"): "Airport",
 }
+# Kinds that favourites and recents were saved with, in today's words (app/Lookup.qml has the same for recents)
+OLD_KINDS = {"Place": "", "Place on the map": "Dropped pin", "Sight": "Attraction"}
 # Shops whose own word says it; the rest get "shop" after theirs (Clothes shop)
 SHOPS = {"supermarket", "bakery", "butcher", "hairdresser", "kiosk", "florist", "greengrocer", "laundry", "optician",
          "travel_agency", "pharmacy", "confectionery", "tailor"}
@@ -119,5 +121,5 @@ def coordinates(text):
 def spot(lat, lng, name=""):
     """A place that is only a point on the map."""
     at = f"{lat:.5f}, {lng:.5f}"
-    return {"id": "", "name": name or at, "kind": "Place on the map", "glyph": "map-pin", "lat": lat, "lng": lng,
+    return {"id": "", "name": name or at, "kind": "Dropped pin", "glyph": "map-pin", "lat": lat, "lng": lng,
             "address": [at] if name else [], "full": [at], "brief": at if name else "", "cc": "", "zoom": 16, "box": None}

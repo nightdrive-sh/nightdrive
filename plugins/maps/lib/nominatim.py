@@ -72,7 +72,7 @@ def _ask(path, params, lang):
 def lookup(osm_id, lang=""):
     """The place of an id ("N1378007268"), or None when it is gone from the map."""
     if not ID.fullmatch(osm_id):
-        raise fetch.Error("That is no place's id.")
+        raise fetch.Error("That isn't a valid place ID.")
     found = _ask("lookup", {"osm_ids": osm_id}, lang)
     return _place(found[0]) if found else None
 

@@ -129,14 +129,14 @@ AREAS = {
     # Read allowed on Normal: places and routes are the public map's. Where the user goes isn't: a choice of its own, off
     # there as Contacts' addresses are, and where their Places are never (plugins/maps/lib/claude.py, #5934)
     "maps": {"name": "Maps", "glyph": "map", "app": True,
-             "read": "finds places and addresses, and the way from one to another (the search words go to Photon, "
-                     "the ends of a route to FOSSGIS)",
-             "modify": "saves a place in Maps' Favourites",
+             "read": "finds places, addresses and directions (search words go to Photon, a route's start "
+                     "and destination to FOSSGIS)",
+             "modify": "saves places to your Maps favourites",
              "options": [
                  {"id": "favourites", "name": "Your favourites",
-                  "on": "Claude sees the places you saved in Maps, with their addresses and notes. Of your Places "
-                        "(home, work) it gets the names, never where they are, nor a favourite saved at one.",
-                  "off": "Claude doesn't see what you saved in Maps, nor finds the way to one by its name."},
+                  "on": "Claude sees the places you saved in Maps, with their addresses and notes. It knows the "
+                        "names of home, work and other places used for reminders, but never where they are, nor a favourite saved at one.",
+                  "off": "Claude doesn't see what you saved in Maps and can't get directions to a favourite by its name."},
                  SECRETS]},      # a favourite's note may have a door code
     "deck": {"name": "Deck", "glyph": "disc-3", "app": True,
              "read": "sees what plays, your taste and Curated's history, searches music and albums (the search words go to Spotify)",

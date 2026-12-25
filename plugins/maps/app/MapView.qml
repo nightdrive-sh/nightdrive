@@ -205,12 +205,12 @@ Item {
         visible: !root.canDraw || web.status === Loader.Error || root.broken !== ""
         anchors.centerIn: parent
         c: root.c
-        title: root.broken ? "The map can't be drawn." : "The map can't be drawn yet."
-        text: root.broken ? root.broken + "\n⌘R tries again." : "It needs QtWebEngine and Nightdrive's newest Quickshell: run nightdrive update, then maps restart."
+        title: root.broken ? "The map can't be shown." : "Maps needs an update."
+        text: root.broken ? root.broken + "\nPress ⌘R to try again." : "It needs QtWebEngine and a newer Quickshell. Run nightdrive update, then maps restart."
     }
 
     // A page that never says it is ready (a file of it missing) would leave the window blank without a word
-    Timer { interval: 20000; running: root.canDraw && !root.ready && !root.broken; onTriggered: root.broken = "Its page didn't start (maps log says more)." }
+    Timer { interval: 20000; running: root.canDraw && !root.ready && !root.broken; onTriggered: root.broken = "The map didn't start. Run maps log for details." }
     // Offline at the start: tried again by itself until something has come. Not until it is drawn: MapLibre calls an empty
     // map that too. Later on ⌘R reads the missing parts
     Timer { interval: 15000; repeat: true; running: root.failed && !root.some; onTriggered: root.reload() }
@@ -227,7 +227,7 @@ Item {
             width: Math.min(implicitWidth, root.width - 16 - root.toolsRoom - 28)
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            text: "Part of the map didn't load. ⌘R tries again"
+            text: "Part of the map didn't load. Press ⌘R to try again."
             color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
         }
     }
@@ -244,8 +244,7 @@ Item {
             component Tool: AppIconButton { c: root.c; width: 36; height: 36; glyphSize: 20; hitSize: 40; tipAlign: "right" }
             Tool { glyph: "plus"; tip: "Zoom in"; keys: "+"; onClicked: root.zoomBy(1) }
             Tool { glyph: "minus"; tip: "Zoom out"; keys: "−"; onClicked: root.zoomBy(-1) }
-            Tool { glyph: root.seeking ? "loader-circle" : "locate-fixed"; spinning: root.seeking; tip: "Where this computer is"; keys: "⇧L"; picked: !!root.here; onClicked: root.hereAsked() }
-            Tool { glyph: "undo-2"; tip: "Where it opened, and back"; keys: "0"; onClicked: root.toOpened() }
+            Tool { glyph: root.seeking ? "loader-circle" : "locate-fixed"; spinning: root.seeking; tip: "My location"; keys: "⇧L"; picked: !!root.here; onClicked: root.hereAsked() }
             Tool { glyph: "ev-charger"; tip: "Charging points"; keys: "e"; picked: !!root.chargers; onClicked: root.chargersAsked() }
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }

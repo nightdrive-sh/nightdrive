@@ -57,7 +57,7 @@ AppSidebar {
         visible: root.steps && root.chargers.byCar && !!root.route.way
         Layout.leftMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
         c: root.c
-        options: [{ label: "Steps", tip: "What to do on the way" }, { label: "Chargers", tip: "Charging points on the way", keys: "e" }]
+        options: [{ label: "Steps", tip: "Step-by-step directions" }, { label: "Chargers", tip: "Charging points along the route", keys: "e" }]
         current: root.charging ? 1 : 0
         onPicked: i => root.sideAsked(i === 1)
     }
@@ -89,7 +89,7 @@ AppSidebar {
     Hint {
         visible: !root.steps && root.favourites.loaded && !root.favourites.list.length       // Home or Work is one too
         title: "No favourites yet."
-        text: "Save on a place's card, or f, keeps it here."
+        text: "Save a place with f to see it here."
     }
     AppNavSection { visible: !root.steps; c: root.c; text: "Recents" }
     Repeater {
@@ -103,8 +103,8 @@ AppSidebar {
     }
     Hint {
         visible: !root.steps && !root.recents.length
-        title: "Nothing looked up yet."
-        text: "Search with /, or click a place on the map."
+        title: "No recent places."
+        text: "Search with / or click the map."
     }
     Item { Layout.fillHeight: true }
 
@@ -122,8 +122,8 @@ AppSidebar {
                 : p.which && !p.saved ? address.concat([{ text: "Remove address", glyph: "trash-2", keys: "d", act: "remove" }])
                 : i >= root.saved ? [{ text: "Remove from Recents", glyph: "x", keys: "d", act: "remove" }, { text: "Clear Recents", glyph: "trash-2", act: "clear" }]
                 : !p.saved ? [{ text: "Save to Favourites", glyph: "star", act: "edit" }]
-                : [{ text: "Name, icon and note", glyph: "pencil", keys: "r", act: "edit" }]
-                    .concat(p.which ? address : [], p.place ? [] : [{ text: "Make it a Place", glyph: "radius", act: "place" }],
+                : [{ text: "Edit name, icon and note", glyph: "pencil", keys: "r", act: "edit" }]
+                    .concat(p.which ? address : [], p.place ? [] : [{ text: "Use for reminders", glyph: "radius", act: "place" }],
                             [{ text: "Remove from Favourites", glyph: "trash-2", keys: "d", act: "remove" }])
             openAt(root, root.mapFromItem(null, at.x, at.y), items)
         }

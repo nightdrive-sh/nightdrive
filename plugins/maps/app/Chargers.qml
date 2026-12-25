@@ -12,7 +12,7 @@ Item {
     property bool on: false
     readonly property string kind: "Charging point"     // lib/chargers.py's KIND: how a place is known to be one
     readonly property var plugWords: ({ "": "Any plug", ccs: "CCS", type2: "Type 2", chademo: "CHAdeMO" })
-    readonly property var powerWords: ({ 0: "Any power", 50: "50 kW and more", 150: "150 kW and more" })
+    readonly property var powerWords: ({ 0: "Any power", 50: "50 kW or more", 150: "150 kW or more" })
 
     property var sites: null            // [[lng, lat, kW, state, free, how many] …], null until read or while off
     property string country: "Finland"
@@ -84,7 +84,7 @@ Item {
     function readCard() {
         if (!picked) { carder.drop(); return }
         carder.ask(["card", "--", picked], (d, error) => {
-            cardTrouble = error || (d ? d.trouble : "The operators don't list it any more.")
+            cardTrouble = error || (d ? d.trouble : "This charging point is no longer listed.")
             if (!d) return
             card = d
             if (lookup.place.name !== kind) return

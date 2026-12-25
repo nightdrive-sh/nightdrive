@@ -14,13 +14,13 @@ AppFloatCard {
         AppButton {
             id: power
             c: root.c; glyph: "zap"; on: Prefs.power > 0
-            label: Prefs.power ? Prefs.power + " kW" : "Any power"; tip: "The least power"; keys: "⇧P"; tipAlign: "right"
+            label: Prefs.power ? Prefs.power + " kW" : "Any power"; tip: "Minimum power"; keys: "⇧P"; tipAlign: "right"
             onClicked: menu.openFor(power, Prefs.powers.map(p => ({ text: root.chargers.powerWords[p], glyph: p === Prefs.power ? "check" : "", power: p })))
         }
         AppButton {
             id: plug
             c: root.c; glyph: "plug"; on: Prefs.plug !== ""
-            label: root.chargers.plugWords[Prefs.plug]; tip: "The plug"; keys: "⇧C"; tipAlign: "right"
+            label: root.chargers.plugWords[Prefs.plug]; tip: "Plug type"; keys: "⇧C"; tipAlign: "right"
             onClicked: menu.openFor(plug, Prefs.plugs.map(p => ({ text: root.chargers.plugWords[p], glyph: p === Prefs.plug ? "check" : "", plug: p })))
         }
     }

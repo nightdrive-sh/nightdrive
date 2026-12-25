@@ -172,7 +172,7 @@ class Address(unittest.TestCase):
         app.until(lambda s: self.where(app)["found"] == ["Home"])       # where to: the empty field offers it
         app.press("Return")
         app.until(lambda s: self.where(app)["route"]["picking"] == "from")
-        self.assertEqual((self.where(app)["route"]["to"], self.where(app)["found"]), ("Home", ["Current location"]), "not both ends")
+        self.assertEqual((self.where(app)["route"]["to"], self.where(app)["found"]), ("Home", ["My location"]), "not both ends")
         app.press("Escape", "Escape")
         self.assertIsNone(self.where(app)["route"])
         app.press("3", "H")             # from the café's card

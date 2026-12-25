@@ -65,11 +65,11 @@ def _refused(mode):
         code, said = answer.get("error_code"), str(answer.get("error") or "")
         if code == 154:
             most = re.search(r"(\d+) meters", said)
-            return f"That is too far {WORDS[mode]}" + (f": {int(most[1]) // 1000} km at most, as the crow flies." if most else ".")
+            return f"Too far {WORDS[mode]}" + (f": the limit is {int(most[1]) // 1000} km in a straight line." if most else ".")
         if code == 171:
-            return "There is no road or path near one of the ends."
+            return "There is no road or path near the start or destination."
         if code in (170, 441, 442):
-            return f"There is no way there {WORDS[mode]}."
+            return f"No route found {WORDS[mode]}."
         return None
     return words
 
@@ -83,7 +83,7 @@ def route(start, end, mode="car"):
     try:
         routes = [_route(t["trip"]) for t in [d, *(d.get("alternates") or [])]]
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as e:
-        raise fetch.Error("The route service's answer can't be read.") from e
+        raise fetch.Error("The route service sent an unexpected answer.") from e
     # Each by the street it goes the longest on that no way before it was named by
     named = set()
     for r in routes:

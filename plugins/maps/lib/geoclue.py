@@ -72,10 +72,10 @@ def locate():
     except GLib.Error as e:
         kind = Gio.DBusError.get_remote_error(e) or ""
         if kind.endswith(".ServiceUnknown"):
-            raise fetch.Error("GeoClue, which finds where a computer is, isn't installed: sudo dnf install geoclue2") from e
+            raise fetch.Error("Finding your location needs GeoClue. Install it with: sudo dnf install geoclue2") from e
         if kind.endswith(".AccessDenied"):
-            raise fetch.Error("GeoClue, the system's location service, doesn't let Maps ask.") from e
-        raise fetch.Error("GeoClue, the system's location service, didn't answer.") from e
+            raise fetch.Error("The system's location service (GeoClue) refused Maps' request.") from e
+        raise fetch.Error("The system's location service (GeoClue) didn't answer.") from e
     finally:
         if agent:
             agent.terminate()
@@ -126,5 +126,5 @@ def _ask(bus, Gio, GLib):
         except GLib.Error:
             pass
     if not best:
-        raise fetch.Error("Where this computer is couldn't be found.")
+        raise fetch.Error("Couldn't find your location.")
     return best

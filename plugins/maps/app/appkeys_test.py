@@ -149,7 +149,7 @@ class Maps(appkeys_case.Case):
             app.until(lambda s, name=name: name in [x["label"] for x in s["nav"]])
         app.press("Escape", "ctrl+f", *"gym")
         app.until(lambda s: self.where(app)["found"] == ["Gym-a", "Gym-b"])
-        self.assertTrue(any("No connection" in t for t in app.state()["texts"]), "that the rest failed is said")
+        self.assertTrue(any("Can't connect" in t for t in app.state()["texts"]), "that the rest failed is said")
         app.press("Down", "Return")
         app.until(lambda s: self.where(app)["favourite"])
         self.assertEqual(self.where(app)["favourite"], "Gym-b")
@@ -172,8 +172,8 @@ class Maps(appkeys_case.Case):
         self.assertEqual(app.state()["nav"][2]["label"], "60.45000, 22.27000")
         self.assertFalse(app.state()["field"])
         app.press("ctrl+f", "ctrl+a", *"Turku")
-        app.until(lambda s: any("No connection" in t for t in s["texts"]))
-        self.assertTrue(any("No connection" in t for t in app.state()["texts"]), "said under the field")
+        app.until(lambda s: any("Can't connect" in t for t in s["texts"]))
+        self.assertTrue(any("Can't connect" in t for t in app.state()["texts"]), "said under the field")
         before = self.where(app)["lat"]
         app.press("Up", "Down")
         self.assertEqual(self.where(app)["lat"], before, "in the field the arrows are the list's")
@@ -201,7 +201,7 @@ class Maps(appkeys_case.Case):
         app.until(lambda s: (self.where(app)["place"] or {}).get("address"))
         p = self.where(app)["place"]
         self.assertEqual((p["name"], p["id"], p["kind"], p["address"], p["details"]),
-                         ("The office", "", "Place on the map", ["Testikatu 1", "Testby"], None))
+                         ("The office", "", "Dropped pin", ["Testikatu 1", "Testby"], None))
 
     def test_geo_links(self):
         app = self.fresh()
@@ -210,8 +210,8 @@ class Maps(appkeys_case.Case):
         at = self.where(app)
         self.assertEqual((at["place"]["name"], at["zoom"]), ("Tampere", 12))
         app.call("maps", "link", "geo:nowhere")
-        s = app.until(lambda s: "That link has no place in it." in s["texts"])
-        self.assertIn("That link has no place in it.", s["texts"])
+        s = app.until(lambda s: "This link has no location." in s["texts"])
+        self.assertIn("This link has no location.", s["texts"])
 
 
 if __name__ == "__main__":

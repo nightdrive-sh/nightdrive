@@ -39,13 +39,13 @@ Item {
     function rootTail(q) {
         const typed = launcher.query.trim()
         if (!on || typed.length < 3) return []
-        return [{ kind: "mapsearch", name: "Search Maps for it", glyph: "map", value: typed, from: "Maps", footer: "Enter: search places and addresses" }]
+        return [{ kind: "mapsearch", name: "Search Maps for “" + typed + "”", glyph: "map", value: typed, from: "Maps", footer: "Enter: search places and addresses" }]
     }
 
     function items(level, q) {
         if (level !== "mapsearch") return []
         const typed = launcher.query.trim()
-        if (typed.length < 2) return launcher.hint("Type a place or an address")
+        if (typed.length < 2) return launcher.hint("Type a place or address")
         if (!found || found.query !== typed) return launcher.hint("Searching…")
         if (found.error) return launcher.hint(found.error)
         return found.places.length ? found.places.map(row) : launcher.hint("Nothing found")
@@ -88,7 +88,7 @@ Item {
             const asked = environment.Q
             let places = null
             if (exitCode === 0) try { places = JSON.parse(text) } catch (e) {}
-            m.found = { query: asked, places: places || [], error: places ? "" : text.trim().split("\n").pop() || "The search didn't work" }
+            m.found = { query: asked, places: places || [], error: places ? "" : text.trim().split("\n").pop() || "Search failed" }
             if (m.launcher.query.trim() !== asked) m.search()        // typed on meanwhile
         }
     }

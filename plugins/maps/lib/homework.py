@@ -55,7 +55,7 @@ def give(run, which, given):
     there = find(places.load(), which)
     was = (there or {}).get("centre")
     if was and not given.get("move"):
-        raise Refused(f"{there['name']} has a place on the map already.")
+        raise Refused(f"{there['name']} already has an address.")
     name = there["name"] if there else NAMES[which][0].capitalize()
     _centre(run, name, c)
     return {"name": name, "was": was, "made": there is None}

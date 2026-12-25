@@ -28,7 +28,7 @@ Item {
     onWordsChanged: if (!words) index = 0
     onOffersChanged: if (!words) index = 0
 
-    property string hint: "Search a place or an address"
+    property string hint: "Search for a place or address"
     property bool routes: false         // its button for a route shows
 
     signal picked(var place)
@@ -105,7 +105,7 @@ Item {
         c: root.c
         anchors.right: parent.right; anchors.rightMargin: 9
         y: field.y + (field.height - height) / 2
-        glyph: "route"; tip: "The way from one place to another"; keys: "⇧R"; tipAlign: "right"
+        glyph: "route"; tip: "Directions"; keys: "⇧R"; tipAlign: "right"
         onClicked: root.routeAsked()
     }
 

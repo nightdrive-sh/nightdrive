@@ -49,7 +49,7 @@ AppPanel {
 
     Text {
         textFormat: Text.PlainText
-        text: root.isNew ? "Save to Favourites" : "Change the favourite"
+        text: root.isNew ? "Save to Favourites" : "Edit favourite"
         font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
         color: root.c.title
     }
