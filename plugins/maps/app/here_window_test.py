@@ -21,9 +21,9 @@ AT = {"view": {"lat": 65.0, "lng": 25.5, "zoom": 12}, "shade": ""}
 
 @unittest.skipUnless(appkeys.available() and shutil.which("dbus-daemon") and importlib.util.find_spec("gi"), "needs Quickshell (qs), dbus-daemon and python3-gobject")
 class Here(unittest.TestCase):
-    def open(self, answers=(SPOT,), wifi="", env=None, **settings):
+    def open(self, answers=(SPOT,), wifi="", env=None, hold=False, **settings):
         base, self.routes = route_service.start(self)
-        self.geoclue = geoclue_service.Service(answers)
+        self.geoclue = geoclue_service.Service(answers, hold)
         self.addCleanup(self.geoclue.close)
 
         def fill(home, env):
@@ -34,7 +34,7 @@ class Here(unittest.TestCase):
             (conf / "settings/maps.json").write_text(json.dumps({"homeAsked": True, **settings}))
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": AT, "place": AT, "at": 1}))
         app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TESTS": "1", "CLAUDECODE": "1", **(env or {}), "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": base,
-                                                         "NIGHTDRIVE_PLACES_WIFI": wifi, **self.geoclue.env}, stays=("favourites.py watch", "--lang=en-POSIX"))
+                                                         "NIGHTDRIVE_PLACES_WIFI": wifi, **self.geoclue.env}, stays=("favourites.py watch", "--lang=en-POSIX", *(["cli.py where"] if hold else [])))
         self.addCleanup(app.close)
         app.until(lambda s: len(s["nav"]) == 2 and self.where(app).get("zoom"))
         return app
@@ -120,12 +120,16 @@ class Here(unittest.TestCase):
         self.assertEqual(self.at(app), (61.5, 23.77))
 
     def test_an_answer_too_late_is_not_taken(self):
-        app = self.open(answers=((61.0, 25.0, 900),), locate=True)      # not so good that it isn't waited for a better one
+        app = self.open(hold=True, locate=True)         # it was the wait for a better one, which a slow machine outlasted (#5998)
         app.press("H")
         app.until(lambda s: self.where(app)["found"] == ["Current location"])
         app.press("Return")
         app.until(lambda s: self.where(app)["here"]["busy"])
+        app.until(lambda s: "Start" in self.geoclue.asked())
         app.press("Escape")
+        self.here(app, busy=False, shown=False)
+        self.geoclue.release()
+        app.state(800)
         self.here(app, busy=False, shown=False)
         self.assertIsNone(self.where(app)["route"])
 

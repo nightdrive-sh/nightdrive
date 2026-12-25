@@ -35,6 +35,8 @@ def serve(answers, log):
             f.write(what + "\n")
 
     def tell(n):
+        if Path(log).with_name("hold").exists():
+            return True         # again in a moment
         bus.emit_signal(None, CLIENT, client.name, "LocationUpdated", GLib.Variant("(oo)", ("/", f"{CLIENT}/Location/{n}")))
         return False
 
@@ -64,11 +66,14 @@ def serve(answers, log):
 
 
 class Service:
-    """The bus and the service, until close(). env: what who asks is run with. asked(): the calls that came"""
-    def __init__(self, answers=()):
+    """The bus and the service, until close(). env: what who asks is run with. asked(): the calls that came.
+    hold: it is asked and tells nothing until release(), so a test has its turn while the answer is on its way, however slow the machine"""
+    def __init__(self, answers=(), hold=False):
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
         self.log = d / "log"
+        if hold:
+            (d / "hold").touch()
         (d / "bus.conf").write_text(BUS % (d / "bus"))
         self.env = {"DBUS_SYSTEM_BUS_ADDRESS": f"unix:path={d / 'bus'}", "MAPS_GEOCLUE_AGENT": ""}
         self.bus = subprocess.Popen(["dbus-daemon", f"--config-file={d / 'bus.conf'}", "--nofork", "--print-address"], stdout=subprocess.PIPE, text=True)
@@ -79,6 +84,9 @@ class Service:
 
     def asked(self):
         return self.log.read_text().split("\n")[:-1] if self.log.exists() else []
+
+    def release(self):
+        self.log.with_name("hold").unlink()
 
     def close(self):
         for p in (self.own, self.bus):
