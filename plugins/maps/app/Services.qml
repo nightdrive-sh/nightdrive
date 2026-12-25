@@ -16,6 +16,7 @@ Item {
     property real wide: 0
     property real high: 0
     property var here: null             // where this computer is, once found (Here's spot): the distances are from it when it is in sight
+    property bool secret: false         // the map shows where this computer is, which nothing outside the window gets
     property bool watched: false        // the window is in use
 
     // lib/services.py's ZOOM, MOST and LISTED
@@ -29,7 +30,8 @@ Item {
     property bool openOnly: false
     property var found: null            // [a place with metres …], null until read
     property var more: ({})             // by id: { street, hours, shut }
-    property var searched: null         // the view searched
+    property var searched: null         // the view searched, with its size: { lng, lat, zoom, wide, high }
+    property bool hidden: false         // it was searched while secret
     property bool fromHere: false
     property string trouble: ""
     property string moreTrouble: ""     // the hours can't be read
@@ -42,11 +44,12 @@ Item {
     // The map shows what hasn't been searched
     readonly property bool moved: on && !!view && !busy && (!searched || M.beyond(view, searched, wide, high))
 
-    readonly property var places: (found || []).map(p => {
+    readonly property var places: (found || []).map((p, i) => {
         const m = more[p.id]
-        return !m ? p : Object.assign({}, p, { street: m.street, hours: m.hours, shut: m.shut, open: m.hours && m.hours.now ? m.hours.now.open : undefined, told: true })
+        return !m ? Object.assign({ near: i < listed }, p) : Object.assign({}, p, { near: i < listed, street: m.street, hours: m.hours, shut: m.shut, open: m.hours && m.hours.now ? m.hours.now.open : undefined, told: true })
     }).filter(p => !p.shut && !(openOnly && p.open === false))
-    readonly property var list: places.slice(0, listed)
+    // The nearest, whose hours were asked for: another isn't let in as one of them falls away
+    readonly property var list: places.filter(p => p.near)
     function markOf(p) { return [p.lng, p.lat, p.open === true ? "open" : p.open === false ? "closed" : "unknown", p.name, p.id] }
     readonly property var marks: !on ? null : { glyph: Icons.g(kind.glyph), marks: places.map(markOf) }
     readonly property int index: on && lookup.place && lookup.place.id ? list.findIndex(p => p.id === lookup.place.id) : -1
@@ -81,7 +84,8 @@ Item {
         const o = here && !here.rough ? M.offset(at, here.lng, here.lat) : null
         const mine = !!o && Math.abs(o.x) < wide / 2 && Math.abs(o.y) < high / 2, start = mine ? here : at
         found = null
-        searched = at
+        searched = Object.assign({}, at, { wide: wide, high: high })
+        hidden = secret
         fromHere = mine
         finder.ask(["area", kind.id, "--box=" + M.box(at, wide, high).join(","), "--start=" + start.lat + "," + start.lng, "--lang=" + lookup.lang], (d, error) => {
             trouble = error
@@ -91,10 +95,11 @@ Item {
             tell()
         })
     }
-    function tell() {
+    // kept: only from the disk, as nothing is asked but by the user's own act
+    function tell(kept) {
         if (!found || !found.length) return
-        teller.ask(["more", "--lang=" + lookup.lang, "--", JSON.stringify(found.slice(0, listed).map(p => ({ id: p.id, lat: p.lat, lng: p.lng })))], (d, error) => {
-            moreTrouble = error || d.trouble
+        teller.ask(["more", "--lang=" + lookup.lang].concat(kept ? ["--kept"] : [], "--", JSON.stringify(found.slice(0, listed).map(p => ({ id: p.id, lat: p.lat, lng: p.lng })))), (d, error) => {
+            if (!kept) moreTrouble = error || d.trouble
             if (d) more = d.more
         })
     }
@@ -104,15 +109,21 @@ Item {
         while (M.tiles(v, wide, high, level) > most && v.zoom < level) v.zoom += 0.25
         return v
     }
+    // For the IPC's where. The names would tell where the user is, when the search was there; and elsewhere their order
+    // might, by distance: they are by the alphabet
+    function told(all) {
+        return !on ? null : { kind: kind.id, busy: busy, trouble: trouble, moved: moved, tooWide: tooWide, open: openOnly,
+                              count: hidden && !all ? -1 : places.length, mark: hidden && !all || !mark ? "" : mark[3], names: hidden && !all ? [] : places.map(p => p.name).sort() }
+    }
     // As a place, without what is only a row's
     function bare(p) {
         const q = Object.assign({}, p, { brief: p.street || "" })
-        for (const k of ["metres", "street", "hours", "shut", "open", "told"]) delete q[k]
+        for (const k of ["metres", "street", "hours", "shut", "open", "told", "near"]) delete q[k]
         return q
     }
 
     // Open or closed changes as time goes: read again, from the disk while that is fresh
-    Timer { interval: 300000; repeat: true; running: root.on && root.watched; onTriggered: root.tell() }
+    Timer { interval: 300000; repeat: true; running: root.on && root.watched; onTriggered: if (!teller.busy) root.tell(true) }
     FileView {
         id: file
         path: Quickshell.shellDir + "/../lib/kinds.json"

@@ -101,6 +101,7 @@ ShellRoot {
             if (!home) { askAddress("home"); return }
             search.field.text = ""
             lookup.close()
+            services.close()
             route.begin(home, from)
         }
         // Services ----------------------------------------------------------------------------------------------------
@@ -121,11 +122,11 @@ ShellRoot {
             if (!p) return
             const q = services.bare(p)
             lookup.set(q)
-            lookup.remember(q)
+            if (clicked) lookup.remember(q)     // not each one the keys go past: Recents has room for 20
             lookup.read()
             if (clicked) map.clear(q); else map.toSee(q)
         }
-        Services { id: services; lookup: lookup; view: map.view; wide: map.width; high: map.height; here: here.spot; watched: content.Window.active }
+        Services { id: services; lookup: lookup; view: map.view; wide: map.width; high: map.height; here: here.spot; secret: map.went !== null; watched: content.Window.active }
         // Charging points --------------------------------------------------------------------------------------------
         property bool besides: false        // a route's chargers were asked for in its steps' place
         readonly property bool charging: besides && chargers.on && chargers.byCar && !!route.way
@@ -150,7 +151,7 @@ ShellRoot {
         Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot) }
         Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active; listed: win.charging ? win.beside : null }
         // Route ------------------------------------------------------------------------------------------------------
-        function startRoute(p) { search.field.text = ""; lookup.close(); route.begin(p) }
+        function startRoute(p) { search.field.text = ""; lookup.close(); services.close(); route.begin(p) }
         // An end is asked for: the sidebar and the map's clicks are for it
         Connections { target: route; function onPickingChanged() { if (route.picking) services.close() } }
         // An end picked: a favourite, a found place or a point of the map
@@ -314,7 +315,7 @@ ShellRoot {
                 favourites: favourites; rows: win.mine; route: route; recents: win.recents; index: win.navIndex
                 chargers: chargers; charging: win.charging; services: services
                 onSideAsked: yes => win.showBeside(yes)
-                onPicked: i => { win.goNav(i); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
+                onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onMenuAsked: (p, recent, at) => menu.openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
             }
             MapView {
@@ -587,10 +588,7 @@ ShellRoot {
                                                       trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", picked: map.picked, pin: !!map.pin, marks: map.marks.map(m => m.name), favourites: favourites.list.map(f => f.name),
                                                   asking: address.visible ? address.which : "",
-                                                  services: services.on ? { kind: services.kind.id, count: services.places.length, busy: services.busy, trouble: services.trouble, moved: services.moved, tooWide: services.tooWide,
-                                                      open: services.openOnly, mark: services.mark ? services.mark[3] : "",
-                                                      // By the alphabet: their order would tell where the user is
-                                                      names: services.places.map(p => p.name).sort() } : null,
+                                                  services: services.told(tests),
                                                   // Where the user is never comes out here, only what is said of it; nor the view that shows it (map.told)
                                                   here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
                                                   route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, picking: route.picking, mode: route.mode,

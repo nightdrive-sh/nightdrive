@@ -5,6 +5,7 @@ point there, but no hours. Those, and the street, come from Nominatim for the ne
 
 The window asks `area`, shows it, and then `more`; the terminal and Claude ask near()."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -30,6 +31,7 @@ LISTED = nominatim.MOST
 AGE = 7 * 24 * 3600     # new tiles come once a week
 KNOWN = 3000            # places whose hours are kept
 RINGS = (1000, 3000)    # metres round a point: the wider one when the first has too few
+NORTH = 1000            # tiles for those: they are small near the poles
 FAR = "Zoom in to search here."
 
 
@@ -42,11 +44,11 @@ def _spot(lat, lng):
     return math.floor((lng + 180) / 360 * n), max(0, min(n - 1, math.floor((1 - math.asinh(math.tan(up)) / math.pi) / 2 * n)))
 
 
-def tiles(box):
+def tiles(box, most=MOST):
     """The tiles over west, south, east, north; over the date line too, where west is the greater"""
     west, south, east, north = box
     (x1, y2), (x2, y1), n = _spot(south, west), _spot(north, east if east >= west else east + 360), 2 ** ZOOM
-    if (x2 - x1 + 1) * (y2 - y1 + 1) > MOST:
+    if (x2 - x1 + 1) * (y2 - y1 + 1) > most:
         raise fetch.Error(FAR)
     return sorted({(x % n, y) for x in range(x1, x2 + 1) for y in range(y1, y2 + 1)})
 
@@ -59,7 +61,8 @@ def _tile(at, template, lang):
     """The services of all kinds in a tile, [[id, tag, name, lat, lng]], from the disk while it is fresh"""
     import mvt
     x, y = at
-    kept = fetch.folder() / "services" / f"{lang or 'local'}-{x}-{y}.json"
+    # Named as fetch.py's: a list of files isn't to tell where one has looked
+    kept = fetch.folder() / "services" / (hashlib.sha1(f"{lang} {x} {y}".encode()).hexdigest() + ".json")
     rows = fetch._read(kept, AGE)
     if rows is not None:
         return rows
@@ -84,8 +87,8 @@ def _tile(at, template, lang):
     return rows
 
 
-def _rows(box, lang):
-    at = tiles(box)
+def _rows(box, lang, most):
+    at = tiles(box, most)
     template = _template()
     with ThreadPoolExecutor(AT_ONCE) as pool:
         return [r for rows in pool.map(lambda t: _tile(t, template, lang), at) for r in rows]
@@ -106,11 +109,11 @@ def _place(row, start):
             "metres": round(metres(start, (lat, lng)))}
 
 
-def area(kind, box, start, lang=""):
+def area(kind, box, start, lang="", most=MOST):
     """All of a kind in a box, those nearest `start` (lat, lng) first"""
     west, south, east, north = box
     wanted, seen, out = _kind(kind)["tags"], set(), []
-    for r in _rows(box, lang):
+    for r in _rows(box, lang, most):
         across = west <= r[4] <= east if west <= east else r[4] >= west or r[4] <= east
         if r[1] in wanted and r[0] not in seen and across and south <= r[3] <= north:
             seen.add(r[0])
@@ -118,12 +121,13 @@ def area(kind, box, start, lang=""):
     return sorted(out, key=lambda p: p["metres"])
 
 
-def _known(ids, lang):
-    """({id: what nominatim.many tells}, trouble): asked of it only for those not on the disk"""
+def _known(ids, lang, kept_only=False):
+    """({id: what nominatim.many tells}, trouble): asked of it only for those not on the disk, or with
+    kept_only for none"""
     path = fetch.folder() / "services" / "known" / f"{lang or 'local'}.json"
     kept, now, trouble = fetch._read(path, float("inf")) or {}, time.time(), ""
     ask = [i for i in ids if i not in kept or now - kept[i]["at"] > AGE]
-    if ask:
+    if ask and not kept_only:
         try:
             found = nominatim.many(ask, lang)
             kept.update({i: {"at": now, **found.get(i, {"hours": "", "cc": "", "street": "", "access": ""})} for i in ask})
@@ -133,9 +137,9 @@ def _known(ids, lang):
     return {i: kept[i] for i in ids if i in kept}, trouble
 
 
-def more(places, lang=""):
+def more(places, lang="", kept_only=False):
     """What is known of them besides: {id: {street, hours (hours.read's, or None), shut (not for the public)}}, and trouble"""
-    known, trouble = _known([p["id"] for p in places][:LISTED], lang)
+    known, trouble = _known([p["id"] for p in places][:LISTED], lang, kept_only)
     out, clocks = {}, {}
     for p in places:
         k = known.get(p["id"])
@@ -158,19 +162,24 @@ def near(kind, lat, lng, limit=10, open_now=False, lang=""):
         up = within / 111320
         side = min(180, up / max(0.01, math.cos(math.radians(lat))))
         box = [(lng - side + 180) % 360 - 180, max(-90, lat - up), (lng + side + 180) % 360 - 180, min(90, lat + up)]
-        found = [p for p in area(kind, box, (lat, lng), lang) if p["metres"] <= within]
-        if len(found) >= limit:
+        found = [p for p in area(kind, box, (lat, lng), lang, NORTH) if p["metres"] <= within]
+        out, trouble = _told(found, kind, limit, open_now, lang)
+        if len(out) >= limit:       # after those closed have fallen away: at night the open one may be further off
             break
-    # More than asked for only where some of them may fall away: those closed, and private car parks
+    return {"places": out[:limit], "within": within, "trouble": trouble}
+
+
+def _told(found, kind, limit, open_now, lang):
+    """The nearest of those found with their hours, without the closed ones and private car parks; and trouble"""
+    # More than asked for only where some may fall away
     found = found[:LISTED if open_now or kind == "parking" else limit]
-    d = more(found, lang)
-    out = []
+    d, out = more(found, lang), []
     for p in found:
         m = d["more"].get(p["id"]) or {"street": "", "hours": None, "shut": False}
         now = (m["hours"] or {}).get("now")
         if not m["shut"] and not (open_now and now and not now["open"]):
             out.append({**p, "brief": m["street"], "hours": m["hours"], "open": now["open"] if now else None})
-    return {"places": out[:limit], "within": within, "trouble": d["trouble"]}
+    return out, d["trouble"]
 
 
 def main():
@@ -185,10 +194,11 @@ def main():
     s.add_argument("--lang", default="")
     s = sub.add_parser("more", allow_abbrev=False)
     s.add_argument("--lang", default="")
+    s.add_argument("--kept", action="store_true", help="only what is on the disk")
     s.add_argument("places", type=json.loads)
     a = ap.parse_args()
     try:
-        found = {"places": area(a.kind, a.box, a.start, a.lang)} if a.do == "area" else more(a.places, a.lang)
+        found = {"places": area(a.kind, a.box, a.start, a.lang)} if a.do == "area" else more(a.places, a.lang, a.kept)
     except fetch.Error as e:
         print(e, file=sys.stderr)
         return 1

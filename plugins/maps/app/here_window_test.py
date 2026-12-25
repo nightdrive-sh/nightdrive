@@ -6,6 +6,7 @@ import json
 import shutil
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -13,6 +14,7 @@ sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(ROOT / "plugins/maps/li
 import appkeys  # noqa: E402
 import geoclue_service  # noqa: E402
 import route_service  # noqa: E402
+import tile_service  # noqa: E402
 
 HOME = {"name": "home", "wifi": ["Net"], "centre": {"lat": 60.1709, "lon": 24.9414, "radius": 150, "address": "Homestreet 5, Testby"}}
 SPOT = (*route_service.TO, 40)
@@ -118,6 +120,18 @@ class Here(unittest.TestCase):
         self.assertEqual(self.at(app), (65.0, 25.5), "nor once the dot is gone")
         app.call("maps", "go", "61.5", "23.77", "14")
         self.assertEqual(self.at(app), (61.5, 23.77))
+
+    def test_the_services_there_stay_in_the_window(self):
+        base, _ = tile_service.start(self)
+        app = self.open(locate=True, env={"MAPS_TESTS": "", "MAPS_TILES": base})
+        with unittest.mock.patch.object(tile_service, "MIDDLE", (SPOT[0], SPOT[1])):
+            app.press("L")
+            self.here(app, shown=True)
+            app.call("maps", "kind", "restaurant")
+            texts = app.until(lambda s: "Always" in s["texts"])["texts"]
+        self.assertIn("Always", texts, "the window has them")
+        got = self.where(app)["services"]
+        self.assertEqual((got["names"], got["count"], got["mark"]), ([], -1, ""), "their names would tell where it is")
 
     def test_an_answer_too_late_is_not_taken(self):
         app = self.open(hold=True, locate=True)         # it was the wait for a better one, which a slow machine outlasted (#5998)

@@ -107,6 +107,27 @@ class Services(unittest.TestCase):
         self.assertEqual((len(d["places"]), {p["open"] for p in d["places"]}), (4, {None}))
         self.assertIn("503", d["trouble"])
 
+    def test_the_open_one_further_off(self):
+        many = [("N%d" % (100 + i), "fuel", "Closed", 5 * i, 0, {"opening_hours": "Mo-Su off"}) for i in range(12)] + [("N200", "fuel", "Night", 2000, 0, {"opening_hours": "24/7"})]
+        with mock.patch.object(tile_service, "PLACES", many), mock.patch.object(tile_service.tile, "__defaults__", (many,)):
+            self.assertEqual(self.names("fuel", *AT, limit=10, open_now=True), ["Night"])
+
+    def test_far_north(self):
+        self.assertEqual(services.near("restaurant", 78.22, 15.65)["places"], [], "more tiles, not too large an area")
+
+    def test_only_from_the_disk(self):
+        places = services.area("restaurant", BOX, AT)
+        self.assertEqual(services.more(places, kept_only=True), {"more": {}, "trouble": ""})
+        services.more(places)
+        self.assertEqual(len(services.more(places, kept_only=True)["more"]), 4)
+        self.assertEqual(len(self.paths("/lookup")), 1)
+
+    def test_the_files_dont_tell_where(self):
+        services.near("restaurant", *AT)
+        x, y = services._spot(*AT)
+        names = [f.name for f in (self.home / "cache").rglob("*") if f.is_file()]
+        self.assertFalse([n for n in names if str(x) in n and str(y) in n], names)
+
     def test_private_parking_is_left_out(self):
         self.assertEqual([p["id"] for p in services.near("parking", *AT, limit=1)["places"]], ["N7"])
 

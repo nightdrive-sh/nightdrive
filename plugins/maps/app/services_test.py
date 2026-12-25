@@ -65,6 +65,7 @@ class Services(unittest.TestCase):
         self.assertEqual((self.where(app)["place"]["name"], self.services(app)["mark"], self.where(app)["pin"]), ("Always", "Always", False), "its own mark, no pin")
         app.press("j")
         self.assertEqual(self.where(app)["place"]["name"], "Never")
+        self.assertFalse((app.home / ".local/state/maps/recents.json").exists(), "those the keys go past aren't in Recents")
         app.press("O")
         self.found(app, "Always", "Unknown", "Far")
         self.assertEqual(self.services(app)["mark"], "Never", "the picked one stays on the map")
@@ -131,6 +132,26 @@ class Services(unittest.TestCase):
         self.found(app, "Pump")
         app.press("R")
         self.assertEqual((self.services(app), self.where(app)["route"]["picking"]), ({}, "to"))
+
+    def test_a_wider_window_shows_more(self):
+        app = self.open()
+        app.resize(700)
+        app.call("maps", "kind", "fuel")
+        self.found(app, "Pump")
+        self.assertFalse(self.services(app)["moved"])
+        app.resize(1900)
+        app.until(lambda s: self.services(app)["moved"])
+        self.assertTrue(self.services(app)["moved"])
+
+    def test_the_way_home_has_the_sidebar(self):
+        app = self.open()
+        app.call("maps", "way", str(LAT), str(LNG), str(LAT + 0.01), str(LNG), "car")
+        app.call("maps", "kind", "fuel")
+        self.found(app, "Pump")
+        app.press("Tab", "j")
+        app.until(lambda s: self.where(app)["place"])
+        app.press("Tab", "R")       # the route has a start already: nothing is asked for
+        self.assertEqual((self.services(app), self.where(app)["route"]["picking"]), ({}, ""))
 
     def test_a_failure_and_again(self):
         app = self.open()

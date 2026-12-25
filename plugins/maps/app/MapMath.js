@@ -95,10 +95,11 @@ function tiles(v, w, h, level) {
     const left = x(v.lng, v.zoom) - w / 2, top = y(v.lat, v.zoom) - h / 2
     return (Math.floor((left + w) / at) - Math.floor(left / at) + 1) * (Math.floor((top + h) / at) - Math.floor(top / at) + 1)
 }
-// Whether a view shows clearly more than one looked at before did, both of `w` x `h` px: a fifth of it past an edge
+// Whether a view shows clearly more than one looked at before did, { lng, lat, zoom, wide, high (px) }:
+// a fifth of it past an edge
 function beyond(v, before, w, h) {
     const o = offset(v, before.lng, before.lat), part = Math.pow(2, v.zoom - before.zoom)
-    return Math.abs(o.x) + w / 2 - part * w / 2 > w / 5 || Math.abs(o.y) + h / 2 - part * h / 2 > h / 5
+    return Math.abs(o.x) + w / 2 - part * before.wide / 2 > w / 5 || Math.abs(o.y) + h / 2 - part * before.high / 2 > h / 5
 }
 
 // A route's length and time in words

@@ -24,7 +24,8 @@ ColumnLayout {
         text: root.services.trouble || (root.services.busy ? "Searching…"
             : !root.services.found ? "The area is too large. Zoom in to search."
             : !count ? (root.services.openOnly && root.services.found.length ? "All of them are closed now." : "None here. Move the map or zoom out, and search again.")
-            : (count > root.services.listed ? "The nearest " + root.services.listed + " of " + count : count + " found") + ", by distance from " + (root.services.fromHere ? "you" : "the map's middle"))
+            : !root.services.list.length ? "The nearest " + root.services.listed + " are closed now. The map has " + count + " more, whose hours weren't looked up."
+            : (count > root.services.list.length ? "The nearest " + root.services.list.length + " of " + count : count + " found") + ", by distance from " + (root.services.fromHere ? "you" : "the map's middle"))
         color: root.services.trouble ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Text {
