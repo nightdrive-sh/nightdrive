@@ -207,6 +207,9 @@ the rules ([Making a plugin](../plugins/README.md)).
 `demo [NAME]` opens a web demo from `docs/demos` in the browser, a look or motion drawn on the desk to agree on before
 it is built ([Demos](demos/README.md)); without a name it lists them.
 
+`gpu` shows whose turn it is on an Apple Silicon Mac's GPU, and `gpu run -- CMD` runs a heavy program in a turn of its own
+([The GPU's turn](sandbox.md#the-gpus-turn)).
+
 `bench [ITEM…]` times how fast everything opens, to its first frame: each app (cold: the first start in a new home;
 warm: the next ones), the shell, the launcher and the menus. `bench --list` has the items, `apps` and `desktop` name
 all of either.

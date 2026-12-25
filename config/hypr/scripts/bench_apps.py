@@ -52,6 +52,7 @@ class Bench:
     def __enter__(self):
         if self.tw.locked():
             self.tw.die(self.tw.LOCKED, 4)
+        self.turn = self.tw.take_turn("light")
         self.events = Events().__enter__()
         self.tw.place(self.name, WIDTH, HEIGHT, 1.0)
         return self
@@ -59,6 +60,7 @@ class Bench:
     def __exit__(self, *_):
         self.tw.close(self.name)
         self.events.__exit__()
+        self.turn.release()
 
     def drop_home(self):
         root = self.tw.home_of(self.name)

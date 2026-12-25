@@ -85,6 +85,9 @@ class Desk:
     def stay_awake(self):
         self.calls.append("awake")
 
+    def turn(self):
+        return runner.gpu_turn.Turn()
+
     def rest(self):
         self.calls.append("rest")
 

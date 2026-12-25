@@ -320,6 +320,29 @@ def windows(root, wanted, size, data=()):
     return out, paths
 
 
+def on_gpu(root, base, files, args, isolated, gpu_turn, verify_apps, bench_budget):
+    """The app loads, their budget and the sandbox's shots, in a light turn on the GPU when there are any: (problems,
+    pictures, apps loaded, apps not loaded). testwin takes its own for each --win."""
+    settings = set(files) & verify_apps.reach(root, "config/settings")[0]       # Settings' window isn't a plugin's
+    todo = verify_apps.touched(root, files, verify_apps.deleted_files(root, base) if base else [])
+    shoot = args.shot and not args.no_sandbox
+    if not (settings or todo or shoot):
+        return [], [], [], []
+    try:
+        turn = gpu_turn.take("light")
+    except gpu_turn.NoTurn as e:
+        return [f"apps not loaded and no shots: {e}"], [], [], []
+    with turn:
+        problems, loaded, unloaded = verify_apps.check(root, base, files, isolated, not args.no_sandbox, args.name)
+        costly = {a.split("/")[1]: a for a in loaded}
+        if settings:
+            costly["settings"] = "config/settings"
+        if not problems and 0 < len(costly) <= BUDGETED:
+            problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a))]
+        failed, paths = shots(root, args.name, args.shot) if shoot else ([], [])
+    return problems + failed, paths, loaded, unloaded
+
+
 def main():
     ap = argparse.ArgumentParser(prog="nightdrive verify", description=__doc__.split("\n")[0],
                                  epilog=__doc__.split("\n", 2)[2], formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -346,6 +369,7 @@ def main():
     sys.path.insert(0, HERE)
     import verify_review   # noqa: E402  (whether a new agent reviews the change, #4823)
     import bench_budget    # noqa: E402  (what an app's load may cost, #5925)
+    import gpu_turn        # noqa: E402  (its turn on an Apple Silicon Mac's GPU, #5967)
     import verify_apps     # noqa: E402  (the apps' windows, which the sandbox doesn't load, #4904)
 
     base = args.base or default_base(root)
@@ -358,6 +382,12 @@ def main():
     # new tests count before they are added to git, which discover() goes by
     all_tests = sorted(set(tests.discover(root)) | {f for f in files if f.endswith("_test.py")})
     todo = all_tests if args.all_tests else related_tests(root, files, all_tests)
+    try:
+        if todo:
+            gpu_turn.wait_load()
+    except gpu_turn.NoTurn as e:
+        problems.append(f"tests not run: {e}")
+        todo = []
     failed, ran = run_tests(root, todo, tests) if todo else ([], 0)
     problems += failed
     if any(f.startswith("plugins/") or f.startswith("config/hypr/scripts/plugin-") for f in files):
@@ -366,17 +396,8 @@ def main():
     use_sandbox = not args.no_sandbox and (args.sandbox or desktop or args.shot)
     if use_sandbox:
         problems += sandbox_check(root, args.name)
-    p, loaded, unloaded = verify_apps.check(root, base, files, tests.isolated_env, not args.no_sandbox, args.name)
+    p, paths, loaded, unloaded = on_gpu(root, base, files, args, tests.isolated_env, gpu_turn, verify_apps, bench_budget)
     problems += p
-    costly = {a.split("/")[1]: a for a in loaded}
-    if set(files) & verify_apps.reach(root, "config/settings")[0]:      # Settings' window isn't a plugin's
-        costly["settings"] = "config/settings"
-    if not p and 0 < len(costly) <= BUDGETED:
-        problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a))]
-    paths = []
-    if args.shot and not args.no_sandbox:
-        p, got = shots(root, args.name, args.shot)
-        problems += p; paths += got
     if args.win:
         p, got = windows(root, args.win, args.win_size, [a for c in args.win_copy for a in ("--copy", c)] +
                          (["--fill", os.path.abspath(args.win_fill)] if args.win_fill else []))

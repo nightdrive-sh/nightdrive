@@ -35,7 +35,7 @@ the game's cover:
 - **Fails:** it didn't start, crashed, closed by itself, or its window never came or stayed blank. The picked game says which.
 
 The games take the screen meanwhile, so leave the computer alone; `⌃C` stops, closing the game. Log in to Steam first,
-and quit a game you have open. `nightdrive games check` shows the results with a guess at each failure's cause, and
+and quit a game you have open. On an ARM Mac each game waits for its [turn on the GPU](../../docs/sandbox.md#the-gpus-turn). `nightdrive games check` shows the results with a guess at each failure's cause, and
 `--json` adds the Proton version and the last lines of the log. Each computer keeps its own results, and Claude can read them.
 
 ## Details

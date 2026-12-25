@@ -62,6 +62,11 @@ plain `hl.exec_cmd`: `hypr/scripts/daemon` runs it as `nightdrive-daemon-NAME.se
 A new or changed service (a unit, such a program): `nightdrive sandbox crash` kills them all and says which come back (~1.5 min).
 Each checkout has its own sandbox; a session that needs one apart from others in the same checkout adds `--name ID` to every
 command, and ends with `--name ID down`. `nightdrive sandbox list` shows them all: remove only your own.
+On an Apple Silicon Mac these tools (testwin, sandbox, games check, verify) queue for the GPU by themselves (#5967,
+docs/sandbox.md › The GPU's turn): no `flock` around them; a wait says whom it is for (`nightdrive gpu`), so give the command
+time rather than starting it again. Close a `--keep` window once done, as it holds its turn. Any other program heavy on the GPU (a game, a
+WebEngine page) runs under `nightdrive gpu run -- CMD`. Three sandboxes at most; after a GPU timeout nothing starts (exit
+5): stop and tell the user, never work around it.
 
 **Pitfalls**
 - Menu icons are invisible private-use glyphs in strings. Don't retype those lines, and compare the glyph counts with HEAD.

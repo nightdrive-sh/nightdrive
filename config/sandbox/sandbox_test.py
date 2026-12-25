@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -18,7 +19,9 @@ PODMAN = """#!{python}
 import sys
 a = sys.argv[1:]
 containers, images, used = {containers!r}, {images!r}, {used!r}
-if a[:2] == ["container", "inspect"]:
+if a[0] == "ps" and "StartedAt" in a[-1]:
+    print("\\n".join(f"{{n}}\\t{{1000 + i}}\\t{{r}}\\t{{n[19:] or 'main'}}" for i, (n, r) in enumerate(containers.items())))
+elif a[:2] == ["container", "inspect"]:
     if a[-1] not in containers:
         sys.exit(1)
     print(containers[a[-1]])
@@ -47,14 +50,15 @@ class Sandbox(unittest.TestCase):
         self.env = {"HOME": str(self.home), "PATH": f"{self.home / 'bin'}:{os.environ['PATH']}",
                     "GIT_CEILING_DIRECTORIES": str(self.home)}
 
-    def run_(self, *argv, containers=None, images=(), used=()):
+    def run_(self, *argv, containers=None, images=(), used=(), code=0):
         f = self.home / "bin/podman"
         f.write_text(PODMAN.format(python=sys.executable, containers=containers or {}, images=list(images),
                                    used=list(used), log=str(self.log)))
         f.chmod(0o755)
         p = subprocess.run([str(self.repo / "config/sandbox/sandbox"), *argv], env=self.env, capture_output=True,
                            text=True, timeout=60)
-        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(p.returncode, code, p.stderr)
+        self.said = p.stderr
         return self.log.read_text().splitlines() if self.log.exists() else []
 
     def test_down_all_takes_this_checkouts_named_ones_too(self):
@@ -69,6 +73,41 @@ class Sandbox(unittest.TestCase):
         images = [("aaa", "newest"), ("bbb", "used"), ("ccc", "old"), ("ddd", "older")]
         self.assertEqual(self.run_("prune", images=images, used=["bbb"]),
                          ["rmi localhost/nightdrive-sandbox:old", "rmi localhost/nightdrive-sandbox:older"])
+
+    def mac(self):
+        """As on an Apple Silicon Mac, with a load and a kernel log of its own (gpu_turn.py), and its scripts there."""
+        scripts = self.repo / "config/hypr/scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy(HERE.parent / "hypr/scripts/gpu_turn.py", scripts)
+        gpu = self.home / "gpu"
+        gpu.mkdir()
+        (gpu / "cores").write_text("12")
+        self.env["NIGHTDRIVE_GPU_TEST"] = str(gpu)
+        return gpu
+
+    def test_a_fourth_isnt_started_and_the_oldest_idle_one_is_named(self):
+        self.mac()
+        there = {f"nightdrive-sandbox-{n}": f"/w/{n}" for n in ("a", "b", "c")}
+        cache = self.home / ".cache/nightdrive"
+        for n, age in (("a", 0), ("b", 7200), ("c", 3600)):     # a, started first, is in use
+            (cache / f"sandbox-{n}").mkdir(parents=True)
+            (cache / f"sandbox-{n}/used").write_text("")
+            t = time.time() - age
+            os.utime(cache / f"sandbox-{n}/used", (t, t))
+        for cmd in (("up",), ("shot", "x")):
+            self.assertEqual(self.run_(*cmd, containers=there, code=2), [])
+            self.assertIn("Idle the longest: nightdrive-sandbox-b, last used 2 h ago, of /w/b", self.said)
+            self.assertIn("nightdrive sandbox --name b down", self.said)
+        (cache / "sandbox-b/used").write_text("")
+        (cache / "sandbox-c/used").write_text("")
+        self.run_("up", containers=there, code=2)
+        self.assertIn("None is idle", self.said)
+
+    def test_none_starts_after_a_failed_gpu(self):
+        (self.mac() / "kernel.log").write_text("kernel: asahi: ** GPU timeout **")
+        for cmd in ("up", "crash"):
+            self.assertEqual(self.run_(cmd, code=5), [])
+            self.assertIn("restart the Mac first", self.said)
 
 
 if __name__ == "__main__":

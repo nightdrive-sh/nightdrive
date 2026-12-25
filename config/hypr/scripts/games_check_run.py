@@ -26,6 +26,7 @@ import games_check
 import games_check_steam as steamlog
 import games_library
 import games_running
+import gpu_turn
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ARM = os.uname().machine == "aarch64"
@@ -124,6 +125,14 @@ class Desk:
             self.inhibitor = subprocess.Popen(
                 ["systemd-inhibit", "--what=idle:sleep", "--who=Games", "--why=Checking games", "cat"],
                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def turn(self):
+        """The GPU to the game alone, on an Apple Silicon Mac (gpu_turn.py): a turn for each, so others get theirs between."""
+        try:
+            gpu_turn.wait_load()
+            return gpu_turn.take("heavy")
+        except gpu_turn.NoTurn as e:
+            raise Stop(str(e)) from e
 
     def rest(self):
         if self.inhibitor:
@@ -430,11 +439,14 @@ def run(games, as_json, desk=None):
             ready(desk, root)
             desk.stay_awake()
             for i, g in enumerate(games, 1):
-                if desk.locked():
-                    raise Stop("The screen was locked: unlock it, then check the rest")
-                print(f"{i}/{len(games)} {g['name']}…", file=sys.stderr, flush=True)
-                check = Check(g, desk, root)
-                r = check.result()
+                with desk.turn() as turn:
+                    if turn.waited:
+                        ready(desk, root)       # a game of the user's may have started meanwhile
+                    if desk.locked():
+                        raise Stop("The screen was locked: unlock it, then check the rest")
+                    print(f"{i}/{len(games)} {g['name']}…", file=sys.stderr, flush=True)
+                    check = Check(g, desk, root)
+                    r = check.result()
                 games_check.save(r)
                 done.append(r)
                 print(f"    {games_check.words(r)}", file=sys.stderr, flush=True)
