@@ -54,7 +54,7 @@ def at(p):
 
 
 def short(p):
-    return {"place": p["id"] or at(p), "name": p["name"], "kind": p["kind"], "where": p["brief"], "at": at(p)}
+    return {"place": p["id"] or at(p), "name": p["name"], "kind": osmplace.OLD_KINDS.get(p["kind"], p["kind"]), "where": p["brief"], "at": at(p)}
 
 
 def whole(p):

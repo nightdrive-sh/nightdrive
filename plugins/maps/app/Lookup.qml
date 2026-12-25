@@ -50,7 +50,7 @@ Item {
         return !name || name === found.name ? found : Object.assign({}, found, { name: name, address: found.full || found.address })
     }
     // What is at a point of the map: `at` is { lng, lat, zoom }, and { id, name } of a mark clicked, or a link's { name }.
-    // quiet: a Place of the sidebar's, which Recents needn't have
+    // quiet: a row of the sidebar's with its own kind, which Recents needn't have
     function here(at) {
         const spot = at.lat.toFixed(5) + ", " + at.lng.toFixed(5)
         set({ id: at.id || "", name: at.name || spot, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng, address: [], brief: "",
@@ -63,7 +63,7 @@ Item {
             if (!found) return
             place = Object.assign({}, named(found, at.name), { lat: at.lat, lng: at.lng, zoom: at.zoom || found.zoom, box: null })
             // A name of the link's own: the shop found at the point isn't it, so only the address is taken from there
-            if (at.name && !at.id) place = Object.assign({}, place, { id: "", kind: at.quiet ? "" : "Dropped pin", glyph: "map-pin", details: null })
+            if (at.name && !at.id) place = Object.assign({}, place, { id: "", kind: at.quiet ? at.kind || "" : "Dropped pin", glyph: "map-pin", details: null })
             readAt = Date.now()
             if (!at.quiet) remember(place)
         })

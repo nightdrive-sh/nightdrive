@@ -162,6 +162,7 @@ class Lookup(unittest.TestCase):
 
     def test_an_address_as_its_country_writes_it(self):
         parts = {"street": "Main Street", "number": "10", "city": "Boston", "postcode": "02108", "country": "United States", "cc": "us"}
+        self.assertEqual([osmplace.kind("place", v) for v in ("yes", "city")], ["", "City"], "no kind says only that it is a place")
         self.assertEqual(osmplace.lines(parts), ["10 Main Street", "Boston 02108", "United States"])
         self.assertEqual(osmplace.lines({**parts, "cc": "de"}), ["Main Street 10", "02108 Boston", "United States"])
 

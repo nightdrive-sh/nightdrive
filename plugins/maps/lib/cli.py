@@ -46,7 +46,7 @@ def last():
 
 def tell(p):
     where = f"{p['lat']:.5f},{p['lng']:.5f}"
-    print(f"{p['name']}  ({p['kind']}{', ' + p['brief'] if p['brief'] else ''})  {where}")
+    print(f"{p['name']}  ({', '.join(t for t in (p['kind'], p['brief']) if t)})  {where}")
 
 
 def end(words, lang):

@@ -146,7 +146,7 @@ ShellRoot {
             favourites.last = f.key
             const p = favourites.bare(f)
             if (chargers.isOne(p)) lookup.set(p)
-            else if (!p.id && !(p.address || []).length) lookup.here({ lat: p.lat, lng: p.lng, zoom: p.zoom, name: p.name, exact: true, quiet: true })
+            else if (!p.id && !(p.address || []).length) lookup.here({ lat: p.lat, lng: p.lng, zoom: p.zoom, name: p.name, kind: p.kind, exact: true, quiet: true })
             else { lookup.set(p); lookup.read() }
             if (clicked) map.clear(p); else map.toPlace(lookup.place)
         }

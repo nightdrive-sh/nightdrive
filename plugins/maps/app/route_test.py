@@ -156,6 +156,15 @@ class Route(unittest.TestCase):
         app.call("maps", "card", "no place")
         self.assertEqual(self.where(app)["place"]["name"], "Test Café")
 
+    def test_the_kind_a_place_was_kept_with(self):
+        app = self.open()
+        app.press("4")                  # Stadium, kept as a "Place"
+        self.assertEqual(self.where(app)["place"]["kind"], "", "an old word that said nothing isn't shown")
+        for kind in ("Dropped pin", ""):        # a favourite, or home or a gym, with neither an id nor an address
+            app.call("maps", "card", json.dumps({"key": "k", "name": "Sea" + kind, "kind": kind, "lat": 61.5, "lng": 23.77, "address": []}))
+            app.until(lambda s, kind=kind: (self.where(app)["place"] or {}).get("name") == "Sea" + kind and self.where(app)["place"]["address"])
+            self.assertEqual(self.where(app)["place"]["kind"], kind)
+
     def test_a_narrow_window_has_it_on_the_map(self):
         app = self.open()
         app.press(width=560)

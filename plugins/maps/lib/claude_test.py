@@ -87,6 +87,11 @@ class Claude(unittest.TestCase):
         self.assertEqual((one["name"], one["place"], one["at"], one["note"]), ("Kamppi", "N9", "61.12300,25.45600", "Key under the mat"))
         self.assertEqual(self.ask("route", "--", "kamppi", TO)["from"]["place"], "N9")
 
+    def test_an_old_kind_is_told_in_todays_words(self):
+        self.keep({"id": "", "name": "Fishing spot", "kind": "Place on the map", "brief": "", "lat": 61.1, "lng": 25.4})
+        self.allow(True)
+        self.assertEqual(self.ask("favourites")["favourites"][0]["kind"], "Dropped pin")
+
     def places(self, *rows):
         """The user's Places: (name, centre or None)"""
         for name, centre in rows:

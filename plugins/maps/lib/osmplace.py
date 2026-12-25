@@ -53,7 +53,8 @@ def kind(key, value, tags=None, level=""):
     word = (key if value in ("yes", "") else value).replace("_", " ")
     if key == "shop" and value not in SHOPS:
         word += " shop"
-    return word[:1].upper() + word[1:]
+    word = word[:1].upper() + word[1:]
+    return OLD_KINDS.get(word, word)        # place=yes says nothing
 
 
 def glyph(key, value):
