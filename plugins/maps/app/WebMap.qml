@@ -49,6 +49,13 @@ WebEngineView {
     onNewWindowRequested: r => {}
     onContextMenuRequested: r => r.accepted = true
     onPermissionRequested: p => p.deny()
+    // The window out of sight (another workspace, the lock screen): QtWebEngine (6.11.3) then frees the texture its last
+    // picture is in, takes a new one only with the page's next picture, and a map at rest draws none: it came back black
+    // (#5990). So the page draws one more as the window goes, which waits, and is there in the first frame on return
+    Connections {
+        target: web.Window.window
+        function onSceneGraphAboutToStop() { web.runJavaScript("window.maps && maps.again()") }
+    }
     // Its process gone (a GPU driver's crash, no memory): the page again, a moment later so that a crash at each start
     // doesn't spin
     onRenderProcessTerminated: (status, code) => { console.warn("Maps: the map's process ended (" + code + ")"); again.restart() }

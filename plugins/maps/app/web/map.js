@@ -112,6 +112,8 @@ window.maps = {
     },
     // The charging points: [[lng, lat, kW, 'free' | 'none' | 'unknown', …] …], or null for none
     chargers(given) { setChargers(map, given) },
+    // The same picture once more (WebMap.qml, as the window goes out of sight)
+    again() { if (map) map.triggerRepaint() },
     // The step of it looked at, { lng, lat }, or null
     step(at) { setStep(map, at) },
     // To a view: at once (ms 0), eased, or flown to when it is far
