@@ -30,6 +30,7 @@ VNC_MAX=3840x2400   # the largest display `vnc size` sets (a 4K screen): KWin's 
 VNC_PORT=5901    # on the host's tailnet address (tailscale ip -4); further sandboxes take the next free one
 VNC_PORTS=50     # how far up from VNC_PORT to look for a free one
 MIN_FREE_MB=3000 # up warns below this much available memory: a sandbox takes ~1 GB
+END_S=12         # the longest its desktop is given to end before the container is removed (its steps: `end`)
 IMAGE=nightdrive-sandbox
 
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -177,7 +178,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   for m in "$SHOT_MODE" "$VNC_MODE" "$VNC_MAX"; do
     w=${m%x*} h=${m#*x}; (( w > ${kw:-0} )) && kw=$w; (( h > ${kh:-0} )) && kh=$h
   done
-  podman rm -f -t 0 "$NAME" >/dev/null 2>&1 {starting}>&-   # after it, so its own VNC port counts as free again
+  ( exec {starting}>&-; remove )   # before the port is picked, so its own VNC port counts as free again
   local addr port; addr=$(tailscale ip -4 2>/dev/null | head -1)
   if [[ -n $addr ]]; then   # VNC only on the tailnet address (nightdrive sandbox vnc), a port of its own per sandbox
     port=$(free_port)
@@ -255,12 +256,19 @@ prebuilt() {
   mkdir -p "$state/shots"; image || exit
 }
 
+# The container goes once its desktop has ended (`end` says why), or after END_S: podman exec on one that hangs. Without a
+# turn on the GPU: it frees the GPU, and after a GPU timeout there is no turn to be had
+remove() {
+  timeout -k 1 "$END_S" podman exec -i "$NAME" bash -s <"$here/end" >/dev/null 2>&1
+  podman rm -f -t 0 "$NAME" >/dev/null 2>&1
+}
+
 down() {
   # Only this checkout's container, or the one --name gives: another checkout's is another session's
   local other; other=$(mounted "$NAME")
   [[ -z $named && -n $other && $other != "$repo" && -d $other ]] && die "$NAME runs $other, not this checkout: \
 nightdrive sandbox down there, or nightdrive sandbox --name ${id:-main} down to remove it anyway"
-  podman rm -f -t 0 "$NAME" >/dev/null 2>&1
+  remove
   local f p r n heir=""; r=$(cat "$state/repo" 2>/dev/null); [[ -d $r ]] || r=$repo
   # Another container of the checkout has them mounted over too: they go with that one (crash ends by itself, beside it)
   while read -r n; do

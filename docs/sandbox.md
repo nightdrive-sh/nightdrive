@@ -132,6 +132,8 @@ over each other's.
 `up` won't remove a container of its name that runs another checkout (an older shared one, or two worktrees with the same
 folder name elsewhere), and `down` removes only this checkout's: `--name ID down` removes that one whatever it runs.
 `down --all` removes every container started from this checkout, those with a `--name` too.
+Before a container goes (`up` replaces one too), its apps, then Hyprland, then KWin are asked to end, which takes a second or
+two, so nothing is killed in the middle of its work on the GPU.
 `list` marks a container whose checkout is gone, e.g. a removed worktree: remove it with `--name ID down`.
 
 A Tasks run's sandboxes go by themselves (its worktree's, those with a `--name` too): as its turn ends (and any

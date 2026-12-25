@@ -1,0 +1,48 @@
+#!/bin/bash
+# Ends the desktop in a sandbox's container before it is removed (#5986): `podman rm` alone is a SIGKILL to all of it at
+# once, Hyprland and KWin perhaps in the middle of their work on the GPU, which an Apple Silicon Mac's driver may not take
+# (the hang of 25.12.2026; not proven). A longer `podman rm -t` doesn't help: it asks only PID 1, whose `sleep infinity`
+# ends at once, and the kernel then kills the rest.
+#
+# So from the outside in, each with a SIGTERM and a moment to go: the apps, Hyprland, KWin. What doesn't go in its time is
+# left to the removal. The `sandbox` script gives this to the container's bash on stdin, not by its path there: a container
+# whose checkout is gone, or is an older one, has no such file.
+set -u
+[[ -e /run/.containerenv ]] || { echo "only inside a container: it ends the whole desktop" >&2; exit 2; }
+SESSION_UID=1000                           # nd, in the image
+APPS_TICKS=15 HYPRLAND_TICKS=20 KWIN_TICKS=10   # tenths of a second at the most
+USER_MANAGER_S=4
+
+# The user's processes of one kind: "apps" is all but the desktop's own and what must stay for it. Not listed: this script
+# and its ps, zombies, and `sleep`, whose end is the container's (its main process) or the login session's (crash's)
+pids() {
+  local pid ppid stat comm kind
+  while read -r pid ppid stat comm; do
+    [[ $pid == "$$" || $ppid == "$$" || $stat == Z* ]] && continue
+    case $comm in
+      sleep | podman-init | catatonit | systemd | "(sd-pam)" | dbus-daemon | dbus-broker*) continue ;;
+      Hyprland) kind=hyprland ;;
+      start-hyprland | Xwayland) continue ;;   # they go with Hyprland
+      kwin_wayland*) kind=kwin ;;
+      *) kind=apps ;;
+    esac
+    [[ $kind == "$1" ]] && echo "$pid"
+  done < <(exec ps -U "$SESSION_UID" -o pid=,ppid=,stat=,comm=)
+}
+
+end() {   # KIND TICKS
+  local all tick
+  mapfile -t all < <(pids "$1")
+  (( ${#all[@]} )) || return 0
+  kill -TERM "${all[@]}" 2>/dev/null
+  for (( tick = 0; tick < $2; tick++ )); do   # not `_`: bash sets it to each command's last word
+    sleep 0.1
+    [[ -n $(pids "$1") ]] || return 0
+  done
+}
+
+# crash's container: its systemd would start the services again, so the user's manager ends them itself
+[[ -d /run/systemd/system ]] && timeout "$USER_MANAGER_S" systemctl stop "user@$SESSION_UID.service"
+end apps "$APPS_TICKS"
+end hyprland "$HYPRLAND_TICKS"
+end kwin "$KWIN_TICKS"

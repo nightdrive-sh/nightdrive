@@ -31,6 +31,8 @@ elif a[0] == "ps":
     print("\\n".join(used if "ImageID" in a[-1] else containers))
 elif a[0] == "images":
     print("\\n".join(i if a[-1] == "{{{{.ID}}}}" else f"{{i}} localhost/nightdrive-sandbox:{{t}}" for i, t in images))
+elif a[0] == "exec" and a[-2:] == ["bash", "-s"]:
+    open({log!r}, "a").write(("end " if "end apps" in sys.stdin.read() else "? ") + a[-3] + "\\n")
 elif a[0] in ("rm", "rmi"):
     open({log!r}, "a").write(a[0] + " " + a[-1] + "\\n")
 """
@@ -66,10 +68,12 @@ class Sandbox(unittest.TestCase):
     def test_down_all_takes_this_checkouts_named_ones_too(self):
         there = {"nightdrive-sandbox": str(self.repo), "nightdrive-sandbox-k1": str(self.repo),
                  "nightdrive-sandbox-photos": str(self.home / "dotfiles-photos")}
-        self.assertEqual(self.run_("down", containers=there), ["rm nightdrive-sandbox"])
+        # Each one's desktop is asked to end before it is removed (#5986)
+        self.assertEqual(self.run_("down", containers=there), ["end nightdrive-sandbox", "rm nightdrive-sandbox"])
         self.log.unlink()
         self.assertEqual(self.run_("down", "--all", containers=there),
-                         ["rm nightdrive-sandbox-k1", "rm nightdrive-sandbox"])
+                         ["end nightdrive-sandbox-k1", "rm nightdrive-sandbox-k1",
+                          "end nightdrive-sandbox", "rm nightdrive-sandbox"])
 
     def test_prune_keeps_the_newest_and_those_in_use(self):
         images = [("aaa", "newest"), ("bbb", "used"), ("ccc", "old"), ("ddd", "older")]
