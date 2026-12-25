@@ -61,9 +61,11 @@ ColumnLayout {
         }
     }
     AppSegments {
-        Layout.leftMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 6
-        c: root.c
-        options: [{ label: "Car", tip: "By car", keys: "m" }, { label: "Bike", tip: "By bike", keys: "m" }, { label: "On foot", tip: "On foot", keys: "m" }]
+        Layout.fillWidth: true
+        Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 6
+        c: root.c; glyphs: true; fills: true
+        options: [{ label: "Car", glyph: "car", tip: "By car", keys: "m" }, { label: "Bike", glyph: "bike", tip: "By bike", keys: "m" },
+                  { label: "On foot", glyph: "footprints", tip: "On foot", keys: "m" }]
         current: root.route.modes.indexOf(root.route.mode)
         onPicked: i => root.route.go(root.route.modes[i])
     }

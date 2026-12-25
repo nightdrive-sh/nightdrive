@@ -55,9 +55,10 @@ AppSidebar {
     }
     AppSegments {
         visible: root.steps && root.chargers.byCar && !!root.route.way
-        Layout.leftMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
-        c: root.c
-        options: [{ label: "Steps", tip: "Step-by-step directions" }, { label: "Chargers", tip: "Charging points along the route", keys: "e" }]
+        Layout.fillWidth: true
+        Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
+        c: root.c; glyphs: true; fills: true        // as RoutePane's switch above it, so the two line up
+        options: [{ label: "Steps", glyph: "list", tip: "Step-by-step directions" }, { label: "Chargers", glyph: "ev-charger", tip: "Charging points along the route", keys: "e" }]
         current: root.charging ? 1 : 0
         onPicked: i => root.sideAsked(i === 1)
     }
