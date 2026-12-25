@@ -130,6 +130,8 @@ def places(a):
     words = [" ".join(w.split()) for w in (a.start, *a.via, a.end)]
     out = [told(w, names, shown, a.lang) for w in words]
     for i in range(len(out)):
+        # There and back: the same words are the same place, not one of that name near the far end
+        out[i] = out[i] or next((out[n] for n in range(i) if words[n].lower() == words[i].lower()), None)
         if not out[i]:
             other = next((p for p in (*reversed(out[:i]), *out[i + 1:]) if p), None)
             found = photon.search(words[i], other and (other["lat"], other["lng"]), None, 1, a.lang)

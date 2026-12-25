@@ -64,7 +64,7 @@ Item {
         const i = route.add(p)
         lookup.close()
         services.close()
-        if (i >= 0) toast.show("Added as stop " + Stops.letter(i + 1), { action: "Undo", run: back(trip, before, () => dropNear(p, i + 1)) })
+        if (i >= 0) toast.show("Added as stop " + Stops.letter(i + 1), { action: "Undo", run: back(trip, before, () => dropNear(p, i + 1, before)) })
     }
     function goBack() {
         if (!open) return
@@ -72,7 +72,7 @@ Item {
         if (!route.returnable) return
         const p = route.from, trip = route.trip, before = route.places
         route.goBack()
-        toast.show("Returns to " + p.name, { action: "Undo", run: back(trip, before, () => dropNear(p, before.length)) })
+        toast.show("Returns to " + p.name, { action: "Undo", run: back(trip, before, () => dropNear(p, before.length, before)) })
     }
     // An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`
     function back(trip, before, otherwise) {
@@ -84,10 +84,11 @@ Item {
             before.forEach(route.name)         // an address that came meanwhile isn't in them
         }
     }
-    // The place away where it is nearest to `at` among the route's: it may be there again, by the user's own hand
-    function dropNear(p, at) {
+    // The place added away, where it is nearest to `at` among the route's. Not when it is there no more often than before it
+    // was added: that one was given another in its place, and those left are the user's own
+    function dropNear(p, at, before) {
         const its = route.places.map((o, n) => n).filter(n => route.same(route.places[n], p)).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))
-        if (its.length) route.drop(its[0])
+        if (its.length > before.filter(o => route.same(o, p)).length) route.drop(its[0])
     }
     // Whether it is the same route for an Undo. A place being picked is let go: its slot may not be there after it
     function still(trip) {

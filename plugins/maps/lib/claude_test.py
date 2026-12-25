@@ -88,6 +88,13 @@ class Claude(unittest.TestCase):
         d = self.ask("route", "--", FROM, FROM, TO)
         self.assertEqual((d["from"], [p["at"] for p in d["stops"]], len(d["parts"])), (d["to"], ["60.18680,24.92710"], 2), "there and back")
 
+    def test_the_same_words_are_the_same_place(self):
+        lookup_test.Service.asked.clear()
+        d = self.ask("route", "--", "kamppi", "Kamppi", TO)
+        self.assertEqual(d["from"], d["to"])
+        searched = [a for a in map(str, lookup_test.Service.asked) if "kamppi" in a.lower()]
+        self.assertEqual(len(searched), 1, "searched for once: near the far end it could be another of that name")
+
     def test_favourites_only_when_allowed(self):
         self.keep({**COTTAGE, "name": "Kamppi"})
         self.assertIn("Your favourites", self.refused("favourites"))

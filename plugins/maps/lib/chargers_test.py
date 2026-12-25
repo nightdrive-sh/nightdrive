@@ -10,10 +10,12 @@ import time
 import unittest
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import charge_service  # noqa: E402
+import chargers  # noqa: E402
 import fintraffic  # noqa: E402
 import route_service  # noqa: E402
 import tariff  # noqa: E402
@@ -129,6 +131,20 @@ class Chargers(unittest.TestCase):
         self.assertIn("availability unknown", words)
         self.assertEqual(self.run_it("cli.py", "chargers", "--near=59.33,18.06").stdout, "No charging points nearby. Only Finland is covered.\n")
         self.assertIn("Give a location", self.run_it("cli.py", "chargers").stderr)
+
+    def test_there_and_back(self):
+        # 20 km east and back on the other carriageway, some metres nearer the sites
+        out = [[25 + n / 1000, 60.2] for n in range(361)]
+        line = out + [[lng - 0.0004, 60.20005] for lng, _ in reversed(out)]
+        sites = [{"id": str(n), "lat": 60.201 + n / 2000, "lng": 25.05 + n / 20} for n in range(5)]
+        s = chargers.source
+        with mock.patch.multiple(s, sites=lambda: {"sites": sites}, states=lambda: {"states": {}, "read": 0, "trouble": ""}, tariffs=lambda: {"tariffs": {}}), \
+             mock.patch.multiple(chargers, fit=lambda *_: {"x": 1}, named=lambda p: {"id": p["id"]}, operators=lambda p: [], _priced=lambda *_: {}):
+            there = chargers.along({"line": out, "metres": 20000})["sites"]
+            both = chargers.along({"line": line, "metres": 40000})["sites"]
+        self.assertEqual([p["id"] for p in both], list("01234"))
+        for a, b in zip(there, both):
+            self.assertAlmostEqual(a["metres"], b["metres"], delta=60, msg="where the car first comes by")
 
     def test_the_strongest_taken(self):
         for p in ("0992", "0991"):

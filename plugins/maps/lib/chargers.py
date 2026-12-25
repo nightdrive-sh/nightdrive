@@ -18,6 +18,7 @@ WORDS = {"mcs": "MCS", "ccs": "CCS", "chademo": "CHAdeMO", "type2": "Type 2", "s
 CHOICES = ("ccs", "type2", "chademo")
 KIND, GLYPH = "Charging point", "ev-charger"
 ASIDE = 2000            # metres from a route, as the crow flies
+AGAIN = 50              # a way back by the same road is as near, give or take this (its corners, the other carriageway)
 FAST = 50               # kW: along a route, unless a power is asked for; slower ones are for where one stays
 NEAR = 60               # metres: a saved place this near a site is that site
 FAR = 50000             # metres: nothing further off is near a point
@@ -195,11 +196,14 @@ def along(way, connector="", power=0, aside=ASIDE):
         row = pieces and fit(site, now["states"], connector, power)
         if not row:
             continue
-        # Whole metres: a way back by the same road is as near, and the site belongs where the car first comes by
-        off, gone = min((round(off), gone) for off, gone in (_beside(site, line[i], line[i + 1]) for i in pieces))
+        # Where the car first comes by, there and back: the nearest spot of the first pass that is about as near as any
+        spots = [_beside(site, line[i], line[i + 1]) for i in pieces]
+        least = min(spots)[0]
+        first = min(gone for off, gone in spots if off <= least + AGAIN)
+        off, gone = min(s for s in spots if first <= s[1] <= first + ASIDE / 2)
         if off <= aside:
             out.append({**named(site), "operators": operators(site), **_priced(site, row, costs, connector),
-                        "metres": round(gone * scale), "aside": off})
+                        "metres": round(gone * scale), "aside": round(off)})
     out.sort(key=lambda r: r["metres"])
     return {"sites": out, "read": now["read"], "trouble": now["trouble"], "country": source.COUNTRY}
 

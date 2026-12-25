@@ -91,6 +91,16 @@ class RoundTrip(unittest.TestCase):
         self.found(app, 2)
         self.assertEqual((self.route(app)["stops"], self.route(app)["marks"]), (["Shop"], ["A", "B", "C"]), "Undo takes the added one, not the start")
 
+    def test_an_undo_after_the_end_was_given_another(self):
+        app = self.open()
+        self.back(app)
+        app.press("Tab", "g", "g", "j", "j", "Return", *"60.172, 24.95", "Return")
+        app.until(lambda s: not self.route(app)["picking"])
+        self.found(app, 2)
+        app.press("ctrl+z")
+        r = self.route(app)
+        self.assertEqual((r["from"], r["to"], r["marks"]), ("Testikatu 1", "60.17200, 24.95000", ["A", "B", "C"]), "the start stays")
+
 
 if __name__ == "__main__":
     unittest.main()
