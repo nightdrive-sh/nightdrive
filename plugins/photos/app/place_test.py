@@ -63,6 +63,26 @@ class Folder(placeapp.Case):
         now = self.still()
         self.assertEqual((now["view"], now["open"], now["top"]), ("Trip", "", was["top"]))
 
+    def test_a_photo_gone_that_the_index_still_has(self):
+        """A slow machine: the window opens on the index as it was, before the library is gone through (#5998)"""
+        was = self.went()
+        self.restart()
+        (self.top / "Trip/090.jpg").unlink()
+        commands, go = self.app.parent / "bin", self.root / "go"
+        commands.unlink()
+        commands.mkdir()
+        (commands / "photos").write_text(f"""#!/bin/bash
+[[ $1 == watch ]] && until [[ -e '{go}' ]]; do sleep 0.05; done
+exec '{ROOT}/plugins/photos/bin/photos' "$@"
+""")
+        (commands / "photos").chmod(0o755)
+        self.launch()
+        self.assertTrue(until(lambda: self.read().get("open") == "Trip/090.jpg", 30), self.log())
+        go.touch()
+        self.assertTrue(until(lambda: self.read()["count"] == PHOTOS - 1, 30), self.read())
+        now = self.still()
+        self.assertEqual((now["view"], now["open"], now["top"]), ("Trip", "", was["top"]))
+
     def test_a_folder_gone_leaves_the_timeline(self):
         self.went()
         self.restart()

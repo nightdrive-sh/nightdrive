@@ -34,6 +34,7 @@ ShellRoot {
         readonly property string name: view === "" ? "Timeline" : view === store.trash ? "Trash" : Words.name(view)
         property var left: ({})                 // view → where it was left: { y, file }
         property var going: null                // the photo to pick in the view that comes
+        property string putBack: ""             // the photo that the start opened again, not the user
         function show(name, file) {
             if (viewer.open) viewer.close()
             if (name === view && !file) return
@@ -52,8 +53,13 @@ ShellRoot {
                 if (store.photos.length || !store.reading) going = null
                 grid.show(store.photos, g.y, g.file, g.top)
                 if (g.seek && grid.index >= 0) grid.pick(grid.index)
-                if (g.open && g.file && grid.file === g.file) viewer.show(grid.index)
-            } else grid.photos = store.photos
+                if (g.open && g.file && grid.file === g.file) { viewer.show(grid.index); putBack = g.file }
+            } else {
+                // The index has a photo deleted while the window was away until the library is gone through. Another one in
+                // its place would be one the user never opened (#5998)
+                if (putBack && viewer.open && viewer.photo.file === putBack && !store.held && !grid.became[putBack] && !store.photos.some(p => p.file === putBack)) viewer.gone()
+                grid.photos = store.photos
+            }
             if (!going && !keep.live) keep.done()
         }
         // One in the other's place: a notification's Open may come while either is there

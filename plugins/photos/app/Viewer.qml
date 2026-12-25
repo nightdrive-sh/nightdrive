@@ -40,6 +40,8 @@ Item {
         grid.reveal(grid.index)
         stage.close(spot(grid.index))
     }
+    // The photo open is no more, and none takes its place
+    function gone() { open = false; stage.close(null) }
     // The photo's tile in the stage
     function spot(i) {
         const r = grid.place(i)
@@ -61,7 +63,7 @@ Item {
         function onLayChanged() {
             if (!root.open) return
             const p = root.grid.photos[root.grid.index]
-            if (!p) { root.open = false; stage.close(null); return }
+            if (!p) { root.gone(); return }
             const same = p.file === root.photo.file || root.grid.became[root.photo.file] === p.file     // moved, perhaps
             root.grid.away = p.file
             if (same) { if (p !== root.photo) stage.refresh(p); return }
