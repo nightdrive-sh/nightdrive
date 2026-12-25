@@ -139,6 +139,7 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | `--once`, `--expires WHEN`, `--on-expire TEXT` | Fires once; is removed at WHEN (`2h`, `23:00`, `2026-12-24 18:00`), with a notification if you give one |
 | `--alarm TEXT` | An alarm: a big card on the main display and a sound every 20 s until you acknowledge it, through Do not disturb. Its title is the rule's `--label` |
 | `--hold TEXT` | On a request only: before it happens, a card on the main display shows TEXT with Cancel and the action (Sleep, Lock…); Enter goes on, Esc cancels, and after a minute it goes on by itself |
+| `--hub` | The Hub's machine runs it, not this computer (below) |
 | `--login` | On a state: fires on how it stands as you log in too, not only when it changes (below) |
 | `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below). On a request, the request doesn't happen and the rule's actions do |
 
@@ -167,12 +168,35 @@ it already was. A `--for` count starts from that first value all the same.
 With `--login` the first value fires too: `nightdrive rules add place.current --if 'place eq work' --login --run
 'systemctl --user start lan-mouse.service'` starts Lan Mouse on getting to work and on logging in there.
 
+### On the Hub
+
+With `--hub` a rule runs on [the Hub's machine](hub.md#rules-on-the-hub) also while this computer is off, and never on
+this computer:
+
+```sh
+nightdrive rules add clock --at 22:30 --hub --tool home_assistant_set --args '{"entity": "light.hall", "action": "off"}'
+nightdrive rules add home_assistant.state --if 'entity eq binary_sensor.leak' --if 'state eq on' --hub --notify 'Water!'
+```
+
+- **Marking one:** `rules hub ID on` moves a rule there and `off` back. So does Settings › Behaviour › Your rules, or
+  Ctrl+Enter on it in the launcher. Claude can mark one as it makes it.
+- **It waits for** a time (`clock`) or a Home Assistant entity; a `--while` is an entity's state. Every other signal is
+  known only on the computer.
+- **It does** a notification on your phone, and in Home Assistant only this, by the entity's id: on and off (lights,
+  switches, fans, thermostats, media players, helpers), brightness, closing a cover, locking a lock, running a scene
+  or a button (which may open something, as may a switch wired to a door: those are for you to leave out). No unlocking or opening, not in a scene either, and no script, automation, command or Claude, whatever
+  Access allows.
+- **A time** is by the clock of the computer that made the rule, also when the Hub is in another time zone.
+- `rules list` says when it last ran and what failed.
+- When Home Assistant alone can do it all (its sensor, its light), its own automation is the better place: Claude can
+  make one. A rule on the Hub is for what needs your phone's notification or sits with your other rules.
+
 ### Looking after rules
 
 - `rules list`, `show ID`, `remove ID` (then `restore ID`) and `rules test TOPIC key=value` (which rules would fire
   now); `--json` everywhere.
 - The launcher's Tools › Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications
-  (Enter mutes one). Enter twice on a rule removes it. Settings › Behaviour has the rules and the default notifications too.
+  (Enter mutes one). Enter twice on a rule removes it, Ctrl+Enter moves one the Hub can run there or back. Settings › Behaviour has the rules and the default notifications too.
 - `rules remove all` removes your own rules (Claude's too), not reminders, scheduled commands, Mail's watches or quick
   tasks' rules. The last 20 removals can be restored, each with everything it took.
 

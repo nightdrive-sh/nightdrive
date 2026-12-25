@@ -392,6 +392,34 @@ python3-cryptography; nothing there needs sudo. Settings › Hub shows whether i
   when the address is new to this computer (`nightdrive hub setup you@server rules update`, once). After the Hub is set up again, run `rules on` again.
 - **Its log:** `journalctl --user -u nightdrive-hub-rules` on that machine.
 
+## Rules on the Hub
+
+A [rule](signals.md#on-the-hub) marked for the Hub runs on the Hub's machine and never on your computer, so it works with
+the computer off: "at 22:30 turn the hall light off", "when the leak sensor goes on, tell my phone". Rules by a
+time that only notify need nothing more than `rules on` above. Those with Home Assistant need a service of their own:
+
+```sh
+nightdrive hub setup you@server rules ha on    # or here; --new-token asks for another token
+nightdrive hub setup you@server rules ha off
+```
+
+- **A Home Assistant user for it:** make one that isn't an administrator (Settings › People › Users), sign in as it, and
+  create a long-lived token under its profile › Security. An administrator's token isn't taken. Home Assistant has no
+  finer rights: with that token anyone could switch any device, so it is kept as follows.
+- **The token there:** encrypted with that machine's own key (systemd-creds). Only the service reads it, under a user that
+  exists only for it. It isn't synced or kept on your computer, and that machine's root could still get at it.
+- **Needs there:** sudo (it asks), systemd 250 or newer, the system's Python 3, and a way to Home Assistant: https, or
+  plain http over Tailscale. `ha on` tries your computer's Home Assistant addresses from there.
+- **When something fails:** your phone is told once. Nothing is tried again later, so no light comes on hours late: a
+  time that passed over two minutes ago with the service stopped is skipped. Home Assistant out of reach for 15 minutes
+  is told too, when a rule waits for its states.
+- **With the Hub's machine off** these rules don't run anywhere.
+- **Updating:** `nightdrive update` lists `nightdrive hub setup you@server rules ha update`, as it needs sudo.
+- **Its log:** `sudo journalctl -u nightdrive-hub-home` on that machine.
+
+**The Hub moved to another machine:** the token doesn't move with it. On the new machine run `rules on`, then
+`rules ha on` with a new token. On the old one run `rules ha off`, and delete the old token in Home Assistant.
+
 ## Chat on the Hub
 
 [Chat](../plugins/chat/README.md) (a prototype) can keep its connection on the Hub's machine, so your channels stay

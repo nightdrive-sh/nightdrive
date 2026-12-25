@@ -17,7 +17,7 @@ class Hub(Page):
         w = self.window()
         self.row(w, "Hub", "5 min ago")
         s = self.inside(w, "hub", "Sync now")
-        self.assertEqual(names(s), ["Sync now", "Address", "The Hub’s backup", "Tasks", "Mail's notes", "Reminders",
+        self.assertEqual(names(s), ["Sync now", "Address", "The Hub’s backup", "Tasks", "Mail's notes", "Reminders and rules",
                                     "Syncs on every change, here or on the Hub"])
         self.to(w, "Sync now")
         w.app.press("Return")
@@ -29,6 +29,8 @@ class Hub(Page):
         self.to(w, "Address")
         w.app.press("c")
         w.says("cat ~/copied", "https://hub.example.ts.net:8470")
+        made.put(w.app.home, "hub", made.hub(reminders={"on": True, "where": "me@box", "home": True}))
+        self.row(w, "Reminders and rules", "On the Hub while this computer is off, with Home Assistant")
         made.put(w.app.home, "hub", made.hub(state="offline"))
         self.row(w, "Sync now", "Out of reach: the changes wait here")
         made.put(w.app.home, "hub", made.hub(state="hub_changed", url="https://hub.example.ts.net:8470/a b"))

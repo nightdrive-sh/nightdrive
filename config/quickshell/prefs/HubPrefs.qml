@@ -40,13 +40,13 @@ Scope {
     // [{ id, name, glyph, said }]
     readonly property var apps: Object.keys(st.lines || {}).map(a => ({ id: a, name: names[a] || a.charAt(0).toUpperCase() + a.slice(1),
         glyph: glyphs[a] || "folder-sync", said: a === "remind" ? reminders : st.lines[a] }))
-    readonly property var names: ({ settings: "Settings sync", "mail-notes": "Mail's notes", remind: "Reminders" })
+    readonly property var names: ({ settings: "Settings sync", "mail-notes": "Mail's notes", remind: "Reminders and rules" })
     readonly property var glyphs: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic", deck: "disc-3", snippets: "text-cursor-input",
                                      "mail-notes": "sticky-note", settings: "sliders-horizontal", remind: "alarm-clock", podcasts: "podcast", maps: "map" })
-    // Whether the Hub's machine tells the phone a reminder while this computer is off (#5733): an app line of its own
-    // only says that a sync went, and nothing goes until the service is set up
+    // Whether the Hub's machine tells the phone a reminder and runs the rules marked for it while this computer is off
+    // (#5733), and has Home Assistant for them (#5735): an app line of its own only says that a sync went, and nothing goes until the service is set up
     readonly property string reminders: (st.reminders || {}).on === true
-        ? "On your phone while this computer is off · " + (st.lines || {}).remind
+        ? "On the Hub while this computer is off" + (st.reminders.home ? ", with Home Assistant" : "") + " · " + (st.lines || {}).remind
         : "On this computer only. On your phone while it is off: nightdrive hub setup USER@HOST rules on (docs: Hub)"
     // live: nightdrive-hub-live.service, which syncs within seconds of a change here or on the Hub (#4069)
     readonly property bool live: st.live !== false

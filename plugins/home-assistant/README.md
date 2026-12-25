@@ -70,6 +70,7 @@ one's name says a door, gate or lock, but keep such a relay out of Claude's reac
 - **One connection:** one service keeps a single connection to Home Assistant while any rule names one (`nightdrive-home-assistant-signals.service`), and none while no rule does.
 - **Presence:** Claude sees a person's, a phone's or a presence sensor's state on the bus only with Access › Home Assistant › Presence.
 - **An admin's token:** Home Assistant lets only an admin's token follow the changes. With an ordinary user's, a notification says the rules on devices don't run.
+- **With the computer off:** a rule marked for the Hub follows its entity from the Hub's machine, with an ordinary user's token ([Rules on the Hub](../../docs/hub.md#rules-on-the-hub)).
 
 Homepage: https://www.home-assistant.io
 Needs: a Home Assistant server

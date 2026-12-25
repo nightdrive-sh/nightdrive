@@ -168,10 +168,26 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 `rules/` is `nightdrive-hub-rules` (docs/hub.md › Reminders on the Hub, #5733): a client of the Hub on its machine that
 tells a computer's reminder on the phone when the computer hasn't. `server.py` follows the collection `remind`, `due.py`
 says which are due, `rules_setup.py` is `hub setup … rules on|off|update` and `nightdrive update`'s step. It runs from
-five files (`FILES` there) copied to that machine. The computer's side: `config/signals/remind_hub.py` (what each file in
+the files (`FILES` there) copied to that machine. The computer's side: `config/signals/remind_hub.py` (what each file in
 the collection is), `lib/remind_rule.py`, `config/hypr/scripts/remind_answers.py`; the sending is Companion's
 (`config/companion/lib/phones.py`), shared with Chat's notifier. Tests: `rules_test.py`, `computer_test.py` (real computers
 against the Hub in memory), `rules_setup_test.py` (a fake machine).
+
+### Rules
+
+Rules marked for the Hub (docs/hub.md › Rules on the Hub, #5735) are files of the same collection. The Hub itself
+knows nothing of them.
+
+| File | What |
+| --- | --- |
+| `rules/shelf.py`, `rules/runner.py` | What both services share: the collection as a client sees it, and running rules (once, never late, failures told) |
+| `rules/server.py` | `nightdrive-hub-rules`: reminders, and rules of a time and a notification |
+| `rules/home.py`, `rules/ha.py` | `nightdrive-hub-home`: rules with Home Assistant, a system service that alone has the token, and its connection |
+| `rules/rules_ha_setup.py` | `hub setup … rules ha on|off|update` |
+| `config/signals/rules_hub_check.py` | What such a rule may be. Checked on the computer as it is made and on the Hub before each run |
+| `config/signals/rules_hub.py` | The computer's side: the mark, the files, what the Hub said back |
+
+Tests: `runner_test.py`, `home_test.py`, `home_away_test.py` (a made-up Home Assistant, `fakehome.py`), `rules_ha_setup_test.py`.
 
 ## Ask Claude on the Hub's machine
 

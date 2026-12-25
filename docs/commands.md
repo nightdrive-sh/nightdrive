@@ -133,7 +133,7 @@ this screen* (a click stops it); `connect viewing` and `connect viewers` list th
 | `nightdrive places add work` | Names the Wi-Fi network you're on; `centre home LAT LON` gives a location its circle for your phone ([Locations](reminders.md#locations)) |
 | `nightdrive notifications` | The latest ones (`--limit N`); `dnd on` and `off` is Do Not Disturb, `send "Title" "Text"` shows one (`--app NAME`), `remove TAG` takes it away |
 | `nightdrive signals watch` | Nightdrive's events in one stream, as they come ([Signals](signals.md#commands)) |
-| `nightdrive rules add` | Does something when an event comes ([Rules](signals.md#rules)) |
+| `nightdrive rules add` | Does something when an event comes ([Rules](signals.md#rules)); `rules hub ID on` runs it on the Hub ([On the Hub](signals.md#on-the-hub)) |
 | `nightdrive alarm "Text"` | An alarm that sounds until acknowledged |
 | `nightdrive inbox` | Messages to look at later ([Inbox](inbox.md#the-command)) |
 

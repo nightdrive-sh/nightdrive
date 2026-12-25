@@ -836,11 +836,13 @@ The Hub's collection `remind`, JSON files each written by one side only (config/
 
 | File | By | What |
 | --- | --- | --- |
-| `service.json` | `rules on` | `{on, hub, service, code, setup}`: the service is there: on which Hub (its id), and which one tells |
+| `service.json` | `rules on` | `{on, hub, service, code, setup, rules?, ha?}`: the service is there: on which Hub (its id), and which one tells; `rules` 1: it runs rules; `ha` `{service, code}`: the one with Home Assistant (`rules ha on`) |
 | `push/HOST.json` | the computer | `{key, subs}`: its push key and its phones |
 | `waiting/HOST/ID.json` | the computer | `{id, at, message}`: a reminder that waits, gone once told or cancelled |
 | `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
 | `answers/HOST/ID.json` | a phone | the answer, below |
+| `rules/HOST/ID.json` | the computer | a rule marked for the Hub, whole (docs/signals.md › On the Hub) |
+| `ran/HOST/ID.json` | the service | `{id, at, error?}`: when that rule last ran |
 | `places/HOST/DEVICE.json` | a phone | its arrivals and leavings: Places, below |
 
 The phone reads `service.json` first: `on`, and its `hub` the Hub that answers, or nobody would read the answer.
