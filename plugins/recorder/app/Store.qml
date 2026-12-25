@@ -14,6 +14,7 @@ Item {
 
     // --- The recording being made ---
     property string state: "idle"              // idle, recording, paused
+    property bool told: false                  // the status has been read: idle is known, not only the start's own
     property string name: ""
     property string recMic: ""                 // the mic it records from ("" the default input)
     property real elapsedAt: 0                 // its seconds when the status was read…
@@ -41,6 +42,7 @@ Item {
         if (state !== "paused") resumeMic = ""
         elapsedAt = st.elapsed || 0
         readAt = now = Date.now()
+        told = true
     }
 
     // --- The recordings ---

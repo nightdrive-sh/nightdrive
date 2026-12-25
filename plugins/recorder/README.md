@@ -29,6 +29,8 @@ Recordings are saved in `~/Recordings` (Settings › the folder), each as one WA
 
 A Bluetooth headset (AirPods and the like) is in the microphone list even while it only plays: recording from it switches it to its headset mode, where music sounds poorer, until the recording is saved.
 
+After a restart, an update or a crash Recorder opens on the same recording, paused where it was. Closed by you it opens on the newest one.
+
 ## Transcripts
 
 A saved recording is transcribed at once (Settings › Transcribe when saved), offline with Voxtype's models, into `NAME.txt` beside it: a paragraph for

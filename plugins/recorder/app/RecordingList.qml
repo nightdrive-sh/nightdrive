@@ -12,6 +12,7 @@ Item {
     required property var app
     required property var store
     required property var marks
+    readonly property alias view: view
 
     // The header: "Recordings" and how many, level with the view's
     Text {
