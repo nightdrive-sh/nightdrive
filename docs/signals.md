@@ -174,7 +174,7 @@ With `--hub` a rule runs on [the Hub's machine](hub.md#rules-on-the-hub) also wh
 this computer:
 
 ```sh
-nightdrive rules add clock --at 22:30 --hub --tool home_assistant_set --args '{"entity": "light.hall", "action": "off"}'
+nightdrive rules add clock --at 22:30 --hub --tool home_assistant_set --args '{"entity": "light.hall", "state": "off"}'
 nightdrive rules add home_assistant.state --if 'entity eq binary_sensor.leak' --if 'state eq on' --hub --notify 'Water!'
 ```
 

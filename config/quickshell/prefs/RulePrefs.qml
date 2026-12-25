@@ -44,7 +44,7 @@ Scope {
     }
     function hubSaid(x) {
         return hubWrong(x) || (x.on_hub && x.on_hub.at ? "Last ran " + day(x.on_hub.at)
-            : x.hub ? "Also while this computer is off, and never on it" : "Then also while this computer is off, and never on it")
+            : x.hub ? "The Hub runs it instead of this computer, which can be off" : "Instead of this computer, which can then be off")
     }
 
     // ================= Words =================
