@@ -8,6 +8,7 @@ VM and ten sandboxes on it at once (#5958). So the tools that start such program
   light   an app of ours in a test window, a sandbox starting: LIGHT_MOST at once, none beside a heavy one
 
     nightdrive gpu [--json]                      # who has the turn, who waits, the load, whether the GPU has failed
+    nightdrive gpu log [N] [--json]              # the last N turns, how each ended, and the GPU's timeouts (gpu_history.py)
     nightdrive gpu run [--light] [--load] -- CMD # CMD in a turn (heavy unless --light); --load: once the load is down too
 
 A turn is a flock on files in $XDG_RUNTIME_DIR/nightdrive/gpu, so one that dies gives its turn back by itself. `turn` is
@@ -36,7 +37,11 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gpu_history  # noqa: E402
 import gpu_log  # noqa: E402
+import gpu_who  # noqa: E402
+import signal_from  # noqa: E402
+from gpu_who import ancestors, parent, words  # noqa: E402,F401  (parent: the tests')
 
 OLD = "/tmp/cold-start-gpu.lock"
 LIGHT_MOST = 2
@@ -47,7 +52,7 @@ NO_TURN = 5             # the exit code without a turn
 # Programs known to be heavy by their name; an app of ours is when its QML has a WebEngine view (Maps)
 HEAVY = re.compile(r"(.*\.)?(godot|steam|muvm|brave|chrom(e|ium)|google-chrome|firefox|electron|blender)([-_.\d].*)?", re.I)
 # A folder a test gives instead of the machine: its load, cores and kernel.log, and the locks
-TEST = "NIGHTDRIVE_GPU_TEST"
+TEST = gpu_history.TEST
 IN_TURN = "NIGHTDRIVE_GPU_TURN"     # light or heavy, for what `gpu run` starts: a script that wraps itself in it looks at it
 PR_SET_PDEATHSIG = 1
 
@@ -147,58 +152,11 @@ def locks(pid, wanted):
     return out
 
 
-def parent(pid):
-    try:
-        with open(f"/proc/{pid}/stat", "rb") as f:
-            return int(f.read().rpartition(b")")[2].split()[1])
-    except (OSError, IndexError, ValueError):
-        return 0
-
-
-def ancestors(pid):
-    while (pid := parent(pid)) > 1:
-        yield pid
-
-
 def above():
     """The turn this process, or what started it, has already: "heavy", "light" or ""."""
     wanted = {path("turn"), path("old")}
     kinds = {k for pid in (os.getpid(), *ancestors(os.getpid())) for k in locks(pid, wanted).values()}
     return "heavy" if "heavy" in kinds else "light" if "light" in kinds else ""
-
-
-def words(pid):
-    """A program in a few words: "TESTWIN-41: qs -p app (pid 42, dotfiles-5967, #5967, 3 min)"."""
-    def read(name):
-        try:
-            with open(f"/proc/{pid}/{name}", "rb") as f:
-                return f.read().decode(errors="replace").split("\0")
-        except OSError:
-            return []
-    argv = [a for a in read("cmdline") if a] or ["?"]
-    env = dict(v.partition("=")[::2] for v in read("environ"))
-    names = [os.path.basename(a) for a in argv]
-    if "testwin_proc.py" in names:
-        head, argv = env.get("NIGHTDRIVE_TESTWIN", "testwin") + ": ", argv[names.index("testwin_proc.py") + 1:]
-    elif "testwin" in names[:4] and "--" in argv:
-        head, argv = "testwin: ", argv[argv.index("--") + 1:]
-    elif "gpu_turn.py" in names and "--" in argv:
-        head, argv = "", argv[argv.index("--") + 1:]
-    elif names[0] == "flock":
-        head, argv = "", argv[2:]
-    else:
-        head, argv = "", argv[1:] if names[0].startswith("python") and len(argv) > 1 else argv
-        argv = [a for a in argv if a != "-I"]
-    text = head + " ".join(argv).replace(os.path.expanduser("~"), "~")
-    about = [f"pid {pid}"]
-    try:
-        about.append(os.path.basename(os.readlink(f"/proc/{pid}/cwd")))
-        about.append(f"{round((time.time() - os.stat(f'/proc/{pid}').st_mtime) / 60)} min")
-    except OSError:
-        pass
-    if env.get("NIGHTDRIVE_TASK", "").isdigit():
-        about.insert(1, "#" + env["NIGHTDRIVE_TASK"])
-    return f"{text[:90]}{'…' if len(text) > 90 else ''} ({', '.join(about)})"
 
 
 def everyone():
@@ -240,19 +198,39 @@ class Turn:
 
     def __init__(self):
         self.held, self.kind, self.waited = {}, "", False
+        self.id = ""        # in the log, until its end is there
+        self.how = None     # gpu_history.outcome() of what ran in it, when that is known
 
     def __enter__(self):
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, kind, e, _):
+        if isinstance(e, SystemExit):
+            self.how = self.how or {"code": e.code if isinstance(e.code, int) else int(e.code is not None)}
+        elif e:
+            self.how = self.how or {"why": f"stopped by {kind.__name__}: {e}"[:200]}
         self.release()
 
     def drop(self, name):
         os.close(self.held.pop(name))
 
-    def release(self):
-        for name in list(self.held):
-            self.drop(name)
+    def release(self, why=""):
+        turn, self.id = self.id, ""
+        try:
+            if turn:        # before the next one's start
+                gpu_history.write("ended", turn, how=self.how or {"why": why})
+        finally:
+            for name in list(self.held):
+                self.drop(name)
+
+    def hand(self, env):
+        """env for a keeper (testwin_proc.py) that takes the turn over with fds(): it tells the log how it ended."""
+        return {**env, gpu_history.HANDED: f"{self.id} {gpu_history.file()}"} if self.id else env
+
+    def handed(self, pid):
+        if self.id:
+            gpu_history.write("handed", self.id, pid=pid, began=gpu_who.began(pid))
+            self.id = ""
 
     def fds(self):
         """A light window left open keeps its place, but not OLD: a forgotten one would hold up Cold Start's own flock,
@@ -353,7 +331,7 @@ def take(kind="light", with_load=False):
         if not applies() or load() < cores():
             turn.waited = turn.waited or waited
             return turn
-        turn.release()
+        turn.release("given back, as the load had risen meanwhile")
         waited = True
 
 
@@ -364,11 +342,14 @@ def take_now(kind):
     refuse_failed()
     has = above()
     if has == "heavy" or has == kind:
+        turn.id = gpu_history.ask(kind, inside=True)
+        gpu_history.write("started", turn.id)
         return turn
     if has:
         raise NoTurn("this runs inside a light turn on the GPU, and needs a heavy one: start it on its own")
     turn.kind = kind
     os.makedirs(folder(), mode=0o700, exist_ok=True)
+    turn.id = gpu_history.ask(kind, inside=False)
     until, told = time.monotonic() + WAIT, said_once()
     tell = lambda: told(kind)       # noqa: E731
     op = fcntl.LOCK_EX if kind == "heavy" else fcntl.LOCK_SH
@@ -385,9 +366,11 @@ def take_now(kind):
         turn.drop("gate")
         if turn.waited:
             refuse_failed()         # by the one waited for
-    except BaseException:
+    except BaseException as e:
+        turn.how = {"refused": str(e) or type(e).__name__}
         turn.release()
         raise
+    gpu_history.write("started", turn.id)
     return turn
 
 
@@ -460,15 +443,21 @@ def run(cmd, kind, with_load):
     env = {**os.environ, IN_TURN: kind}
     if not applies():
         os.execvpe(cmd[0], cmd, env)
-    with take(kind, with_load):
+    with take(kind, with_load) as turn:
         # Ended with this process, whose turn is over then. Its locks aren't passed on: what the command leaves running
         # (a sandbox's container) would hold them
-        libc = ctypes.CDLL(None)
-        child = subprocess.Popen(cmd, env=env, preexec_fn=lambda: libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0))
+        libc, passed, asked = ctypes.CDLL(None), {signal.SIGTERM, signal.SIGHUP}, []
+        signal.pthread_sigmask(signal.SIG_BLOCK, passed)        # for signal_from, which tells the log who sent them
+        child = subprocess.Popen(cmd, env=env, preexec_fn=lambda: (
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, passed), libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)))
         signal.signal(signal.SIGINT, signal.SIG_IGN)        # the terminal sends it to the command too
-        for sig in (signal.SIGTERM, signal.SIGHUP):
-            signal.signal(sig, lambda n, _: child.send_signal(n))
+
+        def pass_on(sig, by):
+            asked.append({"signal": gpu_history.name(sig), "by": by})
+            child.send_signal(sig)
+        signal_from.listen(passed, pass_on)
         code = child.wait()
+        turn.how = gpu_history.outcome(code, asked[0] if asked else None)
     return code if code >= 0 else 128 - code
 
 
@@ -496,6 +485,12 @@ def status(as_json):
 
 
 def main(argv):
+    if argv[:1] == ["log"]:
+        p = argparse.ArgumentParser(prog="nightdrive gpu log", description="The last turns on the GPU, and its timeouts")
+        p.add_argument("most", nargs="?", type=int, default=gpu_history.SHOWN, metavar="N")
+        p.add_argument("--json", action="store_true")
+        a = p.parse_args(argv[1:])
+        return gpu_history.show(a.most, a.json)
     if argv[:1] != ["run"]:
         p = argparse.ArgumentParser(prog="nightdrive gpu", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
         p.add_argument("--json", action="store_true")

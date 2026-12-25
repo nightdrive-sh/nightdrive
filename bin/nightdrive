@@ -136,7 +136,7 @@ usage() {
   row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots, whether it needs a review), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
   row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, record, keys, close, list, check)"
-  row "gpu [run -- CMD]"         "Whose turn it is on an Apple Silicon Mac's GPU (--json); run: a command in a turn of its own (--light, --load)"
+  row "gpu [run -- CMD]"         "Whose turn it is on an Apple Silicon Mac's GPU (--json); run: a command in a turn of its own (--light, --load); log [N]: the last turns and timeouts"
   row "bench [ITEM…]"            "How fast the apps, the launcher, the menus and the shell open, and the change since the last time (--json, --list)"
   row "demo [NAME]"              "A web demo of a look or motion, from docs/demos, in the browser (--print: its address); without a name, the list"
   row "software-catalog"         "Rebuild Install › Software's lists from Flathub"

@@ -86,6 +86,7 @@ OUTPUT_TIMEOUT = 5       # s for the output to come at its size, and the window 
 SLOT_TIMEOUT = 120       # s to wait for room on the test screen while other windows fill it
 SLOT_RETRY = 0.5         # s between looks for room
 DEFAULT_WAIT = 1.5       # s after the window comes, for it to draw before the picture
+QUIT_GRACE = 1           # s after its windows are closed for the program to end by itself, before SIGTERM
 CLOSE_GRACE = 3          # s after SIGTERM before SIGKILL
 LOG_LINES = 20           # of the program's output, when no window came
 CHECK_TIME = 2.5         # s the check's window runs
@@ -301,6 +302,27 @@ def layer_closed(name):
         "WlrKeyboardFocus.None, as Files' Quick Look does")
 
 
+def ended(pid, wait):
+    end = time.monotonic() + wait
+    while alive(pid):
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+def quits(name, pid):
+    """Whether the program ends as its user would end it, by its window. SIGTERM ends one that doesn't handle it (a game)
+    at once, in the middle of its work on the GPU, which may be what hung a Mac's (#5983)."""
+    try:
+        wins = clients_on(name)
+        for c in wins:
+            hyprctl("dispatch", f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
+    except (OSError, subprocess.SubprocessError):      # a Hyprland that doesn't answer: the program must end all the same
+        return False
+    return bool(wins) and ended(pid, QUIT_GRACE)
+
+
 def close(name):
     """A test window: its program, its windows and its slot. The test screen stays."""
     try:
@@ -311,7 +333,7 @@ def close(name):
     except OSError as e:                # the window is closed all the same
         print(f"testwin: its recording: {e}", file=sys.stderr)
     st = read_slot(name)
-    if st and st["pid"] != os.getpid() and alive(st["pid"]):
+    if st and st["pid"] != os.getpid() and alive(st["pid"]) and not quits(name, st["pid"]):
         for sig in (signal.SIGTERM, signal.SIGKILL):
             if sig == signal.SIGKILL:       # testwin_proc.py didn't end them in time, and won't now
                 send(sig, descendants(st["pid"]))
@@ -319,10 +341,7 @@ def close(name):
                 os.killpg(st["pid"], sig)
             except (ProcessLookupError, PermissionError):
                 break
-            end = time.monotonic() + CLOSE_GRACE
-            while time.monotonic() < end and alive(st["pid"]):
-                time.sleep(0.1)
-            if not alive(st["pid"]):
+            if ended(st["pid"], CLOSE_GRACE):
                 break
     for c in clients_on(name):
         hyprctl("dispatch", f'hl.dsp.window.close({{ window = "address:{c["address"]}" }})')
@@ -523,15 +542,19 @@ def ipc(name, args):
     return subprocess.run(["qs", "ipc", "--pid", str(wins[0]["pid"]), *args], env=env).returncode
 
 
-def start(name, cmd, env, w, h, timeout, fds=()):
+def start(name, cmd, env, w, h, timeout, turn=None):
     """cmd in env (make_home's) as test window name, its slot taken already: its process once its window is there. Its
-    output goes to NAME.log. fds: its turn on the GPU, which its keeper holds as long as it runs, after --keep too."""
+    output goes to NAME.log. turn: its own on the GPU, which its keeper holds as long as it runs, after --keep too, and
+    tells the log how it ended."""
     if not shutil.which(cmd[0], path=env.get("PATH")):
         die(f"{cmd[0]}: no such command")
     log = open(os.path.join(DIR, f"{name}.log"), "w")
     # Under testwin_proc.py, which keeps what it starts together, in a process group of its own, so close() ends it all
-    proc = subprocess.Popen([sys.executable, "-I", testwin_proc.__file__, *cmd], env=env, stdin=subprocess.DEVNULL,
-                            stdout=log, stderr=log, start_new_session=True, pass_fds=fds)
+    proc = subprocess.Popen([sys.executable, "-I", testwin_proc.__file__, *cmd], env=turn.hand(env) if turn else env,
+                            stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
+                            pass_fds=turn.fds() if turn else ())
+    if turn:
+        turn.handed(proc.pid)
     write_slot(name, {**read_slot(name), "pid": proc.pid})
     end = time.monotonic() + timeout
     screen = read_slot(name)["output"]
@@ -584,13 +607,17 @@ def run(args):
     w, h = parse_size(args.size)
     if args.shot and locked():
         die(LOCKED, 4)      # before the program starts: its picture would be black
-    turn = take_turn("heavy" if args.heavy else gpu_turn.weight(args.cmd))
+    with take_turn("heavy" if args.heavy else gpu_turn.weight(args.cmd)) as turn:
+        opened(args, w, h, turn)
+
+
+def opened(args, w, h, turn):
     name = f"{WINDOW}{os.getpid()}"
     # The slot first, so the window has its place as it maps; the program's pid is written over ours once it runs
     screen = place(name, w, h, args.scale)
     kept = False
     try:
-        proc = start(name, args.cmd, make_home(name, args), w, h, args.timeout, turn.fds())
+        proc = start(name, args.cmd, make_home(name, args), w, h, args.timeout, turn)
         time.sleep(args.wait)
         layer_closed(name)
         shot, colour = shoot(name, args.shot) if args.shot else (None, None)
@@ -620,16 +647,15 @@ def check(as_json):
         die("needs Quickshell (qs)")
     if locked():
         die(LOCKED, 4)
-    turn = take_turn("light")
     name = f"{WINDOW}{os.getpid()}"
-    place(name, 300, 200, 1.0)
-    with tempfile.TemporaryDirectory() as tmp:
+    with take_turn("light") as turn, tempfile.TemporaryDirectory() as tmp:
+        place(name, 300, 200, 1.0)
         with open(os.path.join(tmp, "shell.qml"), "w") as f:
             f.write(PROBE % {"tick": CHECK_TICK})
         os.symlink(KIT, os.path.join(tmp, "kit"))
         try:
             env = make_home(name, argparse.Namespace(real_home=False, copy=(), fill=None))
-            start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], env, 300, 200, WINDOW_TIMEOUT, turn.fds())
+            start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], env, 300, 200, WINDOW_TIMEOUT, turn)
             time.sleep(CHECK_TIME)
             typed = send_keys(name, [chord(k) for k in CHECK_KEYS]) == "typed"
             time.sleep(0.3)

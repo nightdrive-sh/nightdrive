@@ -18,6 +18,10 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gpu_history  # noqa: E402
+import signal_from  # noqa: E402
+
 VARIABLE = "NIGHTDRIVE_TESTWIN"
 DEPTH = 64                    # ancestors looked at, at most
 PR_SET_CHILD_SUBREAPER = 36   # linux/prctl.h
@@ -99,17 +103,27 @@ def end_rest(asked):
             pass
 
 
+def note(turn, how):
+    if turn[0]:
+        gpu_history.write("ended", turn[0], turn[1], how=how)
+
+
 def keep(cmd):
     """Run cmd and wait for it: its exit code, 128 + the signal that ended it, 127 when it can't be run. SIGTERM is
     passed on to all it started, whatever their groups, once: the program is in a session of its own, so a signal to
-    this one's group doesn't reach it twice (Chromium takes a second one as a kill). If it stays, it is killed."""
+    this one's group doesn't reach it twice (Chromium takes a second one as a kill). If it stays, it is killed. How it
+    ended goes to the log of the GPU's turns, when testwin gave this process its turn (#5983)."""
     libc = ctypes.CDLL(None, use_errno=True)
     if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
         print(f"testwin: prctl: {os.strerror(ctypes.get_errno())}", file=sys.stderr)
         return 127
-    asked = set()
+    turn = os.environ.pop(gpu_history.HANDED, "").partition(" ")[::2]     # its id and the log
+    asked, by, killed, over = set(), [], [], []
 
-    def end(*_):
+    def end(sig, sender):
+        if over:
+            return
+        by.append({"signal": gpu_history.name(sig), "by": sender})
         if not asked:
             signal.setitimer(signal.ITIMER_REAL, KILL_AFTER)
         new = set(descendants(os.getpid())) - asked
@@ -124,19 +138,23 @@ def keep(cmd):
             signal.pthread_sigmask(signal.SIG_UNBLOCK, ending), libc.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)))
     except OSError as e:
         print(f"testwin: {cmd[0]}: {e.strerror}", file=sys.stderr)
+        note(turn, {"why": f"not started: {e.strerror}"})
         return 127
-    signal.signal(signal.SIGALRM, lambda *_: send(signal.SIGKILL, [program.pid]))
-    for sig in ending:
-        signal.signal(sig, end)
-    signal.pthread_sigmask(signal.SIG_UNBLOCK, ending)
+
+    def kill(*_):
+        killed.append(f"it hadn't ended {KILL_AFTER:g} s after it was asked to")
+        send(signal.SIGKILL, [program.pid])
+    signal.signal(signal.SIGALRM, kill)
+    signal_from.listen(set(ending), end)
     while True:
         pid, status = os.waitpid(-1, 0)     # the orphans' too, or they would stay as zombies
         if pid == program.pid:
             break
-    for sig in (*ending, signal.SIGALRM):       # its pid may be another process's from here on
-        signal.signal(sig, signal.SIG_IGN)
+    over.append(True)
+    signal.signal(signal.SIGALRM, signal.SIG_IGN)       # its pid may be another process's from here on
     end_rest(asked)
     code = os.waitstatus_to_exitcode(status)
+    note(turn, gpu_history.outcome(code, by[0] if by else None, killed[0] if killed else ""))
     return code if code >= 0 else 128 - code
 
 

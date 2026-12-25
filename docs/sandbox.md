@@ -164,6 +164,13 @@ whom they wait for. On other computers nothing changes.
 `nightdrive gpu run [--light] [--load] -- CMD`; without `--light` it is heavy, `--load` waits for the load too. `CMD` finds
 `NIGHTDRIVE_GPU_TURN` set. A turn ends with the program that has it, however that ends.
 
+`nightdrive gpu log [N]` prints the last turns (20, or `N`; `--json`): who had each, how long, and how it ended: an exit
+code, a signal and who sent it, or killed without a word. After a GPU timeout it also says who had the turn then, who
+waited, which turns had just ended, and which programs outside the queue had the GPU open. The kernel doesn't say which
+of them hung it. The log is on this machine alone, in `~/.local/state/nightdrive/gpu-turns.jsonl`. A script that locks
+`/tmp/cold-start-gpu.lock` by hand (`flock`, as Cold Start's older ones do) is waited for but gets no line there: only a
+timeout's record names it.
+
 ## Display and VNC
 
 The display sizes are constants at the top of `config/sandbox/sandbox`. Screenshots are taken at 3024x1964, scale 2 (the

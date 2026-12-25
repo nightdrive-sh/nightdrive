@@ -14,8 +14,15 @@ SAID = ["journalctl", "-k", "-q", "-o", "cat", "-n", "1", "-g", TIMED_OUT]
 # 25.12.2026, so nothing more is started on it after that either
 FAILED = TIMED_OUT + r"|^asahi .*GPU timeout"
 FAILED_SAID = [*SAID[:-1], FAILED]
+# Each of those as it comes, with its time, first the last ten minutes' (gpu_timeout.py)
+FOLLOW_FAILED = ["journalctl", "-k", "-q", "-o", "json", "--output-fields=MESSAGE", "-f", "--no-tail", "--since=-600s", "-g", FAILED]
 
 
 def follow(since_s):
     """The command that prints each such line as it comes, first those of the last since_s seconds."""
     return ["journalctl", "-k", "-q", "-o", "cat", "-f", "--no-tail", f"--since=-{int(since_s)}s", "-g", TIMED_OUT]
+
+
+def since(at):
+    """The command that prints the driver's lines from the Unix time `at` on."""
+    return ["journalctl", "-k", "-q", "-o", "cat", f"--since=@{at:.0f}", "-g", "^asahi "]

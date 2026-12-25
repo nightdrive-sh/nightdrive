@@ -13,6 +13,9 @@ On 25.12.2026 the GPU stopped at night and the user found a dark screen in the m
 Then the state graphics.stuck goes on, and Companion pushes it to the phone, once (companion/lib/stuckpush.py): the
 screen is dark, so a notification wouldn't be seen. Nothing is restarted: programs still run, and their work would be lost.
 
+Beside that it writes who was on the GPU at each timeout, one the GPU recovers from too, in the log of its turns
+(gpu_timeout.py, #5983; `nightdrive gpu log`).
+
 Hyprland may stop only a while after the kernel's line, so it is looked at for WATCH_S after the last one. The hang is
 over once it has answered OVER times in a row, or no Hyprland runs as often; a file in the bus's folder (memory, gone with a restart of the computer)
 keeps that it was told, so a restart of this service doesn't tell it again.
@@ -25,6 +28,7 @@ sys.path.insert(0, os.path.realpath(os.path.join(HERE, "../../hypr/scripts")))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import gpu_log  # noqa: E402
+import gpu_timeout  # noqa: E402
 import session_env  # noqa: E402
 import wire  # noqa: E402
 from sender import Sender  # noqa: E402
@@ -162,6 +166,8 @@ def main():
         print(f"graphics: following the kernel's log for {directory}", flush=True)
     lines = Lines(gpu_log.follow(WATCH_S))
     lines.start()
+    if not args.print:
+        gpu_timeout.watch()
     try:
         follow(Graphics(send, told), lines)
     except KeyboardInterrupt:
