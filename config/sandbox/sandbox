@@ -247,8 +247,13 @@ crash() {
   return $rc
 }
 need_up() { running || { echo "(sandbox not up, starting it)" >&2; ( up_in_turn ) >&2 || exit; }; }
-# Room is looked for before the turn too, not to wait for one only to be refused
-up_in_turn() { python3 -I "$here/room.py" "$NAME" || exit; in_turn _up; }
+# Room is looked for before the turn too, not to wait for one only to be refused; and the image is built before it, as that
+# takes ten minutes and no GPU
+up_in_turn() { python3 -I "$here/room.py" "$NAME" || exit; prebuilt; in_turn _up; }
+prebuilt() {
+  command -v podman >/dev/null || return 0      # up says it
+  mkdir -p "$state/shots"; image || exit
+}
 
 down() {
   # Only this checkout's container, or the one --name gives: another checkout's is another session's
@@ -344,7 +349,7 @@ case ${1:-} in
   check) "$repo/config/hypr/scripts/size-guard" "$repo"; guard=$?
          need_up; in_box check | sed -E 's#/home/nd/nightdrive/##g; s#/home/nd/\.config/(hypr|quickshell|topbar)/#config/\1/#g'
          (( guard == 0 && PIPESTATUS[0] == 0 )) ;;
-  crash) load=(--load); in_turn _crash "${@:2}" ;;
+  crash) prebuilt; load=(--load); in_turn _crash "${@:2}" ;;
   _crash) crash "${@:2}" ;;
   shot) shot "${2:-}" ;;
   ipc) need_up

@@ -29,10 +29,14 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gpu_log  # noqa: E402
 
 OLD = "/tmp/cold-start-gpu.lock"
 LIGHT_MOST = 2
@@ -40,9 +44,8 @@ WAIT = 1800             # s for a turn, or for the load to come down, before giv
 TICK = 15               # s between looks at who has it while waiting
 SETTLE = 20             # s between two that waited for the load: it is a minute's average, and would let all in at once
 NO_TURN = 5             # the exit code without a turn
-FAILED = "GPU timeout|Job timed out on the DRM scheduler"
 # Programs known to be heavy by their name; an app of ours is when its QML has a WebEngine view (Maps)
-HEAVY = re.compile(r"(godot|steam|muvm|brave|chrom(e|ium)|google-chrome|firefox|electron|blender)([-_.\d].*)?", re.I)
+HEAVY = re.compile(r"(.*\.)?(godot|steam|muvm|brave|chrom(e|ium)|google-chrome|firefox|electron|blender)([-_.\d].*)?", re.I)
 # A folder a test gives instead of the machine: its load, cores and kernel.log, and the locks
 TEST = "NIGHTDRIVE_GPU_TEST"
 IN_TURN = "NIGHTDRIVE_GPU_TURN"     # light or heavy, for what `gpu run` starts: a script that wraps itself in it looks at it
@@ -96,12 +99,15 @@ def failure():
     """This boot's last kernel line of a failed GPU, or "" (none, or a log this user can't read)."""
     said = fake("kernel.log")
     if said is not None:
-        return next((line for line in reversed(said.splitlines()) if re.search(FAILED, line)), "")
+        return next((line for line in reversed(said.splitlines()) if re.search(gpu_log.FAILED, line)), "")
     try:
-        return subprocess.run(["journalctl", "-k", "-b", "-q", "--no-pager", "-o", "short", "-n", "1", "-g", FAILED],
-                              capture_output=True, text=True, timeout=20).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
+        p = subprocess.run(gpu_log.FAILED_SAID, capture_output=True, text=True, timeout=20)
+        problem = p.stderr.strip()      # none found is exit 1 too, but says nothing
+    except (OSError, subprocess.SubprocessError) as e:
+        p, problem = None, str(e)
+    if problem:
+        say(f"(can't tell whether the GPU has failed, going on: {problem})")
+    return p.stdout.strip() if p else ""
 
 
 def refuse_failed():
@@ -320,8 +326,38 @@ def place(turn, until, tell):
         time.sleep(0.5)
 
 
-def take(kind="light"):
-    """A Turn, waiting for it. NoTurn when the GPU has failed or it doesn't come in WAIT s."""
+def give_way(turn, until, tell):
+    """Before a light one: those who wait for OLD by hand aren't at the gate, and the kernel would let one light turn
+    after another in beside the one they wait for. So none more comes until they have had theirs."""
+    old = path("old")
+    while True:
+        kinds = [locks(d, {old}).get(old) for d in os.listdir("/proc") if d.isdigit()]
+        if not ("light" in kinds and "" in kinds):
+            return
+        turn.waited = True
+        tell()
+        if time.monotonic() >= until:
+            raise NoTurn(gave_up())
+        time.sleep(0.5)
+
+
+def take(kind="light", with_load=False):
+    """A Turn, waiting for it. NoTurn when the GPU has failed or it doesn't come in WAIT s. with_load: and for the load,
+    looked at again once the turn has come, which may take long."""
+    if not with_load:
+        return take_now(kind)
+    waited = False
+    while True:
+        waited = wait_load() or waited
+        turn = take_now(kind)
+        if not applies() or load() < cores():
+            turn.waited = turn.waited or waited
+            return turn
+        turn.release()
+        waited = True
+
+
+def take_now(kind):
     turn = Turn()
     if not applies():
         return turn
@@ -339,6 +375,7 @@ def take(kind="light"):
     try:
         grab(turn, "gate", fcntl.LOCK_EX, until, tell)
         if kind == "light":
+            give_way(turn, until, tell)
             place(turn, until, tell)
         grab(turn, "turn", op, until, tell)
         try:
@@ -355,11 +392,14 @@ def take(kind="light"):
 
 
 def wait_load():
-    """Until the load is under the core count, for a tool that brings much of it (a run of tests)."""
+    """Until the load is under the core count, for a tool that brings much of it (a run of tests): whether it waited.
+    One comes SETTLE s after another, also when the load is low: a minute's average hasn't the first one's yet."""
     if not applies():
-        return
+        return False
+    refuse_failed()
     os.makedirs(folder(), mode=0o700, exist_ok=True)
-    until, turn, most, told = time.monotonic() + WAIT, Turn(), cores(), False
+    until, turn, most, told = time.monotonic() + WAIT, Turn(), cores(), ""
+    looked = time.monotonic()
     stamp = path("load-start")
 
     def settling():
@@ -372,14 +412,18 @@ def wait_load():
         while (now := load()) >= most or settling():
             if time.monotonic() >= until:
                 raise NoTurn(f"the load has stayed over {most} for {round(WAIT / 60)} min ({now:.0f})")
-            if not told and now >= most:
-                say(f"Waiting for the load to come under {most}: it is {now:.0f}")
-            told = True
+            if time.monotonic() - looked >= TICK:
+                looked = time.monotonic()
+                refuse_failed()
+            why = f"to come under {most}: it is {now:.0f}" if now >= most else "of one that began just now to show"
+            if why.split(":")[0] != told:       # not at each change of the number
+                told = why.split(":")[0]
+                say(f"Waiting for the load {why}")
             time.sleep(1)
-        if told or turn.waited:
-            with open(stamp, "w", encoding="utf-8"):
-                pass
-            os.utime(stamp)
+        with open(stamp, "w", encoding="utf-8"):
+            pass
+        os.utime(stamp)
+        return bool(told) or turn.waited
 
 
 def weight(cmd):
@@ -394,6 +438,9 @@ def weight(cmd):
         if HEAVY.fullmatch(os.path.basename(p.rstrip("/"))):
             return "heavy"
         app = os.path.dirname(p) if p.endswith(".qml") else p
+        command = os.path.realpath(shutil.which(p) or p)
+        if os.path.basename(os.path.dirname(command)) == "bin":     # an app's own command: plugins/maps/bin/maps
+            app = os.path.join(os.path.dirname(os.path.dirname(command)), "app")
         if not os.path.isfile(os.path.join(app, "shell.qml")):
             continue
         for name in os.listdir(app):
@@ -410,12 +457,10 @@ def weight(cmd):
 # The command
 
 def run(cmd, kind, with_load):
-    if with_load:
-        wait_load()
     env = {**os.environ, IN_TURN: kind}
     if not applies():
         os.execvpe(cmd[0], cmd, env)
-    with take(kind):
+    with take(kind, with_load):
         # Ended with this process, whose turn is over then. Its locks aren't passed on: what the command leaves running
         # (a sandbox's container) would hold them
         libc = ctypes.CDLL(None)

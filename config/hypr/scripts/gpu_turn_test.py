@@ -138,6 +138,19 @@ class OldName(Case):
                 self.assertEqual(self.start("flock", "-n", str(self.dir / "old.lock"), "true").wait(10), 1)
             self.assertEqual(self.start("flock", "-n", str(self.dir / "old.lock"), "true").wait(10), 0)
 
+    def test_light_ones_dont_pass_who_waits_for_it(self):
+        first, _ = self.holder("--light", name="a")
+        waiter = self.flock("sh", "-c", f"touch {self.dir}/got; sleep 60")
+        self.until(lambda: gpu_turn.locks(waiter.pid, {gpu_turn.path("old")}) == {gpu_turn.path("old"): ""})
+        _, later = self.run_("--light", name="b")
+        time.sleep(1)
+        self.assertFalse(later.exists())
+        first.terminate()
+        self.until((self.dir / "got").exists)
+        self.assertFalse(later.exists())
+        os.killpg(waiter.pid, signal.SIGKILL)
+        self.until(later.exists)
+
     def test_a_tool_run_under_it_doesnt_wait_for_itself(self):
         p = self.flock("sh", "-c", f"{sys.executable} -I {SCRIPT} run -- true; exit $?")
         self.assertEqual(p.wait(10), 0)
@@ -175,12 +188,12 @@ class Nested(Case):
 
 class Refusals(Case):
     def test_after_a_failed_gpu(self):
-        self.set(kernel_log="Dec 25 kernel: usb 1-1: new device\n")
+        self.set(kernel_log="usb 1-1: new device\n")
         gpu_turn.take("heavy").release()
-        for line in ("Dec 25 00:37:58 kernel: asahi 406400000.gpu: ** GPU timeout nya~!!!!! **",
-                     "Dec 25 00:46:07 kernel: asahi: QueueJob 2: Job timed out on the DRM scheduler, things will break"):
-            self.set(kernel_log=line + "\nDec 25 kernel: later\n")
-            with self.assertRaisesRegex(gpu_turn.NoTurn, "restart the Mac first.*Dec 25 00:"):
+        for line in ("asahi 406400000.gpu: ** GPU timeout nya~!!!!! **",
+                     "asahi 406400000.gpu: QueueJob 2: Job timed out on the DRM scheduler, things will break"):
+            self.set(kernel_log=line + "\nlater\n")
+            with self.assertRaisesRegex(gpu_turn.NoTurn, "restart the Mac first.*asahi"):
                 gpu_turn.take("light")
             p = self.start(sys.executable, "-I", SCRIPT, "run", "--", "touch", str(self.dir / "ran"))
             self.assertEqual(p.wait(10), gpu_turn.NO_TURN)
@@ -190,22 +203,43 @@ class Refusals(Case):
         first, _ = self.holder(name="a")
         second, started = self.run_(name="b")
         self.until(lambda: gpu_turn.everyone()[1] == [second.pid])
-        self.set(kernel_log="kernel: ** GPU timeout **")
+        self.set(kernel_log="asahi 1.gpu: ** GPU timeout **")
         first.terminate()
         self.assertEqual(second.wait(10), gpu_turn.NO_TURN)
         self.assertFalse(started.exists())
 
     def test_load(self):
         gpu_turn.wait_load()
-        self.assertFalse((self.dir / "load-start").exists())        # no wait, so the next one needn't settle
+        self.assertEqual(self.lines, [])
+        with mock.patch.object(gpu_turn, "WAIT", 0.1), self.assertRaises(gpu_turn.NoTurn):
+            gpu_turn.wait_load()        # one right after it, before its load shows
+        (self.dir / "load-start").unlink()
         self.set(load="80")
         with mock.patch.object(gpu_turn, "WAIT", 0.1), self.assertRaisesRegex(gpu_turn.NoTurn, "over 12"):
             gpu_turn.wait_load()
         with mock.patch.object(gpu_turn.time, "sleep", lambda _: self.set(load="11")):
-            gpu_turn.wait_load()
+            self.assertTrue(gpu_turn.wait_load())
         self.assertIn("Waiting for the load to come under 12: it is 80", self.lines)
         # The next one waits for this one's load to show in the average
         with mock.patch.object(gpu_turn, "WAIT", 0.1), self.assertRaises(gpu_turn.NoTurn):
+            gpu_turn.wait_load()
+
+    def test_the_load_is_looked_at_again_once_the_turn_has_come(self):
+        first, _ = self.holder(name="a")
+        second, started = self.run_("--load", name="b")
+        self.until(lambda: gpu_turn.everyone()[1] == [second.pid])
+        self.set(load="90")
+        first.terminate()
+        self.until(lambda: gpu_turn.everyone() == ([], []))     # it gave the turn back
+        time.sleep(0.5)
+        self.assertFalse(started.exists())
+        self.set(load="2")
+        os.utime(self.dir / "load-start", (1, 1))
+        self.until(started.exists)
+
+    def test_a_failed_gpu_is_said_before_the_load(self):
+        self.set(kernel_log="asahi 1.gpu: ** GPU timeout **", load="80")
+        with self.assertRaisesRegex(gpu_turn.NoTurn, "restart the Mac"):
             gpu_turn.wait_load()
 
     def test_only_on_an_apple_silicon_macs_own_session(self):
@@ -218,7 +252,7 @@ class Refusals(Case):
 
 class Testwin(Case):
     def test_none_opens_after_a_failed_gpu(self):
-        self.set(kernel_log="kernel: ** GPU timeout **")
+        self.set(kernel_log="asahi 1.gpu: ** GPU timeout **")
         p = self.start(sys.executable, os.path.join(HERE, "testwin"), "--", "touch", str(self.dir / "ran"))
         self.assertEqual(p.wait(10), gpu_turn.NO_TURN)
         self.assertFalse((self.dir / "ran").exists())
@@ -241,9 +275,15 @@ class Weight(Case):
             (self.dir / name).mkdir()
             (self.dir / name / "shell.qml").write_text("import QtQuick\n")
             (self.dir / name / "View.qml").write_text(qml)
+        for name in ("maps", "mail"):
+            (self.dir / f"p-{name}" / "bin").mkdir(parents=True)
+            (self.dir / f"p-{name}" / "bin" / name).write_text("")
+            (self.dir / name).rename(self.dir / f"p-{name}" / "app")
+            (self.dir / name).symlink_to(self.dir / f"p-{name}" / "app")
         d = str(self.dir)
         for cmd, kind in ((["qs", "-p", d + "/maps"], "heavy"), (["sh", "-c", f"qs -p {d}/maps/shell.qml"], "heavy"),
-                          (["qs", "-p", d + "/mail"], "light"), (["kitty"], "light"), (["/usr/bin/godot", "--path", "."], "heavy"),
+                          (["qs", "-p", d + "/mail"], "light"), (["kitty"], "light"), ([d + "/p-maps/bin/maps"], "heavy"), ([d + "/p-mail/bin/mail"], "light"),
+                          (["flatpak", "run", "com.brave.Browser"], "heavy"), (["/usr/bin/godot", "--path", "."], "heavy"),
                           (["env", "A=1", "brave-origin", "--user-data-dir=/tmp/p"], "heavy"), (["sh", "-c", "echo 'x"], "light")):
             self.assertEqual(gpu_turn.weight(cmd), kind, cmd)
 

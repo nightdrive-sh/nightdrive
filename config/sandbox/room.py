@@ -43,6 +43,11 @@ def tried(repo):
     return False
 
 
+def busy(name):
+    """A command or a shell runs in it now, however long ago it began."""
+    return podman("container", "inspect", "-f", "{{len .ExecIDs}}", name).strip() not in ("", "0")
+
+
 def ago(t):
     m = max(0, round((time.time() - t) / 60))
     return f"{m} min" if m < 90 else f"{round(m / 60)} h"
@@ -60,7 +65,7 @@ def full(name):
         return ""
     said = f"{len(boxes)} sandboxes are up, and this Mac's GPU takes {MOST} at most (docs/sandbox.md › The GPU's turn)."
     for last, n, repo, box in sorted(boxes):
-        if time.time() - last < IDLE or tried(repo):
+        if time.time() - last < IDLE or tried(repo) or busy(n):
             continue
         down = f"nightdrive sandbox --name {box} down" if box and box != "main" else f"{repo}/bin/nightdrive sandbox down"
         return f"{said}\nIdle the longest: {n}, last used {ago(last)} ago, of {repo}. If nobody needs it: {down}"

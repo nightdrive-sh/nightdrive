@@ -52,7 +52,6 @@ class Bench:
     def __enter__(self):
         if self.tw.locked():
             self.tw.die(self.tw.LOCKED, 4)
-        self.turn = self.tw.take_turn("light")
         self.events = Events().__enter__()
         self.tw.place(self.name, WIDTH, HEIGHT, 1.0)
         return self
@@ -60,7 +59,6 @@ class Bench:
     def __exit__(self, *_):
         self.tw.close(self.name)
         self.events.__exit__()
-        self.turn.release()
 
     def drop_home(self):
         root = self.tw.home_of(self.name)
@@ -107,6 +105,10 @@ class Bench:
 
     def app(self, folder, cold, warm):
         """{"cold": [ms…], "warm": [ms…]} of that many starts each; RuntimeError when no window comes."""
+        with self.tw.take_turn(self.tw.gpu_turn.weight(["qs", "-p", folder])):     # one each: others get theirs between
+            return self.starts(folder, cold, warm)
+
+    def starts(self, folder, cold, warm):
         home = argparse.Namespace(real_home=False, copy=(), fill=None)
         out = {"cold": [], "warm": []}
         try:

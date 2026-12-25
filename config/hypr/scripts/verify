@@ -310,7 +310,7 @@ def shots(root, name, wanted):
     return out, paths
 
 
-def windows(root, wanted, size, data=()):
+def windows(root, wanted, size, data, gpu_turn):
     out, paths = [], []
     folder = os.path.join(SHOT_DIR, os.path.basename(root))
     os.makedirs(folder, exist_ok=True)
@@ -322,7 +322,12 @@ def windows(root, wanted, size, data=()):
         path = os.path.join(folder, shot + ".png")
         args = [os.path.join(root, "config/hypr/scripts/testwin"), *(["--size", size] if size else []), *data,
                 "--shot", path, "--", "sh", "-c", cmd]
-        r = subprocess.run(args, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        try:        # testwin's turn, taken here: what it says of its wait isn't shown
+            with gpu_turn.take(gpu_turn.weight([cmd])):
+                r = subprocess.run(args, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        except gpu_turn.NoTurn as e:
+            out.append(f"win {shot}: {e}")
+            continue
         if r.returncode or not os.path.isfile(path):
             out.append(f"win {shot}: {(r.stdout + r.stderr).strip() or 'no picture'}")
         else:
@@ -330,19 +335,20 @@ def windows(root, wanted, size, data=()):
     return out, paths
 
 
-def on_gpu(root, base, files, args, isolated, gpu_turn, verify_apps, bench_budget):
-    """The app loads, their budget and the sandbox's shots, in a light turn on the GPU when there are any: (problems,
-    pictures, apps loaded, apps not loaded). testwin takes its own for each --win."""
+def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps, bench_budget):
+    """The sandbox check, the app loads, their budget and the shots, in a light turn on the GPU when there are any:
+    (problems, pictures, apps loaded, apps not loaded). Taken here, as what a sandbox says of its wait isn't shown."""
     settings = set(files) & verify_apps.reach(root, "config/settings")[0]       # Settings' window isn't a plugin's
     todo = verify_apps.touched(root, files, verify_apps.deleted_files(root, base) if base else [])
     shoot = args.shot and not args.no_sandbox
-    if not (settings or todo or shoot):
+    if not (settings or todo or use_sandbox):
         return [], [], [], []
     try:
         turn = gpu_turn.take("light")
     except gpu_turn.NoTurn as e:
-        return [f"apps not loaded and no shots: {e}"], [], [], []
+        return [f"no sandbox check, app loads or shots: {e}"], [], [], []
     with turn:
+        checked = sandbox_check(root, args.name) if use_sandbox else []
         problems, loaded, unloaded = verify_apps.check(root, base, files, isolated, not args.no_sandbox, args.name)
         costly = {a.split("/")[1]: a for a in loaded}
         if settings:
@@ -350,7 +356,7 @@ def on_gpu(root, base, files, args, isolated, gpu_turn, verify_apps, bench_budge
         if not problems and 0 < len(costly) <= BUDGETED:
             problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a))]
         failed, paths = shots(root, args.name, args.shot) if shoot else ([], [])
-    return problems + failed, paths, loaded, unloaded
+    return checked + problems + failed, paths, loaded, unloaded
 
 
 def main():
@@ -404,13 +410,11 @@ def main():
         problems += plugin_check(root, tests)
     desktop = any(f.startswith(SANDBOX_PATHS) and f.endswith(SANDBOX_SUFFIXES) for f in files)
     use_sandbox = not args.no_sandbox and (args.sandbox or desktop or args.shot)
-    if use_sandbox:
-        problems += sandbox_check(root, args.name)
-    p, paths, loaded, unloaded = on_gpu(root, base, files, args, tests.isolated_env, gpu_turn, verify_apps, bench_budget)
+    p, paths, loaded, unloaded = on_gpu(root, base, files, args, use_sandbox, tests.isolated_env, gpu_turn, verify_apps, bench_budget)
     problems += p
     if args.win:
         p, got = windows(root, args.win, args.win_size, [a for c in args.win_copy for a in ("--copy", c)] +
-                         (["--fill", os.path.abspath(args.win_fill)] if args.win_fill else []))
+                         (["--fill", os.path.abspath(args.win_fill)] if args.win_fill else []), gpu_turn)
         problems += p; paths += got
 
     rv = verify_review.review(root, base)

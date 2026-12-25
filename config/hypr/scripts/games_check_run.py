@@ -129,8 +129,7 @@ class Desk:
     def turn(self):
         """The GPU to the game alone, on an Apple Silicon Mac (gpu_turn.py): a turn for each, so others get theirs between."""
         try:
-            gpu_turn.wait_load()
-            return gpu_turn.take("heavy")
+            return gpu_turn.take("heavy", with_load=True)
         except gpu_turn.NoTurn as e:
             raise Stop(str(e)) from e
 

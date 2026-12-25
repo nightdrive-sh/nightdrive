@@ -21,6 +21,8 @@ a = sys.argv[1:]
 containers, images, used = {containers!r}, {images!r}, {used!r}
 if a[0] == "ps" and "StartedAt" in a[-1]:
     print("\\n".join(f"{{n}}\\t{{1000 + i}}\\t{{r}}\\t{{n[19:] or 'main'}}" for i, (n, r) in enumerate(containers.items())))
+elif "ExecIDs" in " ".join(a):
+    print(1 if a[-1].endswith("-shell") else 0)
 elif a[:2] == ["container", "inspect"]:
     if a[-1] not in containers:
         sys.exit(1)
@@ -78,7 +80,8 @@ class Sandbox(unittest.TestCase):
         """As on an Apple Silicon Mac, with a load and a kernel log of its own (gpu_turn.py), and its scripts there."""
         scripts = self.repo / "config/hypr/scripts"
         scripts.mkdir(parents=True)
-        shutil.copy(HERE.parent / "hypr/scripts/gpu_turn.py", scripts)
+        for f in ("gpu_turn.py", "gpu_log.py"):
+            shutil.copy(HERE.parent / "hypr/scripts" / f, scripts)
         gpu = self.home / "gpu"
         gpu.mkdir()
         (gpu / "cores").write_text("12")
@@ -98,13 +101,16 @@ class Sandbox(unittest.TestCase):
             self.assertEqual(self.run_(*cmd, containers=there, code=2), [])
             self.assertIn("Idle the longest: nightdrive-sandbox-b, last used 2 h ago, of /w/b", self.said)
             self.assertIn("nightdrive sandbox --name b down", self.said)
+        # One with a shell open in it is in use, however long ago that began
+        self.run_("up", containers={**there, "nightdrive-sandbox-shell": "/w/shell"}, code=2)
+        self.assertIn("Idle the longest: nightdrive-sandbox-b", self.said)
         (cache / "sandbox-b/used").write_text("")
         (cache / "sandbox-c/used").write_text("")
         self.run_("up", containers=there, code=2)
         self.assertIn("None is idle", self.said)
 
     def test_none_starts_after_a_failed_gpu(self):
-        (self.mac() / "kernel.log").write_text("kernel: asahi: ** GPU timeout **")
+        (self.mac() / "kernel.log").write_text("asahi 1.gpu: ** GPU timeout **")
         for cmd in ("up", "crash"):
             self.assertEqual(self.run_(cmd, code=5), [])
             self.assertIn("restart the Mac first", self.said)
