@@ -3,7 +3,7 @@
 import * as maplibregl from './vendor/maplibre-gl.mjs'
 import { style } from './style.js'
 import { clearPill, drawEnds, drawMarks, lookMarks, markOf, pickMark, pinOf, zoomMarks } from './marks.js'
-import { chargerAt, drawPills, setCharger, setChargers } from './chargers.js'
+import { chargerAt, drawPills, redrawChargers, setCharger, setChargers } from './chargers.js'
 import { redrawHere, setHere } from './here.js'
 import { OTHER, redraw, setRoute, setStep } from './route.js'
 
@@ -69,7 +69,7 @@ function open(view) {
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
     map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target)) })
-    map.on('style.load', () => { drawPills(map, look); redraw(map); redrawHere(map) })
+    map.on('style.load', () => { drawPills(map, look); redraw(map); redrawHere(map); redrawChargers(map) })
     map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand
     map.on('zoom', () => zoomMarks(map))

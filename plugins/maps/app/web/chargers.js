@@ -91,14 +91,12 @@ export function drawPills(map, look) {
     }
 }
 
-export function setChargers(map, given) {
-    sites = given || []
-    map?.getSource('chargers')?.setData(points(sites))
-}
-export function setCharger(map, given) {
-    picked = given
-    map?.getSource('charger')?.setData(points(picked ? [picked] : []))
-}
+const redrawAll = map => map?.getSource('chargers')?.setData(points(sites))
+const redrawPicked = map => map?.getSource('charger')?.setData(points(picked ? [picked] : []))
+// Also once a style has loaded (map.js): until then it has no source, and those that came meanwhile would be missing
+export function redrawChargers(map) { redrawAll(map); redrawPicked(map) }
+export function setChargers(map, given) { sites = given || []; redrawAll(map) }
+export function setCharger(map, given) { picked = given; redrawPicked(map) }
 // What a click says when a charging point is under it: its place, or a group's, gone nearer to until it opens
 export function chargerAt(map, { x, y }) {
     const layers = [PICKED, SITE, SHORT, DOT, GROUP].filter(id => map.getLayer(id))
