@@ -329,9 +329,12 @@ Hyprland reloads by itself when `nightdrive plugins installed` changes the list 
 ## Hyprland settings: hyprland.lua
 
 `hyprland.lua` holds the plugin's other Hyprland settings, such as a window rule. Hyprland's config runs it while the
-plugin is on, after the core's settings and before your `local.lua`. It gets `{ id, dir, scripts, start }` as `...`:
-`start(cmd)` runs a command once when the session starts, with the desktop's other programs (at the login screen's
-autologin, once it is unlocked). One that fails is left out with a line in Hyprland's log.
+plugin is on, after the core's settings and before your `local.lua`. It gets `{ id, dir, scripts, start, daemon }` as
+`...`. `start(cmd)` runs a command once when the session starts, with the desktop's other programs (at the login screen's
+autologin, once it is unlocked). `daemon(name, cmd, opts)` starts one that keeps running: as
+`nightdrive-daemon-<name>.service` of the user's systemd, which starts it again if it dies. `cmd` stays in the
+foreground, and ends with 0 when there is nothing to do (another exit code is a crash); `opts.apps = true` when it opens the
+user's programs, which its restart then leaves running. A plugin file that fails is left out with a line in Hyprland's log.
 
 ```lua
 -- Deck's window: floating, centred
@@ -341,10 +344,10 @@ hl.window_rule({ name = "float-deck", match = { class = "^deck$" }, float = true
 ```lua
 -- Screen Mirroring: doubletake's daemon, with the session
 local p = ...
-p.start("sh -c '[ -x \"$HOME/.local/bin/doubletake\" ] && exec \"$HOME/.local/bin/doubletake\" -daemonize'")
+p.daemon("mirroring", "sh -c '[ -x \"$HOME/.local/bin/doubletake\" ] || exit 0; exec \"$HOME/.local/bin/doubletake\" -daemonize'")
 ```
 
-A program started with `start` runs from the next login on: the installer starts it for the session it runs in, if
+A program started with `start` or `daemon` runs from the next login on: the installer starts it for the session it runs in, if
 it's needed right away. Keys go in `bindings.lua`, not here (the top bar menu repeats those while it's open). Name a
 window rule after the plugin, so it can't replace one of the core's. After editing it, `hyprctl reload`.
 

@@ -1,11 +1,15 @@
 -- What starts with the session, and the autologin start under the login screen (greeter/lock.qml). Required once
 -- from hyprland.lua; returns the session's state for the rest of the config:
 --   locked()   under the login screen at an autologin start (the screen's corners stay off then: corners.lua)
---   starts     the commands the plugins that are on start with the session (hyprland.lua's PLUGINS: p.start)
+--   starts     the commands the plugins that are on run once as the session starts (hyprland.lua's PLUGINS: p.start)
+--   daemon     daemon(name, cmd, opts): a program that runs as long as the session, supervised (daemons.lua); a
+--              plugin's p.daemon
 --   unlocked   run once the login apps have started (corners.lua sets it)
 
 local HOME = os.getenv("HOME")
-local session = { starts = {}, unlocked = function () end }
+local daemons = require("daemons")
+local daemon = daemons.add
+local session = { starts = {}, daemon = daemon, unlocked = function () end }
 
 -- Autologin (config/greeter/switch.sh autologin) starts this session with NIGHTDRIVE_LOCKED_START=1: the login screen
 -- (greeter/lock.qml) locks it first, and nothing else starts until the lock is secure. If the lock isn't up in
@@ -41,6 +45,34 @@ end
 -- (catchall: every key, and a submap with no binding in it isn't registered)
 hl.define_submap("boot", function () hl.bind("catchall", function () end) end)
 
+-- What runs all through the session: a new one goes here, not in an exec_cmd below (daemons_test.py), so that it comes
+-- back after a crash. Theme colours (~/.cache/nightdrive, hypr/scripts/theme) before the first: Quickshell (the top bar,
+-- its menus and the notifications) reads them on startup. hypr/scripts/desktop-shell runs qs and starts it again after a crash.
+local SCRIPTS = HOME .. "/.config/hypr/scripts/"
+daemon("desktop-shell", SCRIPTS .. "desktop-shell run", { apps = true, before = SCRIPTS .. "theme apply" })
+daemon("idle", SCRIPTS .. "idle start", { apps = true })   -- hypridle with the screensaver and screen-off times (launcher › Settings › Screensaver); apps: the lock
+daemon("lid", SCRIPTS .. "lid watch")   -- the lid with an external display (display.lua)
+daemon("vm-display", SCRIPTS .. "vm-display watch")   -- in a VM, its screen follows its window (display.lua)
+daemon("vm-clipboard", SCRIPTS .. "vm-clipboard watch")   -- in a Garage VM, the host's clipboard sent to it
+daemon("dictate", "env PATH=" .. HOME .. "/.local/bin:" .. os.getenv("PATH") .. " " .. SCRIPTS .. "dictate daemon")   -- speech to text (F5), Parakeet
+-- Headphone EQ in the background (presets: config/easyeffects, picked from the headphone icon in the top bar). Only with
+-- PipeWire's socket (socket-activated, there before the session): without it EasyEffects aborts with a core dump, as in
+-- the sandbox, which has no audio. ee-follow starts it, supervised too, and starts it again when it stays on an old
+-- output (#2038).
+daemon("ee-follow", "sh -c '[ -S \"$XDG_RUNTIME_DIR/pipewire-0\" ] || exit 0; exec \"$HOME/.config/hypr/scripts/ee-follow\"'")
+daemon("bt-audio-follow", SCRIPTS .. "bt-audio-follow")   -- Bluetooth headphones become the output when they connect
+daemon("jack-volume", SCRIPTS .. "jack-volume")   -- headphones or speakers in the jack: a volume for each, starts quiet
+daemon("airplay-volume", SCRIPTS .. "airplay-volume")   -- AirPlay speakers start at most at 30 %: their volume is the speaker's own
+daemon("headphones-ctl", SCRIPTS .. "headphones-ctl")   -- Sony / AirPods: listening mode in the headphones menu, AirPods ear detection
+daemon("remote-login", SCRIPTS .. "remote-login watch")   -- Remote login on: a network joined for the first time asks whether to allow it
+daemon("net-watch", SCRIPTS .. "net-watch", { apps = true })   -- "No internet" and "Back online" from NetworkManager's connectivity check; opens a portal's page
+daemon("nm-applet", "nm-applet --indicator", { apps = true })
+daemon("blueman-applet", "blueman-applet")   -- not apps: its tray icon is a program of its own, and one left behind would show twice
+daemon("bt-notify", SCRIPTS .. "bt-notify")   -- Connected / Disconnected with a Disconnect button, in place of Blueman's
+daemon("clipboard-text", "wl-paste --type text --watch cliphist store")
+daemon("clipboard-image", "wl-paste --type image --watch cliphist store")
+daemon("clipboard-keep", SCRIPTS .. "clipboard-keep")   -- what was copied stays when the program it was copied in closes
+
 -- The session: everything but the login apps. Runs under the lock at an autologin start (lock.qml calls it once secure).
 function NightdriveLocked()
     if not once(LOCKED_FLAG) then return end
@@ -58,34 +90,11 @@ function NightdriveLocked()
     hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd XDG_SESSION_TYPE; "
         .. "mkdir -m 700 -p \"$XDG_RUNTIME_DIR/nightdrive\" && cat /proc/sys/kernel/random/uuid > \"$XDG_RUNTIME_DIR/nightdrive/login\"; "
         .. "exec systemctl --user restart nightdrive-session.target'")
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid watch")   -- the lid with an external display (display.lua)
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/vm-display watch")   -- in a VM, its screen follows its window (display.lua)
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/vm-clipboard watch")   -- in a Garage VM, the host's clipboard sent to it
-    -- Theme colours (~/.cache/nightdrive, hypr/scripts/theme) first: Quickshell (the top bar, its menus and the notifications)
-    -- reads them on startup. hypr/scripts/desktop-shell runs qs and starts it again after a crash.
-    hl.exec_cmd("sh -c '\"$HOME/.config/hypr/scripts/theme\" apply; exec \"$HOME/.config/hypr/scripts/desktop-shell\" run'")
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/wallpaper restore")   -- swaybg with the remembered wallpaper (change: launcher › Settings › Background)
-    hl.exec_cmd("env PATH=" .. HOME .. "/.local/bin:" .. os.getenv("PATH") .. " " .. HOME .. "/.config/hypr/scripts/dictate daemon")   -- speech to text (F5), Parakeet
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/idle start")   -- hypridle with the screensaver and screen-off times (launcher › Settings › Screensaver)
-    -- Headphone EQ in the background (presets: config/easyeffects, picked from the headphone icon in the top bar). Only with
-    -- PipeWire's socket (socket-activated, there before the session): without it EasyEffects aborts with a core dump, as in
-    -- the sandbox, which has no audio. ee-follow starts it and starts it again when it stays on an old output (#2038).
-    hl.exec_cmd("sh -c '[ -S \"$XDG_RUNTIME_DIR/pipewire-0\" ] && exec \"$HOME/.config/hypr/scripts/ee-follow\"'")
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/bt-audio-follow")   -- Bluetooth headphones become the output when they connect
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/jack-volume")   -- headphones or speakers in the jack: a volume for each, starts quiet
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/airplay-volume")   -- AirPlay speakers start at most at 30 %: their volume is the speaker's own
-    hl.exec_cmd("playerctld daemon")   -- remembers which player played last, for the media keys (hypr/scripts/media)
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/headphones-ctl")   -- Sony / AirPods: listening mode in the headphones menu, AirPods ear detection
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/remote-login watch")   -- Remote login on: a network joined for the first time asks whether to allow it
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/net-watch")   -- "No internet" and "Back online" from NetworkManager's connectivity check
+    hl.exec_cmd("playerctld daemon")   -- remembers which player played last, for the media keys (hypr/scripts/media); D-Bus starts it again
     -- reset-failed: the previous session's agent crash-loops after logout (Restart=on-failure) and hits the start limit
     hl.exec_cmd("sh -c 'systemctl --user reset-failed hyprpolkitagent; systemctl --user restart hyprpolkitagent'")
-    hl.exec_cmd("nm-applet --indicator")
-    hl.exec_cmd("blueman-applet")
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/bt-notify")   -- Connected / Disconnected with a Disconnect button, in place of Blueman's
-    hl.exec_cmd("wl-paste --type text --watch cliphist store")
-    hl.exec_cmd("wl-paste --type image --watch cliphist store")
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/clipboard-keep")   -- what was copied stays when the program it was copied in closes
+    daemons.start_all()
     for _, cmd in ipairs(session.starts) do hl.exec_cmd(cmd) end
 end
 

@@ -4,7 +4,7 @@
 # Also keeps each headphones' volume at or under their max volume (headphones menu › Volume limit, saved in $maxdir/<MAC>;
 # 50% for headphones without one, 100 = no limit):
 # a change from anywhere (keys, apps, a Mac or phone over AVRCP) is pulled back, and headphones connect at most at it.
-# Started by hyprland.lua; listens to PipeWire (pactl subscribe) in the background. One instance only (flock).
+# Started by autostart.lua; listens to PipeWire (pactl subscribe) in the background. One instance only (flock).
 exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/bt-audio-follow.lock"
 flock -n 9 || exit 0
 maxdir=~/.local/state/nightdrive/max-volume

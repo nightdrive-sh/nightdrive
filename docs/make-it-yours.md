@@ -81,7 +81,7 @@ link them into these git-ignored *local* slots. Nightdrive loads them when they 
 
 | Slot | What you can add there |
 |---|---|
-| `config/hypr/local.d/*.lua` | autostart entries, window rules, keybindings |
+| `config/hypr/local.d/*.lua` | autostart entries (`require("autostart").daemon("name", "command")`: started again if it dies), window rules, keybindings |
 | `config/hypr/background-apps.local`, `reopen-commands.local`, `SHORTCUTS.local.md` | more background apps, more programs ⌘⇧U starts again, your own entries in the shortcut list |
 | `config/quickshell/local/` | `<Name>Menu.qml` bar menus, `LauncherExtension.qml` for your own Launcher levels, and `trials`: a line per feature on trial to show (`font`: Launcher › Settings › Theme › Font) |
 | `config/fuzzel/apps-allow.local.txt` | more apps shown in the Launcher |

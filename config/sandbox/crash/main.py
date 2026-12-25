@@ -9,14 +9,15 @@ other service and every daemon of the session together.
 
   ok    back in time, its state as before
   skip  not tested: it doesn't run in the container
-  gap   not a service's fault but worth mending: a daemon of the session without a supervisor (back only at the next
-        login), what a killed one leaves running
-  FAIL  a service that stays down or comes back late, a state that is lost: exit 1
+  gap   not a service's fault but worth mending: what a killed one leaves running
+  FAIL  a service or a program of the session that stays down or comes back late, a state that is lost, a program of the
+        session with nothing to bring it back: exit 1
 
   main.py [--json]"""
 import argparse
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -106,7 +107,6 @@ def kill_units(us, tests, report):
 def kill_helpers(us, report):
     states = units.show(us)
     parents = {u.short: units.main_pid(states[u.name]) for u in us if not u.stand_in}
-    parents |= {d.name: d.pid for d in session.daemons()}
     found = session.helpers(parents)
     shell = session.Shell()
     shell.before()
@@ -126,13 +126,31 @@ def kill_helpers(us, report):
             report.add("ok", name, "Do Not Disturb, the notifications and the bar as before" if p.comm == "qs" else "", took)
 
 
-def watch_daemons(found, old, report):
-    back = session.wait_back(found, old, session.HELPER_S)
-    for p in found:
-        if p.pid in back:
-            report.add("ok", p.name, "", back[p.pid])
-        else:
-            report.add("gap", p.name, "no supervisor: gone until the next login")
+def restart_by_name(report):
+    """`nightdrive restart` and the doctor's fix stop a unit that an app opened from it still runs in: the new one has to be
+    supervised all the same, and the app left alone."""
+    name = "nightdrive-daemon-crashtest.service"
+    cmd = [str(Path.home() / ".config/hypr/scripts/daemon"), "restart", "crashtest", "--apps", "--",
+           "sh", "-c", "sleep 7701 & exec sleep 7702"]
+
+    def app():
+        return set(subprocess.run(["pgrep", "-xf", "sleep 7701"], capture_output=True, text=True).stdout.split())
+    subprocess.run(cmd, timeout=30)
+    time.sleep(0.5)
+    first, opened = units.main_pid(units.show([session.Daemon(name)]).get(name, {})), app()
+    try:
+        subprocess.run(cmd, timeout=30)         # unsupervised, it would run right here and not end
+    except subprocess.TimeoutExpired:
+        pass
+    now = units.main_pid(units.show([session.Daemon(name)]).get(name, {}))
+    good = first and now and now != first and opened and opened <= app()
+    report.add("ok" if good else "FAIL", "a restart by name", "supervised, the app opened from it left alone" if good
+               else f"pid {first} → {now}, the app {opened or 'never ran'} → {app()}")
+    # Nothing of it stays, for the doctor or the list of what was left running
+    units.systemctl("stop", name)
+    for pid in app():
+        units.kill(int(pid))
+    (Path(os.environ["XDG_RUNTIME_DIR"]) / "nightdrive/daemons/crashtest").unlink(missing_ok=True)
 
 
 def run():
@@ -149,13 +167,17 @@ def run():
         report.add("FAIL", u.short, "doesn't run here before the kill: give it what it needs in probes.py, or name it in units.STAND_IN")
     us = [u for u in us if u.name in up]
     time.sleep(session.SETTLED_S)        # a service that ends right after its start shows by now; helpers count as lasting
-    daemons = session.daemons()          # before any kill: what a killed one leaves behind isn't a daemon of its own
+    daemons = session.supervised()
+    for p in session.loose():            # before any kill: what a killed one leaves behind isn't one of its own
+        report.add("FAIL", p.name, "no supervisor, gone until the next login once it dies: autostart.lua's daemon()")
     states = units.show(us)
     for u in [u for u in us if not units.main_pid(states[u.name])]:
         report.add("FAIL", u.short, f"ends by itself after its start ({states[u.name]['Result']}), before the kill")
         us.remove(u)
-    for name in session.missing(REPO):
+    for name in session.missing(REPO, daemons):
         report.add("skip", name, "the session's: doesn't run here")
+    tests |= probes.session_probes()
+    us += daemons
     for parent, helper in sorted(session.SLOW):
         report.add("skip", f"{helper} < {parent}", "its parent starts it again by itself, but after a longer wait")
     for u in us:
@@ -170,14 +192,11 @@ def run():
     kill_helpers(us, report)
     rest = [u for u in us if u.name != BUS]
     units.wait_running(rest, UP_S)       # one whose helper took it along is up again before its own turn
-    left = sorted({p.name for p in session.daemons() if p.pid not in {d.pid for d in daemons}})
+    kill_units(rest, tests, report)
+    restart_by_name(report)
+    left = sorted({p.name for p in session.left_behind()})
     if left:
         report.add("gap", "left running", f"by what was killed, beside the new ones: {', '.join(left)}")
-    old = session.kill_all(daemons)
-    watch = threading.Thread(target=watch_daemons, args=(daemons, old, report))
-    watch.start()
-    kill_units(rest, tests, report)
-    watch.join()
 
     side.join(20)
     finding = assistant.get("finding", "no answer in time")

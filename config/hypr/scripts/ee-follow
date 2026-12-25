@@ -12,9 +12,8 @@
 # when a sink changes state, i.e. when playback starts, which is when it would be stuck on the old output.
 # It also starts EasyEffects at login, so both starts are the same. With the file $DEBUG present, EasyEffects runs with
 # --debug and logs to the journal (journalctl --user -t easyeffects): to see why, should it stay behind again.
-# Started by hyprland.lua; listens to PipeWire (pactl subscribe) in the background. One instance only (flock).
-exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/ee-follow.lock"
-flock -n 9 || exit 0
+#   ee-follow start-ee   only starts EasyEffects (topbar/scripts/eq, when it was quit)
+# Started by autostart.lua; listens to PipeWire (pactl subscribe) in the background. One instance only (flock).
 SETTLE=3      # seconds after the last change before checking: Bluetooth and AirPlay outputs take a moment to get ports
 MIN_GAP=60    # seconds between restarts at the least, so an output EasyEffects can never link to doesn't loop
 RETRY=5       # seconds before connecting to PipeWire again
@@ -23,12 +22,17 @@ run=${XDG_RUNTIME_DIR:-/run/user/$UID}
 conf=~/.config/easyeffects/db/easyeffectsrc
 log() { logger -t ee-follow "$*"; }
 
-# setsid, so it outlives this script; without the lock (fd 9, 8), or a new ee-follow couldn't start while it runs
+# Under a supervisor of its own (scripts/daemon), so it is back after a crash and outlives this script. $1: start (not if
+# it runs) or restart. setsid and without the lock (fd 9, 8): where there is no systemd it runs right there, and a new
+# ee-follow couldn't start while it did
 start_ee() {
   local debug=()
   [[ -e $DEBUG ]] && debug=(--debug)
-  setsid -f easyeffects --service-mode -w "${debug[@]}" >/dev/null 2>&1 9>&- 8>&-
+  setsid -f "$HOME/.config/hypr/scripts/daemon" "$1" easyeffects -- easyeffects --service-mode -w "${debug[@]}" >/dev/null 2>&1 9>&- 8>&-
 }
+[[ ${1:-} == start-ee ]] && { start_ee start; exit; }
+exec 9>"$run/ee-follow.lock"
+flock -n 9 || exit 0
 
 # The node EasyEffects plays to: what the left output of its last stage is linked to (empty: nothing)
 ee_target() {
@@ -48,10 +52,10 @@ restart_ee() {
   for _ in {1..30}; do pgrep -x easyeffects >/dev/null || break; sleep 0.1; done
   pgrep -x easyeffects >/dev/null && { pkill -x easyeffects; sleep 0.5; }
   touch "$run/ee-follow.restarted"
-  start_ee
+  start_ee restart
   # It may refuse to start while the old one's lock lingers ("Unknown lockfile error", 9.11.): then once more
   sleep 2
-  pgrep -x easyeffects >/dev/null || { log "EasyEffects didn't start again: starting it once more"; sleep 1; start_ee; }
+  pgrep -x easyeffects >/dev/null || { log "EasyEffects didn't start again: starting it once more"; sleep 1; start_ee restart; }
 }
 
 check() {
@@ -84,7 +88,7 @@ later() {
 # Right after such a restart is when EasyEffects most often stays unlinked, so each connection checks once.
 while :; do
   # EasyEffects may have ended with the server: started again once it answers, as at login (nothing else quits it)
-  pgrep -x easyeffects >/dev/null || { pactl info >/dev/null 2>&1 && start_ee; }
+  pgrep -x easyeffects >/dev/null || { pactl info >/dev/null 2>&1 && start_ee start; }
   later 10   # at login, or the server back: give EasyEffects time to link
   # pactl without the lock too: it outlives a killed ee-follow until its next event
   while read -r line; do

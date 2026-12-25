@@ -7,6 +7,7 @@ import json
 import os
 import shlex
 
+from check_daemons import PREFIX
 from found import HOME, Finding, Skip, live, run  # noqa: I001  found first: it puts hypr/scripts on sys.path
 import unit_failed as watch
 from check_links import UNITS
@@ -85,8 +86,9 @@ def check():
     state = run(["systemctl", "--user", "is-system-running"])
     if not state or state[1].strip() in ("", "offline", "unknown"):
         raise Skip("the user's systemd isn't running")
-    failed = listed("list-units", "--state=failed")
-    ours = listed("list-units", "--all", "nightdrive-*")
+    # The session's own programs have a check of their own, which knows what starts each again
+    failed = [u for u in listed("list-units", "--state=failed") if not u.startswith(PREFIX)]
+    ours = [u for u in listed("list-units", "--all", "nightdrive-*") if not u.startswith(PREFIX)]
     enabled = listed("list-unit-files", "--state=enabled", "nightdrive-*")
     props = shown(sorted({*failed, *ours, *(u for u in enabled if "@." not in u), *ALWAYS}))
     streaks = watch.load()

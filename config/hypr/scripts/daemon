@@ -1,0 +1,122 @@
+#!/bin/bash
+# The session's own daemons under systemd's supervision, so that one that dies is back in a second (#5947): until then
+# those started from autostart.lua stayed dead until the next login. autostart.lua's daemon() and a plugin's p.daemon()
+# start theirs with this; Settings' and the menus' restarts too (`hyprctl eval 'NightdriveDaemon("NAME")'`).
+#
+#   daemon start NAME [--apps] -- CMD…     starts it, unless it runs already in this session
+#   daemon restart NAME [--apps] -- CMD…   stops the one running first (a new command line: the wallpaper)
+#   daemon alive                           whether this session's Hyprland still runs (each unit's ExecCondition)
+#   daemon ended NAME                      notes one that ended by itself with 0 (each unit's ExecStopPost)
+#
+# Each is a transient unit of the user's systemd, nightdrive-daemon-NAME.service (its log: journalctl --user -u …):
+# - It gets the whole environment it is started with, i.e. Hyprland's: the user manager itself has only a part of it
+#   (not QT_QPA_PLATFORM, QV4_FORCE_INTERPRETER, LC_TIME …), which is why these weren't unit files.
+# - Restarted however it ends but with 0 (a SIGTERM that systemd didn't send too: a stray pkill, GLib's own as a bus goes),
+#   1 s after the first and up to DELAY_MAX after more, for ever: a crash
+#   loop doesn't spin, and one that gets what it lacked (PipeWire, the network) comes back by itself. One that ends by
+#   itself with 0 stays so (nothing to watch on this machine, or quit from its menu).
+# - Not once its Hyprland is gone (`alive`): after a logout nothing is left to restart for.
+# --apps: it opens the user's programs (the bar's launcher), which are then in its unit: only it is stopped or restarted
+# (KillMode=process), never them; a scope of their own takes them over when it is stopped (adopt). The others take their helpers along, as one left behind may hold the daemon's lock.
+# Without a user's systemd (the sandbox, a container) CMD simply runs, as before.
+set -u
+UNIT_PREFIX=nightdrive-daemon-
+DELAY_MAX=10       # s between restarts at the most; reached at the DELAY_STEPS'th, as systemd never forgets the earlier ones
+DELAY_STEPS=5
+STOP_S=5           # s a daemon has to end when it is stopped
+LOCK_S=20          # s to wait for another start of the same one
+RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$UID}
+STARTED=$RUNTIME/nightdrive/daemons   # a file for each one this session started, with its Hyprland: `nightdrive doctor` reads it
+
+log() { logger -t nightdrive-daemon "$*"; }
+
+# By its pid, not by asking it: one that is busy for a moment isn't gone, and a daemon skipped for that would stay down
+alive() {
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || return 0
+  local pid
+  read -r pid 2>/dev/null < "$RUNTIME/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.lock" || return 1
+  [[ $(cat "/proc/$pid/comm" 2>/dev/null) == Hyprland* ]]
+}
+
+# Runs, or waits for its next start, in this session. One of an earlier session (a new login before the user manager
+# ended) has the old one's environment
+here() {
+  case $(systemctl --user show -P SubState "$1" 2>/dev/null) in
+    running | start | start-pre | condition | auto-restart | auto-restart-queued) ;;
+    *) return 1 ;;
+  esac
+  [[ $(systemctl --user show -P Environment "$1") == *"HYPRLAND_INSTANCE_SIGNATURE=${HYPRLAND_INSTANCE_SIGNATURE:-}"* ]]
+}
+
+# What is left in the stopped unit's cgroup (the apps opened from it) moves to a scope: a unit isn't gone while anything
+# runs in it, so its name would stay taken and the new one run with no supervisor
+adopt() {   # NAME CGROUP
+  local left=()
+  mapfile -t left 2>/dev/null < "/sys/fs/cgroup$2/cgroup.procs" || return 0
+  (( ${#left[@]} )) || return 0
+  busctl --user --quiet call org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
+    StartTransientUnit 'ssa(sv)a(sa(sv))' "nightdrive-apps-$1-$$.scope" fail 1 PIDs au "${#left[@]}" "${left[@]}" 0 >/dev/null
+}
+
+supervise() {   # MODE NAME APPS CMD…
+  local mode=$1 unit=$UNIT_PREFIX$2.service apps=$3 name=$2 var props out cg _; shift 3
+  [[ $mode == start ]] && here "$unit" && return 0
+  cg=$(systemctl --user show -P ControlGroup "$unit" 2>/dev/null)
+  systemctl --user stop "$unit" 2>/dev/null
+  [[ $cg == */"$unit" ]] && adopt "$name" "$cg"
+  systemctl --user reset-failed "$unit" 2>/dev/null
+  echo "${HYPRLAND_INSTANCE_SIGNATURE:-}" > "$STARTED/$name"   # after the stop, whose `ended` may have written there
+  props=(-p Restart=always -p RestartPreventExitStatus=0 -p SuccessExitStatus=143 -p RestartSec=1 -p RestartSteps="$DELAY_STEPS" -p RestartMaxDelaySec="$DELAY_MAX"
+    -p StartLimitIntervalSec=0 -p "ExecCondition=$self alive"
+    -p "ExecStopPost=$self ended $name"
+    -p "OnFailure=nightdrive-unit-failed@$unit"   # a notification when it keeps failing (unit_failed.py)
+    -p TimeoutStopSec="$STOP_S" -p TasksMax=infinity -p OOMPolicy=continue
+    # systemd-oomd kills a unit whole, and the bar's has every app opened from it; the login session, where all this ran
+    # before, it doesn't watch at all
+    -p ManagedOOMPreference=omit
+    -p OOMScoreAdjust=100                     # the least the user manager can give: not among the first to go
+    -p StandardOutput=null
+    # systemd's own, which an app started from a daemon would take for its own
+    -p "UnsetEnvironment=INVOCATION_ID JOURNAL_STREAM MEMORY_PRESSURE_WATCH MEMORY_PRESSURE_WRITE SYSTEMD_EXEC_PID MANAGERPID")
+  # Its errors go to the journal; not those of the apps opened from it
+  if [[ $apps ]]; then props+=(-p KillMode=process -p StandardError=null); else props+=(-p StandardError=journal); fi
+  while read -r var; do
+    case $var in _ | SHLVL | PWD | OLDPWD | BASH_* | INVOCATION_ID | JOURNAL_STREAM | NOTIFY_SOCKET) ;; *) props+=("--setenv=$var") ;; esac
+  done < <(compgen -e)
+  # The stopped one's unit goes a moment after its stop, and its name is taken until then
+  for _ in {1..20}; do
+    out=$(systemd-run --user --quiet --unit="$unit" --description="Nightdrive: $name" --expand-environment=no \
+      --service-type=exec "${props[@]}" -- "$@" 2>&1) && return 0
+    [[ $out == *"already loaded"* ]] || break
+    sleep 0.05
+  done
+  here "$unit" && return 0   # it is there after all, waiting for its next try
+  log "$unit isn't supervised: $out"
+  return 1
+}
+
+self=$(realpath -s "${BASH_SOURCE[0]}")
+mode=${1:-} name=${2:-} apps=""
+case $mode in
+  alive) alive; exit ;;
+  ended) [[ ${EXIT_CODE:-} == exited && ${EXIT_STATUS:-} == 0 && -e $STARTED/$name ]] && echo ended >> "$STARTED/$name"; exit 0 ;;
+  start | restart) ;;
+  *) sed -n '6,8p' "${BASH_SOURCE[0]}" >&2; exit 2 ;;
+esac
+[[ $name =~ ^[a-z0-9-]+$ ]] || { echo "daemon: a name is small letters, digits and -: '$name'" >&2; exit 2; }
+shift 2
+[[ ${1:-} == --apps ]] && { apps=1; shift; }
+[[ ${1:-} == -- ]] && shift
+(( $# )) || { echo "daemon: $name has no command" >&2; exit 2; }
+command -v -- "$1" >/dev/null || { log "$name: $1 isn't installed"; exit 0; }
+
+if [[ -S $RUNTIME/systemd/private ]]; then
+  [[ -d $RUNTIME/nightdrive ]] || mkdir -m 700 "$RUNTIME/nightdrive" 2>/dev/null   # autostart.lua makes it at the same moment
+  mkdir -p "$STARTED"
+  # One at a time per name: of two restarts close together each took the other's unit away
+  exec 9> "$RUNTIME/nightdrive/daemon-$name.lock"
+  flock -w "$LOCK_S" 9 || log "$name: another start of it takes over $LOCK_S s, going on"
+  supervise "$mode" "$name" "$apps" "$@" 9>&- && exit 0
+  exec 9>&-
+fi
+exec "$@"

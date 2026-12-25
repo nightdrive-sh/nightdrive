@@ -18,8 +18,8 @@ hypridle is the session's only lock handler: logind's Lock (⌃⌘L, Power, the 
 `loginctl lock-session`), the idle lock and the lock before sleep. Without it every lock did nothing, and a lid-close
 sleep woke unlocked (#4743), so `start` keeps it running: after it exits for any reason but a restart asked for or the
 end of the session, it starts again within a second; past CRASH_LIMIT exits in CRASH_WINDOW, a notice says so and it
-goes on trying every BACKOFF seconds. Why not a systemd unit: as hypr/scripts/desktop-shell (Hyprland's environment,
-the sandbox has no user manager).
+goes on trying every BACKOFF seconds. The supervisor itself runs under systemd (scripts/daemon), which starts it again
+if it is killed; then it stops the hypridle left behind and starts its own.
 """
 import fcntl, os, re, signal, subprocess, sys, time
 
@@ -107,7 +107,7 @@ def supervise():
     if not system_bus():
         # hypridle exits at once without one (no logind to lock for: the sandbox): nothing to keep running
         log("no system bus, hypridle can't run")
-        sys.exit(1)
+        sys.exit(0)
     fd = os.open(SUPERVISOR, os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -135,6 +135,7 @@ def supervise():
     signal.signal(signal.SIGTERM, on_term)
     signal.signal(signal.SIGINT, on_term)
     exits = []
+    gone = False
     while not state["stop"]:
         state["restart"] = False
         write_config(load())
@@ -146,7 +147,9 @@ def supervise():
             rc = f"not started: {e}"
         if state["stop"]: break
         if state["restart"]: continue
-        if not hyprland_up(): break   # the session ended
+        if not hyprland_up():         # the session ended, or it only was slow to answer: systemd looks (daemon alive)
+            gone = True
+            break
         now = time.monotonic()
         exits = [t for t in exits if now - t < CRASH_WINDOW] + [now]
         looping = len(exits) >= CRASH_LIMIT
@@ -160,6 +163,8 @@ def supervise():
         until = time.monotonic() + (BACKOFF if looping else RESTART_DELAY)
         while time.monotonic() < until and not (state["stop"] or state["restart"]):
             time.sleep(min(0.2, max(0, until - time.monotonic())))
+    # Not 0, which scripts/daemon takes for "nothing to do here": 143 is a SIGTERM's, back unless systemd sent it
+    sys.exit(1 if gone else 143)
 
 
 def supervisor_pid():
@@ -188,7 +193,7 @@ def restart():
         return
     # None (a session from before the supervisor): one started through Hyprland, so it has the session's
     # environment; it stops the unsupervised hypridle itself once it runs
-    subprocess.run(["hyprctl", "dispatch", f'hl.dsp.exec_cmd("{HOME}/.config/hypr/scripts/idle start")'],
+    subprocess.run(["hyprctl", "eval", 'NightdriveDaemon("idle")'],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + START_WAIT
     while time.monotonic() < deadline:

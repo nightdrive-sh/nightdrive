@@ -106,9 +106,10 @@ end)
 ---- PLUGINS ----
 -----------------
 -- The plugin folders that are on (plugins/<id>/, ~/.local/share/nightdrive/plugins/<id>/; `nightdrive plugins installed`
--- lists them in plugins.d/active): their hyprland.lua, with window rules and the like. It gets { id, dir, scripts, start }
--- as its ...: start(cmd) runs cmd once when the session starts, with autostart.lua's programs (NightdriveLocked). One that
--- fails is left out with a line in Hyprland's log. Their keys are in bindings.lua.
+-- lists them in plugins.d/active): their hyprland.lua, with window rules and the like. It gets { id, dir, scripts, start,
+-- daemon } as its ...: start(cmd) runs cmd once when the session starts, with autostart.lua's programs (NightdriveLocked);
+-- daemon(name, cmd, opts) one that keeps running, supervised as the core's (daemons.lua). A plugin whose
+-- file fails is left out with a line in Hyprland's log. Their keys are in bindings.lua.
 do
     local f = io.open(HOME .. "/.local/state/nightdrive/plugins.d/active")
     if f then
@@ -121,7 +122,8 @@ do
                 local chunk, err = loadfile(path)
                 local ok = chunk and true
                 local p = { id = id, dir = dir, scripts = HOME .. "/.config/hypr/scripts",
-                            start = function (cmd) table.insert(session.starts, cmd) end }
+                            start = function (cmd) table.insert(session.starts, cmd) end,
+                            daemon = session.daemon }
                 if chunk then ok, err = pcall(chunk, p) end
                 if not ok then print("nightdrive: plugin " .. id .. ": " .. tostring(err)) end
             end

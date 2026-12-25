@@ -234,6 +234,28 @@ class HomeAssistant(Probe):
         f.write_text('HA_URLS="http://127.0.0.1:9"\nHA_TOKEN=none\n')
 
 
+class One(Probe):
+    """A supervisor of its own (desktop-shell, idle): what it runs is there again, once, with the old one gone."""
+
+    def __init__(self, comm):
+        self.comm, self.says = comm, f"one {comm} again"
+
+    def pids(self):
+        return set(run("pgrep", "-x", self.comm).stdout.split())
+
+    def before(self):
+        self.was = self.pids()
+
+    def after(self):
+        now = self.pids()
+        return "" if len(now) == 1 and not now & self.was else f"{len(now)} {self.comm} run, {len(now & self.was)} of them the old one"
+
+
+def session_probes():
+    """For the session's programs (session.supervised)."""
+    return {"nightdrive-daemon-desktop-shell.service": One("qs"), "nightdrive-daemon-idle.service": One("hypridle")}
+
+
 def probes():
     s = "nightdrive-signals"
     return {

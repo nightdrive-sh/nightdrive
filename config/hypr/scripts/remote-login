@@ -13,7 +13,7 @@
 #   setup             the zone and the default zone without ssh, once; sshd already on (an install from before,
 #                     23.10.2026): its networks now are trusted, so nothing stops working. Exit 1 if it had nothing to
 #                     do, 2 if it failed or needs root (over ssh firewalld lets no one but root in)
-#   watch             started by hyprland.lua: a network joined for the first time while sshd is on asks with a
+#   watch             started by autostart.lua: a network joined for the first time while sshd is on asks with a
 #                     notification whether to allow remote login from it, and so does a trusted cable behind another
 #                     router
 # sshd itself refuses root and, once ~/.ssh/authorized_keys has a key, passwords: config/system/sshd*.conf, put in

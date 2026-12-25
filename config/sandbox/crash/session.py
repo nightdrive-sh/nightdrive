@@ -1,8 +1,8 @@
-"""The session's own processes: what hypr/autostart.lua starts with Hyprland, outside systemd. Quickshell and hypridle
-have a supervisor each (desktop-shell, idle); most of the rest have none, and stay away until the next login.
+"""The session's own programs: what hypr/autostart.lua's daemon() starts, each a unit that hypr/scripts/daemon makes
+(nightdrive-daemon-NAME.service), and what they keep running under them, the helpers (`pactl subscribe`, qs).
 
-Read from the running session, not from a list: every process in Hyprland's login session whose parent isn't one of
-them is a daemon, and what such a daemon (or a unit) keeps running under it is a helper (`pactl subscribe`, qs)."""
+Read from the running session, not from a list. A process that lasts in Hyprland's login session itself was started
+past daemon(), so nothing brings it back before the next login (loose())."""
 import json
 import os
 import re
@@ -14,10 +14,11 @@ import units
 
 OWN = ("kwin_wayland", "start-hyprland", "Hyprland", "Xwayland", "systemd", "(sd-pam)", "dbus-broker", "dbus-daemon",
        "gnome-keyring-d", "at-spi", "sleep", "inside")     # the container's session itself, and what D-Bus starts
-ENDS = {"theme", "wallpaper", "sh"}      # autostart.lua's that do one thing and end (sh -c: a line of its own)
+PREFIX = "nightdrive-daemon-"
 SETTLED_S = 5       # younger helpers come and go (the bar's status scripts)
 PASSING = ("bwrap", "glycin", "timeout")      # image loaders: gone once the picture is read
 SLOW = {("logs-alert", "tail")}      # {(parent, helper)} back after a wait of its own longer than HELPER_S (alert.RETRY)
+ANSWER_S = 20       # s for Quickshell to answer once it is started again
 HELPER_S = 15       # s for a helper to be back: a unit's restart (10 s at most here) is in it
 
 
@@ -46,22 +47,48 @@ def in_session(pid):
         return False
 
 
-def daemons(procs=None):
+class Daemon:
+    """One of them, as main.kill_units takes a Unit."""
+    stand_in = ""
+
+    def __init__(self, name):
+        self.name, self.short = name, name.removeprefix(PREFIX).removesuffix(".service")
+        self.restart, self.limit = "on-failure", 1 + units.START_S       # scripts/daemon's RestartSec
+
+
+def supervised():
+    """The ones that run now, but not one that ended by itself with nothing to do here (vm-display)."""
+    out = units.systemctl("list-units", "--output=json", PREFIX + "*").stdout
+    return [Daemon(u["unit"]) for u in json.loads(out or "[]") if u["sub"] == "running"]
+
+
+def loose(procs=None):
     procs = processes() if procs is None else procs
     mine = {p.pid for p in procs.values() if in_session(p.pid) and not p.comm.startswith(OWN)}
     return [procs[p] for p in sorted(mine) if procs[p].ppid not in mine and procs[p].age >= SETTLED_S]
 
 
-def missing(repo, procs=None):
-    """What autostart.lua starts to stay that doesn't run here, so it isn't tested: by its script's or program's name."""
+def missing(repo, running):
+    """What autostart.lua starts to stay that doesn't run here, so it isn't tested."""
     text = (Path(repo) / "config/hypr/autostart.lua").read_text(encoding="utf-8")
-    text = text.split("function NightdriveLocked()", 1)[1].split("\nend", 1)[0]
-    names = set()
-    for line in (line.split("   -- ")[0] for line in text.splitlines()):      # without its comment
-        if line.strip().startswith("hl.exec_cmd("):
-            names |= set(re.findall(r"scripts/([\w-]+)", line)) or set(re.findall(r'exec_cmd\("([\w-]+)', line))
-    words = {w.rsplit("/", 1)[-1] for p in (processes() if procs is None else procs).values() for w in p.args.split()}
-    return sorted(names - words - ENDS)
+    return sorted(set(re.findall(r'^daemon\("([\w-]+)"', text, re.M)) - {d.short for d in running})
+
+
+def left_behind(procs=None):
+    """What a killed daemon left running in its unit beside the new one: its parent gone, and older than the unit's own
+    process (blueman-applet lets go of its tray icon at once, so a new one's has no parent either)."""
+    procs = processes() if procs is None else procs
+    mains = {name: procs.get(units.main_pid(s)) for name, s in units.show(supervised()).items()}
+    out = []
+    for p in procs.values():
+        try:
+            unit = Path(f"/proc/{p.pid}/cgroup").read_text().strip().rsplit("/", 1)[-1]
+        except OSError:
+            continue
+        parent, main = procs.get(p.ppid), mains.get(unit)
+        if main and p.age > main.age and (parent is None or parent.comm == "systemd"):
+            out.append(p)
+    return out
 
 
 def helpers(parents, procs=None):
@@ -96,7 +123,10 @@ class Shell:
 
     @staticmethod
     def ipc(*args):
-        r = subprocess.run(["qs", "ipc", "call", *args], capture_output=True, text=True, timeout=10)
+        try:
+            r = subprocess.run(["qs", "ipc", "call", *args], capture_output=True, text=True, timeout=5)
+        except subprocess.TimeoutExpired:      # it takes the call but is still loading (a loaded machine): asked again
+            return None
         return r.stdout.strip() if r.returncode == 0 else None
 
     def before(self):
@@ -106,10 +136,9 @@ class Shell:
 
     def after(self):
         """[what isn't as it was], once its IPC answers."""
-        rows = None
-        for _ in range(100):
-            if (rows := self.ipc("notifications", "rows")) is not None:
-                break
+        rows, end = None, time.monotonic() + ANSWER_S
+        while rows is None and time.monotonic() < end:
+            rows = self.ipc("notifications", "rows")
             time.sleep(0.1)
         if rows is None:
             return ["Quickshell answers nothing"]

@@ -1,11 +1,12 @@
 #!/bin/bash
 # The desktop's Quickshell (the top bars, their menus, the launcher, the notifications) under a small supervisor that
 # starts it again after a crash: without one, a crash left the session with no bar at all (#1826).
-#   desktop-shell run       the supervisor: hyprland.lua starts it at login instead of plain qs
+#   desktop-shell run       the supervisor: autostart.lua starts it at login instead of plain qs
 #   desktop-shell restart   a fresh qs, the supervised way: `nightdrive restart`, `nightdrive update` (not `qs kill; setsid -f qs`)
 #
-# Why not a systemd unit: the user manager doesn't have Hyprland's environment (QV4_FORCE_INTERPRETER while Qt is older
-# than 6.12, QT_QPA_PLATFORM, the display), and the sandbox has no user manager. Started from Hyprland, this has both.
+# Why not qs alone under systemd: this tells a crash from a `qs kill`, knows when to give up, and works in the sandbox,
+# which has no user manager. Itself it runs under systemd (scripts/daemon, with Hyprland's environment), which starts it
+# again if it is killed: it stops the qs left without a supervisor and starts its own.
 #
 # What counts as a crash: qs exits on its own with an error or a signal. Not one:
 # - a clean exit (`qs kill`, Quickshell.quit()) or SIGTERM / SIGINT / SIGHUP (pkill, logout): the supervisor ends with it
@@ -66,7 +67,7 @@ supervise() {
     wait "$pid"; rc=$?
     if [[ -e $RESTART_FLAG ]]; then rm -f "$RESTART_FLAG"; crashed=""; continue; fi
     case $rc in 0|129|130|143) exit 0 ;; esac
-    hyprland_up || exit 0
+    hyprland_up || exit 1   # not 0: when it was only slow to answer, systemd starts this again (scripts/daemon alive)
     sleep "$RESTART_DELAY"
     (( rc == 139 )) && killed_by_ipc "$pid" "$started" && exit 0   # 139: SIGSEGV, the only way `qs kill` crashes
     running && exit 0   # someone started one by hand meanwhile: that one is the bar
@@ -77,7 +78,7 @@ supervise() {
     if (( ${#crashes[@]} >= CRASH_LIMIT )); then
       # Hyprland's own notice: notify-send needs the notification service, which is qs
       hyprctl notify 0 "$GIVE_UP_NOTICE_MS" 0 "The top bar crashed ${#crashes[@]} times in $((CRASH_WINDOW / 60)) minutes and stays off. Start it: nightdrive restart" >/dev/null 2>&1
-      exit 1
+      exit 0   # not 1: systemd (scripts/daemon) would start the crash loop over
     fi
     crashed=1
   done
@@ -93,8 +94,8 @@ case ${1:-} in
     else
       [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || { echo "desktop-shell: no Hyprland session here" >&2; exit 1; }
       stop_all
-      # Through Hyprland, not from here: the shell gets the session's environment, not this caller's
-      hyprctl dispatch "hl.dsp.exec_cmd(\"$HOME/.config/hypr/scripts/desktop-shell run\")" >/dev/null
+      # Through Hyprland, not from here: the shell gets the session's environment, not this caller's (daemons.lua)
+      hyprctl eval 'NightdriveDaemon("desktop-shell")' >/dev/null
     fi ;;
   *) echo "usage: desktop-shell run|restart" >&2; exit 2 ;;
 esac

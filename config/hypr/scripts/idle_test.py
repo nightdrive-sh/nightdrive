@@ -3,7 +3,7 @@ only lock handler) running (#4743).
 
 Everything runs in a throwaway HOME whose ~/.config/hypr has the real template and script, against fakes on PATH:
 hypridle writes down its config's times and stays (until killed, or exits at once with $FAKE/crash), hyprctl answers
-`version` (unless $FAKE/no-hyprland) and writes down the rest (a dispatch with $FAKE/dispatch-runs runs its command),
+`version` (unless $FAKE/no-hyprland) and writes down the rest (an eval with $FAKE/eval-runs runs `idle start`, as daemons.lua's NightdriveDaemon does),
 pkill, busctl and logger write down their calls. The supervisor runs with short delays (RESTART_DELAY and the others
 set through a small wrapper).
 """
@@ -32,8 +32,8 @@ exec /usr/bin/sleep 300
     "hyprctl": r"""#!/bin/bash
 [ "$1" = version ] && { [ -e "$FAKE/no-hyprland" ] && exit 1; exit 0; }
 echo "$*" >> "$FAKE/hyprctl"
-if [ "$1" = dispatch ] && [ -e "$FAKE/dispatch-runs" ]; then
-  cmd=$(sed -E 's/^hl\.dsp\.exec_cmd\("(.*)"\)$/\1/' <<<"$2"); setsid -f $cmd >/dev/null 2>&1
+if [ "$*" = 'eval NightdriveDaemon("idle")' ] && [ -e "$FAKE/eval-runs" ]; then
+  setsid -f "$HOME/.config/hypr/scripts/idle" start >/dev/null 2>&1
 fi
 exit 0
 """,
@@ -230,13 +230,13 @@ class SupervisorTest(unittest.TestCase):
         p = self.start()
         self.wait_for(lambda: "keeps exiting" in self.read("hyprctl"))
         os.kill(self.supervisor(), signal.SIGTERM)
-        self.assertEqual(p.wait(timeout=1), 0)   # BACKOFF is 2 s here, 30 on the desktop
+        self.assertEqual(p.wait(timeout=1), 143)   # BACKOFF is 2 s here, 30 on the desktop
 
     def test_without_a_system_bus_it_doesnt_start(self):
         # The sandbox: hypridle exits at once there, and a crash loop's notice would show in its pictures
         self.env["DBUS_SYSTEM_BUS_ADDRESS"] = "unix:path=" + os.path.join(self.dir, "none")
         r = self.idle("start")
-        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.returncode, 0)   # not a failure, which systemd would start again (scripts/daemon)
         self.assertEqual(self.hypridles(), [])
         self.assertIn("no system bus", self.read("log"))
 
@@ -244,7 +244,7 @@ class SupervisorTest(unittest.TestCase):
         p = self.start()
         open(os.path.join(self.fake, "no-hyprland"), "w").close()
         os.kill(int(self.hypridles()[0][0]), signal.SIGTERM)
-        self.assertEqual(p.wait(timeout=5), 0)
+        self.assertEqual(p.wait(timeout=5), 1)   # systemd tells a session that ended from a Hyprland slow to answer
         self.assertEqual(len(self.hypridles()), 1)
 
     def test_a_new_time_restarts_it_with_the_lock_at_that_time(self):
@@ -259,15 +259,15 @@ class SupervisorTest(unittest.TestCase):
 
     def test_restart_without_a_supervisor_starts_one_through_hyprland(self):
         # A session from before the supervisor: its plain hypridle stays until the new one runs (it stops it then)
-        open(os.path.join(self.fake, "dispatch-runs"), "w").close()
+        open(os.path.join(self.fake, "eval-runs"), "w").close()
         r = self.idle("restart")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("scripts/idle start", self.read("hyprctl"))
+        self.assertIn('eval NightdriveDaemon("idle")', self.read("hyprctl"))
         self.assertTrue(self.supervisor())
         self.wait_for(lambda: self.read("pkill") != "")
 
     def test_restart_says_so_when_none_starts(self):
-        # The dispatch failed: nothing was killed, and update lists it
+        # The eval failed: nothing was killed, and update lists it
         r = self.idle("restart")
         self.assertEqual(r.returncode, 1)
         self.assertIn("didn't start", r.stderr)

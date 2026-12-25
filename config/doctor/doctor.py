@@ -22,6 +22,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import check_daemons  # noqa: E402
 import check_desktop  # noqa: E402
 import check_hub  # noqa: E402
 import check_links  # noqa: E402
@@ -33,6 +34,7 @@ from found import LEVELS, Finding, Skip  # noqa: E402
 CHECKS = [
     ("links", "Links", check_links.check),
     ("units", "Services", check_units.check),
+    ("daemons", "Session's programs", check_daemons.check),
     ("hyprland", "Hyprland", check_desktop.hyprland),
     ("quickshell", "Quickshell", check_desktop.quickshell),
     ("signals", "Signal bus", check_desktop.signals),

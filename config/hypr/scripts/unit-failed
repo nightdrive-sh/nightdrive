@@ -26,7 +26,15 @@ import unit_failed as uf  # noqa: E402
 SELF = os.path.realpath(__file__)
 
 
+def session_over(unit):
+    """One of the session's own programs, and its Hyprland is gone: those that draw end with an error at each logout."""
+    script = os.path.join(os.path.dirname(SELF), "daemon")
+    return unit.startswith("nightdrive-daemon-") and subprocess.run([script, "alive"]).returncode != 0
+
+
 def handle(unit):
+    if session_over(unit):
+        return
     now = time.time()
     network = uf.needs_network(unit)
     counted = uf.online() if network else True

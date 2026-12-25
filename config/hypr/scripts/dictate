@@ -1,6 +1,6 @@
 #!/bin/bash
 # dictate <start|stop>: F5 (speech to text). If the mic is muted, don't start recording; show a "MIC MUTED" toast instead.
-# dictate daemon: started at login (hyprland.lua) with config.toml's Parakeet model (int8), or Accurate Dictation's
+# dictate daemon: started at login (autostart.lua) with config.toml's Parakeet model (int8), or Accurate Dictation's
 #   server while that plugin is on (#3817). dictate restart: a new daemon, once no dictation is going on.
 # dictate <fn-down|fn-up>: Fn held. Starts only after 0.3 s so that Fn combos (Fn+arrows, Fn+Backspace …) don't trigger dictation.
 # dictate claude-start, claude-fn-down: ⌘⌥ + the key (Dashboard #1908): the text goes to Ask Claude instead of being
@@ -138,6 +138,7 @@ accurate() {
 media() { "$scripts/dictate-media" "$1" </dev/null >/dev/null 2>&1 & }
 case $1 in
   daemon)
+    [[ -x $vt ]] || exit 0   # not installed: nothing to keep running (scripts/daemon would try again and again)
     # A daemon that is killed (pkill, an update) leaves its OSD running: each restart added one more Quickshell. Its OSD
     # is off now (Nightdrive draws the toast, quickshell/DictationToast.qml), but one from a daemon started before that
     # may still run: close those whose daemon is gone.
@@ -176,7 +177,7 @@ case $1 in
     done
     pkill -u "$USER" -f "[v]oxtype-onnx -c $run/voxtype-config.toml daemon"
     for _ in {1..20}; do pgrep -u "$USER" -f '[v]oxtype-onnx -c .* daemon' >/dev/null || break; sleep 0.25; done
-    hyprctl dispatch "hl.dsp.exec_cmd(\"env PATH=$HOME/.local/bin:$PATH $HOME/.config/hypr/scripts/dictate daemon\")" >/dev/null ;;
+    hyprctl eval 'NightdriveDaemon("dictate")' >/dev/null ;;   # hypr/daemons.lua
   post-process)
     text=$(cleanup "$(cat)")
     # a dictation to Claude writes its file (start's --file) while it lasts

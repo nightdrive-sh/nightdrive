@@ -93,7 +93,7 @@ case ${1:-current} in
     jq -n --arg d "$s" --arg desc "$(description "$s")" --arg r "$(basename "$f" .json | cut -d: -f2-)" --arg p "$p" \
       '{device:$d, "device-description":$desc, "device-profile":$r, "preset-name":$p}' > "$f.tmp" && mv -f "$f.tmp" "$f"
     [[ $style != Off ]] && { mkdir -p "$(dirname "$last")"; echo "$style" > "$last"; }
-    pgrep -x easyeffects >/dev/null || { easyeffects --service-mode -w >/dev/null 2>&1 & sleep 1; }
+    pgrep -x easyeffects >/dev/null || { ~/.config/hypr/scripts/ee-follow start-ee; sleep 1; }
     easyeffects -b 2 >/dev/null 2>&1   # just in case: turn global bypass off
     # Load immediately only if the headphones are the default device now; otherwise autoload handles it on switching to them
     [[ $(pactl get-default-sink) == "$s" ]] && easyeffects -l "$p" >/dev/null 2>&1

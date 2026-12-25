@@ -6,7 +6,7 @@ Keeps the headphones' control channel open while they are connected (the one the
     menu at once, and picking a mode in the menu switches the headphones
   - AirPods: ear detection (taking a pod out pauses, putting it back resumes what it paused; can be turned off), battery
     per pod and case, where each pod is (ear / out / case) and their own settings (the AirPods settings window)
-Started by hyprland.lua; follows BlueZ coming and going (a bluetoothd restart, #4745). Files for topbar/scripts/eq and
+Started by autostart.lua; follows BlueZ coming and going (a bluetoothd restart, #4745). Files for topbar/scripts/eq and
 the menu, while the channel is open:
 
   $XDG_RUNTIME_DIR/nightdrive/anc/<MAC>          the mode now, as the menu names it

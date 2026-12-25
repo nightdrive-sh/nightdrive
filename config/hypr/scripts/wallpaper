@@ -23,8 +23,10 @@ current() {
 }
 
 show() {
-  pkill -x swaybg || true
-  setsid -f swaybg -c '#1a1b26' -m fill -i "$1" >/dev/null 2>&1
+  pkill -x swaybg || true   # one from before it was supervised
+  # Supervised (scripts/daemon): back after a crash. It reads the
+  # choice as it starts, so of two picked in a row the last one shows. setsid: where there is no systemd it runs right here
+  setsid -f "$HOME/.config/hypr/scripts/daemon" restart swaybg -- "$HOME/.config/hypr/scripts/wallpaper" run >/dev/null 2>&1
 }
 
 # The images, own first (newest first), then the bundled ones
@@ -38,7 +40,8 @@ for a in "$@"; do if [[ $a == --json ]]; then json=1; else args+=("$a"); fi; don
 set -- "${args[@]}"
 
 case ${1:-} in
-  restore) show "$(current)" ;;
+  restore) show ;;
+  run) exec swaybg -c '#1a1b26' -m fill -i "$(current)" ;;   # show's: swaybg itself
   current) if (( json )); then jq -n --arg p "$(current)" '{path: $p}'; else current; fi ;;
   set)
     f=$(readlink -m "${2:?usage: wallpaper set <file>}")   # -m: a missing folder still gets the message below
@@ -70,7 +73,7 @@ case ${1:-} in
     fi
     mkdir -p "$state"
     ln -sfn "$f" "$state/current"
-    show "$f"
+    show
     (( json )) && jq -n --arg p "$f" '{path: $p}'
     exit 0 ;;
   add)
@@ -92,7 +95,7 @@ case ${1:-} in
     [[ $f == "$(readlink -f "$own")"/* && -f $f ]] || { echo "not an own wallpaper: $f" >&2; exit 1; }
     was=$(current)
     gio trash "$f"
-    [[ $was == "$f" ]] && { rm -f "$state/current"; show "$default"; }
+    [[ $was == "$f" ]] && { rm -f "$state/current"; show; }
     exit 0 ;;
   list)
     if (( json )); then

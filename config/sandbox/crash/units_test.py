@@ -78,10 +78,10 @@ class UnitsTest(unittest.TestCase):
         self.assertEqual(self.killed({"NRestarts": "1", "SubState": "auto-restart", "ActiveState": "activating"})[0], "FAIL")
 
     def test_reads_what_the_session_starts(self):
-        names = session.missing(REPO, {})
+        names = session.missing(REPO, [session.Daemon("nightdrive-daemon-lid.service")])
         self.assertIn("net-watch", names)
         self.assertIn("blueman-applet", names)
-        self.assertNotIn("media", names, "named only in a comment")
+        self.assertNotIn("lid", names, "it runs")
 
 
 if __name__ == "__main__":
