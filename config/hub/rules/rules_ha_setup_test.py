@@ -128,7 +128,7 @@ class HaSetupTest(base.RulesSetupTest):
         self.assertTrue(self.service()["on"])
 
     def test_what_isnt_taken(self):
-        for token, why in ((ADMIN, "is an administrator"), ("wrong" + "x" * 40, "doesn't take that token"),
+        for token, why in ((ADMIN, "is an administrator"), ("wrong" + "x" * 40, "from the local network"),
                            ("short", "isn't a token")):
             self.token = token
             self.assertIn(why, self.ha(code=1))

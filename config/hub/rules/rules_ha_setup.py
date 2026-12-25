@@ -235,7 +235,11 @@ def token(ssh, facts, url):
     ask.put(ssh, TOKEN, tok + "\n")
     got = probe(ssh, facts["python"], "token", TOKEN, url)
     why = None
-    if got.get("token") != "200":
+    if got.get("token") == "401":       # it says no more, and the tailnet isn't a local network to it
+        why = ("Home Assistant doesn't take that token (401). Either its user has \"Can only log in from the local "
+               "network\" on, which refuses the Hub over Tailscale too: turn it off (Settings › People › Users), the same "
+               "token then works. Or the token wasn't copied whole: it is shown only once, so make a new one.")
+    elif got.get("token") != "200":
         why = "Home Assistant doesn't take that token (%s)." % got.get("token", "no answer")
     elif got.get("admin") == "404":
         why = ("That token's user is an administrator, who can do anything in Home Assistant, and it would lie on %s. "
