@@ -6,7 +6,10 @@ doesn't count as local. The same token asked from here over the home network tel
 It goes only where this computer's own token may (the plugin's network.py): plain http on a home network the user named.
 """
 import base64
+import http.client
+import ipaddress
 import json
+import socket
 import sys
 import urllib.error
 import urllib.parse
@@ -42,20 +45,41 @@ def whole(tok):
     return len(parts) == 3 and part(parts[0]).get("alg") == "HS256" and "iss" in part(parts[1]) and len(parts[2]) == 43
 
 
+def ask(url, tok):
+    """The API's status there: 200 only from Home Assistant itself, 0 when there is no such answer."""
+    try:
+        got = api.request(url, tok, "GET", "/api/")
+        return 200 if isinstance(got, dict) and "message" in got else 0
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code
+    except (OSError, ValueError, http.client.HTTPException):
+        return 0
+
+
+def private(url):
+    """Whether its name is only at addresses Home Assistant would see this computer from as local."""
+    p = urllib.parse.urlsplit(url)
+    try:
+        found = {i[4][0].split("%")[0] for i in socket.getaddrinfo(p.hostname, p.port or 80, proto=socket.IPPROTO_TCP)}
+        return bool(found) and all(ipaddress.ip_address(a).is_private or ipaddress.ip_address(a).is_link_local for a in found)
+    except (OSError, ValueError):
+        return False
+
+
 def refused(tok, urls):
     """Why Home Assistant answered 401 to the Hub, as far as this computer can tell."""
     net = network.current()
     for url in urls:
-        to = network.route(url, net)
-        if to is None or to[1] or urllib.parse.urlsplit(url).scheme != "http":
-            continue            # not over the home network: refused the same way whichever it is
         try:
-            api.request(to[0], tok, "GET", "/api/")
-            return LOCAL_ONLY
-        except urllib.error.HTTPError as e:
-            e.close()
-            if e.code == 401:
-                return UNKNOWN
-        except (OSError, ValueError):
-            pass
+            to = network.route(url, net)
+        except ValueError:
+            continue
+        # Only over the home network (elsewhere it is refused the same way whichever it is), and first without the token,
+        # as the plugin does: the address may be a printer's by now
+        if to is None or to[1] or not url.startswith("http://") or not private(url) or ask(url, None) != 401:
+            continue
+        code = ask(url, tok)
+        if code in (200, 401):
+            return LOCAL_ONLY if code == 200 else UNKNOWN
     return EITHER

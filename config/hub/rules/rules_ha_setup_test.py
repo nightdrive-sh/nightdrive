@@ -6,6 +6,7 @@ or synced file, moving, off. And the service itself from the files it copies alo
 """
 import base64
 import contextlib
+import http.server
 import importlib.util
 import io
 import json
@@ -15,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -161,6 +163,29 @@ class HaSetupTest(base.RulesSetupTest):
                 self.assertIn("The token is good", self.ha(code=1))
                 self.token = jwt("wrong")
                 self.assertIn("doesn't know that token", self.ha(code=1))
+
+    def test_the_token_goes_only_to_home_assistant(self):
+        """An old address that is something else's by now doesn't get it, whatever it answers; nor does an odd one crash."""
+        heads = []
+
+        class Printer(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                heads.append(self.headers.get("Authorization"))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"<html>")
+
+            def log_message(self, *a):
+                pass
+        web = http.server.HTTPServer(("127.0.0.1", 0), Printer)
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        odd = ["http://127.0.0.1:%d" % web.server_port, "http://127.0.0.1:81234", "http://127.0.0.1:9"]
+        with mock.patch.object(ha_setup.ha_token.network, "is_home", lambda net: True):
+            self.assertEqual(ha_setup.ha_token.EITHER, ha_setup.ha_token.refused(GOOD, odd))
+            self.assertEqual([None], heads)
+            self.assertEqual(ha_setup.ha_token.LOCAL_ONLY, ha_setup.ha_token.refused(GOOD, [*odd, self.house.url]))
 
     def test_localhost_there_is_anybodys(self):
         """This computer's localhost is another machine's port there: neither tried nor given the token."""
