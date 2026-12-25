@@ -80,7 +80,7 @@ class Sandbox(unittest.TestCase):
         """As on an Apple Silicon Mac, with a load and a kernel log of its own (gpu_turn.py), and its scripts there."""
         scripts = self.repo / "config/hypr/scripts"
         scripts.mkdir(parents=True)
-        for f in ("gpu_turn.py", "gpu_log.py"):
+        for f in ("gpu_turn.py", "gpu_log.py", "gpu_history.py", "gpu_who.py", "signal_from.py"):
             shutil.copy(HERE.parent / "hypr/scripts" / f, scripts)
         gpu = self.home / "gpu"
         gpu.mkdir()
