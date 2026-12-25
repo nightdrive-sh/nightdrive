@@ -862,7 +862,7 @@ The computer does it at its next sync, a late reminder's before that is shown, a
 
 ## Places
 
-The app tells when the phone comes to one of the user's places or leaves it (docs/reminders.md › Places, #5790), so "when
+The app tells when the phone comes to one of the user's places or leaves it (docs/reminders.md › Locations, #5790), so "when
 I come home" comes with the computer at home all along. It watches a circle around each place itself (iOS's region
 monitoring), off until the user turns it on. Only the crossing leaves the phone, never its position; the one position
 it sends is a place's centre, when the user presses *Set to where I am now*. `lib/placesapi.py`, over `places`.
