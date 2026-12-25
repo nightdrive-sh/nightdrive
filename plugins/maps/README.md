@@ -6,6 +6,8 @@ Your favourites are in the sidebar and on the map, the same on all your computer
 
 It finds the way from one place to another by car, by bike or on foot, with its steps.
 
+For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route.
+
 ## Using it
 
 | Keys | |
@@ -22,10 +24,11 @@ It finds the way from one place to another by car, by bike or on foot, with its 
 | `+` `-` | Zoom in, out |
 | `0` | Where the map was when it opened; again, back to where you were |
 | `t` | Light or dark map |
+| `e` | Charging points on, off ([below](#charging-points)) |
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
 | `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
 | ⌘R | Load the map again, and a route that failed |
-| ⌘, | Settings: how a new route goes, kilometres or miles |
+| ⌘, | Settings: how a new route goes, kilometres or miles, which charging points show |
 | `?` | Maps' keys |
 
 - `maps at 60.17,24.94` opens it at a place; a third number is the zoom (2 the world, 14 a town's streets).
@@ -37,11 +40,11 @@ It finds the way from one place to another by car, by bike or on foot, with its 
 - `maps route FROM TO` tells the way in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at your time zone's city. Maps doesn't ask where you are.
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io); a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io); a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
 
 ## With Claude
 
-Claude finds places and their opening hours, and the way from one to another ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
+Claude finds places and their opening hours, charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and the way from one place to another ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Places are (home, work) it never gets, not by a route to one or a favourite saved at one either.
@@ -63,11 +66,25 @@ Claude finds places and their opening hours, and the way from one to another ("h
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
 
+## Charging points
+
+`e`, or the charger button, shows where an electric car can be charged. **Finland only** for now; elsewhere the map says so.
+
+- Near, a mark tells a site's greatest power in kW and its state: filled with a bolt, some are free; outlined with a cross, none is; dashed with a question mark, it isn't known. Far out, a ring tells how many sites are there: click it to go nearer.
+- `⇧P` picks the least power (any, 50, 150 kW) and `⇧C` the plug (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
+- A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
+- On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the way in driving order, with how far on they are: of 50 kW and more, unless you picked a power. The map then shows those alone.
+- It doesn't know your car: neither its range nor where you should stop.
+- What isn't told is shown as not known. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as not known. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app.
+- `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO` those on the way. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
+
+The places and prices are read once a day, the free ones each minute while they show (every five when you are in another window).
+
 ## Installing
 
 Launcher › System › Install › Plugins › Maps. It installs `qt6-qtwebengine` (about 270 MB), which draws the map, and needs Nightdrive's Quickshell 0.3.2-4 or newer (`nightdrive update`).
 
-The map is drawn by [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), which comes with it. Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap on the OpenMapTiles schema, search by Photon and Nominatim, routes by [Valhalla](https://github.com/valhalla/valhalla) on FOSSGIS's server. A road that is wrong anyone can [fix](https://www.openstreetmap.org/fixthemap).
+The map is drawn by [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), which comes with it. Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap on the OpenMapTiles schema, search by Photon and Nominatim, routes by [Valhalla](https://github.com/valhalla/valhalla) on FOSSGIS's server. Charging points: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/road-traffic/afir/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged by Maps (stations of one place as one, VAT added to prices). A road that is wrong anyone can [fix](https://www.openstreetmap.org/fixthemap).
 
 Needs: qt6-qtwebengine (installed with it), Quickshell 0.3.2-4 or newer
 Keys: Hyper O

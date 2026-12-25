@@ -70,6 +70,14 @@ function duration(seconds) {
     return hours ? hours + " h " + all % 60 + " min" : all + " min"
 }
 
+// How long ago, in words
+function ago(seconds) {
+    const n = (v, one) => v + " " + one + (v === 1 ? "" : "s") + " ago"
+    if (seconds < 60) return "just now"
+    if (seconds < 3600) return Math.floor(seconds / 60) + " min ago"
+    return seconds < 86400 ? Math.floor(seconds / 3600) + " h ago" : n(Math.floor(seconds / 86400), "day")
+}
+
 // The scale bar: the longest round length (1, 2 or 5 and noughts) that fits in `most` px: { label, width }
 function scale(v, most, imperial) {
     const metres = EARTH * Math.cos(v.lat * Math.PI / 180) / size(v.zoom)       // a pixel's

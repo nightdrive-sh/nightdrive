@@ -87,6 +87,36 @@ def tell_route(d):
             print(f"  {far(s['metres'], imperial) if s['metres'] else '':>8}  {s['text']}")
 
 
+def power(text):
+    if not text.isdecimal() or int(text) > 5000:
+        raise argparse.ArgumentTypeError("kilowatts, a whole number (150)")
+    return int(text)
+
+
+def chargers(a):
+    import chargers as points
+    if a.route:
+        ends = [end(w, a.lang) for w in a.route]
+        return {"from": ends[0], "to": ends[1], **points.between(*ends, a.connector, a.power, a.way)}
+    at = a.near or last()[0]
+    if not at:
+        raise fetch.Error("Near where? Give --near LAT,LNG or --route FROM TO.")
+    return points.near(*at, a.connector, a.power or 0, a.limit)
+
+
+def tell_chargers(d):
+    imperial = prefs.imperial()
+    if "way" in d:
+        print(f"{d['from']['name']} → {d['to']['name']}, {far(d['way']['metres'], imperial)}: {d['power']} kW and more")
+    for s in d["sites"]:
+        free = f"{s['free']} of {s['total']} free" if s["state"] != "unknown" else "free ones not known"
+        print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {free}  {s['price'] or 'price not known'}  {s['lat']:.5f},{s['lng']:.5f}")
+    if not d["sites"]:
+        print(f"No charging points {'on the way' if 'way' in d else 'near there'}. Only those of {d['country']} are known.")
+    if d["trouble"]:
+        print(d["trouble"], file=sys.stderr)
+
+
 def main():
     language = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split("_")[0]
     ap = argparse.ArgumentParser(prog="maps", allow_abbrev=False)
@@ -113,6 +143,14 @@ def main():
     s.add_argument("start", metavar="FROM", help="LAT,LNG, a favourite's name, or an address or a place")
     s.add_argument("end", metavar="TO")
     s.add_argument("--mode", choices=valhalla.MODES, help="default: as in Maps' settings, else car")
+    s = command("chargers", "charging points near a place, or along a route by car (Finland)")
+    where = s.add_mutually_exclusive_group()
+    where.add_argument("--near", type=point, help="LAT,LNG (default: where Maps was left)")
+    where.add_argument("--route", nargs=2, metavar=("FROM", "TO"), help="each as route's, in driving order")
+    s.add_argument("--power", type=power, help="kW at least (default: any; along a route 50)")
+    s.add_argument("--connector", choices=("ccs", "type2", "chademo"), default="")
+    s.add_argument("--limit", type=limit, default=10, help="near a place, how many")
+    s.add_argument("--way", type=int, choices=(0, 1, 2), default=0, help=argparse.SUPPRESS)      # the window's: which of the route's
     # South of the equator a place begins as an option does; with a space before it, argparse takes it for what it is
     a = ap.parse_args([" " + v if re.match(r"-\d", v) else v for v in sys.argv[1:]])
 
@@ -127,6 +165,8 @@ def main():
         elif a.do == "route":
             ends, mode = [end(w, a.lang) for w in (a.start, a.end)], a.mode or prefs.mode()
             found = {"mode": mode, "from": ends[0], "to": ends[1], "routes": valhalla.route(*((p["lat"], p["lng"]) for p in ends), mode)}
+        elif a.do == "chargers":
+            found = chargers(a)
         else:
             found = geolink.read(a.uri)
     except fetch.Error as e:
@@ -136,6 +176,8 @@ def main():
         print(json.dumps(found, ensure_ascii=False))
     elif a.do == "route":
         tell_route(found)
+    elif a.do == "chargers":
+        tell_chargers(found)
     elif not found:
         print("Nothing found.", file=sys.stderr)
     else:

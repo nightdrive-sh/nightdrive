@@ -1,0 +1,91 @@
+import QtQuick
+import Quickshell
+import "MapMath.js" as M
+
+// The charging points (lib/chargers.py): those on the map while the layer is on, the picked one's card, and those along the
+// route. Read again each minute while the window has the keyboard, else every five: only what has changed is fetched.
+Item {
+    id: root
+    required property QtObject lookup
+    required property QtObject route
+    property bool watched: false        // the window is in use
+    property bool on: false
+    readonly property string kind: "Charging point"     // lib/chargers.py's KIND: how a place is known to be one
+    readonly property var plugWords: ({ "": "Any plug", ccs: "CCS", type2: "Type 2", chademo: "CHAdeMO" })
+    readonly property var powerWords: ({ 0: "Any power", 50: "50 kW and more", 150: "150 kW and more" })
+
+    property var sites: null            // [[lng, lat, kW, state, free, how many] …], null until read or while off
+    property string country: "Finland"
+    property string trouble: ""
+    property var card: null             // the picked place's: { operators, … }
+    property string cardTrouble: ""
+    property var beside: null           // the route's: { sites: [{ a place, kw, state, free, total, price, metres, aside } …], power }
+    property string besideTrouble: ""
+    readonly property bool cardBusy: carder.busy
+    readonly property bool besideBusy: finder.busy
+    readonly property bool byCar: route.open && route.mode === "car"
+
+    function isOne(p) { return !!p && p.kind === kind }
+    function turnPlug() { Prefs.setPlug(next(Prefs.plugs, Prefs.plug)) }
+    function turnPower() { Prefs.setPower(next(Prefs.powers, Prefs.power)) }
+    function next(list, now) { return list[(list.indexOf(now) + 1) % list.length] }
+    readonly property var filter: (Prefs.plug ? ["--connector=" + Prefs.plug] : []).concat(Prefs.power ? ["--power=" + Prefs.power] : [])
+
+    // The map's
+    function read() {
+        if (!on) { layer.drop(); sites = null; trouble = ""; return }
+        layer.ask(["layer"].concat(filter), (d, error) => {
+            trouble = error || d.trouble
+            if (d) { sites = d.sites; country = d.country }
+        })
+    }
+    // Whether any lies in a part of the map, { lng, lat, zoom } of w x h px
+    function within(view, w, h) {
+        return (sites || []).some(s => { const o = M.offset(view, s[0], s[1]); return Math.abs(o.x) < w / 2 && Math.abs(o.y) < h / 2 })
+    }
+
+    // A row of the route's as a place, without what is only a row's
+    function bare(p) {
+        const q = Object.assign({}, p)
+        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "metres", "aside"]) delete q[k]
+        return q
+    }
+    // One clicked: its place comes with its card
+    function pick(at) {
+        lookup.set({ id: "", name: kind, kind: kind, glyph: "ev-charger", lat: at.lat, lng: at.lng, address: [], full: [], brief: "", cc: "", zoom: 16, box: null })
+    }
+    readonly property string picked: isOne(lookup.place) ? lookup.place.lat + "," + lookup.place.lng : ""
+    onPickedChanged: { card = null; cardTrouble = ""; readCard() }
+    function readCard() {
+        if (!picked) { carder.drop(); return }
+        carder.ask(["card", "--", picked], (d, error) => {
+            cardTrouble = error || (d ? d.trouble : "The operators don't list it any more.")
+            if (!d) return
+            card = d
+            if (lookup.place.name !== kind) return
+            lookup.place = d.place          // as clicked, it had no name yet
+            lookup.remember(d.place)
+        })
+    }
+
+    // The route's
+    readonly property string along: on && byCar && route.way ? JSON.stringify([route.at(route.from), route.at(route.to), route.index].concat(filter)) : ""
+    onAlongChanged: { beside = null; besideTrouble = ""; readBeside() }
+    function readBeside() {
+        if (!along) { finder.drop(); return }
+        finder.ask(lookup.args("chargers", "--way=" + route.index, ...filter, "--route", route.at(route.from), route.at(route.to)), (d, error) => {
+            besideTrouble = error || d.trouble
+            if (d) beside = d
+        })
+    }
+
+    onOnChanged: read()
+    onFilterChanged: if (on) read()
+    function again() { if (on) read(); readCard(); readBeside() }
+    Timer { interval: root.watched ? 60000 : 300000; repeat: true; running: root.on || root.picked !== ""; onTriggered: root.again() }
+
+    readonly property var command: ["python3", Quickshell.shellDir + "/../lib/chargers.py"]
+    Ask { id: layer; command: root.command }
+    Ask { id: carder; command: root.command }
+    Ask { id: finder; command: root.lookup.command }
+}

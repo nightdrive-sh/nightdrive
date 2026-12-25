@@ -4,13 +4,15 @@ import qs.kit
 import "MapMath.js" as M
 
 // The map's foot: the scale at the left, and at the right whose map it is. The credit is OpenStreetMap's licence's and
-// OpenFreeMap's terms' own condition: always in sight, with its links. So is the route's over it, with the link to fix the map.
+// OpenFreeMap's terms' own condition: always in sight, with its links. So is the route's over it, with the link to
+// fix the map, and the charging points' (Fintraffic's CC BY 4.0).
 Item {
     id: root
     required property QtObject c
     property bool light: false
     property var view: null
     property bool routed: false         // a route is on the map
+    property bool charging: false       // the charging points are
     readonly property color ink: light ? "#3a3540" : c.text
     readonly property color ground: light ? "#ccffffff" : Qt.rgba(c.solid.r, c.solid.g, c.solid.b, 0.75)
     readonly property var scale: view ? M.scale(view, 110, Prefs.imperial) : null
@@ -51,6 +53,11 @@ Item {
             onLinkActivated: link => Qt.openUrlExternally(link)
             HoverHandler { cursorShape: words.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
+    }
+    Credit {
+        visible: root.charging
+        y: root.routed ? -38 : -15
+        text: 'Charging points: <a href="https://www.digitraffic.fi/en/road-traffic/afir/">Fintraffic / digitraffic.fi</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
     }
     Credit {
         visible: root.routed

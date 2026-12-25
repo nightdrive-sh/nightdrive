@@ -54,6 +54,27 @@
       "area": "maps"
     },
     {
+      "name": "maps_chargers",
+      "title": "Find charging points",
+      "description": "Charging points for electric cars in Finland, from the operators' open data (Fintraffic): those nearest a point (near), or those within 2 km of the car's way from one place to another (from and to), in driving order. Give near, or from and to. Each has name, where, operators, kw (its strongest that fits), points (how many), free (how many now; null: not known), price (per kWh or hour now, with VAT unless it says + VAT; null: not known, don't guess), place (LAT,LNG, for maps_place, maps_route and maps_favourite_add) and km: from near as the crow flies, or from the start along the way, with km_aside from it. Along a way only those of 50 kW and more come unless power is given; left_out tells how many more there are. trouble says why the free ones aren't known. It knows nothing of the car's range, nor of other countries. Where the user's own Places are isn't told to Claude: ask them for an address.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "near": {"type": "string", "title": "Near", "description": "LAT,LNG (maps_search's at)", "pattern": "^-?[0-9.]{1,12},-?[0-9.]{1,12}$"},
+          "from": {"type": "string", "title": "From", "description": "As in maps_route", "minLength": 2, "maxLength": 200},
+          "to": {"type": "string", "title": "To", "description": "The same", "minLength": 2, "maxLength": 200},
+          "power": {"type": "integer", "title": "kW at least", "minimum": 0, "maximum": 1000},
+          "connector": {"type": "string", "title": "Connector", "enum": ["ccs", "type2", "chademo"]},
+          "limit": {"type": "integer", "title": "At most", "description": "How many near a point (default 8)", "minimum": 1, "maximum": 20}
+        },
+        "additionalProperties": false
+      },
+      "command": ["maps", "claude", "chargers", ["--near={near}"], ["--route", "{from}", "{to}"], ["--power={power}"], ["--connector={connector}"], ["--limit={limit}"]],
+      "timeout": 60,
+      "class": "read",
+      "area": "maps"
+    },
+    {
       "name": "maps_favourites",
       "title": "List Maps' favourites",
       "description": "The places the user saved in Maps: place, name (their own), kind, where, at, note. With is_place true come the names of their Places (home, work), never where they are, and favourites at one are left out. Refused while Settings › Claude › Access › Maps › Your favourites is off, as it is at first: then ask the user for an address.",

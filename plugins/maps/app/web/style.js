@@ -2,6 +2,7 @@
 // (openmaptiles.org/schema). Written here rather than taken from OpenFreeMap's styles: ~35 layers in the desk's colours
 // (palette.js), from the ground up: land, water, roads, borders, names.
 import { palette } from './palette.js'
+import { chargerLayers, chargerSource } from './chargers.js'
 import { routeLayers, routeSource } from './route.js'
 
 const WIDE = ['motorway', 'trunk'], MAIN = ['primary', 'secondary'], STREET = ['tertiary', 'minor'],
@@ -112,9 +113,11 @@ export function style(look, font, lang) {
     text('country-name', 'place', byZoom(1, 10, 6, 17), p.label, { maxzoom: 7, weight: 700, filter: isClass(['country']),
          layout: { ...order, 'text-letter-spacing': 0.04 } })
 
+    layers.push(...chargerLayers(look, font))
+
     return {
         version: 8,
-        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource() },
+        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), chargers: chargerSource() },
         // No glyphs: MapLibre then draws the letters from the machine's own fonts, the desk's
         layers
     }

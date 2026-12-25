@@ -9,7 +9,7 @@ import qs.kit
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, and Recents; a route's ends, ways and steps, from Route);
-// this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
+// the charging points Chargers (their choices ChargerFilter); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
     FloatingWindow {
@@ -46,10 +46,11 @@ ShellRoot {
         // Recents without those that are favourites, which have their row over them; at: the place in lookup's
         readonly property var recents: lookup.recents.map((r, i) => ({ place: r, at: i })).filter(r => !favourites.of(r.place))
         property int pointed: -1            // while a route's end is picked: the row the keys are on, given by ⏎
-        readonly property int navCount: nav.steps ? route.routes.length + (route.way ? route.way.steps.length : 0) : favourites.list.length + recents.length
+        readonly property int navCount: nav.steps ? route.routes.length + (charging ? beside.length : route.way ? route.way.steps.length : 0) : favourites.list.length + recents.length
         readonly property int navIndex: {
             if (route.picking) return pointed
-            if (route.open) return !route.way ? -1 : route.step < 0 ? route.index : route.routes.length + route.step
+            if (route.open && charging && beside.some(isPlace)) return route.routes.length + beside.findIndex(isPlace)
+            if (route.open) return !route.way ? -1 : charging ? route.index : route.step < 0 ? route.index : route.routes.length + route.step
             if (favourite) return favourites.list.indexOf(favourite)
             const i = lookup.place ? recents.findIndex(r => lookup.same(r.place, lookup.place)) : -1
             return i < 0 ? -1 : favourites.list.length + i
@@ -61,6 +62,21 @@ ShellRoot {
             if (i < saved) goFavourite(favourites.list[i])
             else if (recents[i - saved]) lookup.pick(recents[i - saved].place, true)
         }
+        // Charging points --------------------------------------------------------------------------------------------
+        property bool besides: false        // a route's chargers were asked for in its steps' place
+        readonly property bool charging: besides && chargers.on && chargers.byCar && !!route.way
+        readonly property var beside: chargers.beside ? chargers.beside.sites : []
+        function isPlace(p) { return !!lookup.place && lookup.same(p, lookup.place) }
+        function showChargers() { chargers.on = !chargers.on; if (chargers.byCar) besides = chargers.on }
+        function showBeside(yes) { besides = yes; if (yes) chargers.on = true }
+        // Said where the layer has nothing in sight: worked out once the map rests, as there are thousands to go through
+        property bool bare: false
+        function lookAround() { bare = chargers.on && !charging && !!chargers.sites && !!map.view && map.width > 0 && !chargers.within(map.view, map.width, map.height) }
+        Timer { id: around; interval: 400; onTriggered: win.lookAround() }
+        Connections { target: map; function onViewChanged() { around.restart() } }
+        Connections { target: chargers; function onSitesChanged() { around.restart() } }
+        onChargingChanged: around.restart()
+        Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active }
         // Route ------------------------------------------------------------------------------------------------------
         function startRoute(p) { search.field.text = ""; lookup.close(); route.begin(p) }
         // An end picked: a favourite, a found place or a point of the map
@@ -72,6 +88,7 @@ ShellRoot {
         // A step of the way's, from close; or one of the ways (under 0), whole
         function goStep(n, way) {
             if (n < 0) { route.show(way); return }
+            if (charging) { if (beside[n]) lookup.pick(chargers.bare(beside[n]), true); return }
             const s = route.way && route.way.steps[n]
             if (!s) return
             route.step = n
@@ -188,10 +205,13 @@ ShellRoot {
                     "+": () => map.zoomBy(1), "=": () => map.zoomBy(1), "-": () => map.zoomBy(-1),
                     "⌘+": () => map.zoomBy(1), "⌘=": () => map.zoomBy(1), "⌘-": () => map.zoomBy(-1),
                     "0": () => map.toOpened(), "⌘0": () => map.toOpened(),
-                    t: () => win.turnLight()
+                    t: () => win.turnLight(),
+                    e: () => win.showChargers(),
+                    "⇧P": () => { if (!chargers.on) return keys.pass; chargers.turnPower() },
+                    "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 })
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ m: own.m, b: own.b })
+                navOwn: ({ m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"] })
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -203,6 +223,8 @@ ShellRoot {
                 z: 1
                 c: win.look
                 favourites: favourites; route: route; recents: win.recents; index: win.navIndex
+                chargers: chargers; charging: win.charging
+                onSideAsked: yes => win.showBeside(yes)
                 onPicked: i => { win.goNav(i); if (keys.onePane) keys.toList() }
                 onRemoved: p => win.drop(p)
                 onEdited: f => panel.begin(f)
@@ -228,7 +250,11 @@ ShellRoot {
                     .map(f => ({ key: f.key, name: f.name, glyph: Icons.g(f.glyph || "map-pin"), lng: f.lng, lat: f.lat }))
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + 46 : chip.visible ? 74 : 0
+                // With a route's listed, those alone
+                chargers: !chargers.on ? null : win.charging ? win.beside.map(p => [p.lng, p.lat, p.kw, p.state]) : chargers.sites || []
                 onLightAsked: win.turnLight()
+                onChargersAsked: win.showChargers()
+                onChargerAsked: at => { if (route.picking) win.giveEnd(route.spot(at)); else { chargers.pick(at); map.clear(at) } }
                 onMarkAsked: key => { const f = favourites.list.find(f => f.key === key); if (f && route.picking) win.giveEnd(f); else if (f) win.goFavourite(f, true) }
                 onAsked: at => { if (route.picking) { win.giveEnd(route.spot(at)); return } map.clear(at); lookup.here(at) }
                 onWayAsked: i => route.show(i)
@@ -247,16 +273,43 @@ ShellRoot {
                 PlaceCard {
                     id: card
                     c: win.look
-                    lookup: lookup; favourite: win.favourite
+                    lookup: lookup; favourite: win.favourite; chargers: chargers
                     onSaveAsked: win.keepPlace()
                     onRouteAsked: win.startRoute(lookup.place)
                     visible: !!lookup.place && !search.open
                     brief: map.slim
                     x: map.slim ? 12 : 16
-                    y: map.slim ? map.height - 46 - height : 70
+                    y: map.slim ? map.height - 46 - height : sieve.visible && sieve.under ? 108 : 70
                     width: map.slim ? map.width - 24 : 340
-                    room: map.slim ? map.height * 0.45 : map.height - 122
+                    room: map.slim ? map.height * 0.45 : map.height - y - 52
                     onCopied: (text, what) => win.copy(text, what)
+                }
+                ChargerFilter {
+                    id: sieve
+                    c: win.look
+                    chargers: chargers
+                    visible: chargers.on && !search.open
+                    // Beside the zoom buttons, or under the search where that leaves no room
+                    readonly property bool under: search.x + search.width + width + 76 > map.width
+                    x: under ? 16 : map.width - 64 - width
+                    y: under ? 62 : 16
+                }
+                AppFloatCard {
+                    c: win.look
+                    visible: chargers.on && said.text !== "" && !map.failed && !search.open
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: sieve.under ? 108 : 68
+                    width: Math.min(said.implicitWidth + 28, map.width - 32); height: said.height + 18
+                    Text {
+                        id: said
+                        anchors.centerIn: parent
+                        width: Math.min(implicitWidth, map.width - 60)
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: chargers.trouble || (!chargers.sites ? "Reading the charging points…" : !win.bare ? ""
+                            : "No charging points here" + (Prefs.plug || Prefs.power ? " that fit" : "") + ". Only those of " + chargers.country + " are known.")
+                        color: chargers.trouble ? win.look.danger : win.look.text; font.family: win.look.font; font.pixelSize: Theme.size.body
+                    }
                 }
                 RouteChip {
                     id: chip
@@ -302,12 +355,14 @@ ShellRoot {
     AppPlace {
         id: place
         name: "maps"
-        readonly property var closed: ({ view: map.view, shade: win.shade, mode: route.mode })
+        readonly property var closed: ({ view: map.view, shade: win.shade, mode: route.mode, chargers: chargers.on, besides: win.besides })
         state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept }, closed)
         rest: closed
         onLoaded: kept => {
             if (kept) {
                 win.shade = ["light", "dark"].includes(kept.shade) ? kept.shade : ""
+                win.besides = kept.besides === true
+                chargers.on = kept.chargers === true
                 if (route.modes.includes(kept.mode)) route.mode = kept.mode
             }
             map.place(kept ? kept.view : null)
@@ -354,7 +409,9 @@ ShellRoot {
         }
         // Where it is and what it shows, as JSON
         function where(): string {
-            return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place, busy: lookup.busy,
+            return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place,
+                                                  chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, bare: win.bare,
+                                                      trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", favourites: favourites.list.map(f => f.name),
                                                   found: search.open ? search.found.map(p => p.name) : [], index: search.index,
                                                   route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, picking: route.picking, mode: route.mode,

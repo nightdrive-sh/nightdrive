@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""`maps chargers` and the window's charging points (#5980): Fintraffic's answers made into sites, what is free, what it costs,
+those along a way, and how the service is asked."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import charge_service  # noqa: E402
+import fintraffic  # noqa: E402
+import route_service  # noqa: E402
+import tariff  # noqa: E402
+
+FROM, TO = (",".join(map(str, p)) for p in (route_service.FROM, route_service.TO))
+STOCKMANN, AALTO = (",".join(map(str, p)) for p in (charge_service.STOCKMANN, charge_service.AALTO))
+
+
+class Chargers(unittest.TestCase):
+    def setUp(self):
+        base, self.asked = charge_service.start(self)
+        ways, self.routes = route_service.start(self)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = Path(tmp.name) / "cache/nightdrive/maps/chargers"
+        self.env = {"PATH": os.environ["PATH"], "HOME": tmp.name, "XDG_CACHE_HOME": tmp.name + "/cache", "LANG": "C.UTF-8", "no_proxy": "*",
+                    "MAPS_AFIR": base, "MAPS_VALHALLA": ways, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"}
+
+    def run_it(self, script, *args):
+        return subprocess.run([sys.executable, HERE / script, *args], env=self.env, capture_output=True, text=True, timeout=30)
+
+    def ask(self, script, *args):
+        r = self.run_it(script, *args)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def paths(self):
+        return [path for path, *_ in self.asked]
+
+    def older(self, name, **by):
+        """The copy on the disk as if read so many seconds ago"""
+        d = json.loads((self.cache / name).read_text())
+        (self.cache / name).write_text(json.dumps({**d, **{k: d[k] - s for k, s in by.items()}}))
+
+    def test_the_layer_and_its_filter(self):
+        d = self.ask("chargers.py", "layer")
+        self.assertEqual(len(d["sites"]), 6, "seven, without the operators' own trial")
+        at = {tuple(s[:2]): s[2:] for s in d["sites"]}
+        self.assertEqual(at[24.9405, 60.168228], [180, "free", 3, 4])
+        self.assertEqual(at[24.952292, 60.171575], [22, "unknown", 0, 2], "a feed silent for 26 days isn't free")
+        fast = self.ask("chargers.py", "layer", "--power=150")["sites"]
+        self.assertEqual(sorted(s[2:] for s in fast), [[180, "free", 1, 2], [300, "free", 3, 4]], "the numbers are of the points that fit")
+        self.assertEqual([s[2] for s in self.ask("chargers.py", "layer", "--connector=chademo")["sites"]], [50, 50])
+        self.asked.states["FI*AIM*ET184-IT1-4022-099*0992"] = ["BLOCKED", 60]
+        self.older("states.json", read=60, whole=4000)
+        self.assertIn([180, "none", 0, 2], [s[2:] for s in self.ask("chargers.py", "layer", "--power=150")["sites"]])
+
+    def test_how_it_is_asked(self):
+        self.ask("chargers.py", "layer")
+        self.assertEqual(self.paths(), ["/locations/all", "/tariffs/all", "/locations/statuses/all"])
+        for _, query, headers in self.asked:
+            self.assertEqual((query, headers["Digitraffic-User"], headers["Accept-Encoding"]), ({}, "Nightdrive/Maps", "gzip"))
+        self.ask("chargers.py", "layer", "--power=50")
+        self.assertEqual(len(self.asked), 3, "within a minute from the disk")
+        self.asked.changes = {"FI*AIM*ET184-IT1-4022-099*0991": ["AVAILABLE", 5]}
+        self.older("states.json", read=60)
+        self.assertIn([180, "free", 4, 4], [s[2:] for s in self.ask("chargers.py", "layer")["sites"]])
+        path, query, _ = self.asked[-1]
+        self.assertEqual((path, list(query)), ("/locations/statuses", ["modifiedAfter"]), "only what has changed")
+        self.older("sites.json", read=25 * 3600)
+        self.ask("chargers.py", "layer")
+        self.assertEqual(self.paths()[4:], ["/locations/all", "/tariffs/all"], "the places once a day")
+
+    def test_without_the_service(self):
+        self.asked.refuse = 503
+        r = self.run_it("chargers.py", "layer")
+        self.assertEqual((r.returncode, r.stderr.strip()), (1, "The charging data answered with an error (503)."))
+        self.asked.refuse = 0
+        self.ask("chargers.py", "layer")
+        self.asked.refuse = 429
+        self.older("sites.json", read=25 * 3600)
+        self.older("states.json", read=300)
+        d = self.ask("chargers.py", "layer")
+        self.assertEqual((len(d["sites"]), d["trouble"]), (6, "The charging data asks to wait a moment."))
+        self.assertIn("free", [s[3] for s in d["sites"]], "five minutes old does")
+        self.older("states.json", read=3000)
+        self.assertEqual({s[3] for s in self.ask("chargers.py", "layer")["sites"]}, {"unknown"}, "an hour old doesn't")
+        self.assertEqual(self.paths().count("/locations/all"), 3, "not asked again at once after a failure")
+
+    def test_a_card(self):
+        d = self.ask("chargers.py", "card", AALTO)
+        self.assertEqual((d["place"]["name"], d["place"]["kind"], d["place"]["address"]), ("Alvar Aallon katu", "Charging point", ["Alvar Aallon katu 1", "00100 Helsinki"]))
+        who, = d["operators"]
+        plug, = who["plugs"]
+        self.assertEqual((who["name"], who["hours"]["now"]["always"]), ("Plugit Finland Oy", True))
+        self.assertEqual([plug[k] for k in ("words", "kw", "total", "free", "broken")], ["CCS", 300, 4, 3, 1])
+        self.assertEqual(plug["cost"], {"price": "0.38 €/kWh", "more": ["12.00 €/h after 1 h"], "plan": ""})
+        self.assertAlmostEqual(who["last"], time.time() - 5400, delta=60)
+        silent = self.ask("chargers.py", "card", "60.17158,24.95229")["operators"][0]
+        self.assertEqual((silent["unknown"], silent["hours"], silent["plugs"][0]["cost"]), (2, None, {"price": "6.02 €/h", "more": [], "plan": "regular"}))
+        lidl = self.ask("chargers.py", "card", "60.284375,25.028956")["operators"][0]
+        self.assertEqual([p["words"] for p in lidl["plugs"]], ["CCS", "CHAdeMO", "Type 2"])
+        self.assertTrue(lidl["hours"]["week"][0]["spans"], "as the shop's yard is open")
+        self.assertIsNone(self.ask("chargers.py", "card", "59.33,18.06"))
+
+    def test_near_and_along(self):
+        d = self.ask("cli.py", "chargers", "--json", "--near", "60.17,24.94")["sites"]
+        self.assertEqual([s["name"] for s in d[:2]], ["Stockmann Helsinki", "Alvar Aallon katu"])
+        self.assertEqual((d[0]["price"], d[0]["metres"]), ("0.35 €/kWh", 198))
+        way = self.ask("cli.py", "chargers", "--json", "--route", FROM, TO)
+        self.assertEqual([s["name"] for s in way["sites"]], ["Stockmann Helsinki", "Alvar Aallon katu", "Kuortaneenkatu"], "in driving order")
+        far = [s["metres"] for s in way["sites"]]
+        self.assertTrue(0 < far[0] < far[1] < far[2] <= way["way"]["metres"], far)
+        self.assertEqual(way["power"], 50)
+        slow = self.ask("cli.py", "chargers", "--json", "--power=0", "--route", FROM, TO)["sites"]
+        self.assertEqual(len(slow), 4)
+        words = self.run_it("cli.py", "chargers", "--near", STOCKMANN).stdout
+        self.assertIn("Stockmann Helsinki, Mannerheimintie 1, Helsinki  180 kW  3 of 4 free  0.35 €/kWh", words)
+        self.assertIn("free ones not known", words)
+        self.assertEqual(self.run_it("cli.py", "chargers", "--near=59.33,18.06").stdout, "No charging points near there. Only those of Finland are known.\n")
+        self.assertIn("Near where?", self.run_it("cli.py", "chargers").stderr)
+
+    def test_claudes(self):
+        first = self.ask("claude.py", "chargers", f"--near={STOCKMANN}", "--limit=1", "--power=150")["chargers"][0]
+        self.assertEqual((first["name"], first["kw"], first["points"], first["free"], first["price"]), ("Stockmann Helsinki", 180, 2, 1, "0.35 €/kWh"))
+        d = self.ask("claude.py", "chargers", "--route", FROM, TO)
+        self.assertEqual((len(d["chargers"]), d["at_least_kw"], d["country"]), (3, 50, "Finland"))
+        self.assertIsNone(d["chargers"][2]["free"], "not known is no zero")
+
+
+class Parts(unittest.TestCase):
+    MONDAY = datetime(2026, 12, 21, 17, 30)
+
+    def price(self, *elements, taxed="YES", kw=100, now=MONDAY, **more):
+        return tariff.price([{"taxIncluded": taxed, "elements": [{"priceComponents": [{"type": t, "price": p, "vat": 25.5}], "restrictions": r} for t, p, r in elements],
+                              **more}], now, kw)
+
+    def test_a_price_by_the_time_of_day(self):
+        day = [("ENERGY", 0.30, {"startTime": "21:00", "endTime": "07:00"}), ("ENERGY", 0.40, {"startTime": "07:00", "endTime": "21:00"})]
+        self.assertEqual(self.price(*day), {"price": "0.40 €/kWh", "more": ["0.30–0.40 € over the day"], "plan": ""})
+        self.assertEqual(self.price(*day, now=self.MONDAY.replace(hour=23))["price"], "0.30 €/kWh")
+        self.assertEqual(self.price(*day, now=self.MONDAY.replace(hour=3))["price"], "0.30 €/kWh")
+
+    def test_what_isnt_told_isnt_guessed(self):
+        self.assertIsNone(tariff.price([], self.MONDAY, 100))
+        self.assertIsNone(self.price(("ENERGY", 0.4, {"dayOfWeek": ["SUNDAY"]})), "no price for this day")
+        self.assertIsNone(self.price(("ENERGY", 0.4, {}), end=self.MONDAY.timestamp() - 1), "it has ended")
+        self.assertIsNone(self.price(("FLAT", 1, {"reservation": "RESERVATION"})))
+
+    def test_vat_power_and_fees(self):
+        self.assertEqual(self.price(("ENERGY", 0.2, {}), taxed="NO")["price"], "0.25 €/kWh")
+        bare = [{"taxIncluded": "NO", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 0.37}]}, {"priceComponents": [{"type": "CONGESTION_TIME", "price": 30}]}]}]
+        self.assertEqual(tariff.price(bare, self.MONDAY, 250), {"price": "0.37 €/kWh", "more": [tariff.UNTAXED, "a fee when the site is busy"], "plan": ""})
+        by_power = [("ENERGY", 1, {"maxPower": 50}), ("ENERGY", 0.39, {"minPower": 50})]
+        self.assertEqual(self.price(*by_power, kw=150), {"price": "0.39 €/kWh", "more": ["1.00 €/kWh under 50 kW"], "plan": ""})
+        self.assertEqual(self.price(*by_power, kw=22)["price"], "1.00 €/kWh")
+        late = self.price(("ENERGY", 0.3, {}), ("FLAT", 0.5, {}), ("TIME", 6, {"minDuration": 2700}), ("PARKING_TIME", 6, {"minDuration": 2700}))
+        self.assertEqual(late["more"], ["0.50 € a start", "6.00 €/h after 45 min"])
+
+    def test_without_a_contract_first(self):
+        t = [{"type": k, "taxIncluded": "YES", "elements": [{"priceComponents": [{"type": "ENERGY", "price": p}]}]} for k, p in (("REGULAR", 0.3), ("AD_HOC_PAYMENT", 0.5))]
+        self.assertEqual(tariff.price(t, self.MONDAY, 50), {"price": "0.50 €/kWh", "more": [], "plan": ""})
+        self.assertEqual(tariff.price(t[:1], self.MONDAY, 50)["plan"], "regular")
+
+    def test_stations_of_one_place(self):
+        def station(lat, lng, kw):
+            return {"name": "", "lat": lat, "lng": lng, "points": [["", [["ccs", kw, []]]]]}
+        sites = fintraffic.gather([station(60, 25, 22), station(60.0004, 25, 150), station(60.0008, 25, 50), station(60.01, 25, 11)])
+        self.assertEqual([(s["lat"], len(s["stations"])) for s in sites], [(60.0004, 3), (60.01, 1)], "a chain of neighbours is one, at its strongest")
+
+    def test_a_slip_in_the_power_and_the_hours(self):
+        self.assertEqual(fintraffic._kw({"powerType": "AC_3_PHASE", "maxElectricPower": 220110, "maxVoltage": 230, "maxAmperage": 32}), 22)
+        self.assertEqual([fintraffic._kw({"powerType": "AC_1_PHASE", "maxElectricPower": w}) for w in (3680, 11040)], [3.7, 11])
+        days = [{"weekday": "MONDAY", "periodBegin": "06:00", "periodEnd": "21:00"}]
+        self.assertEqual(fintraffic._hours({"twentyFourSeven": False, "regularHours": days})[:19], "Mo 06:00-21:00; Tu ")
+
+
+if __name__ == "__main__":
+    unittest.main()

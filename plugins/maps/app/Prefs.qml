@@ -14,6 +14,13 @@ Singleton {
     readonly property string units: ["km", "miles"].includes(file.values.units) ? file.values.units : ""
     readonly property bool regionImperial: ["us", "uk"].includes(Regional.key)
     readonly property bool imperial: units ? units === "miles" : regionImperial
+    // What charging points show: a plug ("ccs", "type2", "chademo", "" for any) and the least power in kW, 0 for any
+    readonly property var plugs: ["", "ccs", "type2", "chademo"]
+    readonly property var powers: [0, 50, 150]
+    readonly property string plug: plugs.includes(file.values.chargerPlug) ? file.values.chargerPlug : ""
+    readonly property int power: powers.includes(file.values.chargerPower) ? file.values.chargerPower : 0
+    function setPlug(p) { file.set({ chargerPlug: p || null }) }
+    function setPower(kw) { file.set({ chargerPower: kw || null }) }
     function setMode(m) { file.set({ mode: m || null }) }
     function setUnits(u) { file.set({ units: u || null }) }
     NdSettings { id: file; area: "maps" }

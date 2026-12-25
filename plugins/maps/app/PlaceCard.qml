@@ -8,6 +8,8 @@ AppFloatCard {
     id: root
     required property QtObject lookup
     property real room: 500             // the height it may take; more scrolls
+    property QtObject chargers: null    // what a charging point has (Chargers)
+    readonly property bool charging: !!chargers && chargers.isOne(lookup.place)
     property bool brief: false          // little room: the week's hours folded
     property var favourite: null        // the saved place, or the Place, it is
     readonly property bool saved: !!favourite && favourite.saved
@@ -25,7 +27,11 @@ AppFloatCard {
     signal saveAsked()
     signal routeAsked()
 
-    function openWebsite() { if (!details.website) return false; Qt.openUrlExternally(details.website); return true }
+    readonly property string website: {
+        const its = charging && chargers.card ? (chargers.card.operators.find(o => /^https?:/.test(o.website)) || {}).website : ""
+        return details.website || its || ""
+    }
+    function openWebsite() { if (!website) return false; Qt.openUrlExternally(website); return true }
 
     height: Math.min(room, body.height + 28)
     // Its clicks aren't the map's
@@ -102,6 +108,11 @@ AppFloatCard {
                 }
             }
             Fact { glyph: "pencil-line"; text: root.saved ? root.favourite.note || "" : "" }
+            Loader {
+                width: parent.width
+                active: root.charging; visible: active
+                sourceComponent: ChargerFacts { width: parent ? parent.width : 0; c: root.c; chargers: root.chargers; topPadding: 4; bottomPadding: 8 }
+            }
             Item {
                 visible: !!root.details.hours
                 width: parent.width
@@ -127,7 +138,7 @@ AppFloatCard {
             }
             Fact {
                 glyph: "globe"; tip: "Open the website"
-                text: (root.details.website || "").replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, "")
+                text: root.website.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, "")
                 onClicked: root.openWebsite()
             }
             Fact { glyph: "mail"; text: root.details.email || ""; tip: "Copy the address"; onClicked: root.copied(root.details.email, "Email address") }
@@ -157,7 +168,7 @@ AppFloatCard {
                     onClicked: root.saveAsked()
                 }
                 AppButton { c: root.c; glyph: "copy"; label: "Copy address"; tip: "Copy the address"; keys: "c"; tipAlign: "left"; onClicked: root.copied(root.fullAddress, "Address") }
-                AppButton { visible: !!root.details.website; c: root.c; glyph: "external-link"; label: "Website"; tip: "Open the website"; keys: "w"; tipAlign: "left"; onClicked: root.openWebsite() }
+                AppButton { visible: root.website !== ""; c: root.c; glyph: "external-link"; label: "Website"; tip: "Open the website"; keys: "w"; tipAlign: "left"; onClicked: root.openWebsite() }
             }
             Text {
                 topPadding: 10

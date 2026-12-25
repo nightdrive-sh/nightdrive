@@ -5,6 +5,7 @@ map needs (a route's line has thousands of points) and without what the user kee
   search [--near LAT,LNG] [--limit N] -- WORDS   places and addresses
   place PLACE                                    all of one
   route [--mode MODE] -- FROM TO                 the way there
+  chargers --near LAT,LNG | --route FROM TO      charging points (Finland) [--power N] [--connector C]
   favourites                                     those saved in Maps
   save [--name NAME] [--note TEXT] -- PLACE      puts one in Favourites
   unsave KEY UPDATED                             save's undo, while it is as save left it
@@ -31,6 +32,7 @@ import prefs
 import valhalla
 
 STEPS = 60          # of the best way; a drive across a country has hundreds
+CHARGERS = 60       # along a route, from its start
 CLOSED = ("The user hasn't let Claude see their favourites (Settings › Claude › Access › Maps › Your favourites). "
           "Ask them for an address instead.")
 PLACE = "%s is one of the user's Places, and where those are isn't told to Claude. Ask them for an address, or tell them Maps shows it."
@@ -141,6 +143,27 @@ def route(a):
             "steps_left_out": max(0, len(steps) - STEPS), "other_ways": [way(r) for r in ways[1:]]}
 
 
+def charging(p):
+    """A charging point in short; what isn't known is null, never 0 free"""
+    known = p["state"] != "unknown"
+    out = {"place": at(p), "name": p["name"], "where": p["brief"], "operators": p["operators"], "kw": p["kw"], "points": p["total"],
+           "free": p["free"] if known else None, "price": p["price"] or None, "km": round(p["metres"] / 1000, 1)}
+    return {**out, "km_aside": round(p["aside"] / 1000, 1)} if "aside" in p else out
+
+
+def chargers_of(a):
+    import chargers
+    if a.route:
+        a.start, a.end = a.route
+        both = ends(a)
+        d = chargers.between(*both, a.connector, a.power)
+        rows = [charging(p) for p in d["sites"]]
+        return {"from": short(both[0]), "to": short(both[1]), "at_least_kw": d["power"], "chargers": rows[:CHARGERS],
+                "left_out": max(0, len(rows) - CHARGERS), "country": d["country"], "trouble": d["trouble"]}
+    d = chargers.near(*a.near, a.connector, a.power or 0, a.limit)
+    return {"chargers": [charging(p) for p in d["sites"]], "country": d["country"], "trouble": d["trouble"]}
+
+
 def mine():
     if not allowed():
         raise fetch.Error(CLOSED)
@@ -178,6 +201,13 @@ def main():
     s.add_argument("start")
     s.add_argument("end")
     s.add_argument("--mode", choices=valhalla.MODES)
+    s = command("chargers")
+    where = s.add_mutually_exclusive_group(required=True)
+    where.add_argument("--near", type=cli.point)
+    where.add_argument("--route", nargs=2)
+    s.add_argument("--power", type=cli.power)
+    s.add_argument("--connector", choices=("ccs", "type2", "chademo"), default="")
+    s.add_argument("--limit", type=cli.limit, default=8)
     command("favourites")
     s = command("save")
     s.add_argument("place")
@@ -195,6 +225,8 @@ def main():
             out = whole(find(a.place.strip(), a.lang))
         elif a.do == "route":
             out = route(a)
+        elif a.do == "chargers":
+            out = chargers_of(a)
         elif a.do == "favourites":
             out = mine()
         elif a.do == "save":

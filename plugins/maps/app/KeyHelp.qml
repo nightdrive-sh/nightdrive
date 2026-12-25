@@ -10,6 +10,8 @@ QtObject {
             ["click", "What is there; a right click too"],
             ["0", "Where the map was when it opened, and back"],
             ["t", "Light or dark map"],
+            ["e", "Charging points on or off (Finland); a route's in place of its steps"],
+            ["⇧P  ⇧C", "Their least power, their plug"],
             ["drag", "Move the map; the wheel, two fingers or a pinch zoom"],
             ["double click", "Zoom in there"],
             Shared.line("reload", "Load the map again, and a route that failed")] },

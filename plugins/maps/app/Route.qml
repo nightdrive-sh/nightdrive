@@ -94,14 +94,14 @@ Item {
     Timer {
         id: wait
         interval: 300
-        onTriggered: asker.ask(root.lookup.args("route", "--mode=" + root.mode, "--", at(root.from), at(root.to)), (d, error) => {
+        onTriggered: asker.ask(root.lookup.args("route", "--mode=" + root.mode, "--", root.at(root.from), root.at(root.to)), (d, error) => {
             root.trouble = error
             if (!d) return
             root.routes = d.routes
             if (!root.still) root.found()
         })
-        function at(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
     }
+    function at(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
 
     // Over a restart (AppPlace): the ends and the mode; the way is read again, from the disk mostly
     readonly property var kept: open && from && to ? { from: bare(from), to: bare(to) } : null

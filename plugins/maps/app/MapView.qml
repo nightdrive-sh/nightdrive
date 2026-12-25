@@ -13,6 +13,7 @@ Item {
     required property QtObject c
     property bool light: false
     readonly property var look: ({ light: light, ground: String(c.solid), primary: String(c.primary), text: String(c.text),
+                                   go: String(c.ok), goDark: String(Qt.darker(c.ok, 1.7)), stop: String(c.warning),
                                    font: Theme.font.replace(/ Variable$/, ""), icons: Icons.familyMedium, lang: Qt.locale().name.split("_")[0] })
     // Quickshell's part of a WebEngineView (shell.qml's pragma) sets this once it has made one possible
     readonly property bool canDraw: Quickshell.env("QS_WEBENGINE") === "1"
@@ -36,6 +37,7 @@ Item {
     property var way: null              // the route: { lines, index } with the one picked, or null
     property var ends: null             // its { from, to }, those there are, or null
     property var step: null             // the step of it looked at, { lng, lat }
+    property var chargers: null         // the charging points as lib/chargers.py's layer gives them, null while they are off
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
@@ -44,6 +46,8 @@ Item {
     // A click on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
     signal asked(var at)
     signal markAsked(string key)        // a click on a favourite's mark
+    signal chargersAsked()              // their button
+    signal chargerAsked(var at)         // a click on one: { lng, lat }
     signal wayAsked(int index)          // a click on another way of the route's
 
     // Where it was last (AppPlace), or null on a first start: then the time zone's city
@@ -52,7 +56,7 @@ Item {
         if (!placed || !zoneRead || (canDraw && !ready)) return
         if (!view) view = M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep() }
+        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -102,6 +106,8 @@ Item {
     onEndsChanged: showEnds()
     function showStep() { if (canDraw && ready) web.item.run("step", step) }
     onStepChanged: showStep()
+    function showChargers() { if (canDraw && ready) web.item.run("chargers", chargers) }
+    onChargersChanged: showChargers()
     // A route whole, under the search and beside the zoom buttons
     function toBox(box) {
         const v = M.boxView(box, Math.max(120, width - coverLeft - 130), Math.max(120, height - coverFoot - 170))
@@ -127,6 +133,7 @@ Item {
         }
         if (m.asked) asked(m.asked)
         if (m.mark) markAsked(m.mark)
+        if (m.charger) chargerAsked(m.charger)
         if (m.way !== undefined) wayAsked(m.way)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }
@@ -189,8 +196,9 @@ Item {
             Tool { glyph: "plus"; tip: "Zoom in"; keys: "+"; onClicked: root.zoomBy(1) }
             Tool { glyph: "minus"; tip: "Zoom out"; keys: "−"; onClicked: root.zoomBy(-1) }
             Tool { glyph: "undo-2"; tip: "Where it opened, and back"; keys: "0"; onClicked: root.toOpened() }
+            Tool { glyph: "ev-charger"; tip: "Charging points"; keys: "e"; picked: !!root.chargers; onClicked: root.chargersAsked() }
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }
-    MapFoot { c: root.c; light: root.light; view: root.view; routed: !!root.way; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    MapFoot { c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: !!root.chargers; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
 }

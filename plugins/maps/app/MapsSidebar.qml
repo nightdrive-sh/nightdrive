@@ -10,6 +10,9 @@ AppSidebar {
     id: root
     required property QtObject favourites
     required property QtObject route
+    required property QtObject chargers
+    property bool charging: false       // a route's chargers show in its steps' place
+    signal sideAsked(bool charging)
     readonly property bool steps: route.open && !route.picking
     property var recents: []            // [{ place, at }], at: its place in Lookup's
     property int index: -1              // the row picked, in both
@@ -47,8 +50,26 @@ AppSidebar {
         index: root.steps ? root.index : -1; active: root.activeFocus
         onShown: i => root.picked(i)
     }
+    AppSegments {
+        visible: root.steps && root.chargers.byCar && !!root.route.way
+        Layout.leftMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
+        c: root.c
+        readonly property int count: root.chargers.beside ? root.chargers.beside.sites.length : 0
+        options: [{ label: "Steps", tip: "What to do on the way" }, { label: "Chargers" + (root.chargers.beside ? " · " + count : ""), tip: "Charging points on the way", keys: "e" }]
+        current: root.charging ? 1 : 0
+        onPicked: i => root.sideAsked(i === 1)
+    }
+    Loader {                            // made only when asked for: a long way has a hundred of them
+        Layout.fillWidth: true
+        active: root.steps && root.charging; visible: active
+        sourceComponent: RouteChargers {
+            c: root.c; chargers: root.chargers
+            at: root.index - root.route.routes.length; active: root.activeFocus
+            onShown: i => root.picked(root.route.routes.length + i)
+        }
+    }
     RouteSteps {
-        visible: root.steps
+        visible: root.steps && !root.charging
         c: root.c; route: root.route
         active: root.activeFocus
         onShown: i => root.picked(root.route.routes.length + i)

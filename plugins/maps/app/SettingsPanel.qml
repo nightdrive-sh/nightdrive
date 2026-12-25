@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// Maps' settings (⌘, or `maps settings`): how a route begins and the units. Saved as each is changed (Prefs).
+// Maps' settings (⌘, or `maps settings`): how a route begins, the units and which charging points show. Saved as each is changed (Prefs).
 AppPanel {
     id: p
     signal closed()
@@ -20,6 +20,8 @@ AppPanel {
         if (e.key === Qt.Key_Escape || e.key === Qt.Key_Comma && held) close()
         else if (held || e.modifiers & Qt.AltModifier) return
         else if (e.text === "m") Prefs.setMode(next(modes, Prefs.mode))
+        else if (e.text === "p") Prefs.setPower(next(Prefs.powers, Prefs.power))
+        else if (e.text === "c") Prefs.setPlug(next(Prefs.plugs, Prefs.plug))
         else if (e.text === "u") Prefs.setUnits(next(units, Prefs.units))
         else return
         e.accepted = true
@@ -50,6 +52,24 @@ AppPanel {
             options: [{ label: "As your region", tip: (Prefs.regionImperial ? "Miles" : "Kilometres") + ": Settings › Region" }, { label: "Kilometres" }, { label: "Miles" }]
             current: p.units.indexOf(Prefs.units)
             onPicked: i => Prefs.setUnits(p.units[i])
+        }
+    }
+    Column {
+        width: parent.width
+        spacing: 8
+        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Charging points of at least" } KeyCap { c: p.c; keys: "p" } }
+        AppSegments {
+            c: p.c
+            options: [{ label: "Any power" }, { label: "50 kW" }, { label: "150 kW" }]
+            current: Prefs.powers.indexOf(Prefs.power)
+            onPicked: i => Prefs.setPower(Prefs.powers[i])
+        }
+        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "With the plug" } KeyCap { c: p.c; keys: "c" } }
+        AppSegments {
+            c: p.c
+            options: [{ label: "Any" }, { label: "CCS" }, { label: "Type 2" }, { label: "CHAdeMO" }]
+            current: Prefs.plugs.indexOf(Prefs.plug)
+            onPicked: i => Prefs.setPlug(Prefs.plugs[i])
         }
     }
     AppButton {
