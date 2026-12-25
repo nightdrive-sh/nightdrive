@@ -208,9 +208,10 @@ class PadTest(unittest.TestCase):
 
     def test_games_has_its_own_buttons_while_it_is_open(self):
         self.held()
-        self.press("BTN_TR", "BTN_SELECT", "BTN_TR", "BTN_EAST", "BTN_TR")
-        plain, _, wrapped, last = self.started
+        self.press("BTN_TR", "BTN_SELECT", "BTN_TR", "BTN_EAST", "BTN_NORTH", "KEY_HOMEPAGE", "BTN_TR")
+        plain, _, wrapped, page, _, last = self.started
         self.assertEqual((wrapped[4:], last), (["rb", *plain], plain))
+        self.assertEqual(page[4], "x", "B may have left only a game's page: Games is asked still")
 
     def test_out_of_reach_while_a_stick_is_held(self):
         self.held()

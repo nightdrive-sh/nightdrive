@@ -3,7 +3,7 @@ import Quickshell
 import qs.kit
 
 // Where Games is, kept over a restart, an update and a crash (the kit's AppPlace, #5906): the view, the game picked in
-// each and the covers' scroll. After the user closed the window, or a game started and closed it, only the view stays.
+// each, the covers' scroll and whether its page is open. After the user closed the window, or a game started and closed it, only the view stays.
 // The games come after: the window's restore() then picks the kept one, or the one in its place now.
 Scope {
     id: root
@@ -24,11 +24,12 @@ Scope {
         id: place
         name: "games"
         rest: ({ view: root.win.view })
-        state: ({ view: root.win.view, picked: root.win.kept, scroll: scroll.place })
+        state: ({ view: root.win.view, picked: root.win.kept, paged: root.win.paged, scroll: scroll.place })
         onLoaded: k => {
             if (!k) return
             if (Array.isArray(k.picked) && k.picked.length === root.win.views.length) root.win.kept = k.picked
             if (root.win.views[k.view]) root.win.view = k.view
+            root.win.paged = k.paged === true
             root.win.restore()
             scroll.resume(k.scroll)
         }

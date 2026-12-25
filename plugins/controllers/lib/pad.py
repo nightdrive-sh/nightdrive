@@ -12,7 +12,7 @@ DELAY, EVERY = 0.40, 0.12       # s a direction or the volume is held before it 
 REPEATS = ("volume.up", "volume.down")
 FRAME = 1 / 60          # s between a stick's scrolls
 SPEED = 2200            # px/s with the stick at its end; less by the square nearer the middle, for a slow read
-GAMES_OWN = ("lb", "rb", "y")   # what Games' window shows a use for: its views, and Game Mode
+GAMES_OWN = ("lb", "rb", "x", "y")      # what Games' window has a use for: its views, a game's page, and Game Mode
 ONCE = 0.35             # s: one press of the Xbox button may come as two keys, one after the other
 
 
@@ -137,7 +137,8 @@ class Pad:
         self.tell(c, now, value=round(value * 100))
         action = self.actions.get(cid, "")
         presses.press(action, self.desk, self.start, games=cid if self.in_games and cid in GAMES_OWN else "")
-        if action in ("desktop.games", "desktop.launcher", "key.back"):
+        # Not over at Back, which may only leave a game's page: whether Games is still in front is asked at each press
+        if action in ("desktop.games", "desktop.launcher"):
             self.in_games = action == "desktop.games"
         if action in REPEATS:
             self.repeats[cid] = [now + DELAY, lambda: self.act(action)]

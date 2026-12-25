@@ -14,6 +14,7 @@ import "kit/FilePath.js" as FilePath
 // Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens first, and Library, every game you
 // own in Steam too, the uninstalled ones dimmed; A on one of those, twice, opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
+// A game's page (#5940; GamePage.qml), what is known of the picked one and what can be done with it: I, or the controller's X.
 // At the top right the switch of Game Mode while playing (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
 // controller's Y. On a machine without the performance profile it isn't there.
 ShellRoot {
@@ -67,6 +68,24 @@ ShellRoot {
         // looking around the library (#5628). The second press must come for the same game while the toast shows.
         property string armedId: ""
         Timer { id: armTimer; interval: 7000; onTriggered: win.armedId = "" }   // the toast's time with a button
+        // The picked game's page over the covers. It is the picked game's still when the list is read again
+        property bool paged: false
+        readonly property bool onPage: paged && picked !== null
+        function openPage() { if (picked) { gamePage.row = 0; paged = true } }
+        // Back: from the page to the covers, from them out
+        function back() { if (onPage) paged = false; else win.quit() }
+        function beside(step) {
+            const i = grid.currentIndex + step
+            if (i < 0 || i >= shown.length) return
+            grid.currentIndex = i
+            keep()
+        }
+        function properties() {
+            if (closeTimer.running || store.launching) return
+            store.properties(picked)
+            toast.show("Opening " + picked.name + "'s settings in Steam…")
+            closeTimer.restart()
+        }
         function play() {
             const g = picked
             if (!g || closeTimer.running || store.launching) return
@@ -87,6 +106,7 @@ ShellRoot {
         }
         function move(dir) {
             if (!shown.length) return
+            if (onPage) { gamePage.move(dir); return }
             if (dir === "left") grid.moveCurrentIndexLeft()
             else if (dir === "right") grid.moveCurrentIndexRight()
             else if (dir === "up") grid.moveCurrentIndexUp()
@@ -106,7 +126,9 @@ ShellRoot {
             grid.currentIndex = i
             grid.positionViewAtIndex(i, GridView.Contain)
         }
+        function enter() { if (onPage) gamePage.act(); else play() }
         function setView(v) {
+            paged = false
             v = Math.max(0, Math.min(views.length - 1, v))
             if (v === view) return
             keep()
@@ -119,12 +141,13 @@ ShellRoot {
             target: "games"
             // `games tv`: the controller's mode, with LB and RB by the tabs
             function tv(on: bool): void { win.tv = on; grid.forceActiveFocus() }
-            // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views), y (Game Mode). "ok"
+            // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views), x (a game's page), y (Game Mode). "ok"
             function pad(button: string): string {
-                if (button === "a") win.play()
-                else if (button === "b") win.quit()
+                if (button === "a") win.enter()
+                else if (button === "b") win.back()
                 else if (button === "lb") win.setView(win.view - 1)
                 else if (button === "rb") win.setView(win.view + 1)
+                else if (button === "x") { if (win.onPage) win.back(); else win.openPage() }
                 else if (button === "y") gameMode.toggle()
                 else win.move(button)
                 return "ok"
@@ -200,6 +223,7 @@ ShellRoot {
             // Room inside the clip for the picked card, which grows 4 % and has its frame around it
             topMargin: 20
             bottomMargin: 20
+            opacity: win.onPage ? 0 : 1        // not visible: false, which would take the keys from it
             focus: true
             keyNavigationWraps: false
             highlightFollowsCurrentItem: true
@@ -218,27 +242,47 @@ ShellRoot {
                     game: modelData
                     coverWidth: win.coverWidth
                     current: index === grid.currentIndex
+                    tv: win.tv
                     onClicked: { grid.currentIndex = index; win.keep(); grid.forceActiveFocus() }
                     onDoubleClicked: { grid.currentIndex = index; win.keep(); win.play() }
                 }
             }
             // A held Enter's repeats aren't more starts (#4805)
-            Keys.onReturnPressed: e => { if (!e.isAutoRepeat) win.play() }
-            Keys.onEnterPressed: e => { if (!e.isAutoRepeat) win.play() }
-            Keys.onEscapePressed: win.quit()   // a floating window over the desktop, gone as a launcher is
-            Keys.onSpacePressed: e => { if (!e.isAutoRepeat) win.play() }
+            Keys.onReturnPressed: e => { if (!e.isAutoRepeat) win.enter() }
+            Keys.onEnterPressed: e => { if (!e.isAutoRepeat) win.enter() }
+            Keys.onEscapePressed: win.back()   // a floating window over the desktop, gone as a launcher is
+            Keys.onSpacePressed: e => { if (!e.isAutoRepeat) win.enter() }
             // The arrows through move(), which keeps the view's picked game; Tab and ⇧Tab switch the view
             Keys.onLeftPressed: win.move("left")
             Keys.onRightPressed: win.move("right")
             Keys.onUpPressed: win.move("up")
             Keys.onDownPressed: win.move("down")
             Keys.onPressed: e => {
-                if (e.key !== Qt.Key_M || e.modifiers & ~Qt.ShiftModifier || e.isAutoRepeat) return
-                gameMode.toggle()
+                if (e.modifiers & ~Qt.ShiftModifier || e.isAutoRepeat) return
+                if (e.key === Qt.Key_M) gameMode.toggle()
+                else if (e.key === Qt.Key_I) { if (win.onPage) win.back(); else win.openPage() }
+                else return
                 e.accepted = true
             }
             Keys.onTabPressed: win.setView((win.view + 1) % win.views.length)
             Keys.onBacktabPressed: win.setView((win.view + win.views.length - 1) % win.views.length)
+        }
+
+        // Over the covers, and takes their clicks, the toast above it
+        MouseArea { anchors.fill: grid; visible: win.onPage; onClicked: win.back(); onWheel: w => w.accepted = true }
+        GamePage {
+            id: gamePage
+            anchors { left: parent.left; right: parent.right; top: title.bottom; bottom: parent.bottom }
+            visible: win.onPage
+            c: win.look
+            k: win.k
+            tv: win.tv
+            game: win.onPage ? win.picked : null
+            busy: closeTimer.running || store.launching
+            onPlay: win.play()
+            onProperties: win.properties()
+            onBack: win.back()
+            onBeside: step => win.beside(step)
         }
 
         Text {

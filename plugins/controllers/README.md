@@ -29,7 +29,7 @@ The Xbox controller's:
 | LT, RT | Previous, next workspace |
 | D-pad ▲ ▼, ◀ ▶ | Volume, Deck's previous and next |
 | X, Y | Deck: play or pause, like |
-| View | [Games](../games/README.md): there LB and RB change the view, and Y is Game Mode |
+| View | [Games](../games/README.md): there LB and RB change the view, X opens a game's page, and Y is Game Mode |
 
 Menu and Share are free. For the d-pad to move in lists, give its buttons Move up, Move down and so on.
 

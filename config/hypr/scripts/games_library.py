@@ -189,7 +189,13 @@ def steam_games():
                     progress = min(99, done * 100 // total) if total > 0 else 0
                 except ValueError:
                     progress = 0
-            out.append(steam_game(root, appid, name, installed, progress))
+            game = steam_game(root, appid, name, installed, progress)
+            # For its page in Games: how much room it takes (bytes), and when it was last played (seconds since 1970)
+            for key, field in (("size", "SizeOnDisk"), ("played", "LastPlayed")):
+                value = st.get(field, "")
+                if installed and value.isdecimal() and int(value):
+                    game[key] = int(value)
+            out.append(game)
     return out
 
 

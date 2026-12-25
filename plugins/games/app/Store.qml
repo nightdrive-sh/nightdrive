@@ -9,7 +9,7 @@ import Quickshell.Io
 Item {
     id: s
     readonly property string cmd: Quickshell.env("HOME") + "/.config/hypr/scripts/games"
-    property var games: []        // [{ id, name, source, icon, installed, progress, state, running, cover, hero, path }]
+    property var games: []        // [{ id, name, source, icon, installed, progress, state, running, cover, hero, path, size?, played? }]
     // state: installed | downloading | library (owned in Steam, not installed)
     readonly property var installed: games.filter(g => g.state !== "library")
     // Steam's library couldn't be read (its files moved or changed, #5685): Library then says so instead of showing the
@@ -33,6 +33,9 @@ Item {
         launchProc.name = game.name
         launchProc.running = true
     }
+
+    // Steam's own settings of a game (launch options, Proton)
+    function properties(game) { if (game) Quickshell.execDetached([cmd, "properties", game.id]) }
 
     Process {
         id: listProc

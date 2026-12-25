@@ -97,7 +97,7 @@ To film an app's window without your desktop in it, for a demo: `nightdrive test
 ## Games
 
 The controller's Xbox button opens [Games](../plugins/games/README.md) (without that app, Launcher › Games), and the
-d-pad, A and B work there. While a Steam game runs, the button is Steam's. Launcher › Games lists the same games.
+d-pad, A, B and X (a game's page) work there. While a Steam game runs, the button is Steam's. Launcher › Games lists the same games.
 
 **Game Mode** disables CPU power saving, so games stutter less: otherwise the CPU slows down between frames. It takes
 more power and battery. Settings › System › Game Mode, or `nightdrive game-mode`:

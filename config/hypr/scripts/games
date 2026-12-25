@@ -6,6 +6,7 @@
   games launch ID [--json]     start one (ID from list: desktop:<file id> or steam:<appid>); one already running is
                                brought forward instead (--json says running: true then); one not installed opens
                                Steam's install dialog (installing: true)
+  games properties ID          a Steam game's own settings (launch options, Proton), in Steam's window
   games check [--json]         what the last check found of each installed game: plays, opens (a still window) or fails
   games check --all | GAME…    start each of Steam's games (or those named, by id or name) for a moment, see whether its
                                window draws, close it, and keep the result (games_check.py); takes the screen meanwhile
@@ -134,6 +135,13 @@ def main(argv):
             print(json.dumps({"started": game["id"], "name": game["name"], "running": running}, ensure_ascii=False))
         elif running:
             print(f"{game['name']} is running: brought it forward")
+        return 0
+    if cmd == "properties" and len(args) == 2:
+        game, steam = games_library.find(args[1]), shutil.which("steam")
+        if not game or game["source"] != "steam" or game["state"] == "library" or not steam:
+            print(f"No Steam game installed with the id {args[1]}" if steam else "Steam isn't installed", file=sys.stderr)
+            return 1
+        detach([steam, "steam://gameproperties/" + game["id"].split(":", 1)[1]])
         return 0
     if cmd == "check":
         # --all is the check's own here: every installed game of Steam's

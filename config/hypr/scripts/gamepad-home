@@ -5,9 +5,12 @@ Run by nightdrive-gamepad.service. Reads every game controller's evdev device (a
 USB, a PlayStation one: whatever has a home button and A), picking up one that connects later or again.
 
 Why it only listens: the controller is the game's. Nothing is sent anywhere while a game plays: the d-pad, A, B and
-the bumpers (LB RB: the app's Installed · Library, #4453) and Y (its Game Mode, #4589) go to Games (`games pad`, or the
+the bumpers (LB RB: the app's Installed · Library, #4453), X (the picked game's page, #5940) and Y (its Game Mode, #4589) go to Games (`games pad`, or the
 Launcher's `qs ipc call games …`: GamesLevels.qml) only after the Xbox button opened it, and then the controllers are grabbed (EVIOCGRAB), so a game behind it doesn't see them either. They are let go as soon
 as Games closes or loses the focus, by B, a game starting, Esc or a click: while grabbed, it is asked twice a second.
+Steam's notices before a game (games_notices.py, #5940): "Grab a controller" is turned off in Steam's own settings once a
+controller is here and Steam isn't running. While another one holds a start, A goes on and B cancels: Steam hears the
+controller itself where it knows it, so the press is given as a key only when the notice is still there a moment later.
 While a Steam game runs the button is the Steam overlay's (games_library.steam_game_running), so nothing happens here.
   gamepad-home            run (the service)
   gamepad-home devices    the controllers it would read"""
@@ -21,6 +24,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import games_library  # noqa: E402
+import games_notices  # noqa: E402
 
 try:
     import evdev
@@ -35,20 +39,22 @@ REPEAT_DELAY = 0.40   # s a direction is held before it repeats, then every REPE
 REPEAT_EVERY = 0.12
 STICK_AT = 0.55       # how far the left stick goes (of its half range) to count as up or down
 HOME_DEBOUNCE = 0.35  # s: one press may come as both BTN_MODE and KEY_HOMEPAGE, or from Steam's virtual pad too
+ANSWER_AFTER = 0.8    # s Steam has to take A or B at its notice itself, before it gets the key
+SKIP_EVERY = 20.0     # s between tries to turn Steam's "Grab a controller" off, while Steam runs
 HOME_KEYS = {E.BTN_MODE, E.KEY_HOMEPAGE}
 # A d-pad that comes as buttons (some controllers' drivers) rather than the hat's axes: its (x, y)
 DPAD_KEYS = {E.BTN_DPAD_UP: (0, -1), E.BTN_DPAD_DOWN: (0, 1), E.BTN_DPAD_LEFT: (-1, 0), E.BTN_DPAD_RIGHT: (1, 0)}
-# Buttons sent as they are while armed: A, B, the bumpers, which switch the Games app's views, and Y, its Game Mode (the
-# Launcher's page does nothing with the last three)
+# Buttons sent as they are while armed: A, B, the bumpers, which switch the Games app's views, X, the picked game's page, and
+# Y, its Game Mode (the Launcher's page does nothing with the last four)
 BUTTONS = {E.BTN_SOUTH: "a", E.BTN_EAST: "b", E.BTN_TL: "lb", E.BTN_TR: "rb"}
-# Y's code depends on the driver: the kernel's BTN_Y is BTN_WEST, which xpad and the Bluetooth controllers send for the
-# top button, but a PlayStation controller's triangle, in the same place, is BTN_NORTH (and its square BTN_WEST)
+# X's and Y's codes depend on the driver: the kernel's BTN_Y is BTN_WEST, which xpad and the Bluetooth controllers send for
+# the top button, but a PlayStation controller's triangle, in the same place, is BTN_NORTH (and its square, X's, BTN_WEST)
 SONY = 0x054C
 
 
 def button_name(code, vendor):
-    if code == (E.BTN_NORTH if vendor == SONY else E.BTN_WEST):
-        return "y"
+    if code in (E.BTN_NORTH, E.BTN_WEST):
+        return "y" if (code == E.BTN_NORTH) == (vendor == SONY) else "x"
     return BUTTONS.get(code)
 
 
@@ -79,6 +85,11 @@ def front_argv(app):
     return [qs, "ipc", "call", "games"] if qs else None
 
 
+def tell(title, body):
+    if shutil.which("notify-send"):
+        run(["notify-send", "-a", "Games", "-i", "gamepad-2", "-t", "10000", title, body])
+
+
 def ipc(app, *args):
     """The answer of the app or the Launcher, or "" when it isn't there."""
     argv = front_argv(app)
@@ -96,6 +107,10 @@ class Pads:
         self.stick = (0, 0)
         self.last_home = 0.0
         self.next_poll = 0.0
+        self.notices = games_notices.Waiting()
+        self.asked = ""       # the game a notice of Steam's holds
+        self.reply = None     # A or B pressed at it: (yes, when to look whether Steam took it)
+        self.skipped, self.next_skip = False, 0.0
 
     def rescan(self):
         for path in evdev.list_devices():
@@ -138,6 +153,22 @@ class Pads:
                 pass
         self.next_poll = time.monotonic() + POLL_ARMED
 
+    def look_at_steam(self):
+        """Steam's notices: the one that can be turned off, and whether another holds a start now"""
+        appid = self.notices.read()     # read without a controller too, or an old notice would seem new once one comes
+        if not self.devs:
+            appid = ""
+        elif not self.skipped and time.monotonic() >= self.next_skip:
+            self.next_skip = time.monotonic() + SKIP_EVERY
+            self.skipped = games_notices.skip_recommended()
+        if appid and appid != self.asked and games_library.steam_game_running():
+            return                      # a game has the controller
+        if appid != self.asked:
+            self.asked, self.reply = appid, None
+            if appid:
+                game = next((g["name"] for g in games_library.steam_games() if g["id"] == "steam:" + appid), "the game")
+                tell(f"Steam asks before {game}", "A goes on, B cancels")
+
     def send(self, button):
         if self.armed and ipc(self.app, "pad", button) != "ok":
             self.arm(False)
@@ -172,6 +203,8 @@ class Pads:
         if ev.type == E.EV_KEY and ev.value == 1:
             if ev.code in HOME_KEYS:
                 self.home()
+            elif self.asked and not self.armed and ev.code in (E.BTN_SOUTH, E.BTN_EAST):
+                self.reply = (ev.code == E.BTN_SOUTH, time.monotonic() + ANSWER_AFTER)
             elif self.armed and button_name(ev.code, dev.info.vendor):
                 self.send(button_name(ev.code, dev.info.vendor))
             elif self.armed and ev.code in DPAD_KEYS:
@@ -197,6 +230,10 @@ class Pads:
     def tick(self):
         """Repeats a held direction, and lets the controllers go once Games has closed some other way."""
         now = time.monotonic()
+        if self.reply and now >= self.reply[1]:
+            yes, self.reply = self.reply[0], None
+            if self.asked and self.notices.read() == self.asked:
+                games_notices.answer(yes)
         if self.armed and self.held and now >= self.next_repeat:
             self.send(self.held)
             self.next_repeat = now + REPEAT_EVERY
@@ -206,9 +243,9 @@ class Pads:
                 self.arm(False)
 
     def timeout(self):
-        if not self.armed:
-            return RESCAN
         now = time.monotonic()
+        if not self.armed:
+            return max(0.01, self.reply[1] - now) if self.reply else RESCAN
         nxt = min(self.next_poll, self.next_repeat if self.held else self.next_poll)
         return max(0.01, nxt - now)
 
@@ -217,6 +254,7 @@ class Pads:
         while True:
             if time.monotonic() - last_scan >= RESCAN:
                 self.rescan()
+                self.look_at_steam()
                 last_scan = time.monotonic()
             by_fd = {d.fd: (p, d) for p, d in self.devs.items()}
             ready, _, _ = select.select(list(by_fd), [], [], min(self.timeout(), RESCAN))
