@@ -19,7 +19,9 @@ ShellRoot {
         implicitWidth: 1060
         implicitHeight: 720
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: quit()
+        // The user's own close: the next start is at the top of the same place
+        function quit() { diskKeep.close(); Qt.quit() }
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
@@ -142,6 +144,7 @@ ShellRoot {
             trail = t
             ahead = []
             current = Math.max(0, rows.findIndex(r => r.n === keep))
+            diskKeep.walk()
         }
 
         Scanner {
@@ -161,9 +164,11 @@ ShellRoot {
                     win.graftNode.c = d.tree.c
                     win.graftNode = null
                     win.changed()
+                    diskKeep.walk()
                 } else if (!graft && path === win.placePath) win.show(d)
             }
             onPlacesChanged: {
+                diskKeep.placesRead()
                 const p = places.find(x => x.path === win.placePath)
                 if (p) win.place = p
             }
@@ -178,11 +183,15 @@ ShellRoot {
             trail = trail.concat([r])
             ahead = ahead[0] === r ? ahead.slice(1) : []
             current = 0; hot = -1
-            const fold = (r.c || []).find(k => k.k === "o")
-            if (fold && fold.i > 1 && fold.s >= r.s * closerShare && r.s >= closerMin && !r.looked && !scanner.busy) {
-                graftNode = r
-                scanner.scan(pathAt(trail.length - 1), true, r.s)
-            }
+            lookCloser()
+        }
+        // true: it is being scanned
+        function lookCloser() {
+            const r = here, fold = (r.c || []).find(k => k.k === "o")
+            if (!fold || fold.i <= 1 || fold.s < r.s * closerShare || r.s < closerMin || r.looked || scanner.busy) return false
+            graftNode = r
+            scanner.scan(pathAt(trail.length - 1), true, r.s)
+            return true
         }
         function goTo(d) {
             if (d < 0 || d >= trail.length - 1) return
@@ -291,8 +300,7 @@ ShellRoot {
         readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
 
         Component.onCompleted: {
-            openPlace({ name: "Home", path: Quickshell.env("HOME"), glyph: "house" })
-            cleanPanel.refresh()
+            cleanPanel.refresh()        // the place opens from DiskKeep: the last one, or Home
             folder.list.forceActiveFocus()
         }
 
@@ -317,7 +325,8 @@ ShellRoot {
                 readonly property var both: ({
                     views: i => { win.pane = "list"; win.pickPlace(i) },
                     stepView: d => win.stepPlace(d),
-                    sidebar: () => win.sidebarChoice = !win.sidebarShown
+                    sidebar: () => win.sidebarChoice = !win.sidebarShown,
+                    quit: () => win.quit()
                 })
                 does: Object.assign({
                     open: () => win.enter(win.current),
@@ -414,6 +423,10 @@ ShellRoot {
         }
     }
 
+    // Where it is, over a restart, an update and a crash (#5906)
+    DiskKeep { id: diskKeep; win: win; list: folder.listView }
+    // `disk-usage restart` (kit/app.sh) asks this first: the place is written, and comes back whole
+    IpcHandler { target: "leave"; function quit(): void { diskKeep.leave(); Qt.quit() } }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

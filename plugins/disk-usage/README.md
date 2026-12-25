@@ -29,6 +29,7 @@ What takes up the space on your disk, folder by folder, biggest first: a bar sho
 - The five biggest entries have a colour of their own, in the bar and the list; the rest share a grey one. The smallest entries of a big place are folded into one row, *N smaller items*, and opening a folder made mostly of them looks closer at it.
 - Move to the Trash frees the space only once the Trash is emptied: Clean up does it.
 - Clean up lists what it can empty, with the size of each, ticked: the Trash (on every disk), thumbnails, browsers' caches (theirs in Flatpak too), downloaded packages (pip, uv, npm, Yarn, Cargo, Go) and shader caches. Untick what you want to keep, then `Enter`. It never touches anything else in `~/.cache`, where some apps keep what isn't a cache (offline music, Python environments).
+- **Where you were:** after a restart, an update or a crash Disk Usage opens on the same place, folder and entry, from its last scan. Closed by you it opens at the top of the same place.
 
 ## In a terminal
 
