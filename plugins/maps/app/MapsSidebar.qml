@@ -112,7 +112,7 @@ AppSidebar {
         id: menu
         property var row: null          // not place: AppMenu has a function of that name, and wouldn't open
         c: root.c
-        search: false; menuWidth: 240
+        search: false; menuWidth: 290
         function openFor(i, p, at) {
             row = p
             // While an end of a route is picked, a row is only that
