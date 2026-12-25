@@ -64,6 +64,7 @@ In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card
 
 - **An icon:** a group can have an icon of its own in one of the theme's colours (`m` › Icon…; `Tab` goes to the colours), also in Launcher › Home.
 - **Headings** over groups in the sidebar: `m` › Heading in the sidebar. Groups beside each other with the same one share it.
+- **Where you were:** after a restart, an update or a crash Home opens on the same group, scrolled and unfolded as it was. Closed by you it opens at the top of the same group.
 
 Drag a group in the sidebar to another place: a line shows where, and it comes under the heading there, or under none over the first heading and on the free space below the groups. ⌥↑ ⌥↓ do the same a step at a time.
 
