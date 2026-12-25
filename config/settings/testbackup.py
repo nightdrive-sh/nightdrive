@@ -13,7 +13,7 @@ def ago(seconds):
 
 # In the made-up `nightdrive`. A file `refuse` holds what an act says as it fails, `silent` stops a status from answering
 NIGHTDRIVE = """
-  "backup status"|"hub status"|"sync status") [[ -e $HOME/silent ]] || cat "$HOME/$1.json" ;;
+  "backup status"|"hub status"|"sync status") while [[ $1 == backup && -e $HOME/hold ]]; do sleep 0.1; done; [[ -e $HOME/silent ]] || cat "$HOME/$1.json" ;;
   "backup snapshots") [[ -e $HOME/refuse ]] && { cat "$HOME/refuse" >&2; exit 1; }; cat "$HOME/kept.json" ;;
   "backup unreadable") cat "$HOME/unread.json" ;;
   "backup excludes") echo "$HOME/excludes.txt" ;;

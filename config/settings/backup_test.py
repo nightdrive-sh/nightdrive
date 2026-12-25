@@ -97,8 +97,10 @@ class Backup(Page):
     def test_a_row_found_before_the_page_is_read(self):
         """Its ⏎ is for that row, never for the first one, which backs up."""
         w = Window(self)
+        w.sh("touch ~/hold")            # the page isn't read until the key has come, however busy the machine is (#5998)
         w.app.call("settings", "openAt", "backup", "backup-unread")
         w.app.ask({"keys": ["Return"], "quiet": 60})
+        w.sh("rm ~/hold")
         self.row(w, "Files that couldn’t be read", "2")
         w.shows("Files that couldn’t be read")
         w.app.press("Return")
