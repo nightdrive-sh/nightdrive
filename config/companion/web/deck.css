@@ -30,7 +30,9 @@ body.machine-off .tile.deck .tile-name { grid-row: 1 / 4; align-self: center; }
 
 /* A phone's low tile is as low as the others: no playhead, which is in the larger sizes */
 @media (max-width: 600px) {
-  .tile.deck.low { --ic: 52px; }
+  .tile.deck.low { --ic: 44px; }
+  .tile.deck:not([data-at="3"], [data-at="4"]) { grid-template-rows: auto auto; }
+  .tile.deck:not([data-at="3"], [data-at="4"]) .dk-btns { grid-row: 1 / 3; }
   .tile.deck:not([data-at="3"], [data-at="4"]) .dk-bar { display: none; }
 }
 
@@ -45,3 +47,7 @@ body.machine-off .tile.deck .tile-name { grid-row: 1 / 4; align-self: center; }
 .sized > .deck:is([data-at="3"], [data-at="4"]) .dk-btns { grid-column: 2; grid-row: 3; align-self: end; margin-left: -6px; }
 .sized > .deck:is([data-at="3"], [data-at="4"]) .dk-bar { grid-column: 1 / -1; grid-row: 4; padding: 0; }
 .sized > .deck[data-at="4"] > .tile-face { grid-column: 1 / -1; grid-row: 5; }
+/* A phone's rows leave less: a cover of its own height there, and what comes next a line each */
+@media (max-width: 600px) {
+  .sized > .tile.deck.low[data-at="4"] { --ic: 92px; }
+}

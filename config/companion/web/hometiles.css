@@ -18,6 +18,11 @@
 .sized > .tile.low .tile-name { font-size: var(--fs-text); }
 .sized > .tile.low .tile-state { font-size: var(--fs-small); }
 .sized > .tile.low[data-at="1"] :is(.sep, .sep ~ *) { display: none; }
+@media (max-width: 600px) {
+  .sized > .tile.low.low:not([data-at="2"].deck) { padding: 0 14px; }
+  .sized > .tile.low.low:not([data-at="2"].deck):not(.deck) { --ic: 32px; }
+  .sized > .tile.low.low.deck:is([data-at="3"], [data-at="4"]) { padding-block: 10px; }
+}
 /* 1×1: the icon, or what plays' cover, alone */
 .sized > .tile[data-at="0"] > :not(.tile-ic, .tile-handle) { display: none; }
 .sized > .tile.low[data-at="0"][data-at] .tile-ic { left: calc(50% - var(--ic) / 2); }

@@ -29,9 +29,10 @@ const pull = async (i, dx, dy, name, want, slow = 12) => {
   await glide(p, { x: p.x + (p.left ? -dx : dx), y: Math.min(p.y + dy, H - 12) }, slow);
   // Low on the screen it is held down at its edge until the size comes
   if (want) await until(`${tile(i)}.dataset.at >= "${want}"`, 3000);
-  await sleep(want ? 250 : 350);
+  await sleep(want ? 120 : 350);
   const got = { ...(await box(i)), over: await over() };
-  if (name) await shot(name);
+  // (a picture takes as long as the wait for the next size there)
+  if (name && p.y + dy < H - 45) await shot(name);
   await touch("touchEnd"); await sleep(400);
   return got;
 };
@@ -128,7 +129,7 @@ class HomeSizeTest(unittest.TestCase):
         self.assertEqual(s.get("sides", []), [])
         self.assertEqual((s["dragged"]["at"], s["dragged"]["over"]), ("3", 0), s["dragged"])
         self.assertEqual((s["dropped"]["at"], s["dropped"]["over"]), ("3", 0), s["dropped"])
-        self.assertEqual(s["low"], [88, 88] if width > 600 else [72, 72])     # a size given makes no other tile higher
+        self.assertEqual(s["low"], [88, 88] if width > 600 else [62, 62])     # a size given makes no other tile higher
         self.assertEqual(len(s["rows"]), 3)
         self.assertTrue(s["clean"] and s["ended"])
         self.assertEqual(s["reloaded"], s["dropped"])
@@ -149,15 +150,12 @@ class HomeSizeTest(unittest.TestCase):
         s = self.check(390, 844)
         self.assertGreater(s["reloaded"]["w"], 340)         # its whole width
 
-    def test_large_phone(self):
-        self.check(440, 956)
-
     def test_ipad(self):
         s = self.check(1180, 820)
         self.assertLess(s["reloaded"]["w"], 400)            # half the home
 
-    def test_reduced_motion(self):
-        self.check(390, 844, "reduce")
+    def test_large_phone_reduced_motion(self):
+        self.check(440, 956, "reduce")
 
 
 if __name__ == "__main__":

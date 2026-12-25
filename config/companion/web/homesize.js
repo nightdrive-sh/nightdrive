@@ -93,6 +93,7 @@ export function resize(e) {
     was = place(s.el);
     if (s.at >= 0) navigator.vibrate?.(8);
     s.at = best;
+    s.since = performance.now();
     slideAll(s.box, () => { s.places = s.home.size(s.t, z.name, { id: s.t.id, x: z.x, y: s.row }); }, s.el);
   }
   settle(s.el, was, give(s.left ? z.cx - x : x - z.cx), give(y - z.cy), s.left);

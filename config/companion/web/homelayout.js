@@ -8,7 +8,7 @@ import { PHONE } from "./viewslide.js";
 const CELL = 80;                  // px a cell is about; their number across goes by fours, a wide tile's width
 // px a row is: a low tile's height without sizes too (home.css), so the first size given changes no other tile's height.
 // A cell's own width made a large phone's rows a third higher
-const row = () => PHONE.matches ? 72 : 88;
+const row = () => PHONE.matches ? 62 : 88;
 
 // The largest size a tile has something to show at, and the one it has with none given: Now playing, with its buttons,
 // a phone's whole width as it was
@@ -33,7 +33,7 @@ function lowSpans(n) {
 }
 
 // The cells of the home as wide as it is now; a home under an app's view has no width, and keeps the last ones
-let last = { cols: 4, gap: 12, cell: CELL, row: 72 };
+let last = { cols: 4, gap: 12, cell: CELL, row: 62 };
 export function cells(box) {
   const s = getComputedStyle(box), w = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
   if (!(w > 0)) return last;
