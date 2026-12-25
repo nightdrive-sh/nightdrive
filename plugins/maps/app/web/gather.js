@@ -11,13 +11,13 @@ export const groupRing = (id, source, look, ring) => ({ id, type: 'circle', sour
 // Its padding is the ring's, so no mark lies over one
 const COUNT = 'count-'
 export const groupCount = (id, source) => ({ id, type: 'symbol', source, filter: ['has', 'point_count'],
-    layout: { 'icon-image': ['concat', COUNT, ['get', 'point_count']], 'icon-allow-overlap': true, 'icon-padding': 5 } })
+    layout: { 'icon-image': ['concat', COUNT, ['get', 'point_count']], 'icon-allow-overlap': true, 'icon-padding': 8 } })
 
 // The numbers are images, as MapLibre puts text by the font's line and not in the ring's middle. Which there will be only the
 // map knows, once it has gathered: each is drawn as it is asked for, and all again in a new look
 const counts = new Set()
 function drawCount(map, look, id) {
-    const text = id.slice(COUNT.length), wide = 6 + 9 * text.length
+    const text = id.slice(COUNT.length), wide = 6 + 8 * text.length
     putImage(map, id, drawn(wide, 16, g => {
         g.fillStyle = inks(look).text
         inked(g, text, { weight: 700, size: 12, family: family(look.font) + ', sans-serif' }, wide / 2, 8)
