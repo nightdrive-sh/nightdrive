@@ -3,6 +3,7 @@ short names the files that were running, and nothing a test starts outlives it (
 
 Run through .github/ci/check.py --test .github/ci/tests_test.py."""
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -211,6 +212,27 @@ class Shards(Repo):
         walls = [shares.wall(s, took) for s in dealt]
         self.assertLess(max(walls) - min(walls), 0.2 * max(walls), walls)
         self.assertTrue(all(s == sorted(s, key=lambda f: -took[f]) for s in dealt))     # the longest isn't begun last
+
+    def test_those_of_many_windows_are_apart(self):
+        """One to a share, however long: beside each other they starve their share (#6018). The busy ones go where they aren't"""
+        many = [f"plugins/{n}/app/ownkeys_test.py" for n in "abc"] + ["config/settings/moved_test.py"]
+        busy = [f"plugins/photos/lib/cloud_{n}_test.py" for n in range(4)]
+        files = [f"{n}_test.py" for n in range(30)] + many + busy
+        took = {**{f"{n}_test.py": 10 * n for n in range(30)}, **dict(zip(many, (120, 110, 60, 20))), **dict.fromkeys(busy, 100)}
+        dealt = [shares.share(files, n, 5, took) for n in range(1, 6)]
+        self.assertEqual(sorted(sum(dealt, [])), sorted(files))
+        self.assertEqual(sorted(sum(f in many for f in s) for s in dealt), [0, 1, 1, 1, 1])
+        self.assertTrue(all(sum(f in busy for f in s) == 0 for s in dealt if many[0] in s))
+        walls = [shares.wall(s, took) for s in dealt]
+        self.assertLess(max(walls) - min(walls), 0.2 * max(walls), walls)
+
+    def test_in_cis_shares_too(self):
+        """As ci.yml deals the files there are now. With more of them than shares, ci.yml needs another share"""
+        with open(os.path.join(tests.ROOT, ".github/workflows/ci.yml")) as fh:
+            of = int(re.search(r"--shard \S+/(\d+)", fh.read())[1])
+        files = tests.discover(tests.ROOT)
+        for n in range(1, of + 1):
+            self.assertLessEqual(len([f for f in shares.share(files, n, of) if shares.MANY.match(f)]), 1, n)
 
     def test_the_times_are_read_from_cis_log(self):
         log = ["tests 1/2\tCheck\t2026-12-25T21:00:00Z test: ok   a/b_test.py (4 tests, 2 skipped: needs a, b (c), 20.9 s)\n",

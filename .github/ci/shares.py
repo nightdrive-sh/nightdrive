@@ -24,6 +24,9 @@ HEAVY = "appkeys_test.py"
 # test mostly waits. Side by side they slow each other: three on one machine took half as long again and more, and two of them went
 # over their limit (#5998)
 BUSY = re.compile(r"plugins/(photos/lib/cloud_|forge/lib/)")
+# These open several windows at once, as many as twice a machine's cores. Tasks' and Files' in one share, begun together
+# beside two more, took 4-5 times their time, and Settings' apps_test went over its limit there (#6018)
+MANY = re.compile(r".*/app/ownkeys_test\.py$|config/settings/moved_test\.py$|plugins/files/app/hands_test\.py$")
 RESULT = re.compile(r"test: (?:ok  |FAIL) (\S+_test\.py) \(.*, ([\d.]+) s\)\s*$")
 
 
@@ -43,16 +46,21 @@ def wall(files, took):
 def share(files, n, of, took=None):
     """The nth of so many shares, its longest files first. The heavy ones run after the rest, so a share waits for its
     longest: those of a length go together, as many to a share as it takes. The busy ones go to the share with the least of
-    them, so as few as can be run side by side. The others, from the longest, go to the share with the least so far."""
+    them, so as few as can be run side by side; those of many windows are dealt before them, by their number too, and count as
+    busy: one to a share while there are shares enough. The others, from the longest, go to the share with the least so far."""
     took = times() if took is None else took
     heavy, light = ([f for f in sorted(files, key=lambda f: (-took.get(f, OTHER), f)) if f.endswith(HEAVY) == h] for h in (True, False))
     each = -(-len(heavy) // of) or 1
     last = [heavy[i * each:(i + 1) * each] for i in range(of)]
     load = [wall(part, took) * WORKERS for part in last]
     first = [[] for _ in range(of)]
-    busy = [0.0] * of
-    for f in sorted(light, key=lambda f: not BUSY.match(f)):        # the sort keeps the longest first in both
-        if BUSY.match(f):
+    busy, many = [0.0] * of, [0] * of
+    for f in sorted(light, key=lambda f: 0 if MANY.match(f) else 1 if BUSY.match(f) else 2):    # the longest first in each still
+        if MANY.match(f):
+            least = min(range(of), key=lambda i: (many[i], busy[i], load[i], i))
+            many[least] += 1
+            busy[least] += took.get(f, OTHER)
+        elif BUSY.match(f):
             least = min(range(of), key=lambda i: (busy[i], load[i], i))
             busy[least] += took.get(f, OTHER)
         else:

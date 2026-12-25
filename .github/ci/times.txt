@@ -31,7 +31,6 @@
 79 plugins/photos/lib/cloud_loss_test.py
 77 plugins/mail/app/writing_test.py
 76 plugins/mail/app/place_opened_test.py
-75 config/settings/apps_test.py
 75 plugins/mail/app/place_gone_test.py
 72 config/settings/otherdisplays_test.py
 72 plugins/notes/app/appkeys_test.py
@@ -113,6 +112,7 @@
 41 plugins/disk-usage/app/appkeys_test.py
 41 plugins/forge/lib/model_chat_follow_test.py
 41 plugins/photos/app/drag_test.py
+40 config/settings/apps_test.py
 40 plugins/podcasts/app/play_test.py
 39 config/quickshell/askclaude_working_test.py
 38 config/mcp/ask_claude_test.py
@@ -121,6 +121,7 @@
 37 plugins/deck/app/ownkeys_test.py
 37 plugins/logs/app/place_test.py
 36 config/backup/lib/programs_test.py
+36 config/settings/apps_login_test.py
 36 plugins/podcasts/app/claude_window_test.py
 36 plugins/podcasts/app/library_test.py
 36 plugins/tasks/lib/locked_test.py
