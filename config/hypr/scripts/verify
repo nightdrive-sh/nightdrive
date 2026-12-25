@@ -8,7 +8,8 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
   2. syntax: bash -n, ast.parse and JSON for the changed scripts and data; shellcheck against check.py's baseline
   3. secrets: gitleaks over the commits since the base, as CI has it over the whole history (#4572)
   4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, a test naming the file, or
-     one whose "# verify-scans:" line has a glob matching it: a test of every file of a folder, #5150), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
+     one whose "# verify-scans:" line has a glob matching it: a test of every file of a folder, #5150, or whose "# verify-scans-text:" line has a
+     word that is in it: a test of every file that says it, wherever it is, #5972), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
   5. plugin check, when a plugin changed (in a throwaway home, as CI)
   6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
   7. app load: each app (plugins/*/app) whose QML the change touches, the kit's through its links too, started
@@ -179,6 +180,8 @@ def area(f):
 # A test that checks every file of a folder (each kit Text says its textFormat) names none of them, so neither its
 # name nor the file's finds it: it says what it scans in a line of its own, globs from the repo's root (#5150)
 SCANS = re.compile(r"(?m)^#\s*verify-scans:(.*)$")
+# The same for a test of the files that say a word (the bus's sockets), which no glob finds: a new one may be anywhere
+SCANS_TEXT = re.compile(r"(?m)^#\s*verify-scans-text:(.*)$")
 
 
 def glob_re(pattern):
@@ -201,9 +204,18 @@ def scans(text):
     return [glob_re(g) for line in SCANS.findall(text) for g in line.split()]
 
 
+def read(root, f):
+    """The file's text, "" when it can't be read"""
+    try:
+        with open(os.path.join(root, f), encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
 def related_tests(root, files, all_tests):
     """The tests of the changed files: changed tests, X_test.py beside a changed X, tests that name a changed file, and
-    tests whose verify-scans globs match one."""
+    tests whose verify-scans globs match one or whose verify-scans-text words one has."""
     tracked = set(all_tests)
     picked = {f for f in files if f in tracked}
     code = [f for f in files if f not in tracked and not f.endswith(".md")]
@@ -225,18 +237,16 @@ def related_tests(root, files, all_tests):
         if b.endswith(".py"):
             name += rf"|\b(?:import|from) {re.escape(b[:-3])}\b"
         wanted.append((re.compile(name), None if re.search(r"[-_]", b) else area(f)))
+    said = "\n".join(read(root, f) for f in code)
     for t in all_tests:
         if t in picked:
             continue
         pats = [p for p, a in wanted if a is None or t.startswith(a + "/")]
         if not pats and not code:
             continue
-        try:
-            with open(os.path.join(root, t), encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-        except OSError:
-            continue
-        if any(p.search(text) for p in pats) or any(g.fullmatch(f) for g in scans(text) for f in code):
+        text = read(root, t)
+        if (any(p.search(text) for p in pats) or any(g.fullmatch(f) for g in scans(text) for f in code)
+                or any(w in said for line in SCANS_TEXT.findall(text) for w in line.split())):
             picked.add(t)
     return sorted(picked)
 

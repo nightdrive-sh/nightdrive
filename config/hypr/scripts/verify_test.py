@@ -28,6 +28,7 @@ TESTS = {
     "config/inbox/store_test.py": "nothing\n",
     "config/quickshell/kit/textformat_test.py": '"""doc"""\n# verify-scans: config/quickshell/kit/*.qml\nimport re\n',
     "config/quickshell/kit/rowstate_test.py": "# verify-scans: plugins/*/app/**/*.qml config/welcome/*.qml\n",
+    ".github/ci/sockets_test.py": "# verify-scans-text: one.sock two.sock\n",
 }
 
 
@@ -85,6 +86,14 @@ class RelatedTestsTest(unittest.TestCase):
         with open(os.path.join(repo, "config/quickshell/kit/textformat_test.py")) as f:
             globs = verify.scans(f.read())
         self.assertTrue(any(g.fullmatch("config/quickshell/kit/AppIconPanel.qml") for g in globs))
+
+    def test_a_text_scan_runs_for_a_file_that_says_it(self):
+        # sandbox crash's bus.py named the bus's sockets, and only CI ran the test that lists such files (#5972)
+        os.makedirs(os.path.join(self.root, "config/new"))
+        for name, text, tests in (("a.py", "S = 'x/two.sock'\n", [".github/ci/sockets_test.py"]), ("b.py", "S = 1\n", [])):
+            with open(os.path.join(self.root, "config/new", name), "w") as f:
+                f.write(text)
+            self.assertEqual(self.related("config/new/" + name), tests)
 
     def test_area(self):
         self.assertEqual(verify.area("plugins/tasks/lib/cli.py"), "plugins/tasks")

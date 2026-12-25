@@ -156,7 +156,7 @@ units=(nightdrive-update-check.service nightdrive-update-check.timer nightdrive-
        nightdrive-gamepad.service nightdrive-signals.service nightdrive-signals-logind.service
        nightdrive-signals-hyprland.service nightdrive-signals-devices.service
        nightdrive-signals-pipewire.service nightdrive-signals-downloads.service nightdrive-signals-journal.service
-       nightdrive-printers.service)
+       nightdrive-signals-graphics.service nightdrive-printers.service)
 for u in "${units[@]}"; do link "$repo/config/systemd/user/$u" "$HOME/.config/systemd/user/$u"; done
 
 # ⌘Enter (terminal) and ⌘⌃Enter (Claude Code) open in ~/Projects, and kitty fails to start in a folder that doesn't exist
@@ -245,7 +245,7 @@ systemctl --user enable --now nightdrive-printers.service 2>/dev/null || true
 systemctl --user enable --now nightdrive-signals.service nightdrive-signals-logind.service \
   nightdrive-signals-hyprland.service nightdrive-signals-devices.service \
   nightdrive-signals-pipewire.service nightdrive-signals-downloads.service \
-  nightdrive-signals-journal.service 2>/dev/null || true
+  nightdrive-signals-journal.service nightdrive-signals-graphics.service 2>/dev/null || true
 # enable --now doesn't restart a running one, which keeps the code it started with (an update's, #4689): restarted when
 # a file it loads is newer than its start, not every time, as a restart empties the bus's history and the sensors send
 # their states again (config/signals/stale.py). Then the bus reads the catalogue again, a plugin's signals.json too.

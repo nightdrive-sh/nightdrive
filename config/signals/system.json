@@ -104,6 +104,21 @@
       "source": "the user manager's job-done message for a unit in unit-failed's streaks (config/signals/sensors/journal.py, #3773)"
     },
     {
+      "name": "graphics.stuck",
+      "kind": "state",
+      "area": "nightdrive",
+      "summary": "Whether a Mac's graphics have stopped: the kernel said a GPU job timed out, and Hyprland left three questions in a row unanswered. On once per hang; a heavy load alone doesn't send it. The desktop needs a restart, programs still run. Companion tells it on the phone, as the screen can't.",
+      "data": {
+        "on": "true while they are stopped",
+        "since": "when it was noticed (ISO time), empty when over",
+        "line": "the kernel's line"
+      },
+      "examples": [
+        "if the desktop gets stuck"
+      ],
+      "source": "the kernel's log and hyprctl (config/signals/sensors/graphics.py, #5968)"
+    },
+    {
       "name": "disk.low",
       "kind": "event",
       "area": "signals",

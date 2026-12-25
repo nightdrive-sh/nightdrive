@@ -1,6 +1,6 @@
 """What goes to the phone (#4361): the signals of Nightdrive's own notifications, watched on the signal bus
 (docs/signals.md), each made the push's plaintext (protocol.md › Push) and handed to push.Pusher, which sends it while
-Do not disturb is off: a reminder always, the rest only while nobody is at the computer.
+Do not disturb is off: a reminder and a stopped desktop always, the rest only while nobody is at the computer.
 
   task.asking          a Tasks run asks: a question, or Allow / Deny (plugins/tasks/lib/permit.py)  → tasks, its task
   task.ready           Claude says a task is done (tasks_done)                                   → tasks, its task
@@ -11,6 +11,7 @@ Do not disturb is off: a reminder always, the rest only while nobody is at the c
                        not again after the unlock, nor one the Hub told (told_by)
   forge.print.done     a 3D print is ready (plugins/forge/lib/watch.py)                         → forge
   forge.print.failed   a 3D print stopped or failed; not `lost`, which may still be printing     → forge
+  graphics.stuck       the GPU stopped and Hyprland doesn't answer; a state, tried until it goes (stuckpush.py) → desktop
 
 Nothing else: no other topic is watched, and `payload` answers None for anything else. A permission's notification
 names the tool only, never its command: the phone's lock screen shows it. Do not disturb is the bus's `dnd` state,
@@ -34,9 +35,10 @@ sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last:
 import phones  # noqa: E402
 import remind_hub  # noqa: E402  config/signals
 import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
+import stuckpush  # noqa: E402  it needs wire
 
 TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
-          "forge.print.failed", "dnd"]
+          "forge.print.failed", stuckpush.TOPIC, "dnd"]
 RETRY = 5          # seconds before the watch tries the bus again
 UNIT = "nightdrive-companion.service"
 
@@ -127,12 +129,17 @@ def bus():
     return s
 
 
-def ask_dnd(f):
-    """Do not disturb's state now, over a connection's file"""
-    f.write(json.dumps({"op": "state", "patterns": ["dnd"]}).encode() + b"\n")
+def ask(f, topic):
+    """A state's data now, over a connection's file; {} when there is none"""
+    f.write(json.dumps({"op": "state", "patterns": [topic]}).encode() + b"\n")
     f.flush()
     now = json.loads(f.readline() or b"{}")
-    return any(bool((m.get("data") or {}).get("on")) for m in now.get("signals") or [])
+    return next((m.get("data") or {} for m in now.get("signals") or []), {})
+
+
+def ask_dnd(f):
+    """Whether Do not disturb is on"""
+    return bool(ask(f, "dnd").get("on"))
 
 
 def dnd_now(connect=bus):
@@ -185,6 +192,7 @@ class Watch:
         self.dnd = False
         self.seen = 0           # signals handled: the tests wait on it
         self.connect = connect or bus
+        self.stuck = stuckpush.Stuck(pusher)
         pusher.dnd = lambda: self.dnd
 
     def handle(self, msg):
@@ -193,18 +201,26 @@ class Watch:
         if msg.get("t") == "dnd":
             self.dnd = bool((msg.get("data") or {}).get("on"))
             return 0
+        if msg.get("t") == stuckpush.TOPIC:
+            self.stuck.handle(msg.get("data") or {})
+            return 0
         p = payload(msg)
         return self.pusher.push(p) if p else 0
 
     def once(self):
-        """One connection: the dnd state now, then each signal until the bus goes"""
+        """One connection: the states now, then each signal until the bus goes"""
         with self.connect() as s, s.makefile("rwb") as f:
             self.dnd = ask_dnd(f)
+            self.stuck.handle(ask(f, stuckpush.TOPIC))
             f.write(json.dumps({"op": "watch", "patterns": TOPICS}).encode() + b"\n")
+            # Asked again once watching, answered among the signals: one that changed in between would be missed
+            f.write(json.dumps({"op": "state", "patterns": ["dnd", stuckpush.TOPIC]}).encode() + b"\n")
             f.flush()
             for line in f:
                 try:
-                    self.handle(json.loads(line))
+                    msg = json.loads(line)
+                    for m in msg["signals"] if isinstance(msg.get("signals"), list) else [msg]:
+                        self.handle(m)
                 except (ValueError, AttributeError, KeyError, TypeError) as e:
                     print("companion: push:", e, flush=True)
 
