@@ -92,7 +92,7 @@ Claude finds places and their opening hours, charging points ("where can I charg
 
 `e`, or the charger button, shows where an electric car can be charged. **Finland only** for now; the map says so when all of it is elsewhere.
 
-- Near, a mark tells a site's greatest power (`22 kW`), that of the free ones when there are any, and under it how many are free of all (`2/4`). Its look tells the state: filled with a bolt, some are free; outlined with a cross, none is; dashed with `?/4`, it isn't known. Where marks are close together one tells its power alone, or is a dot until you go nearer. Far out, a ring tells how many sites are there: click it to go nearer.
+- Near, a mark tells a site's greatest power (`22 kW`), that of the free ones when there are any, and under it how many are free of all (`2/4`). Its look, and the sign before the power, tell the state: filled with a bolt, some are free; outlined with a cross, none is; dashed with a question mark, it isn't known. Where marks are close together one tells its power alone, or is a dot until you go nearer. Far out, a ring tells how many sites are there: click it to go nearer.
 - The picked one has a ring in your theme's colour and is always whole, from far out and when the filter leaves it out too.
 - `⇧P` picks the least power (any, 50, 150 kW) and `⇧C` the plug (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
