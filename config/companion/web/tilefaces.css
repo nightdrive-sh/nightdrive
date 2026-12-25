@@ -7,7 +7,8 @@
 
 .tf-words, .tf-side { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tf-words > *, .tf-side > :not(.tf-btns) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tf-words b, .tf-side b { font-weight: 500; font-size: var(--fs-body); line-height: 1.3; color: var(--title); }
+/* (the title in the low tiles' names' size, a phone's .tile-name: one size over the home, #6023) */
+.tf-words b, .tf-side b { font-weight: 500; font-size: var(--fs-text); line-height: 1.3; color: var(--title); }
 .tf-words span, .tf-side span { font-size: var(--fs-small); line-height: 1.4; color: var(--muted); }
 .tf-words .tf-late { font-style: normal; color: var(--danger); }
 .tile-face em { font-style: normal; white-space: nowrap; }
@@ -39,7 +40,6 @@
    its edges (#5997), and at 4×3 what else there is */
 .tile.low:not(.deck) > .tile-face:has(.tf-mid, .tf-player) { padding: var(--pad) 14px var(--pad) var(--pad); }
 .tf-player { flex: none; display: flex; gap: 14px; height: var(--ic); }
-.tf-side b { font-size: var(--fs-text); }
 .tf-btns { display: flex; align-items: center; gap: 4px; margin: auto 0 auto -6px; }
 .tf-btn { flex: none; width: 40px; height: 40px; border-radius: 20px; color: var(--text); font-size: 20px;
           display: flex; align-items: center; justify-content: center; padding: 0; }
@@ -63,6 +63,11 @@
   .tf-line .tf-words > * { line-height: 1.25; }
   /* Tasks' rows have two lines at 4×2 too (#5996): there is room for two of them, and the chip has the count */
   .tile[data-tile="tasks"][data-at="3"] .tf-row:nth-child(n + 3) { display: none; }
+  /* and at 4×3 for three (#6023), as far from each other as from the head, the last one as near the tile's edge as the
+     head is; one or two alone stand as other lists do */
+  .tile[data-tile="tasks"][data-at="4"] .tf-row:nth-child(n + 4) { display: none; }
+  .tile[data-tile="tasks"][data-at="4"] .tf-rows:has(.tf-row:nth-child(3)) { justify-content: space-between; padding-bottom: 4px; }
+  .tile[data-tile="tasks"][data-at="4"] .tf-rows:has(.tf-row:nth-child(3))::before { content: ""; }
   .tf-rows .tf-pic { width: 32px; height: 32px; }
   :is(.tf-more, .deck > .tile-face) .tf-row .tf-pic { width: 22px; height: 22px; border-radius: 5px; }
   :is(.tf-more, .deck > .tile-face) .tf-row .tf-pic svg { width: 14px; height: 14px; }

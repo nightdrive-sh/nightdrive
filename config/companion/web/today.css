@@ -10,10 +10,10 @@
 .td-row:active { background: var(--hover); }
 .td-row:focus-visible { outline: 2px solid var(--primary); }
 .td-time { font-size: var(--fs-small); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
-           line-height: calc(var(--fs-body) * 1.35); }   /* the title's line box, so both sit on one line */
+           line-height: calc(var(--fs-text) * 1.35); }   /* the title's line box, so both sit on one line */
 .td-bar { align-self: stretch; width: 4px; border-radius: 2px; min-height: 30px; }
 .td-main { min-width: 0; }
-.td-title { font-size: var(--fs-body); color: var(--title); line-height: 1.35; white-space: nowrap; overflow: hidden;
+.td-title { font-size: var(--fs-text); color: var(--title); line-height: 1.35; white-space: nowrap; overflow: hidden;
             text-overflow: ellipsis; }
 .td-line { font-size: var(--fs-small); color: var(--muted); line-height: 1.35; }
 /* Parts with a "·" between: each whole (a long one cut with …), the separator hanging left of its part, so the one that

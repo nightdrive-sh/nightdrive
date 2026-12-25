@@ -1,7 +1,8 @@
 """The home's Tasks tile smaller than its rows whole (#5996): the day comes before the project on the second line, late
 in the Tasks view's colour, and the title has the row's whole width; a task without a day has its project alone. At
 4×1, 4×2 and 4×3, on a phone and an iPad, and nothing past the tile's edge. Today's largest list says Tomorrow on its
-second line too. The demo's server in a headless Chromium (webhomeedit_test.py's). SHOTS=DIR keeps its pictures.
+second line too. A phone's 4×3 has three tasks, evenly apart, and the titles are one size over the home's tiles, that of
+a low tile's name on a phone (#6023). The demo's server in a headless Chromium (webhomeedit_test.py's). SHOTS=DIR keeps its pictures.
 
     .github/ci/check.py --test config/companion/lib/webtaskface_test.py
 """
@@ -16,7 +17,7 @@ DRIVE = edit.DRIVE[:edit.DRIVE.index("// A finger that moves at once")] + r"""
 await until(`import("/taskdata.js").then(d => d.data.loaded)`);
 // The first two in Needs you: one late with a long title, one with no day
 out.sizes = {};
-for (const size of ["4x1", "4x2", "4x3"]) {
+for (const size of ["4x1", "4x2", "4x3", "4x6"]) {
   await ev(`(async () => {
     const o = await import("/homeorder.js"), a = await import("/api.js"), d = await import("/taskdata.js"), s = await import("/taskstatus.js");
     const rows = s.needsRows(s.model());
@@ -34,9 +35,12 @@ for (const size of ["4x1", "4x2", "4x3"]) {
     const rows = [...t.querySelectorAll(".tf-line, .tf-row")].filter(e => e.offsetHeight).map(e => {
       const b = e.querySelector("b").getBoundingClientRect(), sub = e.querySelector(".tf-words > span"), late = sub.querySelector(".tf-late");
       return { title: e.querySelector("b").textContent, sub: sub.textContent, late: late && getComputedStyle(late).color === red ? late.textContent : "",
-               full: r.right - b.right < 20, inside: e.getBoundingClientRect().bottom <= r.bottom };
+               full: r.right - b.right < 20, top: e.getBoundingClientRect().top - r.top, bottom: r.bottom - e.getBoundingClientRect().bottom, inside: e.getBoundingClientRect().bottom <= r.bottom };
     });
-    return { rows, ends: t.querySelectorAll(".tf-row > em").length,
+    const px = e => getComputedStyle(e).fontSize;
+    const titles = [...document.querySelectorAll(':is([data-tile="tasks"], [data-tile="today"]) :is(.tf-words b, .tk-title, .td-title)')].filter(e => e.offsetHeight).map(px);
+    return { rows, titles: [...new Set(titles)], name: px(document.querySelector('[data-tile="sessions"] .tile-name')),
+             cap: t.querySelector(".tf-cap")?.getBoundingClientRect().bottom - r.top, ends: t.querySelectorAll(".tf-row > em").length,
              today: [...document.querySelectorAll('[data-tile="today"] .tf-row')].map(e => [e.querySelector(".tf-words > span")?.textContent || "", e.querySelector(":scope > em")?.textContent || ""]) }; })()`);
   await shot(size);
 }
@@ -58,13 +62,21 @@ class TaskFaceTest(unittest.TestCase):
                 self.assertEqual(got["ends"], 0)
                 late = [r for r in rows if r["late"]]
                 self.assertEqual([(r["late"], r["sub"]) for r in late], [("Yesterday", "Yesterday · Nightdrive")], rows)
+                self.assertEqual(got["titles"], [got["name"]])
                 if n > 1:
                     self.assertIn("Nightdrive", [r["sub"] for r in rows])      # no day: the project alone
                 if size == "4x3":
                     self.assertFalse(any(end for _, end in got["today"]), got["today"])
+        self.assertEqual(s["sizes"]["4x6"]["titles"], [s["sizes"]["4x6"]["name"]])      # their rows whole
+        return s["sizes"]
 
     def test_phone(self):
-        self.check(390, 844, (1, 2, 4))
+        got = self.check(390, 844, (1, 2, 3))["4x3"]
+        rows = got["rows"]
+        high = 3 * 66 + 2 * 12 - rows[0]["top"] - rows[0]["bottom"]
+        gaps = [rows[0]["top"] - got["cap"], *(b["top"] - a["top"] - high for a, b in zip(rows, rows[1:]))]
+        self.assertLess(max(gaps) - min(gaps), 6, gaps)             # (4 px of the first is the list's own room)
+        self.assertTrue(10 <= rows[-1]["bottom"] <= 20, rows)       # as the head from the upper edge
 
     def test_ipad(self):
         self.check(1180, 820, (1, 3, 4))

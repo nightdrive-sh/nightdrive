@@ -70,6 +70,8 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 }
 .nt-rows { display: flex; flex-direction: column; }
 .nt-rows .tk-row { margin: 0 -8px; padding: 10px 8px 10px 0; }
+/* The other tiles' title size, not the view's own (#6023) */
+.nt-rows .tk-title { font-size: var(--fs-text); }
 .nt-rows .tk-row[hidden] { display: none; }
 .nt-rows .tk-row:focus-visible { outline: 2px solid var(--primary); }
 /* The line under the title wraps rather than running past the tile's edge; Claude's line goes under when it can't
