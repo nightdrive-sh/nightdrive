@@ -16,6 +16,7 @@ ColumnLayout {
     signal shown(int index)
     signal removed(int index)           // one of the places
     signal addAsked()
+    signal returnAsked()
     spacing: 2
 
     RowLayout {
@@ -26,6 +27,7 @@ ColumnLayout {
             index: root.index; active: root.active
             onRemoved: i => root.removed(i)
             onAddAsked: root.addAsked()
+            onReturnAsked: root.returnAsked()
         }
         ColumnLayout {
             Layout.alignment: Qt.AlignTop

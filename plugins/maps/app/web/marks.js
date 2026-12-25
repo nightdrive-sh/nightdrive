@@ -33,7 +33,8 @@ export function pickMark(map, key = picked) {
     zoomMarks(map)
 }
 
-// A route's places, [{ lng, lat, letter, end, beside }]: each its letter on a disc, the end's on the picked place's pin (pinOf).
+// A route's places, [{ lng, lat, letter, end, beside }]: each its letter on a disc, the end's on the picked place's pin (pinOf). One
+// that is on the way again has all its letters ("A, C") on one mark, as wide as they need.
 // One with a mark of its own there (beside: how far up to clear it, px) has the disc over that, so both can be read
 let ends = []
 export function drawEnds(map, given, look) {

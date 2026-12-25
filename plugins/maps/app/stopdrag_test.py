@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A route's place dragged in Maps' sidebar with the mouse (RoutePlaces.qml, #6006): it goes where it is let go, a click still
-only picks, ✕ removes, and a drag whose rows were made again under it moves nothing. Offscreen, on the real Route.qml with
+only picks, ✕ and a right click's menu remove, and a drag whose rows were made again under it moves nothing. Offscreen, on the real Route.qml with
 no service to ask."""
 import json
 import os
@@ -62,7 +62,12 @@ ShellRoot {
                 release(); out.remade = order
                 drag(1, mid(2)); release(); out.after = order
                 mouseMove(all, 60, mid(1)); wait(30); mouseClick(all, 250 - 17, mid(1)); wait(30)
-                out.gone = win.gone
+                out.gone = win.gone.slice()
+                // The menu of the second of two rows of one place: its own is removed. The first row is Choose another place
+                route.order([route.places[0], route.places[1], route.places[0], route.places[2]]); wait(30)
+                mouseClick(all, 100, mid(2), Qt.RightButton); wait(200)
+                keyClick(Qt.Key_Down); keyClick(Qt.Key_Return); wait(200)
+                out.menu = win.gone.slice()
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
             }
@@ -92,6 +97,7 @@ class StopDrag(unittest.TestCase):
         self.assertEqual(out["click"], ["abcd", "stop", 1], "a click asks for another in its place")
         self.assertEqual((out["again"], out["remade"], out["after"]), ([-1, -1], "abcd", "acbd"))
         self.assertEqual(out["gone"], [1])
+        self.assertEqual(out["menu"], [1, 2], "a right click's menu removes its own row")
         self.assertNotIn("TypeError", said)
 
 

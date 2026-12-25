@@ -85,6 +85,8 @@ class Claude(unittest.TestCase):
                          [("-33.85000, 24.90000", "Kamppi", 10, 2.7, 13), ("Kamppi", d["to"]["name"], 10, 2.7, 25)])
         self.assertEqual(d["other_ways"], [])
         self.assertNotIn("parts", self.ask("route", "--", FROM, TO))
+        d = self.ask("route", "--", FROM, FROM, TO)
+        self.assertEqual((d["from"], [p["at"] for p in d["stops"]], len(d["parts"])), (d["to"], ["60.18680,24.92710"], 2), "there and back")
 
     def test_favourites_only_when_allowed(self):
         self.keep({**COTTAGE, "name": "Kamppi"})

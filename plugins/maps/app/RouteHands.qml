@@ -53,22 +53,41 @@ Item {
 
     // The place on the card where it lengthens the way least, or without one, one asked for, last before the end
     readonly property bool open: route.open && !route.picking
-    readonly property bool addable: open && !!lookup.place && !route.has(lookup.place)
+    readonly property bool addable: open && !!lookup.place && route.fits(lookup.place)
     function add() {
         if (!open) return
         if (route.full) { toast.show("A route can have up to " + route.most + " stops"); return }
         if (!lookup.place) { route.chooseStop(); return }
         if (!addable) { toast.show("That place is already on the route"); return }
-        const p = lookup.place, trip = route.trip
+        const p = lookup.place, trip = route.trip, before = route.places
         search.field.text = ""
         const i = route.add(p)
         lookup.close()
         services.close()
-        if (i >= 0) toast.show("Added as stop " + Stops.letter(i + 1), { action: "Undo", run: () => {
+        if (i >= 0) toast.show("Added as stop " + Stops.letter(i + 1), { action: "Undo", run: back(trip, before, () => dropNear(p, i + 1)) })
+    }
+    function goBack() {
+        if (!open) return
+        if (route.full) { toast.show("A route can have up to " + route.most + " stops"); return }
+        if (!route.returnable) return
+        const p = route.from, trip = route.trip, before = route.places
+        route.goBack()
+        toast.show("Returns to " + p.name, { action: "Undo", run: back(trip, before, () => dropNear(p, before.length)) })
+    }
+    // An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`
+    function back(trip, before, otherwise) {
+        const after = route.places
+        return () => {
             if (!still(trip)) return
-            const at = route.places.findIndex(o => route.same(o, p))
-            if (at >= 0) route.drop(at)
-        } })
+            if (after.length !== route.places.length || !after.every((o, n) => route.same(o, route.places[n]))) { otherwise(); return }
+            route.order(before)
+            before.forEach(route.name)         // an address that came meanwhile isn't in them
+        }
+    }
+    // The place away where it is nearest to `at` among the route's: it may be there again, by the user's own hand
+    function dropNear(p, at) {
+        const its = route.places.map((o, n) => n).filter(n => route.same(route.places[n], p)).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))
+        if (its.length) route.drop(its[0])
     }
     // Whether it is the same route for an Undo. A place being picked is let go: its slot may not be there after it
     function still(trip) {
@@ -81,24 +100,20 @@ Item {
     function remove(i) {
         const p = route.places[i], trip = route.trip
         if (!open || !p) return
-        if (!route.stops.length) { toast.show("A route needs a start and a destination"); return }
         const before = route.places, picked = route.spot
-        route.drop(i)
+        if (!route.drop(i)) { toast.show(route.stops.length ? "Only " + route.from.name + " would be left on the route" : "A route needs a start and a destination"); return }
         if (picked >= 0) route.spot = Math.min(picked, route.places.length - 1)
-        const after = route.places
-        toast.show(p.name + " removed from the route", { action: "Undo", run: () => {
-            if (!still(trip)) return
-            // As it was; on a route changed meanwhile, where it fits best
-            if (after.length === route.places.length && after.every((o, n) => route.same(o, route.places[n]))) {
-                route.order(before)
-                before.forEach(route.name)         // an address that came meanwhile isn't in them
-            } else route.add(p)
-        } })
+        // On a route changed meanwhile, it goes where it fits best
+        toast.show(p.name + " removed from the route", { action: "Undo", run: back(trip, before, () => route.add(p)) })
     }
     function move(d) {
-        const i = route.spot, j = i + d
+        const i = route.spot, last = route.places.length - 1
         if (!open || i < 0) return false
-        if (j >= 0 && j < route.places.length) route.move(i, j)
+        // Past a spot where a place would be beside itself, to the next one that will do
+        let j = i + d
+        while (j > 0 && j < last && !Stops.apart(Stops.moved(route.places, i, j))) j += d
+        if (j >= 0 && j <= last) route.move(i, j)
         return true
     }
+    Connections { target: root.route; function onRefused(why) { root.toast.show(why) } }
 }

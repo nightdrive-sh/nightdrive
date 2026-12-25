@@ -89,6 +89,8 @@ def route(places, mode="car"):
     Valhalla has other ways between two points alone"""
     if len(places) > STOPS + 2:
         raise fetch.Error(f"Too many stops: at most {STOPS}.")
+    if any(round(a, 5) == round(c, 5) and round(b, 5) == round(d, 5) for (a, b), (c, d) in zip(places, places[1:])):
+        raise fetch.Error("The same place is twice in a row.")
     asked = {"locations": [{"lat": round(lat, 5), "lon": round(lng, 5)} for lat, lng in places],
              "costing": MODES[mode], **({"alternates": OTHERS} if len(places) == 2 else {}), "language": "en-US", "units": "kilometers"}
     d = fetch.get(BASE, "route", {"json": json.dumps(asked, separators=(",", ":"))}, AGE, GAP, service="route service", timeout=TIMEOUT,

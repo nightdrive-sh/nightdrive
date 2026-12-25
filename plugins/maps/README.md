@@ -89,7 +89,9 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 *Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map and its steps in the sidebar, where a click on one shows its place. Alternative routes, when there are any, are grey: click one, or its row.
 
-**Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar asks for a place and puts it last, before the destination. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops and no place twice, and with stops there are no alternative routes. Time spent at a stop isn't counted.
+**Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar asks for a place and puts it last, before the destination. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops, and with stops there are no alternative routes. Time spent at a stop isn't counted.
+
+**There and back:** *Return to start* beside *Add stop* makes the start the destination too, and the former destination a stop. A place can be on a route again, only not twice in a row; its letters then share one mark on the map (*A, C*).
 
 | Keys | |
 | --- | --- |
@@ -97,13 +99,13 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `b` | Reverse the route, its stops too |
 | `n` | Add a stop: the open place, or one you choose. Without a route, a new one |
 | `⌥↑` `⌥↓` in the sidebar | Move a stop, the start or the destination |
-| `d` in the sidebar | Remove a stop (`⌘Z` brings it back) |
+| `d` or a right click in the sidebar | Remove a stop (`⌘Z` brings it back) |
 | `⏎` in the sidebar | Choose another place in a stop's stead |
 | `1`–`3` | Alternative routes, the best first |
 | `j` `k` in the sidebar | Next, previous place, route or step |
 | `Esc` | Close the route |
 
-- `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions, by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. `--json` for scripts (`parts`: from each place to the next).
+- `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions, by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. There and back: `maps route home home --via cottage`. `--json` for scripts (`parts`: from each place to the next).
 - Times know nothing of the traffic, and there is no guidance as you go.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.

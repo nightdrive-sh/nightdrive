@@ -5,7 +5,8 @@ import qs.kit
 import "Stops.js" as Stops
 
 // A route's places in the sidebar: where from, the stops, where to, each with the letter it has on the map. A click picks
-// another in its place; a drag, or ⌥ ↑ ↓, moves it; a stop, or an end while there are stops, goes with its ✕ or d.
+// another in its place; a drag, or ⌥ ↑ ↓, moves it; a stop, or an end while there are stops, goes with its ✕ or d, or a right
+// click's menu.
 ColumnLayout {
     id: root
     required property QtObject c
@@ -14,6 +15,7 @@ ColumnLayout {
     property bool active: false
     signal removed(int index)
     signal addAsked()
+    signal returnAsked()
     spacing: 6
 
     readonly property bool adding: route.picking === "stop" && route.slot === route.stops.length
@@ -72,6 +74,7 @@ ColumnLayout {
                 color: row.modelData ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
             }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+            AppRightTap { id: menuTap; enabled: !!row.modelData && !root.still; onTapped: point => root.menuFor(row, point.position) }
             // The row being added is the one asked for already
             TapHandler { onTapped: if (row.modelData || !root.adding) root.route.choosePlace(row.last ? root.route.places.length - 1 : row.index) }
             DragHandler {
@@ -101,10 +104,33 @@ ColumnLayout {
     }
     function dropped(from, to) { route.move(from, to); route.spot = -1 }
 
-    Rectangle {
-        visible: !root.still && !root.route.full
-        Layout.fillWidth: true
-        implicitHeight: 30
+    // A right click on a row: what its click, ✕ and d do. By the place too, as the rows may change under an open menu
+    AppMenu {
+        id: menu
+        property int at: -1
+        property var of: null
+        c: root.c
+        search: false; menuWidth: 230
+        onPicked: item => {
+            const now = root.route.places[at]
+            if (root.still || !now || !of || !root.route.same(now, of)) return
+            if (item.act === "remove") root.removed(at); else root.route.choosePlace(at)
+        }
+    }
+    function menuFor(row, point) {
+        menu.at = row.index; menu.of = row.modelData
+        menu.openAt(row, point, [{ text: "Choose another place", glyph: "search", keys: "⏎", act: "choose" }]
+            .concat(route.places.length > 2 ? [{ text: "Remove from route", glyph: "x", keys: "d", act: "remove" }] : []))
+    }
+
+    component More: Rectangle {
+        id: more
+        property string glyph: ""
+        property string label: ""
+        property string tip: ""
+        property string keys: ""
+        signal clicked()
+        implicitWidth: words.x + words.implicitWidth + 10; implicitHeight: 30
         radius: 8
         color: near.hovered ? root.c.hover : "transparent"
         Text {
@@ -112,16 +138,23 @@ ColumnLayout {
             x: 9; width: 20; anchors.verticalCenter: parent.verticalCenter
             horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
-            text: Icons.g("plus"); font.family: Icons.familyLight; font.pixelSize: 15; color: root.c.dim
+            text: Icons.g(more.glyph); font.family: Icons.familyLight; font.pixelSize: 15; color: root.c.dim
         }
         Text {
+            id: words
             anchors { left: plus.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
             textFormat: Text.PlainText
-            text: "Add stop"
+            text: more.label
             color: near.hovered ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
         }
         HoverHandler { id: near; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.addAsked() }
-        Tip { x: plus.x; y: parent.height + 4; c: root.c; text: "Add a stop before the destination"; keys: "n"; hovered: near.hovered }
+        TapHandler { onTapped: more.clicked() }
+        Tip { x: plus.x; y: parent.height + 4; c: root.c; text: more.tip; keys: more.keys; hovered: near.hovered }
+    }
+    Row {
+        visible: !root.still && !root.route.full
+        spacing: 2
+        More { glyph: "plus"; label: "Add stop"; tip: "Add a stop before the destination"; keys: "n"; onClicked: root.addAsked() }
+        More { visible: root.route.returnable; glyph: "undo-2"; label: "Return to start"; tip: "Make the start the destination too"; onClicked: root.returnAsked() }
     }
 }

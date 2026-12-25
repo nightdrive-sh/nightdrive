@@ -195,10 +195,11 @@ def along(way, connector="", power=0, aside=ASIDE):
         row = pieces and fit(site, now["states"], connector, power)
         if not row:
             continue
-        off, gone = min(_beside(site, line[i], line[i + 1]) for i in pieces)
+        # Whole metres: a way back by the same road is as near, and the site belongs where the car first comes by
+        off, gone = min((round(off), gone) for off, gone in (_beside(site, line[i], line[i + 1]) for i in pieces))
         if off <= aside:
             out.append({**named(site), "operators": operators(site), **_priced(site, row, costs, connector),
-                        "metres": round(gone * scale), "aside": round(off)})
+                        "metres": round(gone * scale), "aside": off})
     out.sort(key=lambda r: r["metres"])
     return {"sites": out, "read": now["read"], "trouble": now["trouble"], "country": source.COUNTRY}
 

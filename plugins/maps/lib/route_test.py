@@ -132,6 +132,15 @@ class Route(unittest.TestCase):
         r = self.run_cli(FROM, TO, *[f"--via=60.17,24.{n}" for n in range(10, 19)])
         self.assertEqual((r.returncode, r.stderr.strip(), len(self.asked)), (1, "Too many stops: at most 8.", asked))
 
+    def test_there_and_back(self):
+        d = self.ask(FROM, FROM, "--via", TO)
+        self.assertEqual([p["lat"] for p in self.asked[-1][1]["locations"]], [60.1709, 60.1868, 60.1709])
+        self.assertEqual((d["from"], len(d["routes"][0]["parts"])), (d["to"], 2))
+        asked = len(self.asked)
+        for words in ((FROM, FROM), (FROM, TO, "--via", TO)):
+            r = self.run_cli(*words)
+            self.assertEqual((r.returncode, r.stderr.strip(), len(self.asked)), (1, "The same place is twice in a row.", asked))
+
     def test_in_words(self):
         r = self.run_cli(FROM, TO)
         self.assertIn("10 min, 2.7 km  (via Mannerheimintie)\n", r.stdout)

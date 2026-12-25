@@ -5,7 +5,7 @@ import "Stops.js" as Stops
 // The way from one place to another (lib/valhalla.py): its ends, the stops between them, how it is gone and what was found.
 // Each is a place of Lookup's or a favourite. While one is picked (picking), the search, a favourite and a click on the map give
 // it (take) instead of showing the place. Open with nothing to pick, it always has both ends. Its places are one list to what
-// orders them (places: the start, the stops, the end), and no place is in it twice.
+// orders them (places: the start, the stops, the end). A place may be in it again, there and back, but not twice in a row.
 Item {
     id: root
     required property QtObject lookup
@@ -33,6 +33,7 @@ Item {
 
     signal found()                      // the way there, to be shown whole
     signal pick()                       // an end is to be picked
+    signal refused(string why)          // what was asked can't be done to the places
 
     // To a place, or with none, to one picked first; from `start`, or the end there was, if any
     function begin(p, start) {
@@ -43,8 +44,8 @@ Item {
         open = true
         if (start) { from = start; stops = []; trip++ }     // a route of its own
         if (p) { to = whole(p); name(to) }
-        if (from && to && same(from, to)) from = null
-        stops = stops.filter(s => ![from, to].some(e => e && same(e, s)))
+        const left = Stops.joined(places)               // the new end was the stop before it, or the start alone
+        if (left.length > 1) stops = left.slice(1, -1); else { from = null; stops = [] }
         ask()
         next()
     }
@@ -56,34 +57,53 @@ Item {
         choose("stop")
     }
     function chooseStop() { slot = stops.length; choose("stop") }
-    // The place being picked. "" when it is taken, else why it isn't: one that is on the route already leads nowhere
+    // Why a place can't be the one being picked, or "": beside itself it leads nowhere
+    function unfit(p) {
+        const list = places.slice(), i = picking === "from" ? 0 : picking === "to" ? list.length - 1 : slot + 1
+        list.splice(i, picking === "stop" && slot >= stops.length ? 0 : 1, p)       // a new stop, or one in another's place
+        return Stops.apart(list) ? "" : stops.length || picking === "stop" ? twice : "Start and destination can't be the same"
+    }
+    readonly property string twice: "The same place can't be twice in a row"
+    // The place being picked. "" when it is taken, else why it isn't
     function take(p) {
-        const end = picking, own = end === "from" ? from : end === "to" ? to : stops[slot]
-        if (!end) return "No route is open"
-        if (places.some(o => o && o !== own && same(p, o)))
-            return end !== "stop" && [from, to].some(o => o && o !== own && same(p, o)) ? "Start and destination can't be the same" : "That place is already on the route"
+        const end = picking, why = end ? unfit(p) : "No route is open"
+        if (why) return why
         if (end === "stop") stops = stops.slice(0, slot).concat([p], stops.slice(slot + 1)); else root[end] = p
         name(p)
         ask()
         next()
         return ""
     }
-    function has(p) { return places.some(o => o && same(o, p)) }
+    // Whether a stop there would be somewhere other than beside itself
+    function fits(p) { return !!from && !!to && Stops.best(places, p, null) >= 0 }
     // A stop where it lengthens the way least, or at `at` among the stops; its place there, -1 when it isn't put
     function add(p, at) {
-        if (!open || !from || !to || full || has(p)) return -1
+        if (!open || !from || !to || full) return -1
         p = whole(p)
         const i = at === undefined ? Stops.best(places, p, way) : Math.max(0, Math.min(stops.length, at))
-        stops = stops.slice(0, i).concat([p], stops.slice(i))
+        const list = i < 0 ? stops : stops.slice(0, i).concat([p], stops.slice(i))
+        if (i < 0 || !Stops.apart([from].concat(list, [to]))) return -1
+        stops = list
         name(p)
         ask()
         return i
     }
-    // One of places away, or to another place among them. The first is always the start and the last the end
-    function drop(i) { if (stops.length && places[i]) order(places.filter((p, n) => n !== i)) }
+    // There and back: the start is the end too, and what was the end the last stop
+    readonly property bool returnable: !!from && !!to && !full && !same(from, to)
+    function goBack() { if (open && returnable) order(places.concat([from])) }
+    // One of places away, or to another place among them. The first is always the start and the last the end. Whether it went:
+    // of the same place on both sides of it only one is left, and a route is of two at least
+    function drop(i) {
+        const left = Stops.joined(places.filter((p, n) => n !== i))
+        if (!places[i] || left.length < 2) return false
+        order(left)
+        return true
+    }
     function move(i, j) {
         if (i === j || !from || !to || !places[i] || !places[j]) return
-        order(Stops.moved(places, i, j))
+        const list = Stops.moved(places, i, j)
+        if (!Stops.apart(list)) { refused(twice); return }
+        order(list)
         spot = j
     }
     function order(list) {
@@ -107,7 +127,7 @@ Item {
     function go(how) { if (how === mode || !modes.includes(how)) return; mode = how; ask() }
     function turnMode() { go(modes[(modes.indexOf(mode) + 1) % modes.length]) }
     function show(i) { if (routes[i]) { index = i; step = -1; spot = -1; found() } }
-    function same(a, b) { return a.lat.toFixed(5) === b.lat.toFixed(5) && a.lng.toFixed(5) === b.lng.toFixed(5) }
+    function same(a, b) { return Stops.same(a, b) }
 
     // What a click on the map gives (MapView's asked), as a place: its address comes after (name)
     function pointAt(at) {
@@ -121,9 +141,9 @@ Item {
         namer.run(lookup.args("here", "--", p.lat + "," + p.lng), there => {
             if (!there || !there.name) return               // its coordinates do
             const named = Object.assign({}, p, { name: there.name, unnamed: false })
-            if (from === p) from = named                    // wherever it is by now
-            else if (to === p) to = named
-            else if (stops.includes(p)) stops = stops.map(s => s === p ? named : s)
+            if (from === p) from = named                    // wherever it is by now, more than once maybe
+            if (to === p) to = named
+            if (stops.includes(p)) stops = stops.map(s => s === p ? named : s)
         })
     }
 
