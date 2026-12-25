@@ -1,4 +1,4 @@
-// A message's pictures over the whole screen (#4993), as the desktop Inbox's ImageViewer.qml: a tap on one opens it as
+// A message's pictures (Inbox's, and those Claude names: namedpics.js) over the whole screen (#4993), as the desktop Inbox's ImageViewer.qml: a tap on one opens it as
 // large as it fits (never larger than it is), its name and place under it. Pinch or a double tap zooms (one finger then
 // moves it), a sideways swipe goes to the message's other pictures, a swipe down or up, ×, Esc or Back closes, and the
 // message is where it was: the viewer lies over the page and changes nothing under it. ← → step on a keyboard; a click

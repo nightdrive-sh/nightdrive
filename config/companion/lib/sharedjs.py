@@ -1,6 +1,7 @@
 """The desktop's own code and icons, shared with the page as they are (#4198): Tasks' logic (plugins/tasks/app's
 Status.js, Kinds.js, NewTask.js), Reader's feeds' order and read marks (FeedOrder.js, ReadMarks.js), Ask Claude's reading of a conversation (config/quickshell's AskClaudeEvents.js,
-AskClaudeTools.js, AskClaudeUnsure.js, AskClaudeCards.js: the page's Ask Claude view, #4397), Studio's sounds (its
+AskClaudeTools.js, AskClaudeUnsure.js, AskClaudeCards.js: the page's Ask Claude view, #4397), the kit's rule for a
+picture named in a message (NamedPictures.js, #6024), Studio's sounds (its
 synthrows.js, scope.js, presets.js …, #5727) and the icon font's code points
 (config/quickshell/Icons.qml), so the page orders, names and reads things as the window does without a copy to keep
 in step.
@@ -34,6 +35,8 @@ FILES = {
     "shared/AskClaudeTools.js": os.path.join(QUICKSHELL, "AskClaudeTools.js"),
     "shared/AskClaudeUnsure.js": os.path.join(QUICKSHELL, "AskClaudeUnsure.js"),
     "shared/AskClaudeCards.js": os.path.join(QUICKSHELL, "AskClaudeCards.js"),
+    # Which paths in a text of Claude's are pictures (Ask Claude's thumbnails, namedpics.py, #6024)
+    "shared/NamedPictures.js": os.path.join(QUICKSHELL, "kit/NamedPictures.js"),
     # Reader's feeds' order and its read marks (the Reader view, #5420)
     "shared/FeedOrder.js": os.path.join(READER_APP, "FeedOrder.js"),
     "shared/ReadMarks.js": os.path.join(READER_APP, "ReadMarks.js"),

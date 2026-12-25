@@ -1,0 +1,10 @@
+/* The pictures a message of Claude's names, under it (namedpics.js, #6024): as the desktop's (AppFileRefs.qml), 120 px
+   high at most in a frame, the name under it */
+.npics { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; white-space: normal; }
+.npic { display: flex; flex-direction: column; gap: 4px; max-width: 100%; padding: 0; border: 0; background: none;
+        text-align: left; cursor: zoom-in; }
+.npic img { display: block; box-sizing: border-box; min-width: 44px; min-height: 44px; max-width: min(240px, 100%); max-height: 128px;
+            object-fit: contain; padding: 4px; border-radius: 10px; background: var(--hover); }
+/* the picture's width decides, a long name is cut */
+.npic span { width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+             font-size: var(--fs-caption); line-height: 1.4; color: var(--dim); }

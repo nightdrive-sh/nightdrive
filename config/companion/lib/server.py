@@ -131,9 +131,15 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
             ses = self.state.sessions
             try:
                 # permission: the request whole, for Review before its Allow (permission.py)
-                return self._send(200, ses.log(parts[2]) if parts[3] == "log" else ses.request(ses.window(parts[2])))
+                if parts[3] == "log":
+                    return self._send(200, self.state.named.lines("session:" + parts[2], ses.log(parts[2])))
+                return self._send(200, ses.request(ses.window(parts[2])))
             except ValueError as e:
                 return self._send(404, {"error": str(e)})
+        if parts[:2] == ["api", "named"]:
+            # a picture Claude names in a conversation, by the ID its line came with, never a path (namedpics.py, #6024)
+            code, body, ctype = self.state.named.get(parts[2:], parse_qs(self.path.partition("?")[2]))
+            return self._cover(body, ctype) if ctype else self._send(code, body)
         if parts[:2] == ["api", "inbox"]:
             return self._inbox(parts[2:])
         if parts[:2] == ["api", "notes"]:
@@ -196,13 +202,16 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[:2] == ["api", "tasks"] and parts[3] == "thread":
             # its session's conversation, for its page in the Tasks view (#4199)
             try:
-                return self._send(200, self.state.tasks.task_thread(parts[2]))
+                got = self.state.tasks.task_thread(parts[2])
+                return self._send(200, dict(got, thread=self.state.named.lines("task:" + parts[2], got["thread"])))
             except (ValueError, OSError, subprocess.SubprocessError) as e:
                 return self._send(404, {"error": str(e)})
         if len(parts) == 4 and parts[:2] == ["api", "pm"] and parts[3] == "thread":
             # a project manager's conversation, for its page in the Tasks view (#4982)
             try:
-                return self._send(200, self.state.tasks.pm_thread(unquote(parts[2])))
+                ref = unquote(parts[2])
+                got = self.state.tasks.pm_thread(ref)
+                return self._send(200, dict(got, thread=self.state.named.lines("pm:" + ref, got["thread"])))
             except (ValueError, OSError, subprocess.SubprocessError) as e:
                 return self._send(404, {"error": str(e)})
         if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
@@ -254,7 +263,7 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
             self._send(200, f.read(), webfiles.content_type(full))
 
     def _cover(self, data, ctype):
-        """A cover by its id, which changes with it: kept by the page's browser"""
+        """A cover, or a picture Claude named, by its address, which changes with it: kept by the page's browser"""
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))

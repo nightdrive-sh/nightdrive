@@ -28,6 +28,7 @@ properties under the same names where the web has them (`title`, `label`, `glyph
 | `ClaudePermit` | `permission.js` | a permission request whole, Allow for this session (`KIND_SAID`) | Sessions' tiles, a session's view |
 | `Markdown.js` | `markdown.js` | the same subset and rules (`liftCommands`) | Ask Claude, Inbox, Notes, a question, a task's note, conversations |
 | `ClaudePasted.js` | `msgpics.js` | a picture in a message, `[Image: PATH]` | every field to Claude |
+| `AppFileRefs` | `namedpics.js` | the pictures a text of Claude's names, thumbnails under it (the rule, `NamedPictures.js`, is shared); a tap opens `lightbox.js` | every conversation with Claude, a question |
 | `Regional` | `region.js` | the clock's pattern (`Regional.time`) | every time shown |
 
 Twins of one app's parts, not the kit's, name theirs in their first lines too: `card.js` (ClaudeConfirm.qml),

@@ -2,40 +2,24 @@ import QtQuick
 import Quickshell
 import qs
 import "FilePath.js" as FilePath
+import "NamedPictures.js" as NamedPictures
 
 // The files a text names, under it (#3893): Claude's questions and replies point at screenshots in /tmp ("before and
 // after: /tmp/n3890/before-crop.png and after-crop.png") that couldn't be opened from Tasks. Pictures only, as a
-// thumbnail with its name; a click shows it big over the screen (AppImagePreview: ← → through them, Esc). A bare name
-// right after a path ("…/before.png and after.png") is read in that path's folder. One that doesn't load (gone, or not
-// a file) isn't shown, so a path in a command or a code block costs nothing. A task's own files: Attachments (#3894).
+// thumbnail with its name; a click shows it big over the screen (AppImagePreview: ← → through them, Esc). What counts as
+// one is NamedPictures.js, Companion's rule too (#6024). One that doesn't load (gone, or not a file) isn't shown, so a
+// path in a command or a code block costs nothing. A task's own files: Attachments (#3894).
 // Files given with image false (another file dropped into your message, #4172) show as chips (AppFileChip) instead.
 Flow {
     id: refs
     required property var c
     property string text: ""
-    property var files: find(text)          // or given: your pasted pictures and files (ClaudeThread, #3937)
+    // Found in text, or given: your pasted pictures and files (ClaudeThread, #3937)
+    property var files: NamedPictures.find(text, Quickshell.env("HOME"))
     readonly property var pictures: files.filter(f => f.image !== false)
     visible: files.length > 0
     spacing: 8
 
-    function find(t) {
-        const out = [], seen = {}
-        let dir = ""
-        // A full path (/tmp/…, ~/…, /home/…), or a bare file name with an extension after one has been seen
-        const re = /(^|[\s(`'"“])((?:~|\/)[^\s`'"”),;]*\/[^\s`'"”),;]+\.(?:png|jpe?g|gif|webp|svg|bmp))|(^|[\s(`'"“])([\w][\w.-]*\.(?:png|jpe?g|gif|webp|svg|bmp))(?=[\s`'"”),.;:]|$)/g
-        let m
-        while ((m = re.exec(t || "")) !== null) {
-            let path = m[2] || ""
-            if (path) {
-                path = path.replace(/[.:]+$/, "").replace(/^~(?=\/)/, Quickshell.env("HOME"))
-                dir = path.slice(0, path.lastIndexOf("/"))
-            } else if (dir && m[4]) path = dir + "/" + m[4]
-            if (!path || seen[path]) continue
-            seen[path] = true
-            out.push({ path: path, name: path.slice(path.lastIndexOf("/") + 1) })
-        }
-        return out
-    }
     // The big view over the screen, made only while it shows
     LazyLoader {
         id: preview

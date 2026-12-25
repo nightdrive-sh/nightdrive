@@ -219,6 +219,31 @@ class Ask:
         lines = data[:end].splitlines()
         return {"id": cid, "lines": slim_lines(lines), "next": start + end, "more": len(data) == READ_MAX}
 
+    def texts(self, cid):
+        """Its answers' texts, as Claude wrote them: what pictures they name (namedpics.py, #6024)"""
+        out, live = [], ""
+        try:
+            with open(self._events(cid), "rb") as f:
+                for line in f:
+                    # a tool's result may be a whole mail: only the lines that could be an answer's are parsed
+                    if b'"text_delta"' not in line and b'"content_block_stop"' not in line:
+                        continue
+                    try:
+                        ev = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(ev, dict):
+                        continue
+                    ev = slim(ev) or {}
+                    if _delta(ev) is not None:
+                        live += _delta(ev)
+                    elif (ev.get("event") or {}).get("type") == "content_block_stop" and live:
+                        out.append(live)
+                        live = ""
+        except FileNotFoundError:
+            raise AskError(404, "No such conversation")
+        return out + [live] if live else out
+
     def results(self, cid):
         try:
             with open(os.path.join(self.conv_dir(cid), "results.json")) as f:

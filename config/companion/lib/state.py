@@ -27,6 +27,7 @@ import mic
 import noteview
 import noteview_demo
 import podcastsview_demo
+import namedpics
 import pictures
 import placesapi
 import presence
@@ -112,6 +113,8 @@ class State:
         self.pictures = (pictures.Pictures(self.sessions, tempfile.mkdtemp(prefix="companion-pictures-"), tasks="")
                          if demo else pictures.Pictures(self.sessions))
         self.ask.pictures = self.pictures
+        # The pictures Claude names in a conversation, by its own words alone (namedpics.py, #6024)
+        self.named = namedpics.Named(self._texts)
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0
@@ -119,6 +122,19 @@ class State:
         self.usage_at = 0
         self.watchers = 0          # pages with the event stream open: with none, no looks at all
         self.built = 0.0           # when the last look finished
+
+    def _texts(self, where):
+        """Claude's texts in a conversation, WHERE as namedpics.py has it; ValueError when there is none"""
+        kind, _, what = where.partition(":")
+        if kind == "ask":
+            return self.ask.texts(what)
+        if kind == "session":
+            lines, asks = self.sessions.log(self.sessions.window(what)), self.sessions.question(what)
+            return [e["text"] for e in lines if namedpics.claudes(e)] + [q["question"] for q in (asks or {}).get("questions", [])]
+        if kind not in ("task", "pm"):
+            raise ValueError("No such conversation")
+        got = self.tasks.task_thread(what) if kind == "task" else self.tasks.pm_thread(what)
+        return [e["text"] for e in got["thread"] if namedpics.claudes(e)]
 
     def _theme(self):
         try:
@@ -154,7 +170,7 @@ class State:
 
     def build(self):
         built = {"host": socket.gethostname().split(".")[0], "demo": self.demo, "theme": self._theme(),
-                "usage": self._usage(), "sessions": self.sessions.look(), "active": self.sessions.active,
+                "usage": self._usage(), "sessions": self.named.sessions(self.sessions.look()), "active": self.sessions.active,
                 # false until the sessions could be read once: none in the list then doesn't mean none run (#5954)
                 "sessionsKnown": self.sessions.known,
                 # away from the computer (locked, idle, or as set on the page): a tile's tap opens its view there

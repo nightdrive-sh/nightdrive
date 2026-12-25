@@ -22,6 +22,8 @@ import { uaSlid } from "./viewslide.js";
 import { writeBar } from "./writebar.js";
 import { messageHint } from "./messagehint.js";
 import { filesHTML } from "./msgpics.js";
+import { namedHTML } from "./namedpics.js";
+import { namedIn } from "./asknamed.js";
 import { toEnd } from "./toend.js";
 import { onViewport } from "./keyboard.js";
 import { linkMark } from "./viewhead.js";
@@ -145,7 +147,11 @@ function entry(e, i, list) {
     const mark = e.state === "error" ? icon("x", 14) : e.state === "run" ? `<span class="spin">${icon("loader", 14)}</span>` : "";
     return `<div class="ask-step ${e.state}">${glyph(e.glyph) || icon("zap", 14)}<span>${esc(e.text)}</span>${mark}</div>`;
   }
-  if (e.kind === "text") return `<div class="msg claude md">${markdown(e.text)}</div>`;
+  if (e.kind === "text") {
+    // the pictures it names, the computer's own conversation's while it answers: not the Hub's, nor a kept one's
+    const pics = conv.source === "computer" && !elsewhere() ? namedIn(conv.id, e.text, draw) : [];
+    return `<div class="msg claude md">${markdown(e.text)}${namedHTML(pics)}</div>`;
+  }
   if (e.kind === "error") return `<div class="ask-error">${icon("x", 15)}<span>${esc(e.text)}</span></div>`;
   if (e.kind === "results" && Cards) return cardsHtml(Cards.during(conv.cards, e.from, e.to));
   return "";

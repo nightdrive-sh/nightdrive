@@ -147,6 +147,15 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 | `POST /api/sessions/new` | `{ "text": "…" }` | A new session in ~/Projects, the text as its first prompt |
 | `POST /api/send` | `{ "text": "…", "submit": false }` | Types the text in the window that has the keyboard; `"submit": "session"` presses Enter only when that window is a session's |
 | `POST /api/pictures` | `{ to, name, data }` | `{ name, path, image }`: a picture to go with a message (#4793; `data` its bytes in base64, at most 8 MB; `name`'s suffix a picture's), kept where the desktop keeps one pasted into its field: `to` `"task:N"` or `"session:ID"` of task N's run into the task's attachments, a project manager's run (or `"pm:LIST"`, its page in the Tasks view) into Tasks' pasted folder for its project (both `tasks paste`), a terminal's session and `"ask"` into Companion's own folder (`~/.local/state/nightdrive/companion/pictures/`, yours alone, kept 30 days). The message then names each by its path on a line of its own, `[Image: /…/IMG_1234.jpg]`, as the desktop's does, and Claude reads it there; Ask Claude's request takes the paths as `attach` instead. The page sends each before the words, a photo scaled as a new task's (`web/msgpics.js`) |
+| `GET /api/named/ID?of=WHERE` | | A picture Claude names by its path in a conversation (`lib/namedpics.py`, #6024), a small one for the thread, `&big=1` for the whole screen: WebP that ImageMagick makes of it (without it a PNG, JPEG, GIF or WebP as it is); 404 for anything else |
+| `GET /api/named?of=ask:ID` | | `{ pictures: [{ path, name, url }] }`: those a conversation names that are there, for Ask Claude's, whose answers the page puts together itself |
+
+A line of Claude's in a session's, a task's or a project manager's conversation that names pictures has `pics`,
+`[{ name, url }]`, and so has a question in the state's `question.questions`; none while there is none on the computer. What counts is the
+desktop's rule (`config/quickshell/kit/NamedPictures.js`). `WHERE` is `session:ID`, `task:N`, `pm:LIST` or `ask:ID`. The page sends the
+`url` it got, never a path: `ID` is looked up among the paths Claude's own words in that conversation name, and the
+file opens only as a plain file with no symlink or `..` on its way, whose first bytes are a PNG's, JPEG's, GIF's, WebP's or
+BMP's (no SVG, which may draw other files into itself), at most 40 MB.
 
 `ID` must be a session's window from the state: no other window is typed into. A Tasks run's `send` keeps its
 pictures' `[Image: …]` lines as lines; a terminal gets the message on one line, as dictation's.

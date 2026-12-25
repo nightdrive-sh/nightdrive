@@ -9,6 +9,7 @@ import { esc, post, sheet, store, subscribe, toast } from "./api.js";
 import { icon } from "./icons.js";
 import { compose } from "./compose.js";
 import { liftCommands, markdown } from "./markdown.js";
+import { namedHTML } from "./namedpics.js";
 
 // What was picked, per request (so a redraw of the view keeps it): question index → { labels: Set, own: "" }
 const picks = new Map();
@@ -60,7 +61,7 @@ export function questionHTML(s) {
     return `<section class="q">
       <div class="qhead">${x.header ? `<span class="sec">${esc(x.header)}</span>` : ""}
         <span class="qmode">${x.multiSelect ? "Pick any" : "Pick one"}</span></div>
-      <div class="qtext md">${markdown(liftCommands(x.question))}</div>
+      <div class="qtext md">${markdown(liftCommands(x.question))}${namedHTML(x.pics)}</div>
       <div class="opts">${opts}
         <button class="opt own${own ? " on" : ""}${busy === `own:${i}` ? " busy" : ""}" data-q="${i}" data-own="1"${off}>
           <b>${icon("mic", 15)}Own answer</b><span>${own ? `“${esc(own)}”` : "Dictate or write it"}</span>

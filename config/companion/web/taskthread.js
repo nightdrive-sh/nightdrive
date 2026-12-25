@@ -53,7 +53,8 @@ function kept() { try { return JSON.parse(localStorage.getItem(KEEP) || "{}"); }
 function keep(n, lines) {
   const all = kept();
   delete all[n];
-  all[n] = { at: Date.now(), lines: lines.slice(-KEEP_LINES).map(l => l.text?.length > KEEP_TEXT ? { ...l, text: l.text.slice(0, KEEP_TEXT) } : l) };
+  all[n] = { at: Date.now(), lines: lines.slice(-KEEP_LINES).map(({ pics, ...l }) =>      // the pictures are the computer's: their paths stay words
+    l.text?.length > KEEP_TEXT ? { ...l, text: l.text.slice(0, KEEP_TEXT) } : l) };
   const ns = Object.keys(all).sort((a, b) => all[a].at - all[b].at);
   while (ns.length > KEPT) delete all[ns.shift()];
   try { localStorage.setItem(KEEP, JSON.stringify(all)); } catch { /* full: the page goes on without it */ }

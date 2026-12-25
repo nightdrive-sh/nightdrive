@@ -1,12 +1,13 @@
 // Web kit: ClaudeThread (config/companion/kit/README.md)
 // A line of a Claude conversation as HTML (steps.js's text), for a session's own view (detail.js) and a task's page
 // (taskthread.js, #4199): Claude's texts are Markdown; your prompts are shown as they are, their pictures as chips
-// (msgpics.js, #4793), the steps by steps.js.
+// (msgpics.js, #4793), the steps by steps.js. The pictures Claude names are thumbnails under its text (namedpics.js).
 import { addedHTML } from "./addedcard.js";
 import { esc } from "./api.js";
 import { icon } from "./icons.js";
 import { markdown } from "./markdown.js";
 import { messageHTML } from "./msgpics.js";
+import { namedHTML } from "./namedpics.js";
 
 // Another session's message (transcript.said_line's "from", #3938) came in your turn but isn't yours: a card with who
 // sent it, written by a Claude so Markdown too. Its #N is a chip as in Tasks, which isn't here to open it.
@@ -22,7 +23,7 @@ export function line(e) {
   if (e.kind === "added" && e.from?.kind === "added") return addedHTML(e);
   if (e.role === "user" && e.from) return fromHTML(e);
   if (e.role === "user") return `<div class="msg you">${messageHTML(e.text)}</div>`;
-  return `<div class="msg claude md">${markdown(e.text)}</div>`;
+  return `<div class="msg claude md">${markdown(e.text)}${namedHTML(e.pics)}</div>`;
 }
 
 function fromHTML(e) {
