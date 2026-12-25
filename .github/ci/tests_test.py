@@ -13,6 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import check  # noqa: E402
+import shares  # noqa: E402
 import tests  # noqa: E402
 
 OK = "import unittest\nclass T(unittest.TestCase):\n    def test_fine(self): pass\nunittest.main()\n"
@@ -189,11 +190,20 @@ class Shards(Repo):
             seen += [line.split()[2] for line in out.splitlines() if line.startswith("test: ok")]
         self.assertEqual(sorted(seen), [f"{n}_test.py" for n in "abcdefg"])
 
-    def test_the_heavy_ones_are_dealt_out_evenly(self):
-        files = sorted([f"{n}/a_test.py" for n in "abcdefg"] + [f"{n}/appkeys_test.py" for n in "aaabbbcd"])
-        shares = [tests.share(files, n, 4) for n in (1, 2, 3, 4)]
-        self.assertEqual(sorted(sum(shares, [])), files)
-        self.assertEqual([sum(f.endswith("appkeys_test.py") for f in s) for s in shares], [2] * 4)
+    def test_dealt_out_by_the_time_each_takes(self):
+        files = [f"{n}_test.py" for n in range(60)] + [f"{n}/appkeys_test.py" for n in "abcdef"]
+        took = {**{f"{n}_test.py": 5 * n for n in range(20)}, **{f"{n}/appkeys_test.py": 20 * i for i, n in enumerate("abcdef", 1)}}
+        dealt = [shares.share(files, n, 3, took) for n in (1, 2, 3)]
+        self.assertEqual(sorted(sum(dealt, [])), sorted(files))
+        parts = [([f for f in s if not f.endswith(shares.HEAVY)], [f for f in s if f.endswith(shares.HEAVY)]) for s in dealt]
+        self.assertEqual([len(heavy) for _, heavy in parts], [2, 2, 2])
+        walls = [shares.wall(light, took) + shares.wall(heavy, took) for light, heavy in parts]
+        self.assertLess(max(walls) - min(walls), 0.2 * max(walls), walls)
+
+    def test_the_times_are_read_from_cis_log(self):
+        log = ["tests 1/2\tCheck\t2026-12-25T21:00:00Z test: ok   a/b_test.py (4 tests, 2 skipped: needs a, b (c), 20.9 s)\n",
+               "tests 1/2\tCheck\t2026-12-25T21:00:00Z test: FAIL c_test.py (? tests, 300.0 s)\n", "test: 3 of 4 done\n"]
+        self.assertEqual(shares.read(log), {"a/b_test.py": 20.9, "c_test.py": 300.0})
 
 
 class AsRoot(Repo):

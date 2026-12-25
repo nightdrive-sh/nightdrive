@@ -26,6 +26,9 @@ import tempfile
 import threading
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from shares import HEAVY, share  # noqa: E402
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 # Tests CI doesn't run, by path, with the reason (a desktop, a network, a live service, or a known failure and its
@@ -39,8 +42,6 @@ NEWS = 60        # seconds between the lines that name the files running now
 # slides are watched in six browsers one after another (#5750)
 WINDOWS = ("appkeys_test.py", "ownkeys_test.py", "webviewslide_test.py")
 WINDOWS_TIMEOUT = 600
-# Its shared keys pressed in five places are a few windows at once: on a machine's 4 cores, after the rest (#5667)
-HEAVY = "appkeys_test.py"
 SLOWEST = 15     # files in the list of the slowest at the end
 # The desktop's variables, left out so a test can't reach the user's live session or tell it is on one.
 DESKTOP_ENV = ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SESSION_BUS_ADDRESS",
@@ -248,17 +249,9 @@ def run_files(root, todo, jobs, deadline):
     return results, [f for f, _, _ in cut]
 
 
-def share(files, n, of):
-    """The nth of so many shares: every of-th file, and every of-th of the heavy ones, dealt out by themselves from the
-    other end. By name alone one share had five of them and another one, and the longest share is CI's time (#5998)."""
-    heavy = [f for f in files if f.endswith(HEAVY)]
-    light = [f for f in files if not f.endswith(HEAVY)]
-    return light[n - 1::of] + heavy[of - n::of]
-
-
 def run(root, jobs=None, only=None, shard=None, limit=None):
     """Run every test file (or only those, paths relative to root), report each as it ends, and return the number that
-    failed. shard (n, of) takes every of-th file, for CI's jobs side by side; limit ends the run after that many
+    failed. shard (n, of) takes the nth of so many shares, for CI's jobs side by side; limit ends the run after that many
     seconds, saying what was running."""
     start = time.monotonic()
     files = tracked = discover(root)

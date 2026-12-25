@@ -25,10 +25,10 @@ jobs:
     strategy:
       fail-fast: false # a failure in one share doesn't hide another's
       matrix:
-        # The tests take 17 shares: on 25.12.2026 1238 files were ~4.5 hours of one worker's time, 4 workers a machine, and
-        # 6 shares ran into --limit (#5998). The apps' appkeys_test.py, whose windows are busy (#5667), are dealt out evenly by tests.share.
-        # When a share nears 8 minutes, add one here and to every OF (#5053): GitHub runs 20 jobs
-        # at once, so past 19 the last ones wait.
+        # The tests take 17 shares, dealt out by the time each file takes here (.github/ci/shares.py): 1242 files are 3.8
+        # hours of one worker's time (25.12.2026), 4 workers a machine. When a share nears 8 minutes, first make those times
+        # anew, as shares.py says, then add one here and to every OF (#5053, #5998): GitHub runs 20 jobs at once, so past 19
+        # the last ones wait.
         include:
           - { part: scripts and secrets, args: --no-tests --secrets }
           - { part: tests 1/17, args: --tests-only --shard 1/17 --limit 720 }
