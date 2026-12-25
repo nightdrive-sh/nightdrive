@@ -18,12 +18,14 @@ QtObject {
             ["double click", "Zoom in"],
             Shared.line("reload", "Reload the map")] },
         { title: "Search and places", keys: [
-            Shared.line("search", "Search (↑ ↓ to choose, ⏎ to open)"),
+            Shared.line("search", "Search, or pick a kind of service (↑ ↓ to choose, ⏎ to open)"),
             Shared.line("copy", "Copy the address"),
             ["w", "Open the website"],
+            ["a", "Search this area again for the same services"],
+            ["⇧O", "Only services open now"],
             ["⇧R", "Directions to this place, or choose one"],
             ["f", "Save to Favourites, or edit a favourite"],
-            Shared.line("close", "Close the card")] },
+            Shared.line("close", "Close the card, then end the search for services")] },
         { title: "Route", keys: [
             ["⇧H", "Directions home, from the open place or one you choose"],
             ["m", "Switch between Car, Bike and Walk"],

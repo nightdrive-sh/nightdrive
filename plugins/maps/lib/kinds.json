@@ -1,0 +1,22 @@
+[
+  {"id": "restaurant", "label": "Restaurants", "glyph": "utensils", "tags": ["amenity=restaurant", "amenity=fast_food", "amenity=food_court"],
+   "words": ["restaurant", "restaurants", "food", "fast food", "ravintola", "ravintolat", "ruokapaikka", "ruokapaikat", "pikaruoka"]},
+  {"id": "cafe", "label": "Cafes", "glyph": "coffee", "tags": ["amenity=cafe"],
+   "words": ["cafe", "cafes", "café", "cafés", "coffee", "coffee shop", "kahvila", "kahvilat", "kahvi"]},
+  {"id": "fuel", "label": "Petrol stations", "glyph": "fuel", "tags": ["amenity=fuel"],
+   "words": ["petrol station", "petrol stations", "gas station", "gas stations", "filling station", "fuel", "gasoline", "huoltoasema", "huoltoasemat", "huoltamo", "bensa", "bensa-asema", "bensiini", "tankkaus"]},
+  {"id": "grocery", "label": "Groceries", "glyph": "shopping-cart", "tags": ["shop=supermarket", "shop=convenience", "shop=grocery"],
+   "words": ["grocery", "groceries", "grocery store", "supermarket", "supermarkets", "convenience store", "ruokakauppa", "ruokakaupat", "kauppa", "kaupat", "marketti", "lähikauppa"]},
+  {"id": "pharmacy", "label": "Pharmacies", "glyph": "pill", "tags": ["amenity=pharmacy"],
+   "words": ["pharmacy", "pharmacies", "chemist", "drugstore", "apteekki", "apteekit"]},
+  {"id": "parking", "label": "Parking", "glyph": "circle-parking", "tags": ["amenity=parking"],
+   "words": ["parking", "car park", "car parks", "parking lot", "pysäköinti", "pysäköintialue", "parkkipaikka", "parkkipaikat", "parkki", "parkkihalli"]},
+  {"id": "hotel", "label": "Hotels", "glyph": "bed", "tags": ["tourism=hotel", "tourism=hostel", "tourism=motel", "tourism=guest_house"],
+   "words": ["hotel", "hotels", "hostel", "hostels", "motel", "accommodation", "hotelli", "hotellit", "hostelli", "majoitus"]},
+  {"id": "atm", "label": "Cash machines", "glyph": "banknote", "tags": ["amenity=atm"],
+   "words": ["cash machine", "cash machines", "atm", "atms", "cash", "pankkiautomaatti", "pankkiautomaatit", "käteisautomaatti", "käteinen", "otto"]},
+  {"id": "toilets", "label": "Toilets", "glyph": "toilet", "tags": ["amenity=toilets"],
+   "words": ["toilet", "toilets", "restroom", "public toilet", "wc", "vessa", "vessat", "käymälä"]},
+  {"id": "charging", "label": "Charging points", "glyph": "ev-charger", "tags": [],
+   "words": ["charging point", "charging points", "charging station", "charging stations", "charger", "chargers", "ev charging", "latauspiste", "latauspisteet", "latausasema", "latausasemat", "sähköauton lataus"]}
+]

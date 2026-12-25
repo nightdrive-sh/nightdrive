@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "Hours.js" as H
 
 // The card's opening hours: open or closed now and until when, and the week from today, which a click folds. Hours that
 // can't be read (lib/hours.py) show as they are written, with no word on now.
@@ -10,15 +11,7 @@ Column {
     required property var hours         // { raw, now, week, holiday }
     property bool unfolded: true
     readonly property var now: hours.now
-    readonly property string words: {
-        if (!hours.week) return hours.raw
-        if (!now) return "Opening hours"
-        if (now.always) return "Open 24 hours"
-        if (!now.time) return "Closed"
-        const at = Regional.time(now.time === "24:00" ? "00:00" : now.time), day = now.days >= 7 ? "next " + hours.week[0].day : now.days > 0 ? hours.week[now.days].day : ""
-        if (now.open) return "Open until " + (now.days > 1 ? day + " " : "") + at
-        return "Closed · opens " + (now.days === 1 ? "tomorrow " : now.days ? day + " " : "") + at
-    }
+    readonly property string words: H.words(hours, Regional.time)
     function span(s) { return s.map(t => Regional.time(t === "24:00" ? "00:00" : t)).join(" – ") }
     function day(spans) {
         if (!spans.length) return "Closed"

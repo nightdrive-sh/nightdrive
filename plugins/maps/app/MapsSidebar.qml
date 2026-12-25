@@ -5,23 +5,26 @@ import qs.kit
 
 // Beside the map: Favourites (the places saved, and your Places), and under them the places looked up last that aren't among
 // them. Each row goes there. The rows are one list to the keys: Favourites first, then Recents. With a route open its ends are
-// on top (RoutePane); its ways and steps are the rows then, but while an end is picked, when these give one.
+// on top (RoutePane), and while services are searched for they have the sidebar (ServiceList); its ways and steps are the rows then, but while an end is picked, when these give one.
 AppSidebar {
     id: root
     required property QtObject favourites
     required property QtObject route
     required property QtObject chargers
+    required property QtObject services
     property bool charging: false       // a route's chargers show in its steps' place
     property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
     signal sideAsked(bool charging)
-    readonly property bool steps: route.open && !route.picking
+    readonly property bool serving: services.on
+    readonly property bool steps: route.open && !route.picking && !serving
+    readonly property bool own: !steps && !serving      // Favourites and Recents show
     property var recents: []            // [{ place, at }], at: its place in Lookup's
     property int index: -1              // the row picked, in both
     readonly property int saved: rows.length
     signal picked(int index)            // by a click; the keys' pick comes through AppKeys
     signal menuAsked(var place, bool recent, point at)      // a right click: PlaceMenu, at a point of the window's
     title: "Maps"
-    headed: !route.open                 // a route's ends are no heading
+    headed: !route.open || serving                 // a route's ends are no heading
 
     component Row: AppNavRow {
         id: row
@@ -44,8 +47,13 @@ AppSidebar {
         size: Theme.size.small
     }
 
+    Loader {
+        Layout.fillWidth: true
+        active: root.serving; visible: active
+        sourceComponent: ServiceList { c: root.c; services: root.services; active: root.activeFocus; onShown: i => root.picked(i) }
+    }
     RoutePane {
-        visible: root.route.open
+        visible: root.route.open && !root.serving
         c: root.c; route: root.route
         index: root.steps ? root.index : -1; active: root.activeFocus
         onShown: i => root.picked(i)
@@ -74,9 +82,9 @@ AppSidebar {
         active: root.activeFocus
         onShown: i => root.picked(root.route.routes.length + i)
     }
-    AppNavSection { visible: !root.steps; c: root.c; text: "Favourites" }
+    AppNavSection { visible: root.own; c: root.c; text: "Favourites" }
     Repeater {
-        model: root.steps ? [] : root.rows
+        model: root.own ? root.rows : []
         delegate: Row {
             required property var modelData
             required property int index
@@ -85,13 +93,13 @@ AppSidebar {
         }
     }
     Hint {
-        visible: !root.steps && root.favourites.loaded && !root.favourites.list.length       // Home or Work is one too
+        visible: root.own && root.favourites.loaded && !root.favourites.list.length       // Home or Work is one too
         title: "No favourites yet."
         text: "Save a place with f to see it here."
     }
-    AppNavSection { visible: !root.steps; c: root.c; text: "Recents" }
+    AppNavSection { visible: root.own; c: root.c; text: "Recents" }
     Repeater {
-        model: root.steps ? [] : root.recents
+        model: root.own ? root.recents : []
         delegate: Row {
             required property var modelData
             required property int index
@@ -100,7 +108,7 @@ AppSidebar {
         }
     }
     Hint {
-        visible: !root.steps && !root.recents.length
+        visible: root.own && !root.recents.length
         title: "No recent places."
         text: "Search with / or click the map."
     }

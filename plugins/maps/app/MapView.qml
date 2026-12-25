@@ -45,6 +45,8 @@ Item {
     property bool seeking: false        // it is being looked up
     property var chargers: null         // the charging points as lib/chargers.py's layer gives them, null while they are off
     property var charger: null          // the picked one of them
+    property var services: null         // those searched for, as web/services.js takes them, null for none
+    property var service: null          // the picked one of them
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
@@ -77,6 +79,7 @@ Item {
     signal hereAsked()                  // the button for where this computer is
     signal chargersAsked()              // their button
     signal chargerAsked(var at, var menu)      // a click on one: { lng, lat }; menu as above
+    signal serviceAsked(string id, var menu)   // a click on one searched for
     signal wayAsked(int index)          // a click on another way of the route's
 
     // Where it was last (AppPlace), or null on a first start: then Home, or the time zone's city
@@ -86,7 +89,7 @@ Item {
         if (!view && !homeKnown) return
         if (!view) view = home ? { lng: home.lng, lat: home.lat, zoom: 13 } : M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers(); showCharger(); showHere(); showPicked() }
+        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers(); showCharger(); showServices(); showService(); showHere(); showPicked() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -126,6 +129,13 @@ Item {
         if (o.x + width / 2 < coverLeft + 24 || o.y + height / 2 > height - coverFoot - 24)
             goTo(beside({ lng: at.lng, lat: at.lat, zoom: view.zoom }), 400)
     }
+    // One of a list on the map: into sight if it isn't, as close as the map is now
+    function toSee(at) {
+        if (!view) return
+        const o = M.offset(target || view, at.lng, at.lat)
+        if (Math.abs(o.x) > width / 2 - 40 || Math.abs(o.y) > height / 2 - 60) goTo(beside({ lng: at.lng, lat: at.lat, zoom: (target || view).zoom }), 600)
+        else clear(at)
+    }
     function showPin() { if (canDraw && ready) web.item.run("pin", pin ? { lng: pin.lng, lat: pin.lat } : null) }
     onPinChanged: showPin()
     function showMarks() { if (canDraw && ready) web.item.run("marks", marks) }
@@ -142,6 +152,10 @@ Item {
     onChargersChanged: showChargers()
     function showCharger() { if (canDraw && ready) web.item.run("charger", charger) }
     onChargerChanged: showCharger()
+    function showServices() { if (canDraw && ready) web.item.run("services", services) }
+    onServicesChanged: showServices()
+    function showService() { if (canDraw && ready) web.item.run("service", service) }
+    onServiceChanged: showService()
     function showHere() { if (canDraw && ready) web.item.run("here", here) }
     onHereChanged: showHere()
     // A route whole, under the search and beside the zoom buttons
@@ -183,6 +197,7 @@ Item {
         if (m.asked) asked(m.asked)
         if (m.mark) markAsked(m.mark, m.menu || null)
         if (m.charger) chargerAsked(m.charger, m.menu || null)
+        if (m.service) serviceAsked(m.service, m.menu || null)
         if (m.way !== undefined) wayAsked(m.way)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }

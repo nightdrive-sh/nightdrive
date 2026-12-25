@@ -84,6 +84,23 @@ function boxView(box, w, h) {
     return valid({ lng: (west + east) / 2, lat: lat((top + foot) / 2, 0), zoom: Math.min(wide, high, 17) })
 }
 
+// What a view of `w` x `h` px shows, [west, south, east, north]; over the date line west is the greater
+function box(v, w, h) {
+    const a = pan(v, -w / 2, h / 2), b = pan(v, w / 2, -h / 2)
+    return [a.lng, a.lat, b.lng, b.lat]
+}
+// How many of the map's tiles of a level that takes
+function tiles(v, w, h, level) {
+    const n = size(level) / WORLD, at = size(v.zoom) / n
+    const left = x(v.lng, v.zoom) - w / 2, top = y(v.lat, v.zoom) - h / 2
+    return (Math.floor((left + w) / at) - Math.floor(left / at) + 1) * (Math.floor((top + h) / at) - Math.floor(top / at) + 1)
+}
+// Whether a view shows clearly more than one looked at before did, both of `w` x `h` px: a fifth of it past an edge
+function beyond(v, before, w, h) {
+    const o = offset(v, before.lng, before.lat), part = Math.pow(2, v.zoom - before.zoom)
+    return Math.abs(o.x) + w / 2 - part * w / 2 > w / 5 || Math.abs(o.y) + h / 2 - part * h / 2 > h / 5
+}
+
 // A route's length and time in words
 function distance(metres, imperial) {
     if (imperial) {

@@ -9,7 +9,7 @@ KINDS = {
     ("place", "house"): "Address", ("building", "yes"): "Building", ("highway", "bus_stop"): "Bus stop",
     ("highway", "motorway"): "Motorway", ("highway", "pedestrian"): "Pedestrian street", ("highway", "footway"): "Footpath",
     ("highway", "path"): "Path", ("highway", "cycleway"): "Cycleway", ("highway", "track"): "Track",
-    ("highway", "steps"): "Steps", ("highway", "platform"): "Platform", ("amenity", "cafe"): "Café", ("amenity", "atm"): "ATM",
+    ("highway", "steps"): "Steps", ("highway", "platform"): "Platform", ("amenity", "cafe"): "Café", ("amenity", "atm"): "Cash machine", ("amenity", "fuel"): "Petrol station",
     ("amenity", "pub"): "Pub", ("amenity", "place_of_worship"): "Place of worship", ("tourism", "attraction"): "Attraction",
     ("tourism", "alpine_hut"): "Mountain hut", ("shop", "yes"): "Shop", ("shop", "convenience"): "Convenience store",
     ("shop", "department_store"): "Department store", ("shop", "doityourself"): "Hardware store", ("shop", "mall"): "Shopping centre",

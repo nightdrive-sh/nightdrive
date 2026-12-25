@@ -5,6 +5,8 @@
 // not by its colour alone: a filled one with a bolt, an outlined one with a cross, a dashed one with a question mark.
 // The picked one is a pill of its own over them all, a little bigger and with a ring round it, whatever its site is at that
 // height: a dot, in a ring, or left out by the filter.
+import { drawn, groupCount, groupRing, inks, openGroup, putImage, SCALE } from './gather.js'
+
 let sites = [], picked = null
 
 const points = sites => ({ type: 'FeatureCollection', features: sites.map(([lng, lat, kw, state, free, total]) => (
@@ -16,7 +18,6 @@ export const chargerSource = () => ({ type: 'geojson', data: points(sites), clus
 
 const SIZE = 13, BIG = 15       // the text's, and the picked one's
 const STATES = ['free', 'none', 'unknown']
-const inks = look => ({ ground: look.light ? '#ffffff' : look.ground, text: look.light ? '#2b2630' : look.text, go: look.light ? look.goDark : look.go })
 
 export function chargerLayers(look, font) {
     const { ground, text, go } = inks(look), bold = [font + ' Bold'], single = ['!', ['has', 'point_count']], state = ['get', 'state']
@@ -37,15 +38,10 @@ export function chargerLayers(look, font) {
         { id: DOT, type: 'circle', source: 'chargers', filter: single,
           paint: { 'circle-radius': 4, 'circle-color': ['match', state, 'free', go, ground], 'circle-stroke-width': 2,
                    'circle-stroke-color': ['match', state, 'free', ground, 'none', look.stop, text] } },
-        { id: GROUP, type: 'circle', source: 'chargers', filter: ['has', 'point_count'],
-          paint: { 'circle-radius': ['step', ['get', 'point_count'], 13, 10, 15, 100, 18, 1000, 22], 'circle-color': ground,
-                   'circle-stroke-color': go, 'circle-stroke-width': 2.5 } },
+        groupRing(GROUP, 'chargers', look, go),
         pill(SHORT, 'charger-short-', ['format', ...first('charger-sign-')]),
         pill(SITE, 'charger-', whole('charger-sign-')),
-        // Its padding is the ring's, so no pill lies over one
-        { id: 'charger-count', type: 'symbol', source: 'chargers', filter: ['has', 'point_count'],
-          layout: { 'text-field': ['to-string', ['get', 'point_count']], 'text-font': bold, 'text-size': 12, 'text-allow-overlap': true, 'text-padding': 9 },
-          paint: { 'text-color': text } },
+        groupCount('charger-count', 'chargers', look, font),
         // The last gets its room first: it is always there, and the others make way
         { ...one, source: 'charger', filter: true,
           layout: { ...one.layout, 'text-size': BIG, 'icon-allow-overlap': true, 'text-allow-overlap': true } }
@@ -53,15 +49,7 @@ export function chargerLayers(look, font) {
 }
 
 // The pills and their signs, drawn here in the look's colours; a pill's middle stretches to its text's size
-const SCALE = 3, WIDE = 40, HIGH = 24, SIGN = 10, RING = 5
-function drawn(wide, high, draw) {
-    const canvas = document.createElement('canvas')
-    canvas.width = wide * SCALE; canvas.height = high * SCALE
-    const g = canvas.getContext('2d')
-    g.scale(SCALE, SCALE)
-    draw(g)
-    return g.getImageData(0, 0, canvas.width, canvas.height)
-}
+const WIDE = 40, HIGH = 24, SIGN = 10, RING = 5
 // The picked one's has a ring in the desk's colour round it, between two thin ones in the ground's
 const pill = (state, look, ring = 0) => drawn(WIDE + 2 * ring, HIGH + 2 * ring, g => {
     const { ground, text, go } = inks(look)
@@ -87,7 +75,7 @@ const sign = (state, look, down) => drawn(SIGN, SIGN + 2, g => {
 // draws without a pill stay so
 export function drawPills(map, look) {
     const px = n => n * SCALE
-    const put = (id, image, more) => map.hasImage(id) ? map.updateImage(id, image) : map.addImage(id, image, { pixelRatio: SCALE, ...more })
+    const put = (id, image, more) => putImage(map, id, image, more)
     // Its text goes in `content`, and is `down` from its middle: the rows' own boxes aren't even round the
     // digits, so that is what puts those in the middle, measured from a picture (in Inter). One row and two differ
     const pillIn = (id, state, down, ring = 0) => {
@@ -115,7 +103,5 @@ export function chargerAt(map, { x, y }) {
     const f = layers.length && map.queryRenderedFeatures([[x - 4, y - 4], [x + 4, y + 4]], { layers })[0]
     if (!f) return null
     if (f.layer.id !== GROUP) return { lng: f.properties.lng, lat: f.properties.lat }
-    map.getSource('chargers').getClusterExpansionZoom(f.properties.cluster_id).then(
-        zoom => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(zoom + 0.2, 16), duration: 500 }), () => {})
-    return { group: true }
+    return openGroup(map, f)
 }

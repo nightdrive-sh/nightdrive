@@ -3,6 +3,7 @@
 map needs (a route's line has thousands of points) and without what the user keeps from Claude.
 
   search [--near LAT,LNG] [--limit N] -- WORDS   places and addresses
+  search --kind KIND --near LAT,LNG [--open]     the nearest restaurants, petrol stations … (services.py)
   place PLACE                                    all of one
   route [--mode MODE] -- FROM TO                 the way there
   chargers --near LAT,LNG | --route FROM TO      charging points (Finland) [--power N] [--connector C]
@@ -170,6 +171,20 @@ def chargers_of(a):
     return {"chargers": [charging(p) for p in d["sites"]], "country": d["country"], "trouble": d["trouble"]}
 
 
+def services_of(a):
+    """The nearest of a kind; open_now is null where the hours aren't known. Never near where the map was left, as cli.py has
+    it: that is often home"""
+    import services
+    if a.words or not a.near or a.kind not in services.CHOICES:
+        raise fetch.Error("Give either words, or kind and near (LAT,LNG).")
+    d = services.near(a.kind, *a.near, a.limit, a.open, a.lang)
+    rows = []
+    for p in d["places"]:
+        h = p["hours"] or {}
+        rows.append({**short(p), "km": round(p["metres"] / 1000, 2), "open_now": p["open"], "until": (h.get("now") or {}).get("time") or "", "hours": h.get("raw") or ""})
+    return {"places": rows, "within_km": d["within"] / 1000, "trouble": d["trouble"]}
+
+
 def mine():
     if not allowed():
         raise fetch.Error(CLOSED)
@@ -199,7 +214,9 @@ def main():
         s.set_defaults(lang="en")
         return s
     s = command("search")
-    s.add_argument("words")
+    s.add_argument("words", nargs="?", default="")
+    s.add_argument("--kind")
+    s.add_argument("--open", action="store_true")
     s.add_argument("--near", type=cli.point)
     s.add_argument("--limit", type=cli.limit, default=8)
     command("place").add_argument("place")
@@ -225,7 +242,11 @@ def main():
     # South of the equator a point begins as an option does (cli.py)
     a = ap.parse_args([" " + v if re.match(r"-\d", v) else v for v in sys.argv[1:]])
     try:
-        if a.do == "search":
+        if a.do == "search" and (a.kind or a.open):
+            out = services_of(a)
+        elif a.do == "search":
+            if not a.words:
+                raise fetch.Error("Give words, or kind and near (LAT,LNG).")
             out = {"places": [short(p) for p in photon.search(a.words, a.near, None, a.limit, a.lang)]}
         elif a.do == "place":
             out = whole(find(a.place.strip(), a.lang))

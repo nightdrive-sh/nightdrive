@@ -10,6 +10,7 @@ import osmplace
 BASE = os.environ.get("MAPS_NOMINATIM") or "https://nominatim.openstreetmap.org"
 GAP = 0 if os.environ.get("MAPS_NOMINATIM") else 1.1        # a server of one's own, or a test's, takes more
 AGE = 7 * 24 * 3600
+MOST = 50
 ID = re.compile(r"[NWR]\d{1,15}")
 MORE = {"format": "jsonv2", "addressdetails": 1, "extratags": 1}
 
@@ -75,6 +76,19 @@ def lookup(osm_id, lang=""):
         raise fetch.Error("That isn't a valid place ID.")
     found = _ask("lookup", {"osm_ids": osm_id}, lang)
     return _place(found[0]) if found else None
+
+
+def many(ids, lang=""):
+    """What the tags of places tell, by their ids, in one request: {id: {hours (as written), cc, street, access}}. MOST at
+    once is the service's own limit; its policy is for what the user's own act asks, so never for the whole of an area."""
+    found = _ask("lookup", {"osm_ids": ",".join(sorted(ids)[:MOST])}, lang) if ids else []
+    out = {}
+    for d in found:
+        a, tags = d.get("address") or {}, d.get("extratags") or {}
+        parts = {"street": _first(a, "road", "pedestrian", "footway", "square", "place"), "number": a.get("house_number"), "cc": a.get("country_code") or ""}
+        out[f"{(d.get('osm_type') or ' ')[0].upper()}{d.get('osm_id')}"] = {
+            "hours": tags.get("opening_hours") or "", "cc": parts["cc"], "street": osmplace.street(parts), "access": tags.get("access") or ""}
+    return out
 
 
 def here(lat, lng, zoom=18, lang=""):

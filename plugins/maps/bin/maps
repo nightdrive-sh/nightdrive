@@ -19,6 +19,8 @@ Usage: maps [command]
   (none), open     open Maps, or bring it forward if it is open
   open WORDS       open it at an address or place ("Mannerheimintie 10, Helsinki") or a geo: link
   search WORDS     find places, one per line [--json] [--at LAT,LNG] [--limit N]
+  search --kind K  the nearest of a kind: restaurant, cafe, fuel, grocery, pharmacy, parking, hotel, atm or
+                   toilets [--open] [--at LAT,LNG] [--limit N] [--json]
   place ID         details of a place, by its OpenStreetMap ID (N1378007268) [--json]
   here LAT,LNG     what is at these coordinates [--json]
   route FROM TO    directions: [--mode car|bike|foot] [--json]; FROM and TO can be LAT,LNG, home, work,

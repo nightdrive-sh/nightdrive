@@ -6,6 +6,7 @@ import { clearPill, drawEnds, drawMarks, lookMarks, markOf, pickMark, pinOf, zoo
 import { chargerAt, drawPills, redrawChargers, setCharger, setChargers } from './chargers.js'
 import { redrawHere, setHere } from './here.js'
 import { OTHER, redraw, setRoute, setStep } from './route.js'
+import { drawServices, redrawServices, serviceAt, setService, setServices } from './services.js'
 
 const tell = said => console.log('@maps ' + JSON.stringify(said))
 let map = null, look = null, pinned = null, marks = [], ends = null
@@ -35,6 +36,8 @@ const NAMED = ['poi-dot', 'poi', 'station']
 function asked({ x, y }, at, mark, right = false) {
     const menu = right ? { x, y } : null
     if (mark) return tell({ mark, menu })
+    const service = serviceAt(map, { x, y })
+    if (service) return service.group || tell({ service: service.id, menu })
     const charger = chargerAt(map, { x, y })
     if (charger) return charger.group || tell({ charger, menu })
     // Another way there than the one picked
@@ -72,7 +75,7 @@ function open(view) {
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
     map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target), true) })
-    map.on('style.load', () => { drawPills(map, look); redraw(map); redrawHere(map); redrawChargers(map) })
+    map.on('style.load', () => { drawPills(map, look); drawServices(map, look); redraw(map); redrawHere(map); redrawChargers(map); redrawServices(map) })
     map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand
     map.on('zoom', () => zoomMarks(map))
@@ -93,7 +96,7 @@ window.maps = {
     },
     restyle(given) {
         look = given
-        if (map) { map.setStyle(style(look, look.font, look.lang)); drawPills(map, look); lookMarks(map, look) }
+        if (map) { map.setStyle(style(look, look.font, look.lang)); drawPills(map, look); drawServices(map, look); lookMarks(map, look) }
         drawPin(pinned)
         drawEnds(map, ends, look)
     },
@@ -120,6 +123,9 @@ window.maps = {
     chargers(given) { setChargers(map, given) },
     // The picked one, as one of them, or null
     charger(given) { setCharger(map, given); clearPill(map, given) },
+    // The services searched for, and the picked one of them, as services.js takes them, or null
+    services(given) { setServices(map, given, look) },
+    service(given) { setService(map, given) },
     // Where this computer is (here.js), or null. At a Place, its dot is that one's mark: picked too
     here(given) { setHere(map, given); pickMark(map) },
     // The same picture once more (WebMap.qml, as the window goes out of sight)

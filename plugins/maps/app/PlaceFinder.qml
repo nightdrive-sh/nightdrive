@@ -17,25 +17,33 @@ Item {
 
     property var found: []
     property var offers: []             // the places an empty field shows: Home and Work for a route's end
-    readonly property var shown: words ? found : offers
+    property var kinds: []              // the services it offers (Services), as buttons while the field is empty
+    property var kindsOf: null          // function(text): those a text names, offered over what is found
+    property int chip: -1               // the button the arrows are on
+    property bool given: false          // the words are an address given to the app, not a kind
+    readonly property var named: words && kindsOf && !given ? kindsOf(words).map(k => ({ name: k.label, kind: "Show on the map", brief: "", glyph: k.glyph, service: k })) : []
+    readonly property var shown: words ? named.concat(found) : offers
+    readonly property bool chips: field.activeFocus && !words && !offers.length && kinds.length > 0
     property string foundFor: ""        // the words `found` answers
     property string trouble: ""
     property int index: 0
     property bool first: false          // ⏎ before the answer: the first one once it comes
     readonly property string words: field.text.trim().replace(/\s+/g, " ")
     readonly property bool answered: foundFor === words && foundFor !== ""
-    readonly property bool open: field.activeFocus && (words ? words.length > 1 && (found.length > 0 || trouble !== "" || answered) : offers.length > 0)
-    onWordsChanged: if (!words) index = 0
+    readonly property bool open: field.activeFocus && (chips || words ? !words || words.length > 1 && (shown.length > 0 || trouble !== "" || answered) : offers.length > 0)
+    onWordsChanged: { given = false; if (!words) index = 0 }
+    onChipsChanged: chip = -1
     onOffersChanged: if (!words) index = 0
 
     property string hint: "Search for a place or address"
     property bool routes: false         // its button for a route shows
 
     signal picked(var place)
+    signal kindPicked(var kind)
     signal routeAsked()
 
     // An address given to the app (`maps open`): its first find is gone to. near: where a link says to look
-    function find(text, near) { field.text = text; first = true; ask(near, true) }
+    function find(text, near) { field.text = text; given = true; first = true; ask(near, true) }
     function ask(there, given) {
         wait.stop()
         if (words.length < 2) { asker.drop(); found = []; foundFor = ""; trouble = ""; first = false; return }
@@ -56,11 +64,11 @@ Item {
     function go(i) {
         if (!shown[i]) return
         index = i
-        picked(shown[i])
+        if (shown[i].service) kindPicked(shown[i].service); else picked(shown[i])
     }
-    function enter() { if (answered || !words) go(index); else { first = true; ask() } }
+    function enter() { if (chips) { if (chip >= 0) kindPicked(kinds[chip]) } else if (answered || !words || index < named.length) go(index); else { first = true; ask() } }
 
-    height: field.height + 14 + (open ? list.height + 9 : 0)
+    height: field.height + 14 + (chips ? buttons.height + 14 : open ? list.height + 9 : 0)
     clip: false
 
     Timer { id: wait; interval: 250; onTriggered: root.ask() }
@@ -82,7 +90,11 @@ Item {
         keyFilter: e => {
             const plain = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier))
             const d = e.key === Qt.Key_Down ? 1 : e.key === Qt.Key_Up ? -1 : 0
-            if (d && plain) {
+            const side = e.key === Qt.Key_Right ? 1 : e.key === Qt.Key_Left ? -1 : d
+            if (root.chips && side && plain) {
+                e.accepted = true
+                root.chip = Math.max(0, Math.min(root.kinds.length - 1, root.chip + side))
+            } else if (d && plain) {
                 e.accepted = true
                 if (root.open && root.shown.length) root.index = Math.max(0, Math.min(root.shown.length - 1, root.index + d))
             } else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (root.words || root.open)) { e.accepted = true; root.enter() }
@@ -109,9 +121,17 @@ Item {
         onClicked: root.routeAsked()
     }
 
+    KindChips {
+        id: buttons
+        visible: root.chips
+        c: root.c; kinds: root.chips ? root.kinds : []; index: root.chip
+        x: 14; y: field.y + field.height + 11
+        width: parent.width - 28
+        onPicked: kind => root.kindPicked(kind)
+    }
     ListView {
         id: list
-        visible: root.open
+        visible: root.open && !root.chips
         x: 7; y: field.y + field.height + 9
         width: parent.width - 14
         height: root.shown.length ? Math.min(contentHeight, root.room - y - 9) : none.height
@@ -131,7 +151,7 @@ Item {
         }
         // The favourites are there, but the rest of the search failed
         footer: Text {
-            visible: root.words !== "" && root.trouble !== "" && root.found.length > 0
+            visible: root.words !== "" && root.trouble !== "" && root.shown.length > 0
             width: list.width; height: visible ? implicitHeight : 0
             leftPadding: 9; rightPadding: 9; topPadding: 6; bottomPadding: 6
             textFormat: Text.PlainText

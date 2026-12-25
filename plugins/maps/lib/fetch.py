@@ -1,8 +1,9 @@
-"""HTTP for Maps' services (photon.py, nominatim.py, valhalla.py): a GET that answers JSON, kept on the disk, and never faster than the
+"""HTTP for Maps' services (photon.py, nominatim.py, valhalla.py, services.py): a GET that answers JSON, kept on the disk, and never faster than the
 service allows. All are free public services: Nominatim's policy asks for a request a second at most, a name in the
 User-Agent and that answers are kept (operations.osmfoundation.org/policies/nominatim), Photon's for fair use, and
 valhalla.py tells the third's."""
 import fcntl
+import gzip
 import hashlib
 import json
 import os
@@ -74,6 +75,20 @@ def _words(refused, error):
         return refused(json.loads(error.read(LIMIT))) if refused and 400 <= error.code < 500 else None
     except (OSError, ValueError, AttributeError):
         return None
+
+
+def raw(url, service="map service"):
+    """The bytes at an address, or None where there is nothing; the caller keeps what it makes of them."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=TIMEOUT) as r:
+            data = r.read(LIMIT)
+            return gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise Error(f"The {service} is busy. Try again in a moment." if e.code == 429 else f"The {service} returned an error ({e.code}).") from e
+    except (OSError, EOFError) as e:
+        raise Error(f"Can't connect to the {service}.") from e
 
 
 def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOUT, refused=None):

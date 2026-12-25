@@ -12,10 +12,13 @@ AppFloatCard {
     property alias offers: finder.offers
     property alias hint: finder.hint
     property alias routes: finder.routes
+    property alias kinds: finder.kinds
+    property alias kindsOf: finder.kindsOf
     readonly property alias shown: finder.shown
     readonly property alias index: finder.index
     readonly property alias open: finder.open
     signal picked(var place)
+    signal kindPicked(var kind)
     signal routeAsked()
     function find(text, near) { finder.find(text, near) }
     height: finder.height
@@ -24,6 +27,7 @@ AppFloatCard {
         c: root.c; lookup: root.lookup; favourites: root.favourites
         width: parent.width
         onPicked: place => root.picked(place)
+        onKindPicked: kind => root.kindPicked(kind)
         onRouteAsked: root.routeAsked()
     }
 }

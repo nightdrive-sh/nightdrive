@@ -3,18 +3,19 @@
     {
       "name": "maps_search",
       "title": "Find a place",
-      "description": "Places and addresses from OpenStreetMap by their name, as Nightdrive Maps finds them: each one's place (what the other maps tools take), name, kind (Café, Street, City …), where (its street and town) and at (LAT,LNG). Those near `near` come first; without it the whole world is searched, so give it or name the town. The words go to Photon, a public search service: only what is looked for, never whose it is or anything private from elsewhere. Opening hours, phone and website come from maps_place.",
+      "description": "With kind and near: the nearest restaurants, cafes, petrol stations … of a point, nearest first, with km (as the crow flies), open_now (null: not known, never say closed), until (when that changes there) and hours (as OpenStreetMap writes them); within_km tells how far was looked, trouble why hours are missing. With words: places and addresses from OpenStreetMap by their name, as Nightdrive Maps finds them: each one's place (what the other maps tools take), name, kind (Café, Street, City …), where (its street and town) and at (LAT,LNG). Those near `near` come first; without it the whole world is searched, so give it or name the town. Give words or kind, not both; electric cars' charging points come from maps_chargers. The words go to Photon, a public search service: only what is looked for, never whose it is or anything private from elsewhere. Phone, website and (for words) opening hours come from maps_place. Where the user's own Locations are isn't told to Claude: ask them for an address.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "words": {"type": "string", "title": "Search for", "description": "A name, an address, or a kind and a town (\"cafe Kallio\")", "minLength": 2, "maxLength": 200},
-          "near": {"type": "string", "title": "Near", "description": "LAT,LNG: those near it first", "pattern": "^-?[0-9.]{1,12},-?[0-9.]{1,12}$"},
+          "kind": {"type": "string", "title": "Kind", "description": "The nearest of a kind, with near", "enum": ["restaurant", "cafe", "fuel", "grocery", "pharmacy", "parking", "hotel", "atm", "toilets"]},
+          "open": {"type": "boolean", "title": "Open now", "description": "With kind: leave out those known to be closed now; those whose hours aren't known stay"},
+          "near": {"type": "string", "title": "Near", "description": "LAT,LNG: those near it first; with kind always (maps_search's at)", "pattern": "^-?[0-9.]{1,12},-?[0-9.]{1,12}$"},
           "limit": {"type": "integer", "title": "Max results", "description": "How many to return (default 8)", "minimum": 1, "maximum": 20}
         },
-        "required": ["words"],
         "additionalProperties": false
       },
-      "command": ["maps", "claude", "search", ["--near={near}"], ["--limit={limit}"], "--", "{words}"],
+      "command": ["maps", "claude", "search", ["--kind={kind}"], ["--open", "{open}"], ["--near={near}"], ["--limit={limit}"], ["--", "{words}"]],
       "class": "read",
       "area": "maps"
     },

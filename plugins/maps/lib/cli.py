@@ -121,6 +121,27 @@ def tell_chargers(d):
         print(d["trouble"], file=sys.stderr)
 
 
+def services_of(a):
+    import services
+    if a.words:
+        raise fetch.Error("Give either words or --kind, not both.")
+    at = a.at or last()[0]
+    if not at:
+        raise fetch.Error("Give a location: --at LAT,LNG.")
+    return services.near(a.kind, *at, a.limit, a.open, a.lang)
+
+
+def tell_services(d):
+    imperial = prefs.imperial()
+    for p in d["places"]:
+        state = "hours unknown" if p["open"] is None else "open" if p["open"] else "closed"
+        print(f"  {far(p['metres'], imperial):>8}  {p['name']}{', ' + p['brief'] if p['brief'] else ''}  {state}  {p['lat']:.5f},{p['lng']:.5f}")
+    if not d["places"]:
+        print(f"Nothing found within {far(d['within'], imperial)}.", file=sys.stderr)
+    if d["trouble"]:
+        print(d["trouble"], file=sys.stderr)
+
+
 def locate(a):
     import here
     # The user keeps where they are from Claude: its tools have no such thing, nor has its shell. The window, whoever's shell
@@ -140,6 +161,7 @@ def tell_where(d):
 
 def main():
     language = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split("_")[0]
+    kinds = json.loads(Path(__file__).with_name("kinds.json").read_text())
     ap = argparse.ArgumentParser(prog="maps", allow_abbrev=False)
     sub = ap.add_subparsers(dest="do", required=True)
 
@@ -148,8 +170,10 @@ def main():
         s.add_argument("--json", action="store_true")
         s.add_argument("--lang", default=language if language.isalpha() and len(language) in (2, 3) else "")
         return s
-    s = command("search", "find places and addresses")
-    s.add_argument("words", nargs="+")
+    s = command("search", "find places and addresses, or services near a location")
+    s.add_argument("words", nargs="*")
+    s.add_argument("--kind", choices=[k["id"] for k in kinds if k["tags"]], help="the nearest of a kind, instead of words")
+    s.add_argument("--open", action="store_true", help="with --kind: without those known to be closed now")
     s.add_argument("--at", type=point, help="LAT,LNG: nearest first (default: the last map view)")
     s.add_argument("--zoom", type=float)
     s.add_argument("--limit", type=limit, default=8)
@@ -179,7 +203,11 @@ def main():
     a = ap.parse_args([" " + v if re.match(r"-\d", v) else v for v in sys.argv[1:]])
 
     try:
-        if a.do == "search":
+        if a.do == "search" and a.kind:
+            found = services_of(a)
+        elif a.do == "search":
+            if not a.words or a.open:
+                raise fetch.Error("--open needs --kind." if a.words else "Give something to search for: words or --kind.")
             at, zoom = (a.at, a.zoom) if a.at else last()
             found = photon.search(" ".join(a.words), at, zoom, a.limit, a.lang)
         elif a.do == "place":
@@ -200,6 +228,8 @@ def main():
         return 1
     if a.json or a.do == "link":
         print(json.dumps(found, ensure_ascii=False))
+    elif a.do == "search" and a.kind:
+        tell_services(found)
     elif a.do == "route":
         tell_route(found)
     elif a.do == "chargers":

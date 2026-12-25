@@ -5,6 +5,7 @@ import { palette } from './palette.js'
 import { chargerLayers, chargerSource, pickedSource } from './chargers.js'
 import { hereLayers, hereSource } from './here.js'
 import { routeLayers, routeSource } from './route.js'
+import { serviceLayers, serviceSources } from './services.js'
 
 const WIDE = ['motorway', 'trunk'], MAIN = ['primary', 'secondary'], STREET = ['tertiary', 'minor'],
       SMALL = ['service', 'track'], FOOT = ['path']
@@ -118,11 +119,11 @@ export function style(look, font, lang) {
     text('country-name', 'place', byZoom(1, 10, 6, 17), p.label, { maxzoom: 7, weight: 700, filter: isClass(['country']),
          layout: { ...order, 'text-letter-spacing': 0.04 } })
 
-    layers.push(...chargerLayers(look, font))
+    layers.push(...chargerLayers(look, font), ...serviceLayers(look, font))
 
     return {
         version: 8,
-        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), here: hereSource(), chargers: chargerSource(), charger: pickedSource() },
+        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), here: hereSource(), chargers: chargerSource(), charger: pickedSource(), ...serviceSources() },
         // No glyphs: MapLibre then draws the letters from the machine's own fonts, the desk's
         layers
     }

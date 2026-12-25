@@ -10,6 +10,7 @@ import qs.kit
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's ends, ways and steps, from Route);
 // where this computer is Here (asked for by HereAsk, its words HereCard);
+// services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
@@ -52,9 +53,10 @@ ShellRoot {
         property string blank: ""           // "home" or "work" without an address, whose row the keys are on: ⏎ asks for it
         Connections { target: lookup; function onPlaceChanged() { if (lookup.place) win.blank = "" } }
         property int pointed: -1            // while a route's end is picked: the row the keys are on, given by ⏎
-        readonly property int navCount: nav.steps ? route.routes.length + (charging ? beside.length : route.way ? route.way.steps.length : 0) : mine.length + recents.length
+        readonly property int navCount: services.on ? services.list.length : nav.steps ? route.routes.length + (charging ? beside.length : route.way ? route.way.steps.length : 0) : mine.length + recents.length
         readonly property int navIndex: {
             if (route.picking) return pointed
+            if (services.on) return services.index
             if (route.open && charging && beside.some(isPlace)) return route.routes.length + beside.findIndex(isPlace)
             if (route.open) return !route.way ? -1 : charging ? route.index : route.step < 0 ? route.index : route.routes.length + route.step
             if (blank && !lookup.place) return mine.findIndex(f => f.empty && f.which === blank)
@@ -65,6 +67,7 @@ ShellRoot {
         function goNav(i) {
             const saved = mine.length
             if (route.picking) { giveEnd(i < saved ? mine[i] : (recents[i - saved] || {}).place); return }
+            if (services.on) { goService(services.list[i]); return }
             if (route.open) { goStep(i - route.routes.length, i); return }
             blank = i < saved && mine[i].empty ? mine[i].which : ""
             if (blank) lookup.close()
@@ -75,6 +78,7 @@ ShellRoot {
         function askAddress(which) {
             blank = ""
             lookup.close()
+            services.close()
             if (route.open) route.close()
             if (search.field.text) search.field.text = ""
             keys.toList()
@@ -99,6 +103,29 @@ ShellRoot {
             lookup.close()
             route.begin(home, from)
         }
+        // Services ----------------------------------------------------------------------------------------------------
+        function startServices(kind) {
+            search.field.text = ""
+            lookup.close()
+            keys.toList()
+            // Charging points are a layer of their own, with what is free now
+            if (kind.tags.length) services.begin(kind.id); else { services.close(); chargers.on = true }
+        }
+        function searchArea() {
+            if (!services.moved) return keys.pass
+            const at = services.tooWide ? services.near() : null
+            if (at) map.goTo(at, 600)
+            services.search(at)
+        }
+        function goService(p, clicked) {
+            if (!p) return
+            const q = services.bare(p)
+            lookup.set(q)
+            lookup.remember(q)
+            lookup.read()
+            if (clicked) map.clear(q); else map.toSee(q)
+        }
+        Services { id: services; lookup: lookup; view: map.view; wide: map.width; high: map.height; here: here.spot; watched: content.Window.active }
         // Charging points --------------------------------------------------------------------------------------------
         property bool besides: false        // a route's chargers were asked for in its steps' place
         readonly property bool charging: besides && chargers.on && chargers.byCar && !!route.way
@@ -124,6 +151,8 @@ ShellRoot {
         Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active; listed: win.charging ? win.beside : null }
         // Route ------------------------------------------------------------------------------------------------------
         function startRoute(p) { search.field.text = ""; lookup.close(); route.begin(p) }
+        // An end is asked for: the sidebar and the map's clicks are for it
+        Connections { target: route; function onPickingChanged() { if (route.picking) services.close() } }
         // An end picked: a favourite, a found place or a point of the map
         function giveEnd(p) {
             if (!p) return
@@ -188,7 +217,7 @@ ShellRoot {
             if (at >= 0) forget([at], "Removed from Recents")
         }
         function dropRow(i) {
-            if (route.open) return
+            if (route.open || services.on) return keys.pass
             const saved = mine.length, row = i < saved ? mine[i] : (recents[i - saved] || {}).place
             if (row && !row.empty) drop(row)
         }
@@ -233,6 +262,7 @@ ShellRoot {
                     close: () => {
                         if (route.picking) route.cancel()
                         else if (lookup.place) lookup.close()
+                        else if (services.on) services.close()
                         else if (route.open) route.close()
                         else if (here.shown) here.clear()
                         else if (address.visible) address.skip()
@@ -242,7 +272,7 @@ ShellRoot {
                     rename: () => win.keepPlace(),          // one not saved yet gets its name as it is
                     "delete": () => win.favourite && (win.favourite.saved || win.favourite.which) ? win.unsave(win.favourite) : keys.pass,
                     undo: () => toast.act(),
-                    reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask() },
+                    reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask(); if (services.trouble) services.search(); else if (services.moreTrouble) services.tell() },
                     settings: () => settings.open(),
                     quit: () => win.quit()
                 })
@@ -263,24 +293,26 @@ ShellRoot {
                     "⌘+": () => map.zoomBy(1), "⌘=": () => map.zoomBy(1), "⌘-": () => map.zoomBy(-1),
                     "0": () => map.toOpened(), "⌘0": () => map.toOpened(),
                     t: () => win.turnLight(),
+                    a: () => win.searchArea(),
+                    "⇧O": () => { if (!services.on) return keys.pass; services.openOnly = !services.openOnly },
                     e: () => win.showChargers(),
                     "⇧P": () => { if (!chargers.on) return keys.pass; chargers.turnPower() },
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 })
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"] })
+                navOwn: ({ "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
             MapsSidebar {
                 id: nav
                 visible: keys.navShown
-                Layout.preferredWidth: keys.onePane ? -1 : route.open ? 300 : 240
+                Layout.preferredWidth: keys.onePane ? -1 : route.open || services.on ? 300 : 240
                 Layout.fillWidth: keys.onePane
                 z: 1
                 c: win.look
                 favourites: favourites; rows: win.mine; route: route; recents: win.recents; index: win.navIndex
-                chargers: chargers; charging: win.charging
+                chargers: chargers; charging: win.charging; services: services
                 onSideAsked: yes => win.showBeside(yes)
                 onPicked: i => { win.goNav(i); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onMenuAsked: (p, recent, at) => menu.openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
@@ -297,7 +329,7 @@ ShellRoot {
                 // The card at the left, or in a narrow window at the foot, over the map's credit
                 readonly property bool slim: width < 640
                 // The picked place's own mark is highlighted, a charging point's or a favourite's; the pin is for one that has none
-                pin: chargers.mark || picked ? null : lookup.place
+                pin: chargers.mark || services.mark || picked ? null : lookup.place
                 picked: win.favourite && (win.favourite === win.herePlace ? !here.spot.rough : marks.some(m => m.key === win.favourite.key)) ? win.favourite.key : ""
                 way: route.way && !route.picking ? { lines: route.routes.map(r => r.line), index: route.index } : null
                 ends: route.open ? { from: route.from, to: route.to } : null
@@ -308,10 +340,14 @@ ShellRoot {
                 here: !here.spot ? null : Object.assign({}, here.spot, { name: win.herePlace ? win.herePlace.name : here.spot.place, key: win.herePlace ? win.herePlace.key : "" })
                 seeking: here.busy
                 onHereAsked: win.goHere()
-                wordsTop: hereCard.visible ? hereCard.y + hereCard.height + 12 : sieve.visible && sieve.under ? 120 : 68
+                wordsTop: hereCard.visible ? hereCard.y + hereCard.height + 12 : under
+                // Where the cards under the search begin: under the rows of buttons that didn't fit beside it too
+                readonly property real under: 68 + (sieve.visible && sieve.under ? 52 : 0) + (bar.visible && bar.under ? 52 : 0)
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + creditRoom : chip.visible ? height - chip.y - 30 : 0
                 chargers: chargers.marks; charger: chargers.mark
+                services: services.marks; service: services.mark
+                onServiceAsked: (id, spot) => win.goService((services.found || []).find(p => p.id === id), true)
                 onLightAsked: win.turnLight()
                 onChargersAsked: win.showChargers()
                 // A right click on a favourite's mark: its row's menu, also on the picked charging point's, which is there in its stead
@@ -351,7 +387,7 @@ ShellRoot {
                     visible: !!lookup.place && !search.open
                     brief: map.slim
                     x: map.slim ? 12 : 16
-                    y: map.slim ? map.height - map.creditRoom - height : sieve.visible && sieve.under ? 120 : 70
+                    y: map.slim ? map.height - map.creditRoom - height : map.under + 2
                     // At the foot of a low window it would come up to the zoom buttons: beside them there
                     width: !map.slim ? 340 : map.height * 0.55 - map.creditRoom < map.toolsFoot + 8 ? map.width - x - map.toolsRoom : map.width - 24
                     room: map.slim ? map.height * 0.45 : map.height - y - map.creditRoom - 6
@@ -367,6 +403,20 @@ ShellRoot {
                     x: under ? 16 : map.width - map.toolsRoom - width
                     y: under ? 68 : 16
                 }
+                ServiceBar {
+                    id: bar
+                    c: win.look
+                    services: services
+                    visible: services.on && !search.open
+                    readonly property real side: search.x + search.width + 12
+                    room: (under ? map.width - 16 : (sieve.visible && !sieve.under ? sieve.x - 12 : map.width) - side) - (sieve.visible && !sieve.under ? 0 : map.toolsRoom)
+                    // Beside the search, or under it (and the chargers' filter) where that leaves no room
+                    readonly property bool under: (sieve.visible && !sieve.under ? sieve.x - 12 : map.width - map.toolsRoom) - side < 440
+                    x: under ? 16 : side
+                    y: !under ? 16 : sieve.visible && sieve.under ? 120 : 68
+                    onZoomAsked: win.searchArea()
+                    onClosed: { if (services.mark) lookup.close(); services.close() }
+                }
                 ChargerNote {
                     c: win.look
                     chargers: chargers; abroad: win.abroad
@@ -374,14 +424,14 @@ ShellRoot {
                     // Under the search and the filter, clear of the zoom buttons
                     room: map.width - 16 - map.toolsRoom
                     x: sieve.under ? 16 : Math.min((map.width - width) / 2, map.width - map.toolsRoom - width)
-                    y: sieve.under ? 120 : 68
+                    y: map.under
                 }
                 HereCard {
                     id: hereCard
                     c: win.look
                     here: here
                     visible: here.words !== "" && !lookup.place && !search.open
-                    x: 16; y: sieve.visible && sieve.under ? 120 : 70
+                    x: 16; y: map.under + 2
                     width: Math.min(340, map.width - x - map.toolsRoom)
                     onSettingsAsked: settings.open()
                 }
@@ -391,7 +441,7 @@ ShellRoot {
                     lookup: lookup; favourites: favourites
                     view: map.view
                     free: !lookup.place && !route.open && !search.open && !here.words
-                    x: 16; y: sieve.visible && sieve.under ? 120 : 70
+                    x: 16; y: map.under + 2
                     width: Math.min(340, map.width - x - map.toolsRoom)        // the search's, clear of the zoom buttons
                     room: map.height - y - map.creditRoom - 6
                     onGiven: (which, place, move) => win.giveAddress(which, place, move)
@@ -418,6 +468,8 @@ ShellRoot {
                     hint: route.picking ? (route.picking === "from" ? "Where from? Or click the map" : "Where to? Or click the map") : "Search for a place or address"
                     routes: !route.open
                     offers: route.picking ? (route.picking === "from" ? [{ name: "My location", kind: "", brief: "", glyph: "locate-fixed", here: true, lat: 0, lng: 0 }] : []).concat(favourites.list.filter(f => f.which && ![route.from, route.to].some(e => e && route.same(e, f)))) : []
+                    kinds: route.picking ? [] : services.kinds; kindsOf: route.picking ? null : services.named
+                    onKindPicked: kind => win.startServices(kind)
                     onRouteAsked: win.startRoute(null)
                     onPicked: place => { if (route.picking) { win.giveEnd(place); return } keys.toList(); if (place.key) win.goFavourite(place); else lookup.pick(place) }
                 }
@@ -463,7 +515,7 @@ ShellRoot {
         id: place
         name: "maps"
         readonly property var closed: ({ view: map.told, shade: win.shade, mode: route.mode, chargers: chargers.on, besides: win.besides })
-        state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept }, closed)
+        state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept, service: services.on ? services.kind.id : "" }, closed)
         rest: closed
         onLoaded: kept => {
             if (kept) {
@@ -474,6 +526,7 @@ ShellRoot {
             }
             map.place(kept ? kept.view : null)
             if (kept) route.restore(kept.route)
+            if (kept && kept.service && !route.picking) Qt.callLater(() => services.begin(kept.service))
             if (kept && kept.place) { lookup.set(kept.place); lookup.read() }
         }
     }
@@ -507,6 +560,8 @@ ShellRoot {
         function openSettings(): void { settings.open() }
         // `maps address home|work`, and Settings › Network › Locations: asks for it
         function address(which: string): void { if (["home", "work"].includes(which)) win.askAddress(which) }
+        // The services of a kind (lib/kinds.json) in the view, as its button in the empty search: for the tests and pictures
+        function kind(id: string): void { const k = services.kinds.find(k => k.id === id); if (k) { if (route.picking) route.cancel(); win.startServices(k) } }
         // The locate button, for the tests alone (MAPS_TESTS): a shell isn't to find out where the user is
         readonly property bool tests: Quickshell.env("MAPS_TESTS") === "1"
         function locate(): void { if (tests) win.goHere() }
@@ -532,6 +587,10 @@ ShellRoot {
                                                       trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", picked: map.picked, pin: !!map.pin, marks: map.marks.map(m => m.name), favourites: favourites.list.map(f => f.name),
                                                   asking: address.visible ? address.which : "",
+                                                  services: services.on ? { kind: services.kind.id, count: services.places.length, busy: services.busy, trouble: services.trouble, moved: services.moved, tooWide: services.tooWide,
+                                                      open: services.openOnly, mark: services.mark ? services.mark[3] : "",
+                                                      // By the alphabet: their order would tell where the user is
+                                                      names: services.places.map(p => p.name).sort() } : null,
                                                   // Where the user is never comes out here, only what is said of it; nor the view that shows it (map.told)
                                                   here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
                                                   route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, picking: route.picking, mode: route.mode,

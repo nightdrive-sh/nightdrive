@@ -2,6 +2,8 @@
 
 A map of the world from [OpenStreetMap](https://www.openstreetmap.org)'s data, drawn in your desk's colours: the ground and roads follow the theme, and it turns light with a key. Search finds addresses and places as you type, and a place's card has what OpenStreetMap knows of it: opening hours, phone, website. It opens where you left it.
 
+It also finds [services near you](#services-nearby): restaurants, petrol stations, groceries and others, and which are open now.
+
 Your favourites are in the sidebar and on the map, each with its icon (Home a house, Work a briefcase), the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
 
 It gives directions from one place to another by car, by bike or on foot, step by step.
@@ -28,8 +30,10 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | `w` | Open the website |
 | `f` | Save to Favourites, with a name, an icon and a note of your own; on a saved one, edit them or remove it (`r` too) |
 | `d` | Remove from Favourites (⌘Z undoes it) |
+| `a` | Search this area for the same [services](#services-nearby) |
+| `⇧O` | Only the services open now |
 | `⇧R` | Directions to this place, or choose one ([Routes](#routes)) |
-| `Esc` | Close the card, then the route |
+| `Esc` | Close the card, then the services, then the route |
 | Arrows | Move the map (`j` `k` down and up) |
 | `+` `-` | Zoom in, out |
 | `0` | Back to the starting view; again, back to where you were |
@@ -52,7 +56,16 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
+
+## Services nearby
+
+The empty search (`/`) has a button for each kind: restaurants, cafes, petrol stations, groceries, pharmacies, parking, hotels, cash machines and toilets, and the [charging points](#charging-points). `↓` and `→` choose, `⏎` picks. Typing a kind's name does too, in English or Finnish (*petrol station*, *huoltoasema*, *bensa*).
+
+- All in the map's view are on the map, those closed now faint, and the 50 nearest in the sidebar. The distance is from you when [your location](#where-you-are) is on the map, else from its middle.
+- Once the map shows somewhere else, *Search this area* (`a`) looks there. Too large an area has to be zoomed in first, which the same button does.
+- *Open now* (`⇧O`) hides those known to be closed. Hours come for the 50 nearest, and many places have none in OpenStreetMap: those stay, as *Hours unknown*. Private car parks are left out where that is known.
+- `maps search --kind restaurant` lists the nearest in the terminal, up to 3 km away: `cafe`, `fuel`, `grocery`, `pharmacy`, `parking`, `hotel`, `atm`, `toilets`; `--open`, `--at LAT,LNG`, `--limit N`, `--json`.
 
 ## Where you are
 
@@ -67,7 +80,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 
 ## With Claude
 
-Claude finds places and their opening hours, charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
+Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Locations are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
