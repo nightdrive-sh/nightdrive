@@ -240,6 +240,18 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertEqual(self.plain(0), {"title": "Reminder", "body": "Bins out", "app": "remind", "remind": "r1"})
 
+    def test_a_stopped_desktop_goes_with_someone_at_the_computer(self):
+        # #5968: its idle hint is as stuck as the rest of it
+        self.pusher.away = lambda: False
+        self.emit("graphics.stuck", {"line": "asahi 406400000.gpu: QueueJob 1: Job timed out"})
+        got = self.relay.wait(1)
+        time.sleep(0.1)
+        self.assertEqual(len(got), 1)
+        said = self.plain(0)
+        self.assertRegex(said.pop("title"), r"^[^.]+'s graphics have stopped$")
+        self.assertEqual(said, {"body": "Restart it to get the desktop back. Programs still run, so save over ssh first.",
+                                "app": "desktop"})
+
     def test_a_reminder_reaches_every_device(self):
         other = Phone()
         sub = {**other.subscription(), "device": "other-ipad", "name": "iPad"}

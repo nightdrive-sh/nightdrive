@@ -29,6 +29,7 @@ UNITS = {
     "nightdrive-signals-devices.service": "config/signals/sensors/devices.py",
     "nightdrive-signals-downloads.service": "config/signals/sensors/downloads.py",
     "nightdrive-signals-journal.service": "config/signals/sensors/journal.py",
+    "nightdrive-signals-graphics.service": "config/signals/sensors/graphics.py",
 }
 # Folders a bare `import name` is looked up in, besides the importing file's own
 PATHS = ["config/signals", "config/signals/sensors", "config/topbar/scripts", "config/hypr/scripts", "config/quickshell/kit"]

@@ -4,6 +4,7 @@ import os
 import re
 
 from found import Finding, Skip, live, nightdrive, run, short, some  # noqa: I001  found first: it puts hypr/scripts on sys.path
+import gpu_log
 import session_env
 from shell_log import problems
 
@@ -22,6 +23,11 @@ def session():
 def hyprland():
     out = run(["hyprctl", "configerrors"], env=session())
     if out is None or out[0] != 0:
+        said = run(gpu_log.SAID)
+        if said and said[0] == 0 and said[1].strip():       # the push's words (companion/lib/pushwatch.py)
+            return [Finding("error", "The graphics have stopped", f"Hyprland doesn't answer. The kernel: {said[1].strip()}",
+                            "Restart the computer to get the desktop back. Programs still run: save your work over ssh "
+                            "first, then:", "systemctl reboot")], ""
         return [Finding("error", "Hyprland doesn't answer", "hyprctl configerrors failed.",
                         "Log out and in again if the desktop is stuck.")], ""
     errors = [line for line in out[1].splitlines() if line.strip()]

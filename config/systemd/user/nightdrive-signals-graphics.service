@@ -1,0 +1,17 @@
+# A stopped GPU on the signal bus (config/signals/sensors/graphics.py, docs/signals.md): graphics.stuck, which Companion
+# pushes to the phone. One idle journalctl -f and Python; needs neither Hyprland nor Quickshell to answer. On a Mac only:
+# the kernel's line it waits for is Asahi's driver's.
+[Unit]
+Description=Nightdrive signals: stopped graphics
+ConditionPathExists=/sys/module/asahi
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals graphics
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

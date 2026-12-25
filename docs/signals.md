@@ -65,6 +65,7 @@ rules use most.
 **The system**
 
 - A program crashed (`app.crashed`, with crash reports off too).
+- A Mac's graphics stopped (`graphics.stuck`), told on the phone ([what to do](mac.md#when-the-graphics-stop)).
 - A Nightdrive service failed or works again (`unit.failed`, `unit.recovered`).
 - A disk is almost full (`disk.low`, checked every 10 minutes, with a notification).
 - A backup done or failed.

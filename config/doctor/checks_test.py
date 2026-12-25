@@ -64,6 +64,13 @@ class Desktop(Patched):
         self.assertEqual(check_desktop.hyprland()[0], [])
         self.answers(configerrors=(0, "local.lua:3: oops\n", ""))
         self.assertEqual(check_desktop.hyprland()[0][0].detail, "local.lua:3: oops")
+        self.answers(configerrors=None, k=(1, "", ""))
+        self.assertEqual(titles(check_desktop.hyprland()[0]), [("error", "Hyprland doesn't answer")])
+        # The kernel said the GPU stopped (#5968): a restart is the way out, not a new login
+        self.answers(configerrors=None, k=(0, "asahi 406400000.gpu: QueueJob 1: Job timed out on the DRM scheduler\n", ""))
+        found = check_desktop.hyprland()[0]
+        self.assertEqual(titles(found), [("error", "The graphics have stopped")])
+        self.assertEqual((found[0].command, found[0].fix), ("systemctl reboot", None))
 
 
 class Hub(Patched):
