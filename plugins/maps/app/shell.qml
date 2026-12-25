@@ -299,13 +299,15 @@ ShellRoot {
                 AppFloatCard {
                     c: win.look
                     visible: chargers.on && said.text !== "" && !map.failed && !search.open
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    // Under the search and the filter, clear of the zoom buttons
+                    readonly property real room: map.width - 16 - 64
+                    x: sieve.under ? 16 : (map.width - width) / 2
                     y: sieve.under ? 108 : 68
-                    width: Math.min(said.implicitWidth + 28, map.width - 32); height: said.height + 18
+                    width: Math.min(said.implicitWidth + 28, room); height: said.height + 18
                     Text {
                         id: said
                         anchors.centerIn: parent
-                        width: Math.min(implicitWidth, map.width - 60)
+                        width: Math.min(implicitWidth, parent.room - 28)
                         wrapMode: Text.Wrap
                         textFormat: Text.PlainText
                         text: chargers.trouble || (!chargers.sites ? "Reading the charging points…" : !win.bare ? ""

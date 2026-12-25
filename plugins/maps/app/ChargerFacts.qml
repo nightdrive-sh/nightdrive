@@ -79,7 +79,7 @@ Column {
     Words { visible: !!root.card && root.chargers.cardTrouble !== ""; text: root.chargers.cardTrouble; color: root.c.danger }
     Words {
         visible: !!root.card
-        text: root.card ? "Told by the operators" + (root.card.states_read ? ", read " + M.ago(root.now - root.card.states_read) : "") + ", prices " + M.ago(root.now - root.card.prices_read) : ""
+        text: root.card ? "Source: Fintraffic / digitraffic.fi, CC BY 4.0" + (root.card.states_read ? ". Read " + M.ago(root.now - root.card.states_read) : "") + ", prices " + M.ago(root.now - root.card.prices_read) : ""
         color: root.c.faint; font.pixelSize: Theme.size.caption
     }
 }
