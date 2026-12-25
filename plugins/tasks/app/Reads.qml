@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "SessionsKept.js" as Kept
 import "Status.js" as Status
 
 // What the window reads and when (#4197, split from shell.qml): every list (load), the sessions as the sessions bar has
@@ -136,19 +137,19 @@ Item {
         // The sessions bar's own scan (Claude.qml keeps it every 4 s) while it is younger than 6 s, not a second
         // one: 0.27 s of a core each time (#3999). Without the bar running, this one scans
         command: [reads.sessionsScript.replace(/claude-sessions$/, "cached"), "claude-sessions", "6000", reads.sessionsScript]
-        stdout: StdioCollector {
-            // Mostly the same as 4 s ago: then nothing is set. A new array, even an equal one, works out every
-            // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
-            onStreamFinished: {
-                if (reads.held || text === reads.sessionsText) return       // held: the next one, in 4 s, sets it
-                // A read that failed keeps the sessions as they were, as the runs' below: [] for 4 s put every
-                // terminal's task in Needs you for a moment, and markSeen could take a wrong --last (#4769)
-                let s
-                try { s = JSON.parse(text) } catch (e) { return }
-                if (!Array.isArray(s)) return
-                reads.sessionsText = text
-                reads.app.sessions = s
-            }
+        stdout: StdioCollector {}
+        // Once it has exited, as its code tells whether Tasks answered it too (#5966)
+        // Mostly the same as 4 s ago: then nothing is set. A new array, even an equal one, works out every
+        // task's state, the sidebar and the rows again, up to 26 ms in which a key typed doesn't show (#3957)
+        onExited: code => {
+            const text = readSessions.stdout.text
+            if (reads.held || (code === 0 && text === reads.sessionsText)) return    // held: the next one, in 4 s, sets it
+            // A read that failed keeps the sessions as they were, as the runs' below: [] for 4 s put every
+            // terminal's task in Needs you for a moment, and markSeen could take a wrong --last (#4769)
+            const s = Kept.after(reads.app.sessions, text, code)
+            if (!s || (code !== 0 && JSON.stringify(s) === JSON.stringify(reads.app.sessions))) return
+            reads.sessionsText = code === 0 ? text : ""     // what shows is no scan's output: the next good one is set
+            reads.app.sessions = s
         }
     }
     Timer { interval: 4000; running: app.reading; repeat: true; onTriggered: if (!readSessions.running) readSessions.running = true }
