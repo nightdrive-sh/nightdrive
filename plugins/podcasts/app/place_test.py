@@ -12,7 +12,7 @@ import placeapp  # noqa: E402
 from placeapp import until  # noqa: E402
 
 CLI = r'''
-import json, os, sys, time
+import json, os, select, sys
 a = sys.argv[1:]
 with open(os.path.expanduser("~/asked"), "a") as f:
     f.write(" ".join(a) + "\n")
@@ -24,7 +24,9 @@ def podcast(p):
     return {"id": f"p{p}", "title": f"Podcast {p}", "author": "", "about": "About it. " * 30, "image": "", "feed": f"http://127.0.0.1:9/{p}", "subscribed": True,
             "episodes": 60, "latest": 1700000000, "error": ""}
 if a[0] == "watch":
-    time.sleep(600)
+    out = select.poll()         # until the window that reads it has gone, or each start leaves one running (#5963)
+    out.register(1, 0)
+    out.poll()
 elif a[0] == "search":
     print(json.dumps([dict(podcast(i), id=f"f{i}", title=f"Found {i}", subscribed=False) for i in range(40)]))
 elif "--view" in a:

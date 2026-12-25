@@ -64,8 +64,15 @@ def read(fd, timeout=None):
 
 
 def end_with_parent():
-    """SIGTERM to this process when the one that started it (a window) dies"""
+    """SIGTERM to this process when the one that started it (a window) dies, or now if it already has"""
     libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+    # The kernel says nothing of a death before that call, and Python takes a moment to get here (#5963). Who the parent
+    # is now doesn't tell, as systemd or any subreaper may have taken this one in; stdout does: a process's files are
+    # closed before its children are given away, and a pipe nobody reads any more is an error to poll
+    out = select.poll()
+    out.register(1, 0)
+    if any(event & (select.POLLERR | select.POLLHUP) for _, event in out.poll(0)):
+        os.kill(os.getpid(), signal.SIGTERM)
 
 
 def nearest(path):
