@@ -53,8 +53,10 @@ function begin() {
   const ox = Math.min(...ours.map(o => o.x)), oy = Math.min(...ours.map(o => o.y)), px = g.cell + g.gap, py = g.row + g.gap;
   // Its cells: those it is over, when the home wasn't in cells yet
   const x = Math.round((p.x - ox) / px), right = Math.min(g.cols, Math.round((p.x + p.w + g.gap - ox) / px));
-  const y = Math.round((p.y - oy) / py), shift = oy + y * py - p.y, left = el.classList.contains("from-right"), f = finger();
-  // (shift: how far its row is from where it was, up to half a row: the pull is measured without that)
+  // Its row: under the tall ones above it at the sizes given to them, or it would push them out from over it
+  const above = Object.entries(given).filter(([id]) => { const o = place(tileOf({ id })); return o.y + o.h <= p.y; });
+  const y = first ? above.reduce((n, [, name]) => n + SIZES.find(z => z.name === name).h, 0) : Math.round((p.y - oy) / py), shift = oy + y * py - p.y, left = el.classList.contains("from-right"), f = finger();
+  // (shift: how far its row is from where it was: the pull is measured without that)
   // Every size it can have here and where its handle's corner would be
   s.sizes = allowed(t).map(({ name, w, h }) => {
     const at = left ? Math.max(0, right - w) : Math.min(x, g.cols - w);

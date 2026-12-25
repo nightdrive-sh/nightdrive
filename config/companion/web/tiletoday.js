@@ -138,8 +138,8 @@ function face(at) {
   if (!known()) return "";
   const { all, day } = ahead(), left = all.filter(x => !x.later).length;
   if (!all.length) return "";
-  const words = left ? `${left} today` : "Tomorrow", x = first(all), title = e => e.title || "(No title)";
-  const next = x.later || x.e.all_day ? words : x.e.on ? "Now" : day.next ? T.until(day.next.startAt, new Date()) : words;
+  const words = off ? `at ${seenAt(source().at)}` : left ? `${left} today` : "Tomorrow", x = first(all), title = e => e.title || "(No title)";
+  const next = off || x.later || x.e.all_day ? words : x.e.on ? "Now" : day.next ? T.until(day.next.startAt, new Date()) : words;
   if (at === 2) return line("calendar", "Today", next, `${T.rowTime(x.e)} ${title(x.e)}`, T.rowLine(x.e).join(" · "));
   return list("calendar", `Today · ${T.dayName(new Date())}`, words, all.slice(0, at > 3 ? 4 : 3).map(({ e, i, later }) =>
     smallRow(`<span class="tf-time">${esc(T.rowTime(e))}</span><i class="tf-bar" style="background:${colour(e.color)}"></i>`,
@@ -147,9 +147,12 @@ function face(at) {
 }
 function openDay() {
   const s = sheet(`<div class="row"><span class="td-s-title">Today · ${esc(T.dayName(new Date()))}</span>
-      <button class="close" aria-label="Close">${icon("x", 18)}</button></div><div class="td-day">${body()}</div>`, { cls: "small td-sheet" });
+      <button class="close" aria-label="Close">${icon("x", 18)}</button></div><div class="td-day">${body()}</div>${foot}`, { cls: "small td-sheet" });
   s.el.querySelector(".close").onclick = s.close;
-  s.el.querySelector(".td-day").onclick = tap;
+  // The events as they are in it: the tile's own change under it with the clock and the calendar
+  const day = s.el.querySelector(".td-day"), own = shown;
+  day.onclick = e => tap(e, own);
+  day.onkeydown = e => keyed(e, own);
 }
 
 // Only whole rows. What goes first when they don't all fit: today's past ones from the earliest (what is on and to
@@ -189,11 +192,17 @@ function open(e) {
   s.el.querySelector(".td-s-join")?.addEventListener("click", () => s.close());
 }
 
-function tap(e) {
+function tap(e, events = shown) {
   if (e.target.closest(".td-join")) return;        // the link opens by itself
   const r = e.target.closest("[data-i]");
-  const ev = r && shown[r.dataset.i];
+  const ev = r && events[r.dataset.i];
   if (ev) open(ev); else if (e.target.closest(".tile.low")) openDay();
+}
+
+function keyed(e, events) {
+  if (e.key !== "Enter" && e.key !== " " || !e.target.closest(".td-row, .tile.low") || e.target.closest(".td-join")) return;
+  e.preventDefault();
+  tap(e, events);
 }
 
 // The tile's element is drawn anew when the tiles change (home.js): one observer and one phone listener follow the
@@ -204,13 +213,8 @@ phone.addEventListener("change", () => wired && fit(wired.querySelector(".tile-b
 function wire(el) {
   if (wired === el) return;
   wired = el;
-  el.addEventListener("click", tap);
-  el.addEventListener("keydown", e => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.closest(".td-row, .tile.low") && !e.target.closest(".td-join")) {
-      e.preventDefault();
-      tap(e);
-    }
-  });
+  el.addEventListener("click", e => tap(e));
+  el.addEventListener("keydown", e => keyed(e));
   resized.disconnect();
   resized.observe(el.querySelector(".tile-body"));
 }

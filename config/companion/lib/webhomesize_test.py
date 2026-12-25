@@ -126,6 +126,15 @@ TALL = START + r"""
 // Tasks made lower: it and Today are among the others then, and an unsized home has them over those as before
 await ev(`import("/homeorder.js").then(m => { m.setOrder(["today", "tasks", "deck"], {}); return import("/api.js"); }).then(m => m.store.listeners.forEach(f => f(m.store.state)))`);
 await sleep(400);
+if (!wide) {
+  // The upper one so high that its size is a row more than it took: it stays the upper one
+  await ev(`${tile("today")}.style.cssText = "height: 384px; min-height: 0; max-height: none"`);
+  await hold("tasks"); await pull("tasks", 0, -120);
+  await done();
+  out.upper = await ev(`import("/homeorder.js").then(m => [...m.order().slice(0, 2), ...Object.keys(m.sizes()).sort()].join(" "))`);
+  await ev(`${tile("today")}.style.cssText = ""; import("/homeorder.js").then(m => { m.setOrder(["today", "tasks", "deck"], {}); return import("/api.js"); }).then(m => m.store.listeners.forEach(f => f(m.store.state)))`);
+  await sleep(400);
+}
 out.tall0 = [await box("tasks"), await box("today")];
 await hold("tasks");
 out.tall = await pull("tasks", 0, -(out.tall0[0].h - 144));
@@ -138,7 +147,19 @@ await sleep(300);
 const p = await mid("today"); await touch("touchStart", p.x, p.y); await touch("touchEnd"); await sleep(400);
 out.day = await ev(`document.querySelectorAll(".td-sheet .td-row").length`);
 await shot("day");
-await ev(`document.querySelector(".td-sheet .close")?.click()`);
+// The tile's events change under the open sheet; its row still opens its own, by a key too
+out.own = await ev(`(async () => {
+  const real = fetch, r = await (await real("/api/calendar/today")).json(), row = [...document.querySelectorAll(".td-sheet .td-row")].at(-1), title = row.querySelector(".td-title").textContent;
+  window.fetch = async (u, o) => String(u).includes("/api/calendar/today") ? new Response(JSON.stringify({ ...r, events: r.events.slice(1) }), { status: 200 }) : real(u, o);
+  document.dispatchEvent(new Event("visibilitychange")); await new Promise(f => setTimeout(f, 400));
+  window.fetch = real;
+  row.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await new Promise(f => setTimeout(f, 200));
+  return [...document.querySelectorAll(".td-s-title")].at(-1).textContent === title; })()`);
+// A small Tasks opens the list it shows, whatever the large one's switch was left at
+out.view = await ev(`(async () => { let seen = "";
+  addEventListener("nightdrive:tasks-view", e => { seen = e.detail.view; e.stopImmediatePropagation(); }, { capture: true, once: true });
+  const t = ${tile("tasks")}; t.querySelector('.nt-segs [data-view="today"]')?.click(); t.querySelector(".tf-cap, .tf-head, .tile-face").click(); return seen; })()`);
+await ev(`document.querySelectorAll(".td-sheet .close").forEach(b => b.click())`);
 if (!wide && MOTION === "move") {
   await cmd("Network.enable"); await cmd("Network.setBlockedURLs", { urls: ["*/api/deck/cover*"] });
   await reload();
@@ -185,7 +206,10 @@ class HomeSizeTest(unittest.TestCase):
         self.assertEqual((s["tall"]["at"], s["tall"]["over"], s["talls"][0]["at"]), ("3", 0, "3"), s["tall"])
         self.assertIn(s["talls"][1]["at"], ("3", "4", "5"))
         self.assertEqual(s["tallRows"], 3)
+        self.assertEqual(s.get("upper", "today tasks tasks today"), "today tasks tasks today")
         self.assertGreater(s["day"], 1)
+        self.assertTrue(s["own"])
+        self.assertEqual(s["view"], "needs")
         self.assertTrue(s.get("nocover", True) and s.get("cover", True))
 
     def test_phone(self):

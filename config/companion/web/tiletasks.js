@@ -97,7 +97,8 @@ function tap(e) {
   const r = e.target.closest("[data-uid]");
   const n = Number(tasks.tasks.find(t => t.uid === r?.dataset.uid)?.number);
   if (n) dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: n }, cancelable: true }));
-  else dispatchEvent(new CustomEvent("nightdrive:tasks-view", { detail: { view: mode } }));
+  // (small it has no switch, and shows a list of its own choosing)
+  else dispatchEvent(new CustomEvent("nightdrive:tasks-view", { detail: { view: e.target.closest(".tile.low") && small()?.kind || mode } }));
   return true;
 }
 
