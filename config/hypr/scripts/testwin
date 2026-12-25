@@ -14,7 +14,7 @@ the desk. The program gets Wayland and no X server. Only a program that hands ov
 browser given a profile that is open, with --real-home a Ghostty) opens its window from that one, on the desk.
 
     nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json]
-                       [--copy PATH]… [--fill DIR] [--real-home] -- CMD [ARG…]
+                       [--copy PATH]… [--fill DIR] [--real-home] [--heavy] -- CMD [ARG…]
     nightdrive testwin shot NAME FILE     # another picture of a kept one (after IPC calls to it, say)
     nightdrive testwin keys NAME KEY…     # keys to a kept one: a, Return, ctrl+s, shift+Tab (xkb key names)
     nightdrive testwin ipc NAME call TARGET FUNCTION [ARG…]   # Quickshell IPC to a kept one (or `ipc NAME show`)
@@ -33,6 +33,9 @@ or from your home) copies data of yours into it, --fill DIR made-up data laid ou
 picture is taken; with it, its name (TESTWIN-<pid>) is printed for shot, keys and close. A window waits for room on
 the test screen while others fill it (SLOT_TIMEOUT). The shell for a change to the desktop
 itself (the bar, the launcher) is still the sandbox (docs/sandbox.md).
+
+On an Apple Silicon Mac a window waits for its turn on the GPU and keeps it while it is open (gpu_turn.py, #5967): a game,
+a browser or a map alone (--heavy for one not known as such), an app of ours beside one other. Without one: exit 5.
 
 keys sends a window of Nightdrive's own apps its keys with no focus moved: kit/AppTestKeys.qml keeps its items' focus
 active (it says so in NAME.quiet), so the window the user is in never blinks inactive (#4266). Any other program gets
@@ -71,6 +74,7 @@ from testwin_shot import LOCKED, blank, covering, locked  # noqa: E402
 from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
 from testwin_proc import descendants, send, stat, test_name  # noqa: E402
+import gpu_turn  # noqa: E402
 import testwin_home  # noqa: E402
 import testwin_proc  # noqa: E402
 import testwin_record  # noqa: E402
@@ -519,15 +523,15 @@ def ipc(name, args):
     return subprocess.run(["qs", "ipc", "--pid", str(wins[0]["pid"]), *args], env=env).returncode
 
 
-def start(name, cmd, env, w, h, timeout):
+def start(name, cmd, env, w, h, timeout, fds=()):
     """cmd in env (make_home's) as test window name, its slot taken already: its process once its window is there. Its
-    output goes to NAME.log."""
+    output goes to NAME.log. fds: its turn on the GPU, which its keeper holds as long as it runs, after --keep too."""
     if not shutil.which(cmd[0], path=env.get("PATH")):
         die(f"{cmd[0]}: no such command")
     log = open(os.path.join(DIR, f"{name}.log"), "w")
     # Under testwin_proc.py, which keeps what it starts together, in a process group of its own, so close() ends it all
     proc = subprocess.Popen([sys.executable, "-I", testwin_proc.__file__, *cmd], env=env, stdin=subprocess.DEVNULL,
-                            stdout=log, stderr=log, start_new_session=True)
+                            stdout=log, stderr=log, start_new_session=True, pass_fds=fds)
     write_slot(name, {**read_slot(name), "pid": proc.pid})
     end = time.monotonic() + timeout
     screen = read_slot(name)["output"]
@@ -565,6 +569,13 @@ def _exit_on_signal(sig, _frame):
     raise SystemExit(128 + sig)
 
 
+def take_turn(kind):
+    try:
+        return gpu_turn.take(kind)
+    except gpu_turn.NoTurn as e:
+        die(str(e), gpu_turn.NO_TURN)
+
+
 def run(args):
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, _exit_on_signal)
@@ -573,12 +584,13 @@ def run(args):
     w, h = parse_size(args.size)
     if args.shot and locked():
         die(LOCKED, 4)      # before the program starts: its picture would be black
+    turn = take_turn("heavy" if args.heavy else gpu_turn.weight(args.cmd))
     name = f"{WINDOW}{os.getpid()}"
     # The slot first, so the window has its place as it maps; the program's pid is written over ours once it runs
     screen = place(name, w, h, args.scale)
     kept = False
     try:
-        proc = start(name, args.cmd, make_home(name, args), w, h, args.timeout)
+        proc = start(name, args.cmd, make_home(name, args), w, h, args.timeout, turn.fds())
         time.sleep(args.wait)
         layer_closed(name)
         shot, colour = shoot(name, args.shot) if args.shot else (None, None)
@@ -608,6 +620,7 @@ def check(as_json):
         die("needs Quickshell (qs)")
     if locked():
         die(LOCKED, 4)
+    turn = take_turn("light")
     name = f"{WINDOW}{os.getpid()}"
     place(name, 300, 200, 1.0)
     with tempfile.TemporaryDirectory() as tmp:
@@ -616,7 +629,7 @@ def check(as_json):
         os.symlink(KIT, os.path.join(tmp, "kit"))
         try:
             env = make_home(name, argparse.Namespace(real_home=False, copy=(), fill=None))
-            start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], env, 300, 200, WINDOW_TIMEOUT)
+            start(name, ["env", "NO_COLOR=1", "qs", "-p", tmp], env, 300, 200, WINDOW_TIMEOUT, turn.fds())
             time.sleep(CHECK_TIME)
             typed = send_keys(name, [chord(k) for k in CHECK_KEYS]) == "typed"
             time.sleep(0.3)
@@ -717,6 +730,8 @@ def main(argv):
     p.add_argument("--copy", metavar="PATH", action="append", default=[],
                    help="a file or folder of yours copied into its throwaway home (repeatable; full, or from your home)")
     p.add_argument("--fill", metavar="DIR", help="made-up data for its throwaway home: DIR's contents, laid out as a home")
+    p.add_argument("--heavy", action="store_true",
+                   help="the GPU to this window alone (a game; browsers and maps are known) on an Apple Silicon Mac")
     p.add_argument("--real-home", action="store_true",
                    help="run it on your real files and session, which it may change or lose")
     p.add_argument("cmd", nargs=argparse.REMAINDER)

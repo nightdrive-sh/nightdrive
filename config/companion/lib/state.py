@@ -155,6 +155,8 @@ class State:
     def build(self):
         built = {"host": socket.gethostname().split(".")[0], "demo": self.demo, "theme": self._theme(),
                 "usage": self._usage(), "sessions": self.sessions.look(), "active": self.sessions.active,
+                # false until the sessions could be read once: none in the list then doesn't mean none run (#5954)
+                "sessionsKnown": self.sessions.known,
                 # away from the computer (locked, idle, or as set on the page): a tile's tap opens its view there
                 "presence": self.presence.look(),
                 # Nightdrive Inbox's unread count, and a stamp: the page reads the list again when it changes (inbox.py)

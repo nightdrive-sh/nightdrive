@@ -84,8 +84,8 @@ start() {
   fi
   shopt -s nocasematch
   # Claude Code in the window (the Claude menu's list of sessions, by window): its prompt is text, not a command line,
-  # so it works with terminals off too, and nothing it writes runs
-  if is_terminal "$class" && "$HOME/.config/topbar/scripts/claude-sessions" 2>/dev/null \
+  # so it works with terminals off too, and nothing it writes runs. Its error is about Tasks' runs: the windows count (#5954)
+  if is_terminal "$class" && { "$HOME/.config/topbar/scripts/claude-sessions" 2>/dev/null || :; } \
        | jq -e --arg a "$addr" 'any(.[]; .address == $a)' >/dev/null; then
     claude=true
   elif is_terminal "$class"; then

@@ -7,6 +7,7 @@ alarm) would have gone off. Two guards hold it, and this file proves both:
   to /run/user/UID, which is the user's bus.
 Every file that names the bus's sockets is listed below: a new sender fails test_every_sender_is_listed until it is.
 """
+# verify-scans-text: emit.sock signals.sock
 import fnmatch
 import importlib.util
 import json
@@ -52,6 +53,8 @@ OTHERS = {
     "config/signals/request.py": "through wire.stream_path()",
     "config/signals/broker.py": "the bus itself, in the dir it is given (wire.runtime_dir() or --dir)",
     "config/signals/testbus.py": "the tests' own bus",
+    "config/sandbox/crash/bus.py": "sandbox crash's own, run only in its container, on the container's bus: it reads "
+                                   "states and emits one, user.crashtest; test_crash_without_runtime_dir",
     "plugins/podcasts/lib/testfeeds.py": "the tests' own: a socket it binds in a folder of its own under /tmp",
     "config/signals/sensors/*.py": "given their dir by wire.runtime_dir() or --dir",
     "config/hypr/scripts/theme": "a script, not importable: test_no_fallback reads it",
@@ -161,6 +164,12 @@ class BareEnvironment(unittest.TestCase):
         for f in (wire.runtime_dir, wire.emit_path, wire.stream_path):
             with self.assertRaises(FileNotFoundError):
                 f()
+
+    def test_crash_without_runtime_dir(self):
+        """sandbox crash's emit goes through ask(), to a path that is never there, whatever the current folder is."""
+        mod = load("config/sandbox/crash/bus.py")
+        self.assertEqual(mod.SOCK, "/nonexistent/nightdrive/signals.sock")
+        self.assertEqual(mod.ask("emit", msg={"t": "test.isolation", "kind": "event", "data": {}}), {})
 
     def test_signals_command(self):
         """`signals emit` with neither XDG_RUNTIME_DIR nor HOME: no bus, so -q exits 1 (before #3816 it reached

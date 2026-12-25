@@ -8,7 +8,8 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
   2. syntax: bash -n, ast.parse and JSON for the changed scripts and data; shellcheck against check.py's baseline
   3. secrets: gitleaks over the commits since the base, as CI has it over the whole history (#4572)
   4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, a test naming the file, or
-     one whose "# verify-scans:" line has a glob matching it: a test of every file of a folder, #5150), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
+     one whose "# verify-scans:" line has a glob matching it: a test of every file of a folder, #5150, or whose "# verify-scans-text:" line has a
+     word that is in it: a test of every file that says it, wherever it is, #5972), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
   5. plugin check, when a plugin changed (in a throwaway home, as CI)
   6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
   7. app load: each app (plugins/*/app) whose QML the change touches, the kit's through its links too, started
@@ -179,6 +180,8 @@ def area(f):
 # A test that checks every file of a folder (each kit Text says its textFormat) names none of them, so neither its
 # name nor the file's finds it: it says what it scans in a line of its own, globs from the repo's root (#5150)
 SCANS = re.compile(r"(?m)^#\s*verify-scans:(.*)$")
+# The same for a test of the files that say a word (the bus's sockets), which no glob finds: a new one may be anywhere
+SCANS_TEXT = re.compile(r"(?m)^#\s*verify-scans-text:(.*)$")
 
 
 def glob_re(pattern):
@@ -201,9 +204,18 @@ def scans(text):
     return [glob_re(g) for line in SCANS.findall(text) for g in line.split()]
 
 
+def read(root, f):
+    """The file's text, "" when it can't be read"""
+    try:
+        with open(os.path.join(root, f), encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
 def related_tests(root, files, all_tests):
     """The tests of the changed files: changed tests, X_test.py beside a changed X, tests that name a changed file, and
-    tests whose verify-scans globs match one."""
+    tests whose verify-scans globs match one or whose verify-scans-text words one has."""
     tracked = set(all_tests)
     picked = {f for f in files if f in tracked}
     code = [f for f in files if f not in tracked and not f.endswith(".md")]
@@ -225,18 +237,16 @@ def related_tests(root, files, all_tests):
         if b.endswith(".py"):
             name += rf"|\b(?:import|from) {re.escape(b[:-3])}\b"
         wanted.append((re.compile(name), None if re.search(r"[-_]", b) else area(f)))
+    said = "\n".join(read(root, f) for f in code)
     for t in all_tests:
         if t in picked:
             continue
         pats = [p for p, a in wanted if a is None or t.startswith(a + "/")]
         if not pats and not code:
             continue
-        try:
-            with open(os.path.join(root, t), encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-        except OSError:
-            continue
-        if any(p.search(text) for p in pats) or any(g.fullmatch(f) for g in scans(text) for f in code):
+        text = read(root, t)
+        if (any(p.search(text) for p in pats) or any(g.fullmatch(f) for g in scans(text) for f in code)
+                or any(w in said for line in SCANS_TEXT.findall(text) for w in line.split())):
             picked.add(t)
     return sorted(picked)
 
@@ -300,7 +310,7 @@ def shots(root, name, wanted):
     return out, paths
 
 
-def windows(root, wanted, size, data=()):
+def windows(root, wanted, size, data, gpu_turn):
     out, paths = [], []
     folder = os.path.join(SHOT_DIR, os.path.basename(root))
     os.makedirs(folder, exist_ok=True)
@@ -312,12 +322,41 @@ def windows(root, wanted, size, data=()):
         path = os.path.join(folder, shot + ".png")
         args = [os.path.join(root, "config/hypr/scripts/testwin"), *(["--size", size] if size else []), *data,
                 "--shot", path, "--", "sh", "-c", cmd]
-        r = subprocess.run(args, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        try:        # testwin's turn, taken here: what it says of its wait isn't shown
+            with gpu_turn.take(gpu_turn.weight([cmd])):
+                r = subprocess.run(args, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        except gpu_turn.NoTurn as e:
+            out.append(f"win {shot}: {e}")
+            continue
         if r.returncode or not os.path.isfile(path):
             out.append(f"win {shot}: {(r.stdout + r.stderr).strip() or 'no picture'}")
         else:
             paths.append(path)
     return out, paths
+
+
+def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps, bench_budget):
+    """The sandbox check, the app loads, their budget and the shots, in a light turn on the GPU when there are any:
+    (problems, pictures, apps loaded, apps not loaded). Taken here, as what a sandbox says of its wait isn't shown."""
+    settings = set(files) & verify_apps.reach(root, "config/settings")[0]       # Settings' window isn't a plugin's
+    todo = verify_apps.touched(root, files, verify_apps.deleted_files(root, base) if base else [])
+    shoot = args.shot and not args.no_sandbox
+    if not (settings or todo or use_sandbox):
+        return [], [], [], []
+    try:
+        turn = gpu_turn.take("light")
+    except gpu_turn.NoTurn as e:
+        return [f"no sandbox check, app loads or shots: {e}"], [], [], []
+    with turn:
+        checked = sandbox_check(root, args.name) if use_sandbox else []
+        problems, loaded, unloaded = verify_apps.check(root, base, files, isolated, not args.no_sandbox, args.name)
+        costly = {a.split("/")[1]: a for a in loaded}
+        if settings:
+            costly["settings"] = "config/settings"
+        if not problems and 0 < len(costly) <= BUDGETED:
+            problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a))]
+        failed, paths = shots(root, args.name, args.shot) if shoot else ([], [])
+    return checked + problems + failed, paths, loaded, unloaded
 
 
 def main():
@@ -346,6 +385,7 @@ def main():
     sys.path.insert(0, HERE)
     import verify_review   # noqa: E402  (whether a new agent reviews the change, #4823)
     import bench_budget    # noqa: E402  (what an app's load may cost, #5925)
+    import gpu_turn        # noqa: E402  (its turn on an Apple Silicon Mac's GPU, #5967)
     import verify_apps     # noqa: E402  (the apps' windows, which the sandbox doesn't load, #4904)
 
     base = args.base or default_base(root)
@@ -358,28 +398,23 @@ def main():
     # new tests count before they are added to git, which discover() goes by
     all_tests = sorted(set(tests.discover(root)) | {f for f in files if f.endswith("_test.py")})
     todo = all_tests if args.all_tests else related_tests(root, files, all_tests)
+    try:
+        if todo:
+            gpu_turn.wait_load()
+    except gpu_turn.NoTurn as e:
+        problems.append(f"tests not run: {e}")
+        todo = []
     failed, ran = run_tests(root, todo, tests) if todo else ([], 0)
     problems += failed
     if any(f.startswith("plugins/") or f.startswith("config/hypr/scripts/plugin-") for f in files):
         problems += plugin_check(root, tests)
     desktop = any(f.startswith(SANDBOX_PATHS) and f.endswith(SANDBOX_SUFFIXES) for f in files)
     use_sandbox = not args.no_sandbox and (args.sandbox or desktop or args.shot)
-    if use_sandbox:
-        problems += sandbox_check(root, args.name)
-    p, loaded, unloaded = verify_apps.check(root, base, files, tests.isolated_env, not args.no_sandbox, args.name)
+    p, paths, loaded, unloaded = on_gpu(root, base, files, args, use_sandbox, tests.isolated_env, gpu_turn, verify_apps, bench_budget)
     problems += p
-    costly = {a.split("/")[1]: a for a in loaded}
-    if set(files) & verify_apps.reach(root, "config/settings")[0]:      # Settings' window isn't a plugin's
-        costly["settings"] = "config/settings"
-    if not p and 0 < len(costly) <= BUDGETED:
-        problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a))]
-    paths = []
-    if args.shot and not args.no_sandbox:
-        p, got = shots(root, args.name, args.shot)
-        problems += p; paths += got
     if args.win:
         p, got = windows(root, args.win, args.win_size, [a for c in args.win_copy for a in ("--copy", c)] +
-                         (["--fill", os.path.abspath(args.win_fill)] if args.win_fill else []))
+                         (["--fill", os.path.abspath(args.win_fill)] if args.win_fill else []), gpu_turn)
         problems += p; paths += got
 
     rv = verify_review.review(root, base)

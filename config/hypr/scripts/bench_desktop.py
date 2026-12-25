@@ -9,6 +9,8 @@ import os
 import shutil
 import subprocess
 
+import gpu_turn
+
 SANDBOX = "bench"           # its container's --name
 INSIDE = "/home/nd/nightdrive/config/hypr/scripts/bench_inside.py"      # the checkout, as the container has it
 MENUS = ("calendar", "notifications", "system", "volume", "wifi")       # those on every desktop, one of each kind
@@ -37,6 +39,10 @@ def result(cmd, rounds):
 def in_sandbox(root, items, cold, warm):
     name = f"{SANDBOX}-{os.getpid()}"
     box = [os.path.join(root, "config/sandbox/sandbox"), "--name", name]
+    try:        # its turn on an Apple Silicon Mac's GPU, taken here: what `up` says of a wait isn't shown
+        turn = gpu_turn.take("light")
+    except gpu_turn.NoTurn as e:
+        raise Failed(str(e)) from e
     try:
         up = subprocess.run([*box, "up"], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
         if up.returncode:
@@ -47,6 +53,7 @@ def in_sandbox(root, items, cold, warm):
         # Its folder of state, which `down` keeps for the next `up` of the same name: this name never comes again
         cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
         shutil.rmtree(os.path.join(cache, "nightdrive", f"sandbox-{name}"), ignore_errors=True)
+        turn.release()
 
 
 def on_desk(root, items, cold, warm):

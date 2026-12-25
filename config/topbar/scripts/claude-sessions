@@ -21,6 +21,8 @@ projectIcon and projectColor: a project manager's project's own icon and colour 
 looks by session id), "" for none: its chip shows that icon instead of the bar's generic ones.
 transcript: the path of its conversation (<its config dir>/projects/<dir>/<sessionId>.jsonl), "" when not found; Companion
 reads it (config/companion/lib/transcript.py), as a folder may hold several sessions' transcripts on several accounts.
+It exits with an error when it couldn't read them all: nothing printed when Hyprland didn't answer, the windows' rows
+alone when Tasks didn't. No sessions is [] and no error.
 A background session of Claude Code's daemon (`claude --bg`) is listed by the window showing it (`claude agents`),
 found by the window's title: its record, PID and folder (bg_record). A session in tmux or over ssh has no window of its
 own and isn't listed.
@@ -40,6 +42,7 @@ import time
 TAIL = 300           # transcript lines read from the end for the last reply: a long tool run has no text in between
 LAST = 300           # characters of the last line kept
 HOPS = 20            # continued-in links followed at most, so a loop of them can't hang the bar
+TASKS_WAIT = os.environ.get("CLAUDE_SESSIONS_TASKS_WAIT") or "20"   # seconds; a busy desktop takes over 5 (#5954)
 BLOCK = 256 * 1024   # bytes read at a time from a transcript's end
 # A project manager's session: its name ends "… Project Manager" or "… PM" (ndpm's "Nightdrive Project Manager", "Cold
 # Start PM"). Decided here, once, as pm: the PM space (Claude.qml → hypr/pm-space.lua) and Companion's pinned tiles
@@ -307,20 +310,19 @@ def window_rows(clients):
 
 
 def with_tasks_runs(windows):
-    """The rows of Tasks' runs added to the windows', when the Tasks plugin is installed; a session both run in Tasks
-    and shown in a terminal is listed once, by its window. Each window's row gets its pmName from Tasks' pms (by its
-    id, else its taskOf, which is then dropped), and a PM's its project's look from looks (#3979); an older tasks gives
-    a bare array, without pms.
+    """(rows, whole), whole false when Tasks is there but didn't answer (#5954).
+    The rows of Tasks' runs added to the windows', when the Tasks plugin is installed; a session both run in Tasks and
+    shown in a terminal is listed once, by its window. Each window's row gets its pmName from Tasks' pms (by its
+    id, else its taskOf, which is then dropped), and a PM's its project's look from looks (#3979). Asked once: a second
+    try without --pms, for a tasks older than #3981, made a passing failure a whole answer without PMs (#5966).
     tasks is found where link.sh links it, not only on PATH: the shell that runs this for the bar may have been started
     with a PATH without ~/.local/bin, and then no run reached the bar at all (#3891)"""
     tasks = HOME + "/.local/bin/tasks"
     if not os.access(tasks, os.X_OK):
         tasks = shutil.which("tasks")
-    text = None
-    if tasks:
-        text = output([tasks, "runs", "--sessions", "--pms", "--json"])
-        if text is None:             # an older tasks (before #3981) has no --pms: its bare rows then
-            text = output([tasks, "runs", "--sessions", "--json"])
+    # timeout: a hung one would hold the bar's scan, and so new windows' sessions too (#5966). The command, which stops
+    # tasks' whole group (a shell script that runs Python), also when this script has been killed meanwhile
+    text = output(["timeout", "-s", "KILL", TASKS_WAIT, tasks, "runs", "--sessions", "--pms", "--json"]) if tasks else None
     runs = parsed(text, dict) or {"rows": parsed(text, list)}
     pms, looks = runs.get("pms") or {}, runs.get("looks") or {}
     for w in windows:
@@ -328,14 +330,20 @@ def with_tasks_runs(windows):
         w["pmName"] = pms.get(w["id"]) or (task and pms.get(f"#{task}")) or ""
         w["projectIcon"], w["projectColor"] = look.get("icon") or "", look.get("color") or ""
     ids = {w["id"] for w in windows}
-    return windows + [r for r in runs.get("rows") or [] if r.get("id") not in ids]
+    return windows + [r for r in runs.get("rows") or [] if r.get("id") not in ids], not tasks or text is not None
 
 
 def main():
     clients = output(["hyprctl", "-j", "clients"])
-    rows = with_tasks_runs(window_rows(parsed(clients, list))) if clients is not None else []
+    if clients is None and shutil.which("hyprctl"):
+        # Hyprland didn't answer: not "no sessions". Nothing is printed, so the bar and Tasks' window keep what they had
+        sys.exit("claude-sessions: Hyprland didn't answer")
+    rows, whole = with_tasks_runs(window_rows(parsed(clients, list))) if clients is not None else ([], True)
     # Bytes: a lone surrogate (a name cut in the middle of an emoji) can't be printed as text
     sys.stdout.buffer.write(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode(errors="replace") + b"\n")
+    # Without the runs the rows aren't all: an error, so cached doesn't keep them, and the bar, Tasks' window and
+    # Companion keep the runs they knew (#5954, #5966)
+    sys.exit(0 if whole else 1)
 
 
 if __name__ == "__main__":

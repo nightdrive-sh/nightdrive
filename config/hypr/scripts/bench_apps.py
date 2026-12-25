@@ -105,6 +105,10 @@ class Bench:
 
     def app(self, folder, cold, warm):
         """{"cold": [ms…], "warm": [ms…]} of that many starts each; RuntimeError when no window comes."""
+        with self.tw.take_turn(self.tw.gpu_turn.weight(["qs", "-p", folder])):     # one each: others get theirs between
+            return self.starts(folder, cold, warm)
+
+    def starts(self, folder, cold, warm):
         home = argparse.Namespace(real_home=False, copy=(), fill=None)
         out = {"cold": [], "warm": []}
         try:

@@ -51,6 +51,30 @@ class StreamStateTest(unittest.TestCase):
             self.assertTrue(until(noticed))
             self.assertEqual((0, 1), (old.watchers, new.watchers))
 
+    def test_nothing_told_before_the_first_look(self):
+        """A look that takes longer than the wait for it (the desktop busy, right after a restart) sent the page an
+        empty state, which showed as "No sessions" (#5954)"""
+        st = server.State(True)         # no loop: no look yet
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        httpd.daemon_threads = True
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        port = httpd.server_address[1]
+        with mock.patch.object(server.Handler, "state", st), mock.patch.object(server.Handler, "port", port), \
+                mock.patch.object(server, "FRESH_WAIT", 0.1), mock.patch.object(server, "KEEPALIVE", 0.2):
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            page = socket.create_connection(("127.0.0.1", port), timeout=WAIT)
+            self.addCleanup(page.close)
+            page.sendall(f"GET /api/events HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode())
+            lines = page.makefile("r")
+            first = next(x.strip() for x in lines if x.startswith("event:"))
+            self.assertEqual(first, "event: ping")
+            with st.cond:
+                st.json, st.version = '{"sessions": []}', 1
+                st.cond.notify_all()
+            self.assertEqual(next(x.strip() for x in lines if x.startswith("event: state")), "event: state")
+            self.assertEqual(next(lines).strip(), 'data: {"sessions": []}')
+
 
 if __name__ == "__main__":
     unittest.main()

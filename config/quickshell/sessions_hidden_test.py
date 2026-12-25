@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 
 # What Claude.qml is made of; the whole folder has layers over the screen, which offscreen has none of
 PARTS = ("Claude.qml", "Sh.qml", "SessionsSound.qml", "SessionsSignals.qml", "SessionsSignals.js", "SessionGroups.js",
-         "SessionsTime.js", "SessionsHidden.js")
+         "SessionsTime.js", "SessionsHidden.js", "SessionsKept.js")
 NOTIFS = "pragma Singleton\nimport QtQuick\nQtObject { property bool locked: false; property bool dnd: false }\n"
 
 SHELL = """

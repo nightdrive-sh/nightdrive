@@ -72,6 +72,16 @@ class Rules(unittest.TestCase):
         st = status([["state", t, [], {"s1": {"running": True}}]])[0]
         self.assertEqual(st["kind"], "working")
 
+    def test_a_run_ended_while_the_sessions_scan_fails(self):
+        # #5966: its row is kept as it was, at work or asking; the runs' own read says the turn has ended
+        t = task(ready=True, last="✅ Valmis: #1")
+        ended = {"s1": {"running": False, "status": "done", "at": 1234}}
+        for was in ("busy", "waiting"):
+            row = {"id": "s1", "address": "", "status": was, "last": ""}
+            got = status([["state", t, [row], ended], ["state", dict(t, ready=False), [row], ended],
+                          ["state", t, [dict(row, address="0xa1", status="busy")], ended]])
+            self.assertEqual([st["kind"] for st in got], ["ready", "done", "working"])   # a terminal's goes on
+
     def test_a_branch_waiting_to_land_until_it_has(self):
         # #4066: the run ended without asking; Needs you has it, read or not, by its button's word
         t = task(to_land=2, land_word="Land in dev", ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-11-30")

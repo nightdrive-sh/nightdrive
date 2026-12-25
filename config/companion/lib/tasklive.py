@@ -13,6 +13,7 @@ import re
 import time
 
 import sessions
+import sessionscan
 import taskview  # noqa: F401  (puts Tasks' library on the path)
 import json  # noqa: E402
 import landing  # noqa: E402
@@ -38,13 +39,12 @@ class _Task:
         return self.sid if name == "X-NIGHTDRIVE-SESSION" else default
 
 
+_scan = sessionscan.Scan()      # its own: read in a request's thread, the state's in the loop's
+
+
 def _sessions():
     """claude-sessions' rows (the bar's last scan, as sessions.py reads it), with only what Status.js needs"""
-    if not sessions.SESSIONS:
-        return []
-    got = sessions._run_json([os.path.join(os.path.dirname(sessions.SESSIONS), "cached"), "claude-sessions", "5000",
-                              sessions.SESSIONS], [])
-    return [{k: f.get(k) for k in SESSION_KEYS} for f in got if isinstance(f, dict) and f.get("id")]
+    return [{k: f.get(k) for k in SESSION_KEYS} for f in _scan.read(sessions.SESSIONS) if f.get("id")]
 
 
 def _lands(tasks):

@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import "SessionGroups.js" as Groups
 import "SessionsHidden.js" as Hidden
+import "SessionsKept.js" as Kept
 import "SessionsTime.js" as Times
 
 // The Claude Code sessions on this desktop, for the Claude menu and the bar's Claude icon. Which windows run Claude comes
@@ -23,7 +24,7 @@ Singleton {
     // The runs of tasks just marked done in Tasks' window, left out at once (SessionsHidden.js, #5871)
     property var hiddenRuns: ({})
     // A window that closed before it said how its Done went must not hide a session for good
-    Timer { id: hiddenTimer; interval: 30000; onTriggered: c.hiddenRuns = ({}) }
+    Timer { id: hiddenTimer; interval: 30000; onTriggered: c.hiddenRuns = Hidden.expire(c.hiddenRuns) }
     property var wants: ({})           // address → true: finished while you were elsewhere
     property var lastState: ({})       // address → "working" | "waiting", to see the change
     property var changedAt: ({})       // address → epoch seconds its title's state last changed, as seen here
@@ -350,11 +351,15 @@ Singleton {
         // from there rather than scanning again (#3999)
         command: [Quickshell.env("HOME") + "/.config/topbar/scripts/cached", "claude-sessions", "0",
                   Quickshell.env("HOME") + "/.config/topbar/scripts/claude-sessions"]
-        onResult: text => {
-            let v = []
-            try { v = JSON.parse(text) || [] } catch (e) { return }
+        // Not onResult, which comes before the exit code: a scan that Tasks didn't answer has the windows' rows alone,
+        // and the runs stay as they were (SessionsKept.js, #5966)
+        onExited: code => {
+            if (scan.stale) return   // Sh.reread: a fresh one follows
+            const v = Kept.after(c.found, scan.stdout.text, code)
+            if (!v) return
             if (JSON.stringify(v) !== JSON.stringify(c.found)) c.found = v
-            c.hiddenRuns = Hidden.looked(c.hiddenRuns)   // after found, or the chip would be back for a moment
+            // After found, or the chip would be back for a moment; the runs kept don't know of a Done yet
+            if (code === 0) c.hiddenRuns = Hidden.looked(c.hiddenRuns)
             c.scanned = true
         }
     }

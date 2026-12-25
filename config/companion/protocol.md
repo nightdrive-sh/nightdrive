@@ -68,6 +68,8 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below. A run inside a
   // task whose own finished run is hidden meanwhile (as in the bottom bar) has "parentTask" and "parentTitle": that
   // task, which its tile names "in #N" after its name.
+  "sessionsKnown": true,          // false until the computer could read them once: an empty list isn't "no sessions" then.
+                                  // A later read that fails leaves the sessions as they were (lib/sessionscan.py)
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
@@ -773,7 +775,7 @@ address to this computer's VAPID key, and subscribes here:
 - `DELETE /api/push/subscribe` (`X-Companion: 1`) `{device}` drops it; 200 also when there was none.
 
 A push is Web Push, aes128gcm (RFC 8291) with VAPID (RFC 8292, `sub` the project's address), TTL 4 hours, Urgency
-high. Its plaintext is JSON `{title, body, app, task?, open?, remind?, host?}`: `app` is `tasks`, `claude`, `remind` or `forge`, `task` a
+high. Its plaintext is JSON `{title, body, app, task?, open?, remind?, host?}`: `app` is `tasks`, `claude`, `remind`, `forge` or `desktop`, `task` a
 task's number, `open` a session's id (or `ask`, `card`), `remind` a reminder's id, `host` its computer's name on the Hub (Through the
 Hub, below). A relay's 404 or 410 drops the
 subscription. What goes (lib/pushwatch.py, from the
@@ -790,11 +792,13 @@ signal bus):
 | `remind.came` | "Reminder" / its text | remind, its id as `remind` |
 | `forge.print.done` | "NAME is ready" / "Printed in 2 h 4 min" | forge |
 | `forge.print.failed` (not `lost`: it may still be printing) | "NAME failed" / "The print ended: …", or "NAME stopped" | forge |
+| `graphics.stuck` (#5968) | "COMPUTER's graphics have stopped" / what to do | desktop |
 
 Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those). Tasks', Claude's and Forge's go only while
 nobody is at the computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). A
-reminder (`remind`) goes to every subscribed device always, also with you at the computer (#4497). Nothing in Do not
-disturb (the bus's `dnd`), reminders included. Forge's come from the computer that follows the print, whose bus has
+reminder (`remind`) goes to every subscribed device always, also with you at the computer (#4497), and so does a stopped
+desktop (`desktop`), which can't say whether anyone is there. Nothing in Do not disturb (the bus's `dnd`), these included; a stopped
+desktop's is the one that is tried again, every minute until it has gone to every phone (lib/stuckpush.py). Forge's come from the computer that follows the print, whose bus has
 its signals: one per print (#4578). A print the printer's computer began at its time is the exception: when the computer it
 was set on hasn't told its end within 90 s, the printer's computer pushes it itself, as its own server would
 (`pushwatch.Outside`, only when it would go now), and the other's done or failed then carry `told_by` and `told_to`, the

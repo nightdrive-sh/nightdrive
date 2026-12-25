@@ -18,7 +18,8 @@ UPDATES = "nightdrive-update-check.timer"
 ALWAYS = [UPDATES, "nightdrive-gamepad.service", "nightdrive-printers.service",
           "nightdrive-signals.service", "nightdrive-signals-logind.service", "nightdrive-signals-hyprland.service",
           "nightdrive-signals-devices.service", "nightdrive-signals-pipewire.service",
-          "nightdrive-signals-downloads.service", "nightdrive-signals-journal.service"]
+          "nightdrive-signals-downloads.service", "nightdrive-signals-journal.service",
+          "nightdrive-signals-graphics.service"]
 PROPS = "Id,LoadState,ActiveState,SubState,UnitFileState,ConditionResult,ConditionTimestamp,Transient,Restart,Result"
 
 

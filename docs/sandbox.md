@@ -145,6 +145,24 @@ needs one starts it again.
 - The image is shared: it is tagged with a hash of the Containerfile and the package lists, so checkouts with the same ones use one image, and a branch that changes them builds its own beside it instead of over it.
 - `nightdrive sandbox prune` removes the images no container uses, except the newest and this checkout's own.
 
+## The GPU's turn
+
+On an Apple Silicon Mac a GPU that hangs takes the desktop with it, and many programs drawing at once have hung it. So
+`testwin`, `sandbox up` and `crash`, `games check` and `verify` wait for a turn there by themselves, in one queue, and say
+whom they wait for. On other computers nothing changes.
+
+- **Heavy**, alone: a game, a browser, an app with a web map. `testwin` knows these; `--heavy` says it of another program.
+- **Light**, two at once: an app of ours in a test window, a sandbox starting, `verify`'s app loads and shots.
+- A window left open with `--keep` keeps its turn until it is closed, so close it when done.
+- `sandbox crash`, `games check` and `verify`'s tests also wait while the load is over the number of cores.
+- After half an hour without a turn they give up. Exit code 5 (`verify` lists it as a finding).
+- Three sandboxes are up at most. A fourth isn't started: `up` names the one idle the longest and how to remove it (exit 2).
+- Once the kernel's log has a GPU timeout, none of them starts until the Mac is restarted.
+
+`nightdrive gpu` shows who has the turn and who waits (`--json`). A script of your own takes one with
+`nightdrive gpu run [--light] [--load] -- CMD`; without `--light` it is heavy, `--load` waits for the load too. `CMD` finds
+`NIGHTDRIVE_GPU_TURN` set. A turn ends with the program that has it, however that ends.
+
 ## Display and VNC
 
 The display sizes are constants at the top of `config/sandbox/sandbox`. Screenshots are taken at 3024x1964, scale 2 (the

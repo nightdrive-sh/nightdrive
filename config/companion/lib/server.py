@@ -281,7 +281,7 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
-        seen = -1
+        seen = 0        # version 0 is before the first look ("{}"): the page would take it for no sessions (#5954)
         came = time.time()
         self.state.watch(1)
         dev = self.state.devices and self.state.devices.opened(self.headers)

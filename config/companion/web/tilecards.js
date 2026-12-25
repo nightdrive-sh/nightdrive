@@ -2,7 +2,7 @@
 // and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
 // Desktop the app's own view over the page.
-import { esc, store } from "./api.js";
+import { esc, sessionsKnown, store } from "./api.js";
 import { lowHtml, put } from "./tile.js";
 import { openInbox } from "./inbox.js";
 import { data as inbox, onInbox } from "./inboxdata.js";
@@ -28,7 +28,7 @@ export function needCount(list) {
 
 function sessionsState() {
   const list = store.state?.sessions || [];
-  if (store.state?.cached) return "";            // the app's kept page before the computer answers: not known
+  if (!list.length && !sessionsKnown(store.state)) return "";
   const need = needCount(list), work = list.filter(s => s.state === "working").length;
   const parts = [];
   if (need) parts.push(`<span class="need"><i></i>${need} need${need === 1 ? "s" : ""} you</span>`);

@@ -38,6 +38,10 @@ cache=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive
 inside=/home/nd/nightdrive/config/sandbox/inside   # the same file as $here/inside, through the container's mount
 usage() { sed -n '4,24p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "nightdrive sandbox: $*" >&2; exit 2; }
+# This script again in a light turn on the GPU (gpu_turn.py: Apple Silicon Macs only), for the time of its start or crash's
+# run: a command with an underscore is the one that does it. It takes this one's place (exec), so a signal reaches it
+in_turn() { exec python3 -I "$repo/config/hypr/scripts/gpu_turn.py" run --light "${load[@]}" -- "$here/sandbox" ${named:+--name "$named"} "$@"; }
+load=()
 
 # Which container is this checkout's. The main checkout keeps the names it always had; a linked worktree is named after
 # its folder without the dotfiles- prefix, so parallel sessions in ~/dotfiles and ~/dotfiles-ask don't take over each
@@ -62,7 +66,8 @@ mounted() { podman container inspect -f '{{range .Mounts}}{{if eq .Destination "
 running() { [[ $(podman container inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null) == true && $(mounted "$NAME") == "$repo" ]]; }
 as=()        # podman exec's options: crash's container starts as root (its systemd), and all but that is nd's
 manager=     # crash: the container has a systemd of its own, with the user's, to start the services
-in_box() { podman exec "${as[@]}" "$NAME" "$inside" "$@"; }
+# used: when its last command was, for room.py
+in_box() { [[ -d $state ]] && : > "$state/used"; podman exec "${as[@]}" "$NAME" "$inside" "$@"; }
 
 # The image is tagged with a hash of what goes into it, so up rebuilds it only when one of them changed, and checkouts
 # with different Containerfiles (a branch that adds a package) each keep theirs instead of rebuilding over each other
@@ -148,6 +153,9 @@ up() {
 Remove it from there (nightdrive sandbox down), or use one of your own: nightdrive sandbox --name ID up"
   mkdir -p "$state/shots"
   image || exit
+  # One start at a time looks for room, until its container counts. Podman's own processes don't get the lock: they stay
+  local starting; exec {starting}>"$cache/sandbox-up.lock"; flock "$starting"
+  python3 -I "$here/room.py" "$NAME" || exit
   resources
   write_local "$SHOT_MODE" "$SHOT_SCALE"
   # The same content link.sh writes into the repo, so its comparison matches and it doesn't try to write (read-only)
@@ -169,7 +177,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   for m in "$SHOT_MODE" "$VNC_MODE" "$VNC_MAX"; do
     w=${m%x*} h=${m#*x}; (( w > ${kw:-0} )) && kw=$w; (( h > ${kh:-0} )) && kh=$h
   done
-  podman rm -f -t 0 "$NAME" >/dev/null 2>&1   # after it, so its own VNC port counts as free again
+  podman rm -f -t 0 "$NAME" >/dev/null 2>&1 {starting}>&-   # after it, so its own VNC port counts as free again
   local addr port; addr=$(tailscale ip -4 2>/dev/null | head -1)
   if [[ -n $addr ]]; then   # VNC only on the tailnet address (nightdrive sandbox vnc), a port of its own per sandbox
     port=$(free_port)
@@ -189,7 +197,8 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
     -v "$state/local.lua":/home/nd/nightdrive/config/hypr/local.lua:ro \
     -v "$state/xdph.conf":/home/nd/nightdrive/config/hypr/xdph.conf:ro \
     -v "$state/shots":/home/nd/shots \
-    "$IMAGE:$(inputs)" "${cmd[@]}" >/dev/null || die "podman run failed"
+    "$IMAGE:$(inputs)" "${cmd[@]}" >/dev/null {starting}>&- || die "podman run failed"
+  exec {starting}>&-
   [[ -z $manager ]] || user_manager || die "the container's systemd didn't start the user's (podman exec $NAME systemctl --failed)"
   "${link[@]}" /home/nd/nightdrive/link.sh >"$state/link.log" 2>&1 \
     || { tail -20 "$state/link.log"; die "link.sh failed in the container (log: $state/link.log)"; }
@@ -237,7 +246,14 @@ crash() {
   in_box exec python3 -I /home/nd/nightdrive/config/sandbox/crash/main.py "${json[@]}"; rc=$?
   return $rc
 }
-need_up() { running || { echo "(sandbox not up, starting it)" >&2; up >&2 || exit; }; }
+need_up() { running || { echo "(sandbox not up, starting it)" >&2; ( up_in_turn ) >&2 || exit; }; }
+# Room is looked for before the turn too, not to wait for one only to be refused; and the image is built before it, as that
+# takes ten minutes and no GPU
+up_in_turn() { python3 -I "$here/room.py" "$NAME" || exit; prebuilt; in_turn _up; }
+prebuilt() {
+  command -v podman >/dev/null || return 0      # up says it
+  mkdir -p "$state/shots"; image || exit
+}
 
 down() {
   # Only this checkout's container, or the one --name gives: another checkout's is another session's
@@ -324,7 +340,8 @@ vnc() {
 }
 
 case ${1:-} in
-  up) up ;;
+  up) up_in_turn ;;
+  _up) up ;;
   down) if [[ ${2:-} == --all ]]; then down_all; else down; fi ;;
   build) build ;;
   # The container's paths as the repo's (config/hypr/hyprland.lua:361 rather than /home/nd/.config/hypr/hyprland.lua:361)
@@ -332,7 +349,8 @@ case ${1:-} in
   check) "$repo/config/hypr/scripts/size-guard" "$repo"; guard=$?
          need_up; in_box check | sed -E 's#/home/nd/nightdrive/##g; s#/home/nd/\.config/(hypr|quickshell|topbar)/#config/\1/#g'
          (( guard == 0 && PIPESTATUS[0] == 0 )) ;;
-  crash) crash "${@:2}" ;;
+  crash) prebuilt; load=(--load); in_turn _crash "${@:2}" ;;
+  _crash) crash "${@:2}" ;;
   shot) shot "${2:-}" ;;
   ipc) need_up
        case ${2:-} in show|call|prop|"") in_box exec qs ipc "${@:2}" ;; *) in_box exec qs ipc call "${@:2}" ;; esac ;;

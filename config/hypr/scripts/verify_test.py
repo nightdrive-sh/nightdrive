@@ -10,13 +10,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "verify")
 _loader = importlib.machinery.SourceFileLoader("verify", SCRIPT)
 verify = importlib.util.module_from_spec(importlib.util.spec_from_loader("verify", _loader))
 _loader.exec_module(verify)
 sys.path.insert(0, os.path.dirname(SCRIPT))   # python3 -I leaves the test's folder out
+import gpu_turn   # noqa: E402
 import verify_review   # noqa: E402
 
 TESTS = {
@@ -28,7 +31,46 @@ TESTS = {
     "config/inbox/store_test.py": "nothing\n",
     "config/quickshell/kit/textformat_test.py": '"""doc"""\n# verify-scans: config/quickshell/kit/*.qml\nimport re\n',
     "config/quickshell/kit/rowstate_test.py": "# verify-scans: plugins/*/app/**/*.qml config/welcome/*.qml\n",
+    ".github/ci/sockets_test.py": "# verify-scans-text: one.sock two.sock\n",
 }
+
+
+class OnGpuTest(unittest.TestCase):
+    """What draws runs in a turn on the GPU, and without one it is a finding, not run (#5967)"""
+    def setUp(self):
+        self.ran = []
+        self.args = types.SimpleNamespace(no_sandbox=False, name=None, shot=["a"])
+        self.apps = mock.Mock(reach=lambda *_: (set(), set()), touched=lambda *_: ["plugins/deck/app"], deleted_files=lambda *_: [],
+                              check=lambda *_: (self.ran.append("apps"), ([], ["plugins/deck/app"], []))[1])
+        for name, back in (("sandbox_check", ["sandbox: x"]), ("shots", (["shot b"], ["a.png"]))):
+            p = mock.patch.object(verify, name, lambda *_, n=name, b=back: (self.ran.append(n), b)[1])
+            p.start()
+            self.addCleanup(p.stop)
+
+    def on_gpu(self, take, use_sandbox=True):
+        turns = types.SimpleNamespace(NoTurn=gpu_turn.NoTurn, take=take, weight=gpu_turn.weight)
+        return verify.on_gpu("/r", "base", [], self.args, use_sandbox, None, turns, self.apps,
+                             mock.Mock(over=lambda *_: "deck costs"))
+
+    def test_all_in_one_turn(self):
+        out = self.on_gpu(lambda kind: gpu_turn.Turn())
+        self.assertEqual(self.ran, ["sandbox_check", "apps", "shots"])
+        self.assertEqual(out, (["sandbox: x", "budget: deck costs", "shot b"], ["a.png"], ["plugins/deck/app"], []))
+
+    def test_no_turn_is_a_finding(self):
+        def take(kind):
+            raise gpu_turn.NoTurn("the GPU has failed")
+        out = self.on_gpu(take)
+        self.assertEqual((self.ran, len(out[0])), ([], 1))
+        self.assertIn("the GPU has failed", out[0][0])
+        turns = types.SimpleNamespace(NoTurn=gpu_turn.NoTurn, take=take, weight=gpu_turn.weight)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(verify, "SHOT_DIR", tmp):
+            self.assertEqual(verify.windows("/r", ["w=qs -p x"], None, [], turns), (["win w: the GPU has failed"], []))
+
+    def test_nothing_to_draw_takes_none(self):
+        self.apps.touched = lambda *_: []
+        self.args.shot = []
+        self.assertEqual(self.on_gpu(lambda kind: self.fail("took a turn"), use_sandbox=False), ([], [], [], []))
 
 
 class RelatedTestsTest(unittest.TestCase):
@@ -85,6 +127,14 @@ class RelatedTestsTest(unittest.TestCase):
         with open(os.path.join(repo, "config/quickshell/kit/textformat_test.py")) as f:
             globs = verify.scans(f.read())
         self.assertTrue(any(g.fullmatch("config/quickshell/kit/AppIconPanel.qml") for g in globs))
+
+    def test_a_text_scan_runs_for_a_file_that_says_it(self):
+        # sandbox crash's bus.py named the bus's sockets, and only CI ran the test that lists such files (#5972)
+        os.makedirs(os.path.join(self.root, "config/new"))
+        for name, text, tests in (("a.py", "S = 'x/two.sock'\n", [".github/ci/sockets_test.py"]), ("b.py", "S = 1\n", [])):
+            with open(os.path.join(self.root, "config/new", name), "w") as f:
+                f.write(text)
+            self.assertEqual(self.related("config/new/" + name), tests)
 
     def test_area(self):
         self.assertEqual(verify.area("plugins/tasks/lib/cli.py"), "plugins/tasks")
