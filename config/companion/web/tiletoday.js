@@ -143,7 +143,9 @@ function face(at) {
   if (at === 2) return line("calendar", "Today", next, `${T.rowTime(x.e)} ${title(x.e)}`, T.rowLine(x.e).join(" · "));
   return list("calendar", `Today · ${T.dayName(new Date())}`, words, all.slice(0, at > 3 ? 4 : 3).map(({ e, i, later }) =>
     smallRow(`<span class="tf-time">${esc(T.rowTime(e))}</span><i class="tf-bar" style="background:${colour(e.color)}"></i>`,
-      title(e), at > 3 ? T.rowLine(e).join(" · ") : "", later && left ? "Tomorrow" : "", ` data-i="${i}"`)));
+      title(e), at > 3 ? [later && left ? "Tomorrow" : "", ...T.rowLine(e)].filter(Boolean).join(" · ") : "",
+      // the day goes on the second line as Tasks' (#5996), and at the end only where a row has none
+      at <= 3 && later && left ? "Tomorrow" : "", ` data-i="${i}"`)));
 }
 function openDay() {
   const s = sheet(`<div class="row"><span class="td-s-title">Today · ${esc(T.dayName(new Date()))}</span>

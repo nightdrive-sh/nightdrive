@@ -72,10 +72,17 @@ function brief() {
 function face(at) {
   const s = small();
   if (!s?.rows.length) return "";
-  const chip = `${s.rows.length} ${s.words}`, due = t => Status.dueText(t, s.kind), [t] = s.rows;
-  if (at === 2) return line("list-checks", "Tasks", chip, t.title, by(due(t), s.listOf(t)));
+  const chip = `${s.rows.length} ${s.words}`, [t] = s.rows;
+  // The day before the project on the second line, so the title has the row's whole width (#5996); a late one in the
+  // Tasks view's colour for it (taskrow.js)
+  const under = t => {
+    const due = Status.dueText(t, s.kind);
+    const html = by(due && (t.overdue ? `<i class="tf-late">${esc(due)}</i>` : esc(due)), esc(s.listOf(t)));
+    return html && { html };
+  };
+  if (at === 2) return line("list-checks", "Tasks", chip, t.title, under(t));
   return list("list-checks", "Tasks", chip, s.rows.slice(0, at > 3 ? 4 : 3).map(t =>
-    row("", t.title, at > 3 ? s.listOf(t) : "", due(t), ` data-uid="${esc(t.uid)}"`)));
+    row("", t.title, under(t), "", ` data-uid="${esc(t.uid)}"`)));
 }
 
 // A tap on the switch: its view here, kept; on a row: its task's page in the Tasks view; a task no computer has
