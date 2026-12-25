@@ -4,6 +4,7 @@ import * as maplibregl from './vendor/maplibre-gl.mjs'
 import { style } from './style.js'
 import { drawEnds, drawMarks, lookMarks, markOf, pinOf, zoomMarks } from './marks.js'
 import { chargerAt, drawPills, setChargers } from './chargers.js'
+import { redrawHere, setHere } from './here.js'
 import { OTHER, redraw, setRoute, setStep } from './route.js'
 
 const tell = said => console.log('@maps ' + JSON.stringify(said))
@@ -68,7 +69,7 @@ function open(view) {
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
     map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target)) })
-    map.on('style.load', () => { drawPills(map, look); redraw(map) })
+    map.on('style.load', () => { drawPills(map, look); redraw(map); redrawHere(map) })
     map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand
     map.on('zoom', () => zoomMarks(map))
@@ -112,6 +113,8 @@ window.maps = {
     },
     // The charging points: [[lng, lat, kW, 'free' | 'none' | 'unknown', free, how many] …], or null for none
     chargers(given) { setChargers(map, given) },
+    // Where this computer is (here.js), or null
+    here(given) { setHere(map, given) },
     // The same picture once more (WebMap.qml, as the window goes out of sight)
     again() { if (map) map.triggerRepaint() },
     // The step of it looked at, { lng, lat }, or null

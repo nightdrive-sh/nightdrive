@@ -25,6 +25,7 @@ Usage: maps [command]
                    a favourite's name or an address
   chargers         charging points (Finland), near where Maps was left or [--near LAT,LNG], or along a drive
                    [--route FROM TO]; [--power KW] [--connector ccs|type2|chademo] [--limit N] [--json]
+  where            where this computer is: the Place whose Wi-Fi it is on, else looked up, once Maps may [--json]
   favourites       the places you saved, and your Places with a centre [--json]
   address home     asks for your home address; address work for your work address
   settings         its settings (⌘,): how you go, kilometres or miles
@@ -59,7 +60,7 @@ find_or_link() { case $1 in geo:*) open_ipc link "$1" ;; *) open_ipc find "$1" ;
 
 case ${1:-open} in
   at)             at "${2:-}" ;;
-  search|place|here|route|chargers) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
+  search|place|here|route|chargers|where) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
   favourites)     exec python3 "$APP_DIR/lib/favourites.py" "${@:2}" ;;
   claude)         exec python3 "$APP_DIR/lib/claude.py" "${@:2}" ;;     # Claude's tools (mcp.json)
   address)        [[ ${2:-} == home || ${2:-} == work ]] || { usage >&2; exit 2; }; open_ipc address "$2" ;;

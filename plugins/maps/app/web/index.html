@@ -20,6 +20,11 @@
             text-shadow: 0 0 3px var(--ground), 0 0 3px var(--ground), 0 0 3px var(--ground), 0 0 3px var(--ground) }
   .mark.nameless b, .far .mark b { visibility: hidden }   /* not display: marks.js measures it */
   .far .mark i { transform: scale(.5); color: transparent }
+  /* Where this computer is (here.js): the same size from any height, the Place's name under it */
+  .here, .here.mark { width: 20px; height: 20px }
+  .here i, .here.mark i, .far .here.mark i { display: block; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 3px solid #fff;
+            background: #2f7de1; box-shadow: 0 0 0 5px #2f7de13d, 0 1px 5px #0008; transform: none }
+  .here.mark b, .far .here.mark b { top: 25px; visibility: visible }
 </style>
 <div id="map"></div>
 <script type="module" src="map.js"></script>

@@ -40,6 +40,8 @@ Item {
     property var way: null              // the route: { lines, index } with the one picked, or null
     property var ends: null             // its { from, to }, those there are, or null
     property var step: null             // the step of it looked at, { lng, lat }
+    property var here: null             // where this computer is, as web/here.js takes it, or null
+    property bool seeking: false        // it is being looked up
     property var chargers: null         // the charging points as lib/chargers.py's layer gives them, null while they are off
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
@@ -47,12 +49,15 @@ Item {
     // The buttons at the top right: what they take from the right edge, with a gap to what is beside them, and where they end
     readonly property real toolsRoom: tools.width + 28
     readonly property real toolsFoot: tools.y + tools.height
+    // How far up from the foot the credits go, with a gap: what lies over the map's foot begins above them
+    readonly property real creditRoom: foot.creditRoom
     property real wordsTop: 68              // where its own words show: under the search, and what else is there
 
     signal lightAsked()
     // A click on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
     signal asked(var at)
     signal markAsked(string key)        // a click on a favourite's mark
+    signal hereAsked()                  // the button for where this computer is
     signal chargersAsked()              // their button
     signal chargerAsked(var at)         // a click on one: { lng, lat }
     signal wayAsked(int index)          // a click on another way of the route's
@@ -64,7 +69,7 @@ Item {
         if (!view && !homeKnown) return
         if (!view) view = home ? { lng: home.lng, lat: home.lat, zoom: 13 } : M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers() }
+        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers(); showHere() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -116,10 +121,18 @@ Item {
     onStepChanged: showStep()
     function showChargers() { if (canDraw && ready) web.item.run("chargers", chargers) }
     onChargersChanged: showChargers()
+    function showHere() { if (canDraw && ready) web.item.run("here", here) }
+    onHereChanged: showHere()
     // A route whole, under the search and beside the zoom buttons
     function toBox(box) {
         const v = M.boxView(box, Math.max(120, width - coverLeft - 2 * toolsRoom), Math.max(120, height - coverFoot - 170))
         return !!v && goTo(M.pan(v, -coverLeft / 2, coverFoot / 2 - 20), 1200)
+    }
+    // To where this computer is, the whole of what it is sure of in sight
+    function toHere(h) {
+        const up = Math.max(h.accuracy, 100) / 111320, side = up / Math.max(0.01, Math.cos(h.lat * Math.PI / 180))
+        const v = M.boxView([h.lng - side, h.lat - up, h.lng + side, h.lat + up], Math.max(120, width - coverLeft - 2 * toolsRoom), Math.max(120, height - coverFoot - 170))
+        return !!v && goTo(beside(Object.assign(v, { zoom: Math.min(v.zoom, 16) })), 1600)
     }
     function toOpened() {
         if (!view) return
@@ -204,10 +217,11 @@ Item {
             component Tool: AppIconButton { c: root.c; width: 36; height: 36; glyphSize: 20; hitSize: 40; tipAlign: "right" }
             Tool { glyph: "plus"; tip: "Zoom in"; keys: "+"; onClicked: root.zoomBy(1) }
             Tool { glyph: "minus"; tip: "Zoom out"; keys: "−"; onClicked: root.zoomBy(-1) }
+            Tool { glyph: root.seeking ? "loader-circle" : "locate-fixed"; spinning: root.seeking; tip: "Where this computer is"; keys: "⇧L"; picked: !!root.here; onClicked: root.hereAsked() }
             Tool { glyph: "undo-2"; tip: "Where it opened, and back"; keys: "0"; onClicked: root.toOpened() }
             Tool { glyph: "ev-charger"; tip: "Charging points"; keys: "e"; picked: !!root.chargers; onClicked: root.chargersAsked() }
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }
-    MapFoot { c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: !!root.chargers; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: !!root.chargers; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
 }

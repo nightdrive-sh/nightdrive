@@ -22,6 +22,9 @@ Singleton {
     // Whether Home and Work have been asked for (HomeWorkCard), once on all your computers
     readonly property bool known: file.known
     readonly property bool homeAsked: file.values.homeAsked === true
+    // Whether where this computer is may be looked up with GeoClue (lib/here.py): undefined until the user has said
+    readonly property var locate: typeof file.values.locate === "boolean" ? file.values.locate : undefined
+    function setLocate(yes) { file.set({ locate: yes }) }
     function setHomeAsked() { if (!homeAsked) file.set({ homeAsked: true }) }
     function setPlug(p) { file.set({ chargerPlug: p || null }) }
     function setPower(kw) { file.set({ chargerPower: kw || null }) }

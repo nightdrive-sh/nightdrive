@@ -3,6 +3,7 @@
 // (palette.js), from the ground up: land, water, roads, borders, names.
 import { palette } from './palette.js'
 import { chargerLayers, chargerSource } from './chargers.js'
+import { hereLayers, hereSource } from './here.js'
 import { routeLayers, routeSource } from './route.js'
 
 const WIDE = ['motorway', 'trunk'], MAIN = ['primary', 'secondary'], STREET = ['tertiary', 'minor'],
@@ -79,7 +80,7 @@ export function style(look, font, lang) {
     line('country', 'boundary', { 'line-color': p.border, 'line-width': byZoom(2, 0.8, 10, 2.2), 'line-opacity': 0.8 },
          { filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]] })
 
-    layers.push(...routeLayers(look, p))
+    layers.push(...hereLayers(), ...routeLayers(look, p))
 
     // Names. The later a layer, the earlier it gets its room: the small ones first
     const along = { 'symbol-placement': 'line', 'text-rotation-alignment': 'map', 'text-max-angle': 30, 'text-padding': 2 }
@@ -121,7 +122,7 @@ export function style(look, font, lang) {
 
     return {
         version: 8,
-        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), chargers: chargerSource() },
+        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), here: hereSource(), chargers: chargerSource() },
         // No glyphs: MapLibre then draws the letters from the machine's own fonts, the desk's
         layers
     }

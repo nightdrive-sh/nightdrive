@@ -9,6 +9,7 @@ import qs.kit
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; a route's ends, ways and steps, from Route);
+// where this computer is Here (asked for by HereAsk, its words HereCard);
 // the charging points Chargers (their choices ChargerFilter); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
@@ -112,12 +113,19 @@ ShellRoot {
         Connections { target: map; function onViewChanged() { around.restart() } }
         Connections { target: chargers; function onSitesChanged() { around.restart() } }
         onChargingChanged: around.restart()
+        // Where this computer is --------------------------------------------------------------------------------------
+        // The Place it is at, as the map's mark of it (a favourite, if it is one too)
+        readonly property var herePlace: here.spot && here.spot.place ? favourites.list.find(f => f.place === here.spot.place) || null : null
+        function goHere() { search.field.text = ""; lookup.close(); keys.toList(); here.find() }
+        Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot) }
         Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active }
         // Route ------------------------------------------------------------------------------------------------------
         function startRoute(p) { search.field.text = ""; lookup.close(); route.begin(p) }
         // An end picked: a favourite, a found place or a point of the map
         function giveEnd(p) {
             if (!p) return
+            // Current location: looked up first. Known only roughly it is no end, and the card says so
+            if (p.here) { keys.toList(); here.find(spot => { if (route.picking) giveEnd(spot) }); return }
             if (!route.take(p)) toast.show("The route's other end is there already")
             else if (!route.picking) { search.field.text = ""; keys.toList() }
         }
@@ -222,6 +230,7 @@ ShellRoot {
                         if (route.picking) route.cancel()
                         else if (lookup.place) lookup.close()
                         else if (route.open) route.close()
+                        else if (here.shown) here.clear()
                         else if (address.visible) address.skip()
                         else return keys.pass
                     },
@@ -241,6 +250,7 @@ ShellRoot {
                     f: () => win.keepPlace(),
                     "⇧R": () => win.startRoute(lookup.place),
                     "⇧H": () => win.routeHome(),
+                    "⇧L": () => win.goHere(),
                     m: () => { if (!route.open) return keys.pass; route.turnMode() },
                     b: () => { if (!route.open) return keys.pass; route.swap() },
                     w: () => card.openWebsite(),
@@ -254,7 +264,7 @@ ShellRoot {
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 })
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ "⇧H": own["⇧H"], m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"] })
+                navOwn: ({ "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"] })
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -291,11 +301,14 @@ ShellRoot {
                 ends: route.open ? { from: route.from, to: route.to } : null
                 step: route.way && route.step >= 0 ? route.way.steps[route.step] : null
                 // The pin and a route's ends have marks of their own
-                marks: favourites.list.filter(f => f !== win.favourite && !(route.open && [route.from, route.to].some(e => e && route.same(e, f))))
+                marks: favourites.list.filter(f => f !== win.favourite && f !== win.herePlace && !(route.open && [route.from, route.to].some(e => e && route.same(e, f))))
                     .map(f => ({ key: f.key, name: f.name, glyph: Icons.g(f.glyph || "map-pin"), lng: f.lng, lat: f.lat }))
-                wordsTop: sieve.visible && sieve.under ? 120 : 68
+                here: !here.spot ? null : Object.assign({}, here.spot, { name: win.herePlace ? win.herePlace.name : here.spot.place, key: win.herePlace ? win.herePlace.key : "" })
+                seeking: here.busy
+                onHereAsked: win.goHere()
+                wordsTop: hereCard.visible ? hereCard.y + hereCard.height + 12 : sieve.visible && sieve.under ? 120 : 68
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
-                coverFoot: lookup.place && slim ? height * 0.45 + 46 : chip.visible ? 74 : 0
+                coverFoot: lookup.place && slim ? height * 0.45 + creditRoom : chip.visible ? height - chip.y - 30 : 0
                 // With a route's listed, those alone
                 chargers: !chargers.on ? null : win.charging ? win.beside.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total]) : chargers.sites || []
                 onLightAsked: win.turnLight()
@@ -325,10 +338,10 @@ ShellRoot {
                     visible: !!lookup.place && !search.open
                     brief: map.slim
                     x: map.slim ? 12 : 16
-                    y: map.slim ? map.height - 46 - height : sieve.visible && sieve.under ? 120 : 70
+                    y: map.slim ? map.height - map.creditRoom - height : sieve.visible && sieve.under ? 120 : 70
                     // At the foot of a low window it would come up to the zoom buttons: beside them there
-                    width: !map.slim ? 340 : map.height * 0.55 - 46 < map.toolsFoot + 8 ? map.width - x - map.toolsRoom : map.width - 24
-                    room: map.slim ? map.height * 0.45 : map.height - y - 52
+                    width: !map.slim ? 340 : map.height * 0.55 - map.creditRoom < map.toolsFoot + 8 ? map.width - x - map.toolsRoom : map.width - 24
+                    room: map.slim ? map.height * 0.45 : map.height - y - map.creditRoom - 6
                     onCopied: (text, what) => win.copy(text, what)
                 }
                 ChargerFilter {
@@ -343,7 +356,7 @@ ShellRoot {
                 }
                 AppFloatCard {
                     c: win.look
-                    visible: chargers.on && said.text !== "" && !map.failed && !search.open
+                    visible: chargers.on && said.text !== "" && !map.failed && !search.open && !hereCard.visible
                     // Under the search and the filter, clear of the zoom buttons
                     readonly property real room: map.width - 16 - map.toolsRoom
                     x: sieve.under ? 16 : Math.min((map.width - width) / 2, map.width - map.toolsRoom - width)
@@ -360,15 +373,24 @@ ShellRoot {
                         color: chargers.trouble ? win.look.danger : win.look.text; font.family: win.look.font; font.pixelSize: Theme.size.body
                     }
                 }
+                HereCard {
+                    id: hereCard
+                    c: win.look
+                    here: here
+                    visible: here.words !== "" && !lookup.place && !search.open
+                    x: 16; y: sieve.visible && sieve.under ? 120 : 70
+                    width: Math.min(340, map.width - x - map.toolsRoom)
+                    onSettingsAsked: settings.open()
+                }
                 HomeWorkCard {
                     id: address
                     c: win.look
                     lookup: lookup; favourites: favourites
                     view: map.view
-                    free: !lookup.place && !route.open && !search.open
+                    free: !lookup.place && !route.open && !search.open && !here.words
                     x: 16; y: sieve.visible && sieve.under ? 120 : 70
                     width: Math.min(340, map.width - x - map.toolsRoom)        // the search's, clear of the zoom buttons
-                    room: map.height - y - 52
+                    room: map.height - y - map.creditRoom - 6
                     onGiven: (which, place, move) => win.giveAddress(which, place, move)
                     onRemoved: which => win.takeAddress(which)
                     onClosed: if (!nav.activeFocus && !search.field.activeFocus && !panel.visible && !settings.visible) map.forceActiveFocus()
@@ -378,7 +400,7 @@ ShellRoot {
                     c: win.look
                     route: route
                     visible: route.open && !keys.navShown && !(map.slim && card.visible)
-                    x: map.slim ? 12 : 16; y: map.height - 60 - height
+                    x: map.slim ? 12 : 16; y: map.height - (map.slim ? Math.max(60, map.creditRoom) : 60) - height
                     room: map.width - x - map.toolsRoom       // a low window has the buttons down to it
                     onOpened: keys.toSidebar()
                 }
@@ -389,10 +411,10 @@ ShellRoot {
                     view: map.view
                     x: opener.visible ? 68 : 16; y: 16
                     width: Math.min(opener.visible ? 340 - 52 : 340, map.width - x - map.toolsRoom)
-                    room: map.height - y - 52
+                    room: map.height - y - map.creditRoom - 6
                     hint: route.picking ? (route.picking === "from" ? "Where from? Or click the map" : "Where to? Or click the map") : "Search a place or an address"
                     routes: !route.open
-                    offers: route.picking ? favourites.list.filter(f => f.which && ![route.from, route.to].some(e => e && route.same(e, f))) : []
+                    offers: route.picking ? (route.picking === "from" ? [{ name: "Current location", kind: "", brief: "", glyph: "locate-fixed", here: true, lat: 0, lng: 0 }] : []).concat(favourites.list.filter(f => f.which && ![route.from, route.to].some(e => e && route.same(e, f)))) : []
                     onRouteAsked: win.startRoute(null)
                     onPicked: place => { if (route.picking) { win.giveEnd(place); return } keys.toList(); if (place.key) win.goFavourite(place); else lookup.pick(place) }
                 }
@@ -412,6 +434,12 @@ ShellRoot {
             favourites: favourites
             onAddressAsked: which => { close(); win.askAddress(which) }
             onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+        }
+        HereAsk {
+            here: here
+            c: win.look
+            behind: content
+            onClosed: map.forceActiveFocus()
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
@@ -466,6 +494,8 @@ ShellRoot {
         function openSettings(): void { settings.open() }
         // `maps address home|work`, and Settings › Network › Places: asks for it
         function address(which: string): void { if (["home", "work"].includes(which)) win.askAddress(which) }
+        // The locate button (the pictures of the tests, whose keys may have to wait)
+        function locate(): void { win.goHere() }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
             lookup.close()
@@ -481,7 +511,9 @@ ShellRoot {
                                                   chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, bare: win.bare,
                                                       trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", favourites: favourites.list.map(f => f.name),
-                                                  asking: address.visible ? address.which : "", found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
+                                                  asking: address.visible ? address.which : "",
+                                                  // Where the user is never comes out here, only what is said of it
+                                                  here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
                                                   route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, picking: route.picking, mode: route.mode,
                                                       busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]) } : null }, map.view))
         }

@@ -32,12 +32,13 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | Arrows | Move the map (`j` `k` down and up) |
 | `+` `-` | Zoom in, out |
 | `0` | Where the map was when it opened; again, back to where you were |
+| `⇧L` | [Where this computer is](#where-you-are); `Esc` takes it off the map |
 | `t` | Light or dark map |
 | `e` | Charging points on, off ([below](#charging-points)) |
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
 | `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
 | ⌘R | Load the map again, and a route that failed |
-| ⌘, | Settings: Home's and Work's address, how a new route goes, kilometres or miles, which charging points show |
+| ⌘, | Settings: Home's and Work's address, how a new route goes, kilometres or miles, which charging points show, whether where you are may be looked up |
 | `?` | Maps' keys |
 
 - `maps at 60.17,24.94` opens it at a place; a third number is the zoom (2 the world, 14 a town's streets).
@@ -49,15 +50,26 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps favourites` lists them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.
 - `maps route FROM TO` tells the way in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
-- On a first start it opens at Home if you have given it, else at your time zone's city. Maps doesn't look up where you are.
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
+- On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's two ends to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. The names and ids of the Wi-Fi networks around you go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. Their answers are kept in `~/.cache/nightdrive/maps`, Recents in `~/.local/state/maps`.
+
+## Where you are
+
+`⇧L`, or the locate button, moves the map to where the computer is. It is read once for each press, not followed, and goes off the map in 10 minutes.
+
+- **On the Wi-Fi of one of your [Places](../../docs/reminders.md#places)** that has an address or a centre, that is where you are: the dot has the Place's name, and nothing is sent anywhere.
+- **Elsewhere** it is looked up with [GeoClue](https://gitlab.freedesktop.org/geoclue/geoclue), Fedora's location service. It sends the names and ids of the Wi-Fi networks around you to BeaconDB (or the service set in `/etc/geoclue`), which sees your address on the net too. Maps asks you before the first time, and ⌘, (`l`) changes the answer, on all your computers.
+- The circle is as wide as the answer is sure of. Known only to kilometres, as without Wi-Fi or where BeaconDB doesn't know the networks, it has no dot, and a card says so.
+- A route's empty *From* offers *Current location*.
+- `maps where` tells it in the terminal (`--json` for scripts).
+- GeoClue answers only while an agent of its own runs, which lets other programs ask too. Maps starts it for the lookup and ends it after.
 
 ## With Claude
 
 Claude finds places and their opening hours, charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and the way from one place to another ("how long by bike from the station to the stadium?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
-- Where your Places are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either.
+- Where your Places are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
 
 ## Routes
 
@@ -92,9 +104,9 @@ The places and prices are read once a day, the free ones each minute while they 
 
 ## Installing
 
-Launcher › System › Install › Plugins › Maps. It installs `qt6-qtwebengine` (about 270 MB), which draws the map, and needs Nightdrive's Quickshell 0.3.2-4 or newer (`nightdrive update`).
+Launcher › System › Install › Plugins › Maps. It installs `qt6-qtwebengine` (about 270 MB), which draws the map, and `geoclue2`, and needs Nightdrive's Quickshell 0.3.2-4 or newer (`nightdrive update`).
 
 The map is drawn by [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), which comes with it. Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap on the OpenMapTiles schema, search by Photon and Nominatim, routes by [Valhalla](https://github.com/valhalla/valhalla) on FOSSGIS's server. Charging points: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/road-traffic/afir/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged by Maps (stations of one place as one, VAT added to prices). A road that is wrong anyone can [fix](https://www.openstreetmap.org/fixthemap).
 
-Needs: qt6-qtwebengine (installed with it), Quickshell 0.3.2-4 or newer
+Needs: qt6-qtwebengine, geoclue2 (installed with it), Quickshell 0.3.2-4 or newer
 Keys: Hyper O

@@ -17,6 +17,8 @@ Item {
     readonly property color ground: light ? "#ccffffff" : Qt.rgba(c.solid.r, c.solid.g, c.solid.b, 0.75)
     readonly property var scale: view ? M.scale(view, 110, Prefs.imperial) : null
     height: 38
+    // The credits have to be readable while what they are of shows: how far up they go, with a gap
+    readonly property real creditRoom: height + 8 + (routed && charging ? 38 : routed || charging ? 15 : 0)
 
     Rectangle {
         visible: !!root.scale

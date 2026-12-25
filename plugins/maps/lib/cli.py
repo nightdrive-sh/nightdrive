@@ -121,6 +121,23 @@ def tell_chargers(d):
         print(d["trouble"], file=sys.stderr)
 
 
+def locate(a):
+    import here
+    # The user keeps where they are from Claude: its tools have no such thing, nor has its shell. The window is the user's
+    # own, whoever's shell it was started from (a test)
+    if not a.window and (os.environ.get("CLAUDECODE") or os.environ.get("NIGHTDRIVE_MCP")):
+        raise fetch.Error("Where the user is isn't told to Claude. Ask them for an address.")
+    return here.find({"yes": True, "no": False}.get(a.lookup)) if a.window else here.known()
+
+
+def tell_where(d):
+    spot = f"{d['lat']:.5f},{d['lng']:.5f}"
+    if d["place"]:
+        print(f"At {d['place']}  {spot}")
+    else:
+        print(f"{'Only roughly: within' if d['rough'] else 'Within'} {far(d['accuracy'], prefs.imperial())} of  {spot}")
+
+
 def main():
     language = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").split("_")[0]
     ap = argparse.ArgumentParser(prog="maps", allow_abbrev=False)
@@ -155,6 +172,9 @@ def main():
     s.add_argument("--connector", choices=("ccs", "type2", "chademo"), default="")
     s.add_argument("--limit", type=limit, default=10, help="near a place, how many")
     s.add_argument("--way", type=int, choices=(0, 1, 2), default=0, help=argparse.SUPPRESS)      # the window's: which of the route's
+    s = command("where", "where this computer is")
+    s.add_argument("--window", action="store_true", help=argparse.SUPPRESS)     # what is missing as an answer, for its question
+    s.add_argument("--lookup", choices=("yes", "no"), help=argparse.SUPPRESS)
     # South of the equator a place begins as an option does; with a space before it, argparse takes it for what it is
     a = ap.parse_args([" " + v if re.match(r"-\d", v) else v for v in sys.argv[1:]])
 
@@ -171,6 +191,8 @@ def main():
             found = {"mode": mode, "from": ends[0], "to": ends[1], "routes": valhalla.route(*((p["lat"], p["lng"]) for p in ends), mode)}
         elif a.do == "chargers":
             found = chargers(a)
+        elif a.do == "where":
+            found = locate(a)
         else:
             found = geolink.read(a.uri)
     except fetch.Error as e:
@@ -182,6 +204,8 @@ def main():
         tell_route(found)
     elif a.do == "chargers":
         tell_chargers(found)
+    elif a.do == "where":
+        tell_where(found)
     elif not found:
         print("Nothing found.", file=sys.stderr)
     else:

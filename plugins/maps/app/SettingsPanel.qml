@@ -2,7 +2,8 @@ import QtQuick
 import qs
 import qs.kit
 
-// Maps' settings (⌘, or `maps settings`): Home's and Work's address, how a route begins, the units and which charging points show.
+// Maps' settings (⌘, or `maps settings`): Home's and Work's address, how a route begins, the units, which charging points show
+// and whether where this computer is may be looked up.
 // Saved as each is changed (Prefs; the addresses are Places, asked by HomeWorkCard).
 AppPanel {
     id: p
@@ -28,6 +29,7 @@ AppPanel {
         else if (e.text === "u") Prefs.setUnits(next(units, Prefs.units))
         else if (e.text === "h") addressAsked("home")
         else if (e.text === "w") addressAsked("work")
+        else if (e.text === "l") Prefs.setLocate(Prefs.locate !== true)
         else return
         e.accepted = true
     }
@@ -111,6 +113,17 @@ AppPanel {
             options: [{ label: "Any" }, { label: "CCS" }, { label: "Type 2" }, { label: "CHAdeMO" }]
             current: Prefs.plugs.indexOf(Prefs.plug)
             onPicked: i => Prefs.setPlug(Prefs.plugs[i])
+        }
+    }
+    Column {
+        width: parent.width
+        spacing: 8
+        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Look up where you are by the Wi-Fi around" } KeyCap { c: p.c; keys: "l" } }
+        AppSegments {
+            c: p.c
+            options: [{ label: "When you ask", tip: "The networks' names and ids go to an outside service" }, { label: "No", tip: "Only at your Places" }]
+            current: Prefs.locate === true ? 0 : Prefs.locate === false ? 1 : -1
+            onPicked: i => Prefs.setLocate(i === 0)
         }
     }
     AppButton {

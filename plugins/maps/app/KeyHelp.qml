@@ -9,6 +9,7 @@ QtObject {
             ["+  −", "Zoom in, out"],
             ["click", "What is there; a right click too"],
             ["0", "Where the map was when it opened, and back"],
+            ["⇧L", "Where this computer is; Esc takes it off the map"],
             ["t", "Light or dark map"],
             ["e", "Charging points on or off (Finland); a route's in place of its steps"],
             ["⇧P  ⇧C", "Their least power, their plug"],

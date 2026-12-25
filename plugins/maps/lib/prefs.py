@@ -25,6 +25,12 @@ def mode():
     return m if m in MODES else "car"
 
 
+def locate():
+    """Whether GeoClue may be asked where this computer is (here.py): None until the user has said"""
+    may = _read().get("locate")
+    return may if isinstance(may, bool) else None
+
+
 def imperial():
     """Miles and feet: as chosen, else by Settings › Region"""
     units = _read().get("units")
