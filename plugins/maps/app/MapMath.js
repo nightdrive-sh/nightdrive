@@ -41,7 +41,9 @@ function offset(v, lng, lat) {
 // Whether all of a view of `w` x `h` px lies outside an area, its corners [[lng, lat] …]: no side of it comes into the view,
 // and the view's middle isn't in it
 function outside(v, w, h, area) {
-    const at = area.map(p => offset(v, p[0], p[1]))
+    // The near way round the earth for the first corner, and the rest beside it: each its own way would tear the area in two
+    const first = offset(v, area[0][0], area[0][1])
+    const at = area.map(p => ({ x: first.x + (p[0] - area[0][0]) / 360 * size(v.zoom), y: y(p[1], v.zoom) - y(v.lat, v.zoom) }))
     let inside = false
     for (let i = 0; i < at.length; i++) {
         const a = at[i], b = at[(i + 1) % at.length], dx = b.x - a.x, dy = b.y - a.y

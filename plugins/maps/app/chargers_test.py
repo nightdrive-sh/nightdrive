@@ -96,6 +96,11 @@ class Chargers(unittest.TestCase):
         self.sites(app, 2)
         app.until(lambda s: self.points(app)["mark"])
         self.assertEqual((self.where(app)["pin"], self.points(app)["mark"]), (False, [24.952292, 60.171575, 22, "unknown", 0, 2]), "one the filter leaves out")
+        app.press("P")
+        self.sites(app, 6)
+        app.call("maps", "card", json.dumps({**place, "id": "N1", "name": "From OpenStreetMap", "kind": "Charging station"}))
+        app.until(lambda s: self.points(app)["mark"] and self.points(app)["mark"][0] == lng)
+        self.assertEqual((self.where(app)["pin"], self.points(app)["mark"]), (False, [lng, lat, 300, "free", 3, 4]), "the search's own")
         app.press("Escape")
         self.assertEqual((self.where(app)["pin"], self.points(app)["mark"]), (False, None))
 

@@ -31,6 +31,7 @@ Item {
     // Clicked, and its card not read yet (or never): it has neither its name nor its address
     readonly property bool unread: isOne(lookup.place) && lookup.place.name === kind && !card
     function isOne(p) { return !!p && p.kind === kind }
+    readonly property string osmKind: "Charging station"       // the search's own, from OpenStreetMap: a site's mark is its too
     function turnPlug() { Prefs.setPlug(next(Prefs.plugs, Prefs.plug)) }
     function turnPower() { Prefs.setPower(next(Prefs.powers, Prefs.power)) }
     function next(list, now) { return list[(list.indexOf(now) + 1) % list.length] }
@@ -56,7 +57,7 @@ Item {
     // The picked one's, or null. A saved place may be a little off its site (lib/chargers.py's NEAR) until its card has told
     // which it is; one the filter leaves out has its mark from the card
     readonly property var mark: {
-        if (!on || !isOne(lookup.place)) return null
+        if (!on || !isOne(lookup.place) && !(lookup.place && lookup.place.kind === osmKind)) return null
         const own = card ? card.mark : null, at = own || [lookup.place.lng, lookup.place.lat]
         let best = null, least = own ? 1 : 60
         for (const s of marks) {
@@ -72,9 +73,10 @@ Item {
         for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside"]) delete q[k]
         return q
     }
-    // One clicked: its place comes with its card. The picked one again is as it was, as its card isn't read anew
+    // One clicked: its place comes with its card. The picked one again is as it was: its
+    // card isn't read anew, and a saved one has its own name and point
     function pick(at) {
-        if (picked === at.lat + "," + at.lng) return
+        if (picked === at.lat + "," + at.lng || picked && mark && mark[0] === at.lng && mark[1] === at.lat) return
         lookup.set({ id: "", name: kind, kind: kind, glyph: "ev-charger", lat: at.lat, lng: at.lng, address: [], full: [], brief: "", cc: "", zoom: 16, box: null })
     }
     readonly property string picked: isOne(lookup.place) ? lookup.place.lat + "," + lookup.place.lng : ""

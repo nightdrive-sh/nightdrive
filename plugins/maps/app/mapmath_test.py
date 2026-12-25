@@ -28,7 +28,7 @@ ShellRoot { Timer { running: true; interval: 1; onTriggered: {
         country: M.placeView({ lng: 2, lat: 47, zoom: 5, box: [-178, -50, 172, 51] }, 800, 600, at(0, 3)),
         cafe: [M.placeView({ lng: 2, lat: 47, zoom: 16.5, box: null }, 800, 600, at(0, 3)).zoom, M.placeView({ lng: 2, lat: 47, zoom: 16.5 }, 800, 600, at(0, 18)).zoom],
         route: M.boxView([24.8, 59.9, 25.2, 60.3], 800, 600), spot: M.boxView([25, 60, 25, 60], 800, 600),
-        outside: [[25, 60, 9], [28.5, 60, 9], [26.2, 60, 9], [10, 60, 2], [25, 62.5, 9], [25, 61.5, 12]].map(v => M.outside({ lng: v[0], lat: v[1], zoom: v[2] }, 800, 600,
+        outside: [[25, 60, 9], [28.5, 60, 9], [26.2, 60, 9], [10, 60, 2], [25, 62.5, 9], [25, 61.5, 12], [-155, 60.5, 9]].map(v => M.outside({ lng: v[0], lat: v[1], zoom: v[2] }, 800, 600,
             [[24, 59], [26, 59], [26, 62], [25, 61], [24, 62]])),
         metres: M.metres(25, 60, 25.001, 60.001),
         long: [40, 999, 2653, 179078].map(m => M.distance(m, false)), miles: [40, 2653, 179078].map(m => M.distance(m, true)),
@@ -81,7 +81,7 @@ class MapMath(unittest.TestCase):
         self.assertEqual(self.r["took"], ["1 min", "10 min", "1 h 0 min", "2 h 5 min"])
 
     def test_a_view_outside_an_area(self):
-        self.assertEqual(self.r["outside"], [False, True, False, False, True, True], "inside it, beside it, over its edge, round all of it, over it, in its notch")
+        self.assertEqual(self.r["outside"], [False, True, False, False, True, True, True], "inside it, beside it, over its edge, round all of it, over it, in its notch, on the other side of the earth")
         self.assertAlmostEqual(self.r["metres"], 124.5, 0)
 
     def test_a_found_place_fits_the_window(self):
