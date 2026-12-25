@@ -842,7 +842,7 @@ The Hub's collection `remind`, JSON files each written by one side only (config/
 | `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
 | `answers/HOST/ID.json` | a phone | the answer, below |
 | `rules/HOST/ID.json` | the computer | a rule marked for the Hub, whole (docs/signals.md › On the Hub) |
-| `ran/HOST/ID.json` | the service | `{id, at, error?}`: when that rule last ran |
+| `ran/HOST/ID.json` | the service | `{id, at?, error?, holds?}`: when that rule last ran; `holds`: the entities a `for` has fired for and that haven't changed since |
 | `places/HOST/DEVICE.json` | a phone | its arrivals and leavings: Places, below |
 
 The phone reads `service.json` first: `on`, and its `hub` the Hub that answers, or nobody would read the answer.

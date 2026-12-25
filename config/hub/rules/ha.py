@@ -60,7 +60,7 @@ class Home:
     def __init__(self, url, token, sleep=time.sleep):
         self.url, self.token, self.sleep = url.rstrip("/"), token, sleep
         self.conn, self.sub, self.wants, self.next_id = None, None, [], 1
-        self.pinged = self.ponged = 0
+        self.pinged = self.ponged = self.heard = 0       # heard: its last message, up to PING s before a loss is noticed
         self.known = False      # whether the entities' states came on this connection
 
     # Requests
@@ -161,7 +161,7 @@ class Home:
             raise
         conn.settimeout(POLL)
         self.conn, self.sub, self.wants, self.next_id, self.known = conn, None, [], 1, False
-        self.pinged = self.ponged = time.monotonic()
+        self.pinged = self.ponged = self.heard = time.monotonic()
 
     def close(self):
         if self.conn:
@@ -183,7 +183,9 @@ class Home:
                     self.ask({"type": "unsubscribe_events", "subscription": self.sub})
                 self.sub, self.wants = self.ask({"type": "subscribe_entities", "entity_ids": wants}), wants
             try:
-                out = self.took(self.conn.recv())
+                got = self.conn.recv()
+                self.heard = time.monotonic()
+                out = self.took(got)
             except socket.timeout:
                 out = []
             now = time.monotonic()

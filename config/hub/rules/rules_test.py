@@ -188,13 +188,13 @@ class ServiceTest(Case):
         given = []
         shelf.LEFT, left = -1, shelf.LEFT
         self.addCleanup(setattr, shelf, "LEFT", left)
-        self.svc.runner.give = given.append
+        self.svc.runner.stop = given.append
 
         def away():
             raise server.hubclient.Offline("gone")
         turns = iter([False, False, True])
         self.svc.keep(away, lambda: next(turns), lambda s: None)
-        self.assertEqual([{}], given, "once")
+        self.assertEqual(1, len(given), "once")
 
     def test_another_hub_there_gets_nothing(self):
         self.due()

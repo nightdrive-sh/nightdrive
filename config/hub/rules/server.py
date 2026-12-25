@@ -112,6 +112,9 @@ class Service(Shelf):
     def strange(self):
         self.runner.give({})
 
+    def left(self, why):
+        self.runner.stop(why)
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])

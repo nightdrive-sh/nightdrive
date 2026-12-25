@@ -53,15 +53,17 @@ def has_home():
     return remind_hub.on() and isinstance(ha, dict) and bool(ha.get("service"))
 
 
-def missing(rule):
-    """Why the Hub doesn't run this rule now, with what puts it right; "" when it does."""
+def missing(rule, new=True):
+    """Why the Hub doesn't run this rule now, with what puts it right; "" when it does. new: it is about to be marked, so
+    one that switches a device but has no phone to tell is stopped too: in the lists that one runs."""
     if not remind_hub.on():
         return "The Hub runs no rules yet: " + SETUP % ("USER@HOST", "on")
     if not remind_hub.service().get("rules"):
         return "The Hub's service is from before rules: " + SETUP % (where(), "update")
     if check.needs_home(rule) and not has_home():
         return "The Hub has no Home Assistant yet: " + SETUP % (where(), "ha on")
-    if any(a["type"] == "notify" for a in rule["do"]) and not has_phone():
+    kinds = {a["type"] for a in rule["do"]}
+    if "notify" in kinds and (new or "tool" not in kinds) and not has_phone():
         return "No phone gets this computer's notifications, and the Hub's go nowhere else: Companion › Notifications"
     return ""
 
@@ -95,7 +97,13 @@ def renamed():
     was = phones.read(path, {}).get("host")
     if was == now:
         return False
-    gone = isinstance(was, str) and bool(phones.REMIND_ID.fullmatch(was)) and forget(was)
+    gone = isinstance(was, str) and bool(phones.REMIND_ID.fullmatch(was))
+    if gone:
+        for rid in remind_hub.ids("rules"):     # what ran under the old name has run: a once rule mustn't again
+            d = phones.read(os.path.join(remind_hub.folder(), "ran", was, rid + ".json"), {})
+            if d and not ran(rid):
+                phones.write(remind_hub.file("ran", rid), d)
+        gone = forget(was)
     phones.write(path, {"host": now})
     return gone
 
@@ -144,7 +152,7 @@ def finish():
 
 def seen(rule):
     """What the lists say of a marked rule: {missing?, at?, error?}."""
-    why = missing(rule)
+    why = missing(rule, new=False)
     return {**({"missing": why} if why else {}), **ran(rule["id"])}
 
 

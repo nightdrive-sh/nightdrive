@@ -187,7 +187,7 @@ knows nothing of them.
 | `config/signals/rules_hub_check.py` | What such a rule may be. Checked on the computer as it is made and on the Hub before each run |
 | `config/signals/rules_hub.py` | The computer's side: the mark, the files, what the Hub said back |
 
-Tests: `runner_test.py`, `home_test.py`, `home_away_test.py` (a made-up Home Assistant, `fakehome.py`), `rules_ha_setup_test.py`.
+Tests: `runner_test.py`, `runner_doubt_test.py`, `runner_again_test.py` (nothing late or twice), `home_computer_test.py`, `home_test.py`, `home_away_test.py` (a made-up Home Assistant, `fakehome.py`), `rules_ha_setup_test.py`.
 
 ## Ask Claude on the Hub's machine
 

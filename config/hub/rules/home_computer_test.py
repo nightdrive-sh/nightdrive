@@ -5,6 +5,7 @@ with what): what isn't taken, a computer that got a new name or is no more, and 
 """
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -40,6 +41,28 @@ class ComputerTest(HomeCase):
         self.a.only()
         self.rounds()
         self.assertEqual(["rules/%s/%s.json" % (self.host, r["id"])], self.on_hub("rules"))
+
+    def test_a_new_name_after_a_once_rule_ran(self):
+        """It ran under the old name: it goes, rather than running again under the new one."""
+        self.add(*DOOR, *light(), "--once")
+        self.go(until=lambda: self.home.home.known)
+        self.house.set("binary_sensor.door", "on")
+        self.go(until=lambda: self.house.calls)
+        self.a.only()
+        old = "before-12345678"
+        rule = os.listdir(self.folder("rules", self.host)) if os.path.isdir(self.folder("rules", self.host)) else []
+        if not rule:        # the sync above may have removed it already: then as it was before that
+            self.rules("restore", self.rules("list", "--removed", "--json")["rules"][0]["id"])
+            rule = os.listdir(self.folder("rules", self.host))
+        for kind in ("rules", "ran"):
+            os.makedirs(self.folder(kind, old), exist_ok=True)
+            with open(self.folder(kind, old, rule[0]), "w") as f:
+                json.dump({"id": rule[0][:-5], "at": 5}, f)
+        shutil.rmtree(self.folder("ran", self.host), ignore_errors=True)
+        with open(os.path.join(self.a.home, ".local/state/nightdrive/remind-host.json"), "w") as f:
+            json.dump({"host": old}, f)
+        self.a.only()
+        self.assertEqual([], self.rules("list", "--json")["rules"])
 
     def test_a_computer_that_is_no_more(self):
         r = self.add(*DOOR, *light())

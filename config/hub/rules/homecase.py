@@ -39,6 +39,7 @@ class HomeCase(Case):
     def setUp(self):
         super().setUp()
         self.house = fakehome.FakeHome(HOUSE)
+        self.house.clock = lambda: self.now         # the test's, as the service's
         self.addCleanup(self.house.stop)
         self.a.env["TZ"] = ZONE
         service = dict(self.a.folder("service.json") or {}, on=True, hub=self.hub.mem.server_id, service="5e41ce",

@@ -29,6 +29,7 @@ def frame(msg):
 
 
 class FakeHome(fake_ha.FakeHA):
+    clock = staticmethod(time.time)
     def __init__(self, entities):
         self.subs, self.socks, self.asked, self.away = {}, [], set(), False
         super().__init__(entities)
@@ -36,11 +37,11 @@ class FakeHome(fake_ha.FakeHA):
 
     def compressed(self, eid):
         s = self.states[eid]
-        return {"s": s["state"], "a": s.get("attributes", {}), "c": "1", "lc": s.get("since", time.time() - 3600)}
+        return {"s": s["state"], "a": s.get("attributes", {}), "c": "1", "lc": s.get("since", self.clock() - 3600)}
 
     def set(self, eid, state, since=None):
         with self.lock:
-            self.states[eid] = dict(self.states[eid], state=state, since=since or time.time())
+            self.states[eid] = dict(self.states[eid], state=state, since=since or self.clock())
             for (sock, sub), ids in list(self.subs.items()):
                 if eid in ids:
                     self.tell(sock, sub, {"c": {eid: {"+": {"s": state, "lc": self.states[eid]["since"], "c": "2"}}}})

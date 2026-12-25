@@ -21,6 +21,7 @@ import getpass
 import os
 import re
 import shlex
+import signal
 import sys
 import urllib.parse
 
@@ -319,7 +320,7 @@ def on(target, again, ssh, sync, update):
     url = None if update else answering(ssh, facts, target == "here")
     if not update and not url:
         print("No address of Home Assistant's answers that machine%s. It needs https, or Tailscale on Home Assistant's "
-              "machine." % ("" if urls() else " (this computer has none: nightdrive plugins install home-assistant)"))
+              "machine; one on the Hub's own machine needs https." % ("" if urls() else " (this computer has none: nightdrive plugins install home-assistant)"))
         return 1
     new, service = not update and (again or not same), facts["unit"] if same else os.urandom(8).hex()
     print("\nOn %s (%s), this will, with sudo there:" % (ssh.target, facts["me"]["name"]))
@@ -336,14 +337,18 @@ def on(target, again, ssh, sync, update):
         print("Nothing changed on %s." % ssh.target)
         return 0
     text = None if update else unit(facts["python"], cfg["url"], cfg["server"], service, url)
-    done = False
+    done, was = False, {}
     try:
+        for sig in (signal.SIGHUP, signal.SIGTERM):     # the terminal closed: as Ctrl-C, so the token is cleaned away
+            was[sig] = signal.signal(sig, signal.default_int_handler)
         if new and not token(ssh, facts, url):
             return 1
         done = put_there(ssh, facts, new, text)
     finally:                # a lost connection and Ctrl-C too
         if not done:
             clean(ssh)
+        for sig, handler in was.items():
+            signal.signal(sig, handler)
     if not done:
         return 1
     if told(service, sync):

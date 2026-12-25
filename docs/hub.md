@@ -410,10 +410,11 @@ nightdrive hub setup you@server rules ha off
   exists only for it. It isn't synced or kept on your computer, and that machine's root could still get at it.
 - **Needs there:** sudo (it asks), systemd 250 or newer, the system's Python 3, and a way to Home Assistant: https, or
   plain http over Tailscale. `ha on` tries your computer's Home Assistant addresses from there, but not
-  `localhost`: on a shared machine anyone could answer at that port.
+  `localhost`: on a shared machine anyone could answer at that port. Home Assistant on the Hub's own machine needs https.
 - **When something fails:** your phone is told once. Nothing is tried again later, so no light comes on hours late: a
   time that passed over two minutes ago with the service stopped is skipped, and so is a change the Hub finds only after
-  a longer break. Home Assistant out of reach for 15 minutes
+  a longer break. A device that was away by itself (its battery, its network) and comes back changed counts as changed
+  then, as in Home Assistant's own automations. Home Assistant out of reach for 15 minutes
   is told too, when a rule waits for its states.
 - **With the Hub's machine off** these rules don't run anywhere.
 - **Updating:** `nightdrive update` lists `nightdrive hub setup you@server rules ha update`, as it needs sudo.
@@ -421,7 +422,7 @@ nightdrive hub setup you@server rules ha off
 
 **The Hub moved to another machine:** the token doesn't move with it. On the new machine run `rules on`, then
 `rules ha on` with a new token. On the old one run `rules ha off` and `rules off`, and delete the old token in Home
-Assistant. An old machine you can't reach stops its rules once the old Hub has been gone for an hour.
+Assistant. An old machine you can't reach stops its rules, and tells your phone, once the old Hub has been gone for an hour.
 
 **A computer that is no more** (lost, or installed anew) leaves its rules running. `nightdrive rules hub forget` lists
 the other computers with rules on the Hub, and with a name after it stops that one's.

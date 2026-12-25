@@ -64,6 +64,9 @@ class Service(Shelf):
     def strange(self):
         self.runner.give({})
 
+    def left(self, why):
+        self.runner.stop(why)
+
     # Home Assistant
 
     def turn(self):
@@ -83,6 +86,7 @@ class Service(Shelf):
         r.tick()
 
     def watch(self, wants):
+        had = bool(self.home.conn)
         try:
             if not self.home.conn:
                 self.home.connect()
@@ -91,7 +95,7 @@ class Service(Shelf):
             refused = isinstance(e, ha.Refused)
             if not self.fails:
                 log(str(e))
-            self.runner.lose()
+            self.runner.lose(time.monotonic() - self.home.heard if had else 0)
             self.again = time.monotonic() + (REFUSED if refused else RETRY[min(self.fails, len(RETRY) - 1)])
             self.fails += 1
             if self.away is None:
