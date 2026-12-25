@@ -46,6 +46,20 @@ Item {
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
+    // Where the computer was found, until the map has left it, and the view before: `told` is what is kept on the disk and
+    // told outside the window, never that place
+    property var went: null
+    property var beforeHere: null
+    property bool hiding: false
+    readonly property var told: went ? beforeHere : view
+    onViewChanged: leave()
+    onTargetChanged: leave()
+    function leave() {
+        const v = target || view
+        if (hiding || !went || !v) return
+        const o = M.offset(v, went.lng, went.lat)
+        if (Math.abs(o.x) > width / 2 || Math.abs(o.y) > height / 2) went = null
+    }
     // The buttons at the top right: what they take from the right edge, with a gap to what is beside them, and where they end
     readonly property real toolsRoom: tools.width + 28
     readonly property real toolsFoot: tools.y + tools.height
@@ -132,7 +146,14 @@ Item {
     function toHere(h) {
         const up = Math.max(h.accuracy, 100) / 111320, side = up / Math.max(0.01, Math.cos(h.lat * Math.PI / 180))
         const v = M.boxView([h.lng - side, h.lat - up, h.lng + side, h.lat + up], Math.max(120, width - coverLeft - 2 * toolsRoom), Math.max(120, height - coverFoot - 170))
-        return !!v && goTo(beside(Object.assign(v, { zoom: Math.min(v.zoom, 16) })), 1600)
+        if (!v) return false
+        if (!went) beforeHere = target || view
+        const to = beside(Object.assign(v, { zoom: Math.min(v.zoom, 16) }))
+        hiding = true               // the move changes the view and the target one after the other
+        went = { lng: h.lng, lat: h.lat }
+        goTo(to, 1600)
+        hiding = false
+        return true
     }
     function toOpened() {
         if (!view) return

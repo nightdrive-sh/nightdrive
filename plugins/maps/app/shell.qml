@@ -117,6 +117,9 @@ ShellRoot {
         // The Place it is at, as the map's mark of it (a favourite, if it is one too)
         readonly property var herePlace: here.spot && here.spot.place ? favourites.list.find(f => f.place === here.spot.place) || null : null
         function goHere() { search.field.text = ""; lookup.close(); keys.toList(); here.find() }
+        // Another place looked at, or the route's end given otherwise, before the answer: it isn't wanted any more
+        Connections { target: lookup; function onPlaceChanged() { if (lookup.place && here.busy) here.clear() } }
+        Connections { target: route; function onPickingChanged() { if (here.then) here.clear() } }
         Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot) }
         Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active }
         // Route ------------------------------------------------------------------------------------------------------
@@ -449,7 +452,7 @@ ShellRoot {
     AppPlace {
         id: place
         name: "maps"
-        readonly property var closed: ({ view: map.view, shade: win.shade, mode: route.mode, chargers: chargers.on, besides: win.besides })
+        readonly property var closed: ({ view: map.told, shade: win.shade, mode: route.mode, chargers: chargers.on, besides: win.besides })
         state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept }, closed)
         rest: closed
         onLoaded: kept => {
@@ -494,8 +497,9 @@ ShellRoot {
         function openSettings(): void { settings.open() }
         // `maps address home|work`, and Settings › Network › Places: asks for it
         function address(which: string): void { if (["home", "work"].includes(which)) win.askAddress(which) }
-        // The locate button (the pictures of the tests, whose keys may have to wait)
-        function locate(): void { win.goHere() }
+        // The locate button, for the tests alone (MAPS_TESTS): a shell isn't to find out where the user is
+        readonly property bool tests: Quickshell.env("MAPS_TESTS") === "1"
+        function locate(): void { if (tests) win.goHere() }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
             lookup.close()
@@ -512,10 +516,10 @@ ShellRoot {
                                                       trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", favourites: favourites.list.map(f => f.name),
                                                   asking: address.visible ? address.which : "",
-                                                  // Where the user is never comes out here, only what is said of it
+                                                  // Where the user is never comes out here, only what is said of it; nor the view that shows it (map.told)
                                                   here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
                                                   route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, picking: route.picking, mode: route.mode,
-                                                      busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]) } : null }, map.view))
+                                                      busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]) } : null }, tests ? map.view : map.told))
         }
     }
     AppReload {}

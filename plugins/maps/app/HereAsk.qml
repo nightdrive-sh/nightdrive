@@ -22,7 +22,7 @@ AppPanel {
     component Line: Text { width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText; font.family: root.c.font }
     Line { text: "Look up where you are?"; color: root.c.title; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     Line {
-        text: "The names and ids of the Wi\u2011Fi networks around you go to " + root.here.service + ", an outside service, each time you ask. On the Wi\u2011Fi of a Place that has an address nothing is sent."
+        text: "The names and ids of the Wi\u2011Fi networks around you" + (root.here.modem ? ", and of the mobile network's cell," : "") + " go to " + root.here.service + ", an outside service, each time you ask. On the Wi\u2011Fi of a Place that has an address nothing is sent."
         color: root.c.text; font.pixelSize: Theme.size.body
     }
     Flow {

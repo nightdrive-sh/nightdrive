@@ -13,24 +13,27 @@ ROUGH = 1000        # m: past it the answer is an area, not a place to put a dot
 
 
 def at_place():
-    """The Place whose Wi-Fi this is, or None. A network of two Places apart (eduroam) doesn't tell which"""
-    rows = favourites.places.load()
+    """The Place whose Wi-Fi this is, or None. A network of two Places apart (eduroam) doesn't tell which, nor one that a
+    Place without a centre has too"""
+    rows = favourites.places.here(favourites.places.load(), favourites.places.current_wifi())
+    if not all(r.get("centre") for r in rows):
+        return None
     spots = [{"lat": r["centre"]["lat"], "lng": r["centre"]["lon"], "accuracy": r["centre"]["radius"], "place": r["name"], "rough": False}
-             for r in favourites.places.here(rows, favourites.places.current_wifi()) if r.get("centre")]
+             for r in rows]
     if any(favourites.metres(spots[0], s) > max(spots[0]["accuracy"], s["accuracy"]) for s in spots[1:]):
         return None
     return spots[0] if spots else None
 
 
 def find(lookup=None):
-    """{lat, lng, accuracy, place, rough}: place is the Place's name, "" from GeoClue. {need: "ask" | "off", service} where only
+    """{lat, lng, accuracy, place, rough}: place is the Place's name, "" from GeoClue. {need: "ask" | "off", service, modem} where only
     GeoClue would know and the user hasn't been asked, or said no. lookup: the answer just given, before it is on the disk"""
     spot = at_place()
     if spot:
         return spot
     may = prefs.locate() if lookup is None else lookup
     if not may:
-        return {"need": "ask" if may is None else "off", "service": geoclue.service()}
+        return {"need": "ask" if may is None else "off", "service": geoclue.service(), "modem": geoclue.modem()}
     found = geoclue.locate()
     return {**found, "accuracy": round(found["accuracy"]), "place": "", "rough": found["accuracy"] > ROUGH}
 
@@ -40,5 +43,5 @@ def known():
     found = find()
     if "need" in found:
         raise fetch.Error("This Wi-Fi isn't one of your Places with an address, and Maps may not look up where you are"
-                          f" (the Wi-Fi networks around would go to {found['service']}). Allow it in Maps' settings: maps settings")
+                          f" (the Wi-Fi networks around, and with a modem the mobile cell, would go to {found['service']}). Allow it in Maps' settings: maps settings")
     return found

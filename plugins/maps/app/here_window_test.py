@@ -21,7 +21,7 @@ AT = {"view": {"lat": 65.0, "lng": 25.5, "zoom": 12}, "shade": ""}
 
 @unittest.skipUnless(appkeys.available() and shutil.which("dbus-daemon") and importlib.util.find_spec("gi"), "needs Quickshell (qs), dbus-daemon and python3-gobject")
 class Here(unittest.TestCase):
-    def open(self, answers=(SPOT,), wifi="", **settings):
+    def open(self, answers=(SPOT,), wifi="", env=None, **settings):
         base, self.routes = route_service.start(self)
         self.geoclue = geoclue_service.Service(answers)
         self.addCleanup(self.geoclue.close)
@@ -33,7 +33,7 @@ class Here(unittest.TestCase):
             (conf / "places.json").write_text(json.dumps({"places": [HOME]}))
             (conf / "settings/maps.json").write_text(json.dumps({"homeAsked": True, **settings}))
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": AT, "place": AT, "at": 1}))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": base,
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TESTS": "1", "CLAUDECODE": "1", **(env or {}), "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": base,
                                                          "NIGHTDRIVE_PLACES_WIFI": wifi, **self.geoclue.env}, stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
         app.until(lambda s: len(s["nav"]) == 2 and self.where(app).get("zoom"))
@@ -68,7 +68,6 @@ class Here(unittest.TestCase):
         self.here(app, shown=True, words="")
         self.assertEqual(self.at(app), (60.187, 24.927))
         self.assertTrue(self.kept(app))
-        self.assertNotIn("60.18", json.dumps(self.where(app)["here"]))
         app.press("Escape")
         self.here(app, shown=False)
         app.press("L")
@@ -105,6 +104,31 @@ class Here(unittest.TestCase):
         app.until(lambda s: "isn't installed" in self.where(app)["here"]["words"])
         self.here(app, shown=False)
 
+    def test_where_it_is_stays_in_the_window(self):
+        app = self.open(locate=True, env={"MAPS_TESTS": ""})
+        app.call("maps", "locate")
+        self.assertFalse(self.where(app)["here"]["busy"], "no shell presses the button")
+        app.press("L")
+        self.here(app, shown=True)
+        app.state(1500)             # AppPlace writes
+        self.assertEqual(self.at(app), (65.0, 25.5), "told as it was before")
+        kept = (app.home / ".local/state/maps/place.json").read_text()
+        self.assertNotIn("60.18", kept)
+        app.press("Escape", "Right")
+        self.assertEqual(self.at(app), (65.0, 25.5), "nor once the dot is gone")
+        app.call("maps", "go", "61.5", "23.77", "14")
+        self.assertEqual(self.at(app), (61.5, 23.77))
+
+    def test_an_answer_too_late_is_not_taken(self):
+        app = self.open(answers=((61.0, 25.0, 900),), locate=True)      # not so good that it isn't waited for a better one
+        app.press("H")
+        app.until(lambda s: self.where(app)["found"] == ["Current location"])
+        app.press("Return")
+        app.until(lambda s: self.where(app)["here"]["busy"])
+        app.press("Escape")
+        self.here(app, busy=False, shown=False)
+        self.assertIsNone(self.where(app)["route"])
+
     def test_a_route_from_here(self):
         app = self.open(locate=True)
         app.press("H")              # home, from where?
@@ -115,7 +139,9 @@ class Here(unittest.TestCase):
         self.assertEqual((r["from"], r["to"]), ("Current location", "Home"))
         ends = self.routes[-1][1]["locations"]
         self.assertAlmostEqual(ends[0]["lat"], SPOT[0], 4)
+        app.state(1500)
         self.assertFalse((app.home / ".local/state/maps/recents.json").exists(), "Recents hasn't where the user was")
+        self.assertNotIn("Current location", (app.home / ".local/state/maps/place.json").read_text())
 
 
 if __name__ == "__main__":

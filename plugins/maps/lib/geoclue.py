@@ -44,6 +44,11 @@ def service(conf=CONF):
     return SERVICES.get(host, host)
 
 
+def modem(net=Path("/sys/class/net")):
+    """Whether there is a mobile modem: its cell is then sent with the networks"""
+    return any(net.glob("ww*"))
+
+
 def _agent():
     path = os.environ.get(AGENT_ENV, AGENT)
     if not path or not os.access(path, os.X_OK):

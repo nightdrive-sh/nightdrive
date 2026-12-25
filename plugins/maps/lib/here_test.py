@@ -57,7 +57,7 @@ class Where(unittest.TestCase):
     def test_not_asked_before_the_user_has_said_yes(self):
         s = self.service((61.0, 25.0, 30))
         no_centre = {"name": "Cabin", "wifi": ["Net"]}
-        self.assertEqual(self.ask(s, places=[no_centre], wifi="Net"), {"need": "ask", "service": geoclue.service()})
+        self.assertEqual(self.ask(s, places=[no_centre], wifi="Net"), {"need": "ask", "service": geoclue.service(), "modem": geoclue.modem()})
         self.assertEqual(self.ask(s, locate=False)["need"], "off")
         self.assertEqual(self.ask(s, "--lookup=no", locate=True)["need"], "off", "what was just answered goes first")
         r = self.run_(s, "where")
@@ -80,6 +80,8 @@ class Where(unittest.TestCase):
     def test_one_network_at_two_places_apart_doesnt_tell(self):
         s = self.service((61.5, 23.77, 30))
         self.assertEqual(self.ask(s, places=[CAMPUS, OFFICE], wifi="eduroam")["need"], "ask")
+        nowhere = {"name": "Office", "wifi": ["eduroam"]}
+        self.assertEqual(self.ask(s, places=[CAMPUS, nowhere], wifi="eduroam")["need"], "ask", "it may be the one without a centre")
         near = {**OFFICE, "name": "Lab", "centre": {"lat": 60.1805, "lon": 24.8301, "radius": 150}}
         self.assertEqual(self.ask(s, places=[OFFICE, near], wifi="eduroam")["place"], "Office")
 
@@ -95,9 +97,10 @@ class Where(unittest.TestCase):
     def test_never_to_claude(self):
         s = self.service((61.5, 23.77, 30))
         for env in ({"CLAUDECODE": "1"}, {"NIGHTDRIVE_MCP": "1"}):
-            r = self.run_(s, "where", "--json", places=[HOME], wifi="Net", locate=True, **env)
-            self.assertEqual((r.returncode, r.stdout), (1, ""))
-            self.assertNotIn("60.17", r.stderr)
+            for hidden in ((), ("--window",), ("--window", "--lookup=yes")):
+                r = self.run_(s, "where", "--json", *hidden, places=[HOME], wifi="Net", locate=True, **env)
+                self.assertEqual((r.returncode, r.stdout), (1, ""))
+                self.assertNotIn("60.17", r.stderr)
         self.assertEqual(s.asked(), [])
         tools = json.loads((LIB / "../mcp.json").read_text())["tools"]
         self.assertTrue(all(t["command"][:2] == ["maps", "claude"] and "where" not in t["command"] for t in tools))

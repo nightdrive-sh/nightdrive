@@ -104,8 +104,9 @@ Item {
     }
     function at(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
 
-    // Over a restart (AppPlace): the ends and the mode; the way is read again, from the disk mostly
-    readonly property var kept: open && from && to ? { from: bare(from), to: bare(to) } : null
+    // Over a restart (AppPlace): the ends and the mode; the way is read again, from the disk mostly. Not one from Current
+    // location (now): it would be on the disk, and no longer true
+    readonly property var kept: open && from && to && !from.now && !to.now ? { from: bare(from), to: bare(to) } : null
     function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, lat: p.lat, lng: p.lng } }
     function restore(k) {
         const whole = p => p && typeof p.name === "string" && typeof p.lat === "number" && typeof p.lng === "number"

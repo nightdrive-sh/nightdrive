@@ -123,9 +123,9 @@ def tell_chargers(d):
 
 def locate(a):
     import here
-    # The user keeps where they are from Claude: its tools have no such thing, nor has its shell. The window is the user's
-    # own, whoever's shell it was started from (a test)
-    if not a.window and (os.environ.get("CLAUDECODE") or os.environ.get("NIGHTDRIVE_MCP")):
+    # The user keeps where they are from Claude: its tools have no such thing, nor has its shell. The window, whoever's shell
+    # it was started from, takes these away from its own question (app/Here.qml)
+    if (os.environ.get("CLAUDECODE") or os.environ.get("NIGHTDRIVE_MCP")):
         raise fetch.Error("Where the user is isn't told to Claude. Ask them for an address.")
     return here.find({"yes": True, "no": False}.get(a.lookup)) if a.window else here.known()
 

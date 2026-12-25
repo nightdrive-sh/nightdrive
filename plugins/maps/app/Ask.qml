@@ -6,6 +6,7 @@ import Quickshell.Io
 Item {
     id: root
     property var command: []
+    property var environment: ({})      // over the window's own; null takes one away
     property var job: null
     property var next: null
     readonly property bool busy: job !== null || next !== null
@@ -24,6 +25,7 @@ Item {
     }
     Process {
         id: proc
+        environment: root.environment
         stdout: StdioCollector { id: out }
         stderr: StdioCollector { id: err }
         onExited: code => {
