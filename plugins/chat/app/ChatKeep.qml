@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.kit
 
 // Where Chat is, kept over a restart, an update and a crash (the kit's AppPlace, #5906): the conversation open, how it
@@ -88,6 +87,4 @@ Scope {
         running: root.waiting && root.store.rows.length > 0
         onTriggered: { root.finish(); if (!root.store.picked) root.store.pickAt(0) }
     }
-    // `chat restart` (kit/app.sh)
-    IpcHandler { target: "leave"; function quit(): void { root.leave(); root.win.quit() } }
 }

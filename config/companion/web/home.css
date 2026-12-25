@@ -118,8 +118,10 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
   .tile { border-radius: 16px; }
   .tile.tall { grid-column: span 6; min-height: 180px; }
   .tile.low { grid-column: span 3; }
-  .tile.low { --ic: 44px; min-height: 72px; padding: 10px 14px; column-gap: 12px; }
-  .tile.deck { --ic: 56px; }
+  /* As low as two lines let it be (#5960): the icon larger than in its box, with no box */
+  .tile.low { --ic: 32px; min-height: 62px; padding: 0 14px; column-gap: 12px; }
+  .tile.low:not(.deck) .tile-ic { background: none; }
+  .tile.low:not(.deck) .tile-ic svg { width: 28px; height: 28px; }
   .tile.deck, .tile.low.odd { grid-column: span 6; }
   .tile-ic { left: 14px; border-radius: 11px; }
   /* Tasks' rows (#4283): the tile as high as its first five, the head's chip counting them all */

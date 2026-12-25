@@ -24,8 +24,9 @@ ShellRoot {
         // Closed is quit, as in every app (#5190): left running without a window, the next `chat` found no window to
         // bring forward and killed and started it again, a wait of seconds; and chatd kept notifying with Chat closed
         onClosed: win.quit()
-        // The reading place written first (#5228): the window's last scroll may not be on the disk yet
-        function quit() { keeper.close(); conv.keepNow(); Qt.quit() }
+        // The reading place written first (#5228): the window's last scroll may not be on the disk yet. Then what is
+        // written and not sent, which quits once it is there (#5964)
+        function quit() { keeper.close(); conv.keepNow(); drafts.quit() }
 
         // No one at the conversation: another window has the keyboard, or nothing was touched for a minute (#5716). A
         // video playing elsewhere (an inhibitor) doesn't make them a reader
@@ -94,9 +95,6 @@ ShellRoot {
             // Someone not here has no field: it would take the keys with it
             else if (store.view === "conv" && !conv.field.enabled) sideKeys.forceActiveFocus()
         }
-        // What is written and not sent stays with its conversation
-        property var drafts: ({})
-        property string draftOf: ""
         // The first row open once soju has told the rows, as the window opens
         property bool firstPicked: false
         // A notification's Open (#5164) for a channel not told yet (the window just started): opened when it comes
@@ -116,11 +114,6 @@ ShellRoot {
                 if (win.firstPicked || !chat.started || store.picked || !store.rows.length) return
                 win.firstPicked = true
                 store.pickAt(0)
-            }
-            function onPickedChanged() {
-                if (win.draftOf) win.drafts[win.draftOf] = conv.field.text
-                win.draftOf = store.picked
-                conv.field.text = win.drafts[store.picked] || ""
             }
         }
         function open(id, write) {
@@ -168,6 +161,7 @@ ShellRoot {
             const ch = chat.channels.find(x => x.id === row.id)
             const p = chat.conversations.find(x => x.id === row.id)
             chat.leave(row.id)
+            drafts.left(row.id)
             store.gone(i)
             const back = () => { win.undo = null; store.pick(ch ? chat.join(ch.network, ch.name) : chat.talkTo(p.nick, p.network)) }
             win.undo = back
@@ -560,5 +554,12 @@ ShellRoot {
 
     // Where the window is, over a restart, a crash and a reload (#5906)
     ChatKeep { id: keeper; win: win; chat: chat; store: store; conv: conv; search: messageSearch; panes: panes }
+    // What is written and not sent, over them too (#5964). `chat restart` and `quit` (kit/app.sh) end the app through it
+    ChatDrafts {
+        id: drafts
+        chat: chat; store: store; field: conv.field
+        leave: () => { keeper.leave(); win.quit() }
+        onFailed: why => toast.show(why)
+    }
     AppReload {}
 }

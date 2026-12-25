@@ -104,6 +104,32 @@ def helpers(parents, procs=None):
     return out
 
 
+def shells(procs):
+    """The desktop's own Quickshell, not an app's (`qs -p …`)."""
+    return [p for p in procs.values() if p.comm == "qs" and len(p.args.split()) == 1]
+
+
+def watchers(procs=None):
+    """The command lines of what the desktop's Quickshell keeps running itself (udevadm, wl-paste)."""
+    procs = processes() if procs is None else procs
+    return sorted({p.args for _, p in helpers({str(s.pid): s.pid for s in shells(procs)}, procs)})
+
+
+def not_one_each(kept, procs=None):
+    """[what is wrong] unless each of the command lines in `kept` runs exactly once, under the Quickshell there is now:
+    a killed one's that lives on is one too many."""
+    procs = processes() if procs is None else procs
+    now, out = [s.pid for s in shells(procs)], []
+    if len(now) != 1:
+        out.append(f"{len(now)} Quickshells run")
+    for args in kept:
+        same = [p for p in procs.values() if p.args == args]
+        if len(same) != 1 or same[0].ppid not in now:
+            name = Proc(0, 0, 0, "", args).name
+            out.append(f"{len(same)} × {name} run, {sum(p.ppid in now for p in same)} of them the shell's")
+    return out
+
+
 def wait_back(killed, old, timeout):
     """{pid killed: seconds} of the Procs in `killed` that run again: as many new ones of its command line as there
     were. New is what isn't in `old` (kill_all's): a dead bash daemon's subshell lives on with its command line."""

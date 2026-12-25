@@ -6,7 +6,9 @@ import { SIZES, pack } from "./homepack.js";
 import { PHONE } from "./viewslide.js";
 
 const CELL = 80;                  // px a cell is about; their number across goes by fours, a wide tile's width
-const ROW = [72, 96];             // px a row may be: a cell's width within these, so 1×1 is about square
+// px a row is: a low tile's height without sizes too (home.css), so the first size given changes no other tile's height.
+// A cell's own width made a large phone's rows a third higher
+const row = () => PHONE.matches ? 62 : 88;
 
 // The largest size a tile has something to show at, and the one it has with none given: Now playing, with its buttons,
 // a phone's whole width as it was
@@ -31,13 +33,13 @@ function lowSpans(n) {
 }
 
 // The cells of the home as wide as it is now; a home under an app's view has no width, and keeps the last ones
-let last = { cols: 4, gap: 12, cell: CELL, row: CELL };
+let last = { cols: 4, gap: 12, cell: CELL, row: 62 };
 export function cells(box) {
   const s = getComputedStyle(box), w = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
   if (!(w > 0)) return last;
   const gap = parseFloat(s.columnGap) || 12;
   const cols = Math.max(4, 4 * Math.round((w + gap) / (CELL + gap) / 4)), cell = (w - gap * (cols - 1)) / cols;
-  return last = { cols, gap, cell, row: Math.round(Math.min(ROW[1], Math.max(ROW[0], cell))) };
+  return last = { cols, gap, cell, row: row() };
 }
 
 // Each tile's place for that order. sizes: { id: "4x2" }, pinned: the one being resized (homepack.js). Its other classes
@@ -52,7 +54,7 @@ export function place(box, list, sizes, pinned) {
   const spans = lowSpans(low.length), g = sized && cells(box);
   const talls = PHONE.matches ? tall.length : Math.ceil(tall.length / 2);
   const got = sized && pack(low.map(t => ({ id: t.id, ...SIZES[sizeOf(t, sizes)] })), g.cols, pinned);
-  if (sized) for (const [k, v] of [["cols", g.cols], ["row", `${g.row}px`], ["talls", talls]]) box.style.setProperty(`--${k}`, v);
+  if (sized) for (const [k, v] of [["cols", g.cols], ["row", `${g.row}px`], ["gap", `${g.gap}px`], ["talls", talls]]) box.style.setProperty(`--${k}`, v);
   for (const t of list) {
     const el = box.querySelector(`[data-tile="${t.id}"]`);
     el.classList.toggle("lone", tall.length % 2 === 1 && t === tall.at(-1));

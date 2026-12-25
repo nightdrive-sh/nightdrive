@@ -21,6 +21,7 @@ import "./viewhead.js";
 import { barBack } from "./viewbar.js";
 import { appInfo, keptState } from "./off.js";
 import { setRegion } from "./region.js";
+import "./totop.js";
 import { beforeReload } from "./notepage.js";
 import { reloadPage } from "./reload.js";
 

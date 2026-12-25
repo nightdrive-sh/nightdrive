@@ -260,7 +260,7 @@ Item {
         function onKeyboardChanged() { root.acted() }
         function onPointerAwayChanged() { root.acted() }
     }
-    Connections { target: composer; enabled: root.quietId !== ""; function onTextChanged() { root.acted() } }
+    Connections { target: composer; enabled: root.quietId !== ""; function onTextChanged() { if (!composer.putting) root.acted() } }
     Connections { target: touch; enabled: root.quietId !== ""; function onScrolled() { root.acted() } }
     HoverHandler {
         enabled: root.quietId !== ""

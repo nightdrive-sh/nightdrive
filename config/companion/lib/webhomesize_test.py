@@ -29,9 +29,10 @@ const pull = async (i, dx, dy, name, want, slow = 12) => {
   await glide(p, { x: p.x + (p.left ? -dx : dx), y: Math.min(p.y + dy, H - 12) }, slow);
   // Low on the screen it is held down at its edge until the size comes
   if (want) await until(`${tile(i)}.dataset.at >= "${want}"`, 3000);
-  await sleep(want ? 250 : 350);
+  await sleep(want ? 120 : 350);
   const got = { ...(await box(i)), over: await over() };
-  if (name) await shot(name);
+  // (a picture takes as long as the wait for the next size there)
+  if (name && p.y + dy < H - 45) await shot(name);
   await touch("touchEnd"); await sleep(400);
   return got;
 };
@@ -52,9 +53,11 @@ out.still = await ev(arranging);
 p = await handle("reader");
 await touch("touchStart", p.x, p.y); await glide(p, { x: p.x + 7, y: p.y + 3 }, 3); await sleep(100); await touch("touchEnd"); await sleep(400);
 out.wobble = await ev(`[document.querySelector("section.home").matches(".sized"), localStorage.getItem("nightdrive.home.order")]`);
-const b = await box("reader"), wide = +W > 600;
+const b = await box("reader"), low = async () => (await box("inbox")).h, wide = +W > 600;
+out.low = [await low()];
 out.dragged = await pull("reader", wide ? 176 - (b.w - 160) : b.w, 96, "resizing", 3);
 out.dropped = { ...(await box("reader")), over: await over(), order: await ev(seen) };
+out.low.push(await low());
 out.rows = await ev(`[...${tile("reader")}.querySelectorAll(".tf-row b")].map(e => e.textContent)`);
 out.clean = await ev(`[...document.querySelectorAll("section.home .tile")].every(e => !e.style.margin && !e.matches(".sizing, .landing"))
   && !document.querySelector("section.home").style.paddingBottom`);
@@ -126,6 +129,7 @@ class HomeSizeTest(unittest.TestCase):
         self.assertEqual(s.get("sides", []), [])
         self.assertEqual((s["dragged"]["at"], s["dragged"]["over"]), ("3", 0), s["dragged"])
         self.assertEqual((s["dropped"]["at"], s["dropped"]["over"]), ("3", 0), s["dropped"])
+        self.assertEqual(s["low"], [88, 88] if width > 600 else [62, 62])     # a size given makes no other tile higher
         self.assertEqual(len(s["rows"]), 3)
         self.assertTrue(s["clean"] and s["ended"])
         self.assertEqual(s["reloaded"], s["dropped"])
@@ -150,8 +154,8 @@ class HomeSizeTest(unittest.TestCase):
         s = self.check(1180, 820)
         self.assertLess(s["reloaded"]["w"], 400)            # half the home
 
-    def test_reduced_motion(self):
-        self.check(390, 844, "reduce")
+    def test_large_phone_reduced_motion(self):
+        self.check(440, 956, "reduce")
 
 
 if __name__ == "__main__":

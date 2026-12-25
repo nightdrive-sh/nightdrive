@@ -125,6 +125,11 @@ After a restart, an update or a crash Chat opens on the same channel or conversa
 search of its messages. Closed by you it opens on the same conversation. What came meanwhile stays unread until you
 touch a key or the mouse.
 
+What you had written and not sent is in its field again too, in each conversation, however Chat ended; nothing is sent
+until you send it. In a channel you left or a conversation you closed it waits until you open that again. It is kept on
+this computer, readable only by you (`~/.local/state/nightdrive/drafts/chat`), and in your encrypted backup if you have one. What looks like a password command
+(`/msg NickServ identify …`, `/oper`, `/pass`) isn't kept, nor what you write to a network's services.
+
 ### Search
 
 - ⌘F in a channel or a conversation searches its messages: all soju keeps, the ones you haven't scrolled back to too, newest first, each with who wrote it, when, and the words marked.

@@ -22,6 +22,9 @@ Item {
     readonly property int foot: 28
     implicitHeight: box.y + box.height + foot
     function focusField() { input.forceActiveFocus() }
+    // A draft back in the field (ChatDrafts), the cursor after it. putting: it isn't the user who writes
+    property bool putting: false
+    function put(t) { putting = true; input.text = t; input.cursorPosition = input.length; putting = false }
     function write(t) { input.forceActiveFocus(); input.insert(input.cursorPosition, t) }
     // Mention from a name's menu (#5227): "nick: " at the start, the cursor after all that is written
     function mention(nick) { const r = Mention.address(input.text, nick); input.text = r.text; input.cursorPosition = r.cursor }

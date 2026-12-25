@@ -183,6 +183,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 ## The app
 
 - **Microphone:** asked once and kept (the web app asks again now and then); dictation uses the device's own speech recognition.
+- **To the start:** a tap at the screen's very top (the status bar) scrolls what is in view to its start: the home, a list, a page or an open sheet. On an iPad it is the column under the tap. A conversation goes to its start too; its ↓ brings you back.
 - **Several computers:** it knows them all and shows one at a time. Tap the computer's name at the top (or *Change computer* when it can't reach it) to pick another, add one or set the [Hub](hub.md)'s address, each with whether it answers now. The addresses are kept in the device's Keychain.
 - **With a Hub,** it keeps its own copy of Tasks, Notes, Inbox and Podcasts and syncs them in the background. A change made without the Hub waits and goes when it answers.
 - **Offline:** it keeps a copy of the page, so it opens with the computer off. Sessions, Dictate and Actions are dimmed then. With a Hub, Sessions and Today show what the computer last wrote there (when they change, at most once a minute, and before it sleeps), dimmed and read only, with the time (a Tasks run's tile opens its task in Tasks).

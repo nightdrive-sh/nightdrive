@@ -18,11 +18,11 @@ Singleton {
     function fresh(windowAddr) { return Date.now() - at < freshMs && addr === String(windowAddr || "").replace(/^0x/, "") }
 
     // Every change of the primary selection, as a line. The text is read only so the app isn't left writing into a
-    // closed pipe, and goes nowhere
+    // closed pipe, and goes nowhere. setpriv ends it with the shell however that ends, a crash too (#5948)
     Process {
         id: watch
         property real started: 0
-        command: ["wl-paste", "--primary", "--watch", "sh", "-c", "cat >/dev/null; echo"]
+        command: ["setpriv", "--pdeathsig", "TERM", "wl-paste", "--primary", "--watch", "sh", "-c", "cat >/dev/null; echo"]
         running: true
         onStarted: started = Date.now()
         onExited: rewatch.start()

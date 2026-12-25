@@ -31,6 +31,7 @@ The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), the
 
 - It takes a container of its own, with a systemd and a login session in it (the sandbox itself has neither), and removes it after (`--keep` leaves it up). Yours stays as it is.
 - It kills (SIGKILL) every unit in `config/systemd/user` and `plugins/*/systemd` that runs all the time, the session's programs (`daemon(…)` in `config/hypr/autostart.lua`), what they run under them (Quickshell), and Claude's MCP server.
+- It kills the desktop's Quickshell three times in all: each of its own helpers (`udevadm`, `wl-paste`) has to run once after that, or it is a `FAIL`. One that lasts is started with `setpriv --pdeathsig TERM`, which ends it with the shell.
 - `ok`: back within its `RestartSec` and 10 s, and its state or its work as before (a sensor's signal comes, the bus has its states, a task added meanwhile reaches the Hub).
 - `skip`: not tested, as it doesn't run in the container (what only starts in a VM, dictation).
 - `gap`: what a killed one leaves running.

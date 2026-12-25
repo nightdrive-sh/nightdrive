@@ -739,6 +739,11 @@ the computer off, as Sessions' does.
 or the page's end. Studio's Control says it while it has a song (`web/studioawake.js`), and lets go a minute after Studio
 closed or the computer went; without it (a browser, an older app) it asks for the browser's Wake Lock.
 
+A tap on the status bar fires `nightdrive-top` on `window` with `{ x }` (#5971): the tap's place across the page in px
+(on an iPad, to about 1/24 of its width), `null` on an iPhone, where iOS doesn't tell it. The page scrolls what is in
+view to its start (`web/totop.js`). Nothing is called for it, so the bridge's version is the same; an app before it, and a
+browser, fire nothing.
+
 `SpeechRecognition` is the app's own dictation (Apple's speech recognition, natively) in the Web Speech API's shape:
 `lang`, `continuous`, `interimResults`, `start()`, `stop()`, `abort()`, and `onstart`, `onresult` (`results[0][0].transcript`:
 all the words so far; `results[0].isFinal`), `onerror` (`error`: `not-allowed`, `no-speech`, `network`,
