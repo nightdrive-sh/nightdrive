@@ -34,6 +34,12 @@ RUN dnf -y install lua && dnf clean all
 # the app opens with an error toast. Mail's notmuch/isync and VNC Display's cryptography aren't here: neither runs in it.
 RUN dnf -y install python3-icalendar khal vdirsyncer python3-vobject && dnf clean all
 
+# The COPR's newer packages: the layers above come from the cache, however old, until a list of theirs changes, so a new
+# Quickshell never got in (#5995). `sandbox build` gives another FRESH each time, which runs this one and those after it again.
+# The '*' keeps it to the COPR: without a name, --from-repo limits nothing and all of Fedora's packages move too.
+ARG FRESH=
+RUN echo "COPR as of ${FRESH:-the first build}" && dnf -y --refresh upgrade --from-repo='copr:*' '*' && dnf clean all
+
 # A regular user (Hyprland refuses to run as root); podman run --userns=keep-id maps it to the host user, so the
 # read-only repo is readable and the screenshots it writes belong to the host user
 RUN useradd -m -u 1000 nd && echo 'nd ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/nd

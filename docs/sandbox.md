@@ -215,4 +215,5 @@ compositor with xdg_wm_base v6 and wl_compositor v6: sway 1.11 and Weston 15 are
   `down` removes them again (only if still empty). They are git-ignored.
 - The image is tagged (and labelled) with a hash of the Containerfile and the package lists; `up` builds it when no image
   has that hash, and tags one built under another tag (the old `:latest`) instead of building it again.
-  `nightdrive sandbox build` rebuilds it by hand.
+  `nightdrive sandbox build` rebuilds it by hand, always with the newest packages of Nightdrive's COPR. The hash doesn't
+  know their versions, so `up` says when the image is behind the COPR (a new Quickshell, say).

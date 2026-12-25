@@ -15,7 +15,8 @@
 #   nightdrive sandbox down [--all]  removes this checkout's container; --all: those started from it with --name too
 #   nightdrive sandbox list [--json]  every sandbox container: its checkout, state, VNC port, memory; and the images
 #   nightdrive sandbox prune       removes the images no container uses (older Containerfiles), except the newest
-#   nightdrive sandbox build       rebuilds the image (up does it when the Containerfile or the package lists change)
+#   nightdrive sandbox build       rebuilds the image with the COPR's newest packages (up says when it has newer ones, and
+#                                  builds by itself when the Containerfile or the package lists change)
 #   nightdrive sandbox --name ID … a container of its own (nightdrive-sandbox-ID), e.g. one per session
 # Each checkout gets its own container: the main one nightdrive-sandbox, a worktree ~/dotfiles-ask nightdrive-sandbox-ask.
 # check, shot, ipc and exec start the sandbox first if it isn't up. The repo is mounted read-only: an edit in it reloads
@@ -37,7 +38,7 @@ here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive
 inside=/home/nd/nightdrive/config/sandbox/inside   # the same file as $here/inside, through the container's mount
-usage() { sed -n '4,24p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,25p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "nightdrive sandbox: $*" >&2; exit 2; }
 # This script again in a light turn on the GPU (gpu_turn.py: Apple Silicon Macs only), for the time of its start or crash's
 # run: a command with an underscore is the one that does it. It takes this one's place (exec), so a signal reaches it
@@ -79,7 +80,8 @@ build() {
   echo "Building the image $IMAGE:$(inputs) (from scratch ~10 min and ~4.5 GB, KWin brings much of KDE): log in $state/build.log"
   # --platform: without it the base is whatever fedora:44 was last pulled here, also another architecture's (an amd64 one
   # for a CI test), which fails under emulation ten minutes in; with it one that doesn't match is pulled again (#5768)
-  podman build --platform "linux/$arch" --label "nightdrive.inputs=$(inputs)" -t "$IMAGE:$(inputs)" -f "$here/Containerfile" "$repo" >"$state/build.log" 2>&1 \
+  # FRESH: the COPR's newer packages are looked for each time, not taken from the cache (Containerfile)
+  podman build --platform "linux/$arch" --build-arg "FRESH=$(date +%s)" --label "nightdrive.inputs=$(inputs)" -t "$IMAGE:$(inputs)" -f "$here/Containerfile" "$repo" >"$state/build.log" 2>&1 \
     || { tail -30 "$state/build.log"; die "the build failed (log: $state/build.log)"; }
 }
 # An image built from the same inputs under another tag (the old :latest) is tagged, not built again
@@ -89,6 +91,14 @@ image() {
   old=$(podman images -q --filter "label=nightdrive.inputs=$h" 2>/dev/null | head -1)
   [[ -n $old ]] && podman tag "$old" "$IMAGE:$h" && return
   build
+}
+
+# Says when the COPR has newer packages than the image: its tag knows only the lists' names, not their versions. Only
+# said, as a build takes minutes and others may be using theirs. Without a network nothing is said.
+behind() {
+  local new; new=$(timeout 10 podman exec "$NAME" dnf -q --refresh check-upgrade --repo='copr:*' 2>/dev/null \
+    | awk '$3 ~ /^copr:/ {printf "%s%s %s", n++ ? ", " : "", $1, $2}')
+  [[ -z $new ]] || echo "(the image is behind the COPR: $new. nightdrive sandbox build, then up, takes them)" >&2
 }
 
 # The first VNC port from VNC_PORT up that no container publishes and nothing on the host listens on
@@ -206,6 +216,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   echo "$kw $kh" > "$state/kwin"   # vnc size keeps to it: a container started before VNC_MAX has a smaller one
   if [[ -n $manager ]]; then login_session "$kw" "$kh"; else in_box start "$kw" "$kh"; fi || die "the session didn't start (logs in the container: /tmp/kwin.log, /tmp/hyprland.log)"
   echo "Sandbox $NAME up: $SHOT_MODE at scale $SHOT_SCALE, repo $repo (read-only)"
+  behind
 }
 # crash's container: the user's systemd, started without a login so link.sh can enable the services
 user_manager() {

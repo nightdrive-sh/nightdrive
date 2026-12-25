@@ -33,6 +33,10 @@ elif a[0] == "images":
     print("\\n".join(i if a[-1] == "{{{{.ID}}}}" else f"{{i}} localhost/nightdrive-sandbox:{{t}}" for i, t in images))
 elif a[0] == "exec" and a[-2:] == ["bash", "-s"]:
     open({log!r}, "a").write(("end " if "end apps" in sys.stdin.read() else "? ") + a[-3] + "\\n")
+elif a[0] == "info":
+    print("arm64")
+elif a[0] == "build":
+    open({log!r}, "a").write(a[a.index("--build-arg") + 1] + "\\n")
 elif a[0] in ("rm", "rmi"):
     open({log!r}, "a").write(a[0] + " " + a[-1] + "\\n")
 """
@@ -74,6 +78,12 @@ class Sandbox(unittest.TestCase):
         self.assertEqual(self.run_("down", "--all", containers=there),
                          ["end nightdrive-sandbox-k1", "rm nightdrive-sandbox-k1",
                           "end nightdrive-sandbox", "rm nightdrive-sandbox"])
+
+    def test_build_takes_the_coprs_newest_packages_past_the_cache(self):
+        self.assertRegex(self.run_("build")[0], r"^FRESH=\d+$")
+        # Its layer is run again only when it uses the argument, declared before it
+        text = (HERE / "Containerfile").read_text()
+        self.assertRegex(text, r"(?m)^ARG FRESH=\nRUN .*\$\{FRESH.*dnf -y --refresh upgrade")
 
     def test_prune_keeps_the_newest_and_those_in_use(self):
         images = [("aaa", "newest"), ("bbb", "used"), ("ccc", "old"), ("ddd", "older")]
