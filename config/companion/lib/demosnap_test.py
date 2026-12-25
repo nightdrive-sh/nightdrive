@@ -176,7 +176,9 @@ class WalkTest(unittest.TestCase):
         cdp = free_port()
         shots = os.environ.get("DEMOSNAP_SHOTS") or tempfile.mkdtemp()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            browser = subprocess.Popen([CHROMIUM, "--headless=new", "--disable-gpu", "--no-first-run",
+            browser = subprocess.Popen([CHROMIUM, "--headless=new", "--disable-gpu", "--enable-unsafe-swiftshader", "--no-first-run",
+                                        # Maps' tiles and search are the real services': not from a test
+                                        "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
                                         f"--user-data-dir={tmp}", f"--remote-debugging-port={cdp}", "about:blank"],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:

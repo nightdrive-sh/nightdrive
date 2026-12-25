@@ -13,6 +13,7 @@ import os
 import subprocess
 import threading
 
+import mapsfiles
 import sharedjs
 
 FONT_TYPES = {".otf": "font/otf", ".ttf": "font/ttf", ".woff2": "font/woff2", ".woff": "font/woff"}
@@ -53,9 +54,9 @@ def font_file(family, style):
 
 
 def _sha256(path, name=""):
-    """(sha256, size) of the file as it is served: a shared file's as the module it becomes (sharedjs.py)"""
-    if name in sharedjs.FILES:
-        data = sharedjs.served(name)
+    """(sha256, size) of the file as it is served: a shared file's as the module it becomes (sharedjs.py), Maps' (mapsfiles.py)"""
+    if name in sharedjs.FILES or name in mapsfiles.FILES:
+        data = sharedjs.served(name) if name in sharedjs.FILES else mapsfiles.served(name)
         if data is None:
             raise OSError(f"{name} is gone")
         return hashlib.sha256(data).hexdigest(), len(data)
@@ -67,10 +68,12 @@ def _sha256(path, name=""):
 
 
 class WebFiles:
-    """The page's files: WEB's own (flat, as index.html loads them) and the fonts, as `fonts/NAME`."""
+    """The page's files: WEB's own (flat, as index.html loads them) and the fonts, as `fonts/NAME`. more(): others that are there
+    only now and then, {name: path} (mapsfiles.py)"""
 
-    def __init__(self, web, headers, fonts=None):
+    def __init__(self, web, headers, fonts=None, more=dict):
         self.web = web
+        self.more = more
         self.headers = headers
         self._fonts = fonts              # name → path; found once with fc-match (a font rarely moves)
         self._lock = threading.Lock()
@@ -98,7 +101,7 @@ class WebFiles:
                 continue
             if os.path.isfile(path) and not name.startswith("."):
                 out.append((name, path, st))
-        for name, path in sorted(sharedjs.available().items()):
+        for name, path in sorted({**sharedjs.available(), **self.more()}.items()):
             try:
                 out.append((name, path, os.stat(path)))
             except OSError:

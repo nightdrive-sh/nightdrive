@@ -1,0 +1,86 @@
+/* The Maps view (maps.js, #6020): the map fills what the frame leaves, to the screen's edges on a phone. On a phone the search floats at the
+   foot (floatsearch.css) and a place is a sheet from the bottom; where there is room (.wide) both are at the map's left */
+/* The map's letters: MapLibre asks for a family by the style's own name, "Inter Medium"; the marks' are the desk's Inter */
+@font-face { font-family: "Inter"; font-weight: 100 900; src: url(/fonts/inter); }
+@font-face { font-family: "Inter Medium"; font-weight: 100 900; src: url(/fonts/inter); }
+@font-face { font-family: "Inter Bold"; font-weight: 100 900; src: url(/fonts/inter); }
+.mv-body { flex: 1; min-height: 0; position: relative; overflow: hidden; border-radius: 14px; background: var(--card); }
+.mv-body.light { background: #f3f1f2; }
+.mv-map { position: absolute; inset: 0; }
+.mv-map .mark::after { content: ""; position: absolute; inset: -9px; }      /* a finger's room round a mark */
+.mv-edge { position: absolute; z-index: 2; left: 0; top: 0; bottom: 0; width: 14px; }
+.mv-shade { display: none; }
+.mv-say { position: absolute; z-index: 2; left: 50%; top: 14px; transform: translateX(-50%); max-width: 90%; padding: 8px 14px; border-radius: 10px;
+          background: color-mix(in srgb, var(--card) 88%, transparent); color: var(--text); font-size: var(--fs-body); text-align: center; }
+.mv-credit { position: absolute; z-index: 1; right: 8px; top: 8px; padding: 2px 7px; border-radius: 6px; font-size: 11px; line-height: 16px;
+             color: var(--text); background: color-mix(in srgb, var(--bg) 75%, transparent); }
+.mv-body.light .mv-credit { color: #3a3540; background: #ffffffcc; }
+.mv-credit a { color: inherit; }
+
+/* What the search finds, over the field */
+.mv-found { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: 80px; max-height: calc(100% - 92px); overflow-y: auto; padding: 6px 0;
+            border-radius: 16px; border: 1px solid var(--border); background: var(--card); box-shadow: 0 10px 30px rgb(0 0 0 / .5); overscroll-behavior: contain; }
+.mv-found .af-item > .g { font-size: 20px; width: 24px; text-align: center; color: var(--dim); }
+.mv-none, .mv-hint { margin: 0; padding: 14px 18px; color: var(--dim); font-size: var(--fs-body); }
+.mv-hint { padding: 4px 12px; }
+
+/* The place */
+.mv-card { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; overscroll-behavior: contain;
+           padding: 8px 18px max(16px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-top: 1px solid var(--border);
+           background: var(--card); box-shadow: 0 -8px 30px rgb(0 0 0 / .45); }
+.mv-card[hidden], .mv-found[hidden], .mv-say[hidden] { display: none; }
+.mv-body.carded :is(.af-find, .mv-found) { display: none; }
+.mv-grip { width: 38px; height: 5px; margin: 0 auto 8px; border-radius: 3px; background: var(--border); }
+.mv-top { display: flex; align-items: flex-start; gap: 12px; }
+.mv-top > div { flex: 1; min-width: 0; }
+.mv-top h3 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600; color: var(--title); overflow-wrap: anywhere; }
+.mv-top p { margin: 3px 0 0; color: var(--dim); font-size: var(--fs-body); min-height: 1.45em; }
+.mv-top p .g { color: var(--primary); margin-right: 6px; font-size: 14px; vertical-align: -1px; }
+.mv-top .af-tool { background: var(--hover); }
+.mv-acts { display: flex; gap: 8px; margin: 14px 0 8px; }
+.mv-acts .pill { gap: 8px; text-decoration: none; }
+.mv-acts .pill:not(.main) { flex: none; }
+.mv-which { width: 44px; padding: 0; }
+.mv-app { justify-content: space-between; text-decoration: none; }
+.mv-app.pill.main { flex: none; }
+.mv-fact { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 11px 0; text-align: left; color: var(--text);
+           font-size: var(--fs-text); line-height: 1.45; text-decoration: none; }
+.mv-fact > .g { font-size: 18px; width: 22px; text-align: center; color: var(--dim); margin-top: 2px; }
+.mv-fact > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+a.mv-fact > span { color: var(--accent); }
+.mv-fact:is(a, button):active { filter: brightness(1.4); }
+.mv-fact > .mv-fold { font-size: 16px; }
+.mv-now { font-weight: 500; }
+.mv-now.ok { color: var(--ok); }
+.mv-now.shut { color: var(--caution); }
+.mv-week { display: grid; grid-template-columns: auto 1fr; gap: 5px 20px; padding: 0 0 10px 34px; color: var(--dim); font-size: var(--fs-body);
+           font-variant-numeric: tabular-nums; }
+.mv-week .today { color: var(--text); font-weight: 500; }
+.mv-week em { grid-column: 1 / -1; font-style: normal; }
+.mv-trouble { margin: 4px 0; color: var(--danger); font-size: var(--fs-body); }
+.mv-remove, .mv-remove > .g { color: var(--danger); }
+.mv-edit { display: flex; flex-direction: column; gap: 14px; }
+.sheet .mv-edit textarea { min-height: 90px; }
+.mv-edit .pill.main { flex: none; }
+
+/* The sidebar: a recent place's × at its end */
+.mv-row { display: flex; align-items: center; }
+.mv-row .af-row { flex: 1; min-width: 0; }
+.mv-forget { flex: none; width: 40px; height: 44px; color: var(--dim); font-size: 15px; }
+.mv-add span { color: var(--dim); }
+
+.mv-body.wide .af-find { left: 16px; right: auto; top: 16px; bottom: auto; width: 380px; }
+.mv-body.wide .mv-found { left: 16px; right: auto; width: 380px; top: 76px; bottom: auto; max-height: calc(100% - 92px); }
+.mv-body.wide.carded .af-find { display: block; }
+.mv-body.wide .mv-card { left: 16px; right: auto; top: 76px; bottom: auto; width: 380px; max-height: calc(100% - 92px); border: 1px solid var(--border);
+                         border-radius: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / .5); padding: 16px 18px 12px; }
+.mv-body.wide .mv-grip { display: none; }
+.mv-body.wide .mv-credit { top: auto; bottom: 8px; }
+/* On a phone the map goes to the screen's edges under the head */
+@media (max-width: 600px) {
+  .maps .mv-body { border-radius: 0; margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) calc(-1 * max(16px, calc(env(safe-area-inset-bottom) - 8px)))
+                   calc(-1 * max(16px, env(safe-area-inset-left))); }
+  .maps .af-find { bottom: max(18px, env(safe-area-inset-bottom)); }
+  html.kb .maps .mv-body { margin-bottom: -8px; }
+  html.kb .maps .af-find { bottom: 12px; }
+}

@@ -1,42 +1,21 @@
 """What a place of OpenStreetMap is in words: its kind and icon from its main tag, its address from the parts Photon and
 Nominatim give. Both services' places come out of here alike (place())."""
+import json
 import re
+from pathlib import Path
 
-# Where the house number comes before the street, and the postcode after the city
-NUMBER_FIRST = {"us", "gb", "ie", "ca", "au", "nz", "fr", "in", "za", "lu", "mc", "il", "th", "my", "sg", "ph", "hk"}
-
-KINDS = {
-    ("place", "house"): "Address", ("building", "yes"): "Building", ("highway", "bus_stop"): "Bus stop",
-    ("highway", "motorway"): "Motorway", ("highway", "pedestrian"): "Pedestrian street", ("highway", "footway"): "Footpath",
-    ("highway", "path"): "Path", ("highway", "cycleway"): "Cycleway", ("highway", "track"): "Track",
-    ("highway", "steps"): "Steps", ("highway", "platform"): "Platform", ("amenity", "cafe"): "Café", ("amenity", "atm"): "Cash machine", ("amenity", "fuel"): "Petrol station",
-    ("amenity", "pub"): "Pub", ("amenity", "place_of_worship"): "Place of worship", ("tourism", "attraction"): "Attraction",
-    ("tourism", "alpine_hut"): "Mountain hut", ("shop", "yes"): "Shop", ("shop", "convenience"): "Convenience store",
-    ("shop", "department_store"): "Department store", ("shop", "doityourself"): "Hardware store", ("shop", "mall"): "Shopping centre",
-    ("shop", "car_repair"): "Car repair", ("office", "government"): "Government office", ("office", "yes"): "Office",
-    ("leisure", "fitness_centre"): "Gym", ("natural", "water"): "Lake", ("aeroway", "aerodrome"): "Airport",
-}
-# Kinds that favourites and recents were saved with, in today's words (app/Lookup.qml has the same for recents)
-OLD_KINDS = {"Place": "", "Place on the map": "Dropped pin", "Sight": "Attraction"}
-# Shops whose own word says it; the rest get "shop" after theirs (Clothes shop)
-SHOPS = {"supermarket", "bakery", "butcher", "hairdresser", "kiosk", "florist", "greengrocer", "laundry", "optician",
-         "travel_agency", "pharmacy", "confectionery", "tailor"}
-GLYPHS = {
-    "restaurant": "utensils", "fast_food": "utensils", "food_court": "utensils", "cafe": "coffee", "bar": "beer", "pub": "beer",
-    "hotel": "bed", "hostel": "bed", "motel": "bed", "guest_house": "bed", "apartment": "bed", "museum": "landmark",
-    "school": "school", "university": "graduation-cap", "college": "graduation-cap", "library": "library",
-    "hospital": "hospital", "clinic": "hospital", "doctors": "hospital", "dentist": "hospital", "pharmacy": "pill",
-    "bank": "banknote", "atm": "banknote", "place_of_worship": "church", "cinema": "film", "fuel": "fuel",
-    "parking": "circle-parking", "bus_station": "bus", "bus_stop": "bus", "ferry_terminal": "ship", "bicycle_rental": "bike",
-    "tram_stop": "tram-front", "aerodrome": "plane", "park": "trees", "garden": "trees", "wood": "trees", "peak": "mountain",
-    "water": "waves", "beach": "waves", "bay": "waves", "fitness_centre": "dumbbell", "sports_centre": "dumbbell",
-    "house": "house", "attraction": "landmark", "castle": "landmark", "monument": "landmark",
-}
-KEY_GLYPHS = {"shop": "shopping-bag", "railway": "train-front", "highway": "route", "building": "building", "office": "building",
-              "waterway": "waves", "historic": "landmark", "place": "map", "boundary": "map", "aeroway": "plane"}
-# How close to look at what gives no extent of its own, by Photon's type and Nominatim's
-ZOOMS = {"country": 5, "state": 7, "region": 7, "county": 9, "city": 11, "town": 12.5, "village": 13.5, "district": 13.5,
-         "suburb": 13.5, "locality": 14.5, "neighbourhood": 14.5, "street": 15.5, "road": 15.5}
+# The words, icons and zooms of OpenStreetMap's tags: osmwords.json, which Companion's Maps view reads too
+# (config/companion/web/mapsplace.js). In it:
+# kinds: a main tag's words, where the tag's own value doesn't say it well
+# old_kinds: kinds that favourites and recents were saved with, in today's words (app/Lookup.qml has the same for recents)
+# shops: those whose own word says it; the rest get "shop" after theirs (Clothes shop)
+# glyphs, key_glyphs: a tag's icon by its value, else by its key
+# zooms: how close to look at what gives no extent of its own, by Photon's type and Nominatim's
+# number_first: where the house number comes before the street, and the postcode after the city
+_WORDS = json.loads(Path(__file__).with_name("osmwords.json").read_text(encoding="utf-8"))
+KINDS = {tuple(tag.split("=")): words for tag, words in _WORDS["kinds"].items()}
+OLD_KINDS, GLYPHS, KEY_GLYPHS, ZOOMS = (_WORDS[k] for k in ("old_kinds", "glyphs", "key_glyphs", "zooms"))
+SHOPS, NUMBER_FIRST = set(_WORDS["shops"]), set(_WORDS["number_first"])
 
 
 def kind(key, value, tags=None, level=""):

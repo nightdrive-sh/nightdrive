@@ -23,6 +23,8 @@ import devices
 import forgeview
 import homeorder
 import inbox
+import mapsview
+import mapsview_demo
 import mic
 import noteview
 import noteview_demo
@@ -56,7 +58,7 @@ USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
 # The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
 # for an app the computer has (web/home.js, #4282). Only these are told, not the whole list.
 PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
-TILE_PLUGINS = ("calendar", "deck", "studio", "reader", "forge", "recorder", "podcasts")
+TILE_PLUGINS = ("calendar", "deck", "studio", "reader", "forge", "recorder", "podcasts", "maps")
 DEMO_USAGE = [{"account": "default", "windows": [{"key": "session", "percent": 62}, {"key": "weekly", "percent": 31}]},
               {"account": "work", "windows": [{"key": "session", "percent": 8}, {"key": "weekly", "percent": 74}]}]
 
@@ -76,6 +78,8 @@ class State:
         self.tasklive = None if taskview is None else (tasklive.Demo if demo else tasklive.Live)(self.taskview)
         # The Podcasts view's made-up ones; None: the computer's own, asked for each time (podcastsview.py, #5741)
         self.podcasts = podcastsview_demo.Demo() if demo else None
+        # The Maps view's own places, through Maps' command or the demo's made-up ones (mapsview.py, #6020)
+        self.maps = mapsview_demo.Demo() if demo else mapsview.Computer()
         # The Notes view's (web/notes.js, #4074), from ~/Notes or the demo's own, through the `notes` command
         self.noteview = noteview_demo.Demo() if demo else noteview.Computer()
         # Today's events for the home's Today tile (#4284), through the `calendar` command or the demo's own
@@ -177,7 +181,7 @@ class State:
                 "presence": self.presence.look(),
                 # Nightdrive Inbox's unread count, and a stamp: the page reads the list again when it changes (inbox.py)
                 "inbox": self.inbox.state(),
-                # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge, recorder, podcasts)
+                # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge, recorder, podcasts, maps)
                 "plugins": self._plugins(),
                 # the home's tiles' order and sizes: {phone: [ids], pad: [ids], sizes: {phone: {id: size}}} (homeorder.py)
                 "home": self.home.state(),
@@ -193,6 +197,8 @@ class State:
         deck = self.deck.view.state()    # none without the Deck plugin
         if deck is not None:
             built["deck"] = deck
+        if "maps" in built["plugins"]:
+            built["maps"] = self.maps.stamp()       # the places may have changed: the page asks for them again (#6020)
         forge = self.forge.state()      # only while there is a print: printing, done on the bed or waiting (#5499)
         if forge is not None:
             built["forge"] = forge

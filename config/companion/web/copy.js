@@ -12,7 +12,7 @@ export function copyButton() {
 
 // The clipboard API where the page may use it (https, 127.0.0.1); otherwise a selected textarea and execCommand,
 // which a web view without the API still has
-async function write(text) {
+export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -34,7 +34,7 @@ document.addEventListener("click", async e => {
   if (!b) return;
   e.stopPropagation();
   e.preventDefault();
-  const ok = await write(b.parentElement.querySelector("pre").textContent);
+  const ok = await copyText(b.parentElement.querySelector("pre").textContent);
   if (!ok) return toast("Couldn't copy", true);
   b.innerHTML = icon("check", 15, 2.4);
   b.classList.add("done");

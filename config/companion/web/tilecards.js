@@ -1,4 +1,4 @@
-// The home's low cards for Sessions, Inbox, Notes, Recorder, Podcasts, Studio, Reader and Forge (home.js, #4282; cards of their own since #4189): the app's name
+// The home's low cards for Sessions, Inbox, Notes, Recorder, Podcasts, Studio, Reader, Maps and Forge (home.js, #4282; cards of their own since #4189): the app's name
 // and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
 // Desktop the app's own view over the page.
@@ -17,7 +17,9 @@ import { bridge as recorderBridge, data as recorder, live as recording, length a
 import { openPodcasts } from "./podcasts.js";
 import { bridge as podcastsBridge, data as podcasts, live as podcast, onPodcasts, load as loadPodcasts } from "./podcastsdata.js";
 import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
-import { notesFace, podcastsFace, podcastsTap, podcastsTick, readerFace } from "./tilefaces.js";
+import { openMaps } from "./maps.js";
+import { data as maps, onMaps } from "./mapsdata.js";
+import { mapsFace, mapsTap, notesFace, podcastsFace, podcastsTap, podcastsTick, readerFace } from "./tilefaces.js";
 
 // What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
 // and not a PM (a project manager waits for you most of the time: it would always count). app.js's title counts it too.
@@ -115,6 +117,10 @@ if (store.state?.plugins?.includes("podcasts") || !store.state) loadPodcasts();
 export const readerCard = card("reader", "bookmark", "Reader", readerState, {
   computer: true, plugin: "reader", when: () => !!FeedOrder, open: openReader, on: [onReader], face: readerFace,
 });
+// Maps (#6020): only with the plugin on the computer. The map and the search are the map services' own and the places kept here, so
+// it doesn't dim with the computer off
+const mapsState = () => { const n = maps.places.length; return maps.loaded ? `<span>${n ? `${n} place${n === 1 ? "" : "s"}` : "Find a place"}</span>` : ""; };
+export const mapsCard = card("maps", "map", "Maps", mapsState, { plugin: "maps", open: () => openMaps(), on: [onMaps], face: mapsFace, tap: mapsTap });
 // Forge's print (#5499): only while there is one (the state's `forge`: printing, done on the bed or waiting for its
 // time, forgeview.py shown), first of the low cards after Now playing, its percent and time left live; it opens the
 // print's page (forge.js). On the computer, so dimmed with it off

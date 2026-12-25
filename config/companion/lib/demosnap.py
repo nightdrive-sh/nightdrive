@@ -36,7 +36,7 @@ KEPT_HEADERS = ("Content-Type", "Content-Disposition", "Content-Security-Policy"
 SEEDS = ["/", "/api/state", "/api/presets", "/api/push", "/api/tasks", "/api/tasks/live", "/api/inbox",
          "/api/inbox?archived=1", "/api/notes", "/api/calendar/today", "/api/deck/playing", "/api/deck/library",
          "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio", "/api/reader", "/api/recorder",
-         "/api/podcasts", "/api/podcasts/search?q=moss", "/api/ask/podcasts"]
+         "/api/podcasts", "/api/podcasts/search?q=moss", "/api/ask/podcasts", "/api/maps"]
 LIMIT = 2000        # answers at most: a loop in the crawl stops here
 DATE = re.compile(r'(?<=")(20[2-5]\d)-(\d\d)-(\d\d)(?=[T"])')       # a whole text, or its date
 # Epoch seconds (10 digits, a fraction allowed) or ms (13) from 2020 to 2059, as a JSON number (after : [ or ,)
@@ -211,6 +211,7 @@ def record(out_path=None):
     """The demo, recorded: the snapshot as a dict (written to out_path when given)"""
     here = os.path.dirname(os.path.realpath(__file__))
     sys.path.insert(0, here)
+    import mapsfiles
     import server
     book = {}
     busy = threading.Condition()
@@ -227,7 +228,8 @@ def record(out_path=None):
     try:
         state = _first_state(base)
         manifest = json.loads(_get(base, "/api/app/manifest")[1])
-        todo = SEEDS + ["/" + quote(n) for n in manifest["files"]]
+        # Maps' map too, which the manifest has only where Maps is on (mapsfiles.py)
+        todo = SEEDS + ["/" + quote(n) for n in sorted({*manifest["files"], *mapsfiles.FILES})]
         todo += _names("/api/state", json.loads(state))
         seen = set()
         while todo and len(seen) < LIMIT:

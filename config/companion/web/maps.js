@@ -1,0 +1,312 @@
+// Nightdrive Maps on the page (#6020, protocol.md › Maps): the desktop's map (mapsmap.js) over the whole screen in the apps' frame
+// (appframe.js). The sidebar has Home, Work and Favourites, then Recents, as the window's; over the map the search at its foot
+// and the place picked, a sheet from the bottom on a phone and a card at the left where there is room.
+// The map, the search and the details come from the map services themselves, so all of it works with the computer off
+// (mapsnet.js), and so do the user's own places, from the kept list (mapsdata.js).
+import { esc, toast } from "./api.js";
+import { backButton, frame, frameHtml, setHead } from "./appframe.js";
+import { copyText } from "./copy.js";
+import { searchHtml, wireSearch } from "./floatsearch.js";
+import { glyph } from "./glyph.js";
+import { rewrite } from "./keepplace.js";
+import { pullDown } from "./sheetdrag.js";
+import { edgeSwipe } from "./swipe.js";
+import { linkTrouble } from "./viewhead.js";
+import { enter, leave } from "./viewslide.js";
+import { addressOf, cardHtml } from "./mapscard.js";
+import { data, forget, giveAddress, load, named, onMaps, own, remember, same, savedAs, takeAddress } from "./mapsdata.js";
+import { choose } from "./mapsdirections.js";
+import { openEdit } from "./mapsedit.js";
+import * as find from "./mapsfind.js";
+import * as M from "./mapsmap.js";
+
+const TYPING_MS = 300;         // a pause in the typing before the service is asked, a little over the desktop's
+const NARROW_PX = 1000;        // the frame narrower than this: the sidebar a drawer
+const WIDE_PX = 700;           // the map this wide has its search and card at the left, over it
+const CARD_PX = 380;
+const HINT = "Search for a place or address";
+let view = null;               // { el, body, place, busy, trouble, hours, words, found, wrong, giving, stop, drawer }
+
+export function openMaps(place) {
+  if (view) return;
+  history.pushState({ maps: true }, "");
+  const el = document.createElement("div");
+  el.className = "detail maps";
+  el.setAttribute("role", "dialog");
+  el.innerHTML = frameHtml({
+    title: "Maps", label: "Your places", back: backButton(),
+    actions: `<button class="af-tool mv-light"></button>`,
+    body: `<div class="mv-body af-float"><div class="mv-map"></div><div class="mv-edge"></div><div class="mv-say" hidden></div>
+      <div class="mv-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> ·
+        <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> ·
+        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a></div>
+      <div class="mv-found" hidden></div>${searchHtml({ placeholder: HINT, label: HINT })}
+      <div class="mv-shade"></div><section class="mv-card" aria-label="Place" hidden></section></div>`,
+  });
+  document.body.append(el);
+  enter(el);
+  const body = el.querySelector(".mv-body"), card = el.querySelector(".mv-card");
+  // The drawer isn't dragged out over the map, whose drags are its own: .mv-edge is only the swipe back's
+  view = { el, body, place: null, words: "", found: [], drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX, list: el.querySelector(".mv-edge") }) };
+  new ResizeObserver(() => body.classList.toggle("wide", body.clientWidth >= WIDE_PX)).observe(body);
+  body.classList.toggle("wide", body.clientWidth >= WIDE_PX);
+  el.addEventListener("click", click);
+  edgeSwipe(el, back);
+  el.addEventListener("leave", back);         // the top bar's ← (viewbar.js)
+  wireSearch(el, { find: search, delay: TYPING_MS });
+  el.addEventListener("submit", () => { if (view.found.length) result(0); else view.first = true; }, true);
+  const field = body.querySelector(".af-find input");
+  field.addEventListener("focus", () => { view.searching = true; render(); });
+  field.addEventListener("input", () => { view.first = false; if (!field.value.trim()) search(""); });
+  pullDown(card, el.querySelector(".mv-shade"), { heads: [card], log: card, close: () => { card.style.transform = ""; shut(); } });
+  render();
+  load();
+  start(place);
+}
+
+async function start(place) {
+  const mine = view;
+  try {
+    const zones = await find.words();
+    if (view !== mine) return;
+    const shown = await M.show(mine.body.querySelector(".mv-map"), M.keptView() || M.firstView(own("home"), zones), heard);
+    if (!shown || view !== mine) return;
+    marks = "";
+    render();
+    if (place) pick(place);
+  } catch (e) {
+    console.warn("Maps:", e);
+    if (view === mine) { mine.broken = "The map couldn't be loaded."; render(); }
+  }
+}
+
+function heard(said) {
+  if (!view) return;
+  if (said.broken) { view.broken = said.broken; render(); }
+  if (said.mark) { const p = data.places.find(f => f.key === said.mark); if (p) pick(p, { still: true }); }
+  if (said.asked) tapped(said.asked);
+  if (said.error || said.tiles) say();
+}
+
+const back = () => { if (history.state?.maps) history.back(); else end(); };
+addEventListener("popstate", () => { if (view && !history.state?.maps) end(); });
+if (history.state?.maps) history.replaceState(null, "");       // a reload opens the page, not the view
+function end() {
+  if (!view) return;
+  const { el, stop } = view;
+  stop?.abort();
+  view = null;
+  leave(el);
+  setTimeout(M.close, 600);       // once it has slid off with its picture
+}
+addEventListener("online", () => { if (view && M.map.failed) { M.again(); marks = ""; render(); } });
+
+// MARK: A place
+
+const size = () => ({ wide: view.body.clientWidth, high: view.body.clientHeight });
+function cover() {
+  const card = view.body.querySelector(".mv-card");
+  return card.hidden ? { left: 0, foot: 0 } : view.body.classList.contains("wide") ? { left: CARD_PX + 16, foot: 0 } : { left: 0, foot: card.offsetHeight };
+}
+
+// A place found, or one of the lists': its card, and the map goes there. still: tapped on the map, which stays
+function pick(p, { still = false, kept = false } = {}) {
+  blur();
+  view.searching = false;
+  view.drawer(false);
+  set(p);
+  if (!kept && !p.which) remember(p);
+  if (still) M.clear(p, size(), cover()); else M.toPlace(p, size(), cover());
+  details(p);
+}
+function set(p) {
+  view.stop?.abort();
+  Object.assign(view, { place: p, trouble: "", busy: false, hours: view.body.classList.contains("wide") });
+  render();
+}
+async function ask(work) {
+  const mine = view, stop = mine.stop = new AbortController();
+  mine.busy = true;
+  render();
+  let got = null;
+  try { got = await work(stop.signal); }
+  catch (e) { if (!stop.signal.aborted) mine.trouble = e.message; }
+  if (stop.signal.aborted || view !== mine) return null;
+  mine.busy = false;
+  return { got };
+}
+// A found place under the name it was asked by: one named by its address then shows the whole address
+const as = (found, name) => !name || name === found.name ? found : { ...found, name, address: found.full || found.address };
+
+async function details(p) {
+  if (!p.id) return;
+  const a = await ask(s => find.lookup(p.id, s));
+  if (!a) return;
+  if (a.got) view.place = { ...as(a.got, p.name), key: p.key, lat: p.lat, lng: p.lng, zoom: p.zoom, box: p.box };
+  else view.trouble ||= "This place is no longer in OpenStreetMap.";
+  render();
+}
+// A tap on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
+async function tapped(at) {
+  if (view.searching) { blur(); view.searching = false; return render(); }        // beside the results: only puts them away
+  if (view.place && !at.id) return shut();
+  const near = { id: at.id || "", name: at.name || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng,
+                 address: [], brief: "", cc: "", zoom: at.zoom, box: null };
+  set(near);
+  M.clear(near, size(), cover());
+  let a = await ask(s => at.id ? find.lookup(at.id, s) : find.here(at.lat, at.lng, at.zoom, s));
+  // A mark whose place is gone since, or that Nominatim leaves out: the address there, under the mark's name
+  if (a && !a.got && !view.trouble) a = await ask(s => find.here(at.lat, at.lng, 18, s));
+  if (!a) return;
+  if (a.got) {
+    view.place = { ...as(a.got, at.name), lat: at.lat, lng: at.lng, zoom: at.zoom, box: null };
+    remember(view.place);
+  }
+  render();
+}
+function shut() { if (view) { set(null); view.giving = ""; render(); } }
+
+// MARK: The search
+
+const blur = () => document.activeElement?.blur?.();
+async function search(text) {
+  const mine = view, words = text.trim().replace(/\s+/g, " ");
+  mine.words = words;
+  mine.asked?.abort();
+  mine.searching = true;
+  const mark = mine.asked = new AbortController();
+  const saved = words && !mine.giving ? named(words) : [];
+  Object.assign(mine, { found: saved, wrong: "", answered: false });
+  render();
+  if (words.length < 2) return;
+  try {
+    const got = await find.search(words, M.map.view, mark.signal);
+    mine.found = [...saved, ...got.filter(p => !saved.some(f => same(f, p)))];
+  } catch (e) {
+    if (mark.signal.aborted) return;
+    mine.wrong = e.message;
+  }
+  if (mark.signal.aborted || view !== mine) return;
+  mine.answered = true;
+  if (mine.first && mine.found.length) return result(0);
+  mine.first = false;
+  render();
+}
+function result(i) {
+  const p = view.found[i];
+  view.first = false;
+  if (!p) return;
+  if (!view.giving) return pick(p);
+  // Home's or Work's address, asked for from its row or its card
+  const which = view.giving, there = own(which);
+  const undo = giveAddress(which, p, !!there);
+  giveDone();
+  pick(own(which) || p);
+  toast(`${which === "home" ? "Home" : "Work"} address ${there ? "changed" : "saved"}`, false, { label: "Undo", run: undo });
+}
+function askAddress(which) {
+  set(null);
+  view.drawer(false);
+  view.giving = which;
+  const field = view.body.querySelector(".af-find input");
+  field.value = "";
+  field.placeholder = `Search for your ${which} address`;
+  search("");
+  field.focus();
+}
+function giveDone() {
+  view.giving = "";
+  const field = view.body.querySelector(".af-find input");
+  field.value = "";
+  field.placeholder = HINT;
+  Object.assign(view, { words: "", found: [] });
+}
+
+// MARK: Drawing
+
+const rowHtml = (p, at) => `<button class="af-item" ${at}>${glyph(p.glyph || "map-pin")}<span class="af-t"><b>${esc(p.name)}</b>${
+  [p.kind, p.brief].some(Boolean) ? `<span>${esc([p.kind, p.brief].filter(Boolean).join(" · "))}</span>` : ""}</span></button>`;
+function foundHtml() {
+  if (!view.words) return view.giving ? "" : data.places.map((p, i) => rowHtml(p, `data-own="${i}"`)).join("") + recents().map(p => rowHtml(p, `data-recent="${data.recents.indexOf(p)}"`)).join("");
+  return view.found.map((p, i) => rowHtml(p, `data-found="${i}"`)).join("") +
+    (view.wrong ? `<p class="mv-none">${esc(view.wrong)}</p>` : view.answered && !view.found.length ? '<p class="mv-none">Nothing found.</p>' : "");
+}
+const recents = () => data.recents.filter(r => !data.places.some(f => same(f, r)));
+
+function sideHtml() {
+  const row = (p, at, end = "") => `<div class="mv-row"><button class="af-row${view.place && same(p, view.place) ? " on" : ""}" ${at}>${glyph(p.glyph || "map-pin")}<span>${esc(p.name)}</span></button>${end}</div>`;
+  const usual = ["home", "work"].filter(w => data.loaded && !own(w)).map(w =>
+    `<button class="af-row mv-add" data-give="${w}">${glyph(w === "home" ? "house" : "briefcase")}<span>Add ${w} address</span></button>`);
+  const rows = data.places.map((p, i) => [p, row(p, `data-own="${i}"`)]), of = w => rows.filter(([p]) => p.which === w).map(([, h]) => h).join("");
+  const late = recents().map(p => row(p, `data-recent="${data.recents.indexOf(p)}"`,
+    `<button class="mv-forget" data-forget="${data.recents.indexOf(p)}" aria-label="Remove ${esc(p.name)} from Recents">${glyph("x")}</button>`)).join("");
+  const none = data.loaded ? !data.places.length && '<p class="mv-hint">No favourites yet. Save a place to see it here.</p>'
+    : '<p class="mv-hint">Your favourites come from the computer, once it is on.</p>';
+  return `<div class="af-sec">Favourites</div>${of("home") || usual.find(h => h.includes('"home"')) || ""}${of("work") || usual.find(h => h.includes('"work"')) || ""}${of("")}${none || ""}
+    <div class="af-sec">Recents</div>${late || '<p class="mv-hint">No recent places.</p>'}`;
+}
+
+// The map's own trouble, over it
+function say() {
+  const el = view.body.querySelector(".mv-say");
+  const words = view.broken || (M.map.failed && !M.map.some ? "No connection to the map." : "");
+  el.hidden = !words;
+  if (el.textContent !== words) el.textContent = words;
+}
+
+let marks = "", drawn = {};
+const put = (el, name, html) => { if (drawn[name] === html && el.childNodes.length) return; drawn[name] = html; rewrite(el, html); };
+function render() {
+  if (!view) return;
+  const { el, body, place } = view, mine = savedAs(place);
+  setHead(el, "Maps", data.waiting ? `${data.waiting} waiting for the computer` : "");
+  linkTrouble(el, data.waiting ? `${data.waiting} change${data.waiting === 1 ? "" : "s"} to your places waiting for the computer` : "");
+  put(el.querySelector(".af-rows"), "side", sideHtml());
+  const light = el.querySelector(".mv-light");
+  light.innerHTML = glyph(M.map.light ? "moon" : "sun");
+  light.setAttribute("aria-label", M.map.light ? "Dark map" : "Light map");
+  body.classList.toggle("light", M.map.light);
+  const found = body.querySelector(".mv-found"), html = view.searching ? foundHtml() : "";
+  found.hidden = !html;
+  put(found, "found", html);
+  const card = body.querySelector(".mv-card");
+  card.hidden = !place || !!view.searching;
+  body.classList.toggle("carded", !card.hidden);
+  if (place) put(card, "card", cardHtml(place, mine, view));
+  say();
+  // The map's: a mark for each, the picked one's lit, and a pin where there is none
+  const now = JSON.stringify(data.places.map(p => [p.key, p.name, p.glyph, p.lng, p.lat]));
+  if (now !== marks) { marks = now; M.marks(data.places); }
+  M.picked(mine?.key || "");
+  M.pin(place && !mine ? place : null);
+}
+onMaps(render);
+
+function click(e) {
+  if (!view) return;
+  const at = name => e.target.closest(`[data-${name}]`)?.dataset[name];
+  if (e.target.closest(".af-head [data-back]")) return back();
+  if (e.target.closest(".mv-light")) { M.setLight(!M.map.light); return render(); }
+  if (at("forget")) {
+    const p = data.recents[at("forget")], undo = forget(p);
+    return toast(`${p.name} removed from Recents`, false, { label: "Undo", run: undo });
+  }
+  if (at("own")) return pick(data.places[at("own")]);
+  if (at("recent")) return pick(data.recents[at("recent")], { kept: true });
+  if (at("found")) return result(+at("found"));
+  if (at("give")) return askAddress(at("give"));
+  const p = view.place, what = p && at("do");
+  if (!what) return;
+  const mine = savedAs(p);
+  if (what === "close") shut();
+  if (what === "hours") { view.hours = !view.hours; render(); }
+  if (what === "copy") copyText(addressOf(p)).then(ok => toast(ok ? "Address copied" : "Couldn't copy", !ok));
+  if (what === "directions") choose(p, () => { drawn.card = ""; render(); });
+  if (what === "edit") openEdit(mine?.saved ? mine : p);
+  if (what === "address") askAddress(mine.which);
+  if (what === "noaddress") {
+    const undo = takeAddress(mine.which);
+    shut();
+    toast(`${mine.name} address removed`, false, { label: "Undo", run: undo });
+  }
+}

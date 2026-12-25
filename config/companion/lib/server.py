@@ -21,10 +21,12 @@ import forgeview
 import control
 import inbox
 import linger
+import mapsfiles
 import media
 import mic
 import mic_socket
 import noteview
+import pagepolicy
 import podcastsview
 import pictures
 import push
@@ -51,18 +53,8 @@ NOTE_BODY = 4 * 1024 * 1024     # a note's save: its whole text (noteview.TEXT_M
 EDIT_BODY = 1024 * 1024         # a task's note and the one it was written from (taskview.NOTE_MAX characters each)
 ATTACH_BODY = 12 * 1024 * 1024  # a new task's picture in base64 (taskview.PICTURE_MAX, #4416)
 PICTURE_BODY = 12 * 1024 * 1024  # a message's picture in base64 (pictures.PICTURE_MAX, #4793)
-# The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
-# other page can frame it to catch a tap. blob: images are the page's own (a new task's pictures before they are sent,
-# taskpics.js, #4416): only its own script makes one
-SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-                               "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "no-referrer",
-}
 # The page's files, hashed for the app's copy (webfiles.py); its version is the state's `web`
-WEBFILES = webfiles.WebFiles(WEB, SECURITY_HEADERS)
+WEBFILES = webfiles.WebFiles(WEB, pagepolicy.HEADERS, more=mapsfiles.available)
 
 
 class State(state.State):
@@ -99,7 +91,7 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def end_headers(self):
-        for k, v in SECURITY_HEADERS.items():
+        for k, v in pagepolicy.HEADERS.items():
             self.send_header(k, v)
         super().end_headers()
 
@@ -185,6 +177,9 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
             if isinstance(body, bytes):
                 return self._send(code, body, "image/svg+xml")          # the demo's covers
             return media.send(self, *body) if isinstance(body, tuple) else self._send(code, body)
+        if parts[:2] == ["api", "maps"]:
+            # the Maps view's own places: Home, Work and Favourites (mapsview.py, #6020)
+            return self._send(*self.state.maps.get(parts[2:]))
         if parts[:2] == ["api", "reader"]:
             # the Reader view's stories, an article's text, a picture from Reader's cache (readerview.py, #5420)
             code, body = readerview.get(parts[2:], parse_qs(self.path.partition("?")[2]), self.state.demo, time.time())
@@ -255,6 +250,10 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         # The desktop's own code, shared as ES modules (sharedjs.py, #4198)
         if rel in sharedjs.FILES:
             data = sharedjs.served(rel)
+            return self._send(200, data, webfiles.content_type(rel)) if data else self._send(404, {"error": "Not found"})
+        # Maps' own map (mapsfiles.py, #6020)
+        if rel in mapsfiles.FILES:
+            data = mapsfiles.served(rel)
             return self._send(200, data, webfiles.content_type(rel)) if data else self._send(404, {"error": "Not found"})
         full = os.path.realpath(os.path.join(WEB, rel))
         if not full.startswith(WEB + os.sep) or not os.path.isfile(full):
@@ -339,7 +338,7 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
                                                    int(size) if size.isdigit() else 0, self.rfile))
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            most = (NOTE_BODY if self.path.startswith("/api/notes/") else
+            most = (NOTE_BODY if self.path.startswith(("/api/notes/", "/api/maps/")) else
                     ATTACH_BODY if self.path.split("?")[0] == "/api/tasks/attach" else
                     PICTURE_BODY if self.path.split("?")[0] == "/api/pictures" else
                     EDIT_BODY if self.path.split("?")[0] == "/api/tasks/edit" else MAX_BODY)
@@ -403,6 +402,9 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if len(parts) == 2 and parts[0] == "reader":
             # a story's mark from the Reader view: read, Saved, Read later (readerview.py, #5420)
             return self._send(*readerview.post(parts[1], body, self.state.demo))
+        if parts[:1] == ["maps"]:
+            # a place saved, changed or removed in the Maps view (mapsview.py, #6020)
+            return self._send(*self.state.maps.post(parts[1:], body))
         if parts[:1] == ["podcasts"]:
             # a subscription, Up Next, an episode heard, from the Podcasts view (podcastsview.py, #5741)
             return self._send(*podcastsview.post(parts[1:], body, self.state.podcasts))

@@ -1,5 +1,5 @@
-// The map's page: what WebMap.qml asks of it is `maps` below, and what it tells goes out as a line on the console
-// ("@maps " and JSON), which WebMap.qml reads. No web channel: that would be one more package for a handful of words.
+// The map: what is asked of it is `maps` below, and what it tells goes to `tell`. The window's page (page.js) and Companion's
+// Maps view (config/companion/web/mapsmap.js) both have it, so nothing here knows which one it is in.
 import * as maplibregl from './vendor/maplibre-gl.mjs'
 import { style } from './style.js'
 import { clearPill, drawEnds, drawMarks, lookMarks, markOf, pickMark, pinOf, zoomMarks } from './marks.js'
@@ -9,7 +9,7 @@ import { OTHER, redraw, setRoute, setStep } from './route.js'
 import { answerCounts, redrawCounts } from './gather.js'
 import { drawServices, redrawServices, serviceAt, setService, setServices } from './services.js'
 
-const tell = said => console.log('@maps ' + JSON.stringify(said))
+let tell = () => {}, box = null, more = {}
 let map = null, look = null, pinned = null, marks = [], ends = null
 
 const place = () => {
@@ -66,11 +66,11 @@ function drawPin(at) {
 
 function open(view) {
     map = new maplibregl.Map({
-        container: 'map', style: style(look, look.font, look.lang), center: [view.lng, view.lat], zoom: view.zoom,
+        container: box, style: style(look, look.font, look.lang), center: [view.lng, view.lat], zoom: view.zoom,
         minZoom: 1.5, maxZoom: 20, attributionControl: false, keyboard: false, fadeDuration: 150,
         doubleClickZoom: false,         // clicked() above
         // North stays up: nothing here turns it back yet
-        dragRotate: false, pitchWithRotate: false, touchPitch: false
+        dragRotate: false, pitchWithRotate: false, touchPitch: false, ...more
     })
     answerCounts(map, () => look)
     map.touchZoomRotate.disableRotation()
@@ -90,7 +90,7 @@ function open(view) {
     map.once('idle', () => tell({ drawn: true }))
 }
 
-window.maps = {
+export const maps = {
     // The window's look, font and language, and where to be: { lng, lat, zoom }
     start(given, view) {
         look = given
@@ -130,6 +130,16 @@ window.maps = {
     service(given) { setService(map, given) },
     // Where this computer is (here.js), or null. At a Place, its dot is that one's mark: picked too
     here(given) { setHere(map, given); pickMark(map) },
+    // Gone, with its graphics memory: the view it was in has closed, and start() makes another
+    end() {
+        clearTimeout(alone)
+        if (!map) return
+        drawMarks(null, [])
+        drawEnds(null)
+        map.remove()
+        map = pin = pinned = ends = last = null
+        marks = []
+    },
     // The same picture once more (WebMap.qml, as the window goes out of sight)
     again() { if (map) map.triggerRepaint() },
     // The step of it looked at, { lng, lat }, or null
@@ -144,11 +154,12 @@ window.maps = {
     }
 }
 
-// The window's keys stay with the window (MapView.qml takes the focus back after a click), and the page losing it isn't
-// the end of a drag, as MapLibre takes it to be
-window.addEventListener('blur', e => e.stopImmediatePropagation(), true)
-
-// A module's worker can't be read from a file: address by its own, but one from a blob: can
-const worker = await (await fetch('./vendor/maplibre-gl-worker.mjs')).blob()
-maplibregl.setWorkerUrl(URL.createObjectURL(new Blob([worker], { type: 'text/javascript' })))
-tell({ ready: true })
+// Before anything else: the element the map goes in, who hears what it tells, where MapLibre's worker is, and more of
+// MapLibre's options (how Companion's fetches its tiles)
+export function begin(el, hear, worker, options = {}) {
+    box = el
+    tell = hear
+    more = options
+    maplibregl.setWorkerUrl(worker)
+}
+export const { addProtocol } = maplibregl

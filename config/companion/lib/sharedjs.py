@@ -40,6 +40,8 @@ FILES = {
     # Reader's feeds' order and its read marks (the Reader view, #5420)
     "shared/FeedOrder.js": os.path.join(READER_APP, "FeedOrder.js"),
     "shared/ReadMarks.js": os.path.join(READER_APP, "ReadMarks.js"),
+    # A place's opening hours in words, and where on the map (the Maps view, #6020; the map itself is mapsfiles.py's)
+    **{f"shared/{n}.js": os.path.join(REPO, "plugins/maps/app", n + ".js") for n in ("Hours", "MapMath")},
     # Studio's sounds in its own words, curves and presets (the Studio view's Control, #5727)
     **{f"shared/{n}.js": os.path.join(STUDIO_APP, n + ".js")
        for n in ("synthrows", "wavesteps", "scope", "curvehandles", "presets", "fm_presets", "sampled",

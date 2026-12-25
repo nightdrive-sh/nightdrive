@@ -8,6 +8,8 @@ import { glyph } from "./glyph.js";
 import { data as notes, when } from "./notedata.js";
 import { data as reader, feedName, newCount, stories } from "./readerdata.js";
 import { ago } from "./readerart.js";
+import { data as maps } from "./mapsdata.js";
+import { openMaps } from "./maps.js";
 import { bridge, clock, cover, data as podcasts, left, live, onPlace, place, plays, secs, span, toggle } from "./podcastsdata.js";
 
 // A picture over its app's icon, which shows until it comes and when it doesn't (home.js)
@@ -43,6 +45,20 @@ export function notesFace(at) {
   const chip = `${n} note${n === 1 ? "" : "s"}`, [x] = top;
   if (at === 2) return line("note", "Notes", chip, x.title, by(`Edited ${when(x.modified)}`, x.folder));
   return list("note", "Notes", chip, top.map(x => row("", x.title, at > 3 ? x.excerpt : "", when(x.modified))));
+}
+
+// The user's own places, Home and Work first, as the sidebar's (#6020): a tap on one opens the map there
+const mark = p => `<span class="tf-pic">${glyph(p.glyph || "star")}</span>`;
+export function mapsFace(at) {
+  const n = maps.places.length, at4 = at > 3, chip = `${n} place${n === 1 ? "" : "s"}`;
+  if (!n) return "";
+  if (at === 2) return line("map", "Maps", chip, maps.places.slice(0, 4).map(p => p.name).join(" · "), "");
+  return list("map", "Maps", chip, maps.places.slice(0, at4 ? 4 : 3).map((p, i) => row(at4 ? mark(p) : "", p.name, at4 ? p.brief : "", at4 ? "" : p.brief, ` data-place="${i}"`)));
+}
+export function mapsTap(ev) {
+  const p = maps.places[ev.target.closest("[data-place]")?.dataset.place];
+  if (p) openMaps(p);
+  return !!p;
 }
 
 // What plays or played last, else the next one to hear. Only the iOS app plays: a browser has no buttons, and the new

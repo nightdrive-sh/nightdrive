@@ -1,0 +1,38 @@
+{
+  "kinds": {
+    "place=house": "Address", "building=yes": "Building", "highway=bus_stop": "Bus stop", "highway=motorway": "Motorway",
+    "highway=pedestrian": "Pedestrian street", "highway=footway": "Footpath", "highway=path": "Path", "highway=cycleway": "Cycleway",
+    "highway=track": "Track", "highway=steps": "Steps", "highway=platform": "Platform", "amenity=cafe": "Café", "amenity=atm": "Cash machine",
+    "amenity=fuel": "Petrol station", "amenity=pub": "Pub", "amenity=place_of_worship": "Place of worship", "tourism=attraction": "Attraction",
+    "tourism=alpine_hut": "Mountain hut", "shop=yes": "Shop", "shop=convenience": "Convenience store", "shop=department_store": "Department store",
+    "shop=doityourself": "Hardware store", "shop=mall": "Shopping centre", "shop=car_repair": "Car repair", "office=government": "Government office",
+    "office=yes": "Office", "leisure=fitness_centre": "Gym", "natural=water": "Lake", "aeroway=aerodrome": "Airport"
+  },
+  "old_kinds": {
+    "Place": "", "Place on the map": "Dropped pin", "Sight": "Attraction"
+  },
+  "shops": [
+    "bakery", "butcher", "confectionery", "florist", "greengrocer", "hairdresser", "kiosk", "laundry", "optician", "pharmacy", "supermarket", "tailor",
+    "travel_agency"
+  ],
+  "glyphs": {
+    "restaurant": "utensils", "fast_food": "utensils", "food_court": "utensils", "cafe": "coffee", "bar": "beer", "pub": "beer", "hotel": "bed",
+    "hostel": "bed", "motel": "bed", "guest_house": "bed", "apartment": "bed", "museum": "landmark", "school": "school", "university": "graduation-cap",
+    "college": "graduation-cap", "library": "library", "hospital": "hospital", "clinic": "hospital", "doctors": "hospital", "dentist": "hospital",
+    "pharmacy": "pill", "bank": "banknote", "atm": "banknote", "place_of_worship": "church", "cinema": "film", "fuel": "fuel",
+    "parking": "circle-parking", "bus_station": "bus", "bus_stop": "bus", "ferry_terminal": "ship", "bicycle_rental": "bike", "tram_stop": "tram-front",
+    "aerodrome": "plane", "park": "trees", "garden": "trees", "wood": "trees", "peak": "mountain", "water": "waves", "beach": "waves", "bay": "waves",
+    "fitness_centre": "dumbbell", "sports_centre": "dumbbell", "house": "house", "attraction": "landmark", "castle": "landmark", "monument": "landmark"
+  },
+  "key_glyphs": {
+    "shop": "shopping-bag", "railway": "train-front", "highway": "route", "building": "building", "office": "building", "waterway": "waves",
+    "historic": "landmark", "place": "map", "boundary": "map", "aeroway": "plane"
+  },
+  "zooms": {
+    "country": 5, "state": 7, "region": 7, "county": 9, "city": 11, "town": 12.5, "village": 13.5, "district": 13.5, "suburb": 13.5, "locality": 14.5,
+    "neighbourhood": 14.5, "street": 15.5, "road": 15.5
+  },
+  "number_first": [
+    "au", "ca", "fr", "gb", "hk", "ie", "il", "in", "lu", "mc", "my", "nz", "ph", "sg", "th", "us", "za"
+  ]
+}
