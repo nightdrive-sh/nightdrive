@@ -16,16 +16,27 @@ function service(name) {
     return /serv$/i.test(n) || /^[qx]$/i.test(n) || n.indexOf("@") > 0
 }
 
+// "NickServ:identify …" anywhere in a line
+const SERVED = /serv[\s:,]+(s?identify|auth|login|register|ghost|regain|recover|set)\s+\S/i
+
+// A command after other words too: Mention in the channel puts "name: " before what is in the field
 function lineGives(line) {
-    const m = /^(\/*)\s*@?([^\s:,]+)[:,]?(?:\s+([\s\S]*))?$/.exec(line.trim())
+    return SERVED.test(line) || startGives(line) || line.split(/\s+(?=[\/7?.&\\]+[a-z])/i).slice(1).some(startGives)
+}
+// The / with its Shift let go, or another key's by it, is one: 7 on a Nordic keyboard
+function startGives(line) {
+    const m = /^(\/+\s*|[\/7?.&\\]+(?=[a-z]))?@?([^\s:,]+)(?:[\s:,]+([\s\S]*))?$/i.exec(line.trim())
     if (!m) return false
-    const slash = m[1] !== "", word = m[2].toLowerCase(), rest = (m[3] || "").trim()
+    const slash = !!m[1], word = m[2].toLowerCase(), rest = (m[3] || "").trim()
     if (TELLS.indexOf(word) >= 0 || slash && (word === "q" || word === "m")) {
         const to = rest.split(/\s+/)[0], body = rest.slice(to.length).trim()
         return service(to) || slash && GIVES.test(body)
     }
     if (/serv$/.test(word)) return slash || GIVES.test(rest)            // /nickserv …, "NickServ: identify …"
-    if (!slash) return word === "identify" && /^\S+(\s+\S+)?$/.test(rest)     // the / forgotten
+    if (!slash) {                       // forgotten: just as many words as it takes, so "pass me the salt" is kept
+        const n = rest ? rest.split(/\s+/).length : 0
+        return word === "identify" && (n === 1 || n === 2) || word === "oper" && n === 2 || word === "pass" && n === 1
+    }
     if (word === "quote" || word === "raw") return lineGives("/" + rest.replace(/^[/:]+/, ""))
     if (word === "join" || word === "j") return /^\S+\s+\S/.test(rest)        // #channel key
     if (word === "mode") return /(^|\s)\S*\+[a-z]*k/i.test(rest)

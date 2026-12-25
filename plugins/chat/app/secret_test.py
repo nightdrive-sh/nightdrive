@@ -28,12 +28,17 @@ SECRET = [
     "msg nickserv identify hunter2", "identify hunter2", "nickserv identify hunter2", "NickServ: identify hunter2",
     "@NickServ identify hunter2", "//msg NickServ identify hunter2", "/ msg NickServ identify hunter2",
     "hello\n/msg NickServ identify hunter2", "/msg NickServ\nidentify hunter2", "/quote\nPASS hunter2",
+    # The / missed or its Shift let go (a Nordic keyboard's 7), and words before it (#5964's review)
+    "7msg NickServ identify hunter2", "?msg NickServ identify hunter2", ".msg NickServ identify hunter2", "7oper aurora hunter2",
+    "7pass hunter2", "bob: /msg NickServ identify hunter2", "hi /msg NickServ identify hunter2", "bob: 7pass hunter2",
+    "oper aurora hunter2", "pass hunter2", "PASS hunter2", "NickServ:identify hunter2", "hi NickServ: identify hunter2",
 ]
 PLAIN = [
     "", "hello", "/me waves", "/msg bob hello there", "/msg bob drop me a line", "/msg bob the login page is down again",
     "/join #kahvila", "/topic New words", "/mode -s", "/mode +o bob", "/kick bob go away", "/op bob", "/quote LIST",
     "pass me the salt", "identify the birds in this picture", "is NickServ down?", "the password page is broken",
-    "auth is broken", "/usr/bin/pass is a program", "jari: did you register?", "two\nlines",
+    "auth is broken", "/usr/bin/pass is a program", "jari: did you register?", "two\nlines", "7 people came", "at 7pm /me waves",
+    "look at https://example.org/pass and say", "I asked NickServ about it", "oper is a word for someone",
 ]
 
 

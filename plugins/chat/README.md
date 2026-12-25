@@ -127,7 +127,7 @@ touch a key or the mouse.
 
 What you had written and not sent is in its field again too, in each conversation, however Chat ended; nothing is sent
 until you send it. In a channel you left or a conversation you closed it waits until you open that again. It is kept on
-this computer only, readable only by you (`~/.local/state/nightdrive/drafts/chat`). What looks like a password command
+this computer, readable only by you (`~/.local/state/nightdrive/drafts/chat`), and in your encrypted backup if you have one. What looks like a password command
 (`/msg NickServ identify …`, `/oper`, `/pass`) isn't kept, nor what you write to a network's services.
 
 ### Search
