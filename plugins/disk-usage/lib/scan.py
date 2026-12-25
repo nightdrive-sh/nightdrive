@@ -88,8 +88,9 @@ def scan(path, progress=True, expect=0):
     # A small folder on a big disk: all in it was under the disk's share, and showed as one row of smaller items. The
     # window looks closer at a folder inside by itself, but not at the place it opens on (#5998)
     folded = sum(k["s"] for k in tree.get("c", []) if k["k"] == walk.FOLD_KIND)
-    if s.keep > max(LEAST, tree["s"] // EARLY_FOLD) and folded >= CLOSER * tree["s"]:
-        s = walk.Scan(path, max(LEAST, tree["s"] // EARLY_FOLD), report)
+    keep = max(LEAST, tree["s"] // EARLY_FOLD)
+    if s.folded_most >= keep and folded >= CLOSER * tree["s"]:      # else the second would fold the same again
+        s = walk.Scan(path, keep, report)
         tree = s.run()
     walk.prune(tree, tree["s"] // ROWS)
     result = {"path": path, "scanned": int(time.time()), "took": round(time.monotonic() - started, 1),

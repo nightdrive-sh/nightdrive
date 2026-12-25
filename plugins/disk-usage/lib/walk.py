@@ -108,6 +108,7 @@ class Scan:
         self.seen = set()          # (dev, inode) of hard-linked files counted already
         self.files = 0
         self.bytes = 0
+        self.folded_most = 0       # the biggest entry folded in the folder walked last: after run(), in the root
         self.unreadable = 0        # folders that couldn't be read (another user's, the system's)
         self.others = []           # other disks mounted inside, left out
         self.next_report = 0.0
@@ -131,7 +132,7 @@ class Scan:
 
     def walk(self, path, name, st):
         node = {"n": name, "k": "d", "s": st.st_blocks * 512, "i": 0}
-        kids, small_s, small_n = [], 0, 0
+        kids, small_s, small_n, small_most = [], 0, 0, 0
         try:
             it = os.scandir(path)
         except OSError:
@@ -173,6 +174,8 @@ class Scan:
                 else:
                     small_s += size
                     small_n += 1
+                    small_most = max(small_most, size)
+        self.folded_most = small_most
         if small_n:
             kids.append({"n": "", "k": FOLD_KIND, "s": small_s, "i": small_n})
         if kids:

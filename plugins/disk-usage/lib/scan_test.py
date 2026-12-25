@@ -50,6 +50,15 @@ class Scan(unittest.TestCase):
         self.assertEqual(sorted(k["n"] for k in r["tree"]["c"]), ["a", "b", "c"])
         self.assertEqual(r["files"], 3)
 
+    def test_many_small_ones_are_walked_once(self):
+        """Nothing in it is big enough for a row of its own: a second walk would end the same"""
+        for n in range(20):
+            write(f"{HOME}/Mails/{n}", 20_000)
+        big = {"size": 2 * 10**12, "free": 10**11, "used": 15 * 10**11}
+        with mock.patch.object(scan.walk, "disk", return_value=big), mock.patch.object(scan.walk, "Scan", wraps=scan.walk.Scan) as walked:
+            r = scan.scan(HOME + "/Mails", progress=False)
+        self.assertEqual((walked.call_count, [k["i"] for k in r["tree"]["c"]]), (1, [20]))
+
     def run_scan(self, *args, **kw):
         """scan.py as a command of its own, its output strict UTF-8 as in a terminal"""
         env = {**os.environ, "PYTHONIOENCODING": "utf-8:strict"}
