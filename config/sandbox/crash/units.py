@@ -25,6 +25,7 @@ STAND_IN = {
     "nightdrive-lan-mouse-watchdog.service": "needs Lan Mouse",
     "nightdrive-mail-push.service": "needs a mail account",
     "nightdrive-netdrive@.service": "needs a network drive",
+    "nightdrive-signals-graphics.service": "needs a Mac's GPU",
     "nightdrive-vnc-display@.service": "needs a VNC device",
 }
 DROP_IN = """[Unit]

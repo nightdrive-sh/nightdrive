@@ -10,11 +10,11 @@ On 25.12.2026 the GPU stopped at night and the user found a dark screen in the m
      apart. A heavy load alone makes it that slow now and then, so neither one miss nor misses without sign 1 count.
      That is also why there is no slow check of its own for a hang the kernel says nothing of: it couldn't be told
      from load, and the advice, a restart, loses work.
-Then graphics.stuck goes to the bus once, and Companion pushes it to the phone (companion/lib/pushwatch.py): the screen
-is dark, so a notification wouldn't be seen. Nothing is restarted: programs still run, and their work would be lost.
+Then the state graphics.stuck goes on, and Companion pushes it to the phone, once (companion/lib/stuckpush.py): the
+screen is dark, so a notification wouldn't be seen. Nothing is restarted: programs still run, and their work would be lost.
 
 Hyprland may stop only a while after the kernel's line, so it is looked at for WATCH_S after the last one. The hang is
-over once it has answered OVER times in a row; a file in the bus's folder (memory, gone with a restart of the computer)
+over once it has answered OVER times in a row, or no Hyprland runs as often; a file in the bus's folder (memory, gone with a restart of the computer)
 keeps that it was told, so a restart of this service doesn't tell it again.
 """
 import argparse, json, os, subprocess, sys, threading, time
@@ -58,11 +58,11 @@ def hyprland_answers(environ=None):
 
 class Graphics:
     """timed_out(line) for each of the kernel's lines, look() after it for as long as it gives the seconds to the next.
-    send(topic, data) → whether the bus took it; told: the file that says this hang was told."""
+    send(topic, data, kind) → whether the bus took it; told: the file that says this hang was told."""
 
     def __init__(self, send, told, answers=hyprland_answers, clock=time.monotonic):
         self.send, self.told, self.answers, self.clock = send, told, answers, clock
-        self.until, self.line = 0, ""
+        self.until, self.line, self.since = 0, "", ""
         self.misses = self.answered = 0
 
     def timed_out(self, line):
@@ -77,13 +77,18 @@ class Graphics:
             self.answered += 1
             if told and self.answered >= OVER:
                 os.unlink(self.told)
-                told = False
+                told, self.since = False, ""
+                self.send("graphics.stuck", {"on": False, "since": "", "line": ""}, "state")
             return PAUSE_S if told or self.clock() < self.until else None
         self.answered = 0
         self.misses += 1
         if told:
             return PAUSE_S
-        if self.misses >= MISSES and self.send("graphics.stuck", {"line": self.line}):
+        if self.misses < MISSES:
+            return MISS_PAUSE_S
+        # The same since at each try: Companion knows a hang by it
+        self.since = self.since or time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        if self.send("graphics.stuck", {"on": True, "since": self.since, "line": self.line}, "state"):
             print("graphics: stopped, and Hyprland doesn't answer: told", flush=True)
             with open(self.told, "w"):
                 pass
@@ -139,7 +144,7 @@ def main():
     told = os.path.join(directory, TOLD)
     if args.print:
         told += "-print"      # a look by hand mustn't keep the service quiet
-        send = lambda t, d: print(json.dumps({"t": t, "data": d}, ensure_ascii=False), flush=True) or True  # noqa: E731
+        send = lambda t, d, kind: print(json.dumps({"t": t, "data": d}, ensure_ascii=False), flush=True) or True  # noqa: E731
     else:
         send = Sender(directory, "graphics")
         print(f"graphics: following the kernel's log for {directory}", flush=True)

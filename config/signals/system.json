@@ -105,10 +105,12 @@
     },
     {
       "name": "graphics.stuck",
-      "kind": "event",
+      "kind": "state",
       "area": "nightdrive",
-      "summary": "A Mac's graphics have stopped: the kernel said a GPU job timed out, and Hyprland left three questions in a row unanswered. Once per hang; a heavy load alone doesn't send it. The desktop needs a restart, programs still run. Companion tells it on the phone, as the screen can't.",
+      "summary": "Whether a Mac's graphics have stopped: the kernel said a GPU job timed out, and Hyprland left three questions in a row unanswered. On once per hang; a heavy load alone doesn't send it. The desktop needs a restart, programs still run. Companion tells it on the phone, as the screen can't.",
       "data": {
+        "on": "true while they are stopped",
+        "since": "when it was noticed (ISO time), empty when over",
         "line": "the kernel's line"
       },
       "examples": [

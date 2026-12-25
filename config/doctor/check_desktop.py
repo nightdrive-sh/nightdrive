@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import time
 
 from found import Finding, Skip, live, nightdrive, run, short, some  # noqa: I001  found first: it puts hypr/scripts on sys.path
 import gpu_log
@@ -20,11 +21,23 @@ def session():
     return extra
 
 
+def silent():
+    """Whether Hyprland leaves two more questions unanswered, 10 s apart."""
+    for _ in range(2):
+        time.sleep(10)
+        out = run(["hyprctl", "version"], timeout=5, env=session())
+        if out and out[0] == 0:
+            return False
+    return True
+
+
 def hyprland():
     out = run(["hyprctl", "configerrors"], env=session())
     if out is None or out[0] != 0:
         said = run(gpu_log.SAID)
-        if said and said[0] == 0 and said[1].strip():       # the push's words (companion/lib/pushwatch.py)
+        # The push's words (companion/lib/stuckpush.py). The kernel's line may be hours old and Hyprland only slow under
+        # a load, and a restart loses work: so said only when it stays silent, as the sensor has it
+        if said and said[0] == 0 and said[1].strip() and silent():
             return [Finding("error", "The graphics have stopped", f"Hyprland doesn't answer. The kernel: {said[1].strip()}",
                             "Restart the computer to get the desktop back. Programs still run: save your work over ssh "
                             "first, then:", "systemctl reboot")], ""

@@ -56,7 +56,7 @@ has the current state for each model.
 Rarely, the GPU stops and doesn't come back: the screen is dark or stands still, and keys do nothing. The kernel's log
 then has `Job timed out on the DRM scheduler`, and Hyprland no longer answers.
 
-- With the [Companion](companion.md#away-and-notifications) app's notifications on, your phone is told, once. Not in Do
-  Not Disturb, nor when the kernel's log says nothing of it.
+- With the [Companion](companion.md#away-and-notifications) app's notifications on, your phone is told, once. With Do
+  Not Disturb on it waits until that is off, and nothing comes when the kernel's log says nothing of it.
 - Programs still run. Save what you can over ssh (`nightdrive doctor` there says whether this is it), then restart:
   `systemctl reboot`, or hold the power button. Nightdrive never restarts the Mac by itself.

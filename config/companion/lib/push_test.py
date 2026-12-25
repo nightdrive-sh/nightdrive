@@ -243,14 +243,40 @@ class OnTheBus(unittest.TestCase):
     def test_a_stopped_desktop_goes_with_someone_at_the_computer(self):
         # #5968: its idle hint is as stuck as the rest of it
         self.pusher.away = lambda: False
-        self.emit("graphics.stuck", {"line": "asahi 406400000.gpu: QueueJob 1: Job timed out"})
-        got = self.relay.wait(1)
-        time.sleep(0.1)
-        self.assertEqual(len(got), 1)
+        hang = {"on": True, "since": "2026-12-25T00:46:42+02:00", "line": "asahi 406400000.gpu: Job timed out"}
+        self.watch.stuck.retry = 0.05
+        self.relay.code = 503                         # not taken: tried again until it is, then no more
+        self.emit("graphics.stuck", hang, kind="state")
+        self.assertGreater(len(self.relay.wait(3)), 2)
+        self.relay.code = 201
+        n, end = 0, time.time() + WAIT
+        while not self.watch.stuck.told and time.time() < end:
+            time.sleep(0.01)
+        n = len(self.relay.got)
+        self.emit("graphics.stuck", hang, kind="state")
+        again = pushwatch.Watch(self.pusher, connect=self.connect)       # Companion started again: it reads the state
+        threading.Thread(target=again.run, daemon=True).start()
+        time.sleep(0.4)
+        self.assertEqual(again.stuck.since, hang["since"])
+        self.assertEqual(len(self.relay.got), n)
         said = self.plain(0)
         self.assertRegex(said.pop("title"), r"^[^.]+'s graphics have stopped$")
         self.assertEqual(said, {"body": "Restart it to get the desktop back. Programs still run, so save over ssh first.",
                                 "app": "desktop"})
+
+    def test_a_stopped_desktop_waits_for_companion_and_do_not_disturb(self):
+        self.emit("dnd", {"on": True}, kind="state")
+        self.emit("graphics.stuck", {"on": True, "since": "a"}, kind="state")
+        time.sleep(0.2)
+        self.assertEqual(self.relay.got, [])
+        self.watch.stuck.handle({})                   # this one's watch out of the way
+        late = pushwatch.Watch(self.pusher, connect=self.connect)        # one that came after the signal
+        late.stuck.retry = 0.05
+        threading.Thread(target=late.run, daemon=True).start()
+        time.sleep(0.3)
+        self.assertEqual(self.relay.got, [])
+        self.emit("dnd", {"on": False}, kind="state")
+        self.assertEqual(len(self.relay.wait(1)), 1)
 
     def test_a_reminder_reaches_every_device(self):
         other = Phone()

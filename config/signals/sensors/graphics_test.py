@@ -17,11 +17,15 @@ class Base(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = tmp.name
         self.told = os.path.join(self.dir, graphics.TOLD)
-        self.sent, self.bus = [], True
+        self.sent, self.over, self.bus = [], 0, True
 
-    def send(self, topic, data):
-        if self.bus:
-            self.sent.append((topic, data))
+    def send(self, topic, data, kind):
+        self.assertEqual((topic, kind), ("graphics.stuck", "state"))
+        if self.bus and data["on"]:
+            self.assertTrue(data["since"])
+            self.sent.append(data["line"])
+        elif self.bus:
+            self.over += 1
         return self.bus
 
 
@@ -47,7 +51,7 @@ class Looks(Base):
         self.assertEqual(self.looks(False, False), graphics.MISS_PAUSE_S)
         self.assertEqual(self.sent, [])
         self.assertEqual(self.looks(False), graphics.PAUSE_S)
-        self.assertEqual(self.sent, [("graphics.stuck", {"line": LINE})])
+        self.assertEqual(self.sent, [LINE])
         self.g.timed_out(LINE)                        # the kernel goes on saying it, for half an hour that night
         self.looks(*[False] * 40)
         self.assertEqual(len(self.sent), 1)
@@ -76,7 +80,9 @@ class Looks(Base):
         self.g.timed_out(LINE)
         self.looks(False, False, False, True, False, False, False)      # one let through: the same hang
         self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.over, 0)
         self.looks(*[True] * graphics.OVER)
+        self.assertEqual(self.over, 1)
         self.g.timed_out(LINE)
         self.looks(False, False, False)
         self.assertEqual(len(self.sent), 2)
@@ -173,7 +179,7 @@ class Whole(Base):
         self.until(lambda: self.sent)
         self.kernel(LINE)
         time.sleep(1)
-        self.assertEqual(self.sent, [("graphics.stuck", {"line": LINE})])
+        self.assertEqual(self.sent, [LINE])
 
     def test_load_alone_is_not_even_asked_about(self):
         self.hyprctl("exec sleep 30")
