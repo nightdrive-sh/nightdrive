@@ -13,7 +13,7 @@
 // view (Sessions opens the sessions as they were when the app has them, snapshot.js). Tasks, Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. A tile for a plugin the
 // computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up.
-import { arranged, known, moved, order, setOrder } from "./homeorder.js";      // first: it hears the state before the home
+import { arranged, known, moved, order, setOrder, sizes } from "./homeorder.js";      // first: it hears the state before the home
 import { esc, store, subscribe, toast } from "./api.js";
 import { hostName, onOff } from "./off.js";
 import { tasksTile } from "./tiletasks.js";
@@ -22,6 +22,8 @@ import { deckTile } from "./tiledeck.js";
 import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, podcastsCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
 import { arrange, doneEditing, holding } from "./homeedit.js";
+import { place } from "./homelayout.js";
+import { put } from "./tile.js";
 import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE } from "./viewslide.js";
 
@@ -45,19 +47,6 @@ function ordered() {
   return [...list.filter(t => t.size === "tall"), ...list.filter(t => t.size === "low")];
 }
 
-// Each low card's span in the six columns where the home is wide (home.css): two in a row up to six cards, past that
-// three in a row, the rows as even as they go and the shorter ones first, so Now playing (the first, with its
-// buttons) keeps a half row: seven are 2 + 2 + 3, eight 2 + 3 + 3
-export function lowSpans(n) {
-  if (n <= 6) return Array(n).fill(3);
-  const rows = Math.ceil(n / 3), out = [];
-  for (let r = 0; r < rows; r++) {
-    const k = Math.floor(n / rows) + (r >= rows - n % rows ? 1 : 0);
-    for (let i = 0; i < k; i++) out.push(6 / k);
-  }
-  return out;
-}
-
 // Only the tiles that come or go are touched: the others stay the elements they were. Writing the whole home anew emptied
 // its scroller, and Tasks' fit() measures before the rest is filled in: WebKit then put a phone's scrolled home back at
 // its top each time a card came or went, as Forge's does with a print or a printer that stops answering (#5751)
@@ -71,34 +60,19 @@ function draw(list) {
     // one already in its place isn't touched, only what was put elsewhere
     if (el === next) next = el.nextElementSibling; else box.insertBefore(el, next);
   }
-  place(list);
-}
-
-// Each tile's place in the grid for that order, which the others' coming and going changes; its other classes are its
-// own (render)
-function place(list) {
-  const tall = list.filter(t => t.size === "tall"), low = list.filter(t => t.size === "low");
-  // a lone tall tile takes the row; on a phone a lone last low card does (home.css .odd), Now playing always
-  const rest = low.filter(t => t.id !== "deck");
-  box.classList.toggle("has-tall", tall.length > 0);
-  const spans = lowSpans(low.length);
-  for (const t of list) {
-    const el = box.querySelector(`[data-tile="${t.id}"]`);
-    el.classList.toggle("lone", tall.length % 2 === 1 && t === tall.at(-1));
-    el.classList.toggle("odd", rest.length % 2 === 1 && t === rest.at(-1));
-    if (t.size === "low") el.style.setProperty("--wide", spans[low.indexOf(t)]);
-  }
+  place(box, list, sizes());
 }
 
 function create(t) {
   const cls = ["tile", t.size, t.computer && "needs-computer", t.id === "deck" && "deck"].filter(Boolean).join(" ");
   const tap = t.app ? ` role="button" tabindex="0" data-app="${t.app}" aria-label="${esc(t.name)}"` : "";
   const made = document.createElement("template");
-  made.innerHTML = `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}</div>`;
+  made.innerHTML = `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}${
+    t.face ? '<div class="tile-face"></div>' : ""}${t.size === "low" ? '<i class="tile-handle" aria-hidden="true"></i>' : ""}</div>`;
   return made.content.firstElementChild;
 }
 
-const keep = keepPlace(box);        // the scroll stays where it was through each draw (#5890)
+const keep = keepPlace(box, holding);        // the scroll stays where it was through each draw (#5890)
 let late = false;       // something to draw came while a finger was on a tile (homeedit.js holding)
 const render = () => {
   if (holding()) { late = true; return; }
@@ -107,15 +81,41 @@ const render = () => {
 };
 function write() {
   const list = ordered();
-  const ids = list.map(t => t.id).join(" ");
-  if (ids !== drawn) { drawn = ids; shown = list; draw(list); }
-  for (const t of list) t.render(box.querySelector(`[data-tile="${t.id}"]`));
+  const now = list.map(t => t.id).join(" ") + JSON.stringify(sizes());
+  if (now !== drawn) { drawn = now; shown = list; draw(list); }
+  list.forEach(fill);
 }
+// A tile's words, and past 2×1 what more it shows at the size it has (#5960, tilefaces.js)
+function fill(t) {
+  const el = box.querySelector(`[data-tile="${t.id}"]`), at = +(el.dataset.at || 1);
+  t.render(el);
+  if (!t.face) return;
+  put(el, ".tile-face", at > 1 ? t.face(at) : "");
+  t.tick?.(el);
+}
+// The home wider or narrower (the side panel, the iPad turned) has other cells; while a tile is up it waits
+let wide = 0;
+new ResizeObserver(() => {
+  if (!box.clientWidth || box.clientWidth === wide) return;
+  wide = box.clientWidth;
+  if (holding()) { drawn = ""; late = true; return; }
+  if (box.classList.contains("sized")) keep(() => place(box, shown, sizes()));
+}).observe(box);
+// A picture that doesn't come leaves the icon under it
+box.addEventListener("error", e => { if (e.target.closest?.(".tf-pic")) e.target.remove(); }, true);
 arrange(box, {
-  can: known, list: () => shown, place,
-  drop(ids, id) {
+  can: known, list: () => shown, place: list => place(box, list, sizes()),
+  size(t, name, pinned) {
+    const at = place(box, shown, { ...sizes(), [t.id]: name }, pinned);
+    fill(t);
+    return at;
+  },
+  drop(ids, id, size) {
     // put back where it was: nothing to keep
-    if (ids.join(" ") !== drawn) setOrder(moved(order(), ids, id));
+    if (size || ids.join(" ") !== shown.map(t => t.id).join(" ")) {
+      setOrder(moved(order(), ids, id), size ? { ...sizes(), [id]: size } : sizes());
+    }
+    drawn = "";       // tried in other places meanwhile
     render();
   },
   released: () => { if (late) render(); },

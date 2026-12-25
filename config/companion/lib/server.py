@@ -518,8 +518,8 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
             case ["presence"]:
                 self.state.presence.set(body.get("away"))
             case ["home", kind]:
-                # the home's tiles as they were put on a phone or an iPad (homeorder.py, #5945)
-                self.state.home.set(kind, body.get("order"))
+                # the home's tiles as they were put and sized on a phone or an iPad (homeorder.py, #5945, #5960)
+                self.state.home.set(kind, body.get("order"), body.get("sizes"))
             case ["actions", n, "run"]:
                 demo or control.run_action(int(n), self.state.actions)
             case ["actions", n]:

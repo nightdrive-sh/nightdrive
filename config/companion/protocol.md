@@ -72,7 +72,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
   "plugins": ["calendar", "deck", "forge"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
-  "home": { "phone": ["tasks", "today", "reader", "deck"] },  // the order the home's tiles were put in, below
+  "home": { "phone": ["tasks", "today", "reader", "deck"], "sizes": { "phone": { "reader": "4x2" } } },  // the home's tiles' order and sizes, below
   "region": {"name": "Finland", "time": "H:mm"},  // Settings › Region (regions.json's time pattern: H HH h hh mm AP):
                                   // every time the page writes is in it, not the browser's locale (web/region.js)
   "deck": { "running": true, "playing": true, "title": "Blue Eyes", … },  // what Deck plays, below (§ Deck)
@@ -112,6 +112,11 @@ for the page's answer even when the session's window has the keyboard. It trusts
 sets one: tiles' ids, each once, at most 64 (else 400). It is kept in the shared settings (`settings/companion.json`,
 `lib/homeorder.py`). A tile it doesn't name goes last; one it names that isn't drawn now keeps its place. The page keeps
 an order the computer hasn't taken yet and sends it once it answers.
+
+`home.sizes` has the sizes tiles were given (`web/homesize.js`, #5960), `{ kind: { tile: size } }`, a size `1x1`, `2x1`,
+`4x1`, `4x2` or `4x3` in cells; there only once a tile has one, and without any the home is laid out as before them. The
+same `POST` takes them as `sizes`, the kind's whole; without it those there are stay. An app's content at each size is
+`web/tilefaces.js` (Now playing's `web/tiledeck.js`); a tile without one stops at `2x1`.
 
 ## Sessions
 

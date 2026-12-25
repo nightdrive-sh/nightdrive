@@ -17,6 +17,7 @@ import { bridge as recorderBridge, data as recorder, live as recording, length a
 import { openPodcasts } from "./podcasts.js";
 import { bridge as podcastsBridge, data as podcasts, live as podcast, onPodcasts, load as loadPodcasts } from "./podcastsdata.js";
 import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
+import { notesFace, podcastsFace, podcastsTap, podcastsTick, readerFace } from "./tilefaces.js";
 import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
 
 // What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
@@ -90,7 +91,7 @@ const card = (id, ic, name, state, more) => ({
 
 export const sessions = card("sessions", "terminal", "Sessions", sessionsState, { computer: true });
 export const inboxCard = card("inbox", "inbox", "Inbox", inboxState, { open: openInbox, on: [onInbox] });
-export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes] });
+export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes], face: notesFace });
 // Studio's songs (#5328), Reader's card after it: on the computer (its Hub folder), so dimmed with it off; only with the plugin
 export const studioCard = card("studio", "keyboard-music", "Studio", studioState, {
   computer: true, plugin: "studio", open: openStudio, on: [onStudio],
@@ -106,12 +107,13 @@ if (store.state?.plugins?.includes("recorder") || !store.state) loadRecorder();
 // it dims only in a browser
 export const podcastsCard = card("podcasts", "podcast", "Podcasts", podcastsState, {
   computer: !podcastsBridge, plugin: "podcasts", open: openPodcasts, on: [onPodcasts],
+  face: podcastsFace, tick: podcastsTick, tap: podcastsTap,
 });
 if (store.state?.plugins?.includes("podcasts") || !store.state) loadPodcasts();
 // Reader's stories (#5420): on the computer, so dimmed with it off; only with the plugin, and the desktop's files
 // shared (readerdata.js FeedOrder: not in a copy of Companion without them). reader.js looks for the card's numbers
 export const readerCard = card("reader", "bookmark", "Reader", readerState, {
-  computer: true, plugin: "reader", when: () => !!FeedOrder, open: openReader, on: [onReader],
+  computer: true, plugin: "reader", when: () => !!FeedOrder, open: openReader, on: [onReader], face: readerFace,
 });
 // Forge's print (#5499): only while there is one (the state's `forge`: printing, done on the bed or waiting for its
 // time, forgeview.py shown), first of the low cards after Now playing, its percent and time left live; it opens the

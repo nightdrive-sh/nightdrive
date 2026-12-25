@@ -40,9 +40,29 @@ class OrderTest(unittest.TestCase):
                     o.set(kind, ids)
             self.assertEqual(o.state(), {})
 
+    def test_sizes(self):
+        order = homeorder.Order()
+        order.set("phone", ["reader", "deck"])              # from before there were sizes
+        self.assertNotIn("sizes", order.state())
+        order.set("phone", ["reader", "deck"], {"reader": "4x2"})
+        order.set("pad", ["notes"], {})
+        want = {"phone": ["reader", "deck"], "pad": ["notes"], "sizes": {"phone": {"reader": "4x2"}}}
+        self.assertEqual(homeorder.Order().state(), want)
+        with open(self.file) as f:
+            self.assertEqual(json.load(f), {"home-phone": ["reader", "deck"], "home-phone-sizes": {"reader": "4x2"},
+                                            "home-pad": ["notes"]})
+        order.set("phone", ["deck", "reader"])              # a page that doesn't know of them leaves them
+        self.assertEqual(order.state()["sizes"], {"phone": {"reader": "4x2"}})
+        for o in (order, homeorder.Demo()):
+            for bad in ([], {"reader": "9x9"}, {"../x": "1x1"}, {"reader": 2}, {"reader": ["4x2"]}, "4x2"):
+                with self.assertRaises(ValueError):
+                    o.set("phone", ["reader"], bad)
+        order.set("phone", ["reader"], {})
+        self.assertNotIn("sizes", homeorder.Order().state())
+
     def test_broken_file(self):
         os.makedirs(os.path.dirname(self.file))
-        for text in ("{", '{"home-phone": "deck", "home-pad": ["notes"]}'):
+        for text in ("{", '{"home-phone": "deck", "home-pad": ["notes"], "home-pad-sizes": {"notes": "big"}}'):
             with open(self.file, "w") as f:
                 f.write(text)
             self.assertNotIn("phone", homeorder.Order().state())

@@ -10,6 +10,8 @@ import { esc, post, store } from "./api.js";
 import { put } from "./tile.js";
 import { icon } from "./icons.js";
 import { openDeck } from "./deck.js";
+import { data as queued, loadPlaying, onDeck } from "./deckdata.js";
+import { picture, row } from "./tilefaces.js";
 
 const KEEP = "nightdrive.deck";     // localStorage: the last track seen { title, artist, album, cover, duration_ms }
 const TICK_MS = 1000;               // the playhead moves this often while playing
@@ -131,8 +133,21 @@ function render(el) {
   tick(el);
 }
 
+// Its largest size has what comes next too (#5960), which the state leaves out: asked for as the track changes. The
+// rest of its sizes are deck.css's, of the same parts
+let askedFor = "";
+function upNext(at) {
+  if (at < 4 || !deck || deck.last) return "";
+  const track = `${deck.title}|${deck.album}`;
+  if (track !== askedFor) { askedFor = track; loadPlaying(); }
+  const next = (queued.playing?.queue || []).slice(0, 2);
+  return next.length ? `<div class="tf-sec">Up next</div>${next.map(t => row(
+    picture(t.album_uri && `/api/deck/art?uri=${encodeURIComponent(t.album_uri)}`, "music"),
+    t.title, t.artist, t.duration_ms ? clock(t.duration_ms) : "")).join("")}` : "";
+}
+
 export const deckTile = {
-  id: "deck", name: "Now playing", size: "low", plugin: "deck", computer: true, app: "deck", open: openDeck,
+  id: "deck", name: "Now playing", size: "low", plugin: "deck", computer: true, app: "deck", open: openDeck, on: [onDeck], face: upNext,
   html: () => `<span class="tile-ic"></span>
     <div class="tile-text"><div class="tile-name"></div><div class="tile-state"></div></div>
     <div class="dk-bar" hidden><span class="dk-now"></span><span class="dk-track"><i class="dk-fill"></i></span><span class="dk-len"></span></div>

@@ -49,8 +49,8 @@ export function rewrite(el, html) {
 // instead: rows that come or go in a tile above moved it out of sight, or left the home up where a shorter one had ended.
 const END_PX = 40;         // as toend.js: this close to the end is at it
 
-// Returns keep(draw): runs draw with the home's place kept
-export function keepPlace(box) {
+// Returns keep(draw): runs draw with the home's place kept. held(): a finger moves its tiles, and the scroll is that's
+export function keepPlace(box, held = () => false) {
   const gap = () => box.scrollHeight - box.clientHeight - box.scrollTop;
   // How far from the end the home was when last scrolled or drawn, while at its end; null further up, and in a home hardly
   // longer than the screen while nearer its top. (Less than none while iOS stretches past the end)
@@ -62,7 +62,7 @@ export function keepPlace(box) {
 
   box.addEventListener("scroll", () => { if (!hidden()) look(); }, { passive: true });
   // the home itself shorter: the new version's pill over the bar
-  new ResizeObserver(() => { if (!hidden() && end !== null) toEnd(); }).observe(box);
+  new ResizeObserver(() => { if (!hidden() && !held() && end !== null) toEnd(); }).observe(box);
 
   return draw => {
     if (hidden()) return draw();

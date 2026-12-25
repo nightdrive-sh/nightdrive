@@ -1,9 +1,9 @@
-// The order the home's tiles were put in (homeedit.js, #5945), one for each kind of device: a phone's grid and an iPad's
+// The order the home's tiles were put in (homeedit.js, #5945) and the sizes they were given (homesize.js, #5960), for each kind of device: a phone's grid and an iPad's
 // differ. The computer keeps it (the state's `home`, lib/homeorder.py), so it outlives the app. Here only one the
 // computer hasn't taken yet is kept, made with it off: it is shown meanwhile and sent once the computer is back.
 import { post, store, subscribe } from "./api.js";
 
-const KEEP = "nightdrive.home.order";      // localStorage: { phone: [ids], pad: [ids] }, those not taken yet
+const KEEP = "nightdrive.home.order";      // localStorage: { phone: { order, sizes }, pad: … }, those not taken yet
 const RETRY_MS = 30000;
 const SEEN_MS = 10000;       // the state has what it took within this; then the state's own is the truth again
 // The device's own size, not the window's: an iPad's narrow window or a phone on its side is still what it is
@@ -11,6 +11,8 @@ export const kind = () => Math.min(screen.width, screen.height) <= 600 ? "phone"
 
 let mine = {};
 try { mine = JSON.parse(localStorage.getItem(KEEP) || "null") || {}; } catch { /* none kept */ }
+// one kept before there were sizes is the order alone
+for (const k of Object.keys(mine)) if (Array.isArray(mine[k])) mine[k] = { order: mine[k] };
 let sending = false, triedAt = -Infinity, takenAt = 0;
 
 function keep() {
@@ -19,7 +21,10 @@ function keep() {
   } catch { /* private mode: this page alone has it */ }
 }
 
-export const order = () => mine[kind()] || store.state?.home?.[kind()] || [];
+const computers = k => ({ order: store.state?.home?.[k] || [], sizes: store.state?.home?.sizes?.[k] || {} });
+export const order = () => mine[kind()]?.order || computers(kind()).order;
+// { id: "4x2" }: those given one; none, and the home is as it was before there were sizes (homelayout.js)
+export const sizes = () => mine[kind()]?.sizes || computers(kind()).sizes;
 
 // The tiles in that order; one it doesn't name (a new app) after them, in the home's own order
 export function arranged(list) {
@@ -44,25 +49,28 @@ async function send() {
   if (!k || sending || takenAt || !store.online || Date.now() - triedAt < RETRY_MS) return;
   sending = true;
   triedAt = Date.now();
-  const ids = mine[k], ok = await post(`/api/home/${k}`, { order: ids }, { quiet: true });
+  const made = mine[k], ok = await post(`/api/home/${k}`, made, { quiet: true });
   sending = false;
-  if (ok && mine[k] === ids) takenAt = Date.now();     // still shown from here until the state has it
-  if (mine[k] !== ids) { triedAt = -Infinity; send(); }       // moved again meanwhile
+  if (ok && mine[k] === made) takenAt = Date.now();     // still shown from here until the state has it
+  if (mine[k] !== made) { triedAt = -Infinity; send(); }       // moved again meanwhile
 }
 
-export function setOrder(ids) {
-  mine[kind()] = ids;
+export function setOrder(ids, given = sizes()) {
+  mine[kind()] = { order: ids, sizes: given };
   keep();
   takenAt = 0;
   triedAt = -Infinity;
   send();
 }
 
+const same = (a, b) => JSON.stringify(a.order) === JSON.stringify(b.order) && (!a.sizes ||
+  JSON.stringify(Object.entries(a.sizes).sort()) === JSON.stringify(Object.entries(b.sizes).sort()));
+
 // Before the home's own (home.js imports this first): what the computer has now is no longer kept here
 subscribe(state => {
   if (takenAt && state && !state.cached) {
     const k = Object.keys(mine)[0];
-    if (JSON.stringify(state.home?.[k]) === JSON.stringify(mine[k]) || Date.now() - takenAt > SEEN_MS) {
+    if (same(mine[k], computers(k)) || Date.now() - takenAt > SEEN_MS) {
       delete mine[k];
       takenAt = 0;
       triedAt = -Infinity;

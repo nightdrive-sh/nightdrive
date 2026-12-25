@@ -161,7 +161,7 @@ class State:
                 "inbox": self.inbox.state(),
                 # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge, recorder, podcasts)
                 "plugins": self._plugins(),
-                # the order the home's tiles were put in: {phone: [ids], pad: [ids]} (homeorder.py)
+                # the home's tiles' order and sizes: {phone: [ids], pad: [ids], sizes: {phone: {id: size}}} (homeorder.py)
                 "home": self.home.state(),
                 # Settings › Region: {name, time}, the clock's pattern the page writes times with (web/region.js)
                 "region": self.region.state(),

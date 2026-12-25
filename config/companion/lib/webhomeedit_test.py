@@ -170,8 +170,8 @@ class HomeEditTest(unittest.TestCase):
             cls.runs = {name: pool.submit(cls.drive, *size) for name, size in cls.SIZES.items()}
 
     @staticmethod
-    def drive(width, height, motion):
-        """What the page did (DRIVE), and the orders its computer has after it"""
+    def drive(width, height, motion, drive=DRIVE):
+        """What the page did (drive: webhomesize_test.py has its own), and the orders its computer has after it"""
         state = server.State(True)
         handler = type("Handler", (server.Handler,), {"state": state})
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -187,7 +187,7 @@ class HomeEditTest(unittest.TestCase):
             try:
                 script = os.path.join(tmp, "drive.mjs")
                 with open(script, "w") as f:
-                    f.write(DRIVE)
+                    f.write(drive)
                 p = subprocess.run([NODE, script, str(handler.port), str(cdp), str(width), str(height), motion],
                                    capture_output=True, text=True, timeout=90)
             finally:
