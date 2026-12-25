@@ -110,7 +110,7 @@ AREAS = {
               "modify": "writes new notes and adds to the end of one",
               "delete": "moves notes to the trash",
               "options": [SECRETS]},
-    "recorder": {"name": "Recorder", "glyph": "mic", "app": True,
+    "recorder": {"name": "Recorder", "glyph": "audio-lines", "app": True,
                  "read": "lists your recordings in ~/Recordings and reads their transcripts",
                  "modify": "transcribes recordings and renames them",
                  "options": [SECRETS]},   # what was said aloud: a code read out is in the transcript

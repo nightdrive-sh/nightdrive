@@ -1,5 +1,5 @@
 #!/bin/bash
-# Recorder's top bar module (module.jsonc): the microphone and the time while a recording is being made (pulse) or paused
+# Recorder's top bar module (module.jsonc): its sound wave and the time while a recording is being made (pulse) or paused
 # (off), hidden otherwise. It runs every second, so it reads lib/capture.py's runtime state with jq rather than starting
 # Python: {state, pid, piece, byte_rate, since, done} (capture.py's docstring), the time = done + the running piece's
 # seconds, from its file's size: the time since it began would count a suspend too (#4787). A state from before
@@ -20,4 +20,4 @@ secs=$(awk -v st="$state" -v d="$before" -v since="$since" -v r="$rate" -v s="$s
 [[ $state == recording && ! -d /proc/$pid ]] && state=paused
 if ((secs >= 3600)); then t=$(printf '%d:%02d:%02d' $((secs / 3600)) $((secs / 60 % 60)) $((secs % 60)))
 else t=$(printf '%d:%02d' $((secs / 60)) $((secs % 60))); fi
-if [[ $state == recording ]]; then emit mic "$t" pulse; else emit mic "$t" off; fi
+if [[ $state == recording ]]; then emit audio-lines "$t" pulse; else emit audio-lines "$t" off; fi

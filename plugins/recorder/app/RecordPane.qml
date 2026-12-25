@@ -28,10 +28,10 @@ Item {
         anchors.leftMargin: pane.strip ? 18 : pane.c.pad + 16; anchors.rightMargin: pane.strip ? 14 : pane.c.pad + 16
         spacing: 14
 
-        // The state: a red dot while recording (fading as the bar's icon does), a pause sign while paused
+        // The state: a red dot while recording (fading as the bar's icon does), a pause sign while paused, else the app's sound wave
         Text {
             Layout.alignment: Qt.AlignVCenter
-            text: Icons.g(pane.store.recording ? "circle" : pane.store.idle ? "mic" : "pause")
+            text: Icons.g(pane.store.recording ? "circle" : pane.store.idle ? "audio-lines" : "pause")
             font.family: Icons.family; font.pixelSize: pane.store.recording ? 13 : 16
             color: pane.store.recording ? pane.c.danger : pane.c.dim
             SequentialAnimation on opacity {

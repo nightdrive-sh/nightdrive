@@ -97,8 +97,9 @@ export const studioCard = card("studio", "keyboard-music", "Studio", studioState
 });
 if (store.state?.plugins?.includes("studio") || !store.state) loadStudio();
 // Recorder (#5511): only with the plugin on the computer. In the iOS app it records with the computer off too (its own
-// recorder, the recording waits for the Hub or the computer), so it dims only in a browser
-export const recorderCard = card("recorder", "mic", "Recorder", recorderState, {
+// recorder, the recording waits for the Hub or the computer), so it dims only in a browser. The app's sign is the sound
+// wave: the microphone is Dictate's, beside it (#6025)
+export const recorderCard = card("recorder", "audio-lines", "Recorder", recorderState, {
   computer: !recorderBridge, plugin: "recorder", open: openRecorder, on: [onRecorder],
 });
 if (store.state?.plugins?.includes("recorder") || !store.state) loadRecorder();
