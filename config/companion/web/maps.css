@@ -139,9 +139,10 @@ a.mv-fact > span { color: var(--accent); }
 .mv-body.wide .mv-where { left: 412px; right: 16px; }
 .mv-body.wide .mv-credit { top: auto; bottom: 8px; max-width: calc(100% - 420px); text-align: right; }
 /* A phone on its side with the keyboard up has no height for both: the panel is beside the field, the credit under that */
-.mv-body.low .af-find { left: 12px; right: auto; top: 8px; bottom: auto; width: calc(42% - 12px); }
-.mv-body.low .mv-found { left: calc(42% + 10px); right: 12px; top: 8px; bottom: auto; width: auto; max-height: calc(100% - 16px); }
-.mv-body.low:has(.mv-found:not([hidden])) .mv-credit { left: 12px; right: auto; top: auto; bottom: 8px; max-width: calc(42% - 12px); text-align: left; }
+.mv-body.low .af-find { left: 12px; right: auto; top: 6px; bottom: auto; width: calc(42% - 12px); }
+.mv-body.low .mv-found { left: calc(42% + 10px); right: 12px; top: 6px; bottom: auto; width: auto; max-height: calc(100% - 12px); padding: 0; }
+.mv-body.low .mv-kinds { padding: 5px 10px; gap: 6px 8px; }
+.mv-body.low:has(.mv-found:not([hidden])) .mv-credit { left: 12px; right: auto; top: auto; bottom: 4px; max-width: calc(42% - 12px); text-align: left; }
 /* On a phone the map goes to the screen's edges under the head */
 @media (max-width: 600px) {
   .maps .mv-body { border-radius: 0; margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) calc(-1 * max(16px, calc(env(safe-area-inset-bottom) - 8px)))
@@ -149,8 +150,8 @@ a.mv-fact > span { color: var(--accent); }
   .maps .mv-body { --foot: max(18px, env(safe-area-inset-bottom)); }
   html.kb .maps .mv-body { --foot: 12px; margin-bottom: -8px; }
 }
-/* On its side the view's head and the top bar over it (viewbar.css) make way for the keyboard */
-@media (max-height: 500px) {
-  html.kb .detail.maps { z-index: 10; top: var(--vtop, 0px); height: var(--vh, 100%); padding-top: 8px; }
-  html.kb .maps .af-head { display: none; }
-}
+/* On its side an iPhone has some 110 px left over the keyboard and its bar (.tight, maps.js): the view's head, the top bar over it and
+   the side panel beside it (viewbar.css) make way. Not by html.kb: iOS makes the page itself lower too, and it isn't always there */
+.detail.maps.tight { z-index: 10; top: var(--vtop, 0px); height: var(--vh, 100%); padding-top: 4px; padding-bottom: 4px; }
+body.side-beside .detail.maps.tight { right: 0; padding-right: max(16px, env(safe-area-inset-right)); }
+.maps.tight .af-head { display: none; }

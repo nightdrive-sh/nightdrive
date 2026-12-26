@@ -20,7 +20,7 @@ from webmaps_drive import MapsPage  # noqa: E402
 from webworking_test import in_webkit  # noqa: E402
 
 # name: (width, height, the keyboard's height, what is under the screen's edge at the foot)
-SCREENS = {"phone": (390, 844, 336, 34), "phone-side": (844, 390, 209, 21), "small-side": (667, 375, 200, 0),
+SCREENS = {"phone": (390, 844, 336, 34), "phone-side": (874, 402, 292, 21), "small-side": (667, 375, 265, 0),
            "ipad": (820, 1180, 400, 20), "ipad-side": (1180, 820, 430, 20)}
 SHOWN = 4               # at least so many in a phone's two rows
 
@@ -37,10 +37,13 @@ LOOK = r"""
     return { panel: box(panel), field: box($(".af-find input")), credit: box($(".mv-credit")), first, last: at, hit: last.contains(hit),
              bottom: visualViewport.height, rows: new Set([...document.querySelectorAll(".mv-kinds .pill")].filter(e => !e.hidden).map(e => e.offsetTop)).size };
   };
-  // iOS's visual viewport: the part of the page that shows over the keyboard
-  let up = 0;
-  Object.defineProperty(visualViewport, "height", { get: () => innerHeight - up });
-  const keyboard = px => { up = px; visualViewport.dispatchEvent(new Event("resize")); };
+  // iOS's visual viewport: the part of the page that shows over the keyboard. The app's window is as low as that itself when the
+  // keyboard comes up (iOS 27), and as high as the screen once turned meanwhile: lower says which
+  let up = 0, less = false;
+  const whole = () => document.documentElement.clientHeight;
+  Object.defineProperty(window, "innerHeight", { get: () => whole() - (less ? up : 0) });
+  Object.defineProperty(visualViewport, "height", { get: () => whole() - up });
+  const keyboard = (px, lower = false) => { up = px; less = lower; visualViewport.dispatchEvent(new Event("resize")); };
   // How far an icon's ink is from the middle of its mask, px
   const off = async mask => {
     const im = new Image();
@@ -74,12 +77,12 @@ await sleep(700);
 await shot("marker");
 await search();
 out.looks = {};
-for (const [name, [wide, high, keys, foot]] of Object.entries(SCREENS)) for (const up of [false, true]) {
+for (const [name, [wide, high, keys, foot]] of Object.entries(SCREENS)) for (const up of ["", "keys", "lower"]) {
   await cmd("Emulation.setDeviceMetricsOverride", { width: wide, height: high, deviceScaleFactor: SHOTS ? 2 : 1, mobile: true });
   await cmd("Emulation.setSafeAreaInsetsOverride", { insets: { bottom: foot } });
-  await ev(`test.keyboard(${up ? keys : 0})`);
+  await ev(`test.keyboard(${up ? keys : 0}, ${up === "lower"})`);
   await sleep(250);
-  const at = `${name}${up ? "-keys" : ""}`;
+  const at = `${name}-${up}`;
   if (SHOTS) { await ev(`document.querySelector(".mv-found").scrollTop = 0`); await shot(at + "-first"); }
   out.looks[at] = JSON.parse(await ev(`JSON.stringify(test.look())`));
   await shot(at + "-last");
@@ -144,9 +147,9 @@ class Panel:
             self.assertLess(over, 20, name)
         elif not beside:
             self.assertGreaterEqual(panel["t"] - field["b"], 8, f"{name}: the panel begins under the field")
-        self.assertLessEqual(panel["b"], s["bottom"] - 6, f"{name}: under the keyboard")
+        self.assertLessEqual(panel["b"], s["bottom"] - 4, f"{name}: under the keyboard")
         self.assertLessEqual(field["b"], s["bottom"] - 6, f"{name}: under the keyboard")
-        self.assertGreaterEqual(panel["b"] - panel["t"], 120, f"{name}: no room to read it")
+        self.assertGreaterEqual(panel["b"] - panel["t"], 80 if beside else 120, f"{name}: no room to read it")
         self.assertLessEqual(s["last"]["b"], panel["b"], f"{name}: the last row is cut")
         self.assertTrue(s["hit"], f"{name}: something is over the last row")
         self.assertGreaterEqual(s["first"]["t"], panel["t"], name)
@@ -223,10 +226,10 @@ WEBKIT = LOOK + r"""
   document.querySelector(".maps .af-find input").focus();
   await until("the services", () => document.querySelector(".mv-found .mv-kinds"));
   await until("the places", () => document.querySelector(".mv-found [data-own]"));
-  for (const px of [0, 336]) {
-    keyboard(px);
+  for (const [px, lower] of [[0], [336], [336, true]]) {
+    keyboard(px, lower);
     for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(() => setTimeout(r)));
-    out.looks[px ? "keys" : "none"] = look();
+    out.looks[lower ? "lower" : px ? "keys" : "none"] = look();
   }
   out.kinds = kinds();
   return JSON.stringify(out);

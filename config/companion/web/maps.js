@@ -9,6 +9,7 @@ import { copyText } from "./copy.js";
 import { searchHtml, wireSearch } from "./floatsearch.js";
 import { glyph } from "./glyph.js";
 import { rewrite } from "./keepplace.js";
+import { onViewport } from "./keyboard.js";
 import { pullDown } from "./sheetdrag.js";
 import { edgeSwipe } from "./swipe.js";
 import { linkTrouble } from "./viewhead.js";
@@ -28,6 +29,7 @@ const TYPING_MS = 300;         // a pause in the typing before the service is as
 const NARROW_PX = 1000;        // the frame narrower than this: the sidebar a drawer
 const WIDE_PX = 700;           // the map this wide has its search and card at the left, over it
 const CARD_PX = 380;
+const TIGHT_PX = 260;          // what shows of the screen lower than this: a phone on its side with its keyboard up
 const LOW_PX = 240, BESIDE_PX = 560;    // lower than this (a phone on its side, its keyboard up) and at least so wide: what is found is beside the field
 const STREET = 16, AROUND = 13;         // how close the map goes to where the device is: alone, and with services or charging points (a phone: 2 km across; the widest iPad still within a search's tiles)
 const HINT = "Search for a place or address";
@@ -58,7 +60,8 @@ export function openMaps(place) {
   const body = el.querySelector(".mv-body"), card = el.querySelector(".mv-card");
   // The drawer isn't dragged out over the map, whose drags are its own: .mv-edge is only the swipe back's
   view = { el, body, place: null, words: "", found: [], drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX, list: el.querySelector(".mv-edge") }) };
-  const shape = () => {
+  const shape = view.shape = () => {
+    el.classList.toggle("tight", visualViewport.height < TIGHT_PX);
     body.classList.toggle("wide", body.clientWidth >= WIDE_PX);
     body.classList.toggle("low", body.clientHeight < LOW_PX && body.clientWidth >= BESIDE_PX);
   };
@@ -149,6 +152,7 @@ function heard(said) {
 }
 
 const back = () => { if (history.state?.maps) history.back(); else end(); };
+onViewport(() => view?.shape());
 addEventListener("popstate", () => { if (view && !history.state?.maps) end(); });
 if (history.state?.maps) history.replaceState(null, "");       // a reload opens the page, not the view
 function end() {
