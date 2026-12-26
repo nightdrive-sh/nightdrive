@@ -162,10 +162,15 @@ class LogsAlert(Probe):
 class HubLive(Probe):
     """The Hub client against a Hub in memory: a task added while it is down is the queue that has to be sent."""
     says = "a task added meanwhile reached the Hub"
+    names = ("Before the crash", "During the crash")
 
-    def prepare(self):
+    @staticmethod
+    def serve():
         HUB_FILES.unlink(missing_ok=True)
         subprocess.Popen([sys.executable, "-I", str(Path(__file__).with_name("hubserver.py"))])
+
+    def prepare(self):
+        self.serve()
         for _ in range(50):
             if HUB_FILES.exists():
                 break
@@ -182,15 +187,15 @@ class HubLive(Probe):
         return any(name in text for text in json.loads(HUB_FILES.read_text())["files"].values())
 
     def before(self):
-        self.write("Before the crash")
+        self.write(self.names[0])
 
     def down(self):
-        self.write("During the crash")
+        self.write(self.names[1])
 
     def after(self):
         if self.joined is not True:
             return f"didn't join the test's Hub: {self.joined}"
-        missing = [n for n in ("Before the crash", "During the crash") if not self.there(n)]
+        missing = [n for n in self.names if not self.there(n)]
         return f"not on the Hub: {', '.join(missing)}" if missing else ""
 
 

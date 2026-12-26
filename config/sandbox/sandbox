@@ -6,6 +6,8 @@
 #                                  the size guard: exit 1 if any
 #   nightdrive sandbox crash [--json] [--keep]  kills every service and daemon in a container of its own and says which
 #                                  come back, with their state: exit 1 if one doesn't (~1.5 min; --keep leaves it up)
+#   nightdrive sandbox soak [--hours N | --once]  hours of sleeps, cut networks, restarts and hung services in a container
+#                                  of its own, with a report as it goes; soak status, soak stop (soak/soak.py)
 #   nightdrive sandbox shot [NAME] screenshot -> prints the path of NAME.png
 #   nightdrive sandbox ipc ARGS…   qs ipc call ARGS… (or `ipc show`)
 #   nightdrive sandbox exec CMD…   a command in the session (hyprctl, qs, …); `shell` for an interactive one
@@ -67,7 +69,8 @@ mounted() { podman container inspect -f '{{range .Mounts}}{{if eq .Destination "
 # Up and showing this checkout: a container of the same name over another one (an old shared one) doesn't count
 running() { [[ $(podman container inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null) == true && $(mounted "$NAME") == "$repo" ]]; }
 as=()        # podman exec's options: crash's container starts as root (its systemd), and all but that is nd's
-manager=     # crash: the container has a systemd of its own, with the user's, to start the services
+extra=()     # soak: more of podman run's options
+manager=     # crash and soak: the container has a systemd of its own, with the user's, to start the services
 # used: when its last command was, for room.py
 in_box() { [[ -d $state ]] && : > "$state/used"; podman exec "${as[@]}" "$NAME" "$inside" "$@"; }
 
@@ -203,7 +206,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   [[ -n $manager ]] && init=(--systemd=always --user 0) cmd=(/sbin/init) link=(in_box exec)
   podman run -d "${init[@]}" --shm-size=512m --name "$NAME" --hostname nightdrive \
     --label "nightdrive.repo=$repo" --label "nightdrive.sandbox=${id:-main}" \
-    --userns=keep-id:uid=1000,gid=1000 --security-opt label=disable --tz=local "${opts[@]}" \
+    --userns=keep-id:uid=1000,gid=1000 --security-opt label=disable --tz=local "${opts[@]}" "${extra[@]}" \
     -v "$repo":/home/nd/nightdrive:ro \
     -v "$state/local.lua":/home/nd/nightdrive/config/hypr/local.lua:ro \
     -v "$state/xdph.conf":/home/nd/nightdrive/config/hypr/xdph.conf:ro \
@@ -239,24 +242,45 @@ login_session() {
   podman exec "$NAME" journalctl -u nd-session -n 20 --no-pager -o cat
   return 1
 }
-# A container of its own beside this checkout's sandbox, as everything in it gets killed
-crash() {
-  local a json=() keep="" rc cert
-  for a in "$@"; do case $a in --json) json=(--json) ;; --keep) keep=1 ;; *) die "crash takes --json and --keep (got: $a)" ;; esac; done
-  id=${id:+$id-}crash named=$id NAME=$IMAGE-$id state=$cache/sandbox-$id manager=1 as=(-u nd -e HOME=/home/nd)
-  # LocalSend makes its certificate with openssl, which the image lacks: made here and given to it
-  cert=$(openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj "/CN=LocalSend User" \
+# crash's and soak's container: one of its own beside this checkout's sandbox, with a systemd and a login session in it
+service_box() { id=$1 named=$1 NAME=$IMAGE-$1 state=$cache/sandbox-$1 manager=1 as=(-u nd -e HOME=/home/nd); }
+# What the services need that the image lacks
+fit_out() {
+  local cert
+  # LocalSend makes its certificate with openssl: made here and given to it
+  cert=$(openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 5 -subj "/CN=LocalSend User" \
     -keyout - 2>/dev/null) || die "openssl is needed here for LocalSend's certificate"
-  # However it ends (a start that failed, Ctrl-C), nothing of it stays
-  if [[ -n $keep ]]; then trap 'echo "Left up: nightdrive sandbox --name $id down removes it" >&2' EXIT; else trap 'down >&2' EXIT; fi
-  up >&2 || exit
   in_box exec mkdir -p -m 700 /home/nd/.local/share/nightdrive/localsend
   podman exec -i "${as[@]}" "$NAME" sh -c 'umask 077; cd ~/.local/share/nightdrive/localsend
     tee key.pem | sed -n "/BEGIN CERTIFICATE/,\$p" > cert.pem' <<<"$cert"
-  # Snippets won't start without wtype, which the image lacks too; nothing is typed here
+  # Snippets won't start without wtype; nothing is typed here
   podman exec "$NAME" sh -c 'printf "#!/bin/sh\n" > /usr/local/bin/wtype; chmod +x /usr/local/bin/wtype'
+}
+crash() {
+  local a json=() keep="" rc
+  for a in "$@"; do case $a in --json) json=(--json) ;; --keep) keep=1 ;; *) die "crash takes --json and --keep (got: $a)" ;; esac; done
+  service_box "${id:+$id-}crash"
+  # However it ends (a start that failed, Ctrl-C), nothing of it stays
+  if [[ -n $keep ]]; then trap 'echo "Left up: nightdrive sandbox --name $id down removes it" >&2' EXIT; else trap 'down >&2' EXIT; fi
+  up >&2 || exit
+  fit_out
   in_box exec python3 -I /home/nd/nightdrive/config/sandbox/crash/main.py "${json[@]}"; rc=$?
   return $rc
+}
+# soak's, which soak/box.py starts and removes. Its /sys/power is a folder here: what goes to sleep in it is never this
+# computer. Any password opens its lock, as nobody is there to know one
+soak_up() {
+  service_box "$id"
+  local p=$state/power
+  mkdir -p "$p" || die "can't write $p"
+  rm -f "${p:?}/asleep"; touch "$p/nightdrive-soak"
+  echo "freeze mem" > "$p/state"; echo "[s2idle]" > "$p/mem_sleep"; echo "[disabled]" > "$p/disk"; echo 0 > "$p/wakeup_count"
+  printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' > "$state/lock.pam"
+  extra=(-v "$p":/sys/power -v "$here/soak/asleep":/usr/lib/systemd/system-sleep/soak:ro
+    -v "$state/lock.pam":/etc/pam.d/nightdrive-lock:ro
+    -v "$here/soak/no-watchdog.conf":/etc/systemd/system/service.d/soak.conf:ro
+    -v "$here/soak/no-watchdog.conf":/etc/systemd/user/service.d/soak.conf:ro)
+  up && fit_out
 }
 need_up() { running || { echo "(sandbox not up, starting it)" >&2; ( up_in_turn ) >&2 || exit; }; }
 # Room is looked for before the turn too, not to wait for one only to be refused; and the image is built before it, as that
@@ -270,6 +294,7 @@ prebuilt() {
 # The container goes once its desktop has ended (`end` says why), or after END_S: podman exec on one that hangs. Without a
 # turn on the GPU: it frees the GPU, and after a GPU timeout there is no turn to be had
 remove() {
+  podman unpause "$NAME" >/dev/null 2>&1       # a soak's is frozen between its cycles
   timeout -k 1 "$END_S" podman exec -i "$NAME" bash -s <"$here/end" >/dev/null 2>&1
   podman rm -f -t 0 "$NAME" >/dev/null 2>&1
 }
@@ -370,6 +395,9 @@ case ${1:-} in
          (( guard == 0 && PIPESTATUS[0] == 0 )) ;;
   crash) prebuilt; load=(--load); in_turn _crash "${@:2}" ;;
   _crash) crash "${@:2}" ;;
+  soak) exec python3 -I "$here/soak/soak.py" "${@:2}" ;;
+  _soak_up) soak_up ;;
+  _image) prebuilt ;;
   shot) shot "${2:-}" ;;
   ipc) need_up
        case ${2:-} in show|call|prop|"") in_box exec qs ipc "${@:2}" ;; *) in_box exec qs ipc call "${@:2}" ;; esac ;;

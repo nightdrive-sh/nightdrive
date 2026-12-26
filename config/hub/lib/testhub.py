@@ -277,12 +277,12 @@ class Handler(BaseHTTPRequestHandler):
 class TestHub:
     """start() → url; .mem is the Hub's content; stop()."""
 
-    def __init__(self, port=0):
+    def __init__(self, port=0, host="127.0.0.1"):
         self.mem = Memory()
         self.handler = type("H", (Handler,), {"mem": self.mem})
-        self.server = ThreadingHTTPServer(("127.0.0.1", port), self.handler)
+        self.server = ThreadingHTTPServer((host, port), self.handler)
         self.server.daemon_threads = True
-        self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.url = "http://%s:%d" % (host, self.server.server_address[1])
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
     def replace(self):

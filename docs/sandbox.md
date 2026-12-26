@@ -14,6 +14,7 @@ The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), the
     nightdrive sandbox up
     nightdrive sandbox check        # exit 1 and the findings: Hyprland's config, Quickshell, plugin check, size guard
     nightdrive sandbox crash        # kills every service and says which come back (below)
+    nightdrive sandbox soak         # hours of sleeps, restarts and cut networks, and a report of what broke (below)
     nightdrive sandbox shot NAME    # prints the path of NAME.png (in ~/.cache/nightdrive/sandbox/shots)
     nightdrive sandbox ipc launcher openLevel settings
     nightdrive sandbox exec hyprctl clients
@@ -38,6 +39,31 @@ The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), the
 - `gap`: what a killed one leaves running.
 - `FAIL`: a service or program that stays down, comes back late or without its state, or that nothing starts again before the next login. Any makes the exit code 1.
 - A service whose program or device the container lacks runs `sleep` in its place (`unit only`): its unit is tested, not the program. A new service is found by itself; when it can't run there, `FAIL` says so, and it gets what it needs in `probes.py` or a line in `units.py`'s `STAND_IN`.
+
+### The soak
+
+`nightdrive sandbox soak [--hours N]` (6 hours unless told) looks for what breaks only with time (`config/sandbox/soak`). It
+starts in the background and goes on when the terminal closes. This computer doesn't sleep and stays online: all of it
+happens in a container of its own.
+
+    nightdrive sandbox soak --once      # one short cycle of each kind, some minutes
+    nightdrive sandbox soak status      # how far it is, and its report's path
+    nightdrive sandbox soak stop        # ends it and removes its container
+
+- `sleep`: logind's suspend with all that hangs on it. The container is frozen for 5–75 s where a computer would stop, and the lock has to be up after it, and open. Every other time the network is away until 5 s after the wake.
+- `network`: cut for 5–40 s while work goes on (a task added has to reach the Hub after), or four short cuts in a row.
+- `restart`: `nightdrive restart`, two of them at once, every service at once, or Hyprland's reload.
+- `stall`: five services at a time stopped where they are (SIGSTOP), one after another: the desktop has to answer meanwhile, and they have to go on after it.
+- `oneshot`: the timers' programs (backup, Hub sync, tasks due …) killed midway: the next run has to succeed.
+
+After each cycle every service has to run and do its work as in `crash`, the desktop has to answer, and every JSON file of
+Nightdrive's has to be whole. What broke is a finding, and the cycles go on.
+
+- The report is `~/.local/state/nightdrive/soak/<start>/report.md`, written anew as it goes, so one cut off still says what broke, when, in which cycle, with the log's lines; also which program grew. `events.jsonl` beside it has everything.
+- It runs a copy of the checkout as it was at the start, uncommitted changes too: what lands meanwhile doesn't get in.
+- Each cycle takes its own light [turn on the GPU](#the-gpus-turn), and waits for the load. Between them, asleep, and while it waits, the container is frozen and has no turn.
+- It ends by itself on a GPU timeout, on battery power (`--on-battery` allows half an hour), under 20 GB of free disk or 2.5 GB of memory, and when its container is removed. `soak --wait` stays until the end: exit 1 when something broke.
+- A frozen container's clocks run on, as a sleeping computer's monotonic one doesn't, so a timeout may end sooner here than after a real sleep. Drivers and Wi-Fi's own reconnecting aren't tested.
 
 ### The repo inside
 
@@ -158,7 +184,7 @@ whom they wait for. On other computers nothing changes.
 - **Heavy**, alone: a game, a browser, an app with a web map. `testwin` knows these; `--heavy` says it of another program.
 - **Light**, two at once: an app of ours in a test window, a sandbox starting, `verify`'s app loads and shots.
 - A window left open with `--keep` keeps its turn until it is closed, so close it when done.
-- `sandbox crash`, `games check` and `verify`'s tests also wait while the load is over the number of cores.
+- `sandbox crash`, `sandbox soak`, `games check` and `verify`'s tests also wait while the load is over the number of cores.
 - After half an hour without a turn they give up. Exit code 5 (`verify` lists it as a finding).
 - Three sandboxes are up at most. A fourth isn't started: `up` names the one idle the longest and how to remove it (exit 2).
 - Once the kernel's log has a GPU timeout, none of them starts until the Mac is restarted.

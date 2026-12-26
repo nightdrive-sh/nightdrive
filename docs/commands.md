@@ -203,7 +203,8 @@ Run from a Claude Code session, the new one is grouped beside it in the bottom b
 
 ## For work on Nightdrive itself
 
-`sandbox` runs the desktop in a headless container ([The sandbox](sandbox.md)), and `plugin check` checks a plugin against
+`sandbox` runs the desktop in a headless container ([The sandbox](sandbox.md)); `sandbox soak` takes it through hours of
+sleeps, restarts and cut networks and reports what broke ([The soak](sandbox.md#the-soak)). `plugin check` checks a plugin against
 the rules ([Making a plugin](../plugins/README.md)).
 
 `demo [NAME]` opens a web demo from `docs/demos` in the browser, a look or motion drawn on the desk to agree on before

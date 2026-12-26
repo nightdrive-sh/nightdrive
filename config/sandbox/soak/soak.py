@@ -1,0 +1,285 @@
+"""nightdrive sandbox soak: the desktop in a container of its own through hours of sleeps, cut networks, restarts, hung
+services and killed timers' programs, and a report of what broke and when (docs/sandbox.md › The soak).
+
+  soak [--hours N]     starts it and returns: it runs as a unit of its own (nightdrive-sandbox-soak.service)
+  soak --once          one short cycle of each kind, some minutes
+  soak --on-battery    also without the charger, for half an hour at most (with --once or --hours)
+  soak --wait          stays until it has ended: exit 1 when something broke
+  soak status [--json] how far it is and where its report is
+  soak stop            ends it and removes its container
+
+It acts only inside the container: this computer doesn't sleep and its network isn't touched. On an Apple Silicon Mac each
+cycle takes a turn on the GPU of its own; between them, and while it waits for one, the container is frozen, so
+others get theirs. It ends by itself on a GPU timeout, on battery power, on low disk or memory (guard.py)."""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parents[1] / "hypr/scripts")]
+import box  # noqa: E402
+import gpu_turn  # noqa: E402
+import guard  # noqa: E402
+import report  # noqa: E402
+
+REPO = HERE.parents[2]
+UNIT = "nightdrive-sandbox-soak.service"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive"
+STATE = CACHE / f"sandbox-{box.ID}"         # config/sandbox/sandbox's own folder for the container
+CODE = CACHE / "soak-code"
+HOURS, MOST_HOURS, BATTERY_HOURS = 6, 72, 0.5
+# Sleep and network the most often, as in use. A sleep stays under the 90 s systemd-sleep gives its hook
+ORDER = ("sleep", "network", "restart", "sleep", "stall", "network", "oneshot")
+LENGTHS = {"sleep": (5, 20, 45, 75), "network": (5, 15, 40), "restart": (0,), "stall": (0,), "oneshot": (0,)}
+QUIET_S = 240           # s without a word from a cycle before it counts as hung
+NEW_BOXES = 5           # containers started again after one broke, before the run gives up
+COREDUMP = "MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1"      # systemd-coredump's, which on the host has the container's too
+
+
+def plan(once=False):
+    """(kind, its how-manieth, seconds), without end; each kind once with `once`."""
+    counts = dict.fromkeys(LENGTHS, 0)
+    while True:
+        for kind in dict.fromkeys(ORDER) if once else ORDER:
+            n = counts[kind]
+            counts[kind] += 1
+            yield kind, n, LENGTHS[kind][n % len(LENGTHS[kind])]
+        if once:
+            return
+
+
+class Turns:
+    """The turn on the GPU that this run has, or not."""
+
+    def __init__(self, note):
+        self.note, self.turn = note, None
+
+    def take(self, load=True):
+        t0 = time.monotonic()
+        while not self.turn:
+            try:
+                self.turn = gpu_turn.take("light", with_load=load)
+            except gpu_turn.NoTurn as e:
+                if guard.gpu_failed():
+                    raise guard.Stopped(str(e)) from None
+                self.note(f"still waiting for the GPU: {e}")
+        if (waited := time.monotonic() - t0) > 20:
+            self.note(f"waited {waited:.0f} s for the GPU or the load")
+
+    def give(self):
+        if self.turn:
+            turn, self.turn = self.turn, None
+            turn.release()
+
+
+def crashes(since, cid):
+    """[(program, signal, log lines)] of the core dumps in the container: the kernel gives them to the host's systemd."""
+    fields = "--output-fields=COREDUMP_COMM,COREDUMP_SIGNAL_NAME,COREDUMP_CGROUP,MESSAGE"
+    r = subprocess.run(["journalctl", "-q", COREDUMP, f"--since=@{since:.0f}", "-o", "json", fields], capture_output=True, text=True)
+    out = []
+    for line in r.stdout.splitlines():
+        got = json.loads(line)
+        if cid and f"libpod-{cid}" in str(got.get("COREDUMP_CGROUP")):
+            stack = str(got.get("MESSAGE", "")).splitlines()[:25]
+            out.append((got.get("COREDUMP_COMM", "?"), got.get("COREDUMP_SIGNAL_NAME", "?"), stack))
+    return out
+
+
+class Run:
+    def __init__(self, the_box, rep, turns, find_crashes=crashes):
+        self.box, self.report, self.turns, self.find_crashes = the_box, rep, turns, find_crashes
+
+    def tell(self, msg):
+        if msg["say"] == "found":
+            self.report.broke(msg["what"], msg["text"], msg.get("log", ()))
+        elif msg["say"] == "log":
+            self.report.log(msg["pattern"], msg["times"], msg["line"])
+        elif msg["say"] == "sizes":
+            self.report.size(msg["sizes"])
+        elif msg["say"] == "note":
+            self.report.note(msg["text"])
+
+    def start_box(self):
+        self.turns.take()
+        self.box.up()
+        for msg in self.box.run(QUIET_S, do="prepare"):
+            self.tell(msg)
+
+    def one(self, kind, n, seconds):
+        self.turns.take()
+        self.box.thaw()
+        since = time.time()
+        self.report.begin(kind, n, seconds)
+        try:
+            for msg in self.box.run(QUIET_S, do=kind, n=n, seconds=seconds):
+                self.tell(msg)
+        finally:
+            for comm, sig, lines in self.find_crashes(since, self.box.id):
+                self.report.broke(comm, f"crashed ({sig})", lines)
+        self.box.freeze()
+        self.report.end_cycle()
+
+    def go(self, cycles):
+        """Through the cycles, with a new container when one breaks."""
+        new, up = 0, False
+        for kind, n, seconds in cycles:
+            try:
+                if not up:
+                    self.start_box()
+                    up = True
+                self.one(kind, n, seconds)
+            except box.Broken as e:
+                if up and not self.box.there():
+                    raise guard.Stopped("its container was removed") from None
+                self.report.broke("the container", str(e))
+                self.report.end_cycle()
+                self.box.down()
+                up, new = False, new + 1
+                if new > NEW_BOXES:
+                    raise guard.Stopped(f"{new} containers broke") from None
+                self.report.note("goes on in a new container")
+            finally:
+                self.turns.give()
+        return "every cycle is done"
+
+
+# The commands
+
+def about(once, hours):
+    def git(*args):
+        return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True).stdout.strip()
+    changed = " (with uncommitted changes)" if git("status", "--porcelain") else ""
+    return f"{REPO} at {git('log', '-1', '--format=%h %s')[:120]}{changed}; {'each kind once' if once else f'{hours:g} h'}."
+
+
+def run(folder, once, hours, battery_ok, text):
+    """What the unit runs."""
+    rep = report.Report(folder, text)
+    watch = guard.Guard(CACHE, time.time() + hours * 3600, battery_ok)
+    turns = Turns(rep.note)
+    the_box = box.Box(CODE, STATE, turns)
+    why = "the soak itself failed"
+    try:
+        watch.start()
+        why = Run(the_box, rep, turns).go(plan(once))
+    except guard.Stopped as e:
+        why = str(e)
+    except Exception as e:
+        why += f": {type(e).__name__}: {e}"
+        raise
+    finally:
+        watch.over.set()
+        rep.end(why)            # before the container goes: that may be what hangs
+        turns.give()
+        the_box.down()
+
+
+def tidy():
+    """However the run ended (killed too): no container, no copy of the code."""
+    if (CODE / "config/sandbox/sandbox").exists():
+        subprocess.run([str(CODE / "config/sandbox/sandbox"), "--name", box.ID, "down"], stdin=subprocess.DEVNULL)
+    if box.podman("container", "exists", box.NAME).returncode == 0:
+        box.podman("rm", "-f", "-t", "0", box.NAME)
+    shutil.rmtree(CODE, ignore_errors=True)
+
+
+def running():
+    r = subprocess.run(["systemctl", "--user", "show", "-P", "ActiveState", UNIT], capture_output=True, text=True)
+    return r.stdout.strip() in ("active", "activating", "deactivating")
+
+
+def last():
+    """The folder of the run there is, or was last."""
+    return max((d for d in report.FOLDER.glob("*") if (d / "report.md").exists()), default=None)
+
+
+def start(a):
+    hours = 1 if a.once else a.hours
+    if not 0 < hours <= MOST_HOURS:
+        sys.exit(f"nightdrive sandbox soak: --hours is over 0 and at most {MOST_HOURS}")
+    if a.on_battery and not a.once and hours > BATTERY_HOURS:
+        sys.exit(f"nightdrive sandbox soak: --on-battery is for a short one: --once or --hours {BATTERY_HOURS} at most")
+    if running():
+        sys.exit("nightdrive sandbox soak: one runs already (nightdrive sandbox soak status)")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    if why := guard.why_not(CACHE, a.on_battery):
+        sys.exit(f"nightdrive sandbox soak: not started: {why}")
+    folder, text = report.FOLDER / time.strftime("%Y-%m-%d_%H%M%S"), about(a.once, hours)
+    box.copy_code(REPO, CODE)
+    # The image first, if it has to be built: ten minutes that need no turn on the GPU
+    if subprocess.run([str(CODE / "config/sandbox/sandbox"), "--name", box.ID, "_image"]).returncode:
+        tidy()
+        sys.exit("nightdrive sandbox soak: no image to run")
+    # A unit of its own: it outlives the terminal, or the Claude session, that started it, and systemd tidies up after it
+    # even when it is killed
+    me = [sys.executable, "-I", str(CODE / "config/sandbox/soak/soak.py")]
+    r = subprocess.run(
+        ["systemd-run", "--user", "--quiet", "--collect", f"--unit={UNIT}", "--description=Nightdrive: sandbox soak",
+         "--expand-environment=no", f"--setenv=PATH={os.environ.get('PATH', '/usr/bin')}",
+         "-p", f"ExecStopPost={' '.join(me)} _tidy", "-p", "TimeoutStopSec=120", "-p", f"RuntimeMaxSec={int(hours * 3600 + 1800)}",
+         "--", *me, "_run", str(folder), str(hours), text, *(["--once"] if a.once else []),
+         *(["--on-battery"] if a.on_battery else [])], text=True, capture_output=True)
+    if r.returncode:
+        tidy()
+        sys.exit(f"nightdrive sandbox soak: {r.stderr.strip()}")
+    print(f"Started: {text}\nIts report, as it goes: {folder}/report.md\nTo end it: nightdrive sandbox soak stop", flush=True)
+    if a.wait:
+        while running():
+            time.sleep(1)
+        print((folder / "report.md").read_text())
+        sys.exit(1 if '"event": "found"' in (folder / "events.jsonl").read_text() else 0)
+
+
+def status(as_json=False):
+    folder, on = last(), running()
+    if as_json:
+        print(json.dumps({"running": on, "report": str(folder / "report.md") if folder else None}))
+    elif not folder:
+        print("No soak has been run (nightdrive sandbox soak).")
+    else:
+        head = [line for line in (folder / "report.md").read_text().splitlines()[2:5] if line]
+        if not on and not head[0].startswith("**Ended"):
+            print("Cut off without an end:")
+        print("\n".join(head) + f"\n{folder}/report.md")
+
+
+def stop():
+    if running():
+        subprocess.run(["systemctl", "--user", "stop", UNIT])
+        status()
+    elif CODE.exists() or box.podman("container", "exists", box.NAME).returncode == 0:
+        tidy()
+        print("None was running; what one had left is gone.")
+    else:
+        print("No soak is running.")
+
+
+def main():
+    if sys.argv[1:2] == ["_tidy"]:
+        return tidy()
+    if sys.argv[1:2] == ["_run"]:
+        folder, hours, text = sys.argv[2:5]
+        return run(folder, "--once" in sys.argv[5:], float(hours), "--on-battery" in sys.argv[5:], text)
+    ap = argparse.ArgumentParser(prog="nightdrive sandbox soak", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("what", nargs="?", choices=("status", "stop"))
+    ap.add_argument("--hours", type=float, default=HOURS)
+    for flag in ("--once", "--on-battery", "--wait", "--json"):
+        ap.add_argument(flag, action="store_true")
+    a = ap.parse_args()
+    if a.what == "status":
+        status(a.json)
+    elif a.what == "stop":
+        stop()
+    else:
+        start(a)
+
+
+if __name__ == "__main__":
+    main()

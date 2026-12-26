@@ -1,0 +1,48 @@
+#!/bin/bash
+# The soak's work as root inside its container (box.py runs it with podman exec --privileged): its network and its sleep.
+# Never on the host: what it cuts is the container's own network namespace, and the /sys/power it sleeps by is a folder.
+#   root hub        a Hub (crash/hubserver.py) at the far end of a virtual cable, so that a cut network cuts it too
+#   root cut|mend   every interface but lo down; up again, with the addresses and routes the kernel dropped
+#   root sleep      logind's suspend, whole: PrepareForSleep, its inhibitors, systemd-sleep (its hook: asleep)
+set -eu
+[[ -e /run/.containerenv && -e /sys/power/nightdrive-soak ]] || { echo "only inside the soak's container" >&2; exit 2; }
+KEPT=/run/soak-net HERE=10.99.0.1 HUB=10.99.0.2
+links() { ip -o link show | awk -F': ' '$2 != "lo" { sub(/@.*/, "", $2); print $2 }'; }
+
+case ${1:-} in
+  hub)
+    # A network namespace needs a process to live in
+    setsid -f unshare -n sleep infinity >/dev/null 2>&1 </dev/null
+    for _ in $(seq 50); do
+      far=$(pgrep -xf "sleep infinity" -u 0 | while read -r p; do
+        [[ $(readlink "/proc/$p/ns/net") != "$(readlink /proc/self/ns/net)" ]] && echo "$p"; done | head -1)
+      [[ -n $far ]] && break; sleep 0.1
+    done
+    ip link add hub0 type veth peer name hub1 netns "$far"
+    ip addr add "$HERE/24" dev hub0; ip link set hub0 up
+    nsenter -t "$far" -n sh -c "ip addr add $HUB/24 dev hub1; ip link set hub1 up; ip link set lo up"
+    setsid -f nsenter -t "$far" -n setpriv --reuid 1000 --regid 1000 --clear-groups \
+      python3 -I /home/nd/nightdrive/config/sandbox/crash/hubserver.py "$HUB" >/dev/null 2>&1 </dev/null ;;
+  cut)
+    [[ -e $KEPT ]] && exit 0       # cut already: what there was is noted
+    {
+      for l in $(links); do ip -o addr show dev "$l" scope global | awk '{ print "addr", $4, "dev", $2 }'; done
+      ip -4 route show | sed 's/^/route -4 /'; ip -6 route show | grep -v '^fe80' | sed 's/^/route -6 /'
+    } > "$KEPT.new"
+    mv "$KEPT.new" "$KEPT"
+    for l in $(links); do ip link set "$l" down; done ;;
+  mend)
+    [[ -e $KEPT ]] || exit 0
+    for l in $(links); do ip link set "$l" up; done
+    # Most of these are there again by themselves, which is no trouble. A default route needs its network's own first
+    while read -r what a more; do
+      case $what in
+        addr) opts=(); [[ $a == *:* ]] && opts=(nodad); ip addr replace "$a" dev "${more#dev }" "${opts[@]}" 2>/dev/null || true ;;
+        route) read -ra words <<<"$more"; ip "$a" route replace "${words[@]}" 2>/dev/null || true ;;   # as ip printed them
+      esac
+    done < <(grep -v ' default ' "$KEPT"; grep ' default ' "$KEPT")
+    rm "$KEPT"
+    ip -4 route show default | grep -q . || { echo "no default route after the network came back" >&2; exit 1; } ;;
+  sleep) exec systemctl suspend ;;
+  *) sed -n '4,6p' "$0" >&2; exit 2 ;;
+esac

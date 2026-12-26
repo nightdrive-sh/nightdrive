@@ -1,0 +1,175 @@
+"""The soak's container as the host sees it: started, frozen and thawed, its network cut, put to sleep, and asked for
+cycles (inside.py). Everything here acts inside the container, by its name: nothing of the host's sleeps or goes offline."""
+import json
+import os
+import queue
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+ID = "soak"
+NAME = f"nightdrive-sandbox-{ID}"
+START_S = 300           # s for a container to start, its image built already
+SLEEP_S = 30            # s for the container to get to sleep (its inhibitors, the lock) and to answer after it
+BACK_S = 5              # s after a wake that a network cut for the sleep comes back, as Wi-Fi does
+
+
+class Broken(Exception):
+    """The container or what runs in it has stopped answering: a new one is needed."""
+
+
+def podman(*args, timeout=30):
+    try:
+        r = subprocess.run(["podman", *args], capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise Broken(f"podman {args[0]} doesn't end in {timeout} s") from None
+    return r
+
+
+class Box:
+    def __init__(self, code, state, turns):
+        """code: the checkout it runs; state: its folder (sandbox's $state); turns: the GPU's (soak.Turns)."""
+        self.code, self.state, self.turns = Path(code), Path(state), turns
+        self.p, self.lines, self.frozen, self.id = None, None, False, ""
+
+    # Its life
+
+    def sandbox(self, *args):
+        return [str(self.code / "config/sandbox/sandbox"), "--name", ID, *args]
+
+    def up(self):
+        try:
+            r = subprocess.run(self.sandbox("_soak_up"), capture_output=True, text=True, timeout=START_S, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            raise Broken(f"the container didn't start in {START_S} s") from None
+        if r.returncode:
+            raise Broken("the container didn't start: " + "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:]))
+        self.id = podman("container", "inspect", "-f", "{{.Id}}", NAME).stdout.strip()
+        self.frozen = False
+        self.root("hub")
+        self.p = subprocess.Popen(
+            ["podman", "exec", "-i", "-u", "nd", "-e", "HOME=/home/nd", NAME, "/home/nd/nightdrive/config/sandbox/inside", "exec",
+             "python3", "-I", "/home/nd/nightdrive/config/sandbox/soak/inside.py"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(self.state / "soak-inside.log", "a"), text=True)
+        self.lines = queue.Queue()
+        threading.Thread(target=self.read, args=(self.p, self.lines), daemon=True).start()
+
+    @staticmethod
+    def read(p, lines):
+        for line in p.stdout:
+            lines.put(line)
+        lines.put(None)
+
+    def down(self):
+        if self.p:
+            self.p.kill()
+            self.p.wait()
+            self.p = None
+        subprocess.run(self.sandbox("down"), capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+
+    def there(self):
+        """Not removed by somebody (`sandbox down`): then the soak ends, rather than start another behind their back."""
+        return podman("container", "exists", NAME).returncode == 0
+
+    def freeze(self):
+        if not self.frozen:
+            r = podman("pause", NAME)
+            if r.returncode:
+                raise Broken(f"can't be frozen: {r.stderr.strip()}")
+            self.frozen = True
+
+    def thaw(self):
+        if self.frozen:
+            r = podman("unpause", NAME)
+            if r.returncode:
+                raise Broken(f"can't be thawed: {r.stderr.strip()}")
+            self.frozen = False
+        (self.state / "used").touch()       # for room.py: it isn't idle
+
+    # Its cycles
+
+    def say(self, **msg):
+        try:
+            self.p.stdin.write(json.dumps(msg) + "\n")
+            self.p.stdin.flush()
+        except OSError:
+            raise Broken("the soak's program in the container has ended") from None
+
+    def run(self, limit, **want):
+        """Asks for a cycle and yields what it tells until it is done, doing what it asks of the host meanwhile. limit:
+        seconds without a word from it, the time it is asleep aside."""
+        self.say(**want)
+        while True:
+            try:
+                line = self.lines.get(timeout=limit)
+            except queue.Empty:
+                raise Broken(f"no word from the container in {limit} s") from None
+            if line is None:
+                raise Broken("the soak's program in the container has ended")
+            msg = json.loads(line)
+            if msg["say"] == "ask":
+                self.say(**self.do(msg))
+                continue
+            yield msg
+            if msg["say"] in ("done", "ready"):
+                return
+
+    def do(self, msg):
+        try:
+            if msg["what"] == "sleep":
+                self.sleep(msg["seconds"], msg.get("cut"))
+            else:
+                self.root(msg["what"])
+            return {"ok": True}
+        except RuntimeError as e:
+            return {"error": str(e)}
+
+    def root(self, what):
+        r = podman("exec", "--privileged", "-u", "0", NAME, "/home/nd/nightdrive/config/sandbox/soak/root", what, timeout=60)
+        if r.returncode:
+            raise RuntimeError(f"root {what}: {(r.stderr or r.stdout).strip()[-300:]}")
+
+    def sleep(self, seconds, cut=False):
+        """logind's whole suspend; at the point where the machine would stop, the container is frozen instead (asleep)."""
+        asleep = self.state / "power/asleep"
+        asleep.unlink(missing_ok=True)
+        if cut:
+            self.root("cut")
+        try:
+            self.root("sleep")
+            end = time.monotonic() + SLEEP_S
+            while not asleep.exists():
+                if time.monotonic() > end:
+                    raise RuntimeError(f"it didn't get to sleep in {SLEEP_S} s")
+                time.sleep(0.02)
+            self.freeze()
+            # Others may use the GPU while this one sleeps
+            self.turns.give()
+            time.sleep(seconds)
+            self.turns.take(load=False)
+        finally:
+            asleep.unlink(missing_ok=True)
+            self.thaw()
+            if cut:
+                time.sleep(BACK_S)
+                self.root("mend")
+
+
+def copy_code(repo, to):
+    """The checkout as it is now, for the container to run: over hours the real one changes (a task lands), and the desktop
+    in the container would reload in the middle of a cycle. Tracked files and new ones, not the ignored."""
+    to = Path(to)
+    if to.exists():
+        shutil.rmtree(to)
+    to.mkdir(parents=True)
+    files = subprocess.run(["git", "-C", str(repo), "ls-files", "-zco", "--exclude-standard"], capture_output=True, check=True).stdout
+    have = b"\0".join(f for f in files.split(b"\0") if f and os.path.lexists(os.path.join(os.fsencode(str(repo)), f)))
+    tar = subprocess.Popen(["tar", "-C", str(repo), "--null", "-T", "-", "-cf", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    out = subprocess.Popen(["tar", "-C", str(to), "-xf", "-"], stdin=tar.stdout)
+    tar.stdout.close()
+    tar.stdin.write(have)
+    tar.stdin.close()
+    if tar.wait() or out.wait():
+        raise RuntimeError(f"copying {repo} to {to} failed")

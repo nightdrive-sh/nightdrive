@@ -1,0 +1,7 @@
+#!/bin/sh
+# systemd-sleep's hook in the soak's container (mounted in /usr/lib/systemd/system-sleep): "asleep" lasts until the host
+# says otherwise. The container's /sys/power is a folder of the test's, so writing `mem` there put nothing to sleep, and
+# systemd would call it awake at once. The host freezes the container while this waits (box.py).
+[ "$1" = post ] && [ -e /sys/power/nightdrive-soak ] || exit 0
+touch /sys/power/asleep
+while [ -e /sys/power/asleep ]; do sleep 0.05; done
