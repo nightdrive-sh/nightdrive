@@ -43,6 +43,12 @@ class Hub(probes.HubLive):
     def cycle(self, n):
         self.names = (f"Before cycle {n}.", f"During cycle {n}.")
 
+    def after(self):
+        """Without the cycle's number in it: the same fault is one finding in the report, however many cycles have it."""
+        if self.joined is not True:
+            return super().after()
+        return "" if all(map(self.there, self.names)) else "a task added in the cycle isn't on the Hub"
+
     def got_it(self):
         return self.there(self.names[1])
 
@@ -121,11 +127,12 @@ class Soak:
             t0 = time.monotonic()
             while hub.after() and time.monotonic() - t0 < HUB_S:
                 time.sleep(0.5)
-            if (took := time.monotonic() - t0) > main.PROBE_S:
+            if main.PROBE_S < (took := time.monotonic() - t0) < HUB_S:
                 self.tell(say="note", text=f"after a cut the Hub client took {took:.0f} s to send what waited")
         for name, text in main.settle({k: p for k, p in self.tests.items() if k in by_name}).items():
             if text:
-                self.found(by_name[name].short, text, self.began, name)
+                late = f", {HUB_S} s after the network came back" if name == HUB and self.was_cut else ""
+                self.found(by_name[name].short, text + late, self.began, name)
 
     def cycle(self, kind, n, seconds):
         self.began = time.time()

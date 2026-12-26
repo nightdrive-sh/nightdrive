@@ -21,6 +21,7 @@ import box  # noqa: E402
 import cycles  # noqa: E402
 import guard  # noqa: E402
 import health  # noqa: E402
+import inside  # noqa: E402
 import report  # noqa: E402
 import soak  # noqa: E402
 
@@ -292,6 +293,21 @@ class ReportTest(Folder):
             r.size({"bus": [7, 50 + 10 * i, 20], "steady": [8, 100, 20 + 10 * i], "young": [i, 10 + 50 * i, 9],
                     "processes": [0, 100 + i, 0]})
         self.assertEqual(r.grew(), ["bus: memory 70 → 140 MB, cycles 3–10", "steady: open files 40 → 110, cycles 3–10"])
+
+
+class HubTest(unittest.TestCase):
+    def test_a_finding_reads_the_same_in_each_cycle(self):
+        texts = set()
+        for n in (2, 13):
+            hub = inside.Hub()
+            hub.joined = True
+            hub.cycle(n)
+            with mock.patch.object(inside.Hub, "there", staticmethod(lambda name: "Before" in name)):
+                texts.add(hub.after())
+            with mock.patch.object(inside.Hub, "there", staticmethod(lambda name: True)):
+                self.assertEqual(hub.after(), "")
+        self.assertEqual(len(texts), 1)
+        self.assertTrue(texts.pop())
 
 
 class OneshotTest(unittest.TestCase):
