@@ -9,6 +9,8 @@ asks the signal bus first (ACTION.request, config/signals/request.py), then does
 A rule may hold the request (a card: Continue / Cancel, at most a minute) or do something else instead (cancel).
 With no rule it goes at once (~10 ms). With no bus, or no answer in 300 ms, it goes anyway: the bus can never keep
 the computer from sleeping or shutting down, as this script runs the default itself, not the bus.
+Sleep has Companion save the sessions on the Hub first (save_sessions, #6081), as the network is gone once logind tells
+of the sleep; with no Hub, network or Companion it goes at once.
 Sleep doesn't go while a program holds the computer awake (`keep-awake hold`, #4570: Forge's printer on this computer):
 logind would refuse it, which a button can't show, so it is a notification (sleep.held), and no rule is asked.
 
@@ -20,7 +22,7 @@ run it. WHO is what asked (button, key, command, companion, launcher, claude: co
 ask for it (--if 'by eq key'). --dry-run asks and prints the answer without doing it (exit 0 go, 1 cancel); --json
 prints {action, answer, why} first. -IS and no json or socket imports keep the start short (request.py says why).
 """
-import os, sys, time
+import _socket, os, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(HERE, "../../signals"))
@@ -35,6 +37,7 @@ DEFAULTS = {
     "restart": [SESSION_END, "reboot"],
     "shutdown": [SESSION_END, "poweroff"],
 }
+SAVE_S = 1.5        # seconds a sleep waits at most for Companion to save the sessions (~0.5 s with a Hub near)
 BY = ("button", "key", "command", "companion", "launcher", "claude")
 USAGE = "usage: power sleep|lock|logout|restart|shutdown [--by WHO] [--anyway] [--dry-run] [--json]"
 
@@ -42,6 +45,22 @@ USAGE = "usage: power sleep|lock|logout|restart|shutdown [--by WHO] [--anyway] [
 def fail(text, code=2):
     print(text, file=sys.stderr)
     sys.exit(code)
+
+
+def save_sessions():
+    """Companion writes the sessions' snapshot to the Hub (companion/lib/sleepsave.py): waited for, SAVE_S at most."""
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent", "nightdrive/companion-sleep.sock")
+    if not os.path.exists(path):
+        return
+    s = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM)
+    s.settimeout(SAVE_S)
+    try:
+        s.connect(path)
+        s.recv(64)              # any answer will do, and a hang-up too: the sleep goes whatever it is
+    except OSError:             # not running (its socket left behind), or too slow
+        pass
+    finally:
+        s.close()
 
 
 def held_awake():
@@ -105,6 +124,8 @@ def main(argv):
         if not as_json:
             print(f"go ({why})")
         return 0
+    if action == "sleep":
+        save_sessions()
     cmd = DEFAULTS[action] + (["--anyway"] if anyway else [])
     try:
         os.execvp(cmd[0], cmd)

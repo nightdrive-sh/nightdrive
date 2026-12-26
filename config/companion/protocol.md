@@ -1066,10 +1066,16 @@ the computers' sync leaves alone):
 `at` is when the sessions were read (epoch ms). A session has the state's fields the tiles show (`id`, `project`,
 `name`, `topic`, `task`, `run`, `pm`, `state`, `since`, `started`, `done`, `asks`, `parentTask`, `parentTitle`, `last`
 cut to 400 characters, and `permission` as `{tool, what}` or `question` without its `request`): no request id that
-answers it, no folder and no Review text, which may hold a file's content. It is written when the sessions change, at most once a minute, every 10
-minutes when they don't (so `at` says how fresh it is after a crash), and before sleep or shutdown: the server holds a
-logind delay inhibitor while a Hub is joined (`lib/sleepwatch.py`) and writes a fresh look then, and the last look when
-it stops. With nobody watching, it looks once a minute for this alone. A look without Hyprland's answer (gone at
+answers it, no folder and no Review text, which may hold a file's content. It is written within seconds when a session's state or question changes (at most every 5 s, and 20 times in 20 minutes), at
+most once a minute when only its last line does, and every 10 minutes when nothing does (so `at` says how fresh it is
+after a crash). With nobody watching, it looks once a minute for this alone, and when `session.status` passes on the
+signal bus (`lib/sessionsignals.py`).
+
+Before a shutdown the server writes a fresh look while a logind delay inhibitor holds it (`lib/sleepwatch.py`, only while a
+Hub is joined), and the last look when it stops. A sleep takes the network down as logind tells of it, so Nightdrive's own
+Sleep (`nightdrive power sleep`) asks for the snapshot first, through `$XDG_RUNTIME_DIR/nightdrive/companion-sleep.sock`
+(`lib/sleepsave.py`: connect, one line back once it is written or can't be), for 1.5 s at most. After a lid close the Hub
+has what was written before it, and the inhibitor goes at once with the network. A look without Hyprland's answer (gone at
 logout) isn't written, so the windows' sessions don't read as ended.
 
 The app syncs the collection read only and answers `GET /app/snapshot/<host>` from its copy (404 when it has none).
@@ -1092,7 +1098,7 @@ writes `companion/<host>/calendar.json` there (`lib/calendarcopy.py`, beside the
 It is `GET /api/calendar/today`'s answer with `at`, when the events were read (epoch ms): the same fields, so no notes,
 ids or reminders. It is written when the events change (`calendar.event.*` heard, a sync's end: looked at every 30 s),
 when the day turns, every hour when nothing changes (so `at` stays fresh), and before sleep or shutdown, with the
-snapshot. Nothing is written without a Hub or the Calendar plugin.
+snapshot (a lid close leaves no time for it). Nothing is written without a Hub or the Calendar plugin.
 
 The app answers `GET /app/calendar/<host>` from its copy of the collection (404 when it has none). With the computer
 off, the tile and the Today view (`web/todayevents.js`) show it, or the page's own last answer if newer, dimmed with *As it was at 14:32* at its

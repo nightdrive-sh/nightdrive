@@ -92,6 +92,37 @@ class WriterTest(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual(self.hub.mem.version, version)
 
+    def clocked(self):
+        """A writer with a clock of its own that never writes by itself: due() is what is looked at"""
+        w = snapshot.Writer(name="desk", clock=lambda: self.now, config=lambda: self.cfg, pressing=snapshot.pressing)
+        w.thread = True
+        self.now = 1000.0
+        return w
+
+    def test_a_state_change_does_not_wait_for_the_gap(self):
+        with mock.patch.object(snapshot, "MIN_GAP", 60):
+            w = self.clocked()
+            w.offer([{"id": "a", "state": "working", "last": "one"}])
+            self.assertTrue(w.flush())
+            self.now += 2
+            w.offer([{"id": "a", "state": "working", "last": "two"}])
+            self.assertEqual(w.due(), 58)                       # what it says goes with the gap
+            w.offer([{"id": "a", "state": "waiting", "last": "two"}])
+            self.assertEqual(w.due(), snapshot.QUICK_GAP - 2)
+            w.offer([{"id": "a", "state": "working", "last": "two"}, {"id": "b", "state": "working"}])
+            self.assertEqual(w.due(), snapshot.QUICK_GAP - 2)   # a new session too
+
+    def test_a_flapping_state_does_not_flood_the_hub(self):
+        with mock.patch.object(snapshot, "MIN_GAP", 60):
+            w = self.clocked()
+            writes, end, i = 0, self.now + 3600, 0
+            while self.now < end:
+                w.offer([{"id": "a", "state": ("working", "waiting")[i % 2]}])
+                self.now, i = self.now + w.due(), i + 1
+                self.assertTrue(w.write())
+                writes += 1
+            self.assertLessEqual(writes, 2 * 60 + snapshot.QUICK_MANY)
+
     def test_flush_writes_now(self):
         w = self.writer()
         w.written_at = time.time()              # as if just written: the thread would wait for the gap

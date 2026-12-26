@@ -4,7 +4,7 @@ Nightdrive's iOS app can show the home's Today tile, dimmed, while this computer
 
 Written as the sessions' snapshot is (snapshot.Writer, its own thread): when the events change (calendarview's bus
 count or a sync's end, looked at every CHECK seconds: a counter and a stat, no khal), when the day turns, once a
-HEARTBEAT when nothing changes (so `at` stays fresh), and before sleep or shutdown (flush: server.py, sleepwatch.py).
+HEARTBEAT when nothing changes (so `at` stays fresh), and before sleep or shutdown (flush: state.save, server.py).
 Nothing is written without a Hub or without the Calendar plugin on. Only calendarview.cut's fields go: no notes, ids
 or reminders.
 """
@@ -83,8 +83,8 @@ class Copy:
                 print("companion: calendar copy:", e, flush=True)
             time.sleep(CHECK)
 
-    def flush(self, fresh=True):
+    def flush(self, fresh=True, timeout=None):
         """Before sleep (fresh: read again, from the view's cache as a rule) or at shutdown: written now."""
         if fresh:
             self.look(force=True)
-        return self.writer.flush()
+        return self.writer.flush(timeout)

@@ -34,7 +34,6 @@ import pushwatch
 import readerview
 import recorderview
 import sharedjs
-import sleepwatch
 import state
 import studioview
 import tailserve
@@ -597,8 +596,7 @@ def serve(port, demo):
     Handler.state = state
     threading.Thread(target=state.loop, daemon=True).start()
     if state.snapshot:
-        state.calendarcopy.start()
-        sleepwatch.start(state.before_sleep, state._snapshots)
+        state.watch_sleep()
     signal.signal(signal.SIGTERM, stopper(state))
     if demo:
         Handler.port = port

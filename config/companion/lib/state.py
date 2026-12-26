@@ -30,6 +30,7 @@ import noteview
 import noteview_demo
 import podcastsview_demo
 import namedpics
+import netstate
 import pictures
 import placesapi
 import presence
@@ -37,6 +38,9 @@ import push
 import regional
 import remindapi
 import sessions
+import sessionsignals
+import sleepsave
+import sleepwatch
 import snapshot
 import studiolive
 import studiolive_demo
@@ -54,7 +58,10 @@ except ImportError:     # a copy of Companion without the repo's Tasks beside it
 
 POLL = 1.5          # seconds between looks at the desktop
 USAGE_EVERY = 60    # seconds between asks for the plan's usage (claude-usage caches it for two minutes itself)
-SLEEP_LOOK = 2      # seconds the snapshot before sleep waits for a fresh look, before it writes the last one
+SLEEP_LOOK = 2      # seconds the snapshot before shutdown waits for a fresh look, before it writes the last one
+SAVE_LOOK = 0.8     # the same before sleep, whose waits are short: Sleep's own 1.5 s in all (hypr/scripts/power SAVE_S)
+SAVE_WRITE = 1.5    # seconds a write before sleep may wait for the Hub (one takes ~0.1 s)
+SAVED_FOR = 15      # seconds after a save that a sleep needs no other: Sleep's save, then logind's word of that sleep
 THEME = os.path.expanduser("~/.cache/nightdrive/theme.json")
 USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
 # The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
@@ -105,7 +112,9 @@ class State:
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
-        self.snapshot = None if demo else snapshot.Writer()  # the sessions on the Hub, for the app (snapshot.py)
+        self.snapshot = None if demo else snapshot.Writer(pressing=snapshot.pressing)  # the sessions on the Hub, for the app (snapshot.py)
+        self.network = netstate.Network()       # NetworkManager's word of it, followed in sleepwatch.py's thread
+        self.saved_at = None                    # when save() last got the snapshot to the Hub (_awake_or_not)
         # and today's events, for the app's Today tile with the computer off (calendarcopy.py, #4285)
         self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
         self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
@@ -256,19 +265,53 @@ class State:
         if self.snapshot and not self.sessions.blind:
             self.snapshot.offer(found)
 
-    def before_sleep(self):
-        """sleepwatch.py: a look now, and the snapshot written with it, while logind waits"""
+    def watch_sleep(self):
+        """The Hub's copies kept close to now, and written before a sleep or shutdown (server.py starts it)"""
+        self.calendarcopy.start()
+        sessionsignals.start(self._session_changed)
+        sleepwatch.start(self.before_sleep, self._snapshots, self.network)
+        sleepsave.serve(self.save)
+
+    def _session_changed(self):
+        if not self.watchers:       # with a page open the next look is at most POLL away
+            self.wake.set()
+
+    def before_sleep(self, sleep=True):
+        """sleepwatch.py: a look now, and the snapshot written with it, while logind waits; sleep: False at shutdown"""
+        if not sleep:
+            self._write_now(SLEEP_LOOK, None)
+        elif self.saved_at is None or _awake_or_not() - self.saved_at > SAVED_FOR:
+            self.save()
+
+    def save(self):
+        """The snapshot written now, before a sleep (sleepsave.py): "saved", or why not. It answers at once when it
+        can't get there: no Hub, no network, or a Hub that didn't answer a moment ago"""
+        if not self._snapshots():
+            return "no hub"
+        if self.network.gone:
+            return "no network"
+        if self.snapshot.failing():
+            return "no answer from the hub"
+        if not self._write_now(SAVE_LOOK, SAVE_WRITE):
+            return "not saved"
+        self.saved_at = _awake_or_not()
+        return "saved"
+
+    def _write_now(self, look, timeout):
+        """A look, waited for `look` seconds, and it and the calendar written; True when the sessions were"""
         came = time.time()
-        # the calendar's at once beside it: both within logind's few seconds
-        cal = threading.Thread(target=self.calendarcopy.flush, daemon=True) if self.calendarcopy else None
+        # the calendar's at once beside it: both within the same few seconds
+        cal = threading.Thread(target=self.calendarcopy.flush, kwargs={"timeout": timeout}, daemon=True) if self.calendarcopy else None
         if cal:
             cal.start()
         self.wake.set()
         with self.cond:
-            self.cond.wait_for(lambda: self.built >= came, timeout=SLEEP_LOOK)
-        self.snapshot.flush()
+            self.cond.wait_for(lambda: self.built >= came, timeout=look)
+        # gone meanwhile (the look was for a lid close): a write would only hang into the sleep and fail after it
+        written = not (timeout and self.network.gone) and self.snapshot.flush(timeout)
         if cal:
-            cal.join(snapshot.TIMEOUT)
+            cal.join(snapshot.TIMEOUT if timeout is None else timeout)
+        return written
 
     def web(self):
         """The page's files' stamp (server.py's State: webfiles.py), "" here"""
@@ -279,3 +322,8 @@ class State:
         with self.cond:
             self.watchers += delta
         self.wake.set()
+
+
+def _awake_or_not():
+    """Seconds on a clock that runs through a sleep too, and isn't set"""
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
