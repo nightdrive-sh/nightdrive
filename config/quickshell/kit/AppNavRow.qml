@@ -15,6 +15,10 @@ Rectangle {
     property color countColor: c.faint
     property string countGlyph: ""      // an icon in the count's place, in its colour (Studio's mute and solo)
     property real countInset: 0         // room right of the count for a mark of the app's own (Studio's hidden eye)
+    // Room after the name for a small mark of the app's own (Notes' robot): a long name is cut before it. The mark's left
+    // edge goes from labelEnd, where the name as shown ends.
+    property real labelInset: 0
+    readonly property real labelEnd: labelText.x + labelText.contentWidth
     // A glyph of its own colour (a project's, a calendar's): else the accent when picked, dim when not
     property color glyphColor: selected ? c.accent : c.dim
     // A row of two lines whose first is the name: the glyph's middle at this height, on that line, rather than between the
@@ -67,9 +71,10 @@ Rectangle {
     // A long name in a narrow sidebar gives way to the count (cut short with …), never under it. Plain text: the name
     // can be data (a mail folder's, an address book's), which Qt would read as HTML if it held a tag.
     Text {
+        id: labelText
         textFormat: Text.PlainText
         anchors.left: glyphText.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
-        anchors.right: countText.left; anchors.rightMargin: root.count === "" && root.countGlyph === "" ? 0 : 8
+        anchors.right: countText.left; anchors.rightMargin: (root.count === "" && root.countGlyph === "" ? 0 : 8) + root.labelInset
         elide: Text.ElideRight
         text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.text
         font.weight: root.selected ? Theme.weight.demibold : Theme.weight.normal

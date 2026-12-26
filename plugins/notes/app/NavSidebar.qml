@@ -71,17 +71,19 @@ AppSidebar {
             label: modelData.name
             count: trashButton.visible ? "" : modelData.count || ""
             readonly property bool free: !!root.claude && root.claude.paths.indexOf(modelData.path) >= 0
-            countInset: free ? 20 : 0
+            labelInset: free ? mark.width + 6 : 0
+            countInset: trashButton.visible ? trashButton.width : 0     // the name and its mark end before the button
             selected: root.current === 1 + index
             active: root.active
             dropTarget: root.dropPath === modelData.path
             AppRightTap { enabled: !!root.claude; onTapped: point => root.folderMenu(row, point.position, row.modelData.path) }
-            // Claude uses it without asking
+            // Claude uses it without asking: right after the name, so the counts keep their one edge (#6078)
             Text {
-                visible: row.free && !trashButton.visible
-                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                id: mark
+                visible: row.free
+                x: Math.round(row.labelEnd) + 6; anchors.verticalCenter: parent.verticalCenter
                 text: Icons.g("bot"); color: root.c.accent
-                font { family: Icons.familyLight; pixelSize: 14 }
+                font { family: Icons.familyLight; pixelSize: 12 }
                 HoverHandler { id: markHover }
                 Tip { c: root.c; x: parent.width + 8; y: (parent.height - height) / 2; text: "Claude uses it without asking"; hovered: markHover.hovered }
             }

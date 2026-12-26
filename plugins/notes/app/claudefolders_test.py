@@ -57,6 +57,30 @@ class Sidebar(unittest.TestCase):
         # Taken away: the level's (none) again
         self.assertNotIn("options", access)
 
+    def test_the_mark_after_the_name_and_the_counts_on_one_edge(self):
+        long = "A long name that has no room in the sidebar"
+        self.FILES = {f"{at}/N.md": "# N\n\nText.\n" for at in ("Shared", long, f"{long}/{long}", "Work")}
+        out, _ = self.play('''
+            const LONG = "%s", paths = ["Shared", LONG, LONG + "/" + LONG, "Work"]
+            const part = (r, found) => all(r, []).find(i => i.text !== undefined && found(i))
+            const at = (r, i, x) => i.mapToItem(nav, x, 0).x
+            then(() => paths.every(p => row(p)), () => { freeFolders.paths = paths.slice(0, 3) })
+            then(() => row(LONG).free, () => {})
+            then(() => still, () => {
+                const seen = paths.map(p => {
+                    const r = row(p), name = part(r, i => i.text === r.label), count = part(r, i => i.text === r.count)
+                    const mark = part(r, i => i.text === Icons.g("bot"))
+                    return { cut: name.truncated, edge: Math.round(at(r, count, count.width)), marked: mark.visible,
+                             after: Math.round(at(r, mark, 0) - at(r, name, name.contentWidth)),
+                             clear: at(r, mark, mark.width) <= at(r, count, 0) }
+                })
+                out.cut = seen.map(s => s.cut); out.marked = seen.map(s => s.marked)
+                out.edges = new Set(seen.map(s => s.edge)).size
+                out.after = seen.slice(0, 3).map(s => s.after); out.clear = seen.slice(0, 3).every(s => s.clear)
+            })''' % long)
+        self.assertEqual(out, {"cut": [False, True, True, False], "marked": [True, True, True, False], "edges": 1,
+                               "after": [6, 6, 6], "clear": True})
+
     def test_what_it_writes_and_a_no(self):
         out, access = self.play('''
             menu("Work"); pick()

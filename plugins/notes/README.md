@@ -51,7 +51,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 
 In Settings › Claude › Access, the Notes row lets Claude list (also by folder or tag), search and read your notes, and, with reads and changes, write a new note (in a folder too), add to the end of one, correct a place in one (only while the note is as Claude read it), rename one, move one to another folder and move one to the trash. Each change shows a notification with Undo; nothing is deleted for good.
 
-**A folder Claude uses without asking:** right-click it in the sidebar › *Claude: full access* (or tick it in Access). In it and its subfolders Claude does all of the above with no card, and it has a small robot while so. Keep there only what every Claude session may know; [more](../../docs/claude.md#notes).
+**A folder Claude uses without asking:** right-click it in the sidebar › *Claude: full access* (or tick it in Access). In it and its subfolders Claude does all of the above with no card, and it has a small robot after its name while so. Keep there only what every Claude session may know; [more](../../docs/claude.md#notes).
 
 ## Details
 
