@@ -14,6 +14,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
@@ -30,11 +31,20 @@ def process(*argv):
     """A process that lives until the test ends: python with argv after it, as turn.py's command line reads"""
     p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", *argv],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    # Its command line reads empty for a moment as it starts (turn.py writes its pid file only once it runs)
-    for _ in range(100):
-        if pid_check._argv(p.pid):
-            break
-        time.sleep(0.01)
+    return started(p)
+
+
+def started(p):
+    """p once its command line is its own. Popen uses posix_spawn, which may come back before the exec is through: /proc
+    then shows the parent's command line for a moment, then an empty one (#6053). A run's own pid file can't be read
+    that early: turn.py and the mirror write it themselves, once they run."""
+    end = time.monotonic() + 20
+    while " ".join(got := pid_check._argv(p.pid) or []) != " ".join(p.args):       # joined, as ps gives it
+        if time.monotonic() > end or p.poll() is not None:
+            p.kill()
+            p.wait()
+            raise AssertionError(f"{p.args} didn't start: its command line is {got}")
+        time.sleep(0.005)
     return p
 
 
@@ -71,6 +81,20 @@ class Check(unittest.TestCase):
         self.ps[-1].wait()
         self.assertFalse(pid_check.ours(dead, sid))
         self.assertFalse(pid_check.ours(1, sid), "another user's")
+
+    def test_a_process_is_waited_for_until_it_reads_as_its_own(self):
+        # What /proc says of one just started, in this order on a busy machine: the parent's, nothing, its own
+        real, seen = pid_check._argv, []
+        early = [[sys.executable, "-I", "stale_pid_test.py"], []]
+
+        def argv(pid):
+            seen.append(early[len(seen)] if len(seen) < len(early) else real(pid))
+            return seen[-1]
+        with mock.patch.object(pid_check, "_argv", argv):
+            pid = self.start("mirror.py", "s1")
+        self.assertEqual(seen[:2], early)
+        self.assertEqual(seen[-1][-2:], ["mirror.py", "s1"])
+        self.assertTrue(pid_check.ours(pid, "s1"))
 
     def test_without_proc(self):
         # A macOS host has no /proc: ps tells the command line instead

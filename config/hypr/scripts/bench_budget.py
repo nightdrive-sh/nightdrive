@@ -15,6 +15,7 @@ import os
 import select
 import shutil
 import signal
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -24,8 +25,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 FILE = os.path.join(HERE, "bench-budget.json")
 REFERENCE = "config/quickshell/kit-example"
 DEFAULT = 3.0           # × the reference, for an app with no line of its own
-ROUNDS = 2              # loads of each, the cheapest counts: what disturbs a load only adds to it
-AGAIN = 6               # more for one over its budget, before it is said to be
+ROUNDS = 2              # loads of each, in turns
+AGAIN = 6               # more for one over its budget, added to what it has, before it is said to be
+TIMES = 2               # how many times more: a real slowdown stays over, a chance one comes back under
 MARGIN = 1.3            # --set-budget writes the measured cost times this
 TIMEOUT = 60            # s for a load on a busy machine
 
@@ -72,23 +74,36 @@ def load(folder, home):
         proc.stdout.close()
 
 
-def measure(root, folder, rounds=ROUNDS):
-    """The app's cost: its cheapest load over the reference's cheapest, loaded in turns."""
+def pairs(root, folder, rounds):
+    """[(the reference's ms, the app's ms)] of so many loads of each, in turns."""
     kit = os.path.join(root, "config/quickshell/kit")
     if kit not in sys.path:
         sys.path.insert(0, kit)
     import appkeys      # its stand-ins for the layers offscreen can't have
-    best = {}
+    got = []
     with tempfile.TemporaryDirectory(prefix="nd-budget-") as tmp:
         for i in range(rounds):
+            pair = []
             for what in (REFERENCE, folder):
                 to = os.path.join(tmp, what.replace("/", "-"))
                 if not i:
                     appkeys.mirror(root, what, to, appkeys.STAND_INS)
                 home = tempfile.mkdtemp(dir=tmp)
-                best[what] = min(best.get(what, float("inf")), load(os.path.join(to, what), home))
+                pair.append(load(os.path.join(to, what), home))
                 shutil.rmtree(home, ignore_errors=True)
-    return best[folder] / best[REFERENCE]
+            got.append(tuple(pair))
+    return got
+
+
+def cost(got):
+    """The app's cost: the median of its loads, each over the reference's load just before it, which the same machine
+    ran as busy. The cheapest of each, taken before, was a matter of luck: a rare quick load of the reference alone
+    made every app cost more, and Files, unchanged, came 2 % over in CI (#6053)."""
+    return statistics.median(app / ref for ref, app in got)
+
+
+def measure(root, folder, rounds=ROUNDS):
+    return cost(pairs(root, folder, rounds))
 
 
 def budgets():
@@ -100,16 +115,20 @@ def over(root, name, folder, may=None):
     """None within the budget, else the finding's line."""
     may = (budgets() if may is None else may).get(name, DEFAULT)
     try:
-        cost = measure(root, folder)
-        if cost > may:
-            cost = min(cost, measure(root, folder, AGAIN))
+        got = pairs(root, folder, ROUNDS)
+        for _ in range(TIMES):
+            if cost(got) <= may:
+                break
+            got += pairs(root, folder, AGAIN)
     except RuntimeError as e:       # a finding, not the end of the other apps' check
         layer = " (offscreen has no layers: a stand-in for it goes in STAND_INS, kit/appkeys.py)" if "PanelWindow" in str(e) else ""
         return f"{name}: its load couldn't be measured{layer}: {e}"
-    if cost <= may:
+    if cost(got) <= may:
         return None
-    return (f"{name}: loading it costs {cost:.2f} × kit-example, its budget is {may:.2f}. Load less at start (a Loader "
-            "for what isn't in sight), or raise it in config/hypr/scripts/bench-budget.json and say why in the commit")
+    each = " ".join(f"{app / ref:.2f}" for ref, app in got)      # CI's log is all there is to judge a close one by
+    return (f"{name}: loading it costs {cost(got):.2f} × kit-example, its budget is {may:.2f}. Load less at start (a "
+            "Loader for what isn't in sight), or raise it in config/hypr/scripts/bench-budget.json and say why in the "
+            f"commit. Its loads: {each}")
 
 
 def check(root, folders):
