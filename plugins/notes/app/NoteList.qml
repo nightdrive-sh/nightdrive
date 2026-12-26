@@ -32,7 +32,8 @@ AppSidebar {
     // title says which folder or tag the list is, with a search button: the field takes that line only while it is used
     // (/, ⌘F, the button), so a narrow list keeps its rows (#4404)
     readonly property bool searchShown: navShown || field.activeFocus || field.text !== ""
-    title: searchShown ? "" : store.scopeName
+    // With all the notes it is the app's name, as over the folders, and drawn as their logo (#6070)
+    title: searchShown ? "" : store.scopeTag || store.scopeFolder ? store.scopeName : "Notes"
     // Beside the folders the search is level with their logo, and the first note's top with All notes'
     // (c.rowsTop), as Contacts' and Deck's (#3977); no line under the header
     readonly property int searchTop: c.barTop
