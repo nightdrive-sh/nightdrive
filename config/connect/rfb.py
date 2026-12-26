@@ -22,7 +22,7 @@ import zlib
 import turbo
 from inflow import Inflow
 from decoder import Decoder, Frame
-from sharpness import BIG, Pace, Sharpness
+from sharpness import BIG, QUIET, Pace, Sharpness
 
 TIGHT, RAW, DESKTOP_SIZE, CURSOR, QEMU_KEY, FENCE, CLIPBOARD = 7, 0, -223, -239, -258, -312, -1063131698
 JPEG_LEVEL = -32                  # + a level 0…9
@@ -59,6 +59,7 @@ class Client(threading.Thread):
         self.packed, self.inflow, self.counted = packed, None, 0
         self.sharpness, self.pace = Sharpness(), Pace()
         self.sharp_until = 0.0     # while lossless tiles asked for are awaited (0: they aren't)
+        self.pictured = 0.0        # when the last picture was whole here
         self.ext_clip = False      # the other side's clipboard takes any text, not only Latin-1
         self.clip_known = False    # whether it does has been said: before its first picture
         self.copied = ""           # our text it was told of, sent once it asks
@@ -153,6 +154,10 @@ class Client(threading.Thread):
             self.sharp_until = now + SHARP_WAIT
             self._encodings(exact=True)
             self._ask(box)
+        elif not self.sharpness.lossy and now - self.pictured >= QUIET and self.pace.settled():
+            # Still, with nothing lossy whose sharp tiles would tell it: the last picture was an exact one that turned
+            # it to JPEG, or the sharp ones came after SHARP_WAIT. The next would come blurred first (#6045)
+            self._encodings()
 
     # Reading
 
@@ -245,7 +250,7 @@ class Client(threading.Thread):
             if self.frame is None or self.frame.whole.is_set():
                 self.pos = self.end = 0   # no thread reads the buffer now: from its start again
             while True:
-                waiting = self.sharpness.lossy or self.sharp_until
+                waiting = self.sharpness.lossy or self.sharp_until or self.pace.packed and not self.pace.exact
                 try:
                     if self.inflow.ready(0.1 if waiting else None):
                         break
@@ -316,7 +321,7 @@ class Client(threading.Thread):
         frame.bytes, self.counted = self.inflow.total - self.counted, self.inflow.total
         self._flush(frame)
         self.decoder.read(frame)      # _whole asks for the next one
-        now = time.monotonic()
+        now = self.pictured = time.monotonic()
         if raw:
             self.sharpness.came_exact(raw)
         if frame.bytes >= BIG:

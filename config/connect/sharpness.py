@@ -112,7 +112,7 @@ class Pace:
         return False
 
     def settled(self):
-        """Nothing lossy is left: True when what to ask for changed."""
+        """Nothing lossy is left, and it is still: True when what to ask for changed."""
         if self.exact or not self.packed:
             return False
         self.exact, self.slow, self.wait = True, 0, TRY

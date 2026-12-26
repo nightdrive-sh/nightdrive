@@ -118,18 +118,39 @@ class Client(unittest.TestCase):
 
     @unittest.skipUnless(farpack.zstd and turbo.has_jpeg(), "no zstd (Python 3.14) or libturbojpeg")
     def test_packed_what_doesnt_pack_comes_as_jpeg_and_then_exact(self):
-        for name, value in (("HEAVY", 0), ("LIGHT", 0), ("SLOW", 0)):   # any picture is too much for the link
-            self.addCleanup(setattr, sharpness, name, getattr(sharpness, name))
-            setattr(sharpness, name, value)
+        self.nothing_packs()
+        shots = [picture(W, H, seed) for seed in range(2, 5)]   # made beforehand: they come faster than it settles
         self.connect(packed=True)
-        for seed in range(2, 9):
-            self.server.show(picture(W, H, seed))
-            n = len(self.frames())
+        end, i = time.monotonic() + 15, 0
+        while i < 7 or sharpness.BEST not in [k for k, _ in self.server.sent]:
+            self.assertLess(time.monotonic(), end, "no JPEG came")
+            n, i = len(self.frames()), i + 1
+            self.server.show(shots[i % 3])
             self.until(lambda n=n: len(self.frames()) > n, "a picture")
-        kinds = [k for k, _ in self.server.sent]
-        self.assertIn(sharpness.BEST, [k for k in kinds if k != "raw"])
         sharpness.LIGHT = 1 << 30
-        self.exact(picture(W, H, 8))
+        self.exact(shots[i % 3])
+        self.exact_again()
+
+    @unittest.skipUnless(farpack.zstd and turbo.has_jpeg(), "no zstd (Python 3.14) or libturbojpeg")
+    def test_the_last_exact_one_too_slow_and_then_still(self):
+        """It turns to JPEG with nothing lossy to ask for again and no more pictures: the next is asked for exact
+        all the same (#6045)."""
+        self.nothing_packs()
+        text = picture(W, H, 2)
+        self.connect(packed=True)
+        self.server.show(text)          # the second slow one in a row
+        self.until(lambda: self.client.pace.since, "JPEG asked for")
+        self.exact_again()
+        self.exact(text)
+        self.assertEqual({k for k, _ in self.server.sent}, {"raw"})
+
+    def nothing_packs(self):
+        """Any exact picture is too much for the link."""
+        for name in ("HEAVY", "LIGHT", "SLOW"):
+            self.addCleanup(setattr, sharpness, name, getattr(sharpness, name))
+            setattr(sharpness, name, 0)
+
+    def exact_again(self):
         self.until(lambda: self.client.pace.exact and self.server.encodings[0] == rfb.RAW, "exact again")
 
     @unittest.skipUnless(farpack.zstd, "no zstd (Python 3.14)")
