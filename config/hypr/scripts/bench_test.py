@@ -77,6 +77,23 @@ class Items(unittest.TestCase):
             bench.bench_desktop.result(["sh", "-c", "echo no luck >&2; exit 3"], 1)
 
 
+class Interrupted(unittest.TestCase):
+    def test_what_was_measured_is_kept_when_the_desktop_goes(self):
+        args = types.SimpleNamespace(cold=1, rounds=1, desk=False)
+        gone = bench.bench_session.NoDesktop("locked")
+        late = bench.subprocess.TimeoutExpired("hyprctl", 10)
+        for end, why in ((None, "locked"), (late, "Hyprland stopped answering")):       # its close may fail too
+            desk = mock.MagicMock()
+            desk.__enter__.return_value.app.return_value = {"warm": [5]}
+            desk.__exit__.side_effect = [end] if end else None
+            desk.__exit__.return_value = False
+            with mock.patch.object(bench.bench_apps, "Bench", return_value=desk), mock.patch.object(bench, "say"), \
+                    mock.patch.object(bench.bench_session, "check", side_effect=[None, gone]):
+                times, failed = bench.measure(HERE + "/../../..", ["mail", "notes", "tasks"], [], args)
+            self.assertEqual((times, failed), ({"mail": {"warm": [5]}}, {"notes": why, "tasks": why}))
+        self.assertEqual(bench.reasons(failed), ["notes, tasks: Hyprland stopped answering"])
+
+
 class Shell(unittest.TestCase):
     def test_a_sandbox_s_shell_is_not_the_desk_s(self):
         import bench_inside as inside

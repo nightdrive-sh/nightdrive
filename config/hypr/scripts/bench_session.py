@@ -15,6 +15,9 @@ from testwin_shot import locked
 
 SAVER = "^qs -p .*/screensaver/(synthwave|rain|clock)$"     # as screensaver/stop matches them
 TIMEOUT = 10        # s for Hyprland to answer
+# What hyprland.lua gives the programs it starts and an app's speed or look depends on: Qt's interpreter in place of its
+# JIT, NVIDIA's drivers. The user's systemd has none of them, so they are read from the desktop's own shell
+ENGINE = ("QV4_FORCE_INTERPRETER", "QT_QPA_PLATFORM", "LIBVA_DRIVER_NAME", "__GLX_VENDOR_LIBRARY_NAME", "NVD_BACKEND")
 VIRTUAL = "HEADLESS-"       # testwin's screens and the like: they have no light to go off
 
 
@@ -27,6 +30,21 @@ def running(base):
         return sorted(n for n in os.listdir(base) if session_env.display(base, n))
     except OSError:
         return []
+
+
+def shell_env(sig):
+    """The environment of the shell (plain `qs`; an app's is `qs -p …`) of the desktop sig, None when it doesn't run."""
+    r = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "-f", "qs"], capture_output=True, text=True, check=False,
+                       timeout=TIMEOUT)
+    for pid in r.stdout.split():
+        try:
+            with open(f"/proc/{pid}/environ", encoding="utf-8", errors="replace") as f:
+                env = dict(v.split("=", 1) for v in f.read().split("\0") if "=" in v)
+        except OSError:         # ended in between
+            continue
+        if env.get(session_env.SIGNATURE) == sig:       # a sandbox's has another
+            return env
+    return None
 
 
 def find(env):
@@ -82,6 +100,13 @@ def check():
 def enter():
     """This process, and what it starts, on the desktop; NoDesktop says why not."""
     os.environ.update(find(os.environ))
+    theirs = shell_env(os.environ[session_env.SIGNATURE])
+    if theirs is None:
+        raise NoDesktop("the desktop's shell doesn't run, so the apps' own settings aren't known: nightdrive restart")
+    os.environ.update((k, theirs[k]) for k in session_env.SESSION if k in theirs)
+    for k in ENGINE:        # one set by hand for a try stays
+        if k in theirs:
+            os.environ.setdefault(k, theirs[k])
     check()
 
 

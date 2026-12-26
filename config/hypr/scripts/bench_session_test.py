@@ -24,7 +24,7 @@ class Session(unittest.TestCase):
         self.bin = os.path.join(self.dir, "bin")
         os.makedirs(self.bin)
         self.stub("systemctl", "exit 1")
-        self.stub("pgrep", "exit 1")
+        self.pgrep()
         self.stub("qs", "exit 1")
         self.screens(ON)
         # An ssh shell's: the runtime folder, and none of the desktop's variables
@@ -36,6 +36,12 @@ class Session(unittest.TestCase):
             f.write("#!/bin/sh\n" + text + "\n")
         os.chmod(path, 0o755)
 
+    def pgrep(self, match=None):
+        """The desks' shells run (those started by instance()), and what has match in its command."""
+        shells = " ".join(str(p.pid) for p in getattr(self, "shells", []))
+        also = f'*{match}*) echo 1;; ' if match else ""
+        self.stub("pgrep", f'case "$*" in *"-x -f qs") echo {shells};; {also}*) exit 1;; esac')
+
     def screens(self, said):
         self.stub("hyprctl", f"[ \"${SIG}\" = desk ] || exit 1\ncat <<'E'\n{said}\nE")
 
@@ -45,11 +51,22 @@ class Session(unittest.TestCase):
         open(os.path.join(d, ".socket.sock"), "w").close()
         with open(os.path.join(d, "hyprland.lock"), "w") as f:
             f.write(f"{pid or os.getpid()}\nwayland-{sig}\n")
+        if not pid:
+            self.shell(sig)
+
+    def shell(self, sig):
+        p = subprocess.Popen(["sleep", "60"], env={"PATH": "/usr/bin:/bin", SIG: sig, "QV4_FORCE_INTERPRETER": "1",
+                                                   "QT_QPA_PLATFORMTHEME": f"theme-{sig}", "SECRET": "no"})
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.shells = [*getattr(self, "shells", []), p]
+        self.pgrep()
 
     def enter(self, **env):
         """The desktop's variables as bench has them then."""
         with mock.patch.dict(os.environ, {**self.env, **env}, clear=True):
             session.enter()
+            self.entered = dict(os.environ)
             return os.environ.get(SIG), os.environ.get("WAYLAND_DISPLAY")
 
     def refused(self, words, **env):
@@ -70,6 +87,17 @@ class Session(unittest.TestCase):
         self.refused(r"2 desktops run here.*desk, other")
         self.assertEqual(self.enter(**{SIG: "desk"}), ("desk", "wayland-desk"))         # chosen by hand
 
+    def test_the_apps_start_as_that_desktop_starts_them(self):
+        """Qt's interpreter in place of its JIT, or the numbers over ssh aren't those of the desk."""
+        self.instance("other")
+        self.instance("desk")
+        self.enter(**{SIG: "desk", "QT_QPA_PLATFORMTHEME": "mine"})
+        self.assertEqual((self.entered["QV4_FORCE_INTERPRETER"], self.entered["QT_QPA_PLATFORMTHEME"]), ("1", "theme-desk"))
+        self.assertNotIn("SECRET", self.entered)
+        self.shells = []
+        self.pgrep()
+        self.refused("shell doesn't run", **{SIG: "desk"})
+
     def test_no_runtime_folder(self):
         self.refused("XDG_RUNTIME_DIR", XDG_RUNTIME_DIR="")
 
@@ -80,9 +108,9 @@ class Session(unittest.TestCase):
         self.screens("")
         self.refused("doesn't answer")
         self.screens(ON)
-        self.stub("pgrep", 'case "$*" in *greeter*) echo 1;; *) exit 1;; esac')
+        self.pgrep("greeter")
         self.refused("locked")
-        self.stub("pgrep", 'case "$*" in *screensaver*) echo 1;; *) exit 1;; esac')
+        self.pgrep("screensaver")
         self.refused("screensaver")
 
     def test_one_screen_on_is_enough(self):

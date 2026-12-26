@@ -79,24 +79,24 @@ def measure(root, apps, items, args):
     times, failed = {}, {}
     folders = bench_apps.apps(root)
     if apps:
-        with bench_apps.Bench() as b:
-            for n, name in enumerate(apps, 1):
-                try:
+        try:
+            with bench_apps.Bench() as b:
+                for n, name in enumerate(apps, 1):
                     bench_session.check()       # it may have been locked meanwhile
-                except bench_session.NoDesktop as e:
-                    failed.update(dict.fromkeys(apps[n - 1:], str(e)))
-                    break
-                say(f"[{n}/{len(apps)}] {name}")
-                try:
-                    times[name] = b.app(folders[name], args.cold, args.rounds)
-                except RuntimeError as e:
-                    failed[name] = str(e)
+                    say(f"[{n}/{len(apps)}] {name}")
+                    try:
+                        times[name] = b.app(folders[name], args.cold, args.rounds)
+                    except RuntimeError as e:
+                        failed[name] = str(e)
+        except (bench_session.NoDesktop, OSError, subprocess.TimeoutExpired) as e:      # those measured are kept
+            why = "Hyprland stopped answering" if isinstance(e, subprocess.TimeoutExpired) else str(e)
+            failed.update((a, why) for a in apps if a not in times and a not in failed)
     if items:
         say(", ".join(items) + (" on this desktop" if args.desk else " in a sandbox"))
         run = bench_desktop.on_desk if args.desk else bench_desktop.in_sandbox
         try:
             times.update(run(root, items, args.cold, args.rounds))
-        except bench_desktop.Failed as e:
+        except (bench_desktop.Failed, OSError) as e:
             failed.update(dict.fromkeys(items, str(e)))
     for i in [*apps, *items]:
         if i not in failed and not any(times.get(i, {}).values()):
@@ -176,10 +176,7 @@ def main():
     if load > BUSY:
         say(f"bench: this machine is busy (load {load:.1f} per core): the times will be too long and uneven")
     with bench_session.Awake() if on_desktop else contextlib.nullcontext():
-        try:
-            times, failed = measure(root, apps, items, args)
-        except (OSError, subprocess.TimeoutExpired) as e:       # Hyprland ended, or answers no more
-            raise SystemExit(f"bench: the desktop stopped answering ({e}): try again once it does") from e
+        times, failed = measure(root, apps, items, args)
     run = {"when": datetime.datetime.now().isoformat(timespec="seconds"), "machine": platform.node(),
            "commit": git(root, "rev-parse", "--short", "HEAD"), "desk": items if args.desk else [], "load": round(load, 2),
            "results": {i: {k: bench_store.summary(t) for k, t in kinds.items() if t} for i, kinds in times.items()
