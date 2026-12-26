@@ -221,6 +221,8 @@ all of either.
   `~/.local/state/nightdrive/bench.json` (`--no-save` leaves it as it was). All of it takes about 10 minutes;
   `--rounds N` and `--cold N` set the starts of each.
 - Run it on an idle machine: a game or a build in the background makes the times worthless.
+- Over ssh it measures on the desktop you have running there, which must be unlocked with its screen on; if it can't, it
+  says why in a line.
 - The apps open out of sight in a throwaway home, so without your data, and the rest in a sandbox. `--desk` measures the
   shell, the launcher and the menus on your desktop itself, without Podman: it restarts the shell and opens them there,
   so leave the keyboard alone meanwhile.

@@ -9,6 +9,7 @@
 ITEM is an app (notes, mail …, settings), shell (Quickshell's start), launcher, menu-NAME, or apps or desktop for all of
 those; everything without one. Each is timed to its first frame. The apps open on testwin's screen out of sight, the
 rest in a sandbox (with --desk on this desktop itself: it restarts the shell and opens the launcher and the menus).
+Over ssh it measures on the desktop you have running on that machine.
 A cold app start is the first in a new home, a cold open the first after the shell's start.
 
 The checkout the command is run in is measured, else the one it comes from. The numbers are kept per machine in
@@ -16,6 +17,7 @@ The checkout the command is run in is measured, else the one it comes from. The 
 on a busy machine: it says so.
 """
 import argparse
+import contextlib
 import datetime
 import json
 import os
@@ -31,6 +33,7 @@ sys.path.insert(0, HERE)
 import bench_apps  # noqa: E402
 import bench_budget  # noqa: E402
 import bench_desktop  # noqa: E402
+import bench_session  # noqa: E402
 import bench_store  # noqa: E402
 
 ROUNDS, COLD = 7, 3         # warm and cold starts of each
@@ -78,6 +81,11 @@ def measure(root, apps, items, args):
     if apps:
         with bench_apps.Bench() as b:
             for n, name in enumerate(apps, 1):
+                try:
+                    bench_session.check()       # it may have been locked meanwhile
+                except bench_session.NoDesktop as e:
+                    failed.update(dict.fromkeys(apps[n - 1:], str(e)))
+                    break
                 say(f"[{n}/{len(apps)}] {name}")
                 try:
                     times[name] = b.app(folders[name], args.cold, args.rounds)
@@ -94,6 +102,14 @@ def measure(root, apps, items, args):
         if i not in failed and not any(times.get(i, {}).values()):
             failed[i] = "it didn't open"
     return times, failed
+
+
+def reasons(failed):
+    """One line for each reason, with the items it stopped."""
+    by = {}
+    for item, why in failed.items():
+        by.setdefault(why, []).append(item)
+    return [f"{', '.join(items)}: {why}" for why, items in by.items()]
 
 
 def budget(root, names, args):
@@ -148,12 +164,22 @@ def main():
         print("\n".join([*folders, *bench_desktop.ITEMS]))
         return 0
     apps, items = chosen(args.items, folders)
+    on_desktop = bool(apps or args.desk)        # the sandbox has a desktop of its own
+    if on_desktop:
+        try:
+            bench_session.enter()
+        except bench_session.NoDesktop as e:
+            raise SystemExit(f"bench: {e}") from e
     file = bench_store.path()
     runs = bench_store.load(file)
     load = os.getloadavg()[0] / (os.cpu_count() or 1)
     if load > BUSY:
         say(f"bench: this machine is busy (load {load:.1f} per core): the times will be too long and uneven")
-    times, failed = measure(root, apps, items, args)
+    with bench_session.Awake() if on_desktop else contextlib.nullcontext():
+        try:
+            times, failed = measure(root, apps, items, args)
+        except (OSError, subprocess.TimeoutExpired) as e:       # Hyprland ended, or answers no more
+            raise SystemExit(f"bench: the desktop stopped answering ({e}): try again once it does") from e
     run = {"when": datetime.datetime.now().isoformat(timespec="seconds"), "machine": platform.node(),
            "commit": git(root, "rev-parse", "--short", "HEAD"), "desk": items if args.desk else [], "load": round(load, 2),
            "results": {i: {k: bench_store.summary(t) for k, t in kinds.items() if t} for i, kinds in times.items()
@@ -167,8 +193,8 @@ def main():
     else:
         if rows:
             print(bench_store.table(rows))
-        for i, why in failed.items():
-            say(f"{i}: {why}")
+        for line in reasons(failed):
+            say(line)
     return 1 if failed else 0
 
 
