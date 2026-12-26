@@ -12,7 +12,7 @@ import { esc, subscribe, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
-import { data, edit, findTask, load, onTasks, ticked } from "./taskdata.js";
+import { data, edit, findTask, load, numbered, onTasks, ticked } from "./taskdata.js";
 import { loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
 import { askDone } from "./taskask.js";
 import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
@@ -339,7 +339,8 @@ addEventListener("nightdrive:open-task", async e => {
     // Beside the list a page left open stays: under this one, Back would come to it instead of what opened this
     if (e.detail.from) { page.close(); pm.close(); }
   }
-  const t = known || await taskOf(n);
+  // at once where it is known: a tap opens its page in the same turn
+  const t = known || numbered(n) || await taskOf(n);
   if (t) openPage(t, was === "tasks" && again ? "" : e.detail.from, again);
 });
 

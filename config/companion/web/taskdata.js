@@ -51,13 +51,13 @@ export async function load() {
 // their counts don't have them
 export const old = [];
 
+export const numbered = n => data.tasks.find(t => Number(t.number) === n);
 // Task n, asked from the computer when the view hasn't it (just added, or done long ago); null when there is none.
 // Throws when nobody can say: the computer is off
 export async function findTask(n) {
-  const here = () => data.tasks.find(t => Number(t.number) === n);
-  if (here()) return here();
+  if (numbered(n)) return numbered(n);
   await load();
-  if (here()) return here();
+  if (numbered(n)) return numbered(n);
   const r = await fetch(`/api/tasks/${n}`).catch(() => null);
   if (r?.status === 404) return null;
   if (!r?.ok) throw new Error(`#${n} isn't in this device's copy, and the computer doesn't answer`);
