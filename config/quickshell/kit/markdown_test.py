@@ -36,7 +36,7 @@ ShellRoot {
                 // The numbers case first gets Tasks' #N as ref: links (refLinks, #4148), lift its commands as blocks
                 // (liftCommands, #4153)
                 const src = name === "numbers" ? Markdown.refLinks(md, /\\B(#\\d{1,6})\\b/g)
-                          : name === "lift" ? Markdown.liftCommands(md) : md
+                          : name === "lift" ? Markdown.liftCommands(md) : name === "lines" ? Markdown.liftLines(md) : md
                 const html = Markdown.html(src, c)
                 edit.textFormat = TextEdit.RichText
                 edit.text = html
@@ -94,6 +94,9 @@ CASES = {
     "lift": ("Did you run `sudo rpm -e kernel-fairydust-7.2.12` (the old one), with `-e` or `tasks show`?\n"
              "It is in `sudo dnf install kernel-devel`.\n"
              "```\n`echo inside a fence here`\n```\n| `a command in a table cell` |"),
+    # #6031: in a reply only a command alone on its line
+    "lines": ("Run:\n`systemctl --user restart a.service`.\nNot `sudo dnf install kernel-devel` here, nor\n`tasks show`\n"
+              "```\n`echo inside a fence here`\n```"),
 }
 
 
@@ -270,6 +273,11 @@ class Lists(unittest.TestCase):
         self.assertEqual(self.out["lift"]["md"],
                          "Did you run \n```\nsudo rpm -e kernel-fairydust-7.2.12\n```\n (the old one), with `-e` or"
                          " `tasks show`?\nIt is in \n```\nsudo dnf install kernel-devel\n```\n\n```\n`echo inside a fence here`\n```\n| `a command in a table cell` |")
+
+    def test_lone_command_lines(self):
+        self.assertEqual(self.out["lines"]["md"],
+                         "Run:\n```\nsystemctl --user restart a.service\n```\nNot `sudo dnf install kernel-devel` here, nor\n"
+                         "`tasks show`\n```\n`echo inside a fence here`\n```")
 
     def test_task_numbers_as_ref_links(self):
         html = self.out["numbers"]["html"]

@@ -60,7 +60,7 @@ Column {
     }
 
     Repeater {
-        model: root.parts(root.text)
+        model: root.parts(Markdown.liftLines(root.text))     // a command alone on its line is a block too
         delegate: Item {
             id: part
             required property var modelData

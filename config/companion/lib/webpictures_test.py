@@ -34,6 +34,7 @@ export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     "working.js": "export const workingLine = () => () => {};",
     "askcard.js": "export const asksHere = () => false; export const askCard = () => () => {};",
     "speech.js": "export const Recognition = undefined; export const lang = () => 'en';",
+    "keepselection.js": "export const holds = () => false, selecting = () => false, letGo = () => {};",
     "package.json": '{"type": "module"}',
 }
 

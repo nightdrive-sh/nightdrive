@@ -3,7 +3,7 @@
 // list's rows, open ones first in their order, and a line to add one. Its HTML only: taskpage.js takes the taps.
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
-import { markdown } from "./markdown.js";
+import { codeBlock, markdown } from "./markdown.js";
 import { boxed } from "./notebox.js";
 import { taskRow } from "./taskrow.js";
 
@@ -23,6 +23,14 @@ function noteHtml(note) {
   return html;
 }
 
+// The steps the user does themselves (tasks_edit step), at the note's top as the desktop's UserSteps: each with its
+// command to copy (#6031). Shown only: they are ticked on the computer, or with the task's Done, which asks about them
+function stepsHtml(steps) {
+  if (!steps?.length) return "";
+  return `<div class="tp-sec"><span>Yours to do</span></div><div class="tp-steps md">${steps.map(s =>
+    `<div class="tp-step${s.done ? " on" : ""}">${glyph(s.done ? "check" : "circle-small")}<div><span>${esc(s.text)}</span>${s.cmd ? codeBlock(s.cmd, "cmd") : ""}</div></div>`).join("")}</div>`;
+}
+
 // m: the view's model (taskstatus.js), t its row of the task
 export function noteSide(t, m) {
   const note = t.note || "";     // as it is: a box is ticked by its line
@@ -32,7 +40,7 @@ export function noteSide(t, m) {
   const done = kids.filter(r => r.shownDone).length;
   const inner = kids.map(r => taskRow({ ...r, depth: 0, inside: null }, m.states[r.id] || {},
     { kind: "list", showList: false, open: false, list: lists[r.list_id], now: Date.now() })).join("");
-  return `<div class="tp-sec"><span>Note</span><button class="tp-edit">${glyph("pencil")}<span>Edit</span></button></div>
+  return `${stepsHtml(t.steps)}<div class="tp-sec"><span>Note</span><button class="tp-edit">${glyph("pencil")}<span>Edit</span></button></div>
     ${note.trim() ? `<div class="tp-note md">${noteHtml(note)}</div>`
            : `<button class="tp-nonote">No note yet. Write one, or ask Claude for a plan on the computer.</button>`}
     <div class="tp-sec tp-insec"><span>Tasks inside</span>${kids.length ? `<em>${done}/${kids.length}</em>` : ""}</div>

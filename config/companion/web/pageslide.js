@@ -5,6 +5,7 @@
 // the left; going back the page's picture slides off over the list coming back. Each page keeps the picture of what
 // was before it, hidden, so the swipe back (swipe.js) moves the page alone and shows that under it, the way back being
 // one step (Before, a swipe on a message slid the whole Inbox off and left it there, out of sight).
+import { letGo } from "./keepselection.js";
 import { MS, EASE, moves, painted, slideIn, uaSlid, underAt } from "./viewslide.js";
 
 const stacks = new WeakMap();      // a view's main column → [{ g: its copy, scrolls, back }], one for each page deep
@@ -75,6 +76,7 @@ const busy = main => main.getAnimations().length > 0 || !!main.closest(".swiping
 // A page opened in main: apply() puts it there. back: the step back a swipe on it takes (else the view's own, as its
 // ← has: swipe.js)
 export function pushPage(main, apply, { back = null } = {}) {
+  letGo();       // what was selected on the page before must not hold this one's words back
   if (!main?.isConnected || !main.offsetWidth) return apply();
   const k = { ...snap(main), back };
   apply();
@@ -93,6 +95,7 @@ export function pushPage(main, apply, { back = null } = {}) {
 // Back a page in main: apply() puts back what was before. A page the swipe took off (its transform still set), or the
 // browser's own swipe back (uaSlid), goes at once, the list already showing in its picture
 export function popPage(main, apply) {
+  letGo();
   const k = (stacks.get(main) || []).pop();
   for (const a of main.getAnimations()) a.finish();      // one still coming in is in place first
   if (!main?.isConnected || main.style.transform || !moves() || busy(main) || !main.offsetWidth || uaSlid()) {

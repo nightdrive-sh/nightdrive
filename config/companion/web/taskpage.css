@@ -99,6 +99,13 @@ button.tp-pick:active { background: var(--hover); }
 .tp-edit .g { color: var(--accent); }
 .tp-edit:active, .tp-addin:active, .tp-nonote:active { background: var(--hover); }
 .tp-note { font-size: var(--fs-text); line-height: 1.55; color: var(--text); }
+/* Yours to do: the step's words, its command under them */
+.tp-steps { display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-text); line-height: 1.55; margin-bottom: 8px; }
+.tp-step { display: flex; gap: 8px; }
+.tp-step > .g { flex: none; width: 20px; line-height: calc(1.55 * var(--fs-text)); text-align: center; color: var(--primary); }
+.tp-step > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tp-step.on span { color: var(--dim); text-decoration: line-through; }
+.tp-step .pre { margin: 6px 0 0; }
 /* A box in the item's margin, so the text flows as a line (a flex item would split it at each link) */
 .tp-note li.tp-boxed { list-style: none; position: relative; }
 .tp-note li.tp-boxed.on { color: var(--dim); }

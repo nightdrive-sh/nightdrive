@@ -51,7 +51,7 @@
 .pd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .pd-btns .pill { gap: 8px; flex: none; }
 .pd-head > .pd-about { grid-column: 1 / -1; }
-.pd-about { max-width: 640px; color: var(--text); font-size: var(--fs-text); line-height: 1.5; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.pd-about { max-width: 640px; color: var(--text); font-size: var(--fs-text); line-height: 1.5; overflow-wrap: anywhere; }
 .pd-about p { margin: 0 0 12px; }
 .pd-about a { color: var(--accent); }
 .pd-ep > :is(.pd-btns, .pd-about) { margin: 6px 22px 18px; }

@@ -28,6 +28,7 @@ export const ask = async () => true;
     "region.js": "export const clock = () => ''; export const hhmm = String;",
     "off.js": "export const inApp = false;",
     "taskrow.js": "export const taskRow = () => '';",
+    "keepselection.js": "export const holds = () => false, selecting = () => false, letGo = () => {};",
     "package.json": '{"type": "module"}',
 }
 

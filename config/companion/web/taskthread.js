@@ -7,6 +7,7 @@
 // A project manager's page (taskpm.js, #4982) is the same view on another source (PM below): `tasks pm show|say`.
 import { esc, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
+import { letGo } from "./keepselection.js";
 import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
 import { clock } from "./region.js";
@@ -202,6 +203,7 @@ export function threadView(el, src = TASK) {
       const other = task.uid !== t?.uid;
       t = task; st = state || {}; asker = session;
       if (other) {
+        letGo();
         lines = null; sig = ""; opening = true; from = ""; open.clear(); sent.length = 0; row.clear(); lastLook = 0;
         const k = kept()[src.key(t)];
         if (k) { lines = k.lines; readAt = k.at; from = "kept"; }

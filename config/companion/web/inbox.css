@@ -16,8 +16,7 @@
 .ihead .who b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); overflow-wrap: anywhere; }
 .ihead .who span { font-size: var(--fs-small); color: var(--dim); overflow-wrap: anywhere; }
 .iback { display: none; }
-.ibody { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px;
-         -webkit-user-select: text; user-select: text; }
+.ibody { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
 .ibody .md { font-size: var(--fs-text); line-height: 1.6; overflow-wrap: anywhere; }
 .ibody .md > :first-child { margin-top: 0; }
 .ibody .md a { color: var(--accent); }

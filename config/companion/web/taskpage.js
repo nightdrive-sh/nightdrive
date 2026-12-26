@@ -6,6 +6,7 @@
 // show, as the app's copy can't change them. Drawn again from the view's model with every look, the thread apart.
 import { esc, post, store, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
+import { selecting } from "./keepselection.js";
 import { glyph } from "./glyph.js";
 import { data, edit } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
@@ -195,7 +196,7 @@ export function taskPage(box, on) {
     if (e.target.closest(".tp-back")) return back(m);
     const p = e.target.closest(".tp-segs [data-pane]");
     if (p) { setPane(+p.dataset.pane); return render(m); }      // the head's Answer goes by the pane
-    if (e.target.closest(".tp-title")) return openTitle(t);
+    if (e.target.closest(".tp-title")) return selecting(e.target) ? null : openTitle(t);      // a word of it held, or dragged over: to copy
     if (e.target.closest(".tp-due")) return openDue(t);
     if (e.target.closest(".tp-edit, .tp-nonote")) return openNote(t);
     if (e.target.closest(".tp-addin")) return openAdd({ parent: t.uid, list: t.list });

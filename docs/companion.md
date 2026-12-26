@@ -43,6 +43,7 @@ The home has a tile for each app, beside the dictation button and the actions.
 A tile for each Claude Code session, in places that stay put: project managers' sessions (a name ending *Project Manager* or *PM*) first, in the bottom bar's order, then the rest in the order they started. Their icons are the bottom bar's, and a task's run inside another task says *in #N*, as there.
 
 - **On the tile:** *Allow* / *Deny* a permission request, hold *Answer* to dictate an answer, *Stop* (Esc) a session. A session at work takes words too, as its terminal does mid-turn.
+- **Copying:** a long press selects text in every conversation, note and message. A code block, and a command alone on its line, has a copy button; so has a command a task leaves you (*Yours to do*, on its page).
 - **Questions with choices** (AskUserQuestion) show whole: each choice a button with what it means, a command in it as a block with a copy button. *Question* on the tile opens it. *Own answer* takes your own words instead; with several questions, *Send answers*.
 - **Finished** (the green check): *End* ends it without asking.
 - **A tap on a tile** brings its window up on the computer (while *Away*, it opens here instead). On a narrow tile, Show, Stop and End are icons alone.

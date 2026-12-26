@@ -9,6 +9,6 @@
 /* isolate: a right-to-left letter in a value can't reorder what is around it */
 .pval { margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
         font: var(--fs-small)/1.5 var(--mono); color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere;
-        unicode-bidi: isolate; -webkit-user-select: text; user-select: text; }
+        unicode-bidi: isolate; }
 .pnone { color: var(--dim); font-style: italic; }
 .pwarn { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); color: var(--caution); }

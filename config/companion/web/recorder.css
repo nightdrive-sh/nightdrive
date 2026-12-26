@@ -39,7 +39,7 @@
 .rc-player { display: flex; align-items: center; gap: 12px; }
 .rc-player input { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: var(--primary); }
 .rc-player .stime { min-width: 6.4em; }
-.rc-text { -webkit-user-select: text; user-select: text; color: var(--text); font-size: var(--fs-text); line-height: 1.55; }
+.rc-text { color: var(--text); font-size: var(--fs-text); line-height: 1.55; }
 .rc-text p { margin: 0 0 14px; }
 .rc-at { border: 0; background: none; padding: 0 8px 0 0; color: var(--accent); font: inherit; font-size: var(--fs-small);
          font-variant-numeric: tabular-nums; cursor: pointer; }

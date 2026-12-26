@@ -8,7 +8,7 @@
 .q + .q { border-top: 1px solid var(--line); padding-top: 14px; }
 .qhead { display: flex; align-items: baseline; gap: 10px; }
 .qmode { font-size: var(--fs-small); color: var(--dim); }
-.qtext { font-size: var(--fs-lead); color: var(--title); line-height: 1.45; -webkit-user-select: text; user-select: text; }
+.qtext { font-size: var(--fs-lead); color: var(--title); line-height: 1.45; }
 .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; }
 .opt { position: relative; min-height: 48px; border-radius: 12px; background: var(--hover); border: 1px solid var(--border);
        padding: 10px 40px 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-align: left; }

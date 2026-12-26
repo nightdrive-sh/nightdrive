@@ -14,6 +14,7 @@ import { glyph } from "./glyph.js";
 import { icon } from "./icons.js";
 import { readNote, refile, save as saveNote, titleOf, trash, when } from "./notedata.js";
 import { draftOf, dropDraft, isKept, keepDraft, made, newKey, ours, sending, settleAll, waiting, wordless } from "./notedraft.js";
+import { holds } from "./keepselection.js";
 import { noteHtml } from "./notemd.js";
 import { toggledBox } from "./notebox.js";
 
@@ -265,6 +266,7 @@ export function render() {
   const c = cur;
   const keep = c.editing ? pane.querySelector(".ntext") : null;
   if (keep) return renderHead();
+  if (holds(pane.querySelector(".nbody"), render)) return;      // its words selected: once they are let go
   pane.innerHTML = `<div class="nhead"></div><div class="nconf"></div>
     <div class="nbody${c.editing ? " editing" : ""}">${c.editing
       ? `<textarea class="ntext" spellcheck="true" autocapitalize="sentences" aria-label="The note's Markdown"></textarea>`

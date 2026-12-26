@@ -9,6 +9,7 @@
 //   transcript, each paragraph's time a tap to play from there; Copy; Delete for the app's own copy.
 import { esc, post, toast, ask } from "./api.js";
 import { rewrite } from "./keepplace.js";
+import { holds } from "./keepselection.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
@@ -167,7 +168,7 @@ function render() {
   }
   for (const row of el.querySelectorAll(".rc-row")) row.classList.toggle("on", row.dataset.name === view.open);
   const pane = view.open ? itemHtml(view.item) : "";
-  if (pane !== shown.pane && !dragging) {
+  if (pane !== shown.pane && !dragging && !(shown.open === view.open && holds(el.querySelector(".rc-pane"), render))) {
     // the same recording drawn again (Play, its transcript come) stays where it was read
     const top = shown.open === view.open ? el.querySelector(".rc-page")?.scrollTop || 0 : 0;
     el.querySelector(".rc-pane").innerHTML = pane;

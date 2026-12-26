@@ -69,6 +69,7 @@ function list(lines, at, base) {
 // Tasks' card (kit/Markdown.js liftCommands, #4153): a span with a space and at least LIFT_MIN characters; a short `-e`
 // or `tasks show` stays in its sentence. Not inside a fence, nor in a table row, whose cell a fence would break (#4177).
 const LIFT_MIN = 20;
+const isCommand = code => /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN;
 export function liftCommands(md) {
   let fenced = false;
   return String(md ?? "").replace(/\r\n?/g, "\n").split("\n").map(line => {
@@ -76,9 +77,21 @@ export function liftCommands(md) {
     if (fenced || /^\s*\|/.test(line)) return line;
     // the sentence's mark right after a lifted command goes with it: a "." or "?" alone under the block read as a stray
     return line.replace(/`([^`\n]+)`([.,;:!?]*)/g, (all, code) =>
-      /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN ? "\n```\n" + code.trim() + "\n```\n" : all);
+      isCommand(code) ? "\n```\n" + code.trim() + "\n```\n" : all);
   }).join("\n");
 }
+
+// The command a line is, alone on it (with at most a sentence's mark after it), "" when it is none: a block everywhere,
+// not in a question only (#6031; kit/Markdown.js liftLines). One inside a sentence stays there: a reply is prose, and
+// lifting each would cut it up
+function commandLine(line) {
+  const code = line.match(/^\s*`([^`]+)`[.,;:!?]*\s*$/)?.[1] || "";
+  return isCommand(code) ? code.trim() : "";
+}
+
+// A code block with its copy button. cls "cmd": a command, whose long line wraps
+export const codeBlock = (code, cls = "") =>
+  `<div class="pre${cls && " " + cls}"><pre><code>${esc(code)}</code></pre>${copyButton()}</div>`;
 
 // base: for a note whose boxes are ticked (notebox.js), the line its text starts at in the source: each list item then
 // says which line it is of, so nothing else has to find it again
@@ -94,7 +107,7 @@ export function markdown(text, base = null) {
       const code = [];
       for (i++; i < lines.length && !lines[i].trim().startsWith(close); i++) code.push(lines[i]);
       i++;
-      out.push(`<div class="pre"><pre><code>${esc(code.join("\n"))}</code></pre>${copyButton()}</div>`);
+      out.push(codeBlock(code.join("\n")));
       continue;
     }
     const h = line.match(HEADING);
@@ -119,10 +132,14 @@ export function markdown(text, base = null) {
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
     // A paragraph: lines until a blank one or another block; a single line break stays one
-    const para = [];
+    let para = [];
+    const flush = () => { if (para.length) out.push(`<p>${para.join("<br>")}</p>`); para = []; };
     for (; i < lines.length && lines[i].trim() && !FENCE.test(lines[i]) && !HEADING.test(lines[i]) &&
-           !BULLET.test(lines[i]) && !NUMBERED.test(lines[i]) && !/^\s*>/.test(lines[i]); i++) para.push(inline(lines[i]));
-    out.push(`<p>${para.join("<br>")}</p>`);
+           !BULLET.test(lines[i]) && !NUMBERED.test(lines[i]) && !/^\s*>/.test(lines[i]); i++) {
+      const command = commandLine(lines[i]);
+      if (command) { flush(); out.push(codeBlock(command, "cmd")); } else para.push(inline(lines[i]));
+    }
+    flush();
   }
   return out.join("");
 }

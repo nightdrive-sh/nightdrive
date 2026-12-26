@@ -23,6 +23,7 @@ export async function copyText(text) {
     t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
     document.body.append(t);
     t.select();
+    t.setSelectionRange(0, text.length);      // iOS selects nothing of a readonly field with select() alone
     const ok = document.execCommand("copy");
     t.remove();
     return ok;

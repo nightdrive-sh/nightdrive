@@ -15,7 +15,7 @@ WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 STUBS = {
     "api.js": 'export const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")'
               '.replace(/>/g, "&gt;").replace(/"/g, "&quot;");',
-    "copy.js": "export const copyButton = () => '';",
+    "copy.js": "export const copyButton = () => '<button></button>';",
     "package.json": '{"type": "module"}',
 }
 PROG = r"""
@@ -51,6 +51,27 @@ class Inline(unittest.TestCase):
         (got,) = render(["[a](javascript:alert(1)) <b>"])
         self.assertNotIn("<a ", got)
         self.assertIn("&lt;b&gt;", got)
+
+    def test_command_alone_on_its_line(self):
+        """It is a block with a copy button (#6031); in a sentence, a list or a table, short, or in a fence it stays"""
+        cmd = "systemctl --user restart a.service"
+        block = f'<div class="pre cmd"><pre><code>{cmd}</code></pre><button></button></div>'
+        self.assertEqual(render([f"Run:\n`{cmd}`\nthen", f"`{cmd}`."]), [f"<p>Run:</p>{block}<p>then</p>", block])
+        for text in (f"Run `{cmd}` now", "`tasks show`", "`docs/a/very/long/path/without-spaces.md`", f"- `{cmd}`",
+                     f"| `{cmd}` |\n| --- |\n| x |", f"`{cmd}` and `{cmd}`"):
+            self.assertNotIn("<button", render([text])[0], text)
+        self.assertEqual(render([f"```\n`{cmd}`\n```"])[0].count("<button"), 1)
+
+    def test_lines_of_a_note_stay_counted(self):
+        self.assertIn('data-line="3"', self.based("`systemctl --user restart a.service`\n\ntext\n- [ ] box"))
+
+    def based(self, text):
+        global PROG
+        was, PROG = PROG, PROG.replace("markdown(t)", "markdown(t, 0)")
+        try:
+            return render([text])[0]
+        finally:
+            PROG = was
 
 
 if __name__ == "__main__":

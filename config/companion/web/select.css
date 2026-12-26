@@ -1,0 +1,16 @@
+/* What can be selected with a long press and copied (#6031): the text one reads, view by view. The page as a whole can't
+   (app.css body), so a hold or a drag on a tile, a row, a head or a button does what it is there for. A new view's
+   reading text goes on this list, nowhere else (webselect_test.py goes through it). A list drawn anew while something
+   in it is selected waits: keepselection.js. */
+/* conversations (a session's view, Ask Claude, a task's and a project manager's page), a question, a permission */
+.log, .tt-log, .qtext, .tile.permission .code, .dfoot .code, .pval, .ptool, .pkind, .chead, .cnote,
+/* a task's page: its title, why it waits, the note, your steps */
+.tk-page .tp-title, .tp-waits > span, .tp-note, .tp-steps,
+/* Inbox's message and the command its button would run, a note, a story, an episode, a transcript, an event */
+.ihead .who, .ibody, .icmd, .nhead .who, .nbody, .ra-page, .pd-who h3, .pd-by, .pd-about, .rc-head .who, .rc-text,
+.td-sheet .td-s-title, .td-fact > span,
+/* a question of the page's own (api.js ask) */
+.ask-text { -webkit-user-select: text; user-select: text; }
+/* In them, what a tap acts on: the folded lines, the cards' heads and rows, every button but a word of the text (a #N,
+   a #tag), which a copied sentence keeps */
+button:not(.tp-ref, .ntag), .msg.from:not(.open), .msg .from-head, .ad-row { -webkit-user-select: none; user-select: none; }

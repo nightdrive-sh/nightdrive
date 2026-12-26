@@ -101,6 +101,7 @@ function refsOnly(rich) {
 // only way to copy it. A span counts as a command when it has a space and is at least LIFT_MIN long; a short `-e` or
 // `tasks show` stays in its sentence. Not inside a fence, nor in a table row, whose cell a fence would break.
 const LIFT_MIN = 20
+function isCommand(code) { return /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN }
 function liftCommands(md) {
     let fenced = false
     return md.replace(/\r\n?/g, "\n").split("\n").map(line => {
@@ -108,8 +109,19 @@ function liftCommands(md) {
         if (fenced || /^\s*\|/.test(line)) return line
         // the sentence's mark right after a lifted command goes with it: a "." or "?" alone under the block read as a
         // stray (#4179, as Companion's markdown.js has it)
-        return line.replace(/`([^`\n]+)`([.,;:!?]*)/g, (all, code) => /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN
+        return line.replace(/`([^`\n]+)`([.,;:!?]*)/g, (all, code) => isCommand(code)
             ? "\n```\n" + code.trim() + "\n```\n" : all)
+    }).join("\n")
+}
+
+// The same for a reply (ClaudeReply, #6031), whose sentences stay whole: only a command alone on its line, with at most a
+// sentence's mark after it. Companion's markdown.js has it too (commandLine).
+function liftLines(md) {
+    let fenced = false
+    return md.replace(/\r\n?/g, "\n").split("\n").map(line => {
+        if (Syntax.FENCE.test(line)) { fenced = !fenced; return line }
+        const code = fenced ? null : /^\s*`([^`]+)`[.,;:!?]*\s*$/.exec(line)
+        return code && isCommand(code[1]) ? "```\n" + code[1].trim() + "\n```" : line
     }).join("\n")
 }
 

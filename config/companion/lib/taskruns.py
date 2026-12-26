@@ -395,7 +395,9 @@ DEMO_THREADS = {
         {"role": "user", "kind": "text", "text": "Do task #4111: Docs: the Tasks view in Companion"},
         {"role": "assistant", "kind": "tool", "text": "Edit: docs/companion.md", "status": "ok"},
         {"role": "assistant", "kind": "text", "text": "Done: docs/companion.md has the Tasks view's section, "
-         "and the README links to it. Committed as `a1b2c3d`."},
+         "and the README links to it. Committed as `a1b2c3d`.\n\nThe website shows it once it is rebuilt:\n\n"
+         "`tools/build.sh --ref dev --out site`\n\n- **What changed:** the Tasks view's section, its keys in "
+         "`SHORTCUTS.md`.\n- **Not yet:** the pictures."},
     ],
 }
 

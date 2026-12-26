@@ -5,6 +5,8 @@
 // in view: a row that came or went above doesn't move what you read either.
 // Every view that writes a scroller's content, or a part in one, does it with rewrite(), never innerHTML alone.
 
+import { holds } from "./keepselection.js";
+
 const ROWS = "[data-id], [data-uid]";      // a list's rows, known again in the new ones by their id
 const idOf = el => el.dataset.uid || el.dataset.id;
 
@@ -32,8 +34,10 @@ function putBack(box, were, top, find) {
   if (box.scrollTop < top) box.scrollTop = top;
 }
 
-// el.innerHTML = html, with el's scroll and that of what it is in where they were. At its top a list stays at its top
+// el.innerHTML = html, with el's scroll and that of what it is in where they were. At its top a list stays at its top.
+// While something in it is selected it waits, and is written once that is let go (keepselection.js)
 export function rewrite(el, html) {
+  if (holds(el, () => rewrite(el, html))) return;
   const were = [];
   for (let s = el; s; s = s.parentElement) {
     if (s.scrollTop > 0) were.push([s, s.scrollTop, s === el ? places(s, s.querySelectorAll(ROWS)) : []]);

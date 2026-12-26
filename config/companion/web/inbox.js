@@ -22,6 +22,7 @@ import { esc, store, subscribe, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { clock } from "./region.js";
+import { holds } from "./keepselection.js";
 import { markdown } from "./markdown.js";
 import { isMedia, keepPlayers, playerFallback, players } from "./media.js";
 import { edgeSwipe } from "./swipe.js";
@@ -238,6 +239,8 @@ function files(list) {
 
 function renderMsg(top = true) {
   const { el, msg } = view;
+  // drawn again as it is (its task's Done): not under a selection
+  if (msg && !top && holds(el.querySelector(".ibody"), () => { if (view?.msg === msg) renderMsg(false); })) return;
   // a message over the list slides in as an iPhone app's page, and off again (pageslide.js, #5480)
   pageTo(el.querySelector(".af-main"), !!msg, () => el.classList.toggle("reading", !!msg),
          { swap: !wide(), was: el.classList.contains("reading") });
