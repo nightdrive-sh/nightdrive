@@ -82,7 +82,7 @@ AppSidebar {
                 id: mark
                 visible: row.free
                 x: Math.round(row.labelEnd) + 6; anchors.verticalCenter: parent.verticalCenter
-                text: Icons.g("bot"); color: root.c.accent
+                text: Icons.g("bot"); color: markHover.hovered ? root.c.accent : row.countColor     // as dim as the count, a side note to the name
                 font { family: Icons.familyLight; pixelSize: 12 }
                 HoverHandler { id: markHover }
                 Tip { c: root.c; x: parent.width + 8; y: (parent.height - height) / 2; text: "Claude uses it without asking"; hovered: markHover.hovered }
