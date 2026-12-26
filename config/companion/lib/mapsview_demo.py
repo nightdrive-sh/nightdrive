@@ -61,7 +61,7 @@ class Demo(mapsview.Computer):
         self.count = 0
 
     def places(self):
-        return sorted(self.list, key=lambda p: (["home", "work", ""].index(p["which"]), p["name"].casefold()))
+        return sorted(self.list, key=lambda p: (["home", "work", ""].index(p["which"]), p.get("order", len(self.list)), p["name"].casefold()))
 
     def settings(self):
         return {"power": 0, "plug": "", "car": "ccs", "imperial": False}

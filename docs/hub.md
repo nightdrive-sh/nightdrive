@@ -223,6 +223,7 @@ computer with Maps.
 
 - The same place saved or changed on two computers before they synced stays one: each side's changes are kept, the later
   name and icon win, and two notes are put one under the other.
+- Your own order of them comes along. Moved on two computers before they synced, the later order stays.
 - One removed on another computer goes to `~/.local/state/nightdrive/hub/trash/maps` here.
 - The files stay readable by you alone, and the Hub's Ask Claude doesn't get them.
 - Your Locations among them come with [`nightdrive sync`](sync.md), not from here.

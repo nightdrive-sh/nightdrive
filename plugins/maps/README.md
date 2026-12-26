@@ -47,7 +47,8 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | `e` | Show or hide [charging points](#charging-points) |
 | `⇧T` | Show or hide [accidents and road works](#accidents-and-road-works) |
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
-| `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
+| `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back). A long list ends in *More…*, which `Enter` or a click opens |
+| `⌥↑` `⌥↓` in the sidebar, or a drag | Move a favourite. Until you move one they are by name; after that a new one goes last. Home and Work stay first |
 | ⌘R | Reload the map, and a route or its charging stops that failed |
 | ⌘, | Settings: Home's and Work's address, [your electric car](#your-electric-car), the default travel mode, kilometres or miles, the charging points' minimum power and plug, whether Maps may find your location |
 | `?` | Maps' keys |
@@ -58,7 +59,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - **The Launcher's search** (⌘Space) finds your favourites, and its last row, *Search Maps for “…”*, looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include Maps favourites turns them off.
 - **Favourites** are found in the search by their names too. Your [Locations](../../docs/reminders.md#locations) that have a centre are among them. *Use for reminders* (a right click on a favourite) makes one a Location: Remind and Schedule can then use it, and your phone tells when you come and go. It is changed in Settings › Network › Locations.
 - `maps address home` (or `work`) opens the window and asks for that address.
-- `maps favourites` lists them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, readable by you alone.
+- `maps favourites` lists them as the sidebar has them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, and your own order `order.json` there, readable by you alone.
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).

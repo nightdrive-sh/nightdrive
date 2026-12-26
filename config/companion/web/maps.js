@@ -348,16 +348,30 @@ function foundHtml() {
 }
 const recents = () => data.recents.filter(r => !data.places.some(f => same(f, r)));
 
+// A long list folds under a row that shows the rest, as in the window (FoldList.qml); the open card's place shows all the same
+const MOST = { own: 10, late: 5 };
+const unfolded = new Set();
+function fold(name, rows, places) {
+  const most = MOST[name], picked = places.findIndex(p => p && view.place && same(p, view.place));
+  if (rows.length <= most) return rows.join("");
+  const more = (label, count = "") => `<button class="af-row mv-add" data-fold="${name}">${glyph(count ? "chevron-down" : "chevron-up")}<span>${label}</span>${count && `<b>${count}</b>`}</button>`;
+  if (unfolded.has(name)) return rows.join("") + more("Show fewer");
+  const shown = rows.filter((r, i) => i < most || i === picked), rest = rows.length - shown.length;
+  return shown.join("") + (rest ? more("More…", rest) : "");
+}
+
 function sideHtml() {
   const row = (p, at, end = "") => `<div class="mv-row"><button class="af-row${view.place && same(p, view.place) ? " on" : ""}" ${at}>${glyph(p.glyph || "map-pin")}<span>${esc(p.name)}</span></button>${end}</div>`;
   const usual = ["home", "work"].filter(w => data.loaded && !own(w)).map(w =>
     `<button class="af-row mv-add" data-give="${w}">${glyph(w === "home" ? "house" : "briefcase")}<span>Add ${w} address</span></button>`);
-  const rows = data.places.map((p, i) => [p, row(p, `data-own="${i}"`)]), of = w => rows.filter(([p]) => p.which === w).map(([, h]) => h).join("");
-  const late = recents().map(p => row(p, `data-recent="${data.recents.indexOf(p)}"`,
-    `<button class="mv-forget" data-forget="${data.recents.indexOf(p)}" aria-label="Remove ${esc(p.name)} from Recents">${glyph("x")}</button>`)).join("");
+  // Home and Work are first there, with an address or without
+  const rows = data.places.map((p, i) => [p, row(p, `data-own="${i}"`)]), of = w => rows.filter(([p]) => p.which === w);
+  const first = ["home", "work"].flatMap(w => of(w).length ? of(w) : usual.filter(h => h.includes(`"${w}"`)).map(h => [null, h])), all = [...first, ...of("")];
+  const late = fold("late", recents().map(p => row(p, `data-recent="${data.recents.indexOf(p)}"`,
+    `<button class="mv-forget" data-forget="${data.recents.indexOf(p)}" aria-label="Remove ${esc(p.name)} from Recents">${glyph("x")}</button>`)), recents());
   const none = data.loaded ? !data.places.length && '<p class="mv-hint">No favourites yet. Save a place to see it here.</p>'
     : '<p class="mv-hint">Your favourites come from the computer, once it is on.</p>';
-  return `<div class="af-sec">Favourites</div>${of("home") || usual.find(h => h.includes('"home"')) || ""}${of("work") || usual.find(h => h.includes('"work"')) || ""}${of("")}${none || ""}
+  return `<div class="af-sec">Favourites</div>${fold("own", all.map(([, h]) => h), all.map(([p]) => p))}${none || ""}
     <div class="af-sec">Recents</div>${late || '<p class="mv-hint">No recent places.</p>'}`;
 }
 
@@ -447,6 +461,10 @@ function click(e) {
     return pickKind(kind);
   }
   if (near.on() && near.click(e.target)) return;
+  if (at("fold")) {
+    if (!unfolded.delete(at("fold"))) unfolded.add(at("fold"));
+    return render();
+  }
   if (at("forget")) {
     const p = data.recents[at("forget")], undo = forget(p);
     return toast(`${p.name} removed from Recents`, false, { label: "Undo", run: undo });

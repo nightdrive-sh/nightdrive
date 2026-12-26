@@ -60,8 +60,10 @@ const first = p => ["home", "work"].includes(p.which) ? (p.which === "home" ? 0 
 const by = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 function redo(keep = true) {
   together();
+  // The user's own order, once they have one on the computer (favorder.py): a new one is last there. Until then by name
+  const mine = base.some(p => p.order >= 0), order = p => mine ? p.order ?? base.length : 0;
   data.places = queue.filter(op => !op.undone).reduce(apply, base)
-    .sort((a, b) => first(a) - first(b) || by(a.name.toLowerCase(), b.name.toLowerCase()) || by(a.key, b.key));
+    .sort((a, b) => first(a) - first(b) || order(a) - order(b) || by(a.name.toLowerCase(), b.name.toLowerCase()) || by(a.key, b.key));
   data.loaded = loaded;
   data.waiting = queue.length;
   if (keep) put();
@@ -203,7 +205,7 @@ function revert({ do: what, body, place }, answer, how) {
 
 // What a place is, without what makes it the user's: for one that isn't saved any more
 export const bare = p => { const { key, note, created, updated, ...rest } = plain(p); return rest; };
-const plain = p => { const { saved, place, which, words, details, radius, ...rest } = p; return rest; };
+const plain = p => { const { saved, place, which, words, order, details, radius, ...rest } = p; return rest; };
 // What the edit sheet gives: { name, note }. As the desktop's panel: `was` keeps what came from elsewhere since, `whole` is for one
 // removed since
 export function save(p, said) {

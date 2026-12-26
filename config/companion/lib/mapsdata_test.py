@@ -93,6 +93,19 @@ mode = "on"; await as(a, () => a.m.load()); await rest();          // the other 
 out.sentByA = [names(places), b.m.data.waiting];
 as(b, undo); await rest();
 out.undoneByB = names(places);
+
+// The user's own order (plugins/maps/lib/favorder.py), Home first all the same, and one saved here last until the computer says
+a = await fresh();
+const F = (name, more) => ({ id: name, key: name, name, lat: 1, lng: 2, saved: true, which: "", ...more });
+places = [F("Home", { which: "home" }), F("c", { order: 0 }), F("a", { order: 1 }), F("b", { order: 2 })];
+await a.m.load(); await rest();
+mode = "off"; a.m.save({ ...P, id: "N2" }, say("aa")); await rest();
+out.ordered = a.m.data.places.map(p => p.name);
+mode = "on"; a = await fresh();
+places = [F("c"), F("a"), F("Home", { which: "home" })];
+await a.m.load(); await rest();
+out.byName = a.m.data.places.map(p => p.name);
+out.bare = "order" in a.m.bare(F("c", { order: 0 }));
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -124,6 +137,8 @@ class Queue(unittest.TestCase):
         with self.subTest("sent by one window, undone in the other"):
             self.assertEqual([["Cafe:"], 0], s["sentByA"])
             self.assertEqual([], s["undoneByB"])
+        with self.subTest("the order"):
+            self.assertEqual((["Home", "c", "a", "b", "aa"], ["Home", "a", "c"], False), (s["ordered"], s["byName"], s["bare"]))
 
 
 if __name__ == "__main__":
