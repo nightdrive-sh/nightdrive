@@ -34,20 +34,20 @@ class Login(appscase.Apps):
 
     def test_the_search_is_the_pages(self):
         w, s = self.open("startup", 4)
-        self.assertEqual(names(w.app.press("/", "s", "u", "r", "f")), ["Alpha"])     # by its words
-        s = w.app.press("ctrl+a", "h", "u", "s", "h")
-        self.assertEqual(names(s), ["Hush"])                # a hidden one only here
+        w.app.press("/", "s", "u", "r", "f")
+        self.comes(w, lambda s: names(s) == ["Alpha"])      # by its words
+        w.app.press("ctrl+a", "h", "u", "s", "h")
+        self.comes(w, lambda s: names(s) == ["Hush"])       # a hidden one only here
         w.app.press("Return", "Return")
         w.says(LOGIN, "delta.desktop hush.desktop")
-        s = w.app.press("Escape", quiet=300)                # the search first, then the page
-        self.assertIn("Hush", names(s))
-        self.assertIn("Startup", s["texts"])
-        s = w.app.press("/", "z", "z", quiet=300)
-        self.assertEqual((names(s), "Nothing matches" in s["texts"]), ([], True))
-        s = w.app.press("Escape", "Escape", quiet=300)
-        self.assertIn("Startup", w.picked(s))
-        s = w.app.press("/", "w", "a", "l", "l", "p", "a", "p", "e", "r", quiet=300)
-        self.assertIn("Background", names(s))               # on the page itself it is over all settings
+        w.app.press("Escape", quiet=300)                    # the search first, then the page
+        self.comes(w, lambda s: "Hush" in names(s) and len(s["rows"]) > 1 and "Startup" in s["texts"])
+        w.app.press("/", "z", "z", quiet=300)
+        self.comes(w, lambda s: names(s) == [] and "Nothing matches" in s["texts"])
+        w.app.press("Escape", "Escape", quiet=300)
+        self.comes(w, lambda s: "Startup" in w.picked(s))
+        w.app.press("/", "w", "a", "l", "l", "p", "a", "p", "e", "r", quiet=300)
+        self.comes(w, lambda s: "Background" in names(s))   # on the page itself it is over all settings
 
     def test_background(self):
         w = Window(self)

@@ -98,11 +98,11 @@ class Window:
 
     def says(self, command, want):
         """What command says once it says want (a change is written by a program of its own)."""
-        self.app.until(lambda _: self.sh(command) == want, 8)
+        self.app.until(lambda _: self.sh(command) == want)
         self.case.assertEqual(self.sh(command), want)
 
     def shows(self, text):
-        s = self.app.until(lambda s: text in self.picked(s), 8)
+        s = self.app.until(lambda s: text in self.picked(s))
         self.case.assertIn(text, self.picked(s or self.app.state()))
 
 

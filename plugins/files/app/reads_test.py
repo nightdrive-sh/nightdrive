@@ -181,12 +181,14 @@ class Reads(unittest.TestCase):
                 raise AssertionError("no result from qs:\n" + text)
             cls.out = json.loads(line.split("RESULT ", 1)[1])
             cls.dir, cls.calls, cls.text = str(made), log.read_text().splitlines(), text
+            if "stuck" in cls.out:
+                raise AssertionError("step %d waited %d s in vain: %s\n%s" % (cls.out["stuck"], WAIT, cls.calls, text))
 
     def test_a_folder_entered_is_built_once(self):
-        # Its six rows, once. Before them it may have let go of the folder before's, a build of none: when Qt's model takes
+        # Its six rows, once. Before them it may have let go of the folder before's, builds of none: when Qt's model takes
         # over 40 ms to read it, as on a slow machine
         built = self.out["entered"]
-        self.assertEqual(built[1:] if built[:1] == [0] else built, [6], self.text)
+        self.assertEqual(built[next((i for i, n in enumerate(built) if n), 0):], [6], self.text)
 
     def test_filter_and_order_work_on_the_rows_read(self):
         self.assertEqual(self.out["filtered"], ["sub", "b1.txt", "b2.txt", "b10.txt"])

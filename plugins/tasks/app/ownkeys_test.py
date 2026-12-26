@@ -64,7 +64,8 @@ EACH = r"""
             for (const chord of keys.split(" ")) {
                 put(place)
                 const was = JSON.parse(state())
-                PRESS.type(chord === "gg" ? ["g", "g"] : [chord])
+                const typed = chord === "gg" ? ["g", "g"] : [chord]
+                if (PRESS.type) PRESS.type(typed); else typed.forEach(k => PRESS.press(k))     // an older APPKEYS_ROOT has no type()
                 const now = JSON.parse(state()), d = {}
                 for (const k in now) if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) d[k] = now[k]
                 if (Object.keys(d).length) out[chord] = d
@@ -473,8 +474,8 @@ def table(name):
 
 
 def tables():
-    names = [*PLACES, *APARTS]
-    with ThreadPoolExecutor(min(12, 2 * len(os.sched_getaffinity(0)))) as pool:
+    names = [*PLACES, *APARTS]      # a window to a core: each keeps one busy, and more of them starve the tests beside (#6018)
+    with ThreadPoolExecutor(min(12, len(os.sched_getaffinity(0)))) as pool:
         yield from zip(names, pool.map(table, names))
 
 

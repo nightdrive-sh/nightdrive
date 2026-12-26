@@ -10,8 +10,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import appscase  # noqa: E402
 from appscase import names  # noqa: E402
-from moved_test import NDS, SCRIPTS, Window, appkeys  # noqa: E402
+from moved_test import NDS, ROOT, SCRIPTS, Window, appkeys  # noqa: E402
 
+SHELL, TOAST = "config/settings/shell.qml", "AppToast { id: toast; c: win.look }"
 KEYS = NDS + "get app-keys | jq -cS ."
 
 
@@ -23,8 +24,8 @@ class AppsPage(appscase.Apps):
         s = self.open("default-apps", 8, w)[1]
         self.assertEqual(names(s)[0], "Browser")
         browser = SCRIPTS + "default-apps --json | jq -r '.[0].current.id'"
-        s = w.app.press("Return", quiet=300)
-        self.assertIn("Find more to install…", s["texts"])
+        w.app.press("Return", quiet=300)
+        self.comes(w, lambda s: "Find more to install…" in s["texts"])
         w.app.press("Down", "Return")
         w.says(browser, "beta.desktop")
         w.shows("Beta")
@@ -38,26 +39,29 @@ class AppsPage(appscase.Apps):
         w.says("cat ~/called | grep -c 'setQuery email'", "1")
 
     def test_app_shortcuts(self):
-        w, s = self.open("app-shortcuts", 1)
+        shell = (ROOT / SHELL).read_text()
+        assert TOAST in shell
+        # What a toast says is read once the list has changed too, on a slow machine after its 4 s: here it stays (#6018)
+        w = Window(self, stand_ins={SHELL: shell.replace(TOAST, TOAST[:-1] + "; duration: 3600000 }", 1)})
+        s = self.open("app-shortcuts", 1, w)[1]
         self.assertEqual(names(s)[0], "Add a shortcut…")
         w.app.press("Return")
         s = w.app.until(lambda s: "Delta" in names(s))
         self.assertIn("Delta", names(s))
         self.assertNotIn("Hush", names(s))
         w.app.press("/", "d", "e", "l", "Return", "Return", quiet=300)
-        s = w.app.state(200)
+        s = self.comes(w, lambda s: any(t.startswith("Hyper ") for t in s["texts"]))
         first = next(t for t in s["texts"] if t.startswith("Hyper "))[-1]
         w.app.press("Return")
         w.says(KEYS, '{"%s":"delta.desktop"}' % first)
-        s = w.app.until(lambda s: "Delta" not in names(s))
-        self.assertNotIn("Delta", names(s))                 # it has its key: changed on that one's row
-        self.assertTrue(any("opens Delta" in t for t in s["texts"]), s["texts"])
+        # It has its key: changed on that one's row
+        self.comes(w, lambda s: "Delta" not in names(s) and any("opens Delta" in t for t in s["texts"]))
         w.app.press("Escape", "Escape")                     # the search, then the page
         w.app.until(lambda s: "Delta" in names(s))
         w.app.press("/", "d", "e", "l", "t", "Return", quiet=200)
         w.shows("Hyper " + first)
-        s = w.app.press("Return", quiet=300)
-        self.assertEqual(names(s)[:2], ["App", "Key"])
+        w.app.press("Return", quiet=300)
+        self.comes(w, lambda s: names(s)[:2] == ["App", "Key"])
         w.app.press("Return", "a", "l", "p", "Return")      # another app, by its name
         w.says(KEYS, '{"%s":"alpha.desktop"}' % first)
         w.shows("Alpha")
@@ -83,7 +87,7 @@ class AppsPage(appscase.Apps):
         w.app.ask({"keys": [], "quiet": 400})
         w.sh("cat ~/all > " + plugins)                      # while the pages are being read without it
         w.app.state(2500)
-        self.assertIn("Contacts", names(w.app.state()))
+        self.comes(w, lambda s: "Contacts" in names(s))
 
     def test_nightdrive_apps(self):
         w, s = self.open("nightdrive-apps", 2)

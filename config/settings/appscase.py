@@ -17,3 +17,10 @@ class Apps(unittest.TestCase):
         s = w.app.until(lambda s: len(s["rows"]) >= count)
         self.assertGreaterEqual(len(s["rows"]), count, s)
         return w, s
+
+    def comes(self, w, test):
+        """The state once test holds: a list and the text by it may come one after the other, and seconds apart on a slow
+        machine (#6018)."""
+        s = w.app.until(test)
+        self.assertTrue(s and test(s), s and (names(s), s["texts"]))
+        return s

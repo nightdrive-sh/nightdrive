@@ -91,7 +91,8 @@ PROBE = r"""
             for (const chord of keys.split(" ")) {
                 ipc.put(place)
                 const was = JSON.parse(ipc.state())
-                probe.type(chord === "gg" ? ["g", "g"] : [chord])
+                const typed = chord === "gg" ? ["g", "g"] : [chord]
+                if (probe.type) probe.type(typed); else typed.forEach(k => probe.press(k))     // an older APPKEYS_ROOT has no type()
                 if (typeof ipc.state !== "function") { out[chord] = { open: false }; break }      // a message's window, closed
                 const now = JSON.parse(ipc.state()), d = {}
                 for (const k in now) if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) d[k] = now[k]

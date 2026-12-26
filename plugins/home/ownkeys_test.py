@@ -70,7 +70,7 @@ DRIVER = r"""
                     out[name] = {}
                     // j first lets go of a g that waits for its second
                     for (const k of KEYS) { const got = did(states[name], () => press(k)); if (got) out[name][k] = got; did(states[name], () => press("Up")) }
-                    const pair = did(states[name], () => { press("g"); press("g") }); if (pair) out[name].gg = pair
+                    const pair = did(states[name], () => { Tokens.together = 1; press("g"); press("g"); Tokens.together = 0 }); if (pair) out[name].gg = pair
                     const help = did(states[name], () => press("?")); if (help) out[name]["?"] = help
                 }
                 // From Claude's field: ⌘Z is the page's while nothing is written there, and no other key takes from the page
@@ -101,7 +101,7 @@ def spied(shell):
 def pressed(states, change=lambda shell: shell, held=True):
     put_rooms()
     driver = DRIVER.replace("STATES", json.dumps(states)).replace("KEYS", json.dumps(KEYS)).replace("HELD", json.dumps(held))
-    return run_window(driver, change=lambda shell: spied(change(shell)))
+    return run_window(driver, imports='import "kit/KeyTokens.js" as Tokens\n', change=lambda shell: spied(change(shell)))
 
 
 ANYWHERE = {"ctrl+Z": "turn true", "meta+Z": "turn true", "ctrl+shift+Z": "turn false", "ctrl+N": "add", "ctrl+shift+N": "newRoom",

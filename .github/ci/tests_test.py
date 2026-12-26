@@ -223,8 +223,9 @@ class Shards(Repo):
         self.assertEqual(sorted(sum(dealt, [])), sorted(files))
         self.assertEqual(sorted(sum(f in many for f in s) for s in dealt), [0, 1, 1, 1, 1])
         self.assertTrue(all(sum(f in busy for f in s) == 0 for s in dealt if many[0] in s))
-        walls = [shares.wall(s, took) for s in dealt]
-        self.assertLess(max(walls) - min(walls), 0.2 * max(walls), walls)
+        # Each takes all the cores while it runs: with that counted the shares are as long, so the longest has the least beside it
+        load = [sum(took[f] * (shares.WORKERS if f in many else 1) for f in s) for s in dealt]
+        self.assertLess(max(load) - min(load), 0.2 * max(load), load)
 
     def test_in_cis_shares_too(self):
         """As ci.yml deals the files there are now. With more of them than shares, ci.yml needs another share"""
