@@ -4,6 +4,7 @@ part, as the service has a leg for each."""
 import copy
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -29,9 +30,10 @@ def answer(places=2):
 
 def start(test):
     """Runs until the test ends: its address, and what it was asked, [(path, request, User-Agent)]. asked.refuse: (HTTP
-    status, body) it says instead. It is Nominatim's address of any point too, which waits while asked.hold is cleared."""
+    status, body) it says instead, asked.slow: seconds a way takes. It is Nominatim's address of any point too, which waits while asked.hold is cleared."""
     class Asked(list):
         refuse = None
+        slow = 0
         hold = threading.Event()
     asked = Asked()
     asked.hold.set()
@@ -43,6 +45,7 @@ def start(test):
                 asked.hold.wait(30)
                 self.say(200, ADDRESS)
                 return
+            time.sleep(asked.slow)
             asked.append((url.path, json.loads(parse_qs(url.query)["json"][0]), self.headers["User-Agent"]))
             self.say(*(asked.refuse or (200, answer(len(asked[-1][1]["locations"])))))
 

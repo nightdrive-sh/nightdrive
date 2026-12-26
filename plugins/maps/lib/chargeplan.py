@@ -4,7 +4,8 @@ tell it, and the route changes when the user says so.
 
 The chargers beside the way are weighed first without asking anyone: what each costs in time and charge comes from the way itself
 and how far aside it is. Only the chain that wins is routed, as the service is a free public one, and what that tells (a motorway's
-charger on the other side) is weighed again, CALLS times at most.
+charger on the other side) is weighed again, CALLS times at most
+(and once for each looser try, when the user's wish below can't be kept to whole).
 
 What the user has said about it (#6060) is kept to: a stop they have accepted is charged at, to what it was accepted with at least, and
 the wish is of the proposal's own stops: { want: those picked in another's place, not: those they were picked for, only: the
@@ -234,8 +235,8 @@ def _measure(by, real, base, mine):
             b["stop"]["come"] = share
 
 
-def _plan(every, base, places, mine, wish, keep):
-    """(the routed way, its places as _through has them, { place: charge left with }), or None"""
+def _plan(every, base, places, mine, wish, keep, calls):
+    """calls: [how many ways may still be asked]. (the routed way, its places as _through has them, { place: charge left with }), or None"""
     stops, whole, room = wished(every, wish, keep), base.place(len(places) - 1), valhalla.STOPS - (len(places) - 2)
     if stops is None:
         return None
@@ -262,7 +263,7 @@ def _plan(every, base, places, mine, wish, keep):
             if found and len(found[1]) == len(measured):
                 out.append((found[0], key, [(measured[i], to) for i, to, _ in found[1]]))
         return min(out, key=lambda r: r[0], default=None)
-    for _ in range(CALLS):
+    for _ in range(max(1, calls[0])):
         found, had = weigh(stops), ready()
         if not found or had and had[0] - found[0] < GAIN:
             break
@@ -271,6 +272,7 @@ def _plan(every, base, places, mine, wish, keep):
         if key in routed:
             break
         by = _through(places, chain)
+        calls[0] -= 1
         try:
             real = valhalla.route([(p["lat"], p["lng"]) for p in by])[0]
         except fetch.Refused:       # no road to one of them: without those not on a way yet
@@ -306,10 +308,11 @@ def _kept_to(every, base, places, mine, wish):
     tries = [(wish, True)] + [({**wish, "only": None}, True)] * (wish.get("only") is not None) + [({**wish, "only": None, "most": None}, True)] * (wish.get("most") is not None)
     if not wish.get("want"):
         tries += [({}, True)] * bool(wish.get("not")) + [({}, False)] * any(p.get("to") for p in places)
+    calls = [CALLS]
     for given, keep in tries:
         why = None
         try:
-            found = _plan(every, base, places, mine, given, keep)
+            found = _plan(every, base, places, mine, given, keep, calls)
         except Unable as e:
             found, why = None, e
         if found:

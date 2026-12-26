@@ -107,7 +107,7 @@ AppFloatCard {
                     anchors { right: parent.right; rightMargin: 24 }
                     y: -2
                     c: root.c; glyph: "info"; tip: "Plugs, prices and opening hours"; tipAlign: "right"
-                    onClicked: root.stops.lookup.pick(root.stops.chargers.bare(root.stop), true)
+                    onClicked: root.stops.chargers.pick({ lat: root.stop.lat, lng: root.stop.lng })
                 }
             }
             Words {

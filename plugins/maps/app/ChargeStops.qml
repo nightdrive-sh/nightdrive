@@ -31,13 +31,13 @@ Item {
         if (!p) return null
         // While the charge doesn't last so far without a stop still only proposed, by the plan with that one
         const by = c && c.at[place] !== null ? { arrive: c.at[place], leave: p.charge.to, seconds: c.there && c.there[place] ? c.there[place].seconds : null }
-            : plan && plan.stops.find(s => s.old && route.same(s, p)) || { arrive: null, leave: p.charge.to, seconds: null }
-        return Object.assign({ state: "" }, p, chargers.now(p), { name: p.name, kw: p.charge.kw, arrive: by.arrive, leave: by.leave, seconds: by.seconds })
+            : plan && plan.stops.find(s => s.old && route.same(s, chargers.spot(p))) || { arrive: null, leave: p.charge.to, seconds: null }
+        return Object.assign({ state: "" }, p, chargers.now(chargers.spot(p)), chargers.spot(p), { name: p.name, kw: p.charge.kw, arrive: by.arrive, leave: by.leave, seconds: by.seconds })
     }
     // Nothing is taken or changed while a plan or the route is being worked out
     readonly property bool ready: !!stop && !!route.way && (proposed ? !!plan.found : !plan.needed || !!plan.found)
 
-    function accepted(p) { return route.charged && !route.picking ? route.places.findIndex(o => !!o && !!o.charge && route.same(o, p)) : -1 }
+    function accepted(p) { return route.charged && !route.picking ? route.places.findIndex(o => !!o && !!o.charge && route.same(chargers.spot(o), p)) : -1 }
     function has(p) { return !!plan && !route.picking && (plan.marked.some(s => route.same(s, p)) || accepted(p) >= 0) }
     function show(p, i) {
         lookup.close()
@@ -48,7 +48,7 @@ Item {
     function close() { at = null }
     onStopChanged: if (at && !stop) at = null
     Connections { target: root.lookup; function onPlaceChanged() { if (root.lookup.place) root.at = null } }
-    Connections { target: root.plan; function onDropped(name) { root.toast.show(name + " doesn't get you there. The stops are as before") } }
+    Connections { target: root.plan; function onRefused(why) { root.toast.show(why) } }
     Binding { target: root.chargers; property: "opened"; value: root.at }
 
     AppLater {
@@ -61,15 +61,15 @@ Item {
     // The stops of a plan (chargeplan.py's) on the route: `one` of them alone, or null for all. places: the route's it was made for
     function put(d, one, places) {
         const rest = one ? d.stops.filter(s => !s.old && s !== one) : []
-        const list = d.stops.filter(s => !rest.includes(s)).map(s => ({ at: s.place - rest.filter(o => o.place < s.place).length, old: s.old, place: chargers.bare(s), charge: { to: s.leave, kw: s.kw } }))
+        const list = d.stops.filter(s => !rest.includes(s)).map(s => ({ at: s.place - rest.filter(o => o.place < s.place).length, old: s.old, place: chargers.bare(s), charge: { to: s.leave, kw: s.kw, lat: s.lat, lng: s.lng } }))
         lookup.close()
         route.chargeAt(list, places)
         plan.keep(rest)
     }
     // An Undo of that: what had been picked is proposed again too
     function undo(otherwise) {
-        const wish = plan.wish, before = route.places, trip = route.trip
-        return () => { const run = hands.back(trip, before, () => otherwise(before)); return { action: "Undo", run: () => { run(); if (plan) plan.wish = wish } } }
+        const wish = plan.wish, places = plan.places, before = route.places, trip = route.trip
+        return () => { const run = hands.back(trip, before, () => otherwise(before)); return { action: "Undo", run: () => { run(); if (plan) plan.restore(wish, places) } } }
     }
     function accept() {
         if (!proposed || !ready) return
@@ -92,7 +92,7 @@ Item {
     function propose(r) { plan.change(proposed, r); row = -1; at = { lat: r.lat, lng: r.lng }; tile.made().come() }
     function replace(d, r, places) {
         const was = route.places[place], one = d.stops.find(s => !s.old && route.same(s, r))
-        const back = undo(before => hands.dropNear(r, one.place, before))
+        const back = undo(before => { hands.dropNear(r, one.place, before); route.add(was) })
         put(d, one, places)
         at = { lat: r.lat, lng: r.lng }
         toast.show(was.name + " changed to " + r.name, back())

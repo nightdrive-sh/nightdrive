@@ -80,6 +80,78 @@ class ChargeStops(unittest.TestCase):
         app.until(lambda s: self.route(app)["plan"])
         self.assertEqual((self.route(app)["stops"], self.tile(app)), ([], None))
 
+    def pick(self, app):
+        self.menu(app)
+        app.press("Return")
+
+    def test_when_the_route_changes_or_the_service_is_busy(self):
+        app = self.open()
+        (name, *_), = self.plan(app)["stops"]
+        self.click(app)
+        # The other one's way has been weighed for the plan already: forgotten, so that it is asked for
+        files = sorted((app.home / ".cache/nightdrive/maps").glob("*.json"), key=lambda f: f.stat().st_mtime)
+        lat = base.charge_service.AALTO[0]
+        files[next(i for i, (_, asked, _) in enumerate(self.routes) if any(abs(p["lat"] - lat) < 1e-4 for p in asked["locations"][1:-1]))].unlink()
+        self.routes.refuse = (429, {})
+        self.pick(app)
+        app.until(lambda s: any("is busy" in t for t in s["texts"]))
+        self.assertEqual(self.plan(app)["stops"][0][0], name, "what was proposed before the pick, from the disk")
+        self.routes.refuse = None
+
+        # A pick is held to no others beside it only among the places it was made with
+        app.until(lambda s: self.route(app)["plan"]["stops"])
+        self.click(app)
+        self.pick(app)
+        app.until(lambda s: self.tile(app) and self.tile(app)["ready"] and self.tile(app)["name"] != name)
+        other = self.tile(app)["name"]
+        self.assertEqual(self.route(app)["plan"]["wish"]["most"], 1)
+        app.call("maps", "back")
+        app.until(lambda s: self.route(app)["plan"] and self.route(app)["plan"]["stops"])
+        wish = self.route(app)["plan"]["wish"]
+        self.assertEqual((len(wish["want"]), "most" in wish), (1, False))
+        app.press("ctrl+z")
+        app.until(lambda s: self.route(app)["plan"] and self.route(app)["plan"]["stops"] and not self.route(app)["stops"])
+
+        # Changed on the route, then the route reversed: Undo gives the first one back
+        self.assertEqual(self.route(app)["plan"]["stops"][0][0], other)
+        app.press("N")
+        app.until(lambda s: (self.route(app)["charge"] or {}).get("charging"))
+        self.click(app)
+        self.pick(app)
+        app.until(lambda s: self.route(app)["stops"] and self.route(app)["stops"] != [other] and self.route(app)["charge"])
+        app.press("Escape", "b", "ctrl+z")
+        app.until(lambda s: self.route(app)["charge"])
+        self.assertEqual(self.route(app)["stops"], [other])
+
+        # The route given a place more while the picked one is being routed: it stays, and the user is told
+        app.until(lambda s: self.route(app)["charge"])
+        self.click(app)
+        self.menu(app)
+        self.routes.slow = 1.5
+        app.ask({"keys": ["Return"], "quiet": 0, "width": 0})
+        app.call("maps", "back")
+        app.until(lambda s: "The route changed meanwhile. Choose the charger again" in s["texts"])
+        self.assertEqual((self.route(app)["stops"][0], len(self.route(app)["stops"])), (other, 2))
+
+    def test_a_place_of_the_users_beside_a_charger(self):
+        app = self.open()
+        self.plan(app)
+        app.proc.kill()
+        app.proc.wait()
+        path = app.home / ".local/state/maps/place.json"
+        kept = json.loads(path.read_text())
+        lng, lat = base.charge_service.STOCKMANN[1], base.charge_service.STOCKMANN[0]
+        kept["place"]["route"]["stops"] = [{"id": "", "name": "The shop", "glyph": "star", "kind": "", "lat": lat + 0.0002, "lng": lng}]
+        path.write_text(json.dumps({**kept, "closed": False}))
+        app.start()
+        app.until(lambda s: ((self.route(app) or {}).get("plan") or {}).get("stops"))
+        self.assertEqual((self.route(app)["stops"], self.click(app)["place"]), (["The shop"], -1))
+        app.press("n")
+        app.until(lambda s: (self.route(app)["charge"] or {}).get("charging"))
+        t = self.click(app)
+        self.assertEqual((t["name"], t["place"], t["state"]), ("The shop", 1, "free"))
+        self.assertIn("Remove", app.state()["texts"])
+
     def test_a_taken_one_isnt_broken(self):
         app = self.open()
         self.plan(app)

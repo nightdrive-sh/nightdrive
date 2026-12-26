@@ -98,7 +98,7 @@ Item {
     function told() {
         return { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode,
                  busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge,
-                 plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) },
+                 plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, wish: route.plan.wish, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) },
                  tile: !charge.stop ? null : { name: charge.stop.name, kw: charge.stop.kw, state: charge.stop.state, arrive: charge.stop.arrive, leave: charge.stop.leave, place: charge.place, ready: charge.ready } }
     }
     // An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`

@@ -20,13 +20,14 @@ Item {
     // The stops to show while a plan by a new wish is worked out: those it was asked with
     property var held: []
     readonly property var marked: found ? stops : trouble || !route.charged || route.picking || route.charge && !needed ? [] : held
-    signal dropped(string name)         // what was picked can't be done: the stops are as before it
+    signal refused(string why)          // what was picked can't be done: the stops are as before it
 
     // One of them for another (a row of chargeswap.py's)
     function change(stop, row) {
         const now = stops.map(s => s === stop ? row : s)
         last = { name: row.name, wish: wish, held: stops }
         held = now
+        around = places
         wish = row.wish
     }
     // Some of them have gone on the route: the rest stay what is proposed, as far as they do
@@ -34,11 +35,19 @@ Item {
         const left = rest.map(s => ({ lat: s.lat, lng: s.lng, at: s.by.at })), wants = wish && wish.want || []
         last = null
         held = rest
+        around = places
         wish = !rest.length ? null : { want: wants.filter(w => left.some(p => route.same(w, p))), not: wish && wish.not || [], only: left, most: left.length }
     }
-    // With another charge or car, or on another way, what was picked still is, but not that there would be no others beside it
+    // With another charge or car, or through other places than it was picked among, what was picked still is, but not that there
+    // would be no others beside it: they were the best on that route alone
     readonly property string valued: JSON.stringify(Prefs.carValues)
-    onValuedChanged: if (wish) wish = wish.want.length ? { want: wish.want, not: wish.not } : null
+    readonly property string places: JSON.stringify(given(route.places.filter(p => p)))
+    property string around: ""          // the places the wish is of
+    function loosen() { if (wish) wish = wish.want.length ? { want: wish.want, not: wish.not } : null }
+    onValuedChanged: loosen()
+    onPlacesChanged: if (places !== around) loosen()
+    // An Undo's: the wish there was among those places
+    function restore(was, of) { wish = was; around = of; if (places !== of) loosen() }
     Connections {
         target: root.route
         function onTripChanged() { root.wish = null; root.last = null; root.held = [] }
@@ -57,12 +66,12 @@ Item {
         id: wait
         interval: 700
         onTriggered: asker.ask([root.asked], (d, error) => {
-            if (d && d.dropped) {
-                const was = root.last
+            const was = root.last
+            if (d && d.dropped || was && (error || d.trouble)) {        // back to those before it, which the disk has
                 root.last = null
                 root.held = was ? was.held : []
                 root.wish = was ? was.wish : null
-                if (was) root.dropped(was.name)
+                if (was) root.refused(error || d.trouble || was.name + " doesn't get you there. The stops are as before")
                 return
             }
             root.trouble = error || d.trouble

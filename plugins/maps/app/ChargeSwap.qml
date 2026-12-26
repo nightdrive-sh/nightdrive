@@ -39,11 +39,12 @@ Item {
         if (stops.proposed) { stops.propose(r); return }
         if (stops.place < 0) return
         // On the route already: not before it is known to get there
-        const places = without(), trip = route.trip, before = route.places
-        maker.ask([JSON.stringify({ places: route.plan.given(places), way: 0, values: Prefs.carValues, wish: r.wish })], (d, error) => {
-            if (route.trip !== trip || route.places !== before && !route.places.every((p, i) => before[i] && route.same(p, before[i])) || stops.place < 0) return
-            if (error || d.trouble || d.dropped) stops.toast.show(error || d.trouble || r.name + " doesn't get you there. The stop is as before")
-            else stops.replace(d, r, places)
+        const before = route.places
+        maker.ask([JSON.stringify({ places: route.plan.given(without()), way: 0, values: Prefs.carValues, wish: r.wish })], (d, error) => {
+            const same = route.places.length === before.length && route.places.every((p, i) => p && before[i] && route.same(p, before[i]))
+            if (!same || stops.place < 0) stops.toast.show("The route changed meanwhile. Choose the charger again")
+            else if (error || d.trouble || d.dropped) stops.toast.show(error || d.trouble || r.name + " doesn't get you there. The stop is as before")
+            else stops.replace(d, r, without())      // as they are now: one may have got its address
         })
     }
     AppMenu {

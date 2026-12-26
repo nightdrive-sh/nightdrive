@@ -58,8 +58,10 @@ Item {
     // The route's charging stops always, with the layer off too: those proposed (ChargePlan) and those accepted. A place of the
     // route's has no state of its own, so it is read for them; rows: the latest known, by its point
     readonly property var proposed: route.plan ? route.plan.marked : []
-    readonly property var accepted: route.charged && !route.picking ? route.places.filter(p => p && p.charge) : []
-    readonly property string points: JSON.stringify(accepted.map(p => ({ lat: p.lat, lng: p.lng })))
+    readonly property var accepted: route.charged && !route.picking ? route.places.filter(p => p && p.charge).map(spot) : []
+    readonly property string points: JSON.stringify(accepted)
+    // Where the charger of a place of the route's is: a place of the user's own may be some way off the one it is charged at
+    function spot(p) { const c = p.charge && p.charge.lat !== undefined ? p.charge : p; return { lat: c.lat, lng: c.lng } }
     property var rows: ({})
     function key(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
     function now(p) { return rows[key(p)] || null }
@@ -97,7 +99,7 @@ Item {
     // A row of the route's as a place, without what is only a row's
     function bare(p) {
         const q = Object.assign({}, p)
-        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside", "place", "old", "arrive", "leave", "seconds", "by", "more", "wish"]) delete q[k]
+        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside", "place", "old", "arrive", "leave", "seconds", "by", "more", "wish", "charge"]) delete q[k]
         return q
     }
     // One clicked: its place comes with its card. The picked one again is as it was: its
