@@ -13,7 +13,8 @@ AppButton {
     glyph: busy ? "loader-circle" : "plus"; busy: !!ideas && ideas.busy
     label: "Add stop"; opens: true
     tinted: menu.shown
-    tip: "Add a place, charging, food or a cafe"; keys: "n"; tipAlign: "left"
+    tip: menu.shown ? "" : "Add a place, charging, food or a cafe"        // it would lie on the menu
+    keys: "n"; tipAlign: "left"
     onClicked: menu.open(root, [{ text: "A place…", glyph: "map-pin", keys: "n", act: "place" }]
         .concat(ideas && ideas.ready ? ideas.kinds.map(k => ({ text: (k.id === "charge" ? "Charging" : k.label) + " on the way", glyph: k.glyph, keys: k.key || "", kind: k })) : [],
                 route.returnable ? [{ text: "Return to start", glyph: "undo-2", act: "back" }] : []))

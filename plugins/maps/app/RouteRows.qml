@@ -19,17 +19,22 @@ QtObject {
     readonly property bool charging: side === "chargers" && route.charged && !route.trouble
     readonly property bool inCharging: side === "charging" || side === "chargers"
     function turn(which) {
-        side = side !== which ? which : which === "chargers" ? "charging" : ""
+        side = which === "charging" && inCharging ? "" : side !== which ? which : which === "chargers" ? "charging" : ""
         // What was looked at there is no row any more, nor a step's mark on the map; the keys stay on the row turned
         route.step = -1
         if (route.spot < 0) stand("fold", which)
     }
+    // Charging opened for what was asked of it elsewhere: its stops shown on the map
+    function toCharging() { if (inCharging) return; side = "charging"; route.step = -1 }
+    // The charge at the start or the winter changed by its key: seen in Charging, unless another is open
+    function charged() { if (side === "") toCharging() }
     // Chargers are only for an electric car's way: by bike and back they are closed
     readonly property Connections closing: Connections {
         target: root.route
         function onTripChanged() { root.side = ""; root.held = null }
         function onChargedChanged() { if (!root.route.charged && root.inCharging) root.side = "" }
         function onIndexChanged() { root.held = null }
+        function onRoutesChanged() { if (root.held && root.held.kind === "way") root.held = null }      // others now
     }
     function turnSteps() { if (!hands.open || !route.way || hands.services.on) return false; turn("steps"); return true }
     // The key: the route's chargers where it has them, else the layer of them all

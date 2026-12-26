@@ -97,7 +97,7 @@ class Car(unittest.TestCase):
             self.assertIn(t, self.texts(app))
         self.assertNotIn("At the start", self.texts(app))
         self.assertEqual(self.reds(app), 0)
-        app.press("Tab", *"jjj", "Return", "Tab")       # past the two ways: Charging opened
+        app.press("Tab", *"jj", "Return", "Tab")        # past the other way: Charging opened
         self.assertIn("At the start", self.texts(app))
         self.assertIn("80 %", self.texts(app))
         app.press("<")

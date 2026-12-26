@@ -65,7 +65,7 @@ ShellRoot {
                 out.fold = win.did
                 mouseMove(red, 8, 8); wait(800)
                 for (const i of red.children) if (i.shown) out.tip = i.text
-                red.there = false; red.out = null; wait(30)
+                red.there = false; red.out = null; mouseMove(all, 5, 200); wait(50); mouseMove(red, 8, 8); wait(800)
                 for (const i of red.children) if (i.shown) out.less = i.text
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()

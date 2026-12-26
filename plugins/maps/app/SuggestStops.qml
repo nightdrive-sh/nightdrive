@@ -59,7 +59,7 @@ Item {
             const fresh = plan.stops.map((s, i) => i).filter(i => !plan.stops[i].old), now = plan.stops.indexOf(charge.proposed)
             if (plan.trouble) { trouble = plan.trouble; kind = null; return }
             // Pressed again, the next one
-            if (fresh.length) { const i = fresh[(fresh.indexOf(now) + 1) % fresh.length]; kind = null; if (!hands.rows.inCharging) hands.rows.side = "charging"; charge.show(plan.stops[i], i); return }
+            if (fresh.length) { const i = fresh[(fresh.indexOf(now) + 1) % fresh.length]; kind = null; hands.rows.toCharging(); charge.show(plan.stops[i], i); return }
         }
         charge.close()
         ask({})

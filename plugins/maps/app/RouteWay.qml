@@ -24,7 +24,7 @@ AppNavRow {
     Line {
         id: long
         x: 12; y: 9
-        text: root.way ? M.duration(root.way.seconds + (!root.lacks && root.charge && root.charge.charging || 0)) : ""
+        text: root.way ? M.duration(root.way.seconds + (!root.plan && root.charge && root.charge.charging || 0)) : ""
         color: root.taken ? root.c.title : root.c.text; font.pixelSize: Theme.size.text; font.weight: root.taken ? Theme.weight.demibold : Theme.weight.normal
     }
     Line {

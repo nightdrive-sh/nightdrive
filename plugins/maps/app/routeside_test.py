@@ -127,6 +127,24 @@ class RouteSide(unittest.TestCase):
         self.found(app)
         self.assertEqual(self.row(app), ["way", 0], "a route found anew begins at the one picked")
 
+    def test_charging_closes_at_once_and_its_keys_open_it(self):
+        app = self.open(car=SMALL, carStart=40, carLeastStop=5)
+        app.press("e")
+        self.along(app)
+        app.press("Tab", "k", "Return")
+        self.assertEqual((self.row(app), self.side(app)), (["fold", "charging"], ""), "with the list open in it")
+        app.press("<")
+        self.assertEqual(self.side(app), "charging", "what the key changed shows")
+        self.assertIn("35 %", app.state()["texts"])
+        app.press("S", "W")
+        self.assertEqual(self.side(app), "steps", "but not in another's place")
+        app.press("W", "G")
+        app.until(lambda s: (self.where(app)["route"]["plan"] or {}).get("stops"))
+        self.assertEqual(self.where(app)["route"]["step"], STEPS - 1)
+        app.press("E")
+        r = self.where(app)["route"]
+        self.assertEqual((r["side"], r["step"], bool(r["tile"])), ("charging", -1, True), "a step's mark goes with the steps")
+
     def test_steps_take_the_chargers_off_the_map(self):
         app = self.open()
         at = self.view(app)
@@ -263,11 +281,9 @@ class RouteSide(unittest.TestCase):
         app = self.open()
         app.press("e")
         self.along(app)
-        app.press("Tab", *"jjj")
-        self.along(app)
-        app.press("j", "j")
+        app.press("Tab", "j", "j")
         app.until(lambda s: self.where(app)["place"])
-        self.assertEqual(self.where(app)["place"]["name"], ALONG[1], "past the two ways, Charging and All chargers, the second")
+        self.assertEqual(self.where(app)["place"]["name"], ALONG[1], "on from the row that opened them, the second")
 
 
 if __name__ == "__main__":

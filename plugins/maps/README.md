@@ -138,7 +138,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 ⌘, then `y`: search the make and model, pick the version, and its numbers fill in: usable battery, consumption, plug, and the greatest DC and AC power. Each can be changed, and a car not in the list is written by hand. It is the same on all your computers.
 
-A route by car then tells the charge left at each stop and at the end, from the charge at the start set in *Charging* (80 % at first, then as you left it). Below the least you want left (10 % at first) it is orange; when there isn't enough, the route says how far it lasts and the steps where it runs out.
+A route by car then tells the charge left at each stop and at the end, from the charge at the start set in *Charging* (80 % at first, then as you left it). Below the least you want left (10 % at first) it is orange; when there isn't enough, a red battery shows it on the route and at the places (its tip: how far the charge lasts), and the steps where it runs out.
 
 - **It is an estimate.** In it are the distance, your car's consumption, and speed: over 90 km/h the drag of the air adds to it, by a typical car (100 km/h a tenth more, 120 a third). Not in it: the weather, hills, wind or load. A ferry takes nothing.
 - **Winter** adds a percentage you choose (25 % at first) while the snowflake, `⇧W`, is on. It doesn't follow the temperature.
@@ -147,7 +147,7 @@ A route by car then tells the charge left at each stop and at the end, from the 
 
 ### Charging stops
 
-When the charge isn't enough, Maps proposes where to charge: under the route each charger with its power, the charge on coming and leaving and the minutes there, and the whole trip with them. The chargers are on the map. `⇧N` or *Add stops* adds them all, with Undo; the route never changes by itself. Finland only.
+When the charge isn't enough, Maps proposes where to charge: the route tells the whole time with the stops, and *Charging* under it how many and how long, and once opened each charger with its power, the charge on coming and leaving and the minutes there. The chargers are on the map. `⇧N` or *Add stops* adds them all, with Undo; the route never changes by itself. Finland only.
 
 A click on one, on the map or in the sidebar, opens it in its place: how many are free now, the charge on arrival and on leaving, and the minutes there (ⓘ: its card, with plugs, prices and opening hours).
 
@@ -170,7 +170,7 @@ A click on one, on the map or in the sidebar, opens it in its place: how many ar
 - The picked one has a ring in your theme's colour and is always whole, from far out and when the filter leaves it out too.
 - `⇧P` changes the minimum power (any, 50, 150 kW) and `⇧C` the plug type (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
-- On a route by car, with [your electric car](#your-electric-car) given, *Chargers* in the sidebar (`e` too) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone, and once it is closed what it showed before. The charger button on the map, while lit, takes them all away.
+- On a route by car, with [your electric car](#your-electric-car) given, *All chargers on the way* in the sidebar's *Charging* (`e`) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone, and once it is closed what it showed before. The charger button on the map, while lit, takes them all away.
 - Those your car can't plug into are left out along a route, and its plug is marked among the choices. Where to stop, and for how long, is in [Charging stops](#charging-stops).
 - What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
 - `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
@@ -182,7 +182,7 @@ The places and prices are read once a day, the free ones each minute while they 
 Diamonds on the map, each with the stretch of road it is on: red for accidents and closed roads, orange for road works, grey for other notices. **Finland only** for now. `⇧T` or the cone button hides and shows them.
 
 - A click tells what it is, where, since when and until when, as far as the road authority has told. Its own words are in Finnish. Road works show once you zoom in to a region, accidents and closed roads from further out.
-- **On a route by car** those on your way are listed under the routes, accidents first, with how far on they are; `j` `k` go to them. One on a road you only cross, or on one beside yours, isn't listed. The route and its time stay as they are: going around is your choice.
+- **On a route by car** those on your way have a row under the routes, which opens to list them, accidents first, with how far on they are. One on a road you only cross, or on one beside yours, isn't listed. The route and its time stay as they are: going around is your choice.
 - Outside Finland nothing changes, and a route says when only a part of it is covered. When the service doesn't answer, Maps says so once and shows what it last had for up to half an hour (road works for an hour).
 - `maps traffic` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those on the way. `--limit N`, and `--json` for scripts.
 

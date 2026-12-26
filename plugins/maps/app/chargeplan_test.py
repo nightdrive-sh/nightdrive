@@ -61,8 +61,8 @@ class ChargePlan(unittest.TestCase):
         self.has(app, "1 stop, 6 min")
         self.has(app, "25 min with charging")
         self.assertNotIn(name, app.state()["texts"], "Charging is closed at first")
-        # Opened by the keys: past the start, the end and the two ways
-        app.press("Tab", *"jjj", "Return")
+        # Opened by the keys, from the first way past the second
+        app.press("Tab", *"jj", "Return")
         self.has(app, name)
         self.assertTrue(any(f"8 → {leave} % · 6 min" in t for t in app.state()["texts"]), app.state()["texts"])
         self.has(app, "About ")
@@ -104,7 +104,8 @@ class ChargePlan(unittest.TestCase):
         app.start()
         app.until(lambda s: ((self.route(app) or {}).get("charge") or {}).get("charging"))
         self.assertEqual((self.route(app)["stops"], self.route(app)["charge"]["there"][1]["to"]), ([name], leave))
-        app.press("W")              # in winter that isn't enough: the same stop, charged fuller there
+        texts = app.press("W")["texts"]             # in winter that isn't enough: the same stop, charged fuller there
+        self.assertTrue(any(t == "25 min" or t.endswith("with charging") for t in texts), ("the charging there is counted, with a new plan or before it", texts))
         stop, = self.plan(app)["stops"]
         self.assertEqual((stop[0], stop[2] > leave), (name, True))
         self.has(app, "Update")
@@ -147,7 +148,6 @@ class ChargePlan(unittest.TestCase):
         app.press(*["<"] * 14)      # 10 %: no charger can be reached
         app.until(lambda s: (self.route(app)["plan"] or {}).get("trouble"))
         self.has(app, "No stops to propose")
-        app.press("Tab", *"jjj", "Return")
         self.has(app, "No charging points on the way")
         app.press("N")
         self.assertEqual(self.route(app)["stops"], [])
