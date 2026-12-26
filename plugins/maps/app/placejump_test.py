@@ -12,12 +12,13 @@ import appkeys  # noqa: E402
 import tile_service  # noqa: E402
 
 LAT, LNG = tile_service.MIDDLE
+HOME = {"name": "home", "wifi": [], "centre": {"lat": 60.1709, "lon": 24.9414, "radius": 150, "address": "Homestreet 5, Testby"}}
 RECENTS = ("Oulu", "Turku", "Vaasa", "Lahti", "Pori", "Kotka", "Kuopio", "Joensuu", "Rauma", "Hanko")
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class PlaceJump(unittest.TestCase):
-    def open(self):
+    def open(self, places=()):
         base, _ = tile_service.start(self)
 
         def fill(home, env):
@@ -26,6 +27,7 @@ class PlaceJump(unittest.TestCase):
             settings = home / ".config/nightdrive/settings"
             settings.mkdir(parents=True, exist_ok=True)
             (settings / "maps.json").write_text('{"homeAsked": true}')      # address_test.py's
+            (settings.parent / "places.json").write_text(json.dumps({"places": list(places)}))
             at = {"view": {"lat": LAT, "lng": LNG, "zoom": 14}, "shade": ""}
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
             # Without ids nothing is asked of the services about them
@@ -78,6 +80,15 @@ class PlaceJump(unittest.TestCase):
         self.menu(app, "gra")
         app.press("Return")
         self.assertEqual((self.place(app), self.where(app)["favourite"]), ("Granny", "Granny"))
+
+    def test_home(self):
+        app = self.open([HOME])
+        app.until(lambda s: s["nav"][0]["label"] == "Home")
+        for words in ("hom", "koti"):
+            self.menu(app, words)
+            app.press("Return")
+            self.assertEqual((self.where(app)["favourite"], self.where(app)["asking"]), ("Home", ""), words)
+            app.press("Escape")
 
     def test_a_kind_by_its_name_and_in_finnish(self):
         app = self.open()
