@@ -153,6 +153,18 @@ def make_place(key):
     return before
 
 
+def keep(line):
+    """The list as it is, for the window's first frame the next time (Favourites.qml): in a file of the user's alone, as the
+    favourites themselves are. Without it the window only waits for the list."""
+    path = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "maps/favourites.json"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists() or path.read_text(encoding="utf-8") != line:
+            store.put(path, line)
+    except (OSError, ValueError) as e:
+        print(f"favourites: {path} isn't written: {e}", file=sys.stderr)
+
+
 def watch():
     folderwatch.end_with_parent()
     trees = [folderwatch.Tree(store.root()), folderwatch.Tree(Path(places.path()).parent)]
@@ -163,6 +175,7 @@ def watch():
         if line != said:
             print(line, flush=True)
             said = line
+            keep(line)
         wait = None
         while True:
             ready = select.select([t.fd for t in trees], [], [], wait)[0]

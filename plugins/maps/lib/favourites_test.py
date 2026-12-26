@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -131,6 +132,12 @@ class Command(unittest.TestCase):
         self.assertEqual(names(), ["Home", "Café Å"], "home comes first")
         self.ask("remove", f["key"])
         self.assertEqual(names(), ["Home"])
+        kept = self.home / ".local/state/maps/favourites.json"
+        end = time.monotonic() + 10
+        while [f["name"] for f in json.loads(kept.read_text())] != ["Home"] and time.monotonic() < end:
+            time.sleep(0.02)
+        self.assertEqual([f["name"] for f in json.loads(kept.read_text())], ["Home"], "the window's next first frame")
+        self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
 
 
 class Merge(unittest.TestCase):

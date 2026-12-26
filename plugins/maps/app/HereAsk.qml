@@ -9,7 +9,9 @@ AppPanel {
     required property QtObject here
     signal closed()
     cardWidth: 460
-    visible: here.service !== ""
+    // Bound once it is in the window, which it is made for as it is wanted: the change to visible gives it the keys
+    visible: false
+    Component.onCompleted: visible = Qt.binding(() => here.service !== "")
     property bool was: false
     onVisibleChanged: { if (visible) forceActiveFocus(); else if (was) closed(); was = visible }
     function answer(e, yes) { if (!e.isAutoRepeat) here.answer(yes); e.accepted = true }

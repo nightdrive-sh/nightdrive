@@ -27,7 +27,10 @@ ShellRoot {
 
         AppLook { id: c; compact: win.width < 900 }
         KeyHelp { id: keyHelp }
+        property bool keysSeen: false       // the key sheet's rows are made the first time it shows
         readonly property QtObject look: c
+        // For the parts made later: in one of those `lookup: lookup` would be its own property, not the id here
+        readonly property var its: ({ lookup: lookup, favourites: favourites, chargers: chargers, here: here, content: content })
 
         // The map's own light or dark, once chosen (t); until then the desk's: light on a light background
         property string shade: ""
@@ -98,6 +101,7 @@ ShellRoot {
         }
         // From the place on the card, or one asked for
         function routeHome() {
+            if (!favourites.known) { favourites.then = routeHome; return }      // pressed at once: not to where home was before
             const home = favourites.usual("home"), from = lookup.place
             if (!home) { askAddress("home"); return }
             search.field.text = ""
@@ -150,7 +154,7 @@ ShellRoot {
         // Another place looked at, or the route's place given otherwise, before the answer: it isn't wanted any more
         Connections { target: lookup; function onPlaceChanged() { if (lookup.place && here.busy) here.clear() } }
         Connections { target: route; function onPickingChanged() { if (here.then) here.clear() } }
-        Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot) }
+        Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot); onServiceChanged: if (service) hereAsk.made() }
         Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active; listed: win.charging ? win.beside : null }
         // Route ------------------------------------------------------------------------------------------------------
         RouteHands {
@@ -174,11 +178,12 @@ ShellRoot {
             if (!lookup.place && blank && !route.open) { askAddress(blank); return }
             if (!lookup.place) return keys.pass
             if (favourite && !favourite.saved && favourite.which) { askAddress(favourite.which); return }
-            if (favourite && favourite.saved) { panel.begin(favourite); return }
+            if (favourite && favourite.saved) { panel.made().begin(favourite); return }
             if (lookup.busy && !lookup.place.kind) { toast.show("Still loading, try again in a moment"); return }
             if (chargers.unread) { toast.show(chargers.cardTrouble ? "Can't be saved: its details didn't load" : "Still loading, try again in a moment"); return }
-            panel.begin(lookup.place)
+            panel.made().begin(lookup.place)
         }
+        readonly property bool editing: panel.item !== null && panel.item.visible
         property var saving: null           // what the panel gave, until it is on the disk
         function save(given, target, said) {
             saving = { target: target, said: said }
@@ -186,14 +191,14 @@ ShellRoot {
                 saving = null
                 if (given.key) { toast.show("Saved"); return }
                 toast.show(d.saved.name + " saved to Favourites", { action: "Undo", run: () => favourites.remove(d.saved) })
-            }, () => { saving = null; if (!panel.visible) panel.begin(target, said) })
+            }, () => { saving = null; if (!win.editing) panel.made().begin(target, said) })
         }
         // words: what was being written of it in the panel, which Undo opens again with them
         function unsave(f, words) {
             if (!f.saved && f.which) { takeAddress(f.which); return }
             if (!f.saved) { toast.show(f.name + " can be removed in Settings › Network › Locations"); return }
             favourites.remove(f, d => {
-                if (d.removed) toast.show(f.name + " removed from Favourites", { action: "Undo", run: () => favourites.save(d.removed, d => { if (words) panel.begin(favourites.list.find(p => p.key === d.saved.key), words) }) })
+                if (d.removed) toast.show(f.name + " removed from Favourites", { action: "Undo", run: () => favourites.save(d.removed, d => { if (words) panel.made().begin(favourites.list.find(p => p.key === d.saved.key), words) }) })
             })
         }
         function makePlace(f) {
@@ -259,7 +264,7 @@ ShellRoot {
                         else if (address.visible) address.skip()
                         else return keys.pass
                     },
-                    copy: () => { if (lookup.place) win.copy(card.fullAddress, "Address") },
+                    copy: () => { if (lookup.place) win.copy(card.item.fullAddress, "Address") },
                     rename: () => win.keepPlace(),          // one not saved yet gets its name as it is
                     "delete": () => win.favourite && (win.favourite.saved || win.favourite.which) ? win.unsave(win.favourite) : keys.pass,
                     undo: () => toast.act(),
@@ -267,7 +272,7 @@ ShellRoot {
                     // With a route the numbers are its ways, not the places over them in the sidebar
                     views: i => { if (!nav.steps) return keys.pass; if (i < route.routes.length) stops.go(stops.ways + i) },
                     reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask(); if (services.trouble) services.search(); else if (services.moreTrouble) services.tell() },
-                    settings: () => settings.open(),
+                    settings: () => settings.made().open(),
                     quit: () => win.quit()
                 })
                 navDoes: ({
@@ -284,7 +289,7 @@ ShellRoot {
                     "<": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart - 5) },
                     ">": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart + 5) },
                     "⇧W": () => { if (!route.charged) return keys.pass; Prefs.setWinter(!Prefs.winter) },
-                    w: () => card.openWebsite(),
+                    w: () => card.item ? card.item.openWebsite() : keys.pass,
                     "←": () => map.pan(-1, 0), "→": () => map.pan(1, 0),
                     "+": () => map.zoomBy(1), "=": () => map.zoomBy(1), "-": () => map.zoomBy(-1),
                     "⌘+": () => map.zoomBy(1), "⌘=": () => map.zoomBy(1), "⌘-": () => map.zoomBy(-1),
@@ -313,7 +318,7 @@ ShellRoot {
                 onSideAsked: yes => win.showBeside(yes)
                 onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onStopRemoved: i => stops.remove(i); onStopAsked: { lookup.close(); stops.add() } onReturnAsked: stops.goBack()
-                onMenuAsked: (p, recent, at) => menu.openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
+                onMenuAsked: (p, recent, at) => menu.made().openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
             }
             MapView {
                 id: map
@@ -354,14 +359,14 @@ ShellRoot {
                 onChargerAsked: (at, spot) => {
                     const m = chargers.mark
                     if (route.picking) stops.give(route.pointAt(at))
-                    else if (spot && win.favourite && m && m[0] === at.lng && m[1] === at.lat) menu.openFor(win.favourite, false, map, spot)
+                    else if (spot && win.favourite && m && m[0] === at.lng && m[1] === at.lat) menu.made().openFor(win.favourite, false, map, spot)
                     else { chargers.pick(at); map.clear(at) }
                 }
                 onMarkAsked: (key, spot) => {
                     const f = favourites.list.find(f => f.key === key)
                     if (!f) return
                     if (route.picking) stops.give(f)
-                    else if (spot) menu.openFor(f, false, map, spot)
+                    else if (spot) menu.made().openFor(f, false, map, spot)
                     else win.goFavourite(f, true)
                 }
                 onAsked: at => { if (route.picking) { stops.give(route.pointAt(at)); return } map.clear(at); lookup.here(at) }
@@ -378,21 +383,27 @@ ShellRoot {
                         onClicked: keys.toSidebar()
                     }
                 }
-                PlaceCard {
+                Loader {
                     id: card
-                    c: win.look
-                    lookup: lookup; favourite: win.favourite; chargers: chargers
-                    onSaveAsked: win.keepPlace()
-                    onRouteAsked: stops.start(lookup.place)
-                    stoppable: stops.addable; onStopAsked: stops.add()
+                    // Made with the first place picked, and kept
+                    readonly property bool wanted: !!lookup.place
+                    onWantedChanged: if (wanted) active = true
+                    active: false
                     visible: !!lookup.place && !search.open
-                    brief: map.slim
                     x: map.slim ? 12 : 16
                     y: map.slim ? map.height - map.creditRoom - height : map.under + 2
                     // At the foot of a low window it would come up to the zoom buttons: beside them there
                     width: !map.slim ? 340 : map.height * 0.55 - map.creditRoom < map.toolsFoot + 8 ? map.width - x - map.toolsRoom : map.width - 24
-                    room: map.slim ? map.height * 0.45 : map.height - y - map.creditRoom - 6
-                    onCopied: (text, what) => win.copy(text, what)
+                    sourceComponent: PlaceCard {
+                        c: win.look
+                        lookup: win.its.lookup; favourite: win.favourite; chargers: win.its.chargers
+                        onSaveAsked: win.keepPlace()
+                        onRouteAsked: stops.start(lookup.place)
+                        stoppable: stops.addable; onStopAsked: stops.add()
+                        brief: map.slim
+                        room: map.slim ? map.height * 0.45 : map.height - card.y - map.creditRoom - 6
+                        onCopied: (text, what) => win.copy(text, what)
+                    }
                 }
                 ChargerFilter {
                     id: sieve
@@ -434,7 +445,7 @@ ShellRoot {
                     visible: here.words !== "" && !lookup.place && !search.open
                     x: 16; y: map.under + 2
                     width: Math.min(340, map.width - x - map.toolsRoom)
-                    onSettingsAsked: settings.open()
+                    onSettingsAsked: settings.made().open()
                 }
                 HomeWorkCard {
                     id: address
@@ -447,7 +458,7 @@ ShellRoot {
                     room: map.height - y - map.creditRoom - 6
                     onGiven: (which, place, move) => win.giveAddress(which, place, move)
                     onRemoved: which => win.takeAddress(which)
-                    onClosed: if (!nav.activeFocus && !search.field.activeFocus && !panel.visible && !settings.visible) map.forceActiveFocus()
+                    onClosed: if (!nav.activeFocus && !search.field.activeFocus && !win.editing && !(settings.item && settings.item.visible)) map.forceActiveFocus()
                 }
                 RouteChip {
                     id: chip
@@ -476,48 +487,71 @@ ShellRoot {
                 }
             }
         }
-        PlaceMenu {
+        // Made when first opened: hidden at the start, they would only hold up the first frame
+        AppLater {
             id: menu
-            c: win.look
-            onAddressAsked: which => win.askAddress(which)
-            onEdited: f => panel.begin(f)
-            onPlaceAsked: f => win.makePlace(f)
-            onRemoved: p => win.drop(p)
-            onCleared: win.forget(lookup.recents.map((r, i) => i), "Recents cleared")
+            under: content.parent
+            PlaceMenu {
+                c: win.look
+                onAddressAsked: which => win.askAddress(which)
+                onEdited: f => panel.made().begin(f)
+                onPlaceAsked: f => win.makePlace(f)
+                onRemoved: p => win.drop(p)
+                onCleared: win.forget(lookup.recents.map((r, i) => i), "Recents cleared")
+            }
         }
-        FavouritePanel {
+        AppLater {
             id: panel
-            c: win.look
-            behind: content
-            onSaved: (given, target, said) => win.save(given, target, said)
-            onRemoved: (f, words) => win.unsave(f, words)
-            onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+            under: content.parent
+            FavouritePanel {
+                c: win.look
+                behind: win.its.content
+                onSaved: (given, target, said) => win.save(given, target, said)
+                onRemoved: (f, words) => win.unsave(f, words)
+                onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+            }
         }
-        SettingsPanel {
+        AppLater {
             id: settings
-            c: win.look
-            behind: content
-            favourites: favourites
-            onAddressAsked: which => { close(); win.askAddress(which) }
-            onCarAsked: { close(); car.begin() }
-            onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+            under: content.parent
+            SettingsPanel {
+                c: win.look
+                behind: win.its.content
+                favourites: win.its.favourites
+                onAddressAsked: which => { settings.item.close(); win.askAddress(which) }
+                onCarAsked: { settings.item.close(); car.made().begin() }
+                onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+            }
         }
-        CarPanel {
+        AppLater {
             id: car
-            c: win.look
-            behind: content
-            onSaved: was => toast.show(Prefs.car.name + " saved", { action: "Undo", run: () => Prefs.putCar(was) })
-            onRemoved: was => toast.show("Your car removed", { action: "Undo", run: () => Prefs.putCar(was) })
-            onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+            under: content.parent
+            CarPanel {
+                c: win.look
+                behind: win.its.content
+                onSaved: was => toast.show(Prefs.car.name + " saved", { action: "Undo", run: () => Prefs.putCar(was) })
+                onRemoved: was => toast.show("Your car removed", { action: "Undo", run: () => Prefs.putCar(was) })
+                onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+            }
         }
-        HereAsk {
-            here: here
-            c: win.look
-            behind: content
-            onClosed: map.forceActiveFocus()
+        AppLater {
+            id: hereAsk
+            under: content.parent
+            HereAsk {
+                here: win.its.here
+                c: win.look
+                behind: win.its.content
+                onClosed: map.forceActiveFocus()
+            }
         }
-        KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
-        AppToast { id: toast; c: win.look }
+        KeySheet {
+            id: sheet
+            z: 1
+            c: win.look
+            onShownChanged: win.keysSeen = true
+            groups: win.keysSeen ? keyHelp.groups : []
+        }
+        AppToast { id: toast; z: 2; c: win.look }
     }
 
     // Where the map was is what stays after the user's own close too: a map opens where one left it, without the card
@@ -544,9 +578,9 @@ ShellRoot {
     AppDraft {
         id: draft
         name: "maps"
-        value: panel.unsaved || win.saving
-        ready: !panel.visible && !win.saving
-        put: kept => { panel.begin(kept.target, kept.said); return true }
+        value: panel.item && panel.item.unsaved || win.saving
+        ready: !win.editing && !win.saving
+        put: kept => { panel.made().begin(kept.target, kept.said); return true }
         leave: () => { place.leave(); draft.quit() }
         onFailed: why => toast.show(why, { danger: true })
     }
@@ -565,12 +599,13 @@ ShellRoot {
             if (!p || typeof p.name !== "string" || typeof p.lat !== "number" || typeof p.lng !== "number") return
             if (route.picking) route.cancel()
             keys.toList()
-            if (p.key) win.goFavourite(favourites.list.find(f => f.key === p.key) || p); else lookup.pick(p)
+            // Until favourites.py has answered the list is the last time's, and p is newer: the Launcher has just read it
+            if (p.key) win.goFavourite(favourites.loaded && favourites.list.find(f => f.key === p.key) || p); else lookup.pick(p)
         }
-        function openSettings(): void { settings.open() }
+        function openSettings(): void { settings.made().open() }
         // The panel of the user's electric car
-        function openCar(): void { car.begin() }
-        function openCarList(): void { if (tests && car.visible) car.choose() }
+        function openCar(): void { car.made().begin() }
+        function openCarList(): void { if (tests && car.item && car.item.visible) car.item.choose() }
         // `maps address home|work`, and Settings › Network › Locations: asks for it
         function address(which: string): void { if (["home", "work"].includes(which)) win.askAddress(which) }
         // The services of a kind (lib/kinds.json) in the view, as its button in the empty search: for the tests and pictures
@@ -583,7 +618,7 @@ ShellRoot {
             const m = tests ? map.marks.find(m => m.name === name) : null
             if (m) map.heard({ mark: m.key, menu: { x: map.width / 2, y: map.height / 2 } })
         }
-        function panelRemove(): void { if (tests && panel.visible) panel.remove() }
+        function panelRemove(): void { if (tests && win.editing) panel.item.remove() }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
             lookup.close()

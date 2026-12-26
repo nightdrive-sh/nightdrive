@@ -56,23 +56,33 @@ AppSidebar {
         active: root.serving; visible: active
         sourceComponent: ServiceList { c: root.c; services: root.services; active: root.activeFocus; onShown: i => root.picked(i) }
     }
-    RoutePane {
-        visible: root.route.open && !root.serving
-        c: root.c; route: root.route
-        index: root.steps ? root.index : -1; active: root.activeFocus
-        onShown: i => root.picked(i)
-        onRemoved: i => root.stopRemoved(i)
-        onAddAsked: root.stopAsked()
-        onReturnAsked: root.returnAsked()
-    }
-    AppSegments {
-        visible: root.steps && root.chargers.byCar && !!root.route.way
+    // A route's parts are made with the first route, and kept
+    component Part: Loader {
+        property bool shows: false
+        onShowsChanged: if (shows) active = true
         Layout.fillWidth: true
+        active: false; visible: shows
+    }
+    Part {
+        shows: root.route.open && !root.serving
+        sourceComponent: RoutePane {
+            c: root.c; route: root.route
+            index: root.steps ? root.index : -1; active: root.activeFocus
+            onShown: i => root.picked(i)
+            onRemoved: i => root.stopRemoved(i)
+            onAddAsked: root.stopAsked()
+            onReturnAsked: root.returnAsked()
+        }
+    }
+    Part {
+        shows: root.steps && root.chargers.byCar && !!root.route.way
         Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
-        c: root.c; glyphs: true; fills: true        // as RoutePane's switch above it, so the two line up
-        options: [{ label: "Steps", glyph: "list", tip: "Step-by-step directions" }, { label: "Chargers", glyph: "ev-charger", tip: "Charging points along the route", keys: "e" }]
-        current: root.charging ? 1 : 0
-        onPicked: i => root.sideAsked(i === 1)
+        sourceComponent: AppSegments {
+            c: root.c; glyphs: true; fills: true        // as RoutePane's switch above it, so the two line up
+            options: [{ label: "Steps", glyph: "list", tip: "Step-by-step directions" }, { label: "Chargers", glyph: "ev-charger", tip: "Charging points along the route", keys: "e" }]
+            current: root.charging ? 1 : 0
+            onPicked: i => root.sideAsked(i === 1)
+        }
     }
     Loader {                            // made only when asked for: a long way has a hundred of them
         Layout.fillWidth: true
@@ -83,11 +93,13 @@ AppSidebar {
             onShown: i => root.picked(root.under + i)
         }
     }
-    RouteSteps {
-        visible: root.steps && !root.charging
-        c: root.c; route: root.route
-        active: root.activeFocus
-        onShown: i => root.picked(root.under + i)
+    Part {
+        shows: root.steps && !root.charging
+        sourceComponent: RouteSteps {
+            c: root.c; route: root.route
+            active: root.activeFocus
+            onShown: i => root.picked(root.under + i)
+        }
     }
     AppNavSection { visible: root.own; c: root.c; text: "Favourites" }
     Repeater {
@@ -100,7 +112,7 @@ AppSidebar {
         }
     }
     Hint {
-        visible: root.own && root.favourites.loaded && !root.favourites.list.length       // Home or Work is one too
+        visible: root.own && root.favourites.seen && !root.favourites.list.length       // Home or Work is one too
         title: "No favourites yet."
         text: "Save a place with f to see it here."
     }

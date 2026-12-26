@@ -14,12 +14,12 @@ class MapsDraft(draftapp.Editors, draftapp.Base):
     name = "maps"
     fields = '''
             function spot(): string { return JSON.stringify({ id: "", name: "Oulu", kind: "City", glyph: "map", lat: 65.0121, lng: 25.4651, address: [], zoom: 13.5, box: null }) }
-            function type(text: string): void { panel.begin(JSON.parse(probe.spot()), { name: "My town", note: text, glyph: "star" }) }
-            function read(): string { return JSON.stringify({ ready: place.live && favourites.loaded, open: panel.visible,
-                text: panel.visible ? panel.said.note : "", more: panel.visible ? panel.said.name : "", saved: favourites.list.map(f => f.name) }) }
-            function blank(): void { panel.begin(JSON.parse(probe.spot())) }
-            function save(): void { panel.answer() }
-            function drop(): void { panel.cancel() }'''
+            function type(text: string): void { panel.made().begin(JSON.parse(probe.spot()), { name: "My town", note: text, glyph: "star" }) }
+            function read(): string { return JSON.stringify({ ready: place.live && favourites.loaded, open: win.editing,
+                text: win.editing ? panel.item.said.note : "", more: win.editing ? panel.item.said.name : "", saved: favourites.list.map(f => f.name) }) }
+            function blank(): void { panel.made().begin(JSON.parse(probe.spot())) }
+            function save(): void { panel.item.answer() }
+            function drop(): void { panel.item.cancel() }'''
     said = "My town"
 
     def make(self):

@@ -111,14 +111,18 @@ def dump(d):
 
 
 def write(d):
+    put(file(d["key"]), dump(d))
+
+
+def put(path, text):
     """The whole file or none of it: written beside and moved in place. mkstemp makes it mode 600."""
-    fd, tmp = tempfile.mkstemp(dir=root(), prefix=".", suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(dump(d))
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, file(d["key"]))
+        os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise

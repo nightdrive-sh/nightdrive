@@ -10,7 +10,10 @@ Item {
     required property QtObject lookup
     property var list: []
     property bool loaded: false
+    property bool seen: false           // the list is there, if only as it was the last time: the first frame has its rows
     property bool known: loaded         // or can't be read, so nothing waits for them for ever
+    property var then: null             // what waits for it to be known: a key pressed as the window opens
+    onKnownChanged: if (known && then) { const run = then; then = null; Qt.callLater(run) }
     property string last: ""            // the key of the one picked last: two may be at one point
 
     signal failed(string why)
@@ -18,7 +21,7 @@ Item {
     // Home and Work (lib/homework.py), or null while they have no address; the sidebar's rows have one to give it by then
     function usual(which) { return list.find(f => f.which === which) || null }
     readonly property var kinds: [{ which: "home", name: "Home", glyph: "house" }, { which: "work", name: "Work", glyph: "briefcase" }]
-    readonly property var rows: !loaded ? list : kinds.map(k => usual(k.which) || Object.assign({ empty: true }, k)).concat(list.filter(f => !f.which))
+    readonly property var rows: !seen ? list : kinds.map(k => usual(k.which) || Object.assign({ empty: true }, k)).concat(list.filter(f => !f.which))
     // place: Lookup's or a favourite. move: where there is an address already, which the user has seen
     function giveAddress(which, place, move, then) {
         const lines = place.full && place.full.length ? place.full : place.address || [], text = lines.join(", ")
@@ -39,7 +42,11 @@ Item {
         for (const k of ["key", "saved", "place", "note", "radius", "created", "updated", "which", "words"]) delete p[k]
         return p
     }
-    function take(all) { list = all; loaded = true }
+    function take(all) {
+        const text = JSON.stringify(all)
+        if (!seen || text !== JSON.stringify(list)) list = all
+        seen = loaded = true
+    }
     function run(args, then, input, failing) {
         cli.run(args, (d, error) => {
             if (!d) { failed(error || "Something went wrong."); if (failing) failing(); return }
@@ -58,6 +65,23 @@ Item {
         const w = words.toLowerCase()
         return list.filter(f => exact ? [f.name.toLowerCase()].concat(f.words || []).includes(w)
                                       : f.name.toLowerCase().includes(w) || (f.words || []).some(n => n.startsWith(w)))
+    }
+
+    // The list as it was, shown until favourites.py (which writes it) has said what it is: that takes longer than the window does (#6049)
+    FileView {
+        id: before
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/maps/favourites.json"
+        blockLoading: true
+        printErrors: false              // none before the first
+        onLoaded: {
+            if (root.seen) return
+            try {
+                const all = JSON.parse(text())
+                if (!all.every(f => f && typeof f.key === "string" && typeof f.name === "string" && typeof f.lat === "number" && typeof f.lng === "number")) return
+                root.list = all
+                root.seen = true
+            } catch (e) { console.warn("Maps: favourites.json can't be read: " + e) }
+        }
     }
 
     readonly property var command: ["python3", Quickshell.shellDir + "/../lib/favourites.py"]

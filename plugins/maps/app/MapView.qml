@@ -206,10 +206,15 @@ Item {
     onLookChanged: if (canDraw && ready && view) web.item.run("restyle", look)
 
     Rectangle { anchors.fill: parent; color: root.light ? "#f3f1f2" : root.c.solid }
+    // The page is made after the window's first frame (#6049): QtWebEngine's library and its processes take as long as the
+    // rest of the window. All it is told meanwhile waits in the view, as it does until the page is ready
+    property bool seen: false
+    Connections { target: root.seen ? null : root.Window.window; function onFrameSwapped() { root.seen = true } }
+    Timer { interval: 1000; running: !root.seen; onTriggered: root.seen = true }      // a window that draws nothing (out of sight)
     Loader {
         id: web
         anchors.fill: parent
-        source: root.canDraw ? "WebMap.qml" : ""
+        source: root.canDraw && root.seen ? "WebMap.qml" : ""
         Connections {
             target: web.item
             function onSaid(what) { root.heard(what) }
