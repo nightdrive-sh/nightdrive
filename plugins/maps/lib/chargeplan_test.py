@@ -96,7 +96,7 @@ class Plan(unittest.TestCase):
         sites = [site("Broken", 320, 300), site("Other plug", 321, 300, "chademo"), site("Taken", 322, 150), site("AC", 319, 22, "type2")]
         states = {"Broken-0": ["x", 1], "Broken-1": ["x", 1], "Taken-0": ["t", 1], "Taken-1": ["t", 1]}
         d = self.plan([spot(0), spot(440)], sites, states=states)
-        self.assertEqual([(s["name"], s["state"]) for s in d["stops"]], [("Taken", "none")])
+        self.assertEqual([(s["name"], s["state"]) for s in d["stops"]], [("Taken", "taken")])
         d = self.plan([spot(0), spot(440)], sites, mine(car={"plug": "type2"}))
         self.assertEqual([(s["name"], s["kw"]) for s in d["stops"]], [("AC", 22)])
         self.assertGreater(d["charging"], 3600, "at the car's own 11 kW")

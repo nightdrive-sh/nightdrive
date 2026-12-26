@@ -121,7 +121,7 @@ export const maps = {
         ends = given
         drawEnds(map, ends, look)
     },
-    // The charging points: [[lng, lat, kW, 'free' | 'none' | 'unknown', free, how many] …], or null for none
+    // The charging points: [[lng, lat, kW, 'free' | 'taken' | 'broken' | 'unknown', free, how many] …], or null for none
     chargers(given) { setChargers(map, given) },
     // The picked one, as one of them, or null
     charger(given) { setCharger(map, given); clearPill(map, given) },

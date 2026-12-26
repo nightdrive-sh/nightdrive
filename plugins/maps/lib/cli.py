@@ -189,7 +189,7 @@ def tell_chargers(d):
     if "way" in d:
         print(f"{through(d)}, {far(d['way']['metres'], imperial)}: {d['power']} kW or more{', ' + points.words(d['connector']) if d['connector'] else ''}")
     for s in d["sites"]:
-        free = f"{s['free']} of {s['total']} free" if s["state"] != "unknown" else "availability unknown"
+        free = f"{s['free']} of {s['total']} free" if s["state"] in ("free", "taken") else "out of order" if s["state"] == "broken" else "availability unknown"
         slower = f" ({s['kw_free']:g} kW)" if 0 < s["kw_free"] < s["kw"] else ""
         print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {free}{slower}  {s['price'] or 'price unknown'}  {s['lat']:.5f},{s['lng']:.5f}")
     if not d["sites"]:

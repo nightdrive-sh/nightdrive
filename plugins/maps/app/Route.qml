@@ -109,11 +109,12 @@ Item {
         order(left)
         return true
     }
-    // The stops ChargePlan proposed, each a place with its charge and `at`, where among places it goes (old: it is there already)
-    function chargeAt(list) {
-        const all = places.map(p => p.charge ? Object.assign({}, p, { charge: undefined }) : p)
+    // The stops ChargePlan proposed, each a place with its charge and `at`, where among places it goes (old: it is there already), and `of` is places without
+    // the one another takes the place of
+    function chargeAt(list, of) {
+        const all = (of || places).map(p => p.charge ? Object.assign({}, p, { charge: undefined }) : p)
         for (const s of list) all.splice(s.at, s.old ? 1 : 0, Object.assign({}, s.old ? all[s.at] : s.place, { charge: s.charge }))
-        order(all)
+        order(all, true)        // the way is much the same: the map stays, for the next one to be looked at
     }
     function move(i, j) {
         if (i === j || !from || !to || !places[i] || !places[j]) return
@@ -122,9 +123,9 @@ Item {
         order(list)
         spot = j
     }
-    function order(list) {
+    function order(list, quietly) {
         from = list[0]; to = list[list.length - 1]; stops = list.slice(1, -1)
-        ask()
+        ask(quietly)
     }
     function next() {
         picking = !to ? "to" : !from ? "from" : ""

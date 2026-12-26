@@ -2,7 +2,8 @@
 // holds, which a click opens by going nearer; and images of their own (ink.js), as the style has none.
 import { drawn, family, inked, SCALE } from './ink.js'
 
-export const inks = look => ({ ground: look.light ? '#ffffff' : look.ground, text: look.light ? '#2b2630' : look.text, go: look.light ? look.goDark : look.go })
+export const inks = look => ({ ground: look.light ? '#ffffff' : look.ground, text: look.light ? '#2b2630' : look.text, go: look.light ? look.goDark : look.go,
+    stop: look.light ? look.stopDark : look.stop, faint: look.light ? '#77707c' : look.faint })
 
 // The ring and its number: two layers, as other marks may come between them. `ring` is its colour
 export const groupRing = (id, source, look, ring) => ({ id, type: 'circle', source, filter: ['has', 'point_count'],

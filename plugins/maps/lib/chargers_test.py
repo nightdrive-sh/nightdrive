@@ -62,7 +62,7 @@ class Chargers(unittest.TestCase):
         self.assertEqual([s[2] for s in self.ask("chargers.py", "layer", "--connector=chademo")["sites"]], [50, 50])
         self.asked.states["FI*AIM*ET184-IT1-4022-099*0992"] = ["BLOCKED", 60]
         self.older("states.json", read=60, whole=4000)
-        self.assertIn([180, "none", 0, 2], [s[2:] for s in self.ask("chargers.py", "layer", "--power=150")["sites"]])
+        self.assertIn([180, "taken", 0, 2], [s[2:] for s in self.ask("chargers.py", "layer", "--power=150")["sites"]])
 
     def test_how_it_is_asked(self):
         self.ask("chargers.py", "layer")

@@ -52,6 +52,21 @@ function lasts(charge, atStop, atEnd) {
     return enough(charge.at[charge.at.length - 1], atEnd) && charge.at.every((v, i) => !(charge.there && charge.there[i]) || enough(v, atStop))
 }
 
+// How a charging point is now, by its state (lib/chargers.py): in a row, in a sentence of its own, and its colour as the map has it.
+// c: the window's look
+var TAKEN = "#ebd05b"       // a yellow of its own: the theme's caution is nearly orange, which reads as a fault beside the green
+function free(p) {
+    return p.state === "unknown" ? "availability unknown" : p.state === "broken" ? "out of order"
+        : p.free + "/" + p.total + (p.state === "taken" ? " · all taken now" : " free" + (p.kw_free && p.kw_free < p.kw ? " (" + p.kw_free + " kW)" : ""))
+}
+function said(p) {
+    return p.state === "free" ? p.free + " of " + p.total + " free now" : p.state === "taken" ? (p.total > 1 ? "All taken now" : "Taken now") + ", may be free when you get there"
+        : p.state === "broken" ? "Out of order" : p.state === "unknown" ? "Availability unknown" : ""
+}
+function tint(state, c) { return state === "free" ? c.ok : state === "taken" ? TAKEN : state === "broken" ? c.danger : c.dim }
+// How much longer a trip takes with another charger
+function more(seconds) { const min = Math.round(seconds / 60); return !min ? "same time" : (min > 0 ? "+" : "−") + Math.abs(min) + " min" }
+
 // Metres as told of an estimate: whole tens of kilometres, or whole ones in the first hundred
 function rough(metres) { const to = metres < 100000 ? 1000 : 10000; return Math.round(metres / to) * to }
 

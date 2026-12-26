@@ -55,8 +55,8 @@ const given = (data, type) => ({ data: type === "json" ? JSON.parse(new TextDeco
 
 const look = () => {
   const t = getComputedStyle(document.documentElement), of = name => t.getPropertyValue(name).trim();
-  // go, goDark and stop: the free and the taken charging points'
-  return { light: map.light, ground: of("--bg"), primary: of("--primary"), text: of("--text"), go: of("--ok"), goDark: "#5d793e", stop: of("--caution"),
+  // The free, taken, broken and unknown charging points': go, busy, stop and faint; the Dark ones on the light map
+  return { light: map.light, ground: of("--bg"), primary: of("--primary"), text: of("--text"), go: of("--ok"), goDark: "#5d793e", busy: "#ebd05b", stop: of("--danger"), stopDark: "#aa5162", faint: of("--dim"),
            font: "Inter", icons: "lucide", lang };
 };
 

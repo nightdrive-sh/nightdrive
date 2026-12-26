@@ -106,7 +106,8 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `1`–`3` | Alternative routes, the best first |
 | `j` `k` in the sidebar | Next, previous place, route or step |
 | `<` `>` | With [your electric car](#your-electric-car): less, more charge at the start |
-| `⇧N` | Add the [charging stops](#charging-stops) proposed |
+| `⇧N` | Add all the [charging stops](#charging-stops) proposed |
+| `n` `⇧X` `d` | With a charging stop open on the map: accept it, change it to another charger, or remove one on the route |
 | `⇧W` | The car's extra consumption in winter on or off |
 | `Esc` | Close the route |
 
@@ -128,11 +129,17 @@ A route by car then tells the charge left at each stop and at the end, from the 
 
 ### Charging stops
 
-When the charge isn't enough, Maps proposes where to charge: under the route each charger with its power, the charge on coming and leaving and the minutes there, and the whole trip with them. The chargers are on the map, a click shows one's card. `⇧N` or *Add stops* adds them all, with Undo; the route never changes by itself. Finland only.
+When the charge isn't enough, Maps proposes where to charge: under the route each charger with its power, the charge on coming and leaving and the minutes there, and the whole trip with them. The chargers are on the map. `⇧N` or *Add stops* adds them all, with Undo; the route never changes by itself. Finland only.
+
+A click on one, on the map or in the sidebar, opens it in its place: how many are free now, the charge on arrival and on leaving, and the minutes there (ⓘ: its card, with plugs, prices and opening hours).
+
+- **Accept** (`n`) adds that stop alone. The others stay proposed, and are worked out again with it.
+- **Change** (`⇧X`) lists up to five other chargers that suit your car and get you there, the quickest trip first, with how much longer it takes. The one you pick takes the stop's place in the proposal, the others stay if they can, and nothing is added yet. The times in the list are estimates made on this computer; only the one picked is asked of the route service.
+- A stop on the route has **Change** and **Remove** (`d`) there.
 
 - They are the stops with which driving and charging together take the least time. Each keeps at least 10 % left on coming to a charger and on arrival; both are set with your car's numbers.
 - **The times are estimates.** Charging is counted at the charger's or your car's greatest power, whichever is less: the car's in full up to 50 % of charge, falling to half of it by 80 % and to a quarter and less after that. Each stop has 5 minutes more to leave the road and plug in. Without your car's power it is guessed from the battery (1.5 kW for each kWh).
-- Only chargers with your car's plug, within 2 km of the route: at least 20 kW, or 11 kW for a car that only takes AC. One known to be out of order is left out. One in use now may be proposed, as that says little about when you get there: its icon and card tell.
+- Only chargers with your car's plug, within 2 km of the route: at least 20 kW, or 11 kW for a car that only takes AC. One known to be out of order is left out. One taken now may be proposed, as that says little about when you get there: its colour and words tell.
 - When no chargers get you there, a route would need more than eight stops, or it leaves Finland, Maps says so and proposes none.
 - An added stop keeps the charge it is left with. If the route changes so that it isn't enough any more, *Update charging* gives the new ones.
 - `maps route` tells them too (`plan` in `--json`).
@@ -141,7 +148,7 @@ When the charge isn't enough, Maps proposes where to charge: under the route eac
 
 `e`, or the charger button, shows where an electric car can be charged. **Finland only** for now; the map says so when all of it is elsewhere.
 
-- Near, a mark tells a site's greatest power (`22 kW`), that of the free ones when there are any, and under it how many are free of all (`2/4`). Its look, and the sign before the power, tell the state: filled with a bolt, some are free; outlined with a cross, none is; dashed with a question mark, it isn't known. Where marks are close together one tells its power alone, or is a dot until you go nearer. Far out, a ring tells how many sites are there: click it to go nearer.
+- Near, a mark tells a site's greatest power (`22 kW`), that of the free ones when there are any, and under it how many are free of all (`2/4`). Its colour tells the state: green, some are free; yellow, all are taken now; red, out of order; grey, it isn't known (`?/4`). The card says it in words. Where marks are close together one tells its power alone, or is a dot until you go nearer. Far out, a ring tells how many sites are there: click it to go nearer.
 - The picked one has a ring in your theme's colour and is always whole, from far out and when the filter leaves it out too.
 - `⇧P` changes the minimum power (any, 50, 150 kW) and `⇧C` the plug type (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.

@@ -55,9 +55,26 @@ Item {
 
     // The marks on the map: with a route's listed (`listed`, else null), those alone
     property var listed: null
-    // The stops proposed for the route (ChargePlan) always, with the layer off too
+    // The route's charging stops always, with the layer off too: those proposed (ChargePlan) and those accepted. A place of the
+    // route's has no state of its own, so it is read for them; rows: the latest known, by its point
+    readonly property var proposed: route.plan ? route.plan.marked : []
+    readonly property var accepted: route.charged && !route.picking ? route.places.filter(p => p && p.charge) : []
+    readonly property string points: JSON.stringify(accepted.map(p => ({ lat: p.lat, lng: p.lng })))
+    property var rows: ({})
+    function key(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
+    function now(p) { return rows[key(p)] || null }
+    function learn(list) { const all = Object.assign({}, rows); for (const p of list) if (p && p.state) all[key(p)] = root.told(p); rows = all }
+    function told(p) { const q = {}; for (const k of ["lat", "lng", "kw", "kw_free", "state", "free", "total", "operators", "price"]) q[k] = p[k]; return q }
+    onProposedChanged: learn(proposed)
+    onPointsChanged: if (accepted.some(p => !now(p))) readOwn()
+    function readOwn() {
+        const of = accepted.concat(proposed)
+        if (of.length) rower.ask([JSON.stringify({ points: of.map(p => ({ lat: p.lat, lng: p.lng })), values: Prefs.carValues })], d => { if (d) learn(d.rows) })
+        else rower.drop()
+    }
+    property var opened: null           // the one whose tile is open (ChargeStops), { lat, lng }
     readonly property var marks: {
-        const mark = p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total], own = route.planned
+        const mark = p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total], own = proposed.concat(accepted).map(now).filter((p, i, all) => p && all.indexOf(p) === i)
         const all = !on ? [] : listed ? listed.map(mark) : sites || []
         return !on && !own.length ? null : own.length ? all.concat(own.filter(p => !all.some(s => s[0] === p.lng && s[1] === p.lat)).map(mark)) : all
     }
@@ -66,6 +83,7 @@ Item {
     // The picked one's, or null. A saved place may be a little off its site (lib/chargers.py's NEAR) until its card has told
     // which it is; one the filter leaves out has its mark from the card
     readonly property var mark: {
+        if (marks && opened) return marks.find(s => route.same(opened, { lng: s[0], lat: s[1] })) || null
         if (!marks || !isOne(lookup.place) && !(lookup.place && lookup.place.kind === osmKind)) return null
         const own = card ? card.mark : null, at = own || [lookup.place.lng, lookup.place.lat]
         let best = null, least = own ? 1 : 60
@@ -79,7 +97,7 @@ Item {
     // A row of the route's as a place, without what is only a row's
     function bare(p) {
         const q = Object.assign({}, p)
-        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside", "place", "old", "arrive", "leave", "seconds"]) delete q[k]
+        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside", "place", "old", "arrive", "leave", "seconds", "by", "more", "wish"]) delete q[k]
         return q
     }
     // One clicked: its place comes with its card. The picked one again is as it was: its
@@ -115,11 +133,12 @@ Item {
 
     onOnChanged: read()
     onFilterChanged: if (on) read()
-    function again() { if (on) read(); readCard(); readBeside() }
-    Timer { interval: root.watched ? 60000 : 300000; repeat: true; running: root.on || root.picked !== ""; onTriggered: root.again() }
+    function again() { if (on) read(); readCard(); readBeside(); readOwn() }
+    Timer { interval: root.watched ? 60000 : 300000; repeat: true; running: root.on || root.picked !== "" || root.accepted.length + root.proposed.length > 0; onTriggered: root.again() }
 
     readonly property var command: ["python3", Quickshell.shellDir + "/../lib/chargers.py"]
     Ask { id: layer; command: root.command }
     Ask { id: carder; command: root.command }
+    Ask { id: rower; command: ["python3", Quickshell.shellDir + "/../lib/chargeswap.py"] }
     Ask { id: finder; command: root.lookup.command }
 }

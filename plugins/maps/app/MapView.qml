@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "Charge.js" as Charge
 import "MapMath.js" as M
 
 // The map with what lies on it: the zoom buttons, the scale and whose data it is. `view` is where it is, { lng, lat,
@@ -13,7 +14,7 @@ Item {
     required property QtObject c
     property bool light: false
     readonly property var look: ({ light: light, ground: String(c.solid), primary: String(c.primary), text: String(c.text),
-                                   go: String(c.ok), goDark: String(Qt.darker(c.ok, 1.7)), stop: String(c.warning),
+                                   go: String(c.ok), goDark: String(Qt.darker(c.ok, 1.7)), busy: Charge.TAKEN, stop: String(c.danger), stopDark: String(Qt.darker(c.danger, 1.45)), faint: String(c.dim),
                                    font: Theme.font.replace(/ Variable$/, ""), icons: Icons.familyMedium, lang: Qt.locale().name.split("_")[0] })
     // Quickshell's part of a WebEngineView (shell.qml's pragma) sets this once it has made one possible
     readonly property bool canDraw: Quickshell.env("QS_WEBENGINE") === "1"

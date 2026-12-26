@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "Charge.js" as Charge
 import "MapMath.js" as M
 
 // The charging points along the picked way, in driving order, in the sidebar in its steps' place: how far on the way each is,
@@ -35,7 +36,7 @@ ColumnLayout {
             required property int index
             c: root.c
             glyph: "ev-charger"
-            glyphColor: modelData.state === "free" ? root.c.ok : modelData.state === "none" ? root.c.warning : root.c.dim
+            glyphColor: Charge.tint(modelData.state, root.c)
             glyphMiddle: name.y + name.height / 2
             implicitHeight: 48
             selected: root.at === index
@@ -59,9 +60,7 @@ ColumnLayout {
             Line {
                 x: 40; y: 26
                 width: parent.width - 50
-                text: [row.modelData.kw + " kW", row.modelData.state === "unknown" ? "availability unknown" : row.modelData.free + "/" + row.modelData.total + " free"
-                           + (row.modelData.kw_free && row.modelData.kw_free < row.modelData.kw ? " (" + row.modelData.kw_free + " kW)" : ""),
-                       row.modelData.price || "price unknown"].join(" · ")
+                text: [row.modelData.kw + " kW", Charge.free(row.modelData), row.modelData.price || "price unknown"].join(" · ")
                 color: root.c.dim; font.pixelSize: Theme.size.small
             }
         }

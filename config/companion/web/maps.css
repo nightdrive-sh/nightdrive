@@ -106,6 +106,8 @@ a.mv-fact > span { color: var(--accent); }
 .mn-again { gap: 8px; margin: 0 18px 10px; }
 .maps .mn-free { color: var(--ok); }
 .maps .mn-none { color: var(--caution); }
+.maps .mn-taken { color: #ebd05b; }       /* Charge.js TAKEN */
+.maps .mn-broken { color: var(--danger); }
 .maps .mn-unknown { color: var(--dim); }
 .mv-area { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--list, 0px) + 12px); transform: translateX(-50%); gap: 8px; white-space: nowrap;
            background: var(--card); color: var(--accent); border: 1px solid var(--border); box-shadow: 0 6px 20px rgb(0 0 0 / .4); }

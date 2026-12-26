@@ -46,8 +46,9 @@ def count(points, states):
 
 
 def _state(n):
-    """A site in a word: none is free only where every point says so"""
-    return "free" if n["free"] else "unknown" if n["unknown"] else "none"
+    """A site in a word: free, taken (all in use now, which says nothing against it), broken (every point is known to be out of
+    order or taken away), or unknown while any that may be free doesn't say"""
+    return "free" if n["free"] else "unknown" if n["unknown"] else "taken" if n["taken"] else "broken"
 
 
 def fit(site, states, connector="", power=0):

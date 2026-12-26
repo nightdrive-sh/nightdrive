@@ -10,7 +10,7 @@ import "Stops.js" as Stops
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, changed by RouteHands);
-// the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal);
+// the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal, its stops taken by ChargeStops, one opened on the map ChargeTile);
 // where this computer is Here (asked for by HereAsk, its words HereCard);
 // services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
@@ -99,16 +99,6 @@ ShellRoot {
         function takeAddress(which) {
             favourites.takeAddress(which, d => toast.show(addressOf(which) + " removed", { action: "Undo", run: () => favourites.back(d.undo) }))
         }
-        // From the place on the card, or one asked for
-        function routeHome() {
-            if (!favourites.known) { favourites.then = routeHome; return }      // pressed at once: not to where home was before
-            const home = favourites.usual("home"), from = lookup.place
-            if (!home) { askAddress("home"); return }
-            search.field.text = ""
-            lookup.close()
-            services.close()
-            route.begin(home, from)
-        }
         // Services ----------------------------------------------------------------------------------------------------
         function startServices(kind) {
             search.field.text = ""
@@ -159,9 +149,10 @@ ShellRoot {
         // Route ------------------------------------------------------------------------------------------------------
         RouteHands {
             id: stops
-            win: win; route: route; lookup: lookup; services: services; chargers: chargers; here: here
+            win: win; route: route; lookup: lookup; services: services; chargers: chargers; charge: charge; here: here
             map: map; toast: toast; keys: keys; search: search
         }
+        ChargeStops { id: charge; look: c; route: route; lookup: lookup; chargers: chargers; hands: stops; map: map; toast: toast; hidden: search.open }
         // A place is asked for: the sidebar and the map's clicks are for it
         Connections { target: route; function onPickingChanged() { if (route.picking) services.close() } }
         // clicked: its mark on the map, which stays where it is
@@ -212,9 +203,10 @@ ShellRoot {
             if (at >= 0) forget([at], "Removed from Recents")
         }
         function dropRow(i) {
+            if (charge.place >= 0 && route.spot < 0) { charge.remove(); return }
             if (route.open && !route.picking && !services.on && i >= 0 && i < stops.ways) { stops.remove(i); return }
             if (route.open || services.on) return keys.pass
-            const saved = mine.length, row = i < saved ? mine[i] : (recents[i - saved] || {}).place
+            const row = i < mine.length ? mine[i] : (recents[i - mine.length] || {}).place
             if (row && !row.empty) drop(row)
         }
         // On its way out, what is written in the panel first on the disk
@@ -256,7 +248,7 @@ ShellRoot {
                 does: ({
                     move: d => map.pan(0, d),
                     close: () => {
-                        if (route.picking) route.cancel()
+                        if (route.picking) route.cancel(); else if (charge.at) charge.close()
                         else if (lookup.place) lookup.close()
                         else if (services.on) services.close()
                         else if (route.open) route.close()
@@ -266,7 +258,7 @@ ShellRoot {
                     },
                     copy: () => { if (lookup.place) win.copy(card.item.fullAddress, "Address") },
                     rename: () => win.keepPlace(),          // one not saved yet gets its name as it is
-                    "delete": () => win.favourite && (win.favourite.saved || win.favourite.which) ? win.unsave(win.favourite) : keys.pass,
+                    "delete": () => charge.place >= 0 ? charge.remove() : win.favourite && (win.favourite.saved || win.favourite.which) ? win.unsave(win.favourite) : keys.pass,
                     undo: () => toast.act(),
                     "new": () => { if (route.open) stops.add(); else stops.start(lookup.place) },
                     // With a route the numbers are its ways, not the places over them in the sidebar
@@ -282,13 +274,14 @@ ShellRoot {
                 own: ({
                     f: () => win.keepPlace(),
                     "⇧R": () => stops.start(lookup.place),
-                    "⇧H": () => win.routeHome(),
+                    "⇧H": () => stops.goHome(),
                     "⇧L": () => win.goHere(),
                     m: () => { if (!route.open) return keys.pass; route.turnMode() },
                     b: () => { if (!route.open) return keys.pass; route.swap() },
                     "<": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart - 5) },
                     ">": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart + 5) },
-                    "⇧N": () => { if (!route.plan || !route.plan.found) return keys.pass; stops.addPlanned() },
+                    "⇧N": () => { if (!route.plan || !route.plan.found) return keys.pass; charge.addAll() },
+                    "⇧X": () => charge.change() ? undefined : keys.pass,
                     "⇧W": () => { if (!route.charged) return keys.pass; Prefs.setWinter(!Prefs.winter) },
                     w: () => card.item ? card.item.openWebsite() : keys.pass,
                     "←": () => map.pan(-1, 0), "→": () => map.pan(1, 0),
@@ -303,7 +296,7 @@ ShellRoot {
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 })
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
+                navOwn: ({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], "⇧X": own["⇧X"], e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -318,7 +311,7 @@ ShellRoot {
                 chargers: chargers; charging: win.charging; services: services
                 onSideAsked: yes => win.showBeside(yes)
                 onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
-                onStopRemoved: i => stops.remove(i); onStopAsked: { lookup.close(); stops.add() } onReturnAsked: stops.goBack(); onChargingAsked: stops.addPlanned()
+                onStopRemoved: i => stops.remove(i); onStopAsked: { lookup.close(); charge.close(); stops.add() } onReturnAsked: stops.goBack(); onChargingAsked: charge.addAll()
                 onMenuAsked: (p, recent, at) => menu.made().openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
             }
             MapView {
@@ -359,7 +352,7 @@ ShellRoot {
                 // A right click on a favourite's mark: its row's menu, also on the picked charging point's, which is there in its stead
                 onChargerAsked: (at, spot) => {
                     const m = chargers.mark
-                    if (route.picking) stops.give(route.pointAt(at))
+                    if (route.picking) stops.give(route.pointAt(at)); else if (charge.has(at)) charge.show(at)
                     else if (spot && win.favourite && m && m[0] === at.lng && m[1] === at.lat) menu.made().openFor(win.favourite, false, map, spot)
                     else { chargers.pick(at); map.clear(at) }
                 }
@@ -370,7 +363,7 @@ ShellRoot {
                     else if (spot) menu.made().openFor(f, false, map, spot)
                     else win.goFavourite(f, true)
                 }
-                onAsked: at => { if (route.picking) { stops.give(route.pointAt(at)); return } map.clear(at); lookup.here(at) }
+                onAsked: at => { if (route.picking) { stops.give(route.pointAt(at)); return } if (charge.at) { charge.close(); return } map.clear(at); lookup.here(at) }
                 onWayAsked: i => route.show(i)
                 AppFloatCard {
                     id: opener
@@ -619,6 +612,8 @@ ShellRoot {
             const m = tests ? map.marks.find(m => m.name === name) : null
             if (m) map.heard({ mark: m.key, menu: { x: map.width / 2, y: map.height / 2 } })
         }
+        // A click on a charging point's mark
+        function chargerMark(lat: real, lng: real): void { if (tests) map.heard({ charger: { lat: lat, lng: lng } }) }
         function panelRemove(): void { if (tests && win.editing) panel.item.remove() }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {
@@ -633,7 +628,7 @@ ShellRoot {
         // Where it is and what it shows, as JSON
         function where(): string {
             return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place,
-                                                  chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, abroad: win.abroad, mark: chargers.mark,
+                                                  chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, abroad: win.abroad, mark: chargers.mark, marks: tests ? (chargers.marks || []).slice(0, 20) : null,
                                                       trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", picked: map.picked, pin: !!map.pin, marks: map.marks.map(m => m.name), favourites: favourites.list.map(f => f.name),
                                                   asking: address.visible ? address.which : "",

@@ -90,20 +90,20 @@ export const inView = (view, wide, high, at, limit) => points.net && nearest(poi
 export const abroad = (view, wide, high) => G.outside(view, wide, high, OUTLINE) && `Charging points are shown only in ${COUNTRY}.`;
 
 export function rowWords(p) {
-  const free = p.state === "unknown" ? "availability unknown" : `${p.free}/${p.total} free${p.kw_free && p.kw_free < p.kw ? ` (${p.kw_free} kW)` : ""}`;
+  const free = p.state === "unknown" ? "availability unknown" : p.state === "broken" ? "out of order" : p.state === "taken" ? `${p.free}/${p.total} · all taken now` : `${p.free}/${p.total} free${p.kw_free && p.kw_free < p.kw ? ` (${p.kw_free} kW)` : ""}`;
   return `${p.kw} kW · <span class="mn-${p.state}">${free}</span> · ${esc(p.price || "price unknown")}`;
 }
 
 // MARK: The card
 
 const cost = w => w ? [w.price, ...w.more].join(" · ") + (w.plan ? " · regular price" : "") : "Price unknown";
-const free = n => n.free ? `${n.free} of ${n.total} free` : n.unknown ? "Availability unknown" : n.broken === n.total ? "Out of order" : `0 of ${n.total} free`;
+const free = n => n.free ? `${n.free} of ${n.total} free` : n.unknown ? "Availability unknown" : n.broken === n.total ? "Out of order" : "All taken now";
 const small = (text, cls = "") => text ? `<p class="mc-small ${cls}">${esc(text)}</p>` : "";
 const cardOf = last((net, lat, lng) => net && card(net, { lat, lng }, zonesNow(), Date.now()));
 
 function operatorHtml(o, now, open) {
   const same = o.plugs.every(p => JSON.stringify(p.cost) === JSON.stringify(o.plugs[0].cost));       // one price for all is told once
-  const plug = p => `<div class="mc-plug"><span>${esc(p.words)} · ${p.kw} kW</span><b class="mn-${p.free ? "free" : p.unknown ? "unknown" : "none"}">${free(p)}</b></div>
+  const plug = p => `<div class="mc-plug"><span>${esc(p.words)} · ${p.kw} kW</span><b class="mn-${p.free ? "free" : p.unknown ? "unknown" : p.taken ? "taken" : "broken"}">${free(p)}</b></div>
     ${small(p.broken > 0 && p.broken < p.total ? `${p.broken} out of order` : "")}${same ? "" : small(cost(p.cost))}`;
   const site = /^https?:\/\//i.test(o.website) ? o.website : "";
   return `<div class="mc-op">${o.name ? `<h4>${esc(o.name)}</h4>` : ""}${o.plugs.map(plug).join("")}

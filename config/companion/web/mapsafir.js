@@ -13,7 +13,7 @@ export const SITE = 60;                    // metres: stations this near one ano
 const SILENT = 24 * 3600;                  // s: an operator's feed with nothing new in this long is dead
 const GONE = ["FI*HLN"];                   // feeds of operators that have given the business up
 const PLUGS = { IEC_62196_T2_COMBO: "ccs", IEC_62196_T2: "type2", CHADEMO: "chademo", MCS: "mcs", DOMESTIC_F: "socket" };
-const STATES = { AVAILABLE: "f", CHARGING: "t", BLOCKED: "t", RESERVED: "t", OUTOFORDER: "x", INOPERATIVE: "x" };
+const STATES = { AVAILABLE: "f", CHARGING: "t", BLOCKED: "t", RESERVED: "t", OUTOFORDER: "x", INOPERATIVE: "x", REMOVED: "x" };
 const TRIAL = /(^|[^\p{L}\p{N}_])(demo|test|testi)(?![\p{L}\p{N}_])/iu;      // the operators' own trials
 const WEEK = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 

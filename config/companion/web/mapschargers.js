@@ -37,7 +37,7 @@ export function fit(site, states, filter = ANY) {
   }
   if (!points.length) return null;
   const n = count(points, states);
-  return { lat: site.lat, lng: site.lng, kw, kw_free: free, state: n.free ? "free" : n.unknown ? "unknown" : "none", ...n };
+  return { lat: site.lat, lng: site.lng, kw, kw_free: free, state: n.free ? "free" : n.unknown ? "unknown" : n.taken ? "taken" : "broken", ...n };
 }
 const moment = when => ({ clock: clockAt(ZONE, when), at: when / 1000 });
 const tariffsOf = (ids, tariffs) => ids.map(t => tariffs[t]).filter(Boolean);

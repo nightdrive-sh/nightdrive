@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "Charge.js" as Charge
 import "MapMath.js" as M
 
 // A charging point's part of the card (lib/chargers.py's card): by operator its plugs, how many of each are free and how old
@@ -22,8 +23,8 @@ Column {
     }
     // { price, more, plan }, or null
     function cost(w) { return w ? [w.price].concat(w.more).join(" · ") + (w.plan ? " · regular price" : "") : "Price unknown" }
-    function free(n) { return n.free ? n.free + " of " + n.total + " free" : n.unknown ? "Availability unknown" : n.broken === n.total ? "Out of order" : "0 of " + n.total + " free" }
-    function tint(n) { return n.free ? c.ok : n.unknown ? c.dim : c.warning }
+    function free(n) { return n.free ? n.free + " of " + n.total + " free" : n.unknown ? "Availability unknown" : n.broken === n.total ? "Out of order" : n.total > 1 ? "All taken now" : "Taken now" }
+    function tint(n) { return n.free ? c.ok : n.unknown ? c.dim : n.taken ? Charge.TAKEN : c.danger }
 
     Words {
         visible: !root.card

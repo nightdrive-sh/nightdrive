@@ -44,8 +44,8 @@ GONE = {"FI*HLN"}
 SITE = 60                       # metres: stations this near one another are one site
 
 PLUGS = {"IEC_62196_T2_COMBO": "ccs", "IEC_62196_T2": "type2", "CHADEMO": "chademo", "MCS": "mcs", "DOMESTIC_F": "socket"}
-# free, taken, out of order; the rest (UNKNOWN, PLANNED) isn't known
-STATES = {"AVAILABLE": "f", "CHARGING": "t", "BLOCKED": "t", "RESERVED": "t", "OUTOFORDER": "x", "INOPERATIVE": "x"}
+# free, taken, out of order or gone; the rest (UNKNOWN, PLANNED) isn't known
+STATES = {"AVAILABLE": "f", "CHARGING": "t", "BLOCKED": "t", "RESERVED": "t", "OUTOFORDER": "x", "INOPERATIVE": "x", "REMOVED": "x"}
 TRIAL = re.compile(r"\b(demo|test|testi)\b", re.I)     # posts of the operators' own trials, seven on 25.12.2026
 WEEK = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
 

@@ -10,6 +10,7 @@ Item {
     required property QtObject lookup
     required property QtObject services
     required property QtObject chargers
+    required property QtObject charge   // ChargeStops
     required property QtObject here
     required property Item map
     required property Item toast
@@ -23,13 +24,15 @@ Item {
     readonly property var places: route.planned.concat(win.charging ? win.beside : [])
     readonly property int count: under + (win.charging ? win.beside.length : route.way ? route.way.steps.length : 0)
     readonly property int index: route.spot >= 0 ? route.spot
-        : places[near] && win.isPlace(places[near]) ? planned + near : places.some(win.isPlace) ? planned + places.findIndex(win.isPlace)
+        : places[near] && isOpen(places[near]) ? planned + near : places.some(isOpen) ? planned + places.findIndex(isOpen)
         : !route.way ? -1 : win.charging || route.step < 0 ? ways + route.index : under + route.step
+    function isOpen(p) { return charge.at ? route.same(p, charge.at) : win.isPlace(p) }
     function go(i) {
         if (i < ways) { goPlace(i); return }
         route.spot = -1
         near = i - planned
-        if (near >= 0 && (near < places.length || win.charging)) { if (places[near]) lookup.pick(chargers.bare(places[near]), true); return }
+        if (near >= 0 && (near < places.length || win.charging)) { if (near < route.planned.length) charge.show(places[near], near); else if (places[near]) lookup.pick(chargers.bare(places[near]), true); return }
+        charge.close()
         if (route.planned.some(win.isPlace)) lookup.close()         // its row would keep the keys
         if (i < planned) { route.show(i - ways); return }
         const n = i - under
@@ -41,11 +44,22 @@ Item {
     function goPlace(i) {
         const p = route.places[i]
         if (!p) return
+        charge.close()
         route.spot = i
         map.toSee(p)
     }
 
     function start(p) { search.field.text = ""; lookup.close(); services.close(); route.begin(p) }
+    // Home, from the place on the card, or one asked for
+    function goHome() {
+        const favourites = win.its.favourites, home = favourites.usual("home"), from = lookup.place
+        if (!favourites.known) { favourites.then = goHome; return }      // pressed at once: not to where home was before
+        if (!home) { win.askAddress("home"); return }
+        search.field.text = ""
+        lookup.close()
+        services.close()
+        route.begin(home, from)
+    }
     // The place asked for: a favourite, a found place or a point of the map
     function give(p) {
         if (!p) return
@@ -61,6 +75,7 @@ Item {
     readonly property bool addable: open && !!lookup.place && route.fits(lookup.place)
     function add() {
         if (!open) return
+        if (charge.proposed) { charge.accept(); return }
         if (route.full) { toast.show("A route can have up to " + route.most + " stops"); return }
         if (!lookup.place) { route.chooseStop(); return }
         if (!addable) { toast.show("That place is already on the route"); return }
@@ -79,21 +94,12 @@ Item {
         route.goBack()
         toast.show("Returns to " + p.name, { action: "Undo", run: back(trip, before, () => dropNear(p, before.length, before)) })
     }
-    // The charging stops proposed (ChargePlan), all at once
-    function addPlanned() {
-        if (!open || !route.plan || !route.plan.found) return     // with no stops, those there were to charge at aren't needed
-        const trip = route.trip, before = route.places, fresh = route.planned.filter(s => !s.old)
-        const list = route.planned.map(s => ({ at: s.place, old: s.old, place: chargers.bare(s), charge: { to: s.leave, kw: s.kw } }))
-        lookup.close()
-        route.chargeAt(list)
-        toast.show(!fresh.length ? "Charging updated" : fresh.length === 1 ? "Charging stop added" : fresh.length + " charging stops added",
-                   { action: "Undo", run: back(trip, before, () => fresh.slice().reverse().forEach(s => dropNear(s, s.place, before))) })
-    }
     // The route for the IPC's where()
     function told() {
         return { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode,
                  busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge,
-                 plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) } }
+                 plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) },
+                 tile: !charge.stop ? null : { name: charge.stop.name, kw: charge.stop.kw, state: charge.stop.state, arrive: charge.stop.arrive, leave: charge.stop.leave, place: charge.place, ready: charge.ready } }
     }
     // An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`
     function back(trip, before, otherwise) {

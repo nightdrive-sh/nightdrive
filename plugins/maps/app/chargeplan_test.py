@@ -68,11 +68,11 @@ class ChargePlan(unittest.TestCase):
         app.press("Tab", "j")
         app.until(lambda s: self.route(app)["index"] == 1 and self.route(app)["plan"]["stops"])      # the other way has a proposal of its own
         app.press("j")
-        app.until(lambda s: self.where(app)["place"])
-        self.assertEqual(self.where(app)["place"]["name"], name)
+        app.until(lambda s: self.route(app)["tile"])
+        self.assertEqual((self.route(app)["tile"]["name"], self.where(app)["place"]), (name, None), "its tile on the map, not the card")
         self.assertTrue(self.where(app)["chargers"]["mark"], "picked on the map, with the layer off")
         app.press("j")
-        self.assertEqual((self.where(app)["place"], self.route(app)["step"]), (None, 0), "on to the steps")
+        self.assertEqual((self.route(app)["tile"], self.route(app)["step"]), (None, 0), "on to the steps")
 
         app.press("N")
         app.until(lambda s: (self.route(app)["charge"] or {}).get("charging"))
