@@ -66,6 +66,14 @@ class Order(favourites_test.Home):
         self.ask("move", k["a"], saved["saved"]["key"])
         self.assertEqual(self.names(self.ask("remove", saved["saved"]["key"])), "cba", "a Place alone again")
 
+    def test_a_favourite_and_a_place_that_become_one(self):
+        k = self.fill("abcde")
+        self.places({"name": "z", "wifi": [], "centre": {"lat": 60, "lon": 20 + ord("a") / 100, "radius": 150}})
+        self.assertEqual(self.names(self.ask("move", k["b"], k["c"])), "acbdez")
+        self.assertEqual(self.names(self.ask("save", given={"key": k["a"], "name": "z"})), "zcbde")
+        self.assertEqual(self.names(self.ask("move", k["e"], k["a"])), "zecbd")
+        self.assertEqual(self.names(self.ask("move", k["b"], k["a"])), "zbecd")
+
     def test_a_broken_file_is_no_order(self):
         k = self.fill("ab")
         for text in ("{", "[]", '{"keys": ["x"], "updated": "%s"}' % (NOW % 1), '{"keys": [], "updated": 1}'):

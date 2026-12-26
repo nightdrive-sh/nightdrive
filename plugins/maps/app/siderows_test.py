@@ -76,6 +76,17 @@ class SideRows(unittest.TestCase):
         app.press("G", "Return")
         self.assertEqual((self.nav(app)[-3:], self.on(app)), (["Pori", "Kotka", "More…"], ["More…"]), "with the one whose card is open")
 
+    def test_more_gone_from_under_the_keys(self):
+        app = self.open(FAVOURITES[:9])
+        app.press("Tab", "9", "j", "j")
+        self.assertEqual(self.on(app), ["More…"])
+        gone = next(f for f in (app.home / ".local/share/nightdrive/maps").glob("*.json") if json.loads(f.read_text())["name"] == "F01")
+        gone.unlink()                   # as a sync does
+        app.until(lambda s: "More…" not in [n["label"] for n in s["nav"]][:11])
+        self.assertEqual(self.on(app), ["F08"])
+        app.press("Return")
+        self.assertNotIn("TypeError", app.output())
+
     def test_short_lists_dont(self):
         app = self.open(FAVOURITES[:8], RECENTS[:5])
         self.assertEqual(self.nav(app), [*NONE, *FAVOURITES[:8], *RECENTS[:5]])

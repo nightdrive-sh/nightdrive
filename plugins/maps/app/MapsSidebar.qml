@@ -34,38 +34,42 @@ AppSidebar {
     titleRightMargin: 1 + c.inset
     titleItems: AppIconButton { visible: root.route.open && !root.serving; c: root.c; glyph: "x"; tip: "Close route"; keys: "Esc"; tipAlign: "right"; onClicked: root.route.close() }
 
-    component Row: AppNavRow {
-        id: row
+    component Row: ColumnLayout {
+        id: entry
         required property var modelData
         required property int index
         property QtObject list          // FoldList
-        readonly property int at: root.rows.from(list) + index
-        readonly property var place: modelData
         readonly property bool held: list === root.lifting && root.lifted === index
-        c: root.c
-        glyph: place.glyph || "map-pin"; label: place.empty ? "Add " + place.which + " address" : place.name
-        quiet: place.empty === true
-        selected: root.index === at
-        active: root.activeFocus
-        onClicked: root.picked(at)
-        // While an end of a route is picked, a row is only that
-        AppRightTap { onTapped: point => { if (!root.route.open) root.menuAsked(row.place, row.list === root.rows.late, point.scenePosition) } }
-        // Dragged to its place; the others make room
-        dropTarget: held
+        Layout.fillWidth: true
         z: held ? 1 : 0
-        transform: Translate {
-            y: row.held ? root.pulled : row.list !== root.lifting ? 0
-                : row.index > root.lifted && row.index <= root.target ? -root.rowStep : row.index < root.lifted && row.index >= root.target ? root.rowStep : 0
-        }
-        Rectangle { visible: row.held; z: -1; anchors.fill: parent; radius: row.radius; color: Qt.lighter(root.c.solid, 1.2) }
-        DragHandler {
-            target: null
-            enabled: row.list.moves && !row.place.which
-            xAxis.enabled: false
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            cursorShape: Qt.ClosedHandCursor
-            onActiveChanged: if (active) root.lift(row); else if (row.held) root.letGo()
-            onActiveTranslationChanged: if (active && row.held) { root.moved = activeTranslation.y; root.pointer = centroid.scenePosition }
+        AppNavRow {
+            id: row
+            readonly property int at: root.rows.from(entry.list) + entry.index
+            readonly property var place: entry.modelData
+            c: root.c
+            glyph: place.glyph || "map-pin"; label: place.empty ? "Add " + place.which + " address" : place.name
+            quiet: place.empty === true
+            selected: root.index === at
+            active: root.activeFocus
+            onClicked: root.picked(at)
+            // While an end of a route is picked, a row is only that
+            AppRightTap { onTapped: point => { if (!root.route.open) root.menuAsked(row.place, entry.list === root.rows.late, point.scenePosition) } }
+            // Dragged to its place; the others make room. On the row, as the slide's is on its entry (ListSlide leaves out what has one)
+            dropTarget: entry.held
+            transform: Translate {
+                y: entry.held ? root.pulled : entry.list !== root.lifting ? 0
+                    : entry.index > root.lifted && entry.index <= root.target ? -root.rowStep : entry.index < root.lifted && entry.index >= root.target ? root.rowStep : 0
+            }
+            Rectangle { visible: entry.held; z: -1; anchors.fill: parent; radius: row.radius; color: Qt.lighter(root.c.solid, 1.2) }
+            DragHandler {
+                target: null
+                enabled: entry.list.moves && !row.place.which
+                xAxis.enabled: false
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                cursorShape: Qt.ClosedHandCursor
+                onActiveChanged: if (active) root.lift(entry); else if (entry.held) root.letGo()
+                onActiveTranslationChanged: if (active && entry.held) { root.moved = activeTranslation.y; root.pointer = centroid.scenePosition }
+            }
         }
     }
     // The drag. Its rows made anew under it (a sync), it ends with nothing moved
@@ -93,10 +97,12 @@ AppSidebar {
     }
     function letGo() {
         const from = lifted, to = target
-        lifting = null; lifted = target = -1
+        settle()
         if (from !== to) Qt.callLater(rows.drop, from, to)       // the rows are made anew by it, the dragged one too
     }
-    Connections { target: root.rows.saved; function onRowsChanged() { root.lifting = null; root.lifted = root.target = -1; Qt.callLater(slide.play) } }
+    Connections { target: root.rows.saved; function onRowsChanged() { root.settle(); Qt.callLater(slide.play) } }
+    onOwnChanged: settle()
+    function settle() { lifting = null; lifted = target = -1 }
     // At the edge of what shows, the rest of the list comes
     Timer {
         running: root.lifting !== null; repeat: true; interval: 16
@@ -107,7 +113,7 @@ AppSidebar {
         }
     }
     // Moved by the keys, it slides there
-    ListSlide { id: slide; rows: savedRows.parent; key: item => item.place && item.list === root.rows.saved ? item.place.key || item.place.which : undefined }
+    ListSlide { id: slide; rows: savedRows.parent; key: item => item.modelData && item.list === root.rows.saved ? item.modelData.key || item.modelData.which : undefined }
     Connections { target: root.rows; function onMoving(key) { slide.remember(key) } }
 
     // The row under a list that has more than it shows

@@ -35,7 +35,7 @@ ShellRoot {
         }
         Route { id: route; lookup: lookup }
         Favourites { id: favourites; lookup: lookup }
-        QtObject { id: services; property bool on: false }
+        QtObject { id: services; property bool on: false; property var list: [] }
         QtObject { id: none }
         SideRows { id: rows; favourites: favourites; lookup: lookup; route: route }
         Item {
@@ -95,6 +95,14 @@ ShellRoot {
                 // Open, and longer than the window: held at its foot the rest comes
                 set(long); rows.saved.open = true; wait(40)
                 drag("a", 595); tryVerify(() => side.target === 27, 8000); release(); out.end = order
+                // Services take the sidebar in the middle of one
+                set("abcd"); drag("a", mid("d")); services.on = true; wait(30); release(); services.on = false; wait(30)
+                out.taken = [order, side.lifted, side.lifting === null]
+                // By the keys it slides: on its way at first, and there in the end
+                set("abcd"); lookup.place = favourites.list[1]; wait(40)
+                const was = mid("a"); rows.step(1); wait(20)
+                const early = mid("a"); wait(400)
+                out.slid = [order, was <= early && early < mid("a"), Math.round(mid("a") - was) === side.rowStep]
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
             }
@@ -129,6 +137,8 @@ class FavouriteDrag(unittest.TestCase):
         self.assertEqual((out["folded"], out["past"]), ("Homebcdefghai",) * 2, "never out of what shows")
         self.assertEqual(out["up"], "Homeaubcdefgh")
         self.assertEqual(out["end"], "Homebcdefghijklmnopqrstuvwxyza")
+        self.assertEqual(out["taken"], ["Homeabcd", -1, True])
+        self.assertEqual(out["slid"], ["Homebacd", True, True])
         self.assertNotIn("TypeError", said)
 
 

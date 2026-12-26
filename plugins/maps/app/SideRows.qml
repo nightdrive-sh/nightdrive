@@ -27,9 +27,10 @@ QtObject {
     }
     readonly property var lists: [saved, late]
     readonly property int count: lists.reduce((n, l) => n + l.count, 0)
-    property string onMore: ""          // the list whose More… the keys are on
+    property string stood: ""           // the list whose More… the keys went to, and onMore while that row is there: a sync may take it
+    readonly property string onMore: lists.some(l => l.name === stood && l.more) ? stood : ""
     readonly property int index: {
-        for (const l of lists) if (onMore ? l.name === onMore && l.more : l.index >= 0) return from(l) + (onMore ? l.count - 1 : l.index)
+        for (const l of lists) if (onMore ? l.name === onMore : l.index >= 0) return from(l) + (onMore ? l.count - 1 : l.index)
         return -1
     }
     function from(list) { return lists.slice(0, lists.indexOf(list)).reduce((n, l) => n + l.count, 0) }

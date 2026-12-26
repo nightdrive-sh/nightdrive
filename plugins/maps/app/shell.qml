@@ -66,7 +66,7 @@ ShellRoot {
             if (route.picking) { if (p) stops.give(p); else if (row) pointed = rows.turn(row.list); return }
             if (services.on) { goService(services.list[i]); return }
             if (route.open) { stops.rows.go(i); return }
-            rows.onMore = row && !p ? row.list.name : ""
+            rows.stood = row && !p ? row.list.name : ""
             blank = p && p.empty ? p.which : ""
             if (blank) lookup.close()
             else if (p && row.list === rows.saved) goFavourite(p)
@@ -299,12 +299,12 @@ ShellRoot {
                 z: 1
                 c: win.look
                 favourites: favourites; rows: win.rows; route: route; index: win.navIndex
-                onFocusChanged: if (!focus) win.rows.onMore = ""
+                onFocusChanged: if (!focus) win.rows.stood = ""
                 chargers: chargers; routeRows: stops.rows; services: services; ideas: stops.ideas; traffic: traffic
                 onRoutePicked: (kind, i) => { if (kind === "way") stops.rows.pick(i); else stops.rows.show(kind, i); if (keys.onePane) keys.toList() }
                 onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onStopRemoved: i => stops.remove(i); onStopAsked: win.askStop(); onReturnAsked: stops.goBack(); onChargingAsked: charge.addAll()
-                onTurned: list => { win.rows.onMore = ""; win.rows.turn(list) }
+                onTurned: list => { win.rows.stood = ""; win.rows.turn(list) }
                 onMenuAsked: (p, recent, at) => menu.made().openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
             }
             MapView {

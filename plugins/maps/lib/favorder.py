@@ -65,11 +65,14 @@ def move(rows, key, after):
     they are listed. Said by the neighbour, not by a number: a sync may have changed the list since it was shown."""
     moved = next(p for p in rows if p["key"] == key)
     keys = read() or []
-    # What the order hasn't yet is listed last, so it goes to the end as listed; a second key of one it has, beside the first
+    # What the order hasn't yet is listed last, so it goes to the end as listed; a second key of one it has, beside the first,
+    # also from where it was when the two were a favourite and a Place apart
     for p in rows:
         known = next((k for k in ids(p) if k in keys), None)
+        others = [k for k in ids(p) if k != known]
+        keys = [k for k in keys if k not in others]
         spot = keys.index(known) + 1 if known else len(keys)
-        keys[spot:spot] = [k for k in ids(p) if k not in keys]
+        keys[spot:spot] = others
     mine = ids(moved)
     keys = [k for k in keys if k not in mine]
     # Past both keys of one that has two, never between them
