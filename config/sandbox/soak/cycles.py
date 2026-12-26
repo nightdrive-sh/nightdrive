@@ -7,6 +7,7 @@ restarted or killed itself. n turns the variants: every third network cut is a f
   stall     services stopped where they are (SIGSTOP) one after another: does the rest answer, do they go on after it
   oneshot   the timers' programs killed midway, then run again"""
 import os
+import re
 import signal
 import subprocess
 import time
@@ -23,7 +24,8 @@ STALLS = 5              # services a stall cycle takes, the next ones the next t
 UNLOCK_S = 12
 ONESHOT_S = 60
 KILL_AT = (0.15, 0.4, 0.65, 0.9)       # how far into its usual time a oneshot is killed, in turn
-SKIPPED = "was skipped because of an unmet condition"
+# systemd's words for it (259's, and 257's)
+SKIPPED = re.compile(r"skipped, unmet condition|Skipped due to 'exec-condition'|skipped because of an unmet condition")
 usual_s = {}            # {oneshot: s} it takes here when left alone
 
 
@@ -187,7 +189,7 @@ def time_oneshots(repo, alive):
     for u in oneshots(repo):
         since = time.time()
         res, s = run_oneshot(u)
-        if res == "success" and not any(SKIPPED in line for line in health.log(int(since), "-u", u.name)):
+        if res == "success" and not any(SKIPPED.search(line) for line in health.log(int(since), "-u", u.name)):
             usual_s[u] = s
         else:
             idle.append(u.short)

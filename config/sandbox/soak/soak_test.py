@@ -302,7 +302,7 @@ class OneshotTest(unittest.TestCase):
             u.name = u.short
         with mock.patch.object(cycles, "oneshots", return_value=us), mock.patch.dict(cycles.usual_s, clear=True), \
                 mock.patch.object(cycles, "run_oneshot", lambda u: ("exit-code" if u.short == "fails" else "success", 0.1)), \
-                mock.patch.object(health, "log", lambda since, _, name: [f"x {cycles.SKIPPED} check"] if name == "skipped" else ["Finished"]):
+                mock.patch.object(health, "log", lambda since, _, name: ["systemd[194]: a.service - A skipped, unmet condition check ConditionPathExists=/x"] if name == "skipped" else ["Finished"]):
             self.assertEqual(cycles.time_oneshots(None, lambda: None), ["skipped", "fails"])
             self.assertEqual(list(cycles.usual_s), us[:1])
 
