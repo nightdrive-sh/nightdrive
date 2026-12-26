@@ -136,6 +136,6 @@ Claude for a reminder "when I come home", and it turns this on.
 - Both need [Tailscale](../plugins/tailscale/README.md): that is how the computer knows your phone from the others on the
   network. Only your own phones can be picked. The phone needs no app of ours and no location permission.
 - Coming home shows in a minute or two. Leaving takes about 6 minutes: the phone must be silent at home and answer from
-  elsewhere, so one that sleeps, or is off for the night, hasn't left.
+  elsewhere, so one that sleeps, or is off for the night, hasn't left. One at home that turns to mobile data has.
 - It works while the computer is awake on that network. What happened while it slept shows once it wakes.
 - The choice is this computer's own (not synced). With a new router on a cable, pick the phone again.

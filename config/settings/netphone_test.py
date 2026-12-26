@@ -29,7 +29,7 @@ class Phone(Net):
         w.app.press("Down", quiet=200)
         w.app.press("Return")
         w.says("jq -c '[.place, .phone]' ~/.config/nightdrive/places-notice.json", '["Work","phone"]')
-        s = w.app.until(lambda s: any("hasn't answered yet" in r["text"] for r in s["rows"]), 15)
+        s = w.app.until(lambda s: any("Looking for the phone" in r["text"] for r in s["rows"]), 15)
         self.assertTrue(s, w.app.state()["rows"])
         self.to(w, "Notice when")
         w.app.press("Return", quiet=300)

@@ -6,7 +6,9 @@ The rules are place_near.py's, the questions place_near_net.py's.
 - The phone is one more teller of place_phone.py's rules, as Companion's app is, under the name near-PHONE: a reminder on
   "arrive home" hears it, and what both tell comes once. Beside place.arrive and place.leave {by: phone} it sends
   phone.home and phone.away {phone, place}, always in pairs, for a rule on the phone itself.
-- It watches only while this computer is on the location's network: by its router (a cable has no SSID) or its Wi-Fi.
+- It watches only while this computer is on the location's network: by its router (a cable has no SSID) or its Wi-Fi. A
+  laptop gone from there (place_rules.LEAVE_HOLD) is a teller no more until it is back: what it last knew of the phone
+  would else keep its own arrival from being told, and say the phone is at home for as long.
 - The state's "near" (place_check.py's file) has what must hold over a restart: {phone, place, here, ip, mac}. It is
   written when it changes, not at each round.
 - What the bus didn't take isn't done: the round is taken back and tried again.
@@ -21,6 +23,7 @@ import place_check
 import place_near
 import place_near_net as net
 import place_phone
+import place_rules
 import places
 from place_report import NoBus
 
@@ -63,8 +66,22 @@ def save(c):
     os.replace(p + ".tmp", p)
 
 
+TELLER = "near-"
+
+
 def teller(phone):
-    return "near-" + phone
+    return TELLER + phone
+
+
+def by_itself(state):
+    """The places a phone watches itself (Companion), not this computer for it."""
+    return {n for d, p in place_phone.phones(state).items() if not d.startswith(TELLER) for n in p.get("places", {})}
+
+
+def tell_no_more(c, now, send=None):
+    with place_check.locked_state() as state:
+        place_phone.watch(state, teller(c["phone"]), "", [], now)
+        place_check.tell_phone(state, now, send or place_check.to_bus, place_check.bus_started())
 
 
 def at_home(c):
@@ -82,13 +99,15 @@ def keep(c, near, now, send=None):
             state.pop("near", None)
         else:
             state["near"] = {"phone": c["phone"], "place": c["place"], **near}
-            place_phone.watch(state, teller(c["phone"]), c["phone"], [(c["place"], near["here"] is True)], now)
+            # A second ago: a crossing found in this same round must be newer than the list (place_phone.report)
+            place_phone.watch(state, teller(c["phone"]), c["phone"], [(c["place"], near["here"] is True)], now - 1)
         place_check.tell_phone(state, now, send or place_check.to_bus, place_check.bus_started())
 
 
 def choose(name, phone=None, now=None):
     """Watch phone at the location called name. → the choice, with what was found: here, True, False or None (the phone
-    didn't answer; it is found once it does)."""
+    didn't answer; it is found once it does). One answer from elsewhere isn't sure yet (place_near.SURE), so the watcher
+    starts from not knowing."""
     now = time.time() if now is None else now
     rows = places.load()
     row = places.find(rows, name)
@@ -111,7 +130,7 @@ def choose(name, phone=None, now=None):
     where, ip, mac = net.ask(phone, 4)
     here = {"here": True, "elsewhere": False}.get(where)
     save(c)
-    keep(c, {"here": here, "ip": ip, "mac": mac}, now)
+    keep(c, {"here": here or None, "ip": ip, "mac": mac}, now)
     return {**c, "here": here}
 
 
@@ -146,7 +165,7 @@ class Watcher:
         self.n = self.c = None
         self.ip = self.mac = None
         self.last = self.touched = 0
-        self.kept = self.broken = None
+        self.kept = self.broken = self.gone = None
 
     def ping(self):
         return self._ping(self.ip, self.mac)
@@ -173,8 +192,14 @@ class Watcher:
         if c is None or asleep or not self.home(c):
             self.broken = True
             if c is None:
-                self.n = self.c = None
+                self.n = self.c = self.gone = None
+            elif not asleep:
+                self.gone = self.gone or now
+                if self.kept and now - self.gone >= place_rules.LEAVE_HOLD:
+                    tell_no_more(c, now, self.send)
+                    self.kept = None            # told of again once back
             return None
+        self.gone = None
         if self.n is None or c != self.c:
             self.start(c, now)
         elif self.broken or not 0 <= now - self.last < GAP:

@@ -7,9 +7,10 @@ is on it. The address and its MAC are then remembered: asking there is one ping,
 The MAC must match, as the router may give the address to another device once the phone has gone. An iPhone's is made up
 for each network but stays the same there; if it changes, Tailscale is asked and tells the new one.
 
-Only commands any user may run: tailscale, ip, ping.
+Only commands any user may run: tailscale, ip, ping, in English whatever the desktop's language, as their words are read.
 """
 import json
+import os
 import re
 import subprocess
 
@@ -20,7 +21,8 @@ VIA = re.compile(r"^pong from .* via (?:\[([0-9a-fA-F:]+)\]|([\d.]+)):\d+ in ", 
 def run(*argv, timeout=30):
     """The command's output, "" when it couldn't run."""
     try:
-        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout).stdout
+        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
+                              env={**os.environ, "LC_ALL": "C"}).stdout
     except (OSError, subprocess.TimeoutExpired):
         return ""
 
@@ -44,11 +46,13 @@ def phones(status=None):
 
 
 def link(ip):
-    """The interface on whose own network ip is, or None: past a router, or through a tunnel."""
-    rows = _json("ip", "-j", "route", "get", ip)
-    r = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
-    dev = r.get("dev") or ""
-    return None if not dev or r.get("gateway") or r.get("via") or dev == "lo" or dev.startswith("tailscale") else dev
+    """The interface on whose own network ip is, "" when it is past a router, or None when that can't be told. From the main
+    table and not `route get`: with an exit node Tailscale's own table sends even the home network into its tunnel."""
+    rows = _json("ip", "-j", *(["-6"] if ":" in ip else []), "route", "show", "table", "main", "match", ip)
+    if not isinstance(rows, list):
+        return None
+    return next((r["dev"] for r in sorted(rows, key=lambda r: r.get("metric", 0)) if r.get("dev") and not r.get("gateway")
+                 and not r.get("via") and r.get("dst") != "default" and not r["dev"].startswith("tailscale")), "")
 
 
 def mac(ip, dev=None):
@@ -64,7 +68,7 @@ def ping(ip, known):
     dev = ip and known and link(ip)
     if not dev:
         return False
-    out = run("ping", "-n", "-q", "-c", "1", "-w", "4", ip, timeout=10)
+    out = run("ping", "-n", "-q", "-c", "1", "-w", "4", "-I", dev, ip, timeout=10)
     return bool(re.search(r"\b[1-9]\d* received", out)) and mac(ip, dev) == known
 
 
@@ -77,6 +81,8 @@ def ask(phone, tries=8):
         dev = link(ip)
         if dev:
             return "here", ip, mac(ip, dev)
+        if dev is None:
+            return None, None, None
     return ("elsewhere" if "pong from " in out else None), None, None
 
 

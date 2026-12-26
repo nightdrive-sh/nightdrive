@@ -106,6 +106,12 @@ class Rules(unittest.TestCase):
             self.assertEqual(self.go(where, 5), [])
             self.assertIs(self.n["here"], where == "home")
 
+    def test_a_relays_first_answer_is_not_away(self):
+        self.n = place_near.fresh(self.now)
+        self.go("out", 1)
+        self.assertIsNone(self.n["here"])
+        self.assertEqual(self.go("home", 30), [])
+
     def test_after_the_computers_sleep_the_silence_counts_anew(self):
         self.go("home", 10)
         self.now += 8 * HOUR
@@ -131,6 +137,10 @@ class Network(unittest.TestCase):
         self.assertEqual(net.ask("iphone")[0], "elsewhere")
         near_stubs.write(HOME, via=None)
         self.assertIsNone(net.ask("iphone")[0])
+
+    def test_a_route_that_cannot_be_read_tells_nothing(self):
+        with mock.patch.object(net, "link", lambda ip: None):
+            self.assertEqual(net.ask("iphone"), (None, None, None))
 
     def test_ping_wants_the_same_device(self):
         self.assertTrue(net.ping("192.168.7.20", near_stubs.MAC))
@@ -216,6 +226,32 @@ class Watching(unittest.TestCase):
             self.assertEqual(self.go(60, **self.OUT), [])
         self.assertEqual(self.go(4), [])                # back: the silence counts from now
         self.assertEqual(self.go(10), ["phone.away", "place.leave"])
+
+    def test_turned_on_at_home_as_a_relay_answers_first(self):
+        self.phone.update(self.OUT)
+        self.assertIs(self.choose()["here"], False)
+        self.assertEqual(self.go(10, **self.IN), [])
+
+    def test_a_laptop_that_leaves_with_the_phone_tells_its_own_arrival(self):
+        def wifi(ssids):
+            place_check.check(None, now=self.now, wifi=ssids, arm=lambda at: "u", disarm=lambda u: None,
+                              bus=lambda *a: place_check.tell_bus(*a, send=self.send, started=0))
+        wifi(["Koti"])
+        self.choose()
+        self.go(30, **self.OUT)
+        self.assertEqual(self.go(2, **self.IN), ["phone.home", "place.arrive"])
+        self.go(5)
+        wifi(["Koti"])
+        with mock.patch.object(net, "routers", lambda: ["aa"]), mock.patch.object(places, "current_wifi", lambda: ["Cafe"]):
+            wifi(["Cafe"])
+            self.go(5 * 60)
+            wifi(["Cafe"])
+            self.assertEqual(place_check.read_state().get("phones"), {})
+        self.signals.clear()
+        wifi(["Koti"])
+        self.assertEqual([(t, d["by"]) for t, d, _ in self.signals if t == "place.arrive"], [("place.arrive", "wifi")])
+        self.assertEqual(self.go(5), [])
+        self.assertIs(place_check.read_state()["phones"]["near-iphone"]["places"]["home"]["here"], True)
 
     def test_on_a_cable_the_router_tells_the_network(self):
         self.choose()

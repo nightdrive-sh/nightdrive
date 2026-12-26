@@ -31,10 +31,12 @@ elif name == "tailscale":
     if not now["via"].startswith("DERP"):
         print("pong from iphone (100.64.0.3) via %s:41641 in 5ms" % now["via"])
 elif name == "ping":
-    print("1 packets transmitted, " + ("1" if now["answers"] else "0") + " received")
-elif "route" in args and "get" in args:
-    near = args[-1].startswith("192.168.7.")
-    print(json.dumps([{"dst": args[-1], "dev": "wl0", **({} if near else {"gateway": "192.168.7.1"})}]))
+    print("1 packets transmitted, " + ("1" if now["answers"] else "0") + " received" if os.environ.get("LC_ALL") == "C" else "1 otettu vastaan")
+elif "route" in args and "get" in args:         # an exit node's: everything into the tunnel
+    print(json.dumps([{"dst": args[-1], "dev": "tailscale0"}]))
+elif "route" in args and "match" in args:
+    near = [{"dst": "192.168.7.0/24", "dev": "wl0", "metric": 600}] if args[-1].startswith("192.168.7.") else []
+    print(json.dumps([{"dst": "default", "gateway": "192.168.7.1", "dev": "wl0", "metric": 600}, *near]))
 elif "route" in args:
     print(json.dumps([{"dst": "default", "gateway": "192.168.7.1", "dev": "wl0"}]))
 elif "neigh" in args:

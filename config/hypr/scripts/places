@@ -4,9 +4,9 @@ leaving one (Dashboard #3275). `nightdrive places …` runs it; Claude's tools (
 
   places [list] [--json] [--for-claude|--phones]
                                    every location, its networks and circle, and whether this computer is there now.
-                                   --json: {places: [{name, wifi, here, phone, centre}], wifi: [SSIDs now], notice:
+                                   --json: {places: [{name, wifi, here, phone, centre, circle}], wifi: [SSIDs now], notice:
                                    {place, phone, here} | null}; phone: the user's phone tells of it itself, or this
-                                   computer notices it there (notice). --phones: phones too, those notice can take.
+                                   computer notices it there (notice); circle: the phone itself only. --phones: phones too, those notice can take.
                                    --for-claude: the phones, and without centre, a position
   places here [--json]             the Wi-Fi now and the locations it makes this: {wifi: [...], places: [names]}
   places add NAME [SSID…] [--json] adds the networks to NAME (made if it isn't there); without SSID the Wi-Fi now.
@@ -70,7 +70,8 @@ def centre_text(c):
 
 def cmd_list(as_json, for_claude=False, phones=False):
     rows, wifi = places.load(), places.current_wifi()
-    views = [view(r, wifi) if for_claude else {**view(r, wifi), "centre": r.get("centre")} for r in rows]
+    circles = place_near_watch.by_itself(place_check.read_state())
+    views = [view(r, wifi) if for_claude else {**view(r, wifi), "centre": r.get("centre"), "circle": r["name"] in circles} for r in rows]
     lines = [f"{r['name']}: {wifi_text(r['wifi'])}" + (f", {centre_text(r['centre'])}" if r.get("centre") else "")
              + ("  (here)" if v["here"] else "") for r, v in zip(rows, views)]
     notice = place_near_watch.now_is()
@@ -131,7 +132,7 @@ def cmd_centre(name, args, as_json):
 
 
 def notice_text(n):
-    there = {True: "there now", False: "away now"}.get(n["here"], "it hasn't answered yet: is Tailscale on there?")
+    there = {True: "there now", False: "away now"}.get(n["here"], "looking for it: Tailscale must be on there")
     return f"This computer notices {n['phone']} at {n['place']} ({there})"
 
 

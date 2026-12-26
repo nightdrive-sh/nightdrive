@@ -7,7 +7,7 @@ import qs
 Scope {
     id: p
     property bool active: false     // reads again and again: another network may be joined meanwhile
-    property var places: []         // places list --json: [{ name, wifi: [SSIDs], here, phone, centre: { lat, lon, radius, address? } | null }]
+    property var places: []         // places list --json: [{ name, wifi: [SSIDs], here, phone, centre: { lat, lon, radius, address? } | null, circle: a phone watches that itself }]
     property var wifi: []           // the SSIDs now (usually one)
     property var notice: null       // what this computer notices: { place, phone, here }, or null (hypr/scripts/place_near_watch.py)
     property var phones: []         // the user's phones it could notice, by their Tailscale names

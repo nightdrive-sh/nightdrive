@@ -86,7 +86,7 @@ SettingsPage {
         return [{ id: "notice", kind: "choice", name: "Notice when you come and go", glyph: "smartphone", section: "Your phone", off: places.busy, wraps: true,
             value: n ? n.phone : "", text: n ? n.phone : "Off", options: [{ id: "", name: "Off" }].concat(all.map(x => ({ id: x, name: x }))),
             note: !n ? "For a computer that stays here: it notices your phone on its network, with Tailscale on in both"
-                : n.here === null ? "The phone hasn't answered yet: is Tailscale on there?" : n.here ? "Here now" : "Away now",
+                : n.here === null ? "Looking for the phone: Tailscale must be on there" : n.here ? "Here now" : "Away now",
             pick: v => places.noticePhone(p.name, v) }]
     }
     function place(p) {
@@ -104,7 +104,7 @@ SettingsPage {
                 noticed(p),
                 // The circle is set on the phone (Companion), or in Maps by the address, Home's and Work's
                 p.centre ? [{ id: "phone", kind: "info", name: "Arrival area", glyph: "smartphone", section: "On the map",
-                    text: "Within " + p.centre.radius + " m" + (p.centre.address ? " of " + p.centre.address : ""), note: p.phone ? undefined : "Works once Companion on your phone follows your locations" }] : [],
+                    text: "Within " + p.centre.radius + " m" + (p.centre.address ? " of " + p.centre.address : ""), note: p.circle ? undefined : "Works once Companion on your phone follows your locations" }] : [],
                 Plugins.has("maps") && which(p.name) ? [{ id: "address", kind: "action", opens: true, name: p.centre ? "Change address…" : "Add address…", glyph: "map", section: "On the map",
                     text: "In Maps", off: off, run: () => Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/maps", "address", which(p.name)]) }] : [],
                 p.centre ? [{ id: "off-map", kind: "action", name: "Remove " + p.name + " from the map", glyph: "map-pin-off", section: "On the map", off: off, ask: offMap, run: offMap.run }] : [],

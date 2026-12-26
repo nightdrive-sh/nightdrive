@@ -8,7 +8,8 @@ A phone sleeps its Wi-Fi, loses a packet, is turned off for the night: silence i
   the first answers may come through a relay from a phone at home too. No answer at all changes nothing.
 - Away, its last address is asked every round (nothing goes to the phone, which isn't there), and Tailscale every
   AWAY_ASK, as the router may have given it another address.
-- What is found first is no crossing. After the computer's own sleep or its time elsewhere the silence counts from
+- What is found first is no crossing, and it takes SURE answers from elsewhere too: a phone at home taken for one
+  away would come home a minute later. After the computer's own sleep or its time elsewhere the silence counts from
   then (resume): the phone's silence before that wasn't heard.
 
 A round changes n, a dict: here (True, False, None: not known yet), seen (last heard at home), since (watched without a
@@ -46,13 +47,15 @@ def step(n, now, ping, ask):
         return _at_home(n, now, ping, ask)
     known = n["here"] is not None
     if not ping():
-        if now - n["asked"] < (AWAY_ASK if known else ASK) - SLACK:
+        if not n["elsewhere"] and now - n["asked"] < (AWAY_ASK if known else ASK) - SLACK:
             return None
         n["asked"] = now
         where = ask()
         if where != "here":
-            if where == "elsewhere":
-                n["here"] = False
+            if not known:
+                n["elsewhere"] = n["elsewhere"] + 1 if where else 0
+                if n["elsewhere"] >= SURE:
+                    n.update(here=False, elsewhere=0)
             return None
     _found(n, now)
     return ("arrive", now) if known else None
