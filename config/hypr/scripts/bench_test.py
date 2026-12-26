@@ -76,6 +76,17 @@ class Items(unittest.TestCase):
         with self.assertRaisesRegex(bench.bench_desktop.Failed, "no luck"):
             bench.bench_desktop.result(["sh", "-c", "echo no luck >&2; exit 3"], 1)
 
+    def test_a_sandbox_that_didnt_start_says_all_of_it(self):
+        """The logs' ends are in what `up` says, and the container they were in is gone (#6054)."""
+        said = "== KWin\n" + "a line\n" * 9 + "it didn't start\n"
+        up, down = types.SimpleNamespace(returncode=2, stdout=said, stderr=""), types.SimpleNamespace(returncode=0)
+        desktop = bench.bench_desktop
+        with mock.patch.object(desktop.subprocess, "run", side_effect=[up, down]), \
+                mock.patch.object(desktop.gpu_turn, "take"), mock.patch.object(desktop.shutil, "rmtree"), \
+                self.assertRaises(desktop.Failed) as e:
+            desktop.in_sandbox("/nowhere", ["shell"], 1, 1)
+        self.assertEqual(str(e.exception), "no sandbox:\n" + said.strip())
+
 
 class Interrupted(unittest.TestCase):
     def test_what_was_measured_is_kept_when_the_desktop_goes(self):

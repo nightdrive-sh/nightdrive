@@ -153,10 +153,10 @@ vnc_tls() {
 
 up() {
   command -v podman >/dev/null || die "needs Podman (sudo dnf install podman)"
-  local f opts=()
-  # Hyprland renders through a GPU render node: without one it crashes at start (no software fallback)
-  for f in /dev/dri/renderD*; do [[ -e $f ]] && opts+=(--device "$f"); done
-  (( ${#opts[@]} )) || die "needs a GPU render node (/dev/dri/renderD*): Hyprland crashes without one"
+  local f gpu opts=()
+  # Hyprland renders through a GPU render node (no software fallback), and NVIDIA's with the host's libraries too
+  gpu=$("$here/gpu" 2>&1) || die "$gpu"
+  mapfile -t opts <<<"$gpu"
   # A container of this name over another checkout is another session's (or one from before names were per checkout):
   # not ours to remove, unless its checkout is gone
   local other; other=$(mounted "$NAME")
@@ -214,7 +214,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
   "${link[@]}" /home/nd/nightdrive/link.sh >"$state/link.log" 2>&1 \
     || { tail -20 "$state/link.log"; die "link.sh failed in the container (log: $state/link.log)"; }
   echo "$kw $kh" > "$state/kwin"   # vnc size keeps to it: a container started before VNC_MAX has a smaller one
-  if [[ -n $manager ]]; then login_session "$kw" "$kh"; else in_box start "$kw" "$kh"; fi || die "the session didn't start (logs in the container: /tmp/kwin.log, /tmp/hyprland.log)"
+  if [[ -n $manager ]]; then login_session "$kw" "$kh"; else in_box start "$kw" "$kh"; fi || { in_box logs; die "the session didn't start (the ends of its logs are above)"; }
   echo "Sandbox $NAME up: $SHOT_MODE at scale $SHOT_SCALE, repo $repo (read-only)"
   behind
 }

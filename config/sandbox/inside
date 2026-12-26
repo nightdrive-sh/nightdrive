@@ -2,6 +2,7 @@
 # Runs inside the sandbox container (config/sandbox/sandbox calls it through podman exec): starts the session and does the
 # checks, screenshots and VNC there. The repo is mounted read-only at ~/nightdrive, so this file is always the repo's own.
 #   inside start W H      D-Bus, KWin's virtual screen (W x H), Hyprland nested in it; waits for Quickshell
+#   inside logs           the ends of KWin's, Hyprland's and Quickshell's logs, for a start that failed
 #   inside check          Hyprland --verify-config, hyprctl configerrors, Quickshell's errors since its last (re)load,
 #                         nightdrive plugin check
 #   inside shot FILE      grim of Hyprland's output
@@ -43,10 +44,26 @@ start() {
     for _ in $(seq 100); do ls "$XDG_RUNTIME_DIR"/hypr/*/.socket.sock >/dev/null 2>&1 && break; sleep 0.1; done
     hypr_env
   fi
-  [[ -n $HYPRLAND_INSTANCE_SIGNATURE ]] || { echo "Hyprland didn't start:"; tail -20 /tmp/hyprland.log; exit 1; }
+  [[ -n $HYPRLAND_INSTANCE_SIGNATURE ]] || { echo "Hyprland didn't start"; exit 1; }
   # hyprland.lua starts Quickshell (and swaybg): ready once its IPC answers, so a check or a screenshot right after sees it
   for _ in $(seq 150); do qs ipc show >/dev/null 2>&1 && return; sleep 0.2; done
-  echo "Quickshell didn't come up in 30 s (qs log below)"; qs log 2>&1 | tail -20; exit 1
+  echo "Quickshell didn't come up in 30 s"; exit 1
+}
+
+# Why a start failed, said there and then: the container goes soon after, and its logs with it (#6054). A line that comes
+# again and again (a buffer that can't be made, tried for every frame) is said once, or it would be all there is, and
+# Xwayland's keymap warnings, which come on every start, not at all.
+log_end() {   # NAME LINES [PATTERN], the log on stdin
+  local out; out=$(sed 's/\x1b\[[0-9;]*m//g' | grep -avE '^> |XKEYBOARD|xkbcomp' | grep -aE "${3:-[^[:space:]]}" | awk '!seen[$0]++' | tail -n "$2" | cut -c1-300)
+  echo "== $1"; echo "${out:-(nothing)}"
+}
+logs() {
+  log_end "KWin (/tmp/kwin.log)" 15 2>/dev/null </tmp/kwin.log
+  log_end "Hyprland (/tmp/hyprland.log)" 15 2>/dev/null </tmp/hyprland.log
+  # Its own log, where what it says goes once its config is read: only the errors, as the rest is thousands of lines
+  [[ -n $HYPRLAND_INSTANCE_SIGNATURE ]] \
+    && log_end "Hyprland's errors ($XDG_RUNTIME_DIR/hypr/…/hyprland.log)" 15 '^(ERR|CRIT)' <"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log"
+  log_end "qs log" 15 < <(qs log 2>&1)
 }
 
 check() {
@@ -103,6 +120,7 @@ vnc_auth() {
 case ${1:-} in
   start) start "$2" "$3" ;;
   session) start "$2" "$3"; touch "$XDG_RUNTIME_DIR/sandbox-session-up"; exec sleep infinity ;;
+  logs) logs ;;
   check) check ;;
   shot) exec grim -o "$OUTPUT" "$2" ;;
   vnc) case ${2:-start} in
@@ -116,5 +134,5 @@ case ${1:-} in
          stop) pkill -x wayvnc; true ;;
        esac ;;
   exec) shift; exec "$@" ;;
-  *) sed -n '2,11p' "$0" >&2; exit 1 ;;
+  *) sed -n '2,12p' "$0" >&2; exit 1 ;;
 esac

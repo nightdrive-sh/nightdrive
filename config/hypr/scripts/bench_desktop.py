@@ -46,7 +46,8 @@ def in_sandbox(root, items, cold, warm):
     try:
         up = subprocess.run([*box, "up"], capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
         if up.returncode:
-            raise Failed("no sandbox: " + " ".join((up.stdout + up.stderr).strip().splitlines()[-3:]))
+            # All it said: the ends of its logs are there, and the container they were in is gone (#6054)
+            raise Failed("no sandbox:\n" + (up.stdout + up.stderr).strip())
         return result([*box, "exec", "python3", "-I", INSIDE, "sandbox", str(cold), str(warm), *items], cold + warm)
     finally:
         subprocess.run([*box, "down"], capture_output=True, stdin=subprocess.DEVNULL, check=False)

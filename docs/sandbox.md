@@ -5,7 +5,8 @@ screenshot of it on a machine without Hyprland (a build server, say), or without
 you're sitting at.
 
 - Needs Linux with rootless Podman and a GPU render node (`/dev/dri/renderD*`, readable by you): without one Hyprland crashes at start.
-- Tested on x86_64 (Rocky Linux 9, Intel GPU) and aarch64 (Fedora Asahi Remix 44 on a 14" MacBook Pro, M2 Max).
+- Tested on x86_64 (Rocky Linux 9, Intel GPU; Fedora 44, NVIDIA RTX 4070 SUPER) and aarch64 (Fedora Asahi Remix 44 on a 14" MacBook Pro, M2 Max).
+- With NVIDIA's own driver the container gets the host's NVIDIA libraries (`config/sandbox/gpu`), as they must match the kernel's module. With another GPU beside it, the sandbox uses that one.
 - Not on macOS, where Podman runs in a VM without a GPU.
 
 The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), then starts it:

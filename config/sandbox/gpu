@@ -1,0 +1,48 @@
+#!/bin/bash
+# What a sandbox's container gets of the host's graphics, as podman run's options, one a line (`sandbox` reads them when
+# it makes the container). Exit 1, saying why, when Hyprland couldn't draw with what there is.
+#   gpu [ROOT]     ROOT: a made-up host's files, for gpu_test.py
+#
+# Mesa's drivers are in the image, so its GPUs (Apple, AMD, Intel, nouveau) need only their render node. NVIDIA's own
+# driver has one too, but Mesa can't use it: it fell back to drawing on the CPU, whose buffers a render node refuses
+# (DRM_IOCTL_MODE_CREATE_DUMB: Permission denied), so Hyprland had no picture to show and never started the shell (#6054).
+# Its libraries must be of the very version of the kernel's module, so they come from the host, not from the image.
+set -u
+root=${1:-}
+libdir=/usr/lib64      # Fedora's, on the host and in the image
+
+mesa=() nvidia=()
+for node in "$root"/dev/dri/renderD*; do
+  [[ -e $node ]] || continue
+  driver=$(readlink -f "$root/sys/class/drm/${node##*/}/device/driver")
+  if [[ ${driver##*/} == nvidia ]]; then nvidia+=("${node#"$root"}"); else mesa+=("${node#"$root"}"); fi
+done
+(( ${#mesa[@]} + ${#nvidia[@]} )) || { echo "needs a GPU render node (/dev/dri/renderD*): Hyprland crashes without one" >&2; exit 1; }
+
+# With another GPU beside it NVIDIA's stays out: Mesa's needs nothing of the host's, and two drivers would have to share
+# their pictures
+if (( ${#mesa[@]} )); then
+  printf -- '--device\n%s\n' "${mesa[@]}"
+  exit
+fi
+
+[[ -e $root$libdir/libEGL_nvidia.so.0 && -e $root$libdir/gbm/nvidia-drm_gbm.so ]] || {
+  echo "NVIDIA's driver runs the GPU, but its libraries aren't in $libdir (libEGL_nvidia.so.0, gbm/nvidia-drm_gbm.so): Hyprland can't draw without them" >&2
+  exit 1
+}
+printf -- '--device\n%s\n' "${nvidia[@]}"
+for f in "$root"/dev/nvidiactl "$root"/dev/nvidia-modeset "$root"/dev/nvidia[0-9]*; do
+  [[ -e $f ]] && printf -- '--device\n%s\n' "${f#"$root"}"
+done
+# Drawing's own (EGL, GL, GBM, Vulkan, Wayland's and X's side of them), not CUDA's or the video coders'. Each under the
+# name programs look for: a mount follows the link to the file
+for f in "$root$libdir"/lib{EGL,GLX,GLESv1_CM,GLESv2}_nvidia.so.* \
+         "$root$libdir"/libnvidia-{allocator,api,cfg,eglcore,glcore,glsi,glvkspirv,gpucomp,present,rtcore,tls}.so.* \
+         "$root$libdir"/libnvidia-egl-{gbm,wayland,wayland2,xcb,xlib}.so.* \
+         "$root$libdir"/gbm/nvidia-drm_gbm.so \
+         "$root"/usr/share/glvnd/egl_vendor.d/*nvidia*.json \
+         "$root"/usr/share/egl/egl_external_platform.d/*nvidia*.json \
+         "$root"/usr/share/vulkan/icd.d/nvidia_icd*.json; do
+  [[ -e $f && $f != *.i686.json ]] || continue
+  printf -- '-v\n%s:%s:ro\n' "$(readlink -f "$f")" "${f#"$root"}"
+done
