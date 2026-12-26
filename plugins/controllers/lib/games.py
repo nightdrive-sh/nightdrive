@@ -13,6 +13,7 @@ import time
 
 sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/hypr/scripts"))
 import games_library  # noqa: E402
+from games_big_picture import NAME  # noqa: E402
 import games_running  # noqa: E402
 
 LOOKS = (0.1, 1.0)      # s after a window opened or closed: one gets its name a moment after, and a closed one may linger
@@ -43,7 +44,7 @@ def game_of(windows, library):
     for w in windows:
         cls = (w.get("class") or w.get("initialClass") or "").lower()
         title = w.get("title") or ""
-        if cls.startswith("steam_app_") or cls == "gamescope" or cls == "steam" and "big picture" in title.lower():
+        if cls.startswith("steam_app_") or cls == "gamescope" or cls == "steam" and NAME.search(title):
             return next((g["name"] for g in library if cls in games_running.classes(g)), title or "Steam")
         # A native game in Steam's virtual machine (an ARM Mac): its process says nothing here, its title does
         if w.get("xwayland") and any(g["source"] == "steam" and g["name"].casefold() == title.casefold() for g in library):
@@ -101,7 +102,7 @@ class Games:
         if event != TITLE:
             return event in EVENTS
         title = data.partition(b",")[2].decode(errors="replace").casefold()
-        return "big picture" in title or any(title == g["name"].casefold() for g in self.games)
+        return bool(NAME.search(title)) or any(title == g["name"].casefold() for g in self.games)
 
     def look(self, now):
         got = self.windows()

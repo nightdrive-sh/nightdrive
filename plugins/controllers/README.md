@@ -22,16 +22,18 @@ The Xbox controller's:
 
 | Control | |
 | --- | --- |
-| Xbox button | The Launcher, open or closed |
+| Xbox button | [Games](../games/README.md): there LB and RB change the view, X opens a game's page, and Y is Game Mode |
+| Xbox button held | Steam's [Big Picture](../games/README.md#big-picture) |
 | Left stick, A, B | Move in lists, open (Enter), back (Esc), in any window |
 | Right stick | Scroll |
 | LB, RB | Previous, next window of the workspace |
 | LT, RT | Previous, next workspace |
 | D-pad ▲ ▼, ◀ ▶ | Volume, Deck's previous and next |
 | X, Y | Deck: play or pause, like |
-| View | [Games](../games/README.md): there LB and RB change the view, X opens a game's page, and Y is Game Mode |
+| View | The Launcher, open or closed |
 
-Menu and Share are free. For the d-pad to move in lists, give its buttons Move up, Move down and so on.
+The Xbox button's two actions are the same as in Settings › System › Game controller. In a game and in Big Picture holding it always
+goes back to the desktop. Menu and Share are free. For the d-pad to move in lists, give its buttons Move up, Move down and so on.
 
 A knob never makes a level jump: turned up, the level rises from where it is, and meets the knob at the end.
 
@@ -94,7 +96,7 @@ A knob sends once it comes to rest (`launchkey.knob.1`, its `value` 0–100), a 
 - A game is one in Games, any of Steam's, one in Gamescope, or Steam's Big Picture. While one runs the controller is the game's, also when another window is in front. If a game isn't known, add it to your apps with the category Game.
 - While the desktop has the Xbox controller, no other program gets its buttons, Steam in the background neither.
 - On a locked screen only the volume, Deck and Home Assistant's actions work.
-- A PlayStation controller isn't known here yet: its home button opens [Games](../games/README.md) as before.
+- A PlayStation controller isn't known here yet: its home button opens [Games](../games/README.md), and Big Picture when held, or what Settings has for the Xbox button; an action only Controllers has isn't done there.
 - A device is a file in `devices/`: its controls, what they send and their places on the drawing.
 - **Where you were:** after a restart, an update or a crash Controllers opens on the same device and control. Closed by you it opens on the same device.
 

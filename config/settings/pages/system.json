@@ -14,6 +14,10 @@
       {"id": "low-power-mode", "name": "Low Power Mode", "glyph": "leaf", "note": "Until the charger goes in", "words": "saver saving energy", "needs": ["low-power"]},
       {"id": "low-power-suggest", "name": "Suggest at 10 %", "glyph": "battery-warning", "note": "The low battery warning offers Low Power Mode", "words": "low battery warning saver", "needs": ["low-power"]},
       {"id": "game-mode", "name": "Game Mode", "glyph": "gamepad-2", "note": "Games stutter less, and it takes more power", "words": "gaming performance fps stutter speed profile", "needs": ["game-mode"]}
+    ] },
+    { "name": "Game controller", "rows": [
+      {"id": "xbox-button", "name": "Xbox button", "glyph": "gamepad-2", "note": "Or a PlayStation controller’s PS button", "words": "controller gamepad guide home games press playstation"},
+      {"id": "xbox-button-held", "name": "Xbox button, held", "glyph": "timer", "note": "In a game or Big Picture it always goes back to the desktop", "words": "controller gamepad guide home hold big picture steam long press playstation"}
     ] }
   ]
 }

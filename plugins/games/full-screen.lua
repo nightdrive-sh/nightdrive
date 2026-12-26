@@ -10,6 +10,10 @@
 -- One that floats by its own wish (a launcher or a dialog of a fixed size, a menu) stays as it is, over what is there.
 -- Steam's other software (Blender, Aseprite) is no game, once Steam's list has been read (steam_apps below).
 --
+-- Steam's Big Picture (#5946) has a workspace of its own the same way. A game started from it closes back to it, and it
+-- closes to where it was opened from, with Steam's window as it was. Its two calls for hypr/scripts/games_big_picture.py
+-- are at the end: leave() and refuse().
+--
 -- "emptym": the workspace shown when it has no windows, else the first without any on this screen (display.lua gives
 -- some to other screens).
 
@@ -19,6 +23,7 @@ local held = require("keyboard-layer").held
 local CLASS       = "^steam_app_(%d+)$"
 local OWN         = "emptym"
 local RETURN_MS   = 400     -- a game's splash closes and its real window opens: no trip to the desktop between them
+local STEAM_BACK_MS = 1500
 local LIBRARY     = "/steamapps/common/"
 -- Steam's own tools in the library folder, which run other programs too
 local TOOLS       = { "^SteamLinuxRuntime", "^Proton" }
@@ -102,6 +107,7 @@ end
 
 local open = {}     -- a game's window: address -> its workspace
 local home = {}     -- a game's workspace -> the one it was started from, never itself a game's
+local big           -- Big Picture's window: { address, ws, from = where it was opened, steam = where Steam's window was }
 
 local function remember(address, ws, from)
     open[address] = ws
@@ -163,11 +169,133 @@ hl.on("window.close", function (w)
     end, { timeout = RETURN_MS, type = "oneshot" })
 end)
 
+local function is_big(w) return w.class:lower() == "steam" and w.title:lower():match("big.picture") ~= nil end
+
+-- Steam's own window, which gives way to Big Picture and comes back as that closes. Not its dialogs and menus, which float
+local function steam_window()
+    for _, w in ipairs(hl.get_windows() or {}) do
+        if w.class:lower() == "steam" and w.title == "Steam" and not w.floating and w.workspace then return w end
+    end
+end
+
+local refused           -- the refuse() in force, a table of its own
+-- Meanwhile neither it nor Steam's own window, which comes back after it, takes the keyboard from what the user opened.
+-- Not special:bg: a window that asks for the focus there is brought forward (hyprland.lua)
+local AWAY = "special:steam-away"
+local away = {
+    hl.window_rule({ name = "games-refused", match = { class = "^[Ss]team$", title = "(?i).*big.picture.*" }, workspace = AWAY .. " silent",
+                     no_initial_focus = true, suppress_event = "activate activatefocus fullscreen" }),
+    hl.window_rule({ name = "games-refused-steam", match = { class = "^[Ss]team$", title = "^Steam$" },
+                     no_initial_focus = true, suppress_event = "activate activatefocus" }),
+}
+local function keep_away(on) for _, r in ipairs(away) do r:set_enabled(on) end end
+keep_away(false)
+
+local function settle_big(address, from, steam)
+    local win = "address:" .. address
+    local w = hl.get_window(win)
+    if not w or not w.workspace or (big and big.address == address) then return end
+    if refused then
+        big = { address = address, steam = steam, away = true }
+        if w.workspace.name ~= AWAY then hl.dispatch(hl.dsp.window.move({ workspace = AWAY, follow = false, window = win })) end
+        return
+    end
+    local others = 0
+    for _, o in ipairs(w.workspace:get_windows()) do
+        if o.address ~= address and not (o.class:lower() == "steam" and o.title == "Steam") then others = others + 1 end
+    end
+    if others > 0 then
+        hl.dispatch(hl.dsp.window.move({ workspace = OWN, follow = not held(), window = win }))
+        w = hl.get_window(win)
+    end
+    if (w.fullscreen or 0) < 2 then
+        hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 2, client = 2, action = "set", window = win }))
+    end
+    while home[from] do from = home[from] end
+    big = { address = address, ws = w.workspace.id, from = from, steam = steam }
+end
+
+local function opened_big(w)
+    if not is_big(w) or not w.workspace or (big and big.address == w.address) then return end
+    local s = steam_window()        -- gone in a moment
+    local address, from, steam = w.address, w.workspace.id, s and s.workspace.name
+    hl.timer(function () settle_big(address, from, steam) end, { timeout = 1, type = "oneshot" })
+end
+hl.on("window.open", function (w) if w then opened_big(w) end end)
+hl.on("window.title", function (w) if w then opened_big(w) end end)     -- a window Steam uses again
+
+-- Steam's window is back, on the workspace shown: to its own, or out of the desktop (Steam stays in the tray) if it had none
+local function put_steam_back(was)
+    local s = steam_window()
+    if not s or was.kept or s.workspace.name == was.steam then return end
+    was.kept = true
+    local win = "address:" .. s.address
+    if was.steam then hl.dispatch(hl.dsp.window.move({ workspace = was.steam, follow = false, window = win }))
+    else hl.dispatch(hl.dsp.window.close({ window = win })) end
+end
+
+hl.on("window.close", function (w)
+    if not w or not big or w.address ~= big.address then return end
+    local was = big
+    big = nil
+    for ws, from in pairs(home) do if from == was.ws then home[ws] = was.from end end
+    hl.timer(function ()
+        put_steam_back(was)
+        local now = hl.get_active_workspace()
+        if was.from and was.from ~= was.ws and now and now.id == was.ws then hl.dispatch(hl.dsp.focus({ workspace = was.from })) end
+    end, { timeout = 1, type = "oneshot" })
+    hl.timer(function () put_steam_back(was) end, { timeout = STEAM_BACK_MS, type = "oneshot" })     -- on a slow machine it comes after
+end)
+
 -- A reload in the middle of a game (a screen comes, an update) starts this file anew: its games are found again, and
 -- the way back is the workspace shown before
 for _, w in ipairs(hl.get_windows() or {}) do
     if (w.fullscreen or 0) >= 2 and w.workspace and w.workspace.id and is_game(w) then
         open[w.address] = w.workspace.id
         home[w.workspace.id] = "previous"
+    elseif w.workspace and w.workspace.id and is_big(w) then
+        big = { address = w.address, ws = w.workspace.id, from = "previous", kept = true }
     end
 end
+
+local M = {}
+
+-- The desktop, from a game or Big Picture, which stay as they are: where they were started from, else the first workspace
+-- that is neither's
+function M.leave()
+    local now = hl.get_active_workspace()
+    local to = now and home[now.id]
+    -- Opened on an empty workspace Big Picture stands where it was opened from
+    if big and (to or (now and now.id)) == big.ws then to = big.from ~= big.ws and big.from or nil end
+    if to and now and to ~= now.id then return hl.dispatch(hl.dsp.focus({ workspace = to })) end
+    local taken, first = { [big and big.ws or 0] = true }, nil
+    for _, ws in pairs(open) do taken[ws] = true end
+    for _, ws in ipairs(hl.get_workspaces() or {}) do
+        if type(ws.id) == "number" and ws.id > 0 and not taken[ws.id] and (not first or ws.id < first) then first = ws.id end
+    end
+    hl.dispatch(hl.dsp.focus({ workspace = first or OWN }))
+end
+
+-- For so long a Big Picture that opens is kept out of sight; gamepad-home closes it
+function M.refuse(ms)
+    local mine = {}
+    refused = mine
+    keep_away(true)
+    hl.timer(function ()
+        if refused == mine then refused = nil; keep_away(false) end
+    end, { timeout = ms, type = "oneshot" })
+end
+
+-- One is asked for after all: the next opens as it should, and one kept out of sight comes to it
+function M.allow()
+    refused = nil
+    keep_away(false)
+    if not big or not big.away then return end
+    local was, now = big, hl.get_active_workspace()
+    big = nil
+    local win = "address:" .. was.address
+    hl.dispatch(hl.dsp.window.move({ workspace = OWN, follow = true, window = win }))
+    settle_big(was.address, now and now.id, was.steam)
+end
+
+package.loaded["games-full-screen"] = M

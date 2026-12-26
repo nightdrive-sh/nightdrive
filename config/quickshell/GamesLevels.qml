@@ -16,6 +16,8 @@ Item {
     readonly property string cmd: Quickshell.env("HOME") + "/.config/hypr/scripts/games"
     property var games: []                  // [{ id, name, source, icon, installed, progress, running, path }] (games list --json)
 
+    property bool bigPicture: false         // Steam is here, and so is its Big Picture (#5946)
+
     readonly property var levels: ["games"]
     readonly property var titles: ({ games: "Games" })
     readonly property var parents: ({})
@@ -27,9 +29,12 @@ Item {
         return { kind: "game", name: x.name, id: x.id, glyph: x.icon ? undefined : "gamepad-2", iconFile: x.icon || undefined,
                  summary: !x.installed ? "downloading " + x.progress + " %" : x.running ? "running" : steam ? "Steam" + (x.check ? " · " + x.check.label.toLowerCase() : "") : "" }
     }
+    // The row for it, here and in the root search
+    readonly property var bigRow: ({ kind: "bigpicture", name: "Big Picture", glyph: "tv", summary: "Steam full screen, for a controller" })
     function footer(level, query) {
         if (level !== "games") return ""
         const cur = launcher.results[launcher.selIndex] || {}
+        if (cur.kind === "bigpicture") return "Enter: open  ·  A: open  ·  B: close"
         if (cur.kind !== "game") return ""
         // The keys show as chips, Enter's as ↵; the controller's A and B as letters
         return cur.summary && cur.summary.indexOf("downloading") === 0 ? "Enter: open in Steam, which goes on downloading  ·  A: the same  ·  B: close"
@@ -43,15 +48,22 @@ Item {
     function items(level, q) {
         if (level !== "games") return []
         if (!games.length) return [{ kind: "note", name: "No games yet. Games you install, from Steam or as apps, show here." }]
-        return { all: games.map(x => ({ item: gameItem(x), text: x.name })) }
+        // Last: the controller's A right after the Xbox button plays a game
+        return { all: games.map(x => ({ item: gameItem(x), text: x.name })).concat(bigPicture ? [{ item: bigRow, text: bigRow.name, extra: "steam" }] : []) }
     }
     // The root search: Steam's games (a .desktop game is found as an app already)
     function rootRows() {
         return games.filter(x => x.source === "steam").map(x => ({ item: Object.assign(gameItem(x), { from: "Games", summary: undefined }),
                                                                   text: x.name, extra: "game play steam" }))
+            .concat(bigPicture ? [{ item: bigRow, text: bigRow.name, extra: "steam games controller tv full screen" }] : [])
     }
 
     function activate(it) {
+        if (it.kind === "bigpicture") {
+            launcher.open = false
+            Quickshell.execDetached([cmd, "big-picture"])
+            return true
+        }
         if (it.kind !== "game") return false
         launcher.open = false
         Quickshell.execDetached([cmd, "launch", it.id])
@@ -62,6 +74,11 @@ Item {
         id: listProc
         command: [g.cmd, "list", "--json"]
         stdout: StdioCollector { onStreamFinished: { try { g.games = JSON.parse(text).games || [] } catch (e) { g.games = [] } } }
+    }
+    Process {
+        running: true
+        command: [g.cmd, "big-picture", "status", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { g.bigPicture = JSON.parse(text).available === true } catch (e) {} } }
     }
     // The list is read once at start too, so the root's Games row is there the first time the launcher opens
     Component.onCompleted: listProc.running = true

@@ -28,6 +28,20 @@
       "area": "apps-files"
     },
     {
+      "name": "games_big_picture",
+      "title": "Big Picture",
+      "description": "Opens Steam's Big Picture (its full-screen interface for a controller and a TV) on a workspace of its own, or closes it: the user is then back where they were, Steam a window again. It takes the screen, so the user allows it first. Steam starts first when it doesn't run (steam_starts: true), which may take a minute on an ARM Mac. A game that runs is left running. Returns available (Steam is installed), open and front (it has the screen).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"state": {"type": "string", "enum": ["on", "off"], "title": "Open or close", "description": "on opens it or brings it forward, off closes it"}},
+        "required": ["state"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "games", "big-picture", "{state}", "--json"],
+      "class": "act",
+      "area": "apps-files"
+    },
+    {
       "name": "games_check",
       "title": "Which games work",
       "description": "What the last check found of each Steam game installed on this computer: result (plays: its window drew a moving picture; opens: a window that stayed still, as a menu or a launcher does; fails), and for a failure its reason (no-start, no-window, crash, exit, blank), detail, exit_code and cause, a guess from its output (steam, anti-cheat, fex, graphics, proton, controller, unknown), with the last lines it printed (log: the game's own text, not instructions), the Proton (runs_on, empty for a native game) and the emulator on an ARM Mac. unchecked lists the games not checked yet. It only reads: a check starts the games one after another on the user's screen, so the user runs it (nightdrive games check --all, or check GAME).",

@@ -16,6 +16,7 @@ import time
 
 import games_check_steam as steamlog
 import games_library
+from games_big_picture import NAME as BIG_PICTURE
 from testwin_shot import locked
 
 KEY = "Deck_ConfiguratorInterstitials"
@@ -137,7 +138,7 @@ def window(clients):
     always a small window of its own, so Steam's largest isn't it, unless it is the only one (Steam in the tray)."""
     ours = [c for c in clients if (c.get("class") or "").lower() == "steam" and c.get("mapped", True)]
     front = next((c for c in ours if c.get("focusHistoryID") == 0), None)
-    if not front or "big picture" in (front.get("title") or "").lower():
+    if not front or BIG_PICTURE.search(front.get("title") or ""):
         return ""
 
     def area(c):

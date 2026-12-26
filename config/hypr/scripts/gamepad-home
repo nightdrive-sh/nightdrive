@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The controller's Xbox button opens Games (#3530), and the controller moves in it: the Games app (plugins/games,
-`games home`) while it is installed, else the Launcher's Games page.
+"""The controller's Xbox button (xbox_button.py): a press opens Games (#3530), and the controller moves in it: the Games app
+(plugins/games, `games home`) while it is installed, else the Launcher's Games page. Held, it opens Steam's Big Picture
+(#5946). Both are the user's to choose; held in a game or in Big Picture it always goes back to the desktop.
 Run by nightdrive-gamepad.service. Reads every game controller's evdev device (an Xbox controller over Bluetooth or
 USB, a PlayStation one: whatever has a home button and A), picking up one that connects later or again.
 
@@ -11,7 +12,8 @@ as Games closes or loses the focus, by B, a game starting, Esc or a click: while
 Steam's notices before a game (games_notices.py, #5940): "Grab a controller" is turned off in Steam's own settings once a
 controller is here and Steam isn't running. While another one holds a start, A goes on and B cancels: Steam hears the
 controller itself where it knows it, so the press is given as a key only when the notice is still there a moment later.
-While a Steam game runs the button is the Steam overlay's (games_library.steam_game_running), so nothing happens here.
+While a Steam game runs, or Big Picture is in front, a press is Steam's (games_library.steam_game_running), so nothing happens here.
+With Controllers (plugins/controllers) an Xbox controller is its own on the desktop, and comes here in a game and Big Picture.
   gamepad-home            run (the service)
   gamepad-home devices    the controllers it would read"""
 
@@ -23,8 +25,10 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import games_big_picture  # noqa: E402
 import games_library  # noqa: E402
 import games_notices  # noqa: E402
+import xbox_button  # noqa: E402
 
 try:
     import evdev
@@ -38,7 +42,6 @@ POLL_ARMED = 0.5      # s between asks whether Games is still open, while the co
 REPEAT_DELAY = 0.40   # s a direction is held before it repeats, then every REPEAT_EVERY
 REPEAT_EVERY = 0.12
 STICK_AT = 0.55       # how far the left stick goes (of its half range) to count as up or down
-HOME_DEBOUNCE = 0.35  # s: one press may come as both BTN_MODE and KEY_HOMEPAGE, or from Steam's virtual pad too
 ANSWER_AFTER = 0.8    # s Steam has to take A or B at its notice itself, before it gets the key
 SKIP_EVERY = 20.0     # s between tries to turn Steam's "Grab a controller" off, while Steam runs
 HOME_KEYS = {E.BTN_MODE, E.KEY_HOMEPAGE}
@@ -105,7 +108,7 @@ class Pads:
         self.next_repeat = 0.0
         self.hat = (0, 0)     # the d-pad's and the stick's own directions (x, y: -1, 0, 1), each apart
         self.stick = (0, 0)
-        self.last_home = 0.0
+        self.button = xbox_button.Button(self.home)
         self.next_poll = 0.0
         self.notices = games_notices.Waiting()
         self.asked = ""       # the game a notice of Steam's holds
@@ -130,6 +133,7 @@ class Pads:
     def drop(self, path):
         dev = self.devs.pop(path, None)
         if dev:
+            self.button.lost(dev)
             try:
                 dev.close()
             except OSError:
@@ -173,16 +177,22 @@ class Pads:
         if self.armed and ipc(self.app, "pad", button) != "ok":
             self.arm(False)
 
-    def home(self):
-        now = time.monotonic()
-        if now - self.last_home < HOME_DEBOUNCE:
-            return
-        self.last_home = now
-        if not self.armed and games_library.steam_game_running():
-            return
-        if not self.armed:   # the app while it is installed, else the Launcher's page
-            self.app = os.path.isfile(GAMES_DESKTOP) and os.access(GAMES_APP, os.X_OK)
-        self.arm(ipc(self.app, "home") == "open")
+    def home(self, action):
+        """What the button does on the desktop. Whether Big Picture may open now (the button's own doing)"""
+        if action == xbox_button.BIG_PICTURE:
+            if self.armed and not self.app:
+                ipc(self.app, "home")       # the Launcher's page closes; the app is closed as Big Picture opens
+            self.arm(False)
+            try:
+                games_big_picture.on()
+            except (OSError, RuntimeError) as e:
+                tell("Big Picture didn't open", str(e))
+            return True
+        if action == xbox_button.GAMES:
+            if not self.armed:   # the app while it is installed, else the Launcher's page
+                self.app = os.path.isfile(GAMES_DESKTOP) and os.access(GAMES_APP, os.X_OK)
+            self.arm(ipc(self.app, "home") == "open")
+        return False
 
     def direction(self):
         x, y = self.hat if self.hat != (0, 0) else self.stick
@@ -200,10 +210,13 @@ class Pads:
         return -1 if pos < -STICK_AT else 1 if pos > STICK_AT else 0
 
     def event(self, dev, ev):
-        if ev.type == E.EV_KEY and ev.value == 1:
-            if ev.code in HOME_KEYS:
-                self.home()
-            elif self.asked and not self.armed and ev.code in (E.BTN_SOUTH, E.BTN_EAST):
+        if ev.type == E.EV_KEY and ev.code in HOME_KEYS:
+            if ev.value == 1:
+                self.button.down(dev, ev.code, self.armed)
+            elif ev.value == 0:
+                self.button.up(dev, ev.code)
+        elif ev.type == E.EV_KEY and ev.value == 1:
+            if self.asked and not self.armed and ev.code in (E.BTN_SOUTH, E.BTN_EAST):
                 self.reply = (ev.code == E.BTN_SOUTH, time.monotonic() + ANSWER_AFTER)
             elif self.armed and button_name(ev.code, dev.info.vendor):
                 self.send(button_name(ev.code, dev.info.vendor))
@@ -229,6 +242,7 @@ class Pads:
 
     def tick(self):
         """Repeats a held direction, and lets the controllers go once Games has closed some other way."""
+        self.button.tick()
         now = time.monotonic()
         if self.reply and now >= self.reply[1]:
             yes, self.reply = self.reply[0], None
@@ -243,11 +257,13 @@ class Pads:
                 self.arm(False)
 
     def timeout(self):
-        now = time.monotonic()
-        if not self.armed:
-            return max(0.01, self.reply[1] - now) if self.reply else RESCAN
-        nxt = min(self.next_poll, self.next_repeat if self.held else self.next_poll)
-        return max(0.01, nxt - now)
+        due = [self.button.due()]
+        if self.reply:
+            due.append(self.reply[1])
+        if self.armed:
+            due += [self.next_poll] + [self.next_repeat] * bool(self.held)
+        due = [at for at in due if at is not None]
+        return max(0.01, min(due) - time.monotonic()) if due else RESCAN
 
     def run(self):
         last_scan = 0.0

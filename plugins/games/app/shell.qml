@@ -15,6 +15,7 @@ import "kit/FilePath.js" as FilePath
 // own in Steam too, the uninstalled ones dimmed; A on one of those, twice, opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
 // A game's page (#5940; GamePage.qml), what is known of the picked one and what can be done with it: I, or the controller's X.
+// Beside the name, Steam's Big Picture (#5946; BigPictureButton.qml): B, or the Xbox button held (the core's gamepad-home).
 // At the top right the switch of Game Mode while playing (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
 // controller's Y. On a machine without the performance profile it isn't there.
 ShellRoot {
@@ -183,6 +184,15 @@ ShellRoot {
             pixelSize: Math.round(c.logoSize * win.k)     // the kit's logo, growing with the window; not the UI font's scale
             anchors { left: parent.left; top: parent.top; leftMargin: win.margin; topMargin: Math.round(22 * win.k) }
         }
+        BigPictureButton {
+            anchors { left: title.right; leftMargin: Math.round(22 * win.k); verticalCenter: title.verticalCenter }
+            visible: store.bigPicture
+            c: win.look
+            k: win.k
+            tv: win.tv
+            room: tabs.x - x - Math.round(16 * win.k)
+            onClicked: store.openBigPicture()
+        }
         ViewTabs {
             id: tabs
             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: title.verticalCenter }
@@ -260,6 +270,7 @@ ShellRoot {
             Keys.onPressed: e => {
                 if (e.modifiers & ~Qt.ShiftModifier || e.isAutoRepeat) return
                 if (e.key === Qt.Key_M) gameMode.toggle()
+                else if (e.key === Qt.Key_B) store.openBigPicture()
                 else if (e.key === Qt.Key_I) { if (win.onPage) win.back(); else win.openPage() }
                 else return
                 e.accepted = true

@@ -6,6 +6,7 @@ import games
 import layouts
 import presses
 from holder import ABSENT, HELD, OWNER, WAITING
+from xbox_button import HOLD  # hypr/scripts, whose path games.py adds: the same button where this isn't installed
 
 SETTLE = 0.5            # s from a controller coming, or a game ending, to taking it, and between tries when it can't be had
 DELAY, EVERY = 0.40, 0.12       # s a direction or the volume is held before it repeats, and between the repeats
@@ -24,6 +25,7 @@ class Pad:
         self.there, self.readers = [], {}       # the device files of its kind, and the ones open
         self.actions, self.touched, self.pressed = {}, [0, ""], {}
         self.in_games = False                   # Games was opened from here, and may still be in front
+        self.holds = {}                         # a button that does another thing held (`held`) -> [when it is, its value]
         self.repeats = {}                       # a control -> [when it is due, what it does again]
         self.ways, self.scrolls, self.scrolled = {}, {}, 0.0    # a stick -> its direction; -> its speed
 
@@ -38,6 +40,7 @@ class Pad:
 
     def rest(self):
         """Nothing is held any more"""
+        self.holds = {}
         self.repeats, self.ways = {}, {}
         if self.scrolls:
             self.scrolls = {}
@@ -95,7 +98,7 @@ class Pad:
         due = [self.games.wait(now)]
         if self.there and self.state != OWNER and self.missing():
             due.append(max(0.05, self.since + SETTLE - now))
-        due += [max(0.0, at - now) for at, _ in self.repeats.values()]
+        due += [max(0.0, at - now) for at, _ in [*self.repeats.values(), *self.holds.values()]]
         if self.scrolls:
             due.append(max(0.0, self.scrolled + FRAME - now))
         return min((d for d in due if d is not None), default=None)
@@ -117,9 +120,12 @@ class Pad:
             return
         for e in events:
             if e[0] == "press":
-                self.press(e[1], e[2], now)
+                self.down(e[1], e[2], now)
             elif e[0] == "release":
                 self.repeats.pop(e[1]["id"], None)
+                held = self.holds.pop(e[1]["id"], None)
+                if held:                # let go before it was a hold
+                    self.press(e[1], held[1], now)
             else:
                 self.move(e[1], e[2], e[3], now)
 
@@ -127,18 +133,25 @@ class Pad:
         self.touched = [self.touched[0] + 1, c["id"]]
         self.send(layouts.topic(self.device, c["id"]), {"device": self.device.id, "control": c["id"], "name": c["name"], **more})
 
-    def press(self, c, value, now):
+    def down(self, c, value, now):
         cid = c["id"]
         if "keys" in c and len(c["keys"]) > 1:
             last, self.pressed[cid] = self.pressed.get(cid, -ONCE), now
             if now - last < ONCE:
                 return
+        if "held" in c:
+            self.holds[cid] = [now + HOLD, value]
+        else:
+            self.press(c, value, now)
+
+    def press(self, c, value, now):
+        cid = c["id"]
         self.desk.stir()
         self.tell(c, now, value=round(value * 100))
         action = self.actions.get(cid, "")
         presses.press(action, self.desk, self.start, games=cid if self.in_games and cid in GAMES_OWN else "")
         # Not over at Back, which may only leave a game's page: whether Games is still in front is asked at each press
-        if action in ("desktop.games", "desktop.launcher"):
+        if action in ("desktop.games", "desktop.launcher", "desktop.bigpicture"):
             self.in_games = action == "desktop.games"
         if action in REPEATS:
             self.repeats[cid] = [now + DELAY, lambda: self.act(action)]
@@ -170,6 +183,10 @@ class Pad:
 
     def tick(self, now):
         self.games.tick(now)
+        for cid, (at, value) in list(self.holds.items()):
+            if now >= at:
+                del self.holds[cid]
+                self.press(self.device.controls[self.device.controls[cid]["held"]], value, now)
         for r in list(self.repeats.values()):
             if now >= r[0]:
                 r[0] = now + EVERY

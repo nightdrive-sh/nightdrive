@@ -50,6 +50,7 @@ def command(kind, target=""):
     """The argv of an action, None for one that has none; claude.run's is runs.py's"""
     return {
         "desktop.launcher": ["qs", "ipc", "call", "launcher", "toggle"], "desktop.games": ["bash", "-c", GAMES],
+        "desktop.bigpicture": [f"{BIN}/nightdrive", "games", "big-picture"],
         "window.next": lua("window(1)"), "window.previous": lua("window(-1)"),
         "workspace.next": ["hyprctl", "eval", 'require("workspace-cycle").go(1)'],
         "workspace.previous": ["hyprctl", "eval", 'require("workspace-cycle").go(-1)'],

@@ -25,9 +25,11 @@ class MappingTest(unittest.TestCase):
 
     def test_every_device_file_is_whole(self):
         for d in layouts.load():
+            held = [c["held"] for c in d.controls.values() if "held" in c]
+            self.assertLessEqual(set(held), set(d.controls))
             for cid, c in d.controls.items():
                 self.assertIn(c["for"], ("turn", "press", "move"), cid)
-                self.assertTrue(c["midi"] if d.midi else c.get("keys") or c.get("axes"), cid)
+                self.assertTrue(c["midi"] if d.midi else c.get("keys") or c.get("axes") or cid in held, cid)
                 self.assertTrue(0 <= c["x"] and c["x"] + c["w"] <= d.data["w"] and c["y"] + c["h"] <= d.data["h"], cid)
             for cid, a in d.start.items():
                 self.assertIsNone(mapping.problem(d.controls[cid], a), cid)

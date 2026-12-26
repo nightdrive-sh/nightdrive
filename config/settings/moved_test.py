@@ -44,6 +44,8 @@ CHOICES = [
     ("displays", "keyboard-backlight", ["Right"], "cat ~/light-kbd", "50", "echo 20 > ~/light-kbd", "20%"),
     ("sound", "dictation-media", ["Down", "Return"], SCRIPTS + "dictate-media --json | jq -r .mode", "lower", SCRIPTS + "dictate-media set keep", "Keep playing"),
     ("system", "game-mode", ["Down", "Down", "Return"], "cat ~/profile", "performance", SCRIPTS + "game-mode off", "Off"),
+    ("system", "xbox-button", ["Down", "Return"], NDS + "get controllers xbox.guide", "desktop.bigpicture", NDS + "set controllers 'xbox.guide=\"\"'", "Nothing"),
+    ("system", "xbox-button-held", ["Up", "Return"], NDS + "get controllers xbox.hold", "desktop.games", NDS + "set controllers xbox.hold=", "Big Picture"),
     ("claude", "claude-writes-model", ["Down", "Return"], "jq -r .model " + "~/.local/state/nightdrive/claude-write.json", "opus",
      SCRIPTS + "claude-write set model haiku", "Haiku"),
     ("sound", "volume", ["Right"], "wpctl get-volume @DEFAULT_AUDIO_SINK@", "Volume: 0.45", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.80", "80%"),

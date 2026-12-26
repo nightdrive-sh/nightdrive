@@ -21,7 +21,7 @@
       "name": "xbox.*",
       "kind": "event",
       "area": "signals",
-      "summary": "A control of an Xbox controller used while no game runs, each its own topic: xbox.a, .b, .x, .y, .lb, .rb (bumpers), .lt, .rt (triggers), .guide (the Xbox button), .view, .menu, .share, .up, .down, .left, .right (the d-pad), .ls and .rs (the sticks). A button sends as it goes down, a trigger past its middle, a stick once for each push in a direction. Sent whether the control has an action or not.",
+      "summary": "A control of an Xbox controller used while no game runs, each its own topic: xbox.a, .b, .x, .y, .lb, .rb (bumpers), .lt, .rt (triggers), .guide (the Xbox button), .hold (the Xbox button held down), .view, .menu, .share, .up, .down, .left, .right (the d-pad), .ls and .rs (the sticks). A button sends as it goes down (the Xbox button as it is let go, or once it has been held), a trigger past its middle, a stick once for each push in a direction. Sent whether the control has an action or not.",
       "data": {
         "device": "the controller's id (xbox)",
         "control": "the control's id (a, lb, ls)",

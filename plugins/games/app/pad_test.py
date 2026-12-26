@@ -22,6 +22,7 @@ WAYS = {"left": ("ABS_HAT0X", -1), "right": ("ABS_HAT0X", 1), "up": ("ABS_HAT0Y"
 class Pad(draftapp.Base):
     name = "games"
     fields = """
+            function bigPicture(): void { store.openBigPicture() }
             function read(): string {
                 return JSON.stringify({ ready: store.loaded, view: win.view, game: (win.picked || {}).name || "", page: win.onPage,
                                         row: win.onPage ? gamePage.rows[gamePage.at].id : "", facts: gamePage.facts, error: store.error })
@@ -36,7 +37,7 @@ class Pad(draftapp.Base):
         (home / "games.json").write_text(json.dumps({"games": games}))
         script = home / ".config/hypr/scripts/games"
         script.parent.mkdir(parents=True)
-        script.write_text('#!/bin/sh\nif [ "$1" = list ]; then exec cat "$HOME/games.json"; fi\necho "$*" >> "$HOME/asked"\n[ -e "$HOME/broken" ] && { echo "Steam is away" >&2; exit 1; }\necho "{}"\n')
+        script.write_text('#!/bin/sh\nif [ "$1" = list ]; then exec cat "$HOME/games.json"; fi\n[ "$1 $2" = "big-picture status" ] && { echo "{\\"available\\": true}"; exit; }\necho "$*" >> "$HOME/asked"\n[ -e "$HOME/broken" ] && { echo "Steam is away" >&2; exit 1; }\necho "{}"\n')
         script.chmod(0o755)
 
     def setUp(self):
@@ -101,6 +102,11 @@ class Pad(draftapp.Base):
         self.press("x", "a")
         self.closed()
         self.assertEqual(self.asked(), ["launch steam:0 --json"])
+
+    def test_big_picture(self):
+        """Offered once the command has said Steam is here"""
+        self.assertTrue(until(lambda: self.ipc("bigPicture") or self.asked()))
+        self.assertEqual(set(self.asked()), {"big-picture"})
 
     def test_back_goes_out(self):
         self.press("x", "b")

@@ -14,6 +14,7 @@ screen and the controller.
 | `Enter` | A | Play it; one not installed: twice to install |
 | `I` | X (PlayStation: square) | The game's page, and back |
 | `Tab`, `⇧Tab` | LB, RB | Installed · Library |
+| `B` | Xbox button held | [Big Picture](#big-picture) |
 | `M` | Y (PlayStation: triangle) | Game Mode while playing, on or off |
 | `Esc` | B | Back from a page; close |
 | | Xbox button again | Close |
@@ -24,8 +25,18 @@ screen and the controller.
 - **A game already running:** A switches to its window instead of starting it again.
 - **Steam's games open full screen** on a workspace of their own. ⌘Tab goes to the desktop and back, ⌘⇧F takes one out of full screen, ⌘Q pressed twice quits it, and you return to where you started it.
 - **Game Mode while playing** turns CPU power saving off while a game runs, so it stutters less.
-- **The Xbox button** opens Games from any controller that has one (Xbox, PlayStation), over Bluetooth or a cable.
+- **The Xbox button** opens Games from any controller that has one (Xbox, PlayStation), over Bluetooth or a cable. Held, it opens Big Picture. Settings › System › Game controller changes either: Games, Big Picture or nothing (with [Controllers](../controllers/README.md), the Launcher too).
 - **Rules:** "when a game starts, turn Do Not Disturb on".
+
+## Big Picture
+
+Steam's full screen for the sofa, on a workspace of its own: hold the Xbox button, or pick Big Picture in Games or the
+Launcher. Steam starts first if it isn't running.
+
+- **Back:** hold the Xbox button again. Big Picture closes, and the desktop is as you left it.
+- **A game started there** closes back to it.
+- **From a game to the desktop:** hold the button. The game keeps running, and holding it again takes you back. This works whatever you chose for the button in Settings; a press in a game or in Big Picture is Steam's own menu.
+- **From a terminal:** `nightdrive games big-picture` (`off`, `toggle`, `status --json`). Claude can open and close it once you allow it.
 
 ## Does it work here?
 
@@ -48,7 +59,7 @@ and quit a game you have open. On an ARM Mac each game waits for its [turn on th
 - **A running game** says so under its cover, and the Launcher and `nightdrive games launch` switch to it too. Games knows its window by the `StartupWMClass` in its `.desktop` file, or by having started it.
 - **Game Mode** goes on when a game starts and off when it ends, and its switch at the top right says Active meanwhile. It uses more power and battery. Settings has the same choice and Always ([Game Mode](../../docs/desktop.md#games)). No switch: this computer has no performance profile (tuned-ppd).
 - **Steam's "Grab a controller"** no longer holds a start: once a controller is connected and Steam isn't running, Nightdrive ticks Steam's own "Don't show this on future games". When Steam shows another notice before a game, A goes on and B cancels. Its licences and conflicts of saves are answered in Steam.
-- **The Xbox button** works after the controller reconnects too. While a Steam game runs, the button is Steam's; while Games shows, the controller moves only in it, and a game behind it doesn't see the presses. With [Controllers](../controllers/README.md) installed, an Xbox controller works the whole desktop: its View button opens Games, the left stick picks (the d-pad is the volume), and the other buttons are as above. Pairing a controller: [Bluetooth](../../docs/top-bar.md#bluetooth).
+- **The Xbox button** works after the controller reconnects too. While a Steam game runs, a press is Steam's; while Games shows, the controller moves only in it, and a game behind it doesn't see the presses. With [Controllers](../controllers/README.md) installed, an Xbox controller works the whole desktop: its Xbox button opens Games here too, the left stick picks (the d-pad is the volume), and the other buttons are as above. Pairing a controller: [Bluetooth](../../docs/top-bar.md#bluetooth).
 - **A cover of your own** for a game that isn't Steam's: in its `.desktop` file (`~/.local/share/applications`), `X-Nightdrive-Cover=/path/cover.png`, a 2:3 picture such as 600×900, and if you like `X-Nightdrive-Hero=/path/backdrop.png`, a wide one shown behind the covers (without it, the cover is). Without them the card shows the game's icon.
 - **The Launcher** has the same games without the covers: Launcher › Games, and searching finds Steam's games by name. Without this app, the Xbox button opens that page instead.
 - **Commands:** `nightdrive games` lists the games (`--json`; `games list --all` adds the ones you own in Steam but haven't installed) and `nightdrive games launch ID` starts one, or opens Steam's install dialog. `games` opens the window, `games quit` closes it. `nightdrive games check` says which work here. Claude can list them and, once you allow it, start or install one.

@@ -11,6 +11,7 @@ SettingsPage {
     PrinterPrefs { id: printers }
     BatteryPrefs { id: battery; active: page.active }
     GameModePrefs { id: game }
+    XboxButtonPrefs { id: xbox }
 
     readonly property var charge: battery.charge
     function channelName(id) { return (channel.channels.find(c => c[0] === id) || [])[1] || "" }
@@ -45,6 +46,8 @@ SettingsPage {
             : [{ id: "none", kind: "info", name: printers.looking ? "Looking for printers…" : "No printers on this network", glyph: "printer", wraps: true, note: printers.noneSaid }],
             printers.jobs.map(job), printers.printers.map(testPage))
 
+    function xboxButton(key) { return { kind: "choice", value: xbox.value(key), text: xbox.name(key), options: xbox.options(key), pick: v => xbox.set(key, v) } }
+
     controls: ({
         "computer-name": { kind: "text", value: computer.name, off: computer.name === "" || computer.busy, save: v => computer.set(v), action: "Rename",
             note: computer.busy ? asking : computer.error || undefined, hint: "Phones and other computers see it. Renaming may ask for your password." },
@@ -65,6 +68,8 @@ SettingsPage {
         "low-power-mode": { kind: "switch", on: battery.lowOn, set: on => battery.setLow(on), off: !battery.lowAvailable },
         "low-power-suggest": { kind: "switch", on: battery.suggest, set: on => battery.setSuggest(on), off: !battery.lowAvailable },
         "game-mode": { kind: "choice", value: game.mode, text: game.name + (game.onNow ? " · on now" : ""), off: !game.available || game.busy, pick: v => game.set(v),
-            options: game.modes.map(m => ({ id: m[0], name: m[1], detail: m[0] === "playing" && !game.games ? "Needs Games" : "" })) }
+            options: game.modes.map(m => ({ id: m[0], name: m[1], detail: m[0] === "playing" && !game.games ? "Needs Games" : "" })) },
+        "xbox-button": xboxButton("xbox.guide"),
+        "xbox-button-held": xboxButton("xbox.hold")
     })
 }

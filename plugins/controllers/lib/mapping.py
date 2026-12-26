@@ -33,6 +33,7 @@ ACTIONS = {
     "deck.like": {"for": "press", "group": "Deck", "name": "Like the song", "icon": "heart", "short": "Like"},
     "desktop.launcher": {"for": "press", "group": "Desktop", "name": "Launcher", "icon": "rocket"},
     "desktop.games": {"for": "press", "group": "Desktop", "name": "Games", "icon": "gamepad-2"},
+    "desktop.bigpicture": {"for": "press", "group": "Desktop", "name": "Big Picture", "icon": "tv"},
     "window.next": {"for": "press", "group": "Desktop", "name": "Next window", "icon": "arrow-right"},
     "window.previous": {"for": "press", "group": "Desktop", "name": "Previous window", "icon": "arrow-left"},
     "workspace.next": {"for": "press", "group": "Desktop", "name": "Next workspace", "icon": "chevron-right"},

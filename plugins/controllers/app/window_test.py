@@ -91,9 +91,9 @@ class Window(unittest.TestCase):
 
     def test_the_xbox_controller(self):
         self.app.call("controllers", "pick", "xbox", "guide")
-        self.shows("Xbox button", "xbox.guide", "Launcher", "Next window", "Move", "Volume up")
+        self.shows("Xbox button", "xbox.guide", "Games", "Big Picture", "Launcher", "Next window", "Move", "Volume up")
         fake_home.told(self.app.env["XDG_RUNTIME_DIR"], xbox="held")
-        self.shows("Free · 16 of 18 controls have an action")
+        self.shows("Free · 17 of 19 controls have an action")
         self.app.call("controllers", "pick", "xbox", "ls")
         s = self.app.press("Return")
         self.assertEqual([r["text"].split(" | ")[0] for r in s["rows"]], ["No action", "Move in lists", "Scroll"], "a stick's only")

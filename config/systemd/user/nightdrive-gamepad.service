@@ -1,7 +1,7 @@
-# The controller's Xbox button opens Games, and the controller moves in it (hypr/scripts/gamepad-home,
+# The controller's Xbox button opens Games (held: Steam's Big Picture), and the controller moves in it (hypr/scripts/gamepad-home,
 # #3530). Idle until a controller connects: it looks for one every 2 s. On for everyone (link.sh enables it).
 [Unit]
-Description=Nightdrive: the controller's Xbox button opens Games
+Description=Nightdrive: the controller's Xbox button
 PartOf=nightdrive-session.target
 After=nightdrive-session.target
 

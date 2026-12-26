@@ -127,10 +127,11 @@ class PadTest(unittest.TestCase):
                 self.go(seconds)
 
     def test_the_done_when(self):
-        """The launcher and something in it, windows, Deck and the volume"""
+        """Games and something in it, windows, Deck and the volume"""
         self.held()
         self.press("KEY_HOMEPAGE")
-        self.assertEqual(self.started.pop(), ["qs", "ipc", "call", "launcher", "toggle"])
+        self.assertIn("games", self.started.pop()[-1])
+        self.pad.in_games = False
         self.device.send("ABS_Y", 65535)
         self.go(0.1)
         self.device.send("ABS_Y", 32768)
@@ -151,6 +152,35 @@ class PadTest(unittest.TestCase):
         self.go(0.05)
         self.assertEqual([a[-1].split()[-1] for a in self.started], ["toggle", "next", "up"])
         self.assertEqual([t for t, _ in self.signals], ["xbox." + c for c in ("guide", "ls", "a", "b", "rb", "lb", "x", "right", "up")])
+
+    def test_the_xbox_button_held(self):
+        self.held()
+        self.device.send("BTN_MODE", 1)
+        self.go(0.5)
+        self.assertEqual((self.started, self.signals), ([], []), "not known yet which it is")
+        self.assertLess(self.pad.wait(self.now), 0.3, "it wakes for it")
+        self.go(0.4)
+        self.assertEqual([a[-2:] for a in self.started], [["games", "big-picture"]])
+        self.device.send("BTN_MODE", 0)
+        self.go(0.5)
+        self.assertEqual((len(self.started), [t for t, _ in self.signals]), (1, ["xbox.hold"]), "one or the other")
+        self.pad.set_actions(mapping.actions(XBOX, {"xbox.guide": "desktop.launcher", "xbox.hold": ""}))
+        self.press("BTN_MODE")
+        self.assertEqual(self.started.pop(), ["qs", "ipc", "call", "launcher", "toggle"], "the user's own")
+        self.press("BTN_MODE", seconds=1)
+        self.assertEqual(len(self.started), 1, "nothing for the hold")
+
+    def test_big_picture_in_another_language(self):
+        self.assertTrue(games.game_of([{"class": "steam", "title": "Steam – Big-Picture-Modus"}], []))
+        self.assertTrue(self.games.tells(games.TITLE, "55d2,Steam – Big-Picture-Modus".encode()))
+
+    def test_big_picture_takes_it_while_the_button_is_down(self):
+        self.held()
+        self.device.send("BTN_MODE", 1)
+        self.go(0.8)
+        self.games.runs(self.now, {"class": "steam", "title": "Steam Big Picture Mode"})
+        self.go(0.1)
+        self.assertEqual((self.pad.state, self.pad.holds), ("owner", {}))
 
     def test_a_game_gets_it_untouched_and_gives_it_back(self):
         self.held()
@@ -208,7 +238,7 @@ class PadTest(unittest.TestCase):
 
     def test_games_has_its_own_buttons_while_it_is_open(self):
         self.held()
-        self.press("BTN_TR", "BTN_SELECT", "BTN_TR", "BTN_EAST", "BTN_NORTH", "KEY_HOMEPAGE", "BTN_TR")
+        self.press("BTN_TR", "KEY_HOMEPAGE", "BTN_TR", "BTN_EAST", "BTN_NORTH", "BTN_SELECT", "BTN_TR")
         plain, _, wrapped, page, _, last = self.started
         self.assertEqual((wrapped[4:], last), (["rb", *plain], plain))
         self.assertEqual(page[4], "x", "B may have left only a game's page: Games is asked still")
@@ -295,7 +325,7 @@ class PadTest(unittest.TestCase):
         for c in XBOX.controls.values():
             for k in c.get("keys", ()):
                 self.assertIn(k, E.ecodes)
-            self.assertTrue(c.get("keys") or c.get("axes"), c["id"])
+            self.assertTrue(c.get("keys") or c.get("axes") or c["id"] == "hold", c["id"])
 
 
 @unittest.skipUnless(gamepad.evdev, "needs python3-evdev")
@@ -319,7 +349,7 @@ class ServiceTest(unittest.TestCase):
                 time.sleep(0.02)
             device.send("BTN_MODE", 1)
             other.send(b"x")
-            self.assertEqual(presses.get(timeout=5)[:4], ["qs", "ipc", "call", "launcher"])
+            self.assertEqual(presses.get(timeout=5)[1:], ["games", "big-picture"], "held: the loop wakes for it by itself")
             with open(service.state_path()) as f:
                 self.assertEqual([(d["id"], d["state"]) for d in json.load(f)["devices"]], [("xbox", "held"), ("launchkey-mk3", "unread")])
         finally:

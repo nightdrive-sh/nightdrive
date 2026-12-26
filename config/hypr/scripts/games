@@ -10,6 +10,8 @@
   games check [--json]         what the last check found of each installed game: plays, opens (a still window) or fails
   games check --all | GAME…    start each of Steam's games (or those named, by id or name) for a moment, see whether its
                                window draws, close it, and keep the result (games_check.py); takes the screen meanwhile
+  games big-picture [on|off|toggle|status] [--json]
+                               Steam's Big Picture, full screen on a workspace of its own; off goes back to the desktop
   games steam-running          the appid of the Steam game running now, or nothing
 games_library.py finds them; gamepad-home (the Xbox button) opens the Launcher's Games page."""
 
@@ -20,6 +22,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import games_big_picture  # noqa: E402
 import games_check  # noqa: E402
 import games_library  # noqa: E402
 import games_running  # noqa: E402
@@ -146,6 +149,9 @@ def main(argv):
     if cmd == "check":
         # --all is the check's own here: every installed game of Steam's
         status = games_check.main(args[1:] + ["--all"] * show_all, as_json, games_library.all_games())
+        return usage() if status == 2 else status
+    if cmd == "big-picture":
+        status = games_big_picture.main(args[1:], as_json)
         return usage() if status == 2 else status
     if cmd == "steam-running":
         appid = games_library.steam_game_running()

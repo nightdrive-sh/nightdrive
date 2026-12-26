@@ -53,6 +53,26 @@ Item {
         }
     }
 
+    // Steam's Big Picture (#5946): offered where Steam is. The command
+    // closes this window itself, and says so when Steam has to start first
+    property bool bigPicture: false
+    function openBigPicture() {
+        if (!bigPicture || bigProc.running) return
+        s.error = ""
+        bigProc.running = true
+    }
+    Process {
+        id: bigProc
+        command: [s.cmd, "big-picture"]
+        stderr: StdioCollector { id: bigErr }
+        onExited: code => { if (code !== 0) s.error = bigErr.text.trim() || "Couldn't open Big Picture" }
+    }
+    Process {
+        running: true
+        command: [s.cmd, "big-picture", "status", "--json"]
+        stdout: StdioCollector { onStreamFinished: { try { s.bigPicture = JSON.parse(text).available === true } catch (e) {} } }
+    }
+
     Process {
         id: listProc
         command: [s.cmd, "list", "--all", "--json"]
