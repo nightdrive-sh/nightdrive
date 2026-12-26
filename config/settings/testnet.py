@@ -151,6 +151,8 @@ with open(FILE) as f:
 if sys.argv[1] == "status":
     print(json.dumps(status))
     sys.exit()
+if sys.argv[1] == "ping":
+    sys.exit("no reply")
 if os.path.exists(os.path.expanduser("~/refuse")):
     sys.exit("Access denied: checkprefs access denied")
 status["BackendState"] = "Running" if sys.argv[1] == "up" else "Stopped"
