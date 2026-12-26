@@ -154,6 +154,16 @@ class Suggest(unittest.TestCase):
         d = self.told(app)
         self.assertEqual((self.route(app)["plan"], d["kind"], d["place"]["charge"]), (None, "cafe", None))
 
+    def test_a_charge_that_no_longer_lasts_takes_the_suggestion_away(self):
+        app = self.open(car=SMALL, carStart=75, carLeastStop=5)
+        app.press("K")
+        self.told(app)
+        app.press("<")
+        self.assertTrue(self.route(app)["suggested"]["place"], "it lasts yet: nothing changes for it")
+        app.press(*["<"] * 7)
+        app.until(lambda s: (self.route(app)["plan"] or {}).get("stops"))
+        self.assertIsNone(self.route(app)["suggested"]["place"], "it was told by a trip with no charging")
+
     def test_beside_the_charger(self):
         app = self.open(car=SMALL, carStart=35, carLeastStop=5)
         app.press("E")          # the plan's own, worked out first

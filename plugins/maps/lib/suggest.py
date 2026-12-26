@@ -161,12 +161,14 @@ class Finder:
             for tiles in waytiles.groups(around, by, a, b, target, self.aside, wide > WIDE):
                 rows = [self._row(*f) for f in by.passed(self._places(around.services(tiles)), self.aside)]
                 rows = sorted((r for r in rows if a <= r["at"] <= b and (r["id"], r["at"]) not in done), key=lambda r: _cost(r, target))
-                # The next ones only where the best are closed
-                while rows and self.asked < ASKED + (not out):
-                    batch, rows = rows[:services.LISTED // 2], rows[services.LISTED // 2:]
+                # The next ones only where the best are all closed, and once: the other spots are to have their turn too
+                for batch in (rows[:services.LISTED // 2], rows[services.LISTED // 2:services.LISTED]):
+                    if not batch or self.asked >= ASKED + (not out):
+                        break
                     done |= {(r["id"], r["at"]) for r in batch}
-                    out += self.opened(batch)
-                    if good():
+                    found = self.opened(batch)
+                    out += found
+                    if found:
                         break
                 if good() >= ENOUGH or self.asked >= ASKED + (not out):
                     return out

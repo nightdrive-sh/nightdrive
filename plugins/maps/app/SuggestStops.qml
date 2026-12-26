@@ -34,7 +34,7 @@ Item {
     // What the charging goes by: with another charge at the start or another plan, what was found by it or is being asked isn't so
     readonly property string charged: plan ? plan.asked + plan.valued : ""
     onChargedChanged: {
-        if (place && (place.charge || place.had !== undefined)) drop()
+        if (place && (place.charge || place.had !== undefined || place.arrive !== place.at || plan && plan.needed)) drop()
         else if (finder.busy) { finder.drop(); turn = 0; if (!place) go() }
     }
     function drop() { finder.drop(); weigher.drop(); found = null; kind = null; waits = false; turn = 0 }
@@ -68,7 +68,8 @@ Item {
         target: root.plan
         function onFoundChanged() { if (root.waits) root.go() }
         function onTroubleChanged() { if (root.waits) root.go() }
-        function onNeededChanged() { if (root.waits) root.go() }        // the charge lasts after all
+        // The charge lasts after all; or it doesn't any more, and one comes later than was told
+        function onNeededChanged() { if (root.waits) root.go(); else if (root.place) root.drop() }
     }
     onPlanChanged: if (waits) go()
 

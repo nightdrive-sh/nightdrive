@@ -145,6 +145,14 @@ class Suggest(unittest.TestCase):
         self.places(*[(f"Shut {i}", 6, 20 + i, shut) for i in range(30)], *[(f"Open {i}", 6, 400 + 40 * i, OPEN) for i in range(3)])
         self.assertEqual(suggest.suggest(self.trip(12), "food")["place"]["name"], "Open 0")
 
+    def test_one_big_town_leaves_the_next_their_turn(self):
+        towns = [("town", "T", 180000 * 111320 / 110574, 0)] + [("village", f"V{k}", k * 111320 / 110.574, 0) for k in range(156, 204, 6)]
+        for tags in (OPEN, {"opening_hours": "Mo-Su off"}):
+            self.places(*[(f"Town {i}", 180, 1000 + 5 * i, tags) for i in range(90)], ("Roadside", 192, 100, OPEN), towns=towns)
+            with tempfile.TemporaryDirectory() as cache, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": cache}):
+                d = suggest.suggest(self.trip(500), "food")
+            self.assertEqual(d["place"] and d["place"]["name"], "Roadside", tags)
+
     def test_the_clock_over_a_change_of_it(self):
         late = datetime(2026, 10, 24, 23, tzinfo=ZoneInfo("Europe/Helsinki")).timestamp()
         self.assertEqual(self.trip(500, now=late).clock({"lat": LAT, "lng": LNG}, "fi", 8 * 3600).hour, 6)
