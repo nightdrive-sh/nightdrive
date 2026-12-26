@@ -49,7 +49,7 @@ const look = () => {
            font: "Inter", icons: "lucide", lang };
 };
 
-async function load(el, hear) {
+async function load(el, hear, wanted) {
   if (!document.querySelector("link[href='/maps/map.css']")) {
     const css = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/maps/map.css" });
     document.head.append(css);
@@ -58,6 +58,7 @@ async function load(el, hear) {
   const [mod, worker] = await Promise.all([import("./maps/map.js"), fetch("/maps/vendor/maplibre-gl-worker.mjs").then(r => r.blob()),
     // the marks are drawn once, with whatever font there is by then
     ...["500 14px Inter", "600 14px Inter", "14px lucide"].map(f => document.fonts.load(f).catch(() => {}))]);
+  if (!wanted()) return;           // closed meanwhile: another opening's map may be there already
   mod.addProtocol("kept", fetched);
   mod.begin(el, hear, URL.createObjectURL(new Blob([worker], { type: "text/javascript" })),
             { transformRequest: url => ({ url: url.replace(/^https:/, "kept:") }) });
@@ -88,7 +89,7 @@ export async function show(el, view, hear) {
     if (said.tiles) { map.some = true; map.failed = false; }
     if (said.error) map.failed = true;
     hear(said);
-  });
+  }, () => mine === shown);
   if (mine !== shown) return false;
   maps.start(look(), view);
   return true;

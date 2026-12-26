@@ -57,7 +57,7 @@ export function openMaps(place) {
   el.addEventListener("leave", back);         // the top bar's ← (viewbar.js)
   const field = body.querySelector(".af-find input");
   // A place picked while the last letter's pause runs ends the search: its card isn't covered by the answer
-  wireSearch(el, { find: text => { if (view.typed || !text) search(text); }, delay: TYPING_MS });
+  wireSearch(el, { find: text => { if (view.typed || !text && view.searching) search(text); }, delay: TYPING_MS });
   // Enter opens the first one, now or once it is found. Only this, not wireSearch's own search again over its card
   el.addEventListener("submit", e => {
     e.preventDefault();
@@ -65,12 +65,13 @@ export function openMaps(place) {
     blur();
     const words = tidy(field.value);
     if (words === view.words && view.found.length) return result(0);
-    if (words !== view.words || view.answered || view.wrong) search(words);
+    if (words !== view.words || view.answered || view.wrong || view.asked?.signal.aborted) search(words);
     view.first = true;
   }, true);
   field.addEventListener("focus", () => {
     view.searching = true;
-    if (view.words && !view.answered) search(view.words); else render();       // one that was cut short
+    const words = tidy(field.value);
+    if (words !== view.words || words && !view.answered) search(words); else render();       // one that was cut short
   });
   field.addEventListener("input", () => { view.first = false; view.typed = true; if (!field.value.trim()) search(""); });
   // Its head always, the rest only from its top: a long card scrolls
