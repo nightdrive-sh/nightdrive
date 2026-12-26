@@ -4,6 +4,8 @@
 - A file's name comes from the place, so the same one saved on two computers is one file, and meets here also without an
   agreed version. A field only one side changed takes that; one both did, the later's; two notes are both kept, one under
   the other (favstore.merge). Notes too long for one: the Hub's stays, this side is put aside (the default).
+- order.json is the order the user has put them in (plugins/maps/lib/favorder.py): the later one, with what only the other
+  has in it.
 - The sync reads and writes under Maps' own lock, and the files are private (mode 600).
 - A file that isn't a favourite (cut off, edited by hand) is neither sent nor taken: `nightdrive hub status` says so.
 - One removed on another computer goes to the Hub's trash here (the default). The last one removed empties the folder on
@@ -20,7 +22,8 @@ REPO = Path(__file__).resolve().parents[3]       # resolve(): ~/.config/hub is a
 # The plugins the desktop has on, one id a line (bin/nightdrive.d/plugins.sh › plugins_installed)
 PLUGINS_ON = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive/plugins"
 
-store = apps.plugin_module(REPO / "plugins/maps/lib", "favstore")
+favorder = apps.plugin_module(REPO / "plugins/maps/lib", "favorder")
+store = favorder.store
 file_lock = apps.plugin_module(REPO / "plugins/tasks/lib", "file_lock")
 
 
@@ -48,12 +51,18 @@ class MapsRule(apps.Rule):
         return str(store.root())
 
     def accept(self, path):
-        return path.endswith(".json") and bool(store.KEY.fullmatch(key_of(path)))
+        return path == favorder.NAME or path.endswith(".json") and bool(store.KEY.fullmatch(key_of(path)))
 
     def keeps_base(self, path):
         return self.accept(path)
 
     def merge(self, path, base, mine, theirs):
+        if path == favorder.NAME:
+            m, t = favorder.parse(mine), favorder.parse(theirs)
+            if not m or not t:
+                return mine if m else None
+            both = favorder.merge(m, t)
+            return theirs if both == t else favorder.dump(both).encode("utf-8")
         key = key_of(path)
         m, t = store.parse(mine, key), store.parse(theirs, key)
         if m and not t:
@@ -66,6 +75,8 @@ class MapsRule(apps.Rule):
         return theirs if both == t else store.dump(both).encode("utf-8")
 
     def refuses(self, path, data):
+        if path == favorder.NAME:
+            return None if favorder.parse(data) else "it isn't an order Maps can read"
         return None if store.parse(data, key_of(path)) else "it isn't a place Maps can read"
 
     def locked(self):

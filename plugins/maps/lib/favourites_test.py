@@ -18,7 +18,8 @@ CAFE = {"id": "N1", "name": "Café Å", "kind": "Café", "glyph": "coffee", "lat
         "full": ["Street 1", "Testby"], "brief": "Street 1, Testby", "cc": "fi", "zoom": 16.5, "box": None}
 
 
-class Command(unittest.TestCase):
+class Home(unittest.TestCase):
+    """A throwaway home and its command (favorder_test.py's too)"""
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -45,6 +46,8 @@ class Command(unittest.TestCase):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"places": list(rows)}))
 
+
+class Command(Home):
     def test_saved_changed_removed_and_back(self):
         f = self.ask("save", given={**CAFE, "details": {"phones": ["1"]}})["saved"]
         self.assertNotIn("details", f)

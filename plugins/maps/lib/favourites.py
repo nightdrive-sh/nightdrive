@@ -2,11 +2,12 @@
 """Maps' favourites (#5932): the places you saved, and with them your Places that have a centre (`nightdrive places`), as one
 list. The window reads and changes them through this; `maps favourites` (bin/maps) shows them in a terminal.
 
-  favourites [list] [--json]    all of them, by name
+  favourites [list] [--json]    all of them, in the user's own order (favorder.py), by name until one is moved
   favourites save               saves the place given as JSON (a place of cli.py's, with note), or changes the one whose key
                                 it has: {key, name …}. → {saved, all}. With was, the values the change was made on, what
                                 came by sync since stays too; with whole, all of it, one removed since is saved again
   favourites remove KEY         → {removed, all}; save of removed as it is brings it back
+  favourites move KEY [AFTER]   to its place right after another, or to the first. → {all}
   favourites place KEY          makes a Place of it, or gives the Place of its name its centre. → {name, previous, all}
   favourites unplace NAME PREVIOUS    that undone → {all}
   favourites address home|work  gives it the address in the JSON {lat, lng, address, move} (homework.py). → {undo, all}
@@ -16,7 +17,8 @@ list. The window reads and changes them through this; `maps favourites` (bin/map
 
 A favourite is favstore.py's file with saved: true, and place: the name of the Place it is as well, "" for none. A Place that
 isn't a favourite has saved: false and the key place:NAME; it is changed in Settings › Network › Locations. Home and Work come
-first, with which: "home" or "work" ("" for the others) and words, the names the search finds them by.
+first, with which: "home" or "work" ("" for the others) and words, the names the search finds them by. order, once the user has
+moved one: its number among the others.
 """
 import json
 import math
@@ -26,6 +28,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import favorder
 import favstore as store
 
 REPO = Path(__file__).resolve().parents[3]
@@ -41,7 +44,7 @@ NEAR = 200          # m between a favourite and the Place of its name, for them 
 #                     few houses off
 AT = 20             # m, for a Place given by its address: moved a few houses on, it isn't the favourite left at the old one
 QUIET = 0.15        # s without an event before a change is told: a sync writes many
-VIEWS = ("saved", "place", "details", "radius", "which", "words")     # the list's own, not the file's
+VIEWS = ("saved", "place", "details", "radius", "which", "words", "order")     # the list's own, not the file's
 USUAL = {"school": "school", "koulu": "school", "gym": "dumbbell"}
 
 
@@ -82,7 +85,17 @@ def every():
     for p in out + theirs:
         if p["which"]:      # Home and Work as a heading has them; the Place keeps its own name, which rules and reminders go by
             p["name"] = p["name"][:1].upper() + p["name"][1:]
-    return sorted(out + theirs, key=lambda p: (["home", "work", ""].index(p["which"]), p["name"].casefold(), p["key"]))
+    found = sorted(out + theirs, key=lambda p: (["home", "work", ""].index(p["which"]), p["name"].casefold(), p["key"]))
+    keys = favorder.read()
+    return found if keys is None else [p for p in found if p["which"]] + favorder.arrange([p for p in found if not p["which"]], keys)
+
+
+def move(key, after=""):
+    with store.locked():
+        rows = [p for p in every() if not p["which"]]
+        if key == after or not all(any(p["key"] == k for p in rows) for k in (key, after) if k):
+            raise Refused("This favourite can't be moved there any more.")
+        favorder.move(rows, key, after)
 
 
 def save(given):
@@ -215,6 +228,9 @@ def main(argv):
             out = {"saved": save(given)}
         elif do == "remove" and len(rest) == 1:
             out = {"removed": remove(rest[0])}
+        elif do == "move" and len(rest) in (1, 2):
+            move(*rest)
+            out = {}
         elif do == "place" and len(rest) == 1:
             out = make_place(rest[0])
         elif do == "unplace" and len(rest) == 2:

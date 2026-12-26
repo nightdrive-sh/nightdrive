@@ -123,6 +123,24 @@ class Scenarios:
         self.round()
         self.assertEqual((self.fa.names(), self.fb.names()), (["Café"], ["Café"]))
 
+    def test_the_users_own_order_is_the_same_on_both(self):
+        keys = [self.fa.save({**CAFE, "id": "N%d" % i, "name": n}) for i, n in enumerate("abcd")]
+        self.join()
+        self.assertEqual(self.fb.names(), list("abcd"))
+        self.fa.cmd("move", keys[3])
+        self.round()
+        self.assertEqual((self.fa.names(), self.fb.names()), (list("dabc"), list("dabc")))
+        # Moved on both, and one saved on each, before they met: the later order, and nobody's is lost
+        self.fa.cmd("move", keys[0], keys[2])
+        self.fa.cmd("move", self.fa.save({**CAFE, "id": "N8", "name": "from a"}))
+        self.fb.save({**CAFE, "id": "N9", "name": "from b"})
+        self.fb.cmd("move", keys[2])
+        for _ in range(2):
+            self.round()
+            self.assertEqual(self.fa.names(), self.fb.names())
+        self.assertEqual([n for n in self.fb.names() if len(n) == 1], list("cdab"))
+        self.assertEqual(sorted(self.fb.names()), ["a", "b", "c", "d", "from a", "from b"])
+
     def test_what_isnt_a_favourite_is_neither_sent_nor_taken(self):
         key = self.fa.save(CAFE)
         self.join()
