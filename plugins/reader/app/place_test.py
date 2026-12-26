@@ -57,7 +57,7 @@ class Data(placeapp.Base):
                     story: (win.stories[front.current] || {}).title || "", top: front.listTop(), page: front.listMode ? 0 : front.page,
                     open: win.reading ? win.reading.title : "", index: win.readingIndex, at: win.reading && a ? [a.b, a.start, article.page, a.pic] : null,
                     pane: front.split && p ? [p.b, p.dy, p.pic] : null, feeds: win.feedsPage ? feedsView.current : -1, fromFeeds: win.fromFeeds,
-                    book: win.book ? win.book.title : "", loading: article.loading, sideKeys: win.sideKeyed })
+                    read: Object.keys(win.readNow).sort(), book: win.book ? win.book.title : "", loading: article.loading, sideKeys: win.sideKeyed })
             }
             function go(): void { """ + self.go + """ }
             function page(n: int): void { for (let i = 0; i < n; i++) article.turn(1) }
@@ -199,11 +199,16 @@ class Pane(Data, placeapp.Round):
 
     def test_what_was_read_keeps_its_row(self):
         """The list at its top, its first stories read: a read one has no score any more, and went to New's end, and
-        the list's scroll and the pick after it"""
+        the list's scroll and the pick after it. New is picked anew once its first story is read: that one goes, and
+        the next is read. It stayed at the top, read but not among those kept (#6068)"""
         self.start()
+        self.assertTrue(until(lambda: self.read()["read"] and self.marks()), self.read())
+        first = self.still()
         self.ipc("source", "0", target="reader")
-        self.assertTrue(until(lambda: self.kept().get("place", {}).get("read")), self.kept())
+        self.assertTrue(until(lambda: self.read()["read"]), self.read())
         was = self.still()
+        self.assertEqual((len(was["read"]), was["count"]), (1, first["count"] - 1), was)
+        self.assertNotEqual(was["read"], first["read"])
         self.assertEqual(was["top"]["row"], 0)
         self.restart()
         self.start()

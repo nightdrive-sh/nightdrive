@@ -34,7 +34,7 @@ ShellRoot {
                 const next = ReadMarks.markRead(items, feeds, id)
                 if (next) { items = next.items; feeds = next.feeds }
                 return { changed: !!next, n: ReadMarks.newCount(items), feeds: feeds.map(f => f.unread),
-                         read: items.filter(x => x.read).map(x => x.id) }
+                         read: items.filter(x => x.read).map(x => x.id), scored: items.filter(x => x.score > 0).map(x => x.id) }
             }
             out.openA = step("a")
             out.againA = step("a")
@@ -73,6 +73,7 @@ class ReadCount(unittest.TestCase):
         self.assertEqual(o["n"], 2)
         self.assertEqual(o["feeds"], [1, 2])
         self.assertIn("a", o["read"])
+        self.assertEqual(o["scored"], ["b", "c"])       # as reader.py's view: New picked anew doesn't list it (#6068)
 
     def test_open_again_takes_nothing(self):
         o = self.out["againA"]

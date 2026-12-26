@@ -74,7 +74,7 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 
 - **New** has the unread stories of the last three days, the most important first.
 - **Important** means fresh; from a feed that posts rarely rather than one that posts fifty times a day; told by several of your feeds at once; from the feeds you read most; and with a picture.
-- **A story you open or pick** is read: the counts of New and its feed go down at once. It stays in its place until the next fetch, dimmed, with a green check on its card.
+- **A story you open or pick** is read: the counts of New and its feed go down at once. It stays in its place, dimmed, with a green check on its card, until you pick New again.
 
 ### The sidebar and Feeds
 
