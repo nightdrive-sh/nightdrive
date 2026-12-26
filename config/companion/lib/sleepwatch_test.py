@@ -39,7 +39,8 @@ net = netstate.Network()
 heard = net.heard
 def told(state):
     heard(state)
-    print("network", state, flush=True)
+    if state is not None:       # None: NetworkManager isn't there, as at first
+        print("network", state, flush=True)
 net.heard = told
 sleepwatch.start(before, lambda: True, net)
 time.sleep(120)"""

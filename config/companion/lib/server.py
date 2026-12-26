@@ -34,6 +34,7 @@ import pushwatch
 import readerview
 import recorderview
 import sharedjs
+import sleepsave
 import state
 import studioview
 import tailserve
@@ -618,6 +619,8 @@ def serve(port, demo):
             # Taken: by an old server still running, or by another program (then it, not Companion, would get the
             # tailnet's requests: say whose port it is)
             sys.exit(f"companion: {access.HOST}:{access.PORT} is taken ({e.strerror}): see `ss -ltnp sport = {access.PORT}`")
+        # Only with the port: a second server, which ends above, would leave the running one without its socket
+        sleepsave.serve(state.save)
         print(f"companion: http://{access.HOST}:{access.PORT}, for tailscale serve", flush=True)
         if tailserve.migrate():
             serve_old_socket()

@@ -19,6 +19,7 @@ from unittest import mock
 
 LIB = Path(__file__).resolve().parent
 sys.path.insert(0, str(LIB))
+import calendarcopy  # noqa: E402
 import netstate  # noqa: E402
 import sleepsave  # noqa: E402
 import snapshot  # noqa: E402
@@ -51,7 +52,7 @@ class SleepTest(unittest.TestCase):
     def companion(self):
         """A State with the demo's sessions, but the real writer to the Hub in memory. Its loop looks when woken."""
         s = state.State(demo=True)
-        s.snapshot = snapshot.Writer(name="desk", config=lambda: self.cfg, pressing=snapshot.pressing)
+        s.snapshot = snapshot.Writer(name="desk", config=lambda: self.cfg, pressing=snapshot.pressing, gone=s._offline)
         s.sessions = mock.Mock(blind=False)
         s.sessions.look.return_value = [{"id": "0xa1", "state": "working"}]
         s.network.heard(UP)
@@ -96,7 +97,7 @@ class SleepTest(unittest.TestCase):
         for gone in (LOCAL, ASLEEP):
             self.routed(False)
             self.state.network.heard(gone)
-            with mock.patch.object(self.state.snapshot, "flush", side_effect=AssertionError("written")):
+            with mock.patch.object(self.state.snapshot, "write", side_effect=AssertionError("written")):
                 self.assertLess(self.sleep(), 0.5)
 
     def routed(self, there):
@@ -151,8 +152,19 @@ class SleepTest(unittest.TestCase):
             self.state.network.heard(ASLEEP)
             return [{"id": "0xa1", "state": "waiting"}]
         self.state.sessions.look.side_effect = look
-        with mock.patch.object(self.state.snapshot, "flush", side_effect=AssertionError("written")):
+        self.state.calendarcopy = mock.Mock(spec=calendarcopy.Copy)
+        copy = self.state.calendarcopy.writer = snapshot.Writer(file="calendar.json", gone=self.state._offline)
+        self.state.calendarcopy.flush.side_effect = lambda timeout: time.sleep(0.3) or copy.flush(timeout)
+        with mock.patch.object(snapshot.Writer, "write", side_effect=AssertionError("written")) as write:
             self.state.before_sleep()
+            time.sleep(0.3)         # nor by the writer's own thread, which the look woke
+            write.assert_not_called()
+        # awake again: what changed goes at once, not a minute after a failure
+        self.state.sessions.look.side_effect = None
+        self.state.sessions.look.return_value = [{"id": "0xa1", "state": "waiting"}]
+        self.state.snapshot.written_at = 0
+        self.state.network.heard(UP)
+        self.assertTrue(self.wait_for(lambda: self.on_hub() == ["waiting"]))
 
     def test_a_shutdown_writes_as_before(self):
         self.state.network.heard(LOCAL)

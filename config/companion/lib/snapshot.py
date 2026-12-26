@@ -35,6 +35,7 @@ MIN_GAP = 60          # seconds between two writes of changed sessions
 QUICK_GAP = 5         # seconds between two writes when a session's state changed
 QUICK_MANY = 20       # such writes in QUICK_SPAN at most, then the MIN_GAP: the Hub gets at most twice the writes
 QUICK_SPAN = 1200
+FAILED_FOR = 15       # seconds after a failed write that a sleep tries no other
 HEARTBEAT = 600       # seconds after which the same sessions are written again, for a fresh time
 MAX_LAST = 400        # characters of a session's last line
 MAX_QUESTION = 2000   # characters of a question or an option's description
@@ -99,7 +100,7 @@ class Writer:
     The calendar's copy (calendarcopy.py) is written the same way: its own file, shape, document and heartbeat."""
 
     def __init__(self, name=None, clock=time.time, config=None, file="sessions.json", shape=None, make=None,
-                 heartbeat=None, pressing=None):
+                 heartbeat=None, pressing=None, gone=None):
         self.name = name or host()
         self.clock = clock
         self.config = config or (hubsettings.load_config if hubsettings else lambda: None)
@@ -108,6 +109,7 @@ class Writer:
         self.make = make or document        # (shaped, host, at) → the file's bytes
         self.heartbeat = heartbeat          # None: HEARTBEAT, read when due (the tests patch it)
         self.pressing = pressing            # what is written → what of it is written soon; None: nothing
+        self.gone = gone or (lambda: False)     # there is no network (netstate.py): nothing is tried until back()
         self.quick = collections.deque()    # when the last such writes were
         self.cond = threading.Condition()
         self.latest = None        # (public sessions, when read)
@@ -117,6 +119,8 @@ class Writer:
         # After a failed write, the next not before this: a look offered meanwhile (every 1.5 s while the page is open)
         # would wake the thread at once, and an unreachable Hub got a request each time (#4779)
         self.retry_at = 0.0
+        self.failed_at = float("-inf")
+        self.backs = 0            # how many times the network has come back: a write from before that failed for its lack
         self.lock = threading.Lock()     # one write at a time: the thread's or a flush's
         self.thread = None
 
@@ -132,8 +136,8 @@ class Writer:
             self.thread.start()
 
     def due(self):
-        """Seconds until the latest look is to be written (0: now), or None when it needn't be."""
-        if self.latest is None:
+        """Seconds until the latest look is to be written (0: now), or None when it needn't or can't be."""
+        if self.latest is None or self.gone():
             return None
         now = self.clock()
         gap = now - self.written_at
@@ -153,8 +157,16 @@ class Writer:
         return max(QUICK_GAP - gap, full)
 
     def failing(self):
-        """The Hub didn't take the last write, a moment ago: a sleep needn't wait for another try"""
-        return self.retry_at > self.clock()
+        """The Hub didn't take the last write, a moment ago: a sleep needn't wait for another try. Shorter than the wait
+        for the next one, as a single request that got lost says little of the Hub a minute later"""
+        return self.clock() - self.failed_at < FAILED_FOR
+
+    def back(self):
+        """The network is there again: what failed without it (a sleep, a lost Wi-Fi) doesn't wait for its MIN_GAP"""
+        with self.cond:
+            self.backs += 1
+            self.retry_at, self.failed_at = 0.0, float("-inf")
+            self.cond.notify()
 
     def _loop(self):
         while True:
@@ -167,18 +179,19 @@ class Writer:
 
     def flush(self, timeout=None):
         """Write the latest look now, whatever the gap (before sleep, at shutdown). True when it was written.
-        timeout: seconds each step of it may take, TIMEOUT unless given"""
-        return self.write(timeout)
+        timeout: seconds each step of it may take, TIMEOUT unless given: before a sleep, when it isn't tried without a
+        network either, as it would only hang into the sleep and fail after it"""
+        return not (timeout is not None and self.gone()) and self.write(timeout)
 
     def write(self, timeout=None):
         timeout = TIMEOUT if timeout is None else timeout
         cfg = self.config()
         with self.cond:
-            latest = self.latest
+            latest, backs = self.latest, self.backs
         if latest is None:
             return False
         if not cfg:
-            self._failed()      # not joined: looked at again in a while
+            self._failed(backs)      # not joined: looked at again in a while
             return False
         sessions, at = latest
         body = self.make(sessions, self.name, at)
@@ -195,11 +208,11 @@ class Writer:
                     except hubclient.Conflict as c:     # a first write, or written before this server started
                         self.version = c.state.version
                 else:
-                    self._failed()
+                    self._failed(backs)
                     return False
             except (hubclient.Offline, hubclient.ServerChanged, hubclient.HubError, ValueError) as e:
                 print(f"companion: {self.file} not written to the Hub:", e, flush=True)
-                self._failed()
+                self._failed(backs)
                 return False
             finally:
                 hub.close()
@@ -212,6 +225,8 @@ class Writer:
             self.written, self.written_at, self.retry_at = sessions, now, 0.0
         return True
 
-    def _failed(self):
+    def _failed(self, backs):
         with self.cond:
-            self.retry_at = self.clock() + MIN_GAP
+            if backs == self.backs:
+                self.failed_at = self.clock()
+                self.retry_at = self.failed_at + MIN_GAP

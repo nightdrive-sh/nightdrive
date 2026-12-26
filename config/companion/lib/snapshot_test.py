@@ -112,6 +112,27 @@ class WriterTest(unittest.TestCase):
             w.offer([{"id": "a", "state": "working", "last": "two"}, {"id": "b", "state": "working"}])
             self.assertEqual(w.due(), snapshot.QUICK_GAP - 2)   # a new session too
 
+    def test_a_failure_before_the_network_came_back_is_forgotten(self):
+        w = self.clocked()
+        w.offer([ASKING])
+        real, self.cfg = self.cfg, {"url": "http://127.0.0.1:9"}
+        with mock.patch("builtins.print"), mock.patch.object(snapshot, "MIN_GAP", 60):
+            self.assertFalse(w.write())
+            self.assertTrue(w.failing())
+            self.assertEqual(w.due(), 60)
+            self.now += snapshot.FAILED_FOR         # a sleep tries again sooner than the thread
+            self.assertFalse(w.failing())
+            self.assertGreater(w.due(), 0)
+            w.back()
+            self.assertEqual(w.due(), 0)
+            # one that hung since before the sleep and fails only after the network is back
+            with mock.patch.object(snapshot.hubclient.Client, "put",
+                                   side_effect=lambda *a: w.back() or (_ for _ in ()).throw(snapshot.hubclient.Offline("x"))):
+                self.assertFalse(w.write())
+            self.assertEqual((w.due(), w.failing()), (0, False))
+        self.cfg = real
+        self.assertTrue(w.write())
+
     def test_a_flapping_state_does_not_flood_the_hub(self):
         with mock.patch.object(snapshot, "MIN_GAP", 60):
             w = self.clocked()

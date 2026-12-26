@@ -39,7 +39,6 @@ import regional
 import remindapi
 import sessions
 import sessionsignals
-import sleepsave
 import sleepwatch
 import snapshot
 import studiolive
@@ -112,11 +111,13 @@ class State:
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
-        self.snapshot = None if demo else snapshot.Writer(pressing=snapshot.pressing)  # the sessions on the Hub, for the app (snapshot.py)
         self.network = netstate.Network()       # NetworkManager's word of it, followed in sleepwatch.py's thread
+        self.network.on_back = self._network_back
+        # the sessions on the Hub, for the app (snapshot.py)
+        self.snapshot = None if demo else snapshot.Writer(pressing=snapshot.pressing, gone=self._offline)
         self.saved_at = None                    # when save() last got the snapshot to the Hub (_awake_or_not)
         # and today's events, for the app's Today tile with the computer off (calendarcopy.py, #4285)
-        self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview)
+        self.calendarcopy = None if demo else calendarcopy.Copy(self.calendarview, gone=self._offline)
         self.push = None if demo else push.Store()     # the phone's push subscriptions (push.py, #4361)
         self.places = placesapi.Demo() if demo else placesapi.Places()   # a phone's arrivals and leavings (#5790)
         self.remind = remindapi.Demo() if demo else remindapi.Remind()  # a reminder's Done and Later from the phone (#4498)
@@ -266,11 +267,19 @@ class State:
             self.snapshot.offer(found)
 
     def watch_sleep(self):
-        """The Hub's copies kept close to now, and written before a sleep or shutdown (server.py starts it)"""
+        """The Hub's copies kept close to now, and written before a sleep or shutdown (server.py starts it, and
+        sleepsave.py once it has its port)"""
         self.calendarcopy.start()
         sessionsignals.start(self._session_changed)
         sleepwatch.start(self.before_sleep, self._snapshots, self.network)
-        sleepsave.serve(self.save)
+
+    def _offline(self):
+        return self.network.gone
+
+    def _network_back(self):
+        for w in (self.snapshot, self.calendarcopy and self.calendarcopy.writer):
+            if w:
+                w.back()
 
     def _session_changed(self):
         if not self.watchers:       # with a page open the next look is at most POLL away
@@ -307,8 +316,7 @@ class State:
         self.wake.set()
         with self.cond:
             self.cond.wait_for(lambda: self.built >= came, timeout=look)
-        # gone meanwhile (the look was for a lid close): a write would only hang into the sleep and fail after it
-        written = not (timeout and self.network.gone) and self.snapshot.flush(timeout)
+        written = self.snapshot.flush(timeout)
         if cal:
             cal.join(snapshot.TIMEOUT if timeout is None else timeout)
         return written

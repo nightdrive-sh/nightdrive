@@ -32,6 +32,8 @@ class Network:
     def __init__(self):
         self.state = None           # NetworkManager's number; None: not known
         self.on_gone = None         # called in follow()'s loop as the network goes
+        self.on_back = None         # and as it is there again
+        self.was_gone = False       # what was told last
 
     @property
     def gone(self):
@@ -41,8 +43,11 @@ class Network:
 
     def heard(self, state):
         self.state = state
-        if self.gone and self.on_gone:
+        was, self.was_gone = self.was_gone, self.gone
+        if self.was_gone and self.on_gone:
             self.on_gone()
+        elif was and not self.was_gone and self.on_back:
+            self.on_back()
 
     def follow(self, bus):
         """Keeps the state from now on, in the calling thread's GLib context."""
@@ -59,7 +64,7 @@ class Network:
                       GLib.VariantType("(v)"), Gio.DBusCallFlags.NO_AUTO_START, -1, None, got)
 
         def vanished(*_):
-            self.state = None
+            self.heard(None)
 
         bus.signal_subscribe(NAME, NAME, "StateChanged", PATH, None, Gio.DBusSignalFlags.NONE,
                              lambda *a: self.heard(a[5].unpack()[0]))

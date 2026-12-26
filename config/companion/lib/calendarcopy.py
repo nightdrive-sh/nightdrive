@@ -35,9 +35,9 @@ def document(shaped, name, at):
 
 
 class Copy:
-    def __init__(self, view, writer=None, clock=time.time, today=dt.date.today):
+    def __init__(self, view, writer=None, clock=time.time, today=dt.date.today, gone=None):
         self.view = view
-        self.writer = writer or snapshot.Writer(file=FILE, shape=shape, make=document, heartbeat=HEARTBEAT)
+        self.writer = writer or snapshot.Writer(file=FILE, shape=shape, make=document, heartbeat=HEARTBEAT, gone=gone)
         self.clock, self.today = clock, today
         self.key = None         # what the last read was of: (day, the bus's count, the sync's time)
         self.read_at = 0.0
