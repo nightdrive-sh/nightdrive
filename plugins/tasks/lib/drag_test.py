@@ -78,7 +78,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             win.pickSource(project("Main")); wait(300)
             out.start = names()
 

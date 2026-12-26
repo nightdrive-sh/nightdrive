@@ -63,7 +63,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened); wait(300)
+            until(() => win.whole); wait(300)
             if (Quickshell.env("AGAIN")) { out.again = names(); return }
             out.closed = names()
             projectPins.toggle(); wait(200)

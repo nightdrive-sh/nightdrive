@@ -86,7 +86,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             show("Main")
             out.start = names()
 

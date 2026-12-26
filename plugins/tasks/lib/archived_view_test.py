@@ -34,7 +34,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             out.sidebar = kinds()
             page()
             out.page = here()

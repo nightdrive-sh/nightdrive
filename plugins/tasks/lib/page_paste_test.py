@@ -81,11 +81,11 @@ DRIVER = r"""
             Qt.quit()
         }
         function run() {
-            until(() => win.opened && win.tasks.length > 0)
+            until(() => win.whole && win.tasks.length > 0)
             keyRoot.anchors.fill = undefined
             keyRoot.width = 1400; keyRoot.height = 900
             win.openNumber(1)
-            until(() => taskPage.task.number === 1)
+            until(() => taskPage.made().task.number === 1)
             wait(500)
             keyRoot.forceActiveFocus()
             paste("pageShot", "shot", false)

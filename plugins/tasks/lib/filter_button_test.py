@@ -71,7 +71,7 @@ DRIVER = r"""
         }
         function steps() {
             out.loading = taskList.loading ? place() : ""
-            until(() => win.opened)
+            until(() => win.whole)
             const all = {}
             for (const k of ["needs", "today", "upcoming", "running", "done", "quick"]) all[k] = seen(k)
             all.full = seen("list", "Full")

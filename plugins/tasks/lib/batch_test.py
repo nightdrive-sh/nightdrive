@@ -123,7 +123,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             win.source = win.sources.findIndex(s => s.kind === "today"); until(() => win.view.kind === "today")
             until(() => win.shown.length === 30)
             out.rows = win.shown.length

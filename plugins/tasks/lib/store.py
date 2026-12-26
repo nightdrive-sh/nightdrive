@@ -206,6 +206,36 @@ def load(lst=None):
     return out
 
 
+# A task's text that says it is done, looked for without parsing it. A folded line goes on after a space, so a note's own
+# words are never at a line's start
+_DONE = re.compile(r"^(?:STATUS:(?:COMPLETED|CANCELLED)\b|COMPLETED[:;])", re.M | re.I)
+_INSIDE = re.compile(r"^RELATED-TO[^\n]*(?:\n[ \t][^\n]*)*", re.M | re.I)      # with the lines it is folded on
+
+
+def load_open():
+    """load() of the open tasks, and of the done ones inside them at any depth, which their counts need: what the window
+    shows first (#6050). Most tasks of a list kept for long are done, and parsing them was most of load()'s time"""
+    every = lists()
+    order = {l["id"]: i for i, l in enumerate(every)}
+    out, inner = [], {}      # inner: the done ones by the task they are inside
+    for l in every:
+        for f in l["path"].glob("*.ics"):
+            try:
+                text = f.read_text(encoding="utf-8", errors="replace")
+                if not _DONE.search(text):
+                    out.append((l, f, parsed(text)))
+                elif m := _INSIDE.search(text):
+                    up = re.sub(r"\r?\n[ \t]", "", m[0]).rpartition(":")[2].strip()
+                    inner.setdefault(up, []).append((l, f, text))
+            except (OSError, ValueError):
+                continue
+    for _, _, up in out:         # grows on the way: those inside the ones that came
+        for l, f, text in inner.pop(up.get("UID"), []):
+            with contextlib.suppress(ValueError):
+                out.append((l, f, parsed(text)))
+    return sorted(out, key=lambda x: (order[x[0]["id"]], x[1].name))
+
+
 def is_done(task):
     return task.get("STATUS").upper() in ("COMPLETED", "CANCELLED") or task.line("COMPLETED") is not None
 

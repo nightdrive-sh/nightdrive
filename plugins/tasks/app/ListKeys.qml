@@ -12,7 +12,7 @@ QtObject {
     required property var list          // TaskList: listView, filterShown, filterItem
     required property var page          // TaskPage: editNote(), dueItem, kindItem, askItem
     required property var dueMenu
-    required property var duePanel
+    required property var panels        // Panels: due()
     required property var kindMenu
     required property var askMenu
     required property var keyRoot       // the item that takes the window's keys
@@ -126,7 +126,7 @@ QtObject {
         const ts = targets(t)
         if (ts.length) dueMenu.open(anchor(page.dueItem), ts.length > 1 ? ts : ts[0])
     }
-    function editDueAll(t) { if (t) duePanel.open(t) }
+    function editDueAll(t) { if (t) panels.due(t) }
     // b: the type (KindMenu, #3898); f: show one type, where the list has its button (#5052)
     function pickKind(t) { kindMenu.pick(anchor(page.kindItem), targets(t)) }
     function pickKindFilter() { if (list.filterShown) kindMenu.pickFilter(list.filterItem) }

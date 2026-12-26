@@ -30,11 +30,13 @@ DRIVER = r'''
         property var panel: null
         property var under: null
         running: true; repeat: true; interval: 30
+        function menu() { return panels.parts.actions.made() }
+        function settings() { return panels.parts.settings.made() }
         function action(name) { return actions.all.find(a => a.name === name) || ({}) }
         function run(name) { toast.hide(); actions.run(action(name), action(name).list_id, false, () => {}) }
         function ended(name) {
             const a = action(name)
-            said = actionsMenu.ended({ id: a.id, title: name + " done", result: "ok", printed: a.printed, show: a.show_result })
+            said = panels.action.ended({ id: a.id, title: name + " done", result: "ok", printed: a.printed, show: a.show_result })
         }
         function find(item) {
             if (item && item.actionId !== undefined) return item
@@ -42,7 +44,7 @@ DRIVER = r'''
             return null
         }
         property var steps: [
-            { name: "read", act: () => {}, ok: () => win.opened && !!action("List").id && !!(panel = find(actionsMenu)) && win.inFront },
+            { name: "read", act: () => {}, ok: () => win.whole && !!action("List").id && !!(panel = find(menu())) && win.inFront },
             { name: "inItsProject", act: () => { win.source = win.sources.findIndex(s => s.kind === "list") }, ok: () => win.view.kind === "list" },
             // Each run's end comes from its runner, over IPC (lib/action_end.py)
             { name: "opensItself", act: () => run("List"), ok: () => panel.visible && panel.row.output === "one\n  two" && panel.row.last.ok },
@@ -68,25 +70,25 @@ DRIVER = r'''
             { name: "deploySays", act: () => { panel.close(); run("Deploy") }, ok: () => toast.text === "Deploy done" && toast.action === "Show" && !panel.visible },
             { name: "failureSays", act: () => run("Bad"), ok: () => toast.text === "Bad failed (exit 3)" && toast.danger && toast.action === "Show" && !panel.visible },
             { name: "failureShows", act: () => toast.act(), ok: () => panel.visible && panel.row.output === "no route" && panel.row.last.code === 3 },
-            { name: "notOverAnother", act: () => { panel.close(); run("List"); settingsPanel.open() }, ok: () => toast.text === "List done" && !panel.visible && settingsPanel.visible },
+            { name: "notOverAnother", act: () => { panel.close(); run("List"); win.openSettings() }, ok: () => toast.text === "List done" && !panel.visible && settings().visible },
             // Show over a panel that is open: above it, and the keys go back to it
             { name: "showOverSettings", act: () => toast.act(), ok: () => panel.visible && panel.activeFocus },
-            { name: "backToSettings", act: () => panel.close(), ok: () => !panel.visible && settingsPanel.activeFocus },
-            { name: "newTask", act: () => { settingsPanel.close(); taskEdits.add() }, ok: () => askNew.shown && keyRoot.Window.activeFocusItem.readOnly === false },
-            { name: "showOverNewTask", act: () => { under = keyRoot.Window.activeFocusItem; actionsMenu.show(action("List").id) }, ok: () => panel.activeFocus && actionsMenu.z > 0 },
-            { name: "backToNewTask", act: () => panel.close(), ok: () => under.activeFocus && askNew.shown },
-            { name: "emptyFieldIsFree", act: () => { askNew.card.parent.answer(false); win.focusPm() }, ok: () => keyRoot.Window.activeFocusItem.readOnly === false && !win.occupied() },
+            { name: "backToSettings", act: () => panel.close(), ok: () => !panel.visible && settings().activeFocus },
+            { name: "newTask", act: () => { settings().close(); taskEdits.add() }, ok: () => panels.askNew.shown && keyRoot.Window.activeFocusItem.readOnly === false },
+            { name: "showOverNewTask", act: () => { under = keyRoot.Window.activeFocusItem; panels.action.show(action("List").id) }, ok: () => panel.activeFocus && menu().z > 0 },
+            { name: "backToNewTask", act: () => panel.close(), ok: () => under.activeFocus && panels.askNew.shown },
+            { name: "emptyFieldIsFree", act: () => { panels.askNew.card.parent.answer(false); win.focusPm() }, ok: () => keyRoot.Window.activeFocusItem.readOnly === false && !win.occupied() },
             { name: "notOverWriting", act: () => { keyRoot.Window.activeFocusItem.text = "Hel"; run("List") }, ok: () => toast.text === "List done" && !panel.visible },
             // Begun in the moment the output is read: still not over it
             { name: "notOverWritingBegun", act: () => { const f = keyRoot.Window.activeFocusItem; f.text = ""; toast.hide(); actions.here[action("List").id] = true
                                                         ended("List"); out.waitsForIt = !toast.shown; f.text = "Hel" }, ok: () => toast.text === "List done" && !panel.visible },
-            { name: "followsOne", act: () => { keyRoot.Window.activeFocusItem.text = ""; win.keysBack(); run("Slow"); actionsMenu.show(action("Slow").id) },
+            { name: "followsOne", act: () => { keyRoot.Window.activeFocusItem.text = ""; win.keysBack(); run("Slow"); panels.action.show(action("Slow").id) },
               ok: () => panel.visible && panel.going && /begun/.test((panel.row || {}).output || "") },
             // Closed, the window reads nothing; shown again, it reads at once
             { name: "hides", act: () => { win.visible = false }, ok: () => !panel.inSight && Date.now() - began > 1000 && !panel.reading },
             { name: "restsHidden", act: () => { panel.row = Object.assign({}, panel.row, { output: "old" }) }, ok: () => panel.visible && panel.going && Date.now() - began > 1500 && panel.row.output === "old" },
             { name: "toItsEnd", act: () => { win.visible = true }, ok: () => !panel.going && /begun\nended/.test(panel.row.output) && panel.row.last.ok },
-            { name: "again", act: () => actionsMenu.runAgain(panel.row), ok: () => panel.visible && !!panel.row.running },
+            { name: "again", act: () => menu().runAgain(panel.row), ok: () => panel.visible && !!panel.row.running },
             { name: "againEnds", act: () => {}, ok: () => !panel.going && /ended/.test(panel.row.output) },
             { name: "hiddenIsLeft", act: () => { panel.close(); toast.hide(); win.visible = false; actions.here[action("List").id] = true; ended("List") }, ok: () => said === "" && !panel.visible && !toast.shown }
         ]

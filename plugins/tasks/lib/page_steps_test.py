@@ -61,7 +61,7 @@ DRIVER = r"""
             flick.contentY = 200; wait(300)
             shot(tag + "-scrolled")
             out[tag] = { found: [true, true, true], steps: s0 - sceneY(steps), note: n0 - sceneY(note),
-                         can: flick.contentHeight > flick.height + 200, wide: taskPage.wide, narrow: taskPage.narrow }
+                         can: flick.contentHeight > flick.height + 200, wide: taskPage.made().wide, narrow: taskPage.made().narrow }
             flick.contentY = 0; wait(200)
         }
         function stepsOf(n) { return (win.tasks.find(t => t.number === n) || {}).steps || [] }
@@ -84,10 +84,10 @@ DRIVER = r"""
             Qt.quit()
         }
         function run() {
-            until(() => win.opened && win.tasks.length > 0)
+            until(() => win.whole && win.tasks.length > 0)
             size(1400)
             win.openNumber(1)
-            until(() => taskPage.task.number === 1)
+            until(() => taskPage.made().task.number === 1)
             wait(500)
             measure("wide")
             // A click on the first step's box ticks it, as before
@@ -108,7 +108,7 @@ DRIVER = r"""
             for (const n of [1, 3]) {
                 const t = win.tasks.find(x => x.number === n)
                 win.openNumber(n)
-                until(() => taskPage.task.number === n)
+                until(() => taskPage.made().task.number === n)
                 wait(500)
                 if (stepsOf(n)[0].done) { taskEdits.tickStep(t, 0, false); until(() => !stepsOf(n)[0].done, 5000); wait(1000) }
                 out["main" + n] = clicks(taskPage, n)

@@ -49,7 +49,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             win.pickSource(win.sources.findIndex(s => s.kind === "list" && s.name === "Main"))
             wait(300)
             out.start = win.shown.map(t => t.title).join(" ")

@@ -99,7 +99,8 @@ import when
 import work
 import work_cli
 
-VIEWS = ("open", "today", "upcoming", "scheduled", "done", "all")   # scheduled: upcoming's name until #2023
+# scheduled: upcoming's name until #2023. start: the window's first read, the open tasks and those inside them (#6050)
+VIEWS = ("open", "today", "upcoming", "scheduled", "done", "all", "start")
 DONE_MAX = 50   # the done view's newest: a list someone keeps for years would be long
 PRIORITY = {"high": "1", "normal": "", "low": "9"}
 
@@ -157,7 +158,7 @@ def view(rows, name, now):
     today = now.date().isoformat()
     if name == "done":
         return sorted([r for r in rows if r["done"]], key=lambda r: r["completed"] or "", reverse=True)[:DONE_MAX]
-    if name != "all":
+    if name not in ("all", "start"):
         rows = [r for r in rows if not r["done"]]
     if name == "today":
         rows = [r for r in rows if r["due"] and r["due"][:10] <= today]
@@ -185,7 +186,7 @@ def cmd_list(a):
     now = datetime.now().replace(second=0, microsecond=0)
     lst = store.find_list(a.list) if a.list else None
     marks = seen.every()
-    loaded = store.load(lst)
+    loaded = store.load_open() if a.view == "start" and not lst else store.load(lst)
     rows = [row(l, t, now, marks) for l, _, t in loaded]
     attach.mark(rows, loaded)       # each row's attached, by which the window reads its attachments again (#4769)
     landing.mark_waiting(rows, {l["id"]: l for l, _, _ in loaded})     # Needs you's Land (#4066)

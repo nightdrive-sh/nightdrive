@@ -95,17 +95,17 @@ DRIVER = r"""
             wait(300)
         }
         function run() {
-            until(() => win.opened && win.tasks.length > 0)
+            until(() => win.whole && win.tasks.length > 0)
             size(1400)
             win.openNumber(1)
-            until(() => taskPage.task.number === 1 && attachments() && !attachments().busy)
+            until(() => taskPage.made().task.number === 1 && attachments() && !attachments().busy)
             wait(500)
             dropSide("wideThread", true)
             dropSide("wideNote", false)
             size(720)
-            taskPage.pane = 1; wait(300)
+            taskPage.made().pane = 1; wait(300)
             dropSide("narrowThread", true)
-            taskPage.pane = 0; wait(300)
+            taskPage.made().pane = 0; wait(300)
             dropSide("narrowNote", false)
         }
     }

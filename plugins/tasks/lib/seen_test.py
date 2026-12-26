@@ -56,7 +56,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened && win.tasks.length === 4)
+            until(() => win.whole && win.tasks.length === 4)
             until(() => Object.keys(win.runs).length === 4)
             win.source = win.sources.findIndex(s => s.kind === "needs"); until(() => win.view.kind === "needs")
             until(() => win.shown.length === 2)

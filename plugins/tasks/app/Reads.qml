@@ -57,6 +57,35 @@ Item {
     onHeldChanged: if (!held) Qt.callLater(resume)     // after the drop, whose move then holds the read (reorder.busy)
     function resume() { if (again && !held && !listing) { again = false; load() } }
 
+    // The window's first rows (#6050): the open tasks alone, read beside the first load() of them all, which takes three
+    // times as long in a list kept for years. Until that one has come (whole), a view of done tasks shows as loading, and
+    // what was asked for at the start (whenRead) waits, as it may be about a done task. Not after a reload, which goes back
+    // to where the window was; nor when something was asked for: the list would only flash by
+    function start() {
+        const began = Date.now()
+        startCli.run(["list", "--json", "--view", "start"], d => {
+            if (!d || app.opened || app.waiting || viewKeep.reloaded) return
+            app.tasks = d.tasks
+            app.tasksAt = began
+            app.lists = d.lists
+            app.today = d.now.slice(0, 10)
+            app.now = d.now
+            open()
+        })
+    }
+    Cli { id: startCli }
+    // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read, and after
+    // a reload on save the view it was on instead (ViewKeep, #4011)
+    function open() {
+        app.opened = true
+        Qt.callLater(app.afterFirstRead)
+        if (viewKeep.restore()) return
+        const sources = app.sources
+        if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { app.pickSource(0); return }
+        const todayRow = sources.findIndex(x => x.kind === "today")
+        if (todayRow >= 0) app.source = todayRow
+    }
+
     function load() {
         if (reorder.busy) return            // its last move reads again
         if (held) { again = true; return }
@@ -95,17 +124,8 @@ Item {
             app.today = d.now.slice(0, 10)
             app.now = d.now
             app.arranged = null
-            // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read,
-            // and after a reload on save the view it was on instead (ViewKeep, #4011)
-            if (!app.opened) {
-                app.opened = true
-                Qt.callLater(app.afterFirstRead)
-                if (viewKeep.restore()) return
-                const sources = app.sources
-                if (sources.length && sources[0].kind === "needs" && sources[0].count > 0) { app.pickSource(0); return }
-                const todayRow = sources.findIndex(x => x.kind === "today")
-                if (todayRow >= 0) app.source = todayRow
-            }
+            if (!app.whole) { app.whole = true; Qt.callLater(app.afterFirstRead) }
+            if (!app.opened) { open(); return }
             if (keep) {
                 const i = app.sources.findIndex(x => x.kind === "list" && x.id === keep)
                 if (keptList === keep) keptList = ""

@@ -55,7 +55,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             view("today")
             until(() => win.shown.length === 30)
             out.rows = win.shown.length

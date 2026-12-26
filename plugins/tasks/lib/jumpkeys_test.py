@@ -47,9 +47,9 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             win.pickSource(win.sources.findIndex(s => s.kind === "list" && s.name === "Plain"))
-            until(() => pmPane.readFor === pmPane.listId && pmPane.listId !== "")
+            until(() => pmPane.made().readFor === pmPane.listId && pmPane.listId !== "")
             wait(300)
             win.pane = "list"
             win.keysBack()
@@ -57,13 +57,13 @@ DRIVER = r"""
             typeIn("hello world")
             keyClick(Qt.Key_Home)
             const field = focused()
-            out.typing = [pmPane.typing, pmPane.draft]
+            out.typing = [pmPane.typing, pmPane.made().draft]
 
             keyClick(Qt.Key_K, Qt.ControlModifier)
-            out.ctrlK = [jumpMenu.shown, pmPane.draft]
+            out.ctrlK = [jumpMenu.shown, pmPane.made().draft]
             keyClick(Qt.Key_Escape)
             wait(100)               // AppMenu gives the keys back a moment later (Qt.callLater)
-            out.esc = [jumpMenu.shown, focused() === field, pmPane.typing, pmPane.draft]
+            out.esc = [jumpMenu.shown, focused() === field, pmPane.typing, pmPane.made().draft]
 
             // Meta as ⌘ too; the number and ⏎ open the task
             keyClick(Qt.Key_K, Qt.MetaModifier)

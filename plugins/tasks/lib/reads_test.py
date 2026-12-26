@@ -81,7 +81,7 @@ DRIVER = r'''
         function quiet() { return Date.now() - began > 1200 && !later.running && !reads.listing && win.tasks === was && win.now === wasNow }
         function open(k) { taskWindows.open(task(k)); own = taskWindows.windows[taskWindows.windows.length - 1] }
         readonly property var steps: [
-            { name: "read", act: () => {}, ok: () => win.opened && landWaits() },
+            { name: "read", act: () => {}, ok: () => win.whole && landWaits() },
             // A read in which only the minute is another sets nothing, until something came due by it (#5776)
             { name: "quietMinute", act: () => minute("00:00"), ok: quiet },
             { name: "quietNext", act: () => minute("00:01"), ok: quiet },

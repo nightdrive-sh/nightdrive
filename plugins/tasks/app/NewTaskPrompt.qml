@@ -39,6 +39,7 @@ Item {
     }
     property var taken: null            // the one just answered, should its add fail (TaskEdits.add)
 
+    function setDue(d) { due = d }
     function open(title, due, then, alt, draft, opener) {
         // Already open with something typed or pasted (`tasks new --inbox ID`, `tasks new LIST` meanwhile, #4768): it
         // stays as it is, rather than its title and project being replaced and its pictures going to the other task

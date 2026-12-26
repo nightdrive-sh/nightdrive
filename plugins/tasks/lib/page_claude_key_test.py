@@ -28,7 +28,7 @@ DRIVER = r"""
         property var out: ({})
         function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function state() {
-            return { pane: taskPage.pane, wide: taskPage.wide, typing: taskPage.messaging,
+            return { pane: taskPage.made().pane, wide: taskPage.made().wide, typing: taskPage.messaging,
                      keysOnPage: keyRoot.activeFocus }
         }
         function press(meta) {
@@ -42,11 +42,11 @@ DRIVER = r"""
             Qt.quit()
         }
         function run() {
-            until(() => win.opened && win.tasks.length > 0)
+            until(() => win.whole && win.tasks.length > 0)
             keyRoot.anchors.fill = undefined
             keyRoot.width = 720; keyRoot.height = 900
             win.openNumber(1)
-            until(() => taskPage.task.number === 1)
+            until(() => taskPage.made().task.number === 1)
             wait(500)
             keyRoot.forceActiveFocus()
             out.narrowBefore = state()

@@ -81,7 +81,7 @@ PROBE = r"""
                 Said.on = false
                 if (f && f !== keyRoot && f.readOnly === false) f.text = ""
                 toast.hide(); markSet.clear(); cutTasks.own = {}; kindMenu.filter = ""
-                pmPane.endAsking = false     // closed first: the question takes the focus as it shows
+                pmPane.made().endAsking = false     // closed first: the question takes the focus as it shows
                 win.searching = false; win.query = ""; win.sidebarChoice = null; win.pmChoice = s.pm === undefined ? null : s.pm
                 win.openId = ""; win.sideOpen = false
                 win.source = win.sources.findIndex(x => x.name === (s.view || "Today"))
@@ -92,7 +92,7 @@ PROBE = r"""
                 win.current = s.at === undefined ? -1 : s.at; win.keys = s.at !== undefined
                 if (s.open) win.openId = win.tasks.find(t => t.number === s.open).id
                 win.pane = "list"
-                taskPage.pane = 0
+                taskPage.made().pane = 0
                 win.keysBack()
                 for (const i of s.marks || []) markSet.toggleAt(i)
                 if (s.cut) cutTasks.own = { [win.tasks.find(t => t.number === 5).id]: true }
@@ -102,10 +102,10 @@ PROBE = r"""
                 if (s.field) (s.open ? taskPage : pmPane).focusForward()
                 if (s.note) taskPage.editNote()
                 if (s.card) taskPage.forceActiveFocus()
-                pmPane.endAsking = !!s.ending
+                pmPane.made().endAsking = !!s.ending
                 if (s.search) taskList.searchBar.focusField()
-                settingsPanel.visible = !!s.settings
-                if (s.settings) settingsPanel.forceActiveFocus()
+                panels.parts.settings.made().visible = !!s.settings
+                if (s.settings) panels.parts.settings.item.forceActiveFocus()
                 if (s.menu) priorityMenu.open(null, [{ text: "High", id: "normal" }, { text: "Low", id: "normal" }])
                 else if (priorityMenu.shown) priorityMenu.close()
                 sheet.shown = !!s.sheet
@@ -116,7 +116,7 @@ PROBE = r"""
                 return JSON.stringify({ asked: Said.asked, view: win.view.name || "", at: win.keys ? win.current : -1, side: win.pane === "side",
                     open: win.openTask ? win.openTask.number : 0, inside: inner ? inner.picked : -1, quick: quickData.current,
                     marks: markSet.count, cut: cutTasks.count, folders: win.sidebarShown, pm: win.pmShown, sheet: sheet.shown,
-                    menu: priorityMenu.shown || settingsPanel.visible,
+                    menu: priorityMenu.shown || panels.parts.settings.item.visible,
                     on: f === keyRoot ? "keys" : taskPage.writing ? "note" : taskPage.messaging ? "message" : pmPane.typing ? "pm" : f && f.readOnly === false ? "field" : "",
                     typed: f && f.readOnly === false ? (taskPage.writing ? "" : String(f.text)) : "", toast: toast.shown ? toast.text : "" })
             }

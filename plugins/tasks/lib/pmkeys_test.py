@@ -59,7 +59,7 @@ DRIVER = r"""
         function card() { return find(pmPane, i => typeof i.takeKeys === "function" && i.keyButtons !== undefined) }
         function open(name) {
             win.pickSource(win.sources.findIndex(s => s.kind === "list" && s.name === name))
-            until(() => pmPane.readFor === pmPane.listId && pmPane.listId !== "")
+            until(() => pmPane.made().readFor === pmPane.listId && pmPane.listId !== "")
             wait(300)
             win.pane = "list"
             win.keysBack()
@@ -70,7 +70,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened)
+            until(() => win.whole)
             open("Plain")
             out.beside = win.pmBeside
             // ↓ through the list: a held one stops at the last task, a fresh one goes on to the field
@@ -92,7 +92,7 @@ DRIVER = r"""
             keyClick(Qt.Key_M)
             keyClick(Qt.Key_X)
             keyClick(Qt.Key_Up)
-            out.upWithText = [pmPane.typing, pmPane.draft]
+            out.upWithText = [pmPane.typing, pmPane.made().draft]
             keyClick(Qt.Key_Escape)
 
             // The sidebar has the keys (a project picked there): m to the PM's field

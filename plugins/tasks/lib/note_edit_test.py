@@ -92,7 +92,7 @@ DRIVER = r"""
         function real(args) { let r; other.run(args, (d, err) => r = d || { err: err }); until(() => r); return r }
         function kept(id) { return real(["show", "--json", id]) }
         function open(id) { win.open(win.tasks.find(t => t.id === id)); wait(200) }
-        function ed() { return taskPage.noteWrite.editor }
+        function ed() { return taskPage.made().noteWrite.editor }
         // Past the editor's save delay, and its save answered
         function settle() { wait(1200); until(() => !ed().busy); wait(300) }
         function go() {
@@ -101,7 +101,7 @@ DRIVER = r"""
             Qt.quit()
         }
         function steps() {
-            until(() => win.opened && !reads.listing)
+            until(() => win.whole && !reads.listing)
 
             // A note only looked at isn't written: the spaces and lines at its end stay
             const before = kept(ids.untouched).note
@@ -112,7 +112,7 @@ DRIVER = r"""
             // A step, after another before it was removed
             open(ids.steps)
             real(["step", "--json", "--remove", "1", ids.steps])
-            taskPage.tickStep(1, true)
+            taskPage.made().tickStep(1, true)
             until(() => !cli.busy)
             out.steps = kept(ids.steps).steps.map(s => s.text + (s.done ? " done" : ""))
 
@@ -168,7 +168,7 @@ DRIVER = r"""
             out.clash = [ed().conflicted, kept(ids.note).note]
             // Kept with its task while another is open, and a conflict again once back
             open(ids.steps)
-            out.draft = !!taskPage.noteDrafts[ids.note]
+            out.draft = !!taskPage.made().noteDrafts[ids.note]
             open(ids.note)
             settle()
             until(() => ed().conflicted)

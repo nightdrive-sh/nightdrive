@@ -18,6 +18,8 @@ Item {
         if (!t) return
         const was = windows.find(w => w.openId === t.id)
         if (was) { raise(was.title); return }
+        if (!maker) maker = Qt.createComponent("TaskWindow.qml")
+        // Given as it opens (createObject): bound in the component, they came out undefined in the window (Mail's MessageWindow)
         const w = maker.createObject(shell, { main: app, openId: t.id })
         windows = windows.concat([w])
         w.ending.connect(() => { closing = closing.concat([w]); windows = windows.filter(x => x !== w) })
@@ -60,8 +62,8 @@ Item {
             'a=$(hyprctl -j clients | jq -r --arg t "$1" \'[.[] | select(.class == "org.quickshell" and .title == $t)] | first | .address // empty\'); '
             + '[ -n "$a" ] && hyprctl dispatch "hl.dsp.focus({ window = \\"address:$a\\" })"', "sh", title])
     }
-    // Given as it opens (createObject): bound here, they came out undefined in the window (Mail's MessageWindow)
-    Component { id: maker; TaskWindow {} }
+    // By its file, so it isn't compiled before one is opened (#6050)
+    property Component maker: null
 
     property point pressAt
     function pressed(p) { pressAt = p }

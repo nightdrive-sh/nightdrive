@@ -18,7 +18,7 @@ class TasksDraft(draftapp.Base):
     fields = '''
             function open(n: int): void { app.open(app.tasks.find(t => t.number === n)) }
             function type(text: string): void { app.probePage.draft = text }
-            function pm(text: string): void { app.pickSource(app.sources.findIndex(s => s.kind === "list")); app.probePm.draft = text }
+            function pm(text: string): void { app.pickSource(app.sources.findIndex(s => s.kind === "list")); app.probePm.made().draft = text }
             function send(text: string): void { app.probeTalk.outbox.add(app.openId, text, []); app.probePage.draft = "" }
             function thread(text: string): void { app.probeTalk.outbox.seen(app.openId, text ? [{ role: "user", kind: "text", text: text }] : []) }
             function ask(text: string): void { app.edits.add("", "p", "P"); app.probeNew.typedIn(text) }
@@ -29,16 +29,16 @@ class TasksDraft(draftapp.Base):
             function insideWindow(text: string): void { const w = app.probeWindows.windows[0]; w.probeEdits.add(w.openId, "", ""); w.probeNew.typedIn(text) }
             function window(n: int, text: string): void { app.probeWindows.open(app.tasks.find(t => t.number === n)); app.probeWindows.windows[0].probePage.draft = text }
             function closeWindow(): void { app.probeWindows.windows[0].probePage.Window.window.close() }
-            function drop(): void { app.probePage.draft = "" }
-            function read(): string { return JSON.stringify({ ready: app.opened, text: app.probePage.draft, pm: app.probePm.draft,
-                task: app.probeNew.typed ? app.probeNew.typed.title : "", windows: app.probeWindows.windows.length,
+            function drop(): void { if (app.probePage) app.probePage.draft = "" }
+            function read(): string { return JSON.stringify({ ready: app.whole, text: (app.probePage || {}).draft || "", pm: (app.probePm.item || {}).draft || "",
+                task: app.probeNew && app.probeNew.typed ? app.probeNew.typed.title : "", windows: app.probeWindows.windows.length,
                 sent: (app.probeTalk.outbox.merged(app.openId, app.lines)).map(l => [l.text, l.pending]) }) }'''
 
     def make(self):
         self.plugin("tasks")
         self.probe("TasksIpc.qml")
-        self.put_in("shell.qml", '        title: "Tasks"\n', "        readonly property var probePage: taskPage\n        readonly property "
-                    "var probePm: pmPane\n        readonly property var probeTalk: talk\n        readonly property var probeNew: askNew\n"
+        self.put_in("shell.qml", '        title: "Tasks"\n', "        readonly property var probePage: taskPage.item\n        readonly property "
+                    "var probePm: pmPane\n        readonly property var probeTalk: talk\n        readonly property var probeNew: panels.askNew.item\n"
                     "        readonly property var probeWindows: taskWindows\n")
         self.put_in("TaskWindow.qml", "    property string openId: \"\"\n", "    readonly property var probePage: taskPage\n    readonly property var probeEdits: taskEdits\n"
                     "    readonly property var probeNew: askNew\n")
@@ -179,7 +179,7 @@ class TasksDraft(draftapp.Base):
         self.kill()
         # The window has the drafts' files but not its tasks yet, and reloads: they aren't taken as given back
         shell = self.app / "shell.qml"
-        src = shell.read_text().replace("Component.onCompleted: { load();", "Component.onCompleted: { lateLoad.start();")
+        src = shell.read_text().replace("Component.onCompleted: { reads.start(); load();", "Component.onCompleted: { lateLoad.start();")
         shell.write_text(src.replace("        Cli { id: cli }\n", "        Cli { id: cli }\n        Timer { id: lateLoad; interval: 1500; "
                          "onTriggered: if (once.did) win.load(); else { once.did = true; Quickshell.reload(false) } }\n", 1)
                          .replace("    AppReload {", "    PersistentProperties { id: once; reloadableId: 'once'; property bool did: false }\n    AppReload {", 1))

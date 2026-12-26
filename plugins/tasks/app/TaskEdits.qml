@@ -265,7 +265,7 @@ QtObject {
         toAsk = toAsk.slice(1)
         // The task it was to go inside is gone: a task of its own, rather than nowhere
         add(app.tasks.some(x => x.id === t.parentId) ? t.parentId : "", t.listId, t.listName, k)
-        askNew.due = k.due
+        askNew.setDue(k.due)
     }
     readonly property Connections asked: Connections { target: edits.askNew; function onClosed() { Qt.callLater(edits.askNext) } }
     function add(parentId, listId, listName, draft) {

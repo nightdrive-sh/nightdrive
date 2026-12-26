@@ -17,8 +17,8 @@ Scope {
     id: keep
     required property var app           // shell.qml's window
     required property var history
-    required property var page          // TaskPage
-    required property var pm            // PmPane
+    required property var page          // PageLater: TaskPage, made when first used
+    required property var pm            // PmLater: PmPane, the same
     required property var windows       // TaskWindows
     required property var sending       // TaskTalk's ClaudeOutbox
     required property var toast
@@ -27,8 +27,8 @@ Scope {
     // task being typed. The tasks' own windows' too: the next start has only the main one, whose pages get them
     readonly property var unsaved: {
         const inWindows = windows.unsaved, pmFields = Object.keys(pm.drafts).length ? pm.drafts : null
-        return page.unsaved || sending.unsent || inWindows.length || pmFields || pm.sending.unsent || app.edits.unadded
-            ? { page: page.unsaved, sending: sending.unsent, windows: inWindows, pm: pmFields, pmSending: pm.sending.unsent,
+        return page.unsaved || sending.unsent || inWindows.length || pmFields || pm.unsent || app.edits.unadded
+            ? { page: page.unsaved, sending: sending.unsent, windows: inWindows, pm: pmFields, pmSending: pm.unsent,
                 newTasks: app.edits.unadded } : null
     }
     // A window's put back in the main one: the last process's, or a task's own window's as it closes (shell.qml)
@@ -45,13 +45,14 @@ Scope {
             for (const w of k.windows) take(w)
             if (k.pm) pm.addDrafts(k.pm)
         }
-        pm.sending.restore(k.pmSending)
+        pm.restoreSending(k.pmSending)
         return true
     }
     AppDraft {
         id: disk
         name: "tasks"
-        wait: !keep.live
+        // Not on the first rows alone (Reads.start): one to be added inside a done task would find that one gone
+        wait: !keep.live || !keep.app.whole
         value: keep.unsaved
         put: (k, reloaded) => keep.putBack(k, reloaded)
         onFailed: why => keep.toast.show(why, { danger: true })
@@ -63,6 +64,7 @@ Scope {
     // Nothing is written until the first read has put the kept view back: the new window's own first values (no
     // task open, the page's pane reset) would replace the old ones before they are read
     property bool live: false
+    readonly property bool reloaded: kept.places !== ""      // Quickshell's reload: there is a view to go back to
     // The window shown or hidden, written from the store's load on: before it, the new window's own first show
     property bool watching: false
 
@@ -153,19 +155,19 @@ Scope {
             history.go(p)
             // After the view: picking one sets the filter's row back to the first
             // A view kept by a Tasks before #4764: its one line of words, to the task open now as before
-            if (!drafts && k.draft) page.draft = k.draft
-            if (!pmDrafts && k.pmDraft) pm.draft = k.pmDraft
+            if (!drafts && k.draft) page.made().draft = k.draft
+            if (!pmDrafts && k.pmDraft) pm.made().draft = k.pmDraft
             app.setKindFilter(k.kindFilter)
             app.repick(k.pickedId, k.current)       // -1: none picked (#4156)
             app.keys = k.keys
-            page.pane = k.pane
+            if (k.pane) page.made().pane = k.pane
             back = true
         }
         // The field that had the keys gets them again, once the page and the manager are laid out (history.go above
         // took the keys back to the list); the tasks' own windows open again, the one in front last
         Qt.callLater(() => {
             if (back) page.resumeField(field)
-            if (back && app.pmShown) { if (k.pmTyping) pm.focusField(); pm.cursor = Math.min(k.pmCursor, pm.draft.length) }
+            if (back && app.pmShown) { if (k.pmTyping) pm.focusField(); const p = pm.made(); p.cursor = Math.min(k.pmCursor, p.draft.length) }
             const later = windows.filter(w => w.id === k.front), first = windows.filter(w => w.id !== k.front)
             keep.windows.reopen(first.concat(later))
             if (k.front === "" && windows.length) keep.windows.raiseMain()

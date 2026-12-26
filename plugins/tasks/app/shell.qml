@@ -30,7 +30,7 @@ ShellRoot {
         // and no row is picked: the window opens on its view as a new one does (#4156)
         onVisibleChanged: {
             if (visible && opened) { unpick(); load(); reads.sessions(); pollRuns(); readThread() }
-            else if (!visible) taskPage.noteWrite.flush()      // what was written in the note saved now (#5003)
+            else if (!visible) taskPage.flush()      // what was written in the note saved now (#5003)
         }
 
         // Compact under 900 (a quarter of the screen is ~740): less room around the sidebar and the pages (#3881)
@@ -41,7 +41,7 @@ ShellRoot {
         readonly property string helper: cli.helper
         // A task's changes (title, note, due, priority, Later, done, trash) and their ⌘Z, as the old window's (#3874)
         UndoSteps { id: undoSteps; app: win; cli: cli; toast: toast }
-        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask; askNew: askNew; confirm: doneAsk }
+        TaskEdits { id: taskEdits; app: win; cli: cli; toast: toast; undos: undoSteps; ask: panels.askText; askNew: panels.askNew; confirm: panels.confirm }
         readonly property var edits: taskEdits
         readonly property var undos: undoSteps
         readonly property var mover: reorder
@@ -63,12 +63,10 @@ ShellRoot {
         readonly property var projects: projectMenu
         TasksIpc { app: win }
         // A menu, panel or question over the window: the keys are its, and dictation leaves the fields alone
-        readonly property bool overlaid: ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown
-            || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || projectMenu.shown || projectLook.visible
-            || actionsMenu.shown
+        readonly property bool overlaid: panels.overlaid || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown
+            || projectMenu.shown
         // One of those or another panel
-        readonly property bool panelled: overlaid || settingsPanel.visible || askMenu.shown || askEdit.visible || askRowEdit.visible
-            || listEdits.busy
+        readonly property bool panelled: overlaid || panels.any || askMenu.shown || listEdits.busy
         // Whether the window's keys wait: a panel, the note and the search's field have their own (TaskKeys)
         readonly property bool keysAway: panelled || taskPage.writing || taskList.searchBar.typing
         // What opens by itself (an action's result, #5050) waits while a panel or the key sheet is open, something is
@@ -79,7 +77,7 @@ ShellRoot {
             return covered() || dragging || taskPage.writing
                 || !!f && f !== keyRoot && f.readOnly === false && typeof f.text === "string" && f.text !== ""
         }
-        readonly property var actionPanel: actionsMenu      // TasksIpc's actionEnded and actionResult
+        readonly property var actionPanel: panels.action      // TasksIpc's actionEnded and actionResult
         // Dictation with no field in use (#4221): the open task's Claude when it has a session, else the project's manager
         // on show. Its words are typed into the field and wait there: Enter sends them
         AppDictation {
@@ -119,6 +117,7 @@ ShellRoot {
         readonly property var looks: { const m = {}; for (const l of lists) m[l.id] = { icon: l.icon, color: l.color }; return m }
         property int source: 2                  // Today (Status.sources) until the first read picks
         property bool opened: false             // the first read has picked where the window opens
+        property bool whole: false              // every task is read: the first rows are the open ones' (Reads.start, #6050)
         property bool loadFailed: false         // the first read failed: its toast says why, the list stops loading
         // The search shows in place of the view picked, which comes back when it ends (SearchBar)
         property bool searching: false
@@ -292,8 +291,8 @@ ShellRoot {
         // `tasks task N` and `tasks project LIST` on a window just started: its IPC answers before the tasks are read
         // (~0.4 s), so what it asks waits for the first read instead of finding nothing (#3956)
         property var waiting: null
-        function whenRead(f) { if (opened) f(); else waiting = f }
-        function afterFirstRead() { history.note(); const f = waiting; waiting = null; if (f) f() }
+        function whenRead(f) { if (whole) f(); else waiting = f }
+        function afterFirstRead() { history.note(); if (!whole) return; const f = waiting; waiting = null; if (f) f() }
         function openNumber(n) {
             const t = tasks.find(x => x.number === n)
             if (!t) { toast.show("No task #" + n + " here."); return }
@@ -310,7 +309,7 @@ ShellRoot {
         property string pane: "list"            // where the keys are: the list or the sidebar (Tab)
         ListKeys {
             id: listKeys; app: win; look: c; list: taskList; page: taskPage; keyRoot: keyRoot
-            dueMenu: dueMenu; duePanel: duePanel; kindMenu: kindMenu; askMenu: askMenu
+            dueMenu: dueMenu; panels: panels; kindMenu: kindMenu; askMenu: askMenu
         }
         function picked() { return listKeys.picked() }
         function move(n) { listKeys.move(n) }
@@ -336,9 +335,9 @@ ShellRoot {
         function setKindFilter(k) { listKeys.setKindFilter(k) }
         function askAbout(t) { listKeys.askAbout(t) }
         // ⌘,, the sidebar's gear, `tasks settings` (SettingsPanel, #3930)
-        function openSettings() { settingsPanel.open() }
+        function openSettings() { panels.openSettings() }
         // The Ask menu's Edit… (AskEdit, #3980): its rows, Create plan and the questions
-        function editAsk(row) { askEdit.open(row) }
+        function editAsk(row) { panels.editAsk(row) }
         function started() { load(); pollRuns() }     // a turn begun: its state read soon
         function pollRuns() { reads.pollRuns() }
         function takeUnsaved(w) { viewKeep.take(w) }      // a task's own window closed with a message not sent (#5048)
@@ -351,7 +350,7 @@ ShellRoot {
             onAnswered: win.pollRuns()
         }
 
-        Component.onCompleted: { load(); projectMenu.readFolder(); reads.sessions() }
+        Component.onCompleted: { reads.start(); load(); projectMenu.readFolder(); reads.sessions() }
 
         Item {
             id: keyRoot
@@ -418,10 +417,10 @@ ShellRoot {
                 onShowSidebar: win.showSidebar()
                 c: win.look
                 view: win.view
-                loading: !win.opened && !win.loadFailed     // #4379: no empty state before the first read
+                loading: !win.loadFailed && !(win.view.kind === "done" || win.searching ? win.whole : win.opened)     // #4379: no empty state before the first read
                 pmOn: win.pmShown
                 actions: win.view.kind === "list" ? actions.forList(win.view.id).map(actions.stand) : []
-                onActionsMenu: anchor => actionsMenu.open(anchor)
+                onActionsMenu: anchor => panels.action.open(anchor)
                 onTogglePm: win.togglePm()
                 tasks: win.shown
                 quick: quickData
@@ -460,9 +459,9 @@ ShellRoot {
                 onSearchToList: win.searchToList()
                 onSearchClosed: win.closeSearch()
             }
-            PmPane {
+            PmLater {
                 id: pmPane
-                onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
+                wanted: visible
                 visible: win.pmShown && !win.sideOnly
                 anchors.right: parent.right; anchors.rightMargin: pmMargin
                 // Under the project's head and its buttons (#4400), its title level with the list's first heading (Jari,
@@ -479,10 +478,11 @@ ShellRoot {
                                   : parent.width - side.width - 1 - 2 * pmMargin
                 readonly property real pmMargin: win.look.pad + 16
                 readonly property int pmListMin: 400
-                c: win.look
-                app: win; cli: cli; toast: toast
-                view: win.view
-                onChanged: { win.load(); win.pollRuns() }
+                given: () => ({ c: win.look, app: win, cli: cli, toast: toast, view: Qt.binding(() => win.view) })
+                onCame: item => {
+                    item.changed.connect(() => { win.load(); win.pollRuns() })
+                    item.undoAdded.connect(sids => undoSteps.undo({ sid: sids[0], sids: sids }))
+                }
             }
             // A task dragged out of the window, as a line Claude reads it by (TaskDrag.qml, #3881)
             TaskDrag { id: taskDrag; c: win.look; sidebar: side; marks: markSet; mover: cutTasks }
@@ -491,63 +491,56 @@ ShellRoot {
             // places (files, its Claude field) come first; its frame over all
             TextDrop {
                 id: textDrop
-                c: win.look; app: win; sidebar: side; jump: jumpMenu; askNew: askNew; ownDrag: taskDrag; pm: pmPane
+                c: win.look; app: win; sidebar: side; jump: jumpMenu; askNew: panels.askNew; ownDrag: taskDrag; pm: pmPane
                 list: taskList
                 frameParent: keyRoot
             }
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
-            OpenPage {
+            PageLater {
                 id: taskPage
+                wanted: win.openTask !== null
                 anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: win.openTask !== null && !win.sideOnly
-                c: win.look; app: win; toast: toast; edits: taskEdits; runs: taskRuns; talk: talk; undos: undoSteps
-                dueMenu: dueMenu; kindMenu: kindMenu; priorityMenu: priorityMenu
-                backTo: win.view.name || ""
-                onBack: win.openId = ""
-                // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
-                finished: () => { win.openId = "" }
+                given: () => ({ c: win.look, app: win, toast: toast, edits: taskEdits, runs: taskRuns, talk: talk, undos: undoSteps,
+                                dueMenu: dueMenu, kindMenu: kindMenu, priorityMenu: priorityMenu,
+                                backTo: Qt.binding(() => win.view.name || ""),
+                                // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
+                                finished: () => { win.openId = "" } })
+                onCame: item => item.back.connect(() => { win.openId = "" })
             }
-            DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
-            // The due and the priority from their own places on a task's page (#3881)
-            DuePopup { id: duePopup; c: win.look; edits: taskEdits; onClosed: win.keysBack() }
+            Panels {
+                id: panels
+                app: win; under: keyRoot
+                edits: taskEdits; undos: undoSteps; cli: cli; actionCli: actionCli; actions: actions; askMenu: askMenu; toast: toast
+            }
             JumpMenu { id: jumpMenu; c: win.look; app: win; edits: taskEdits; toast: toast }
-            DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: duePopup; today: win.today; onClosed: win.keysBack() }
+            DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: panels.duePopup; today: win.today; onClosed: win.keysBack() }
             AskMenu { id: askMenu; c: win.look; app: win; cli: cli; toast: toast; onClosed: win.keysBack() }
-            SettingsPanel { id: settingsPanel; c: win.look; onClosed: win.keysBack(); onEditAsk: win.editAsk() }
-            AskEdit {
-                id: askEdit
-                c: win.look; cli: cli; toast: toast; askMenu: askMenu; editor: askRowEdit
-                onClosed: win.keysBack()
-            }
-            // Over the Ask menu's rows, which get the keys back once it closes
-            AskRowEdit { id: askRowEdit; c: win.look; onClosed: askEdit.forceActiveFocus() }
             PriorityMenu { id: priorityMenu; c: win.look; app: win; edits: taskEdits }
             KindMenu { id: kindMenu; c: win.look; app: win; edits: taskEdits; onClosed: win.keysBack() }
             ListEdits {
                 id: listEdits
-                c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps; ask: ask
+                c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps; ask: panels.askText
                 behind: null
             }
-            ProjectLook { id: projectLook; c: win.look; app: win; cli: cli; toast: toast; undos: undoSteps }
             TaskRuns { id: taskRuns; c: win.look; app: win; cli: cli; toast: toast; page: taskPage }
             ProjectPins { id: projectPins; app: win; cli: cli; toast: toast; undos: undoSteps; slide: side.slide }
             ProjectMenu {
                 id: projectMenu
-                c: win.look; app: win; cli: cli; toast: toast; ask: ask; listEdits: listEdits; projectLook: projectLook
+                c: win.look; app: win; cli: cli; toast: toast; ask: panels.askText; listEdits: listEdits; projectLook: panels.projectLook
                 onAccountSet: listId => {
                     if (listId === pmPane.listId) pmPane.accountSet()
                     if (win.openTask && win.openTask.list_id === listId) taskRuns.readAccount()
                 }
             }
-            ActionsMenu { id: actionsMenu; c: win.look; app: win; cli: actionCli; toast: toast; actions: actions; onClosed: win.keysBack() }
-            KeySheet { id: sheet; c: win.look; groups: keyHelp.groups; KeyHelp { id: keyHelp } }
-            // The keys come back to the window once a question closes
-            AskText { id: ask; c: win.look; onClosed: win.keysBack() }
-            DoneAsk { id: doneAsk; c: win.look; onVisibleChanged: if (!visible) win.keysBack() }
-            // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922), ⌃⇧⏎ opens it (#4100)
-            NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; toast: toast; onClosed: win.keysBack() }
-            AppToast { id: toast; c: win.look }
+            KeySheet {
+                id: sheet; z: 0.1
+                c: win.look
+                // Its rows are read the first time it shows
+                onShownChanged: if (shown && !groups.length) groups = Qt.createComponent("KeyHelp.qml").createObject(sheet).groups
+            }
+            AppToast { id: toast; z: 0.3; c: win.look }
             TaskWindows { id: taskWindows; anchors.fill: parent; z: 101; app: win; shell: shell }
         }
     }

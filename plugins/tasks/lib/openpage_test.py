@@ -63,11 +63,11 @@ DRIVER = r'''
         function mark(name) { Quickshell.execDetached(["sh", "-c", 'printf "[\\"%s\\"]\\n" "$1" >> "$2"', "sh", name, Quickshell.env("CALLS")]) }
         function after(ms) { return Date.now() - began > ms }
         readonly property var steps: [
-            { name: "read", act: () => {}, ok: () => win.opened },
-            { name: "shows", act: () => { win.pmChoice = true; win.pickSource(win.sources.findIndex(s => s.kind === "list")) }, ok: () => pmPane.info.session === "pm-1" && after(1500) },
+            { name: "read", act: () => {}, ok: () => win.whole },
+            { name: "shows", act: () => { win.pmChoice = true; win.pickSource(win.sources.findIndex(s => s.kind === "list")) }, ok: () => pmPane.made().info.session === "pm-1" && after(1500) },
             { name: "idle", act: () => mark("idle"), ok: () => after(5000) },
-            { name: "works", act: () => { mark("works"); runs("on", 5) }, ok: () => pmPane.live && after(5500) },
-            { name: "ended", act: () => { mark("ended"); runs("off", 9) }, ok: () => !pmPane.live && after(3500) },
+            { name: "works", act: () => { mark("works"); runs("on", 5) }, ok: () => pmPane.made().live && after(5500) },
+            { name: "ended", act: () => { mark("ended"); runs("off", 9) }, ok: () => !pmPane.made().live && after(3500) },
             { name: "opens", act: () => { mark("own"); taskWindows.open(task()); own = taskWindows.windows[0] }, ok: () => after(500) && !!(page = find(own.contentItem)) },
             { name: "menu", act: () => page.pickPriority(page), ok: () => page.priorityMenu.shown },
             { name: "saves", act: () => { out.items = page.priorityMenu.items.map(i => i.text + (i.detail ? " " + i.detail : "")); page.priorityMenu.pick(0, 0) },
