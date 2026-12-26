@@ -161,6 +161,7 @@ out.card = await until(`/cafe\\.example/.test(document.querySelector(".mv-card")
 await sleep(500);       // past the typing's pause: no search of its own comes over the card
 out.open = await ev(`!document.querySelector(".mv-card").hidden && document.querySelector(".mv-found").hidden`);
 out.words = await text(".mv-card");
+out.reads = await ev(`["h3", ".mv-top p", "div.mv-fact > span"].map(s => document.querySelector(".mv-card " + s)).every(e => !e || getComputedStyle(e).userSelect === "text")`);
 out.phone = await ev(`document.querySelector('.mv-card a[href^="tel:"]')?.getAttribute("href")`);
 out.site = await ev(`document.querySelector('.mv-card a[target="_blank"][href*="cafe"]')?.href`);
 await sleep(500);
@@ -386,6 +387,7 @@ class MapsPageTest(unittest.TestCase):
         self.assertEqual("", s["trouble"])
         self.assertTrue(s["sent"], "the change made with the computer off never reached it")
         self.assertEqual([*usual, ("Evening tea", ""), ("Test Harbour", "")], steps["sent"])
+        self.assertTrue(s["reads"], "a place's words can be selected (#6031)")
         self.assertTrue(s["removed"])
         self.assertEqual([*usual, ("Test Harbour", "")], steps["removed"])
         self.assertTrue(s["back"])

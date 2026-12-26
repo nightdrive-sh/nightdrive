@@ -6,9 +6,11 @@
 .log, .tt-log, .qtext, .tile.permission .code, .dfoot .code, .pval, .ptool, .pkind, .chead, .cnote,
 /* a task's page: its title, why it waits, the note, your steps */
 .tk-page .tp-title, .tp-waits > span, .tp-note, .tp-steps,
-/* Inbox's message and the command its button would run, a note, a story, an episode, a transcript, an event */
+/* Inbox's message and the command its button would run, a note, a story, an episode, a transcript, an event,
+   a place on the map (its address, a button, copies itself) */
 .ihead .who, .ibody, .icmd, .nhead .who, .nbody, .ra-page, .pd-who h3, .pd-by, .pd-about, .rc-head .who, .rc-text,
 .td-sheet .td-s-title, .td-fact > span,
+.mv-top h3, .mv-top p, div.mv-fact > span, .mv-week,
 /* a question of the page's own (api.js ask) */
 .ask-text { -webkit-user-select: text; user-select: text; }
 /* In them, what a tap acts on: the folded lines, the cards' heads and rows, every button but a word of the text (a #N,
