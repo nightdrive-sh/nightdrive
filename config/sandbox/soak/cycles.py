@@ -23,6 +23,7 @@ STALLS = 5              # services a stall cycle takes, the next ones the next t
 UNLOCK_S = 12
 ONESHOT_S = 60
 KILL_AT = (0.15, 0.4, 0.65, 0.9)       # how far into its usual time a oneshot is killed, in turn
+SKIPPED = "was skipped because of an unmet condition"
 usual_s = {}            # {oneshot: s} it takes here when left alone
 
 
@@ -181,11 +182,12 @@ def run_oneshot(u):
 
 def time_oneshots(repo, alive):
     """Learns how long each takes: the names of those that do nothing here. One that its Condition skips is a success too
-    to systemd."""
+    to systemd, and it forgets the unit with its ConditionResult at once: only the journal tells."""
     idle = []
     for u in oneshots(repo):
+        since = time.time()
         res, s = run_oneshot(u)
-        if res == "success" and units.systemctl("show", "-P", "ConditionResult", u.name).stdout.strip() == "yes":
+        if res == "success" and not any(SKIPPED in line for line in health.log(int(since), "-u", u.name)):
             usual_s[u] = s
         else:
             idle.append(u.short)

@@ -294,6 +294,26 @@ class ReportTest(Folder):
         self.assertEqual(r.grew(), ["bus: memory 70 → 140 MB, cycles 3–10", "steady: open files 40 → 110, cycles 3–10"])
 
 
+class OneshotTest(unittest.TestCase):
+    def test_what_runs_here(self):
+        """Skipped by its Condition, or failing from the start: said, not counted as tested."""
+        us = [mock.Mock(short=n) for n in ("runs", "skipped", "fails")]
+        for u in us:
+            u.name = u.short
+        with mock.patch.object(cycles, "oneshots", return_value=us), mock.patch.dict(cycles.usual_s, clear=True), \
+                mock.patch.object(cycles, "run_oneshot", lambda u: ("exit-code" if u.short == "fails" else "success", 0.1)), \
+                mock.patch.object(health, "log", lambda since, _, name: [f"x {cycles.SKIPPED} check"] if name == "skipped" else ["Finished"]):
+            self.assertEqual(cycles.time_oneshots(None, lambda: None), ["skipped", "fails"])
+            self.assertEqual(list(cycles.usual_s), us[:1])
+
+    def test_a_kill_that_came_too_late_is_tried_sooner(self):
+        u, results = mock.Mock(), iter(["success", "signal"])
+        u.name = "a"
+        with mock.patch.dict(cycles.usual_s, {u: 0}), mock.patch.object(cycles.units, "systemctl", return_value=mock.Mock(stdout="inactive")), \
+                mock.patch.object(cycles, "result", lambda _: next(results)):
+            self.assertTrue(cycles.kill_midway(u, 0.9))
+
+
 class HealthTest(Folder):
     def look(self, pids, restarts=None, desk=None, shells=(1,), failed=()):
         one = health.Look.__new__(health.Look)
