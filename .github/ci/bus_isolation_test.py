@@ -59,6 +59,7 @@ OTHERS = {
     "config/signals/sensors/*.py": "given their dir by wire.runtime_dir() or --dir",
     "config/hypr/scripts/theme": "a script, not importable: test_no_fallback reads it",
     "config/hypr/scripts/place_check.py": "only reads signals.sock's time, to see when the bus started",
+    "config/signals/remind_hub.py": "only looks whether signals.sock is there, and only in XDG_RUNTIME_DIR",
     "config/quickshell/SignalSocket.qml": "Quickshell.env(\"XDG_RUNTIME_DIR\") with no fallback: test_no_fallback",
 }
 # Files that may name /run/user: they read, or it is another socket's dir
