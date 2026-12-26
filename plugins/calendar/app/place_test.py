@@ -16,6 +16,10 @@ import datetime, json, os, sys, time
 a = sys.argv[1:]
 gone = os.path.exists(os.path.expanduser("~/gone"))
 if a[0] == "calendars":
+    while os.path.exists(os.path.expanduser("~/hold")):
+        time.sleep(0.05)
+    if os.path.exists(os.path.expanduser("~/broken")):
+        sys.exit(1)
     print(json.dumps({"calendars": [{"id": i, "name": i.title(), "color": "#fff", "read_only": False, "events": 0} for i in ("home", "work")]}))
 elif a[0] == "events":
     if os.path.exists(os.path.expanduser("~/slow")):
@@ -50,7 +54,8 @@ class Data(placeapp.Base):
                 return JSON.stringify({ ready: win.loaded && win.eventsRange !== "" && win.eventsRange === win.range, view: win.view, day: win.day, today: win.today,
                     source: win.sources[win.source].id, open: eventPanel.shown ? eventPanel.event.uid : "", at: l.currentEvent ? l.currentEvent.uid : "",
                     top: l.count ? l.indexAt(60, l.contentY + 3) : -1, hour: w ? Math.round(w.topHour * 10) / 10 : -1,
-                    searching: win.searching, query: searchView.text, found: searchView.shown, inField: searchView.inField, said: toast.text }) }
+                    searching: win.searching, query: searchView.text, found: searchView.shown, inField: searchView.inField, said: toast.text,
+                    loaded: win.loaded, writing: editor.shown ? editor.form.texts.slice(0, 2).join("|") : "", wanted: editor.showDay("2027-05-05") }) }
             function go(): void { """ + self.go + """ }
             function next(): void { """ + self.then + """ }
             function shut(): void { win.closed() }"""
@@ -104,13 +109,51 @@ class Agenda(Data, placeapp.Case):
         self.assertEqual((now["view"], now["source"]), ("agenda", "work"))
         self.assertEqual(self.kept()["rest"], {"source": "work"})
 
-    def test_what_is_asked_for_at_the_start(self):
+    def asked(self, now):
+        """The new event asked for is being written on its day, the last time's event not open over it"""
+        self.assertEqual((now["day"], now["source"], now["open"], now["writing"], now["said"]),
+                         ("2027-05-05", "work", "", "|" + now["wanted"], ""), self.log())
+
+    def ask_before_the_calendars(self):
+        """`calendar new DAY` as a slow machine's start has it: heard before the calendars are read (#6040)"""
         self.went()
         self.restart()
+        hold = self.root / "home/hold"
+        hold.touch()
         self.launch()
-        self.assertTrue(until(lambda: self.read() and (self.ipc("newEvent", "2027-05-05", target="calendar"), True)[1]))
+        self.assertTrue(until(self.read), self.log())
+        self.ipc("newEvent", "2027-05-05", target="calendar")
         now = self.still()
-        self.assertEqual((now["day"], now["source"], now["open"]), ("2027-05-05", "work", ""), self.log())
+        self.assertEqual((now["loaded"], now["day"], now["writing"], now["said"]), (False, "2027-05-05", "", ""), self.log())
+        return hold
+
+    def test_asked_for_before_the_calendars_are_read(self):
+        self.ask_before_the_calendars().unlink()
+        self.assertTrue(until(lambda: self.read().get("writing")), self.log())
+        self.asked(self.still())
+
+    def test_asked_for_once_the_place_is_back(self):
+        was = self.went()
+        self.restart()
+        self.back(was)
+        self.ipc("newEvent", "2027-05-05", target="calendar")
+        self.asked(self.still())
+
+    def test_asked_for_something_else_meanwhile(self):
+        hold = self.ask_before_the_calendars()
+        self.ipc("showDay", "2027-06-01", target="calendar")
+        hold.unlink()
+        self.assertTrue(until(lambda: self.read().get("ready")), self.log())
+        now = self.still()
+        self.assertEqual((now["day"], now["writing"]), ("2027-06-01", ""))
+
+    def test_asked_for_and_the_calendars_not_read(self):
+        """Said as it is, not that no calendar takes new events"""
+        hold = self.ask_before_the_calendars()
+        (self.root / "home/broken").touch()
+        hold.unlink()
+        self.assertTrue(until(lambda: "couldn't be read" in self.read().get("said", "")), self.log())
+        self.assertEqual(self.read()["writing"], "")
 
 
 class Week(Data, placeapp.Round):

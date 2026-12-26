@@ -131,9 +131,14 @@ ShellRoot {
             command: [win.command, "calendars", "--json"]
             stdout: StdioCollector {
                 onStreamFinished: {
-                    try { win.calendars = JSON.parse(text).calendars } catch (e) { console.warn("calendar calendars: " + e); return }
+                    try { win.calendars = JSON.parse(text).calendars } catch (e) {
+                        console.warn("calendar calendars: " + e)
+                        if (win.asked) { win.asked = null; win.sayUnread() }
+                        return
+                    }
                     win.loaded = true
                     win.source = Math.min(win.source, win.sources.length - 1)
+                    win.openAsked()
                 }
             }
         }
@@ -188,6 +193,15 @@ ShellRoot {
         // The new event panel on day, at hour:minute when a time was clicked. Only a calendar that isn't read-only takes
         // one: with none, say why rather than open a panel that can't save
         function newEvent(d, hour, minute) {
+            // Before the calendars are read (`calendar new` starting the app on a slow machine) nobody knows yet whether one
+            // takes it: the day is shown and the panel comes with them, over no event of the last time (#6040)
+            if (!loaded) {
+                if (!calReader.running) { sayUnread(); return }
+                pending = null
+                day = d
+                asked = { day: d, hour: hour, minute: minute }
+                return
+            }
             if (!calendars.some(x => !x.read_only)) {
                 say("No calendar here takes new events: the ICS ones are read only, and so is an account with read-only = yes.", false, true)
                 return
@@ -195,6 +209,13 @@ ShellRoot {
             if (d !== day) day = d
             editor.open(d, hour, minute)
         }
+        property var asked: null            // newEvent's, until the calendars are read
+        function openAsked() {
+            const a = asked
+            asked = null
+            if (a) newEvent(a.day, a.hour, a.minute)
+        }
+        function sayUnread() { say("The calendars couldn't be read, so there is none to add an event to.", false, true) }
         // The colour picker for a calendar, or the one picked in the sidebar (⇧C): All calendars has none of its own
         function pickColor(cal) {
             const it = cal || sources[source]

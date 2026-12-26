@@ -143,6 +143,7 @@ Scope {
     // is, and an event open from the last time doesn't cover it
     function drop() {
         if (eventPanel.shown) eventPanel.close()
+        win.asked = null
         if (!kept || place.live) return
         win.pending = null
         searchView.resumeAt = null
