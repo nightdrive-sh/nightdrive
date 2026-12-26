@@ -29,6 +29,8 @@ Usage: maps [command]
                    [--around MINUTES from the start] [--json]
   chargers         charging points (Finland) near the last map view or [--near LAT,LNG], or along a route
                    [--route FROM TO [--via STOP]…]; [--power KW] [--connector ccs|type2|chademo] [--limit N] [--json]
+  traffic          accidents, road works and closed roads near the last map view or [--near LAT,LNG], or on a
+                   route [--route FROM TO [--via STOP]…]; [--limit N] [--json]
   where            this computer's location, once you have allowed it in Maps [--json]
   favourites       your favourites, with home and work [--json]
   address home     set your home address; address work sets your work address
@@ -64,7 +66,7 @@ find_or_link() { case $1 in geo:*) open_ipc link "$1" ;; *) open_ipc find "$1" ;
 
 case ${1:-open} in
   at)             at "${2:-}" ;;
-  search|place|here|route|suggest|chargers|where) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
+  search|place|here|route|suggest|chargers|traffic|where) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
   favourites)     exec python3 "$APP_DIR/lib/favourites.py" "${@:2}" ;;
   claude)         exec python3 "$APP_DIR/lib/claude.py" "${@:2}" ;;     # Claude's tools (mcp.json)
   address)        [[ ${2:-} == home || ${2:-} == work ]] || { usage >&2; exit 2; }; open_ipc address "$2" ;;

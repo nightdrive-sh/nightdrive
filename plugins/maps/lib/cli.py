@@ -7,6 +7,7 @@ import math
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import car as cars
@@ -204,6 +205,53 @@ def tell_chargers(d):
         print(d["trouble"], file=sys.stderr)
 
 
+def traffic(a):
+    import traffic as known
+    if a.route:
+        all_of = places(a.route[0], a.via, a.route[1], a.lang)
+        ways = valhalla.route([(p["lat"], p["lng"]) for p in all_of], "car")
+        if a.way >= len(ways):
+            raise fetch.Error("That route is no longer available.")
+        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], "way": {k: ways[a.way][k] for k in ("metres", "seconds")}, **known.along(ways[a.way])}
+    if a.via:
+        raise fetch.Error("--via needs --route FROM TO.")
+    at = a.near or last()[0]
+    if not at:
+        raise fetch.Error("Give a location: --near LAT,LNG or --route FROM TO.")
+    return known.near(*at, a.limit)
+
+
+def moment(at, end=False):
+    """The day, and the time when it isn't the day's own start or end"""
+    t = time.localtime(at)
+    if end and (t.tm_hour, t.tm_min) == (0, 0):
+        t = time.localtime(at - 60)
+    return time.strftime("%Y-%m-%d" if (t.tm_hour, t.tm_min) == ((23, 59) if end else (0, 0)) else "%Y-%m-%d %H:%M", t)
+
+
+def tell_traffic(d):
+    """A route's in the order they matter, or a place's by distance"""
+    import traffic as known
+    imperial, names = prefs.imperial(), {k["id"]: k["label"] for k in known.KINDS}
+    if "way" in d:
+        print(f"{through(d)}, {far(d['way']['metres'], imperial)}")
+    for i in d["items"]:
+        when = ", ".join([f"since {moment(i['start'])}"] * bool(i["start"]) + [f"until {moment(i['end'], True)}"] * bool(i["end"]))
+        print(f"  {far(i['metres'], imperial):>8}  {names[i['kind']]}: {i['title']}{'  (' + when + ')' if when else ''}  {i['at'][1]:.5f},{i['at'][0]:.5f}")
+        for line in i["details"].splitlines():
+            print(f"            {line}")
+    if d.get("more"):
+        print(f"  and {d['more']} more further off")
+    if not d["items"] and d["here"] and not d["trouble"]:
+        print(f"No traffic disturbances {'on the route' if 'way' in d else 'nearby'}.")
+    if not d["here"] or "all" in d and not d["all"]:
+        print(f"Traffic information covers only {d['covers']}." if d["covers"] else "There is no traffic information.")
+    if d["trouble"]:
+        print(d["trouble"], file=sys.stderr)
+    for c in [s["credit"] for s in d["sources"] if any(i["source"] == s["id"] for i in d["items"])]:
+        print(f"Source: {c['text']}, {c['licence']}")
+
+
 def suggested(a):
     """A stop on the way there (suggest.py), with the user's electric car as a route has it. A plan's chargers are the answer to charge"""
     import suggest
@@ -314,6 +362,13 @@ def main():
     s.add_argument("--connector", choices=("ccs", "type2", "chademo"), default="")
     s.add_argument("--limit", type=limit, default=10, help="how many to list near a place")
     s.add_argument("--way", type=int, choices=(0, 1, 2), default=0, help=argparse.SUPPRESS)      # the window's: which of the route's
+    s = command("traffic", "accidents, road works and closed roads near a place or on a driving route")
+    where = s.add_mutually_exclusive_group()
+    where.add_argument("--near", type=point, help="LAT,LNG (default: the last map view)")
+    where.add_argument("--route", nargs=2, metavar=("FROM", "TO"), help="on a route; FROM and TO as in maps route")
+    via(s)
+    s.add_argument("--limit", type=limit, default=10, help="how many to list near a place")
+    s.add_argument("--way", type=int, choices=(0, 1, 2), default=0, help=argparse.SUPPRESS)      # as chargers'
     s = command("where", "this computer's location")
     s.add_argument("--window", action="store_true", help=argparse.SUPPRESS)     # what is missing as an answer, for its question
     s.add_argument("--lookup", choices=("yes", "no"), help=argparse.SUPPRESS)
@@ -339,6 +394,8 @@ def main():
             found = found if a.no_plan else planned(found, all_of)
         elif a.do == "chargers":
             found = chargers(a)
+        elif a.do == "traffic":
+            found = traffic(a)
         elif a.do == "suggest":
             found = suggested(a)
         elif a.do == "where":
@@ -356,6 +413,8 @@ def main():
         tell_route(found)
     elif a.do == "chargers":
         tell_chargers(found)
+    elif a.do == "traffic":
+        tell_traffic(found)
     elif a.do == "suggest":
         tell_suggested(found)
     elif a.do == "where":

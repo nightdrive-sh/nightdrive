@@ -1,0 +1,6 @@
+[
+  { "id": "accident", "label": "Accident", "glyph": "triangle-alert", "tone": "danger" },
+  { "id": "closed", "label": "Road closed", "glyph": "ban", "tone": "danger" },
+  { "id": "roadwork", "label": "Road work", "glyph": "traffic-cone", "tone": "warning" },
+  { "id": "other", "label": "Traffic notice", "glyph": "info", "tone": "quiet" }
+]

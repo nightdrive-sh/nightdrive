@@ -1,0 +1,220 @@
+{
+ "accident": {
+  "situationId": "GUID50475175",
+  "situationType": "traffic announcement",
+  "trafficAnnouncementType": "accident report",
+  "announcements": [
+   {
+    "language": "fi",
+    "title": "Tie 13, Mikkeli. Liikennetiedote onnettomuudesta. ",
+    "features": [
+     {
+      "name": "Onnettomuus"
+     },
+     {
+      "name": "Ajokaista suljettu liikenteeltä"
+     }
+    ],
+    "timeAndDuration": {
+     "startTime": "2026-12-26T16:54:00.000Z"
+    },
+    "additionalInformation": "Liikenne- ja kelitiedot verkossa: https://liikennetilanne.fintraffic.fi/",
+    "location": {
+     "description": "Tie 13 välillä Mikkeli - Lappeenranta, Mikkeli.\nTarkempi paikka: Välillä Kattilansilta - Sattilantien risteys."
+    },
+    "roadWorkPhases": []
+   }
+  ]
+ },
+ "closed": {
+  "situationId": "GUID50473659",
+  "situationType": "traffic announcement",
+  "trafficAnnouncementType": "general",
+  "announcements": [
+   {
+    "language": "fi",
+    "title": "Tie 2250, Pöytyä. Liikennetiedote. ",
+    "features": [
+     {
+      "name": "Tie on suljettu liikenteeltä"
+     },
+     {
+      "name": "Tapahtumapaikalla on käytössä kiertotie"
+     },
+     {
+      "name": "Kiertotien kuvaus",
+      "description": "Kiertotie teiden VT 9 ja MT 2254 kautta"
+     }
+    ],
+    "timeAndDuration": {
+     "startTime": "2026-11-16T06:01:00.000Z",
+     "endTime": "2026-12-30T22:00:00.000Z"
+    },
+    "additionalInformation": "Liikenne- ja kelitiedot verkossa: https://liikennetilanne.fintraffic.fi/",
+    "comment": "Siltatyö\nSilta on suljettu liikenteeltä 16.11.-31.12.\n",
+    "location": {
+     "description": "Tie 2250 välillä Tarvasjoki - Pöytyä, Pöytyä.\nTarkempi paikka: Paikasta Karhunoja, vaikutusalue 100 m, suuntaan Karhunojantie. Karhunojan silta."
+    },
+    "roadWorkPhases": []
+   }
+  ]
+ },
+ "roadwork": {
+  "situationId": "GUID50475110",
+  "situationType": "road work",
+  "trafficAnnouncementType": null,
+  "announcements": [
+   {
+    "language": "fi",
+    "title": "Tie 9, Loimaa. Tietyö. ",
+    "features": [
+     {
+      "name": "Nopeusrajoitus",
+      "quantity": 50.0,
+      "unit": "km/h"
+     },
+     {
+      "name": "Liikenne ohjataan vuorotellen tapahtumapaikan ohi"
+     },
+     {
+      "name": "Liikenne pysäytetään ajoittain"
+     }
+    ],
+    "timeAndDuration": {
+     "startTime": "2027-01-04T22:00:00.000Z",
+     "endTime": "2027-01-29T21:59:59.999Z"
+    },
+    "additionalInformation": "Liikenne- ja kelitiedot verkossa: https://liikennetilanne.fintraffic.fi/",
+    "location": {
+     "description": "Tie 9 välillä Turku - Tampere, Loimaa.\nTarkempi paikka: Paikasta Paunantie 2,4 km, vaikutusalue 400 m, suuntaan Kuljunkulma."
+    },
+    "roadWorkPhases": [
+     {
+      "timeAndDuration": {
+       "startTime": "2027-01-04T22:00:00.000Z",
+       "endTime": "2027-01-29T21:59:59.999Z"
+      },
+      "workTypes": [
+       {
+        "type": "other",
+        "description": "Ylityspukin rakentaminen + johdin veto"
+       }
+      ],
+      "restrictions": [
+       {
+        "type": "single alternate line traffic",
+        "restriction": {
+         "name": "Liikenne ohjataan vuorotellen tapahtumapaikan ohi"
+        }
+       },
+       {
+        "type": "intermittent short term stops",
+        "restriction": {
+         "name": "Liikenne on pysäytetty ajoittain"
+        }
+       },
+       {
+        "type": "intermittent stops and closure effective",
+        "restriction": {
+         "name": "Pysäytykset ja sulut voimassa",
+         "timeAndDuration": {
+          "startTime": "2027-01-05T05:00:00.000Z",
+          "endTime": "2027-01-29T15:00:00.000Z"
+         }
+        }
+       },
+       {
+        "type": "speed limit",
+        "restriction": {
+         "name": "Nopeusrajoitus",
+         "quantity": 50.0,
+         "unit": "km/h"
+        }
+       },
+       {
+        "type": "speed limit length",
+        "restriction": {
+         "name": "Matka, jolla nopeusrajoitus voimassa",
+         "quantity": 400.0,
+         "unit": "m"
+        }
+       }
+      ],
+      "severity": "high"
+     }
+    ]
+   }
+  ]
+ },
+ "shut": {
+  "situationId": "GUID50473658",
+  "situationType": "road work",
+  "trafficAnnouncementType": null,
+  "announcements": [
+   {
+    "language": "fi",
+    "title": "Tie 2250, Pöytyä. Tietyö. ",
+    "features": [
+     {
+      "name": "Tie on suljettu liikenteeltä"
+     },
+     {
+      "name": "Tapahtumapaikalla on käytössä kiertotie"
+     },
+     {
+      "name": "Kiertotien kuvaus",
+      "description": "Kiertotie teiden VT 9 ja MT 2254 kautta"
+     }
+    ],
+    "timeAndDuration": {
+     "startTime": "2026-11-15T22:00:00.000Z",
+     "endTime": "2026-12-31T21:59:59.999Z"
+    },
+    "additionalInformation": "Liikenne- ja kelitiedot verkossa: https://liikennetilanne.fintraffic.fi/",
+    "location": {
+     "description": "Tie 2250 välillä Tarvasjoki - Pöytyä, Pöytyä.\nTarkempi paikka: Paikasta Karhunoja, vaikutusalue 100 m, suuntaan Karhunojantie. Karhunojan silta."
+    },
+    "roadWorkPhases": [
+     {
+      "timeAndDuration": {
+       "startTime": "2026-11-15T22:00:00.000Z",
+       "endTime": "2026-12-31T21:59:59.999Z"
+      },
+      "workTypes": [
+       {
+        "type": "bridge",
+        "description": "Siltatyö"
+       },
+       {
+        "type": "other",
+        "description": ""
+       }
+      ],
+      "restrictions": [
+       {
+        "type": "road closed",
+        "restriction": {
+         "name": "Tie on suljettu liikenteeltä"
+        }
+       },
+       {
+        "type": "detour",
+        "restriction": {
+         "name": "Kiertotie käytössä"
+        }
+       },
+       {
+        "type": "detour using roadways",
+        "restriction": {
+         "name": "Katuverkkoa käyttävä kiertotie",
+         "description": "Kiertotie teiden VT 9 ja MT 2254 kautta"
+        }
+       }
+      ],
+      "severity": "highest"
+     }
+    ]
+   }
+  ]
+ }
+}
