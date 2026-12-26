@@ -9,7 +9,11 @@ Item {
     required property QtObject lookup
     required property QtObject route
     property bool watched: false        // the window is in use
-    property bool on: false
+    // The user's own layer, all there are; and a route's Chargers open in the sidebar (RouteHands), which shows its own alone. Two of
+    // them, so that closing the list leaves the map as it was, however it is closed
+    property bool everywhere: false
+    property bool listing: false
+    readonly property bool on: everywhere || listing
     readonly property string kind: "Charging point"     // lib/chargers.py's KIND: how a place is known to be one
     readonly property var plugWords: ({ "": "Any plug", ccs: "CCS", type2: "Type 2", chademo: "CHAdeMO" })
     // A plug's name in the choices: the user's own car's is told
@@ -28,7 +32,6 @@ Item {
     property string besideTrouble: ""
     readonly property bool cardBusy: carder.busy
     readonly property bool besideBusy: finder.busy
-    readonly property bool byCar: route.open && route.mode === "car"
 
     // Clicked, and its card not read yet (or never): it has neither its name nor its address
     readonly property bool unread: isOne(lookup.place) && lookup.place.name === kind && !card
@@ -53,8 +56,8 @@ Item {
         return outline.length > 0 && M.outside(view, w, h, outline) && !(sites || []).some(s => { const o = M.offset(view, s[0], s[1]); return Math.abs(o.x) < w / 2 && Math.abs(o.y) < h / 2 })
     }
 
-    // The marks on the map: with a route's listed (`listed`, else null), those alone
-    property var listed: null
+    // The marks on the map: with a route's listed (`listed`, else null), those alone: none until they are known, never all there are
+    readonly property var listed: !listing ? null : beside ? beside.sites : []
     // The route's charging stops always, with the layer off too: those proposed (ChargePlan) and those accepted. A place of the
     // route's has no state of its own, so it is read for them; rows: the latest known, by its point
     property var suggested: []          // the one a stop is suggested at (SuggestStops) and the others, rows of suggest.py's
@@ -125,7 +128,7 @@ Item {
     }
 
     // The route's
-    readonly property string along: on && byCar && route.way ? JSON.stringify([route.places.map(route.at), route.index, Prefs.car ? Prefs.car.plug : ""].concat(filter)) : ""
+    readonly property string along: listing && route.way ? JSON.stringify([route.places.map(route.at), route.index, Prefs.car ? Prefs.car.plug : ""].concat(filter)) : ""
     onAlongChanged: { beside = null; besideTrouble = ""; readBeside() }
     function readBeside() {
         if (!along) { finder.drop(); return }

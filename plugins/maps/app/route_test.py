@@ -60,6 +60,7 @@ class Route(unittest.TestCase):
         app.press("k", "Return")
         r = self.found(app)
         self.assertEqual((r["from"], r["to"], r["picking"], r["mode"]), ("Station", "Stadium", "", "car"))
+        app.press("S")                  # the steps, closed at first
         self.assertEqual(r["ways"], [[2653, STEPS], [3100, STEPS]])
         texts = app.state()["texts"]
         for t in ("10 min  ·  2.7 km", "Via Mannerheimintie", "Turn right onto Kaivokatu", "67 m"):
@@ -172,8 +173,10 @@ class Route(unittest.TestCase):
         self.found(app)
         s = app.state()
         self.assertIn("10 min  ·  2.7 km", s["texts"])
-        self.assertEqual(s["nav"], [], "the steps are a Tab away")
+        self.assertEqual(s["nav"], [], "the ways are a Tab away")
         app.press("Tab")
+        self.assertEqual(len(app.state()["nav"]), 2)
+        app.press("S")
         self.assertEqual(len(app.state()["nav"]), 2 + STEPS)
 
     def test_kept_over_a_restart(self):

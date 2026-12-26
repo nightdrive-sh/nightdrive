@@ -6,7 +6,7 @@ import "Charge.js" as Charge
 import "MapMath.js" as M
 
 // The sidebar's top while a route is open: its places (RoutePlaces), how, and the ways found. Under it come its steps
-// (RouteSteps), or Favourites and Recents while an end is picked (MapsSidebar).
+// (RouteSteps) or chargers (RouteChargers), once opened, or Favourites and Recents while an end is picked (MapsSidebar).
 ColumnLayout {
     id: root
     required property QtObject c

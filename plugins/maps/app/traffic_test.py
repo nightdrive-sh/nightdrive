@@ -98,7 +98,7 @@ class Traffic(unittest.TestCase):
         self.assertEqual(told["open"]["kind"], "accident")
         app.press("j")
         self.until(app, lambda t: t["open"] and t["open"]["kind"] == "roadwork")
-        app.press("j", "j")
+        app.press("S", "j", "j")
         told = self.until(app, lambda t: not t["open"])
         self.assertEqual(self.where(app)["route"]["step"], 0, "and on to the steps")
         # By bike they don't matter

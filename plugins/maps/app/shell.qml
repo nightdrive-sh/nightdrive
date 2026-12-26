@@ -104,7 +104,7 @@ ShellRoot {
             lookup.close()
             keys.toList()
             // Charging points are a layer of their own, with what is free now
-            if (kind.tags.length) services.begin(kind.id); else { services.close(); chargers.on = true }
+            if (kind.tags.length) services.begin(kind.id); else { services.close(); chargers.everywhere = true }
         }
         function searchArea() {
             if (!services.moved) return keys.pass
@@ -123,12 +123,7 @@ ShellRoot {
         Services { id: services; lookup: lookup; view: map.view; wide: map.width; high: map.height; here: here.spot; secret: map.went !== null; watched: content.Window.active }
         KindUse { id: kindUse }
         // Charging points --------------------------------------------------------------------------------------------
-        property bool besides: false        // a route's chargers were asked for in its steps' place
-        readonly property bool charging: besides && chargers.on && chargers.byCar && !!route.way
-        readonly property var beside: chargers.beside ? chargers.beside.sites : []
         function isPlace(p) { return !!lookup.place && lookup.same(p, lookup.place) }
-        function showChargers() { chargers.on = !chargers.on; if (chargers.byCar) besides = chargers.on }
-        function showBeside(yes) { besides = yes; if (yes) chargers.on = true }
         // Where this computer is --------------------------------------------------------------------------------------
         // The Place it is at, as the map's mark of it (a favourite, if it is one too)
         readonly property var herePlace: here.spot && here.spot.place ? favourites.list.find(f => f.place === here.spot.place) || null : null
@@ -137,7 +132,7 @@ ShellRoot {
         Connections { target: lookup; function onPlaceChanged() { if (lookup.place && here.busy) here.clear() } }
         Connections { target: route; function onPickingChanged() { if (here.then) here.clear() } }
         Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot); onServiceChanged: if (service) hereAsk.made() }
-        Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active; listed: win.charging ? win.beside : null }
+        Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active; listing: stops.charging }
         // Route ------------------------------------------------------------------------------------------------------
         RouteHands {
             id: stops
@@ -284,13 +279,13 @@ ShellRoot {
                     t: () => win.turnLight(),
                     a: () => win.searchArea(),
                     "⇧O": () => { if (!services.on) return keys.pass; services.openOnly = !services.openOnly },
-                    e: () => win.showChargers(),
+                    e: () => stops.turnChargers(), "⇧S": () => stops.turnSteps() ? undefined : keys.pass,
                     "⇧T": () => traffic.toggle(),
                     "⇧P": () => { if (!chargers.on) return keys.pass; chargers.turnPower() },
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 }, stops.suggestKeys)
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: Object.assign({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], "⇧X": own["⇧X"], e: own.e, "⇧T": own["⇧T"], "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] }, stops.suggestKeys)
+                navOwn: Object.assign({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], "⇧X": own["⇧X"], e: own.e, "⇧S": own["⇧S"], "⇧T": own["⇧T"], "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] }, stops.suggestKeys)
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -302,8 +297,8 @@ ShellRoot {
                 z: 1
                 c: win.look
                 favourites: favourites; rows: win.mine; route: route; recents: win.recents; index: win.navIndex
-                chargers: chargers; charging: win.charging; services: services; ideas: stops.ideas; traffic: traffic
-                onSideAsked: yes => win.showBeside(yes)
+                chargers: chargers; side: stops.side; services: services; ideas: stops.ideas; traffic: traffic
+                onSideAsked: which => stops.turn(which)
                 onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onStopRemoved: i => stops.remove(i); onStopAsked: { lookup.close(); charge.close(); stops.add() } onReturnAsked: stops.goBack(); onChargingAsked: charge.addAll()
                 onMenuAsked: (p, recent, at) => menu.made().openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
@@ -342,7 +337,7 @@ ShellRoot {
                 services: services.marks || stops.ideas && stops.ideas.marks; service: services.mark || stops.ideas && stops.ideas.mark
                 onServiceAsked: (id, spot) => stops.ideas && stops.ideas.pickId(id) || win.goService((services.found || []).find(p => p.id === id), true)
                 onLightAsked: win.turnLight()
-                onChargersAsked: win.showChargers()
+                onChargersAsked: stops.pressChargers()
                 // A right click on a favourite's mark: its row's menu, also on the picked charging point's, which is there in its stead
                 onChargerAsked: (at, spot) => {
                     const m = chargers.mark
@@ -420,7 +415,7 @@ ShellRoot {
                 ChargerNote {
                     c: win.look
                     id: note
-                    chargers: chargers; map: map; listed: win.charging
+                    chargers: chargers; map: map; listed: stops.charging
                     visible: words !== "" && !map.failed && !search.open && !hereCard.visible
                     // Under the search and the filter, clear of the zoom buttons
                     room: map.width - 16 - map.toolsRoom
@@ -456,7 +451,7 @@ ShellRoot {
                     visible: route.open && !keys.navShown && !(map.slim && card.visible)
                     x: map.slim ? 12 : 16; y: map.height - (map.slim ? Math.max(60, map.creditRoom) : 60) - height
                     room: map.width - x - map.toolsRoom       // a low window has the buttons down to it
-                    onOpened: keys.toSidebar()
+                    onOpened: { if (stops.open && !stops.side) stops.turnSteps(); keys.toSidebar() }
                 }
                 SearchBox {
                     id: search
@@ -548,20 +543,20 @@ ShellRoot {
     AppPlace {
         id: place
         name: "maps"
-        readonly property var closed: ({ view: map.told, shade: win.shade, mode: route.mode, chargers: chargers.on, besides: win.besides, traffic: traffic.on })
-        state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept, service: services.on ? services.kind.id : "" }, closed)
+        readonly property var closed: ({ view: map.told, shade: win.shade, mode: route.mode, chargers: chargers.everywhere, traffic: traffic.on })
+        state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept, side: stops.side, service: services.on ? services.kind.id : "" }, closed)
         rest: closed
         onLoaded: kept => {
             if (kept) {
                 win.shade = ["light", "dark"].includes(kept.shade) ? kept.shade : ""
-                win.besides = kept.besides === true
-                chargers.on = kept.chargers === true
+                chargers.everywhere = kept.chargers === true && kept.besides !== true       // besides: before #6077 a route's turned it on
                 traffic.on = kept.traffic !== false
                 if (route.modes.includes(kept.mode)) route.mode = kept.mode
             }
             map.place(kept ? kept.view : null)
             traffic.ready = true
             if (kept) route.restore(kept.route)
+            if (route.open && ["steps", "chargers"].includes(kept.side)) stops.side = kept.side
             if (kept && kept.service && !route.picking) Qt.callLater(() => services.begin(kept.service))
             if (kept && kept.place) { lookup.set(kept.place); lookup.read() }
         }
@@ -629,7 +624,7 @@ ShellRoot {
         function where(): string {
             return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place,
                                                   chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, abroad: note.abroad, mark: chargers.mark, marks: tests ? (chargers.marks || []).slice(0, 20) : null,
-                                                      trouble: chargers.trouble, card: chargers.card, beside: win.charging ? win.beside.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
+                                                      trouble: chargers.trouble, card: chargers.card, beside: chargers.listed ? chargers.listed.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", picked: map.picked, pin: !!map.pin, marks: map.marks.map(m => m.name), favourites: favourites.list.map(f => f.name),
                                                   asking: address.visible ? address.which : "",
                                                   services: services.told(tests), traffic: traffic.told(tests),

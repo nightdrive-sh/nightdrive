@@ -5,7 +5,7 @@ import qs.kit
 import "Charge.js" as Charge
 import "MapMath.js" as M
 
-// The charging points along the picked way, in driving order, in the sidebar in its steps' place: how far on the way each is,
+// The charging points along the picked way, in driving order, in the sidebar while Chargers is open: how far on the way each is,
 // its power, the free ones and the price. A click shows its card.
 ColumnLayout {
     id: root

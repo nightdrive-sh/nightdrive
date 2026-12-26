@@ -72,6 +72,8 @@ class ChargePlan(unittest.TestCase):
         self.assertEqual((self.route(app)["tile"]["name"], self.where(app)["place"]), (name, None), "its tile on the map, not the card")
         self.assertTrue(self.where(app)["chargers"]["mark"], "picked on the map, with the layer off")
         app.press("j")
+        self.assertTrue(self.route(app)["tile"], "the last row, with the steps closed")
+        app.press("S", "j")
         self.assertEqual((self.route(app)["tile"], self.route(app)["step"]), (None, 0), "on to the steps")
 
         app.press("N")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Charging points in Maps' window (#5980): the layer and its filter by the keys, kept over a restart, a card's free ones and
-price, and those along a route. Offscreen and without QtWebEngine, against stand-ins (lib/charge_service.py, route_service.py)."""
+price; those along a route are in routeside_test.py. Offscreen and without QtWebEngine, against stand-ins (lib/charge_service.py, route_service.py)."""
 import json
 import sys
 import unittest
@@ -11,8 +11,6 @@ sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(ROOT / "plugins/maps/li
 import appkeys  # noqa: E402
 import charge_service  # noqa: E402
 import route_service  # noqa: E402
-
-HERE, THERE = route_service.FROM, route_service.TO
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
@@ -125,27 +123,6 @@ class Chargers(unittest.TestCase):
         app.until(lambda s: any("503" in t for t in s["texts"]))
         app.press("f")
         self.assertIn("Can't be saved: its details didn't load", app.state()["texts"])
-
-    def test_along_a_route(self):
-        app = self.open()
-        app.call("maps", "way", *HERE, *THERE, "car")
-        app.until(lambda s: (self.where(app)["route"] or {}).get("ways"))
-        self.assertIsNone(self.points(app)["beside"], "the steps first")
-        app.press("e")
-        app.until(lambda s: self.points(app)["beside"])
-        self.assertEqual([n for n, _ in self.points(app)["beside"]], ["Stockmann Helsinki", "Alvar Aallon katu", "Kuortaneenkatu"])
-        texts = app.state()["texts"]
-        self.assertIn("180 kW · 1/2 free · 0.35 €/kWh", texts)
-        self.assertIn("3  ·  50 kW or more, within 2.0 km of the route", texts)
-        app.press("Tab", "j")
-        app.until(lambda s: self.where(app)["route"]["index"] == 1 and self.points(app)["beside"])        # the other way's own
-        app.press("j", "j")
-        app.until(lambda s: self.where(app)["place"])
-        self.assertEqual(self.where(app)["place"]["name"], "Alvar Aallon katu", "past the two ways, the second charger")
-        app.press("e")
-        self.assertIsNone(self.points(app)["beside"], "back to the steps")
-        app.press("e", "m")
-        self.assertIsNone(self.points(app)["beside"], "a bike needs none")
 
 
 if __name__ == "__main__":

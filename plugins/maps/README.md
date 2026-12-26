@@ -93,7 +93,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 ## Routes
 
-*Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map and its steps in the sidebar, where a click on one shows its place. Alternative routes, when there are any, are grey: click one, or its row.
+*Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map, and in the sidebar its ways and under them *Steps* (`⇧S`) and, with [your electric car](#your-electric-car), *Chargers* (`e`), both closed: a click opens one in place of the other, and another closes it. A click on a step shows its place. Alternative routes, when there are any, are grey: click one, or its row.
 
 **Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar asks for a place and puts it last, before the destination. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops, and with stops there are no alternative routes. Time spent at a stop isn't counted, except at the [charging stops](#charging-stops) Maps proposed.
 
@@ -170,8 +170,8 @@ A click on one, on the map or in the sidebar, opens it in its place: how many ar
 - The picked one has a ring in your theme's colour and is always whole, from far out and when the filter leaves it out too.
 - `⇧P` changes the minimum power (any, 50, 150 kW) and `⇧C` the plug type (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
-- On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone.
-- With [your car](#your-electric-car) given, those it can't plug into are left out along a route, and its plug is marked among the choices. Where to stop, and for how long, is in [Charging stops](#charging-stops).
+- On a route by car, with [your electric car](#your-electric-car) given, *Chargers* in the sidebar (`e` too) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone, and once it is closed what it showed before. The charger button on the map, while lit, takes them all away.
+- Those your car can't plug into are left out along a route, and its plug is marked among the choices. Where to stop, and for how long, is in [Charging stops](#charging-stops).
 - What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
 - `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
 

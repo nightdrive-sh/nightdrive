@@ -14,9 +14,9 @@ AppSidebar {
     required property QtObject services
     property QtObject ideas: null       // SuggestStops
     required property QtObject traffic
-    property bool charging: false       // a route's chargers show in its steps' place
+    property string side: ""           // what of a route's is open under its ways: "steps", "chargers" or "" (RouteHands)
     property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
-    signal sideAsked(bool charging)
+    signal sideAsked(string which)      // a click on one of them: opened, or the open one closed
     readonly property bool serving: services.on
     readonly property bool steps: route.open && !route.picking && !serving
     readonly property bool own: !steps && !serving      // Favourites and Recents show
@@ -79,18 +79,18 @@ AppSidebar {
         }
     }
     Part {
-        shows: root.steps && root.chargers.byCar && !!root.route.way
+        shows: root.steps && !!root.route.way
         Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
         sourceComponent: AppSegments {
             c: root.c; glyphs: true; fills: true        // as RoutePane's switch above it, so the two line up
-            options: [{ label: "Steps", glyph: "list", tip: "Step-by-step directions" }, { label: "Chargers", glyph: "ev-charger", tip: "Charging points along the route", keys: "e" }]
-            current: root.charging ? 1 : 0
-            onPicked: i => root.sideAsked(i === 1)
+            options: [{ label: "Steps", glyph: "list", tip: "Step-by-step directions", keys: "⇧S" }, { label: "Chargers", glyph: "ev-charger", tip: "Charging points along the route", keys: "e" }].slice(0, root.route.charged ? 2 : 1)
+            current: ["steps", "chargers"].indexOf(root.side)
+            onPicked: i => root.sideAsked(["steps", "chargers"][i])
         }
     }
     Loader {                            // made only when asked for: a long way has a hundred of them
         Layout.fillWidth: true
-        active: root.steps && root.charging; visible: active
+        active: root.steps && root.side === "chargers" && !!root.route.way; visible: active
         sourceComponent: RouteChargers {
             c: root.c; chargers: root.chargers
             at: root.index - root.under; active: root.activeFocus
@@ -98,7 +98,7 @@ AppSidebar {
         }
     }
     Part {
-        shows: root.steps && !root.charging
+        shows: root.steps && root.side === "steps"
         sourceComponent: RouteSteps {
             c: root.c; route: root.route
             active: root.activeFocus
