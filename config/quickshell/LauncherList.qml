@@ -51,7 +51,13 @@ ListView {
     visible: !list.launcher.grid && list.launcher.detail === null
     height: visible ? list.listHeight() : 0
     model: list.launcher.results
-    onCurrentIndexChanged: list.launcher.leaveField()
+    // On a reload the rows outlived their QML context: Qt then gives their bindings undefined without running them, and
+    // each row logged ~30 warnings, its Slider's too (#6085, as Tip.qml's #6057). Let go here, before anything is
+    // destroyed, the rows go while their context is whole. That moves currentIndex to -1, which isn't the user leaving a
+    // field: what was half typed in it mustn't be saved
+    property bool going: false
+    Component.onDestruction: { going = true; model = null }
+    onCurrentIndexChanged: if (!going) list.launcher.leaveField()
     clip: true
     currentIndex: 0
     highlightMoveDuration: 0
