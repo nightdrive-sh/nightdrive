@@ -28,6 +28,7 @@ QtObject {
             ["⇧⏎", "Open in Apostrophe"],
             ["Space  ⇧Space", "Scroll the note"],
             Shared.line("sidebar", "Show or hide the sidebars"),
+            ["{Right click a folder}", "Whether Claude uses it without asking"],
             ["{⌘ Click a #tag}", "Its notes"],
             ["{⌘ Click a link}", "Open it"],
             ["{Click a box}", "Tick or untick the task"],

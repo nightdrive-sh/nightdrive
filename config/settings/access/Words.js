@@ -45,7 +45,7 @@ function state(right, r) {
 }
 
 // Folders the area's tools use without asking, though the right asks or says No (Notes', #6069)
-function freely(r) { return r.free && r.free.length ? ", but without asking in " + r.free.join(", ") : "" }
+function freely(r) { return r.free && r.free.length ? ", except in " + r.free.join(", ") : "" }
 
 // One line per right for the picked row: "Read · Asks you each time: Claude searches and reads your mail…"
 // plus which tools ask whatever the choice ("Send a draft always asks")

@@ -49,7 +49,9 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 - There is one conversation for all your notes, kept when you close Notes; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md); without it the robot isn't there.
 - ⌘V in Claude's field, or a drop on Claude, sends a picture with your message; in the note, it goes into the text as before ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
-In Settings › Claude › Access, the Notes row lets Claude list (also by folder or tag), search and read your notes, and, with reads and changes, write a new note (in a folder too), add to the end of one, rename one, move one to another folder and move one to the trash. Each change shows a notification with Undo; nothing is deleted for good.
+In Settings › Claude › Access, the Notes row lets Claude list (also by folder or tag), search and read your notes, and, with reads and changes, write a new note (in a folder too), add to the end of one, correct a place in one (only while the note is as Claude read it), rename one, move one to another folder and move one to the trash. Each change shows a notification with Undo; nothing is deleted for good.
+
+**A folder Claude uses without asking:** right-click it in the sidebar › *Claude: full access* (or tick it in Access). In it and its subfolders Claude does all of the above with no card, and it has a small robot while so. Keep there only what every Claude session may know; [more](../../docs/claude.md#notes).
 
 ## Details
 
@@ -77,7 +79,7 @@ Only changes made through Notes count, not saves in Apostrophe or another editor
 | Command | What it does |
 | --- | --- |
 | `notes` | Open the window |
-| `notes list`, `notes search WORDS` | The notes, newest first (`--folder F`, `--tag T`); the ones that have every word (`--json`) |
+| `notes list`, `notes search WORDS` | The notes, newest first (`--folder F`, `--tag T`); the ones that have every word (`--folder F`, `--json`) |
 | `notes folders` | The folders and tags, with how many notes each (`--json`) |
 | `notes move NOTE FOLDER` | The note into the folder (`""` for the top), made if it isn't there |
 | `notes mkdir FOLDER`, `notes rmdir FOLDER` | A new folder (`Work/Plans`); an empty one taken away |
@@ -87,6 +89,7 @@ Only changes made through Notes count, not saves in Apostrophe or another editor
 | `echo TEXT \| notes create TITLE` | A new note, named after its title (`--folder F`: in that folder) |
 | `echo TEXT \| notes append NOTE` | The text added to the end of a note |
 | `echo TEXT \| notes write NOTE` | The note's whole text replaced, as the window saves (`--expect MD5`: only while it is still that text) |
+| `echo JSON \| notes correct NOTE` | Places in a note changed: `{"rev": …, "edits": [{"old": …, "new": …}]}`, `rev` from `notes read NOTE --json`; refused when the note has changed since |
 | `notes rename NOTE TITLE` | A new title: the note's heading (`# …`, added when it has none) and its file name, in the same folder |
 | `notes trash NOTE` | The note to the trash, where Files puts it back |
 

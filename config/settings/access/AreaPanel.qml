@@ -29,10 +29,12 @@ AppPanel {
             // Notes' folders are told apart by case, as the disk does; the rest aren't
             const same = v => o.bound ? v : v.toLowerCase()
             const listed = o.value.map(same)
+            // One inside a folder ticked has that one's, whatever its own tick says
+            const above = v => o.bound ? o.value.find(f => (o.stale || []).indexOf(f) < 0 && v.startsWith(f + "/")) : ""
             const offered = o.offer === "windows" ? openApps.classes : o.offer === "notifications" ? notifApps.names
                           : o.offer === "folders" ? homeFolders.items : o.offer === "notes" ? noteFolders.items : []
             const off = offered.filter(v => listed.indexOf(same(v)) < 0)
-                .map(v => ({ option: o, item: v, row: { name: label(v), value: false, off: o.off } }))
+                .map(v => ({ option: o, item: v, row: { name: label(v), value: false, off: above(v) ? "In " + above(v) + ", so without asking too." : o.off } }))
             // Folders stay as `files folders` gives them: home's own, then its top, then home whole
             if (o.offer !== "folders" && o.offer !== "notes") off.sort((a, b) => a.row.name.localeCompare(b.row.name))
             const rows = on.concat(off)
@@ -138,7 +140,7 @@ AppPanel {
                 Column {
                     id: right
                     required property string modelData
-                    readonly property var info: root.area.rights[modelData]
+                    readonly property var info: root.live.rights[modelData]      // a folder ticked below shows here
                     width: parent.width
                     spacing: 4
                     Text {
@@ -249,7 +251,7 @@ AppPanel {
             }
 
             Text {
-                visible: !!root.area && !!root.area.rights.read && (root.area.rights.read.value !== "no" || (root.area.rights.read.free || []).length > 0)
+                visible: !!root.live && !!root.live.rights.read && (root.live.rights.read.value !== "no" || (root.live.rights.read.free || []).length > 0)
                 width: parent.width
                 text: "What these read goes to Anthropic with Claude's answer."
                 wrapMode: Text.Wrap

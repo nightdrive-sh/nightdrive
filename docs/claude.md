@@ -355,6 +355,23 @@ A box for each part of a card beside the name:
 - Claude's search needs a word of two characters or more (a number three digits) and gives at most 25 people. Searches
   and cards give it at most 100 different people an hour, so the address book isn't read a letter or two at a time.
 
+### Notes
+
+*Folders Claude uses without asking*, none until you tick one: in it, and in the folders inside it, Claude reads,
+writes, corrects, renames, moves and trashes notes with no card, whether Notes is *Ask* or *No*. Each change still has
+its Undo. The notes outside follow the row's own choices.
+
+- **It is for what every Claude session may know**: each one reads the folder, and may have written there what it read
+  elsewhere.
+- **Giving and taking it**: Space on a folder in the details, a right click on it in Notes' sidebar, or
+  `nightdrive mcp access option notes folders add Work/Plans` (`remove`). Only you can: Claude has no tool for it.
+- **Lists and searches** run without a card only when Claude asks for such a folder, and tell of nothing outside it.
+- **A note moved in** from outside goes by the strictest of the row's three choices, as Claude could then read, change and
+  trash it; one moved out, by Modify.
+- **It is that very folder**: renamed, or removed and made again, it no longer has the permission, and neither does a
+  new one by its name. The details say so; tick it again. A link doesn't lead in or out.
+- Picking a level takes every folder off. Codes and passwords stay hidden, and many changes in a minute still ask.
+
 ### Codes, card numbers and passwords
 
 Mail, Calendar, Notes, Recorder, Tasks, Ferry and Notifications have this choice, off on every level: what Claude reads
@@ -511,7 +528,7 @@ access level strict|normal|open`, `set mail read allow` (an area, `read`, `modif
 | Contacts | **search, a card** (company, title, emails, numbers; addresses, birthday, web addresses, note: choices) | | |
 | Calendar | **calendars, events** | add an event (the first one to each calendar asks; to a calendar marked shared: †) | **an event †** |
 | Tasks | lists and tasks | add, done, later | **to the trash** |
-| Notes | **list, search, read (`~/Notes`)** | a new note, add to the end of one | **to the trash** |
+| Notes | **list, search, read (`~/Notes`)** (in the folders you tick: without asking) | a new note, add to the end of one, correct a place in one, rename, move to a folder | **to the trash** |
 | Recorder | **recordings, transcripts (`~/Recordings`)**, transcriptions under way | transcribe, rename | |
 | Reader | the feeds, their stories (what Reader fetched) and a story's text; Saved and Read later | add a feed, put a story in Saved or Read later or take it out, open a story in Reader (with Undo) | **a feed (with Undo)** |
 | Maps | find places and addresses, a place's hours and contacts, directions; your favourites (a choice, off on Normal; of your Locations only the names) | save a place in Favourites (with Undo) | |

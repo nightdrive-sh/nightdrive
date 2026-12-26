@@ -19,7 +19,7 @@ Item {
         menu.openAt(item, pos, [{
             glyph: "bot", text: "Claude: full access", checked: from !== "",
             note: above ? "Comes from " + above + ", the folder above"
-                : from ? "Reads, changes and trashes its notes without asking" : "Asks as Settings › Claude › Access says"
+                : from ? "Uses its notes without asking" : "Asks as Settings › Claude › Access says"
         }], -1)
     }
     function toggle() {
