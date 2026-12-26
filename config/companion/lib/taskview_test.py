@@ -6,6 +6,7 @@ store; the demo's own changes (taskview_demo.py), which write the files as the i
     .github/ci/check.py --test config/companion/lib/taskview_test.py
 """
 import base64
+import json
 import os
 import sys
 import tempfile
@@ -201,6 +202,13 @@ class Demo(unittest.TestCase):
         demo = taskview_demo.Demo(today=date(2026, 12, 2))
         merges(self, demo, demo.add({"title": "Note", "list": "home"})["task"]["uid"])
 
+    def test_a_step_ticked(self):
+        demo = taskview_demo.Demo(today=date(2026, 12, 2))
+        t = next(t for t in demo.read()["tasks"] if t["steps"])
+        key = {"text": t["steps"][0]["text"], "cmd": t["steps"][0]["cmd"], "at": 0}
+        self.assertTrue(demo.step({"uid": t["uid"], "step": key, "on": True})["task"]["steps"][0]["done"])
+        self.assertFalse(demo.step({"uid": t["uid"], "step": key, "on": False})["task"]["steps"][0]["done"])
+
     def test_a_picture_into_the_tasks_files_folder(self):
         demo = taskview_demo.Demo(today=date(2026, 12, 2))
         new = demo.add({"title": "With a picture", "list": "home"})["task"]
@@ -285,6 +293,49 @@ class Computer(unittest.TestCase):
             view.edit({"uid": got["uid"], "done": True})
         got = view.edit({"uid": got["uid"], "done": True, "steps_done": True})["task"]
         self.assertTrue(got["done"])
+
+    def test_a_step_ticked_and_opened_again(self):
+        """The page's tick (#6032) is the desktop's: `tasks step`, by the step's id, and its undo; its command isn't run"""
+        view = taskview.Computer()
+        uid = view.add({"title": "Two steps", "list": "Home"})["task"]["uid"]
+        ran = Path(TMP, "ran")
+        for text, cmd in (("Restart", f"touch {ran}"), ("Look at it", "")):
+            subprocess.run([TASKS_CMD, "edit", uid, "--step", text, "--cmd", cmd], check=True, capture_output=True)
+        first, second = view.one(uid)["steps"]
+        got = view.step({"uid": uid, "step": {**first, "at": 0}, "on": True})
+        self.assertEqual([bool(s["done"]) for s in got["task"]["steps"]], [True, False])
+        self.assertFalse(ran.exists())
+        shown = json.loads(subprocess.run([TASKS_CMD, "show", "--json", uid], check=True, capture_output=True).stdout)
+        self.assertEqual([bool(s["done"]) for s in shown["steps"]], [True, False])      # what the desktop's page reads
+        self.assertEqual(len(got["undo"]), 1)
+        # Opened again on the desktop: the page reads it so; and from the page
+        subprocess.run([TASKS_CMD, "step", "--untick", "1", uid], check=True, capture_output=True)
+        self.assertFalse(view.one(uid)["steps"][0]["done"])
+        view.step({"uid": uid, "step": {"id": second["id"], "text": "", "at": 0}, "on": True})
+        got = view.step({"uid": uid, "step": {"id": second["id"]}, "on": False})["task"]
+        self.assertEqual([s["done"] for s in got["steps"]], ["", ""])
+        # The app's copy has no ids: by its words, though the one before it was removed meanwhile
+        subprocess.run([TASKS_CMD, "step", "--remove", "1", uid], check=True, capture_output=True)
+        got = view.step({"uid": uid, "step": {"text": "Look at it", "cmd": "", "at": 1}, "on": True})["task"]
+        self.assertTrue(got["steps"][0]["done"])
+        for bad in ({"step": {"id": first["id"]}, "on": True}, {"step": {"text": "Restart", "at": 0}, "on": True},
+                    {"step": {"id": second["id"]}}, {"step": 1, "on": True}):
+            with self.assertRaises(ValueError):
+                view.step({"uid": uid, **bad})
+
+
+class StepOf(unittest.TestCase):
+    """Which step the page means (taskview.step_of): `tasks step`'s name of it"""
+
+    def test_by_id_place_or_words(self):
+        every = [{"text": "Run", "cmd": "a"}, {"text": "Run", "cmd": "b"}, {"text": "Run", "cmd": "b", "id": "s1"}]
+        name = lambda **step: taskview.step_of({"step": step, "on": True}, every)
+        self.assertEqual(name(id="s1", at=0), "s1")
+        self.assertEqual(name(text="Run", cmd="a", at=2), "1")       # one from before ids: by its place, from 1
+        self.assertEqual((name(text="Run", cmd="b", at=1), name(text="Run", cmd="b", at=2)), ("2", "s1"))
+        for unknown in ({"text": "Run", "cmd": "b", "at": 0}, {"text": "Gone", "at": 0}, {"id": "s2", "text": "Run", "cmd": "a", "at": 0}):
+            with self.assertRaises(ValueError):
+                name(**unknown)
 
 
 if __name__ == "__main__":

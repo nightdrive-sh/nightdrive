@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 
 import taskview
 import note_edit     # Tasks' library, whose path taskview adds
-from taskview import Files, attach, due_fields, ics, kind, picture, store, text, uid_of
+from taskview import Files, attach, due_fields, ics, kind, picture, steps, store, text, uid_of
 
 LISTS = {"nightdrive": "Nightdrive", "home": "Home"}
 # Their look in the sidebar (taskview.look): icon, colour, pinned
@@ -144,6 +144,16 @@ class Demo(Files):
         store.write(f, str(task))
         self.befores[undo] = before
         return {"task": self.one(uid), "undo": [undo]}
+
+    def step(self, body):
+        """A step ticked, as the computer's `tasks step`"""
+        uid = uid_of(body)
+        f = self.path(uid)
+        task = ics.Task(f.read_text(encoding="utf-8"))
+        steps.tick(task, taskview.step_of(body, steps.of(task)), body["on"])
+        task.touch()
+        store.write(f, str(task))
+        return {"task": self.one(uid), "undo": []}
 
     def restore(self, undo):
         """An edit's Undo, as `tasks restore`: every file as it was before it"""

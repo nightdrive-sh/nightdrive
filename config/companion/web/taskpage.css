@@ -102,7 +102,13 @@ button.tp-pick:active { background: var(--hover); }
 /* Yours to do: the step's words, its command under them */
 .tp-steps { display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-text); line-height: 1.55; margin-bottom: 8px; }
 .tp-step { display: flex; gap: 8px; }
-.tp-step > .g { flex: none; width: 20px; line-height: calc(1.55 * var(--fs-text)); text-align: center; color: var(--primary); }
+/* The box's reach for a finger is past it on every side, and moves nothing */
+.tp-tick { flex: none; position: relative; width: 20px; height: calc(1.55 * var(--fs-text)); display: inline-flex; align-items: center;
+           justify-content: center; font-size: 17px; color: var(--primary); }
+.tp-tick::after { content: ""; position: absolute; inset: -6px -4px -6px -12px; }
+.tp-words { cursor: pointer; }
+.tp-step.off .tp-tick { color: var(--dim); opacity: .5; }
+.tp-step.off .tp-words { cursor: auto; }
 .tp-step > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tp-step.on span { color: var(--dim); text-decoration: line-through; }
 .tp-step .pre { margin: 6px 0 0; }

@@ -8,7 +8,7 @@ import { esc, post, store, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { holds, selecting } from "./keepselection.js";
 import { glyph } from "./glyph.js";
-import { data, edit, old } from "./taskdata.js";
+import { data, edit, old, tickStep } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
 import { numberChip, projectTag } from "./taskrow.js";
 import { openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
@@ -146,7 +146,7 @@ export function taskPage(box, on) {
     if (!row) { close(); return on.step(); }
     const st = m.states[uid] || {};
     backLabel.textContent = stack.length ? "#" + (stack[stack.length - 1].number || "") : backTo;
-    const h = headHtml(row, st, m), s = noteSide(row, m), b = btnsHtml(row, st);
+    const h = headHtml(row, st, m), s = noteSide(row, m, !thread.on()), b = btnsHtml(row, st);
     if (h !== shown.head) rewrite(head, h);
     const wait = s !== shown.side && holds(side, () => render(on.model()));
     if (s !== shown.side && !wait) { rewrite(side, s); drawn = row.note || ""; }
@@ -231,6 +231,11 @@ export function taskPage(box, on) {
     if (b) {
       const note = drawn;      // the box's line is this one's; what changed since is merged in (note_base)
       return edit(t.uid, { note: toggledBox(note, +b.dataset.box), note_base: note }).catch(err => toast(err.message, true));
+    }
+    const s = e.target.closest(".tp-tick, .tp-words")?.closest(".tp-step:not(.off)");
+    if (s) {
+      if (selecting(s)) return;           // its words held or dragged over: to copy
+      return tickStep(t.uid, +s.dataset.step, !s.classList.contains("on")).catch(err => toast(err.message, true));
     }
     const n = e.target.closest("[data-number]");
     if (n) {

@@ -427,7 +427,7 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
             return self._send(code, answer)
         if len(parts) == 3 and parts[0] == "inbox" and parts[2] == "press":
             return self._press(parts[1], body if isinstance(body, dict) else {})
-        if parts in (["tasks", "add"], ["tasks", "edit"], ["tasks", "attach"]) and self.state.taskview:
+        if parts in (["tasks", "add"], ["tasks", "edit"], ["tasks", "attach"], ["tasks", "step"]) and self.state.taskview:
             return self._taskview(parts[1], body if isinstance(body, dict) else {})
         try:
             self._route(parts, body)
@@ -455,7 +455,7 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
             return self._send(500, {"error": f"It didn't work: {e}"})
 
     def _taskview(self, what, body):
-        """The Tasks view's add, edit and attach (taskview.py): the task as it is now, for the page to show at once"""
+        """The Tasks view's add, edit, attach and step (taskview.py): the task as it is now, for the page to show at once"""
         try:
             return self._send(200, getattr(self.state.taskview, what)(body))
         except taskview.Conflict as e:

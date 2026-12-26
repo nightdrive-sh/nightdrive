@@ -1,7 +1,7 @@
-"""The page's Tasks view (web/tasks.js, #3401) from this computer: GET /api/tasks and POST /api/tasks/add|edit|attach
+"""The page's Tasks view (web/tasks.js, #3401) from this computer: GET /api/tasks and POST /api/tasks/add|edit|attach|step
 (protocol.md › The Tasks view).
 
-Nightdrive's iOS app answers the same three requests itself, from its own copy of the tasks that it syncs through
+Nightdrive's iOS app answers the same requests itself (step excepted: it passes that on to here, #6032), from its own copy of the tasks that it syncs through
 the Hub (nightdrive-companion's TasksCopy.swift), so the view works with the computer off. In a browser the page came
 from the computer, and this answers them from Tasks' own files. The JSON is the same both ways: a change to it is a
 change to both.
@@ -260,6 +260,22 @@ def uid_of(body, name="uid", need=True):
     return v
 
 
+def step_of(body, every):
+    """The step the page ticks, as `tasks step` names it: by its id, else by its place from 0 with its words, or by its
+    words alone when another was removed before it. The app's copy leaves the ids out, so its page has only the rest"""
+    want = body.get("step")
+    if not isinstance(want, dict) or not isinstance(body.get("on"), bool):
+        raise ValueError("No such step")
+    at = next((i for i, s in enumerate(every) if s.get("id") and s["id"] == want.get("id")), None)
+    if at is None and not want.get("id"):
+        fits = [i for i, s in enumerate(every) if (s["text"], s["cmd"]) == (want.get("text"), want.get("cmd") or "")]
+        # Two of the same words with neither in its place: which one was meant can't be told
+        at = want.get("at") if want.get("at") in fits else fits[0] if len(fits) == 1 else None
+    if at is None:
+        raise ValueError("That step isn't on the task any more")
+    return every[at].get("id") or str(at + 1)
+
+
 def picture(body):
     """The page's picture (#4416): {name, data} with data in base64, as (a name Tasks keeps, its bytes). Pictures
     only (attach.IMAGES), as the page offers no other file and a device's file the window would show as one."""
@@ -334,6 +350,14 @@ class Computer(Files):
                 got = call(["done", "--json", "--with-inner", *ticks, "--", uid] if body["done"] else ["undone", "--json", "--", uid])
                 undo = ([got["undo"]] if got.get("undo") else []) + undo
         return {"task": self.one(uid), "undo": undo}
+
+    def step(self, body):
+        """POST /api/tasks/step (#6032): a step of the user's own ticked or opened again by `tasks step`, as the window
+        does it. Its command is never run from the page"""
+        uid = uid_of(body)
+        which = step_of(body, self.one(uid)["steps"])
+        got = call(["step", "--json", "--tick" if body["on"] else "--untick", which, "--", uid])
+        return {"task": self.one(uid), "undo": [got["undo"]] if got.get("undo") else []}
 
     def attach(self, body):
         """POST /api/tasks/attach (#4416): `tasks attach`, from a file of the picture's name in a folder of its own, so

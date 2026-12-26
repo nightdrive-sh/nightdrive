@@ -7,6 +7,7 @@
 
 import { hhmm } from "./region.js";
 import { holder } from "./synchold.js";
+import { find, forget, keep, keyOf, lay, stale } from "./stepticks.js";
 export const data = { tasks: [], lists: [], today: "", version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
 export function onTasks(fn) { listeners.push(fn); }
@@ -32,13 +33,18 @@ async function call(path, body) {
 const held = holder();
 
 export async function load() {
+  if (stale()) data.version = "";
+  const started = Date.now();
   try {
     const got = await call(`/api/tasks${data.version ? `?since=${encodeURIComponent(data.version)}` : ""}`);
     if (held(got, data)) {
       data.sync = got.sync;
       return changed();
     }
-    if (!got.same) Object.assign(data, { tasks: got.tasks || [], lists: got.lists || [], today: got.today || "" });
+    if (!got.same) {
+      lay(got.tasks || [], { source: got.source, started });
+      Object.assign(data, { tasks: got.tasks || [], lists: got.lists || [], today: got.today || "" });
+    }
     Object.assign(data, { version: got.version || "", sync: got.sync || null, source: got.source || "", error: "",
                           loaded: true });
   } catch (e) {
@@ -73,6 +79,7 @@ function keepOld(task, only = false) {
 
 // A task as the answer has it now, in place of ours (a change made here, the copy's answer)
 function put(task) {
+  lay([task]);
   const i = data.tasks.findIndex(t => t.uid === task.uid);
   if (i < 0) data.tasks.push(task); else data.tasks[i] = task;
   keepOld(task, true);
@@ -121,6 +128,33 @@ export async function edit(uid, change) {
   } catch (e) {
     for (const [u, at] of was) if (at === undefined) edited.delete(u); else edited.set(u, at);
     if (t) { Object.assign(t, before); changed(); }
+    throw e;
+  }
+}
+
+// The task's K-th step (from 0) of the user's own ticked, or opened again (#6032): shown at once, taken back when the
+// answer says no. The computer's alone, as the app's copy can't change one; one at a time, so the last tap is what stays.
+// Its command is never run from here
+let ticking = Promise.resolve();
+export async function tickStep(uid, k, on) {
+  const all = () => [data.tasks, old].map(l => l.find(t => t.uid === uid)).filter(Boolean);
+  const step = all()[0]?.steps?.[k];
+  if (!step) return;
+  const key = keyOf(step, k), entry = keep(uid, key, on), was = step.done;
+  lay(all());
+  changed();
+  const sent = ticking.then(() => call("/api/tasks/step", { uid, step: key, on }));
+  ticking = sent.catch(() => {});
+  try {
+    const { task } = await sent;
+    entry.saved = Date.now();
+    put(task);
+  } catch (e) {
+    forget(uid, entry);
+    for (const t of all()) { const s = find(t.steps || [], key); if (s) s.done = was; }
+    lay(all());                  // a later tap on it still stands
+    data.version = "";
+    changed();
     throw e;
   }
 }
