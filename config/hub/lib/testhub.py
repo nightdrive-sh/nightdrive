@@ -32,6 +32,7 @@ class Memory:
         self.reads = []         # (path, offset) of every read of a file
         self.cut_pieces = None  # a number: after that many more pieces, every next one's connection breaks unanswered
         self.cut_read = None    # bytes: a read of a file sends this many of its body and breaks off
+        self.away = False       # a cut network: new connections break unanswered, a waiting request stays open (#6074)
         self.garbage = set()    # collections whose changes are answered with a page that isn't JSON (a proxy's)
         self.read_hash = {}     # path: the Hub-Hash a read of it sends instead of its own (a hostile Hub, #4347)
         self.list_size = {}     # path: the size its changes row lists instead of its own (a hostile Hub, #5622)
@@ -56,6 +57,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, *a):
         pass
+
+    def handle(self):
+        if not self.mem.away:
+            super().handle()
 
     def send(self, status, body=b"", headers=None, ctype="application/octet-stream"):
         if isinstance(body, dict):

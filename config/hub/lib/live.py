@@ -12,8 +12,10 @@ and `nightdrive hub sync` run):
 
 Nothing to do costs nothing: the watch sleeps in select, and a quiet Hub is one request every WAIT seconds. A Hub out
 of reach is tried again after RETRY seconds, longer each time, and the first answer after it starts a sync, which sends
-what waited meanwhile. The timer (nightdrive-hub-sync.timer) stays as the fallback. Runs as nightdrive-hub-live.service,
-on and off with the timer (cli.timer); it ends by itself when this computer leaves the Hub.
+what waited meanwhile. A sync that didn't reach the Hub is tried again by itself too (AGAIN): a waiting request lives
+through a cut of some seconds, so nothing else would tell that the Hub is back (#6074). The timer
+(nightdrive-hub-sync.timer) stays as the fallback. Runs as nightdrive-hub-live.service, on and off with the timer
+(cli.timer); it ends by itself when this computer leaves the Hub.
 """
 import os
 import select
@@ -32,6 +34,9 @@ QUIET = 0.5         # seconds without writes before a burst in an app's folder i
 WAIT = 50           # seconds the Hub holds a changes request (its most is 55: protocol.md)
 SLACK = 15          # the request's own timeout is WAIT + SLACK: the Hub answers at WAIT, a lost connection fails
 RETRY = (2, 5, 15, 30, 60)      # seconds before trying an unreachable Hub again, one step longer per failure
+# Seconds before a sync that didn't reach the Hub is tried again. At most 10 through the first half a minute, so that what
+# was changed in a short cut goes within some 10 s of its end; then longer, for a Hub away for hours
+AGAIN = (2, 3, 5, 10, 10, 15, 30, 60)
 BUSY = 2            # seconds before trying again when another sync (the timer's, a typed one) holds the lock
 
 
@@ -41,7 +46,7 @@ def log(msg):
 
 class Syncer(threading.Thread):
     """Runs the syncs one at a time. request() during a sync runs one more after it, so a change made while one ran
-    isn't left to the timer."""
+    isn't left to the timer. One that didn't reach the Hub is tried again after AGAIN seconds, until one does."""
 
     def __init__(self, stop, run_sync):
         super().__init__(daemon=True)
@@ -49,18 +54,35 @@ class Syncer(threading.Thread):
         self.want = threading.Event()
         self.busy = False
         self.count = 0      # syncs finished, for the tests
+        self.fails = 0      # AGAIN's steps taken since the Hub was last reached
+        self.again = None   # when the sync that didn't reach it is tried again (monotonic)
 
     def request(self):
         self.want.set()
 
+    def due(self):
+        return self.again is not None and time.monotonic() >= self.again
+
+    def reached(self, there):
+        if there:
+            self.fails, self.again = 0, None
+        elif self.again is None or self.due():
+            # A change's own sync before the next try leaves it as it is: many changes in a short cut would else use up
+            # the short steps
+            self.again = time.monotonic() + AGAIN[min(self.fails, len(AGAIN) - 1)]
+            self.fails += 1
+
     def run(self):
         while not self.stop.is_set():
-            if not self.want.wait(1):
+            left = 1 if self.again is None else min(1, max(0, self.again - time.monotonic()))
+            if not self.want.wait(left) and not self.due():
                 continue
             self.want.clear()
             self.busy = True
             try:
                 st = self.run_sync()
+                # Out of reach is a status, not an exception (cli.run_sync)
+                self.reached(not (isinstance(st, dict) and st.get("state") == "offline"))
                 if isinstance(st, dict) and st.get("skipped"):      # a collection whose own sync ran meanwhile
                     self.stop.wait(BUSY)
                     self.want.set()
@@ -72,6 +94,7 @@ class Syncer(threading.Thread):
                 self.want.set()
             except Exception as e:      # a sync's bug must not end the service: the next change tries again
                 log("sync failed: %r" % e)
+                self.reached(True)      # no try of its own: one due and never cleared would start syncs without a pause
             finally:
                 self.busy = False
                 self.count += 1

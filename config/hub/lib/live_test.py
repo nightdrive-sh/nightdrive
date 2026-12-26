@@ -8,12 +8,16 @@ import http.client
 import os
 import subprocess
 import sys
+import threading
 import time
 import unittest
+from unittest import mock
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import devices  # noqa: E402
+import live  # noqa: E402
+import settings  # noqa: E402
 import testhub  # noqa: E402
 
 SOON = 5        # seconds: #4069's promise, a change on the other computer within this
@@ -154,6 +158,79 @@ class MemoryHubTest(Scenarios, unittest.TestCase):
             self.hub = testhub.TestHub(port=self.port)
             self.hub.restore(self.snap, same_id=True)
 
+    def test_a_change_made_in_a_short_cut_goes_once_it_is_over(self):
+        # The waiting request lives through the cut, so no answer of it tells that the Hub is back (#6074)
+        self.hub.mem.away = True
+        t = self.home.add("home", "In the cut")
+        self.assertIsNotNone(until(lambda: self.home.status()["state"] == "offline"), "no sync met the cut")
+        time.sleep(4)
+        self.assertNotIn(t, self.hub.live())
+        self.hub.mem.away = False
+        self.assertIsNotNone(until(lambda: t in self.hub.live(), 12), "not on the Hub 12 s after the cut")
+        self.assertIsNone(self.proc.poll())
+
+
+class AgainTest(unittest.TestCase):
+    """When the Syncer tries again a sync that didn't reach the Hub."""
+
+    def setUp(self):
+        self.stop, self.times, self.answers = threading.Event(), [], []
+        self.said = []
+        for p in (mock.patch.object(live, "AGAIN", (0.1, 0.2, 0.4)), mock.patch.object(live, "BUSY", 0.1),
+                  mock.patch.object(live, "log", self.said.append)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.syncer = live.Syncer(self.stop, self.run_sync)
+
+    def tearDown(self):
+        self.stop.set()
+        self.syncer.join(5)
+
+    def run_sync(self):
+        """The next of the answers, the last of them from then on."""
+        self.times.append(time.monotonic())
+        a = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(a, Exception):
+            raise a
+        return {"state": a}
+
+    def gaps(self):
+        return [b - a for a, b in zip(self.times, self.times[1:])]
+
+    def start(self, *answers):
+        self.answers = list(answers)
+        self.syncer.start()
+        self.syncer.request()
+
+    def test_the_wait_grows_up_to_a_limit(self):
+        self.start("offline")
+        self.assertIsNotNone(until(lambda: len(self.times) >= 6))
+        for gap, least in zip(self.gaps(), (0.1, 0.2, 0.4, 0.4, 0.4)):
+            self.assertGreaterEqual(gap, least)
+
+    def test_none_after_the_hub_answered(self):
+        self.start("offline", "offline", "ok")
+        self.assertIsNotNone(until(lambda: len(self.times) == 3))
+        time.sleep(1.2)     # past every step, and the thread's own look once a second
+        self.assertEqual(len(self.times), 3)
+        self.assertEqual((self.syncer.fails, self.syncer.again), (0, None))
+
+    def test_changes_meanwhile_dont_use_up_the_short_steps(self):
+        with mock.patch.object(live, "AGAIN", (1, 60)):
+            self.start("offline")
+            for n in range(1, 4):
+                self.assertIsNotNone(until(lambda: self.syncer.count == n))
+                self.syncer.request()       # goes at once, whatever the wait
+            self.assertIsNotNone(until(lambda: self.syncer.count == 4, 0.8))
+            self.assertEqual(self.syncer.fails, 1)
+            self.assertIsNotNone(until(lambda: self.syncer.count == 5, 2), "the try of its own didn't come")
+
+    def test_an_error_or_a_busy_lock_in_a_try_isnt_a_tight_loop(self):
+        self.start("offline", settings.Busy("x"), "offline", ValueError("a bug"))
+        self.assertIsNotNone(until(lambda: self.said))
+        time.sleep(1.2)
+        self.assertEqual(len(self.times), 4)        # the bug's sync waits for the next change, as before
+
 
 class NotJoinedTest(unittest.TestCase):
     def test_ends_at_once(self):
@@ -169,8 +246,6 @@ class NotJoinedTest(unittest.TestCase):
 
 class NewsTest(unittest.TestCase):
     def test_own_writes_and_foreign_files_are_not_news(self):
-        import live
-
         class Man:
             def get(self, path):
                 return {"mine.ics": {"v": 7}}.get(path)

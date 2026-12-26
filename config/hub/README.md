@@ -25,7 +25,9 @@ nightdrive hub leave                             # stop syncing; the files stay
 watch on each app's folder (a burst of writes is one look, and only files that differ from the manifest start a sync,
 so a sync's own writes don't), and one waiting `changes?wait=50` request per collection to the Hub, which answers as
 soon as another device writes. Its own writes coming back from the Hub start nothing. A Hub out of reach is tried
-again after 2, 5, 15, 30 and then 60 s, and the first answer starts a sync. An error in one app's folder or an answer
+again after 2, 5, 15, 30 and then 60 s, and the first answer starts a sync. A sync that didn't reach the Hub is tried
+again by itself, at most 10 s apart for the first half a minute and then up to 60 s, so a change made in a short network
+cut goes within some 10 s of its end. An error in one app's folder or an answer
 that isn't the Hub's is logged, and the service goes on. `nightdrive-hub-sync.timer` (5 minutes,
 and on waking) stays as the fallback. The service and the timer go on and off together.
 
