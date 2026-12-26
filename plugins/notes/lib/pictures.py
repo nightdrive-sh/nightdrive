@@ -55,7 +55,7 @@ def own(note, text, skip=()):
             if p.parent == folder and p.suffix.lower() in EXTS and p.is_file() and not p.is_symlink()}
     if not mine:
         return set()
-    for other in store.all_paths():
+    for other in store.all_paths(everywhere=True):
         if other == note or other in skip or other.is_symlink():
             continue
         try:

@@ -14,6 +14,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
+import limit
 from tags import tags_of
 
 ROOT = Path(os.environ.get("NOTES_DIR") or Path.home() / "Notes")
@@ -30,8 +31,9 @@ def visible(rel):
     return not any(part.startswith(".") for part in rel.parts)
 
 
-def all_paths():
-    """Every note's path, newest first (by when it was last saved)."""
+def all_paths(everywhere=False):
+    """Every note's path, newest first (by when it was last saved): under a limit (limit.py) those it allows, unless
+    everywhere, for what must know of the others without telling of them (a picture another note shows too)."""
     if not ROOT.is_dir():
         return []
     found = []
@@ -44,7 +46,7 @@ def all_paths():
             # A file may go between the walk and here (refile's link-then-unlink, the Hub's sync, Files): it's simply
             # not a note any more, not an error that fails the whole listing (#4784)
             try:
-                if inside(p):
+                if inside(p) and (everywhere or limit.allows(p, ROOT)):
                     found.append((p.stat().st_mtime, p))
             except OSError:
                 continue
@@ -87,25 +89,39 @@ def path_of(nid):
     path = ROOT / rel
     if not path.is_file() or not inside(path):
         raise NoteError(f"There's no note {nid} in {home(ROOT)} (notes list gives the ids).")
+    if not limit.allows(path, ROOT):
+        raise NoteError(f"{nid} isn't in the folders you may use without asking ({', '.join(limit.current())}).")
     return path
 
 
 def find(who):
     """A note by its id, else by its title (case aside), else by its id without .md: Claude and a terminal may say
     either."""
+    found = next(matches(who), None)
+    if found is None:
+        raise NoteError(f"There's no note {who.strip()!r} in {home(ROOT)}: notes list gives the ids, notes search finds "
+                        "by text.")
+    return found
+
+
+def matching(who):
+    """Every note find could mean by it, newest first."""
+    return list(matches(who))
+
+
+def matches(who):
     who = who.strip()
     if who.endswith(SUFFIX):
-        return path_of(who)
-    paths = all_paths()
+        yield path_of(who)
+        return
     want = who.lower()
-    for p in paths:
+    for p in all_paths():
         try:
             title = title_of(p)
         except OSError:     # gone since the walk (#4784)
             continue
         if title.lower() == want or note_id(p)[:-len(SUFFIX)].lower() == want:
-            return p
-    raise NoteError(f"There's no note {who!r} in {home(ROOT)}: notes list gives the ids, notes search finds by text.")
+            yield p
 
 
 def read_text(path):

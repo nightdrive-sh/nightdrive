@@ -7,8 +7,11 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
                                                  and under it, those with #T (or a tag nested in it); with --json also
                                                  every folder and tag and their counts (folders.py); --bodies: each
                                                  note's body, the MD5 of its text under the heading (the window's)
-    notes.py search [--json] [--limit N] WORDS…  the notes that have every word, in the title or the text
-    notes.py read [--json] NOTE                  one note's whole text: NOTE is an id, or a title
+    notes.py search [--json] [--limit N] [--folder F] WORDS…
+                                                 the notes that have every word, in the title or the text; only those
+                                                 in folder F and under it
+    notes.py read [--json] NOTE                  one note's whole text: NOTE is an id, or a title; with --json also rev,
+                                                 what correct is checked against
     notes.py create [--json] [--folder F] [--md5 MD5] TITLE
                                                  a new note: "# TITLE", then the text on stdin (in folder F, made
                                                  if it isn't there; with --md5 stdin is a whole note, kept only if it is
@@ -35,6 +38,8 @@ terminal and Claude's tools (mcp.json), and the three changes Claude can make, e
                                                  it back, with its own pictures (pictures.py); nothing is deleted for
                                                  good
     notes.py chat … | current | change | unchange   the window's Claude and its tools (note_chat.py, note_edit.py)
+    notes.py correct [--json]                    {note, rev, edits} on stdin: places of a note changed (note_edit.py)
+    notes.py within -- COMMAND ARG…              whether that stays in the folders Claude uses without asking (reach.py)
     notes.py folders | mkdir | rmdir | move …    the folders and tags, and a note moved between folders (folders.py)
 
 Without --json they print text for a terminal. An error goes to stderr in plain words, with exit status 1.
@@ -83,10 +88,13 @@ def list_notes(limit, folder="", tag="", bodies=False):
     return dict(result, count=len(picked), total=len(notes), notes=picked if limit == 0 else picked[:limit])
 
 
-def search(query, limit):
+def search(query, limit, folder=""):
     words = query.lower().split()
+    folder = folders.checked(folder) if folder else ""
     found = []
     for p, text, row in store.each_note():
+        if not folders.under(folder, row["folder"]):
+            continue
         hay = (row["title"] + "\n" + text).lower()
         if all(w in hay for w in words):
             lines = [ln.strip() for ln in text.splitlines() if any(w in ln.lower() for w in words) and ln.strip()]
@@ -95,9 +103,11 @@ def search(query, limit):
 
 
 def read(who):
+    """rev: the text's MD5 as the file has it (\\r\\n and all), read in the same look as the text."""
     p = store.find(who)
-    text = store.read_text(p)
-    return dict(store.brief(p, text), path=str(p), text=text)
+    whole = p.read_bytes().decode("utf-8", "replace")
+    text = whole.replace("\r\n", "\n").replace("\r", "\n")     # as a text file is read
+    return dict(store.brief(p, text), path=str(p), text=text, rev=digest(whole))
 
 
 def create(title, text, untitled=False, folder="", once=False):
@@ -331,6 +341,9 @@ def renamed(command, rest, as_json, output=output):
     elif command == "rename":
         if len(words) != 2:
             raise NoteError("Usage: notes rename NOTE TITLE (quote each one that has spaces)")
+        if os.environ.get("NIGHTDRIVE_MCP"):
+            import note_edit    # here: it needs config/mcp's mask, which the other commands don't
+            note_edit.title_kept(*words)
         output(renaming.rename(*words), as_json,
                lambda n: f"Renamed {n['old_id']} to {n['id']}" if n["renamed"] else f"{n['id']} has that title already")
     else:
@@ -360,14 +373,18 @@ def main(argv):
     out = signalled(command)
     if command == "chat":
         return note_chat.main(rest)
-    if command in ("current", "change", "unchange"):
+    if command == "within":
+        import reach        # here: only the MCP server asks
+        return reach.main(rest, stdin_text)
+    if command in ("current", "change", "correct", "unchange"):
         import note_edit    # here: it needs config/mcp's mask, which the other commands don't
         return note_edit.main(command, rest, output if command == "current" else signalled("write"))
     if command in ("folders", "mkdir", "rmdir", "move"):
         return folders.main(command, rest, out)
-    # list's filters and create's folder: taken out before the rest is read as the note or its title
+    # list's, search's and create's folder and list's tag: taken out before the rest is read as the note or its title
     rest = list(rest)
-    folder, tag = (valued(rest, "--folder"), valued(rest, "--tag")) if command in ("list", "create") else ("", "")
+    folder = valued(rest, "--folder") if command in ("list", "search", "create") else ""
+    tag = valued(rest, "--tag") if command == "list" else ""
     md5 = valued(rest, "--md5") if command == "create" else ""
     bodies = command == "list" and "--bodies" in rest
     if bodies:
@@ -378,7 +395,7 @@ def main(argv):
     elif command == "search":
         if not arg:
             raise NoteError("Usage: notes search WORDS…")
-        out(search(arg, limit or SEARCH_LIMIT), as_json, text_search)
+        out(search(arg, limit or SEARCH_LIMIT, folder), as_json, text_search)
     elif command in ("rename", "unrename", "refile"):
         renamed(command, rest, as_json, out)
     elif command == "create" and arg == "--untitled":

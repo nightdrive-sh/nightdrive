@@ -281,6 +281,7 @@ def environment(tool):
     """The server's environment, with the tool's commands first in PATH: the plugin's bin/ and this checkout's, so a
     worktree's server runs the worktree's commands; ~/.local/bin last, which a client may start us without."""
     env = dict(os.environ)
+    env.pop("NIGHTDRIVE_MCP_WITHIN", None)
     path = [p for p in env.get("PATH", "/usr/bin:/bin").split(os.pathsep) if p]
     first = [str(d) for d in (tool.dir / "bin", REPO / "bin") if d.is_dir()]
     local = str(Path.home() / ".local/bin")
@@ -296,6 +297,10 @@ def environment(tool):
     # …and those of the areas its mcp.json names in options_from ({"mail": {"blocked": […]}}): what another area hides
     # mustn't come out through this one (#1789)
     env["NIGHTDRIVE_MCP_OPTIONS_FROM"] = json.dumps(getattr(tool, "options_from", None) or {})
+    # The folders a call let past the card for being inside them keeps to (free_folders.py): nothing outside is read,
+    # named or changed, whatever its arguments have come to mean since they were weighed
+    if getattr(tool, "inside", None):
+        env["NIGHTDRIVE_MCP_WITHIN"] = json.dumps(tool.inside, ensure_ascii=False)
     # What its `card` command said for this call (confirm.facts), for the command to check it acts on that (#1866)
     said = getattr(tool, "said", None)
     if isinstance(said, dict):

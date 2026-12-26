@@ -14,6 +14,8 @@ options  the user's own of an area's own choices (areas.options: Home Assistant'
          empty, but for the folders Claude can use (#1849), whose whole list is written once it differs from the
          level's. A list that hides (Mail's blocked senders, #1789) keeps what of it can be read, and closes the area's
          Read until it is fixed
+bound    which folder each entry of a list of folders is (bound.py, #6069): {"notes": {"folders": {"Shared": "INODE:MADE"}}}.
+         An entry without it, or whose folder is another one now, allows nothing
 granted  the rights Claude's card turned on for good ({"home-assistant": ["modify"]}, grants.py, #5554), so the
          Access page can say so; kept until the user sets that right or a level, and only while it isn't No
 A tool belongs to one right of its area (registry.Tool.right). No: it isn't listed and can't be called. Ask: it runs
@@ -49,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import allowed  # noqa: E402  (after the path above)
 import areas  # noqa: E402
+import bound  # noqa: E402
 import filelock  # noqa: E402
 from areas import AREAS, RIGHTS  # noqa: E402,F401  (registry.py checks a tool's area against AREAS)
 from levels import LEVELS, VALUES, option_preset, preset  # noqa: E402
@@ -84,7 +87,7 @@ def option_default(level, area, option):
 
 
 class Access:
-    def __init__(self, level=UNCHOSEN, own=None, problem=None, own_options=None, granted=None):
+    def __init__(self, level=UNCHOSEN, own=None, problem=None, own_options=None, granted=None, bound_to=None):
         self.level = level
         self.granted = granted or {}  # {area: [right]}: turned on by Always on Claude's card (#5554)
         # "area.read" closed by load because a list that hides can't be read whole: not the user's No, so Claude's
@@ -92,6 +95,8 @@ class Access:
         self.held = set()
         self.own = own or {}          # {area: {right: value}}: the user's, apart from the level
         self.own_options = own_options or {}   # {area: {option: bool}}: the same for the areas' own choices
+        self.bound_to = bound_to or {}   # {area: {option: {item: identity}}}: which folder each entry is (bound.py)
+        self.there = {}               # live()'s answers: each looks at the disk
         self.problem = problem        # why the file wasn't used as such, for the log
 
     def preset(self, area, right):
@@ -116,7 +121,20 @@ class Access:
 
     def options(self, area):
         """All of an area's own choices as {id: bool}: what its tools' commands get (run.environment)."""
-        return {o["id"]: self.option(area, o["id"]) for o in areas.options(area)}
+        return {o["id"]: (self.live if o.get("bound") else self.option)(area, o["id"]) for o in areas.options(area)}
+
+    def live(self, area, option):
+        """The entries of a list of folders that still are the folders the user picked (bound.py)."""
+        if (area, option) not in self.there:
+            kind = next(o["bound"] for o in areas.options(area) if o["id"] == option)
+            known = self.bound_to.get(area, {}).get(option, {})
+            self.there[area, option] = [i for i in self.option(area, option)
+                                        if known.get(i) and bound.identity(kind, i) == known[i]]
+        return self.there[area, option]
+
+    def free(self, area):
+        """The folders the area's tools use without asking (free_folders.py), [] when it has no such choice."""
+        return next((self.live(area, o["id"]) for o in areas.options(area) if o.get("free")), [])
 
     def summary(self, tools=()):
         """What applies now, for Settings' Access page and the launcher: every area that has tools, with its rights, and
@@ -142,11 +160,16 @@ class Access:
                     # Allow isn't offered where every tool asks anyway: it would say something that isn't so
                     "choices": ["ask", "no"] if consequential else list(areas.choices(a, r)),
                     "words": areas.words(a, r),
+                    # Where it doesn't ask though the right does, or says No (free_folders.py)
+                    "free": self.free(a) if self.value(a, r) != "allow" and any(t.spec.get("within") for t in found)
+                    else [],
                     "tools": [{"name": t.name, "title": t.spec.get("title") or t.name,
                                "asks": t.cls == "act", "undo": t.cls == "change"} for t in found],
                 }
             options = [{**o, "value": self.option(a, o["id"]), "preset": option_default(self.level, a, o["id"]),
-                        "own": self.option(a, o["id"]) != option_default(self.level, a, o["id"])}
+                        "own": self.option(a, o["id"]) != option_default(self.level, a, o["id"]),
+                        **({"stale": [i for i in self.option(a, o["id"]) if i not in self.live(a, o["id"])]}
+                           if o.get("bound") else {})}
                        for o in areas.options(a)]
             rows.append({"id": a, "name": areas.name(a), "glyph": areas.glyph(a), "rights": rights,
                          "options": options})
@@ -279,9 +302,17 @@ def load(path=None):
         kept = [r for r in rights if r in RIGHTS] if isinstance(rights, list) else []
         if kept:   # only a note for the window: one that can't be read is left out, opening nothing
             granted[name] = kept
-    rules = Access(level, own, problem, own_options, granted)
+    rules = Access(level, own, problem, own_options, granted, bindings(data.get("bound")))
     rules.held = held
     return rules
+
+
+def bindings(rows):
+    """The file's `bound`, only what has its shape: an entry left out allows nothing until it is ticked again."""
+    def table(value):
+        return value if isinstance(value, dict) else {}
+    return {area: {option: {i: v for i, v in table(entries).items() if isinstance(v, str)}
+                   for option, entries in table(options).items()} for area, options in table(rows).items()}
 
 
 def save(data, path=None):
@@ -316,6 +347,11 @@ def write(now, path=None):
             options[area] = kept
     if options:
         data["options"] = options
+    ids = {area: {o: {i: v for i, v in now.bound_to.get(area, {}).get(o, {}).items() if i in items}
+                  for o, items in chosen.items() if o in now.bound_to.get(area, {})} for area, chosen in options.items()}
+    ids = {area: rows for area, rows in ids.items() if any(rows.values())}
+    if ids:
+        data["bound"] = ids
     granted = {a: [r for r in RIGHTS if r in rs and now.value(a, r) != "no"]
                for a, rs in sorted(now.granted.items())}
     granted = {a: rs for a, rs in granted.items() if rs}
@@ -431,8 +467,18 @@ def set_option(area, option, value, item=None, path=FILE):
         if not list_item(known[option]).fullmatch(item):
             raise ValueError(f"not {known[option].get('item_words', 'an entry')}: {item!r}")
 
+        kind, made = known[option].get("bound"), None
+        if kind and value == "add" and (made := bound.identity(kind, item)) is None:
+            raise ValueError(f"there's no folder {item} in {bound.ROOTS[kind]()} (a link isn't one)")
+
         def edit(now):
-            kept = [v for v in now.option(area, option) if v.lower() != item.lower()]
+            # Folders are told apart by case, as the disk does: Work and work are two
+            kept = [v for v in now.option(area, option) if (v != item if kind else v.lower() != item.lower())]
+            if kind:
+                ids = now.bound_to.setdefault(area, {}).setdefault(option, {})
+                ids.pop(item, None)
+                if made:
+                    ids[item] = made
             now.own_options.setdefault(area, {})[option] = kept + ([item] if value == "add" else [])
             return now
     else:

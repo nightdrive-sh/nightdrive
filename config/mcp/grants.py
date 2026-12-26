@@ -162,12 +162,15 @@ def off(tools, rules, here):
             for a in sorted(found, key=lambda a: (order.index(a) if a in order else len(order), a))}
 
 
-def off_line(found):
-    """The instructions' line on what is off, short: Claude knows to ask rather than say it can't."""
+def off_line(found, free=None):
+    """The instructions' line on what is off, short: Claude knows to ask rather than say it can't. free: the folders an
+    area's tools use all the same, {area: [folders]} (free_folders.py)."""
     if not found:
         return ""
     listed = "; ".join(f"{a} ({areas.name(a)}): {', '.join(rs)}" for a, rs in found.items())
-    return (f"Off in Access now, so their tools aren't listed: {listed}. When the user asks for something only one of "
+    but = "".join(f" Those of {areas.name(a)} are listed, but for these folders alone: {', '.join(fs)}."
+                  for a, fs in (free or {}).items() if a in found and fs)
+    return (f"Off in Access now, so their tools aren't listed: {listed}.{but} When the user asks for something only one of "
             f"these could do, call {NAME} with its area and right and why in a sentence in the user's language; don't "
             "say you can't. Don't ask for one just in case.")
 

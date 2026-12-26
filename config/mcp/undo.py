@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import access  # noqa: E402  (after the path above)
 import batch  # noqa: E402
 import changes  # noqa: E402
+import free_folders  # noqa: E402
 import run  # noqa: E402
 from run import ToolError  # noqa: E402
 
@@ -159,14 +160,15 @@ def perform(entry_id, action, claude=False):
     the notification's buttons are the user's. One that asks waits for the card first, outside the lock: other undos
     and the log don't wait on the user, and the entry is checked again once they have answered."""
     argv, stdin, tool = runnable(entry_id, action)
-    said = ask(entry_id, action, argv, tool, claude)
+    said = ask(entry_id, action, argv, tool, claude, stdin)
+    inside = getattr(tool, "inside", None)   # let through for staying in the area's free folders: it keeps to them
     with changes.serial():
         argv, stdin, tool = runnable(entry_id, action, shown=(argv, stdin))
         entry = changes.get(entry_id)
         then = "undone" if action == "undo" else "done"
         # The tool's own folder, timeout and Access choices: none of them from the log. What its card said, for a
         # command that checks it acts on that (#1866)
-        where = SimpleNamespace(dir=tool.dir, name=tool.name, said=said, **choices(tool))
+        where = SimpleNamespace(dir=tool.dir, name=tool.name, said=said, inside=inside, **choices(tool))
         out, err, status = run.execute(where, argv, stdin, run.timeout_of(tool))
         if status != 0:
             why = (err.strip() or out.strip() or "no message")[-run.MESSAGE_MAX:]
@@ -287,11 +289,11 @@ def acts_like(entry, argv):
     return next((t for t in tools.values() if t.cls == "act" and same_command(t.spec["command"], argv)), None)
 
 
-def ask(entry_id, action, argv, tool, claude=False):
+def ask(entry_id, action, argv, tool, claude=False, stdin=None):
     """The card an undo or redo needs, if any (claude: undo_change's): returns once the user allowed it, with what a
     tool's own card command said (confirm.facts), else ToolError. Nothing is run before this has returned."""
     entry = changes.get(entry_id)
-    decision = allowed(entry_id, action, tool) if claude else "allow"
+    decision = allowed(entry_id, action, tool, argv, stdin) if claude else "allow"
     if action == "redo":
         return ask_call(entry, tool, entry.get("arguments") or {}, decision, "redoing")
     act = acts_like(entry, argv)
@@ -318,14 +320,17 @@ def ask(entry_id, action, argv, tool, claude=False):
     return None
 
 
-def allowed(entry_id, action, tool):
+def allowed(entry_id, action, tool, argv=(), stdin=None):
     """allow or ask: what Access says now to Claude undoing or redoing a change of this tool, as to the tool's own call.
     An undo changes its area (Modify, even a deletion's: putting back deletes nothing); a redo is the call again, by
-    the tool's own right. No, or an Access that can't be read, refuses: undo_change mustn't reach where the tool
+    the tool's own right. One that stays in the folders the area's tools use freely is allowed, as the change was
+    (free_folders.py). No, or an Access that can't be read, refuses: undo_change mustn't reach where the tool
     can't."""
     right = "modify" if action == "undo" else tool.right
     try:
-        decision = access.load().decide(tool.cls, tool.area, right)
+        for name, value in choices(tool).items():
+            setattr(tool, name, value)   # what its `within` command goes by
+        decision, tool.inside, _ = free_folders.weigh(tool, access.load(), right, argv, stdin)
     except Exception:
         decision = "no"
     if decision not in ("allow", "ask"):

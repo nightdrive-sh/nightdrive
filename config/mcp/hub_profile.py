@@ -47,7 +47,7 @@ TOOLS = {
     # repositories and Claude sessions), nor attach (a file of this machine's)
     "tasks_list", "tasks_get", "tasks_add", "tasks_done", "tasks_undone", "tasks_snooze", "tasks_edit", "tasks_move",
     "tasks_list_new", "tasks_list_rename", "tasks_list_look",
-    "notes_list", "notes_search", "notes_read", "notes_create", "notes_append", "notes_rename", "notes_move",
+    "notes_list", "notes_search", "notes_read", "notes_create", "notes_append", "notes_correct", "notes_rename", "notes_move",
     "inbox_list", "inbox_post", "inbox_update",
     # Podcasts: the library and Up Next, which the phone plays from. Not play (a computer's window), nor unsubscribe
     # (it deletes)

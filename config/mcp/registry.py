@@ -22,6 +22,8 @@ without which a tool isn't there (Mail's proposals to archive, where Modify is N
 An area's own choices (access.Access.options, #1830) go to the tool too (Tool.keep): what one that is off takes away
 isn't in its schema, and its command gets them all to keep to, and another area's too when its mcp.json names that
 area in `options_from` (the latest notifications keep to Mail's blocked list: a notification would tell what it hides).
+A call that stays inside the folders the user lets the area's tools use freely (Notes' folders, #6069) runs whatever
+the area's right says, No too: the tool's `within` says where it reaches (free_folders.py).
 What a read tool gives passes through mask.py on its way to Claude (#1789): the fields its mcp.json names in `mask`,
 unless its area's choice `secrets` is on.
 
@@ -44,6 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import access  # noqa: E402  (after the path above)
 import allowed  # noqa: E402
+import free_folders  # noqa: E402
 import grants  # noqa: E402
 import hub_profile  # noqa: E402
 import mask  # noqa: E402
@@ -87,6 +90,8 @@ class Tool:
         self.dir = folder         # where its command runs: the plugin's folder, config/mcp for the core's
         self.source = source      # the file, for the log
         self.options = {}         # its area's own choices as Access has them now: {id: on}
+        self.free = []            # the folders of its area it uses without asking, when its right asks or says No
+        self.inside = None        # for a call let through as inside them: the folders its command keeps to
         self.options_from = {}    # the choices of the other areas it names in options_from: {area: {id: on}}
 
     def keep(self, options):
@@ -107,6 +112,9 @@ class Tool:
         if self.spec.get("title"):
             out["title"] = self.spec["title"]
         out["description"] = self.spec["description"]
+        if self.free:
+            out["description"] += (" A call that stays inside these folders and those in them runs without asking the "
+                                   f"user: {free_folders.names(self.free)}.")
         out["inputSchema"] = run.limited(self.spec["inputSchema"])
         out["annotations"] = {**self.spec.get("annotations", {}), **HINTS[self.cls]}
         return out
@@ -179,6 +187,9 @@ def problem(spec, plugin, external=False):
                 isinstance(v, list) and isinstance(schema.get("properties", {}).get(p), dict)
                 and isinstance(schema["properties"][p].get("enum"), list) for p, v in props.items()):
             return f"{name}: options.{option} must give, per argument with an enum, the values it takes away"
+    if "within" in spec and (not is_template(spec["within"]) or run.placeholders(spec["within"]) or spec["class"] == "act"
+                             or not any(o.get("free") for o in access.areas.options(area))):
+        return f"{name}: within is a list of strings with no argument in it, for a read or change in an area with folders to use freely"
     others = spec.get("options_from", [])
     if not isinstance(others, list) or not all(isinstance(a, str) and access.areas.options(a) for a in others):
         return f"{name}: options_from must list areas that have choices of their own"
@@ -433,7 +444,11 @@ class Registry:
         self.opened = {} if hub_profile.active() else grants.widen(rules, self.grants.now())
         self.off = grants.off(tools, rules, here)
         self.rules = rules
-        shown = {n: t for n, t in tools.items() if rules.decide(t.cls, t.area, t.right) != "no" and here(t)
+        for t in tools.values():
+            if t.spec.get("within") and rules.value(t.area, t.right) != "allow":
+                t.free = rules.free(t.area)
+        # One at No is there all the same for the folders it uses freely: call() refuses what isn't inside them
+        shown = {n: t for n, t in tools.items() if (t.free or rules.decide(t.cls, t.area, t.right) != "no") and here(t)
                  and ("needs" not in t.spec or rules.value(t.area, t.spec["needs"]) != "no")}
         for t in shown.values():
             t.keep(rules.options(t.area))
@@ -448,7 +463,7 @@ class Registry:
     def off_line(self):
         """The instructions' line on what Access has at No (grants.py), "" when nothing is."""
         self.visible()
-        return grants.off_line(self.off)
+        return grants.off_line(self.off, {a: self.rules.free(a) for a in self.off})
 
     def call(self, name, arguments):
         if name == grants.NAME:   # also unlisted: on the Hub, or what was off then, it answers why
@@ -457,12 +472,20 @@ class Registry:
         if tool is None:
             raise UnknownTool(name)
         run.check(tool, arguments)
-        run.prepare(tool, arguments)   # a value its command refuses (#1930) is refused before a card asks about it
-        if self.opened.get(grants.key(tool.area, tool.right)) == "once":
+        argv, stdin = run.prepare(tool, arguments)   # a value its command refuses (#1930) is refused before a card asks about it
+        once = self.opened.get(grants.key(tool.area, tool.right)) == "once"
+        decision, tool.inside, enters = free_folders.weigh(tool, self.rules, tool.right, argv, stdin, always=once)
+        if decision == "no":
+            raise ToolError(f"{name} wasn't run: " + (enters or f"it reaches outside {free_folders.names(tool.free)}, the "
+                            "only folders the user lets you use there.") + f" Access has the rest of "
+                            f"{access.areas.name(tool.area)} at No; {grants.NAME} asks the user for it.")
+        if enters:
+            tool.spec["card_note"] = " ".join(filter(None, [tool.spec.get("card_note"), enters]))
+        if once and not tool.inside:
             # This call is the one the user allowed: whatever comes of it, the right is off again after
             self.grants.use_once(tool.area, tool.right)
         tool.said = None   # what a card said is this call's alone (confirm.facts sets it)
-        decision, first = self.rules.decide(tool.cls, tool.area, tool.right), None
+        first = None
         # Only while Access allows the right: an act tool's decision is ask then too, and its asks_if may let a call
         # the user allowed once for its key past the card (#1981); Ask in Access asks every time
         if tool.spec.get("asks_if") and self.rules.value(tool.area, tool.right) == "allow":

@@ -20,7 +20,9 @@ away instead (Mail's blocked senders, the apps whose notifications Claude doesn'
 closes the area's Read rather than opening it (access.load). `item` is the pattern of one entry and `item_words` what it
 is in words, `offer` where Settings' Access page finds entries to tick: the open apps (`windows`), the apps in the
 notification history (`notifications`), home's own folders and those at its top (`folders`, which also takes a typed
-one), or none: typed (`typed`).
+one), or none: typed (`typed`), or Notes' own folders (`notes`). `bound`: an entry is a folder of that root (bound.ROOTS),
+and only the very one the user picked, not a later one of its name. `free`: the area's tools use what is in its entries
+without asking, whatever its rights say (free_folders.py).
 """
 
 RIGHTS = ("read", "modify", "delete")
@@ -36,6 +38,9 @@ SECRETS = {"id": "secrets", "name": "Codes, card numbers and passwords",
 # Mail's blocked list: an address, a domain or tag:NAME, with nothing that could leave a notmuch query's string
 # (plugins/mail/lib/blocked.py checks the same)
 MAIL_ENTRY = r'(?:tag:[^\s"()\\]{1,100}|(?:[^\s"()\\@<>]{0,64}@)?[^\s"()\\@<>.]{1,63}(?:\.[^\s"()\\@<>.]{1,63})+)'
+
+# A folder of Notes by its path there (Work/Plans), no part hidden, each at most what Notes takes (folders.FOLDER_MAX)
+NOTES_FOLDER = r'[^/.\x00-\x1f\x7f][^/\x00-\x1f\x7f]{0,79}(?:/[^/.\x00-\x1f\x7f][^/\x00-\x1f\x7f]{0,79})*'
 
 # A folder Claude can use: ~ (the whole home), ~/A/B (no part hidden: no ., .., .ssh), or one of home's own folders by
 # its xdg-user-dir name in English, which is found wherever it is (Downloads is ~/Lataukset in Finnish)
@@ -107,9 +112,17 @@ AREAS = {
               "options": [SECRETS]},   # a task's title or note is a door code or a PIN as often as a note is (#1884)
     "notes": {"name": "Notes", "glyph": "notebook-pen", "app": True,
               "read": "lists, searches and reads your notes in ~/Notes",
-              "modify": "writes new notes and adds to the end of one",
+              "modify": "writes new notes, adds to one, corrects, renames and moves them",
               "delete": "moves notes to the trash",
-              "options": [SECRETS]},
+              "options": [
+                  {"id": "folders", "name": "Folders Claude uses without asking", "list": True, "offer": "notes",
+                   "bound": "notes", "free": True, "item": NOTES_FOLDER, "item_words": "a folder in Notes (Work/Plans)",
+                   "words": "In these and the folders inside them Claude reads, writes, corrects, renames and trashes "
+                            "notes without a card, also when Notes is Ask or No above. Every change has its Undo. "
+                            "Every Claude session reads them, so keep there only what all of them may know.",
+                   "on": "Claude uses its notes without asking.",
+                   "off": "Notes' choices above decide."},
+                  SECRETS]},
     "recorder": {"name": "Recorder", "glyph": "audio-lines", "app": True,
                  "read": "lists your recordings in ~/Recordings and reads their transcripts",
                  "modify": "transcribes recordings and renames them",

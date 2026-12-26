@@ -15,31 +15,34 @@
       },
       "command": ["notes", "list", "--json", ["--limit", "{limit}"], ["--folder", "{folder}"], ["--tag", "{tag}"]],
       "mask": ["notes.title", "notes.excerpt"],
+      "within": ["notes", "within"],
       "class": "read",
       "area": "notes"
     },
     {
       "name": "notes_search",
       "title": "Search notes",
-      "description": "Finds the user's notes that have every word (case aside) in their title or text, newest first: each one's id, title, when it was saved, and up to three of its lines where the words are. count is how many matched, at most limit returned (default 25).",
+      "description": "Finds the user's notes that have every word (case aside) in their title or text, newest first: each one's id, title, when it was saved, and up to three of its lines where the words are. folder narrows it to the notes in that folder and its subfolders. count is how many matched, at most limit returned (default 25).",
       "inputSchema": {
         "type": "object",
         "properties": {
           "query": {"type": "string", "title": "Search", "description": "Words to look for"},
-          "limit": {"type": "integer", "title": "At most", "description": "How many notes to return (default 25)", "minimum": 1}
+          "limit": {"type": "integer", "title": "At most", "description": "How many notes to return (default 25)", "minimum": 1},
+          "folder": {"type": "string", "title": "Folder", "description": "Only the notes in this folder and its subfolders, its path as in notes_list's folders"}
         },
         "required": ["query"],
         "additionalProperties": false
       },
-      "command": ["notes", "search", "--json", ["--limit", "{limit}"], "{query}"],
+      "command": ["notes", "search", "--json", ["--limit", "{limit}"], ["--folder", "{folder}"], "{query}"],
       "mask": ["notes.title", "notes.excerpt", "notes.lines"],
+      "within": ["notes", "within"],
       "class": "read",
       "area": "notes"
     },
     {
       "name": "notes_read",
       "title": "Read a note",
-      "description": "One of the user's notes whole: its id, title, when it was saved, its path, and its Markdown text. note is an id from notes_list or notes_search, or a note's title. An error says when there is no such note.",
+      "description": "One of the user's notes whole: its id, title, when it was saved, its path, its Markdown text, and rev (what notes_correct checks). note is an id from notes_list or notes_search, or a note's title. An error says when there is no such note.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -50,6 +53,7 @@
       },
       "command": ["notes", "read", "--json", "{note}"],
       "mask": ["title", "excerpt", "text"],
+      "within": ["notes", "within"],
       "class": "read",
       "area": "notes"
     },
@@ -92,6 +96,7 @@
       "undo": ["notes", "unchange", "--json", "--expect", "{rev}", "{id}", "{back}"],
       "notice": "Changed the note {title}",
       "notice_many": "Changed the open note {count} times",
+      "within": ["notes", "within"],
       "class": "change",
       "area": "notes"
     },
@@ -114,6 +119,7 @@
       "undo": ["notes", "trash", "--json", "{id}"],
       "notice": "Wrote the note {title}",
       "notice_many": "Wrote {count} notes",
+      "within": ["notes", "within"],
       "class": "change",
       "area": "notes"
     },
@@ -134,6 +140,35 @@
       "stdin": "{text}",
       "undo": ["notes", "unappend", "--expect", "{md5}", "{id}", "{size_before}", "{size_after}"],
       "notice": "Added to the note {title}",
+      "within": ["notes", "within"],
+      "class": "change",
+      "area": "notes"
+    },
+    {
+      "name": "notes_correct",
+      "title": "Correct a note",
+      "description": "Changes places in the text of one of the user's notes, where they are: for a fact that has changed, a line that is wrong or no longer needed, rather than adding to the end. Read it with notes_read first. edits are each old (text that is in the note exactly once, word for word, line breaks too) replaced by new (\"\" takes it out; to add, repeat old and go on); only the text under the title, which notes_rename changes. rev is notes_read's, or the last correction's answer: if the note has changed since, nothing is written and you read it again. All or nothing. One call for one request, as each call is one undo. Places hidden from you (\"[code hidden]\") can't be written or taken out: leave them, with edits around them. Answers with its id, title and the new rev. The user is told and can undo it while the note hasn't been edited since.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "The note's id (e.g. Shopping.md) or its title", "minLength": 1},
+          "rev": {"type": "string", "title": "Version", "description": "notes_read's rev", "maxLength": 40},
+          "edits": {
+            "type": "array", "title": "Changes", "minItems": 1, "maxItems": 100,
+            "items": {"type": "object", "properties": {"old": {"type": "string"}, "new": {"type": "string"}}, "required": ["old", "new"], "additionalProperties": false}
+          }
+        },
+        "required": ["note", "rev", "edits"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "correct", "--json"],
+      "stdin": "json",
+      "mask": ["title"],
+      "reply": ["id", "title", "rev"],
+      "undo": ["notes", "unchange", "--json", "--expect", "{rev}", "{id}", "{back}"],
+      "notice": "Corrected the note {title}",
+      "notice_many": "Corrected notes {count} times",
+      "within": ["notes", "within"],
       "class": "change",
       "area": "notes"
     },
@@ -153,6 +188,7 @@
       "command": ["notes", "rename", "--json", "--", "{note}", "{title}"],
       "undo": ["notes", "unrename", "--json", "--expect", "{md5}", "--", "{id}", "{old_id}", "{old_head}"],
       "notice": "Renamed the note to {title}",
+      "within": ["notes", "within"],
       "class": "change",
       "area": "notes"
     },
@@ -172,6 +208,7 @@
       "command": ["notes", "move", "--json", "--", "{note}", "{folder}"],
       "undo": ["notes", "move", "--json", "--", "{id}", "{old_folder}"],
       "notice": "Moved the note {title} to {id}",
+      "within": ["notes", "within"],
       "class": "change",
       "area": "notes"
     },
@@ -191,6 +228,7 @@
       "undo": ["notes", "restore", "--", "{names}"],
       "notice": "Moved the note {title} to the trash",
       "notice_many": "Moved {count} notes to the trash",
+      "within": ["notes", "within"],
       "class": "change",
       "area": "notes",
       "deletes": true

@@ -15,6 +15,7 @@ A folder's path is like a note's id without the file: inside the folder, no part
 import os
 from pathlib import Path
 
+import limit
 import pictures
 import store
 import tags as tagging
@@ -43,13 +44,18 @@ def all_folders():
     for dirpath, dirnames, _ in os.walk(store.ROOT):
         dirnames[:] = sorted(d for d in dirnames if not d.startswith(".")
                              and not os.path.islink(os.path.join(dirpath, d)))
-        found += [(Path(dirpath) / d).relative_to(store.ROOT).as_posix() for d in dirnames]
+        found += [(Path(dirpath) / d).relative_to(store.ROOT).as_posix() for d in dirnames
+                  if limit.allows(Path(dirpath) / d, store.ROOT)]
     return sorted(found, key=str.lower)
 
 
 def checked(folder, must_exist=True):
-    """A folder's path, checked as path_of checks a note's: "" or "/" for the top."""
+    """A folder's path, checked as path_of checks a note's: "" or "/" for the top. Under a limit (limit.py) one inside
+    it, also one not there yet."""
     folder = folder.strip().strip("/")
+    if not limit.allows(store.ROOT / folder, store.ROOT):
+        raise NoteError(f"{folder or 'The top'} isn't in the folders you may use without asking "
+                        f"({', '.join(limit.current())}).")
     if not folder:
         return ""
     rel = Path(folder)
