@@ -222,7 +222,11 @@ addEventListener("popstate", () => {
   show(history.state?.app || "home");
 });
 // A reload opens the home, as opening the app does: the app's step is left as nothing to go back to
-if (history.state?.app) history.replaceState(null, "");
+if (history.state?.app) {
+  const pages = history.state.at || 0;       // Tasks' pages (taskstep.js) have a step each under this one
+  history.replaceState(null, "");
+  if (pages) history.go(-1 - pages);
+}
 
 // The swipe from the body's left edge slides the open app's view off its column, the cards under it (app.css .peek);
 // not one in a view or a box open over it, which has its own

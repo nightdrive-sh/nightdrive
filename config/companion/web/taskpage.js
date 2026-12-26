@@ -168,7 +168,7 @@ export function taskPage(box, on) {
       scrollTo();       // once it shows: hidden, it takes none
       render(m);
     };
-    if (id === uid) return go();
+    if (id === uid) { go(); return on.step(); }     // left open as Tasks was: its step went with the way home
     pushPage(main(), go, { back: on.leave, owner: box, pop: () => back(on.model()) });
     on.step();
   }

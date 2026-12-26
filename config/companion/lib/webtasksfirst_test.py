@@ -128,6 +128,26 @@ if (+W < 700) {
   await ev(`import("/taskdata.js").then(m => { const t = m.data.tasks, i = t.findIndex(x => +x.number === 4103); t.splice(i, 1);
     return import("/api.js").then(a => a.store.listeners.forEach(f => f(a.store.state))); })`);
   out.gone = await come("first");
+  // From a session's view, over the home and over a project: the view goes, the task shows, and Back is a page each
+  const link = n => ev(`dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: ${n} }, cancelable: true })), 0`);
+  const session = async () => {
+    await ev(`Promise.all([import("/detail.js"), import("/api.js")]).then(([d, a]) => d.openDetail(a.store.state.sessions[0].id))`);
+    await until(`!!document.querySelector(".detail")`);
+  };
+  const views = () => ev(`document.querySelectorAll(".detail").length`);
+  await ev("history.back()"); await come("home"); await sleep(200);
+  await session(); await link(4104); out.card = { ...await come("task"), views: await views() };
+  await ev("history.back()"); out.card1 = await come("first");
+  await pick("nightdrive"); await come("Nightdrive");
+  await session(); await link(4104); out.cardOver = { ...await come("task"), views: await views() };
+  await ev("history.back()"); out.cardOver1 = await come("Nightdrive");
+  // A reload two pages deep: the home, with no step of Tasks' left behind it
+  await task(); await come("task");
+  await cmd("Page.reload"); await sleep(500);
+  await until(`!!document.querySelector("html.ready .tile[data-app=tasks] .tk-row") && history.state === null`); await sleep(300);
+  out.reload = await look();
+  await tile(); await come("first"); await pick("nightdrive"); await come("Nightdrive");
+  await ev("history.back()"); out.reload1 = await come("first");
   // No line under the head: none of the apps' menus has one
   await ev("history.back()"); await come("home"); await sleep(200);
   await click(".tile[data-app=notes]"); await until(`!!document.querySelector(".detail.notes .af-app.narrow")`);
@@ -140,6 +160,12 @@ if (+W < 700) {
   await pick("nightdrive"); out.project = await come("Nightdrive");
   await task(); out.task = await come("task");
   await ev("history.back()"); out.task1 = await come("Nightdrive");
+  // Left with a task open and the same task opened again from the home: Back goes to its list
+  const one = `dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: 4103 }, cancelable: true })), 0`;
+  await ev(one); await come("task");
+  await ev(`import("/home.js").then(m => m.goHome())`); await come("home"); await sleep(200);
+  await ev(one); await come("task");
+  await ev("history.back()"); out.same = await come("Nightdrive");
   // The side panel leaves the view less than its sidebar needs, then gives it back
   const panel = async n => { await click(".side-btn"); await until(`document.querySelector(".tk-app").classList.contains("narrow") === ${n}`); await sleep(200); return look(); };
   out.wide = await look();
@@ -148,6 +174,13 @@ if (+W < 700) {
     await click(".tk-tofirst"); out.narrowFirst = await come("first");
     await pick("home"); await come("Home");
     out.wideAgain = await panel(false);
+    // Made narrow under a session's view: the task is still there once that has gone
+    await task(); await come("task");
+    await ev(`Promise.all([import("/detail.js"), import("/api.js")]).then(([d, a]) => d.openDetail(a.store.state.sessions[0].id))`);
+    await panel(true);
+    await ev("history.back()"); await until(`!document.querySelector(".detail")`); out.under = await come("task");
+    await ev("history.back()"); out.under1 = await come("Home");
+    await ev("history.back()"); await come("first");
   }
   await ev("history.back()"); out.out = await come("home");
 }
@@ -218,6 +251,9 @@ class TasksFirstTest(unittest.TestCase):
         self.assertEqual((s["pm"]["steps"], s["pm1"]["steps"]), (2, 1))
         self.assertIsNone(s["leftState"])                       # every step of Tasks' taken back
         self.assertEqual((s["row"]["steps"], s["link"]["steps"], s["label"]), (1, 1, "Tasks"))
+        self.assertEqual((s["card"]["steps"], s["card"]["views"], s["card1"]["steps"]), (1, 0, 0))
+        self.assertEqual((s["cardOver"]["steps"], s["cardOver"]["views"], s["cardOver1"]["steps"]), (2, 0, 1))
+        self.assertEqual((s["reload"]["at"], s["reload1"]["steps"]), ("home", 0))
         self.assertEqual(s["line"], "0px")
 
     def test_ipad(self):
@@ -233,6 +269,7 @@ class TasksFirstTest(unittest.TestCase):
                          ("Nightdrive", False, 1, 1))
         self.assertEqual(s["narrowFirst"]["steps"], 0)
         self.assertEqual((s["wideAgain"]["at"], s["wideAgain"]["side"], s["wideAgain"]["steps"]), ("Home", True, 0))
+        self.assertEqual((s["under"]["steps"], s["under1"]["steps"]), (2, 1))
 
 
 if __name__ == "__main__":

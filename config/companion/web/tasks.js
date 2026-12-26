@@ -292,6 +292,10 @@ addEventListener("nightdrive:open-task", async e => {
   const n = Number(e.detail?.number);
   if (!n) return;
   e.preventDefault();
+  // From a card in a session's view: that goes first, or the task would open unseen under it
+  if (history.state?.detail) {
+    await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); history.back(); });
+  }
   // from the home (or Inbox over it) the first page is under the task, not the list last open
   if (app() !== "tasks") enter();
   const find = () => data.tasks.find(x => x.number && Number(x.number) === n);
