@@ -187,6 +187,13 @@ ShellRoot {
                          d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
             ed.words = []; ed.tagLinks = false
             out.unmarked = [(d.area.text.match(/background-color/g) || []).length, d.area.linkAt(tr.x + 1, tr.y + tr.height / 2)]
+            // A task's number as a link (Tasks' note, #5003, #6058), a bare address one of its own; a colour none
+            const numbered = "**#6051** (#6052) https://a.b/c#6053 #719800"
+            const linkOf = (s, i = 2) => { const r = d.area.positionToRectangle(numbered.indexOf(s) + i); return d.area.linkAt(r.x + 1, r.y + r.height / 2) }
+            ed.numberLinks = true
+            ed.load("numbers", numbered, 0)
+            out.numbers = [linkOf("#6051"), linkOf("#6052"), linkOf("https", 9), linkOf("#6053"), linkOf("#719800")]
+            ed.numberLinks = false
             // Comment lines hidden (Story's draft markers, #4208): every character at its place; the opening one
             // see-through, keeping its room, the closing one none; shown again with the cursor on it
             const drafted = "a\n<!-- draft d1: T -->\nb\n<!-- /draft d1 -->\nc"
@@ -455,6 +462,10 @@ class Doc(unittest.TestCase):
         # Every character at its place; the word marked twice (its text and in code); the tag a link, "tag:NAME"
         self.assertEqual(self.out["words"], [True, 2, "tag:work"])
         self.assertEqual(self.out["unmarked"], [0, ""])
+
+    def test_task_numbers_as_links(self):
+        """A bare address after them is a link of its own, whole (#6058)"""
+        self.assertEqual(self.out["numbers"], ["tag:6051", "tag:6052", "https://a.b/c#6053", "https://a.b/c#6053", ""])
 
     def test_comment_lines_hidden(self):
         # Every character at its place, the opening marker see-through, the closing one taking less room than shown;

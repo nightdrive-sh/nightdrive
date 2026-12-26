@@ -47,10 +47,35 @@ export async function load() {
   changed();
 }
 
+// Tasks done too long ago for the answer above, opened from a #N in a conversation (#6058): kept apart, as the views and
+// their counts don't have them
+export const old = [];
+
+// Task n, asked from the computer when the view hasn't it (just added, or done long ago); null when there is none.
+// Throws when nobody can say: the computer is off
+export async function findTask(n) {
+  const here = () => data.tasks.find(t => Number(t.number) === n);
+  if (here()) return here();
+  await load();
+  if (here()) return here();
+  const r = await fetch(`/api/tasks/${n}`).catch(() => null);
+  if (r?.status === 404) return null;
+  if (!r?.ok) throw new Error(`#${n} isn't in this device's copy, and the computer doesn't answer`);
+  const { row } = await r.json();
+  if (!row) return null;
+  keepOld(row);
+  return row;
+}
+function keepOld(task, only = false) {
+  const i = old.findIndex(t => t.uid === task.uid);
+  if (i >= 0) old[i] = task; else if (!only) old.push(task);
+}
+
 // A task as the answer has it now, in place of ours (a change made here, the copy's answer)
 function put(task) {
   const i = data.tasks.findIndex(t => t.uid === task.uid);
   if (i < 0) data.tasks.push(task); else data.tasks[i] = task;
+  keepOld(task, true);
   data.version = "";          // the next look reads it all again: our change made the copy newer
   changed();
 }

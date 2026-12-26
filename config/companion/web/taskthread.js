@@ -214,13 +214,15 @@ export function threadView(el, src = TASK) {
       if (Date.now() - lastLook >= every) look();
     },
     // Where it is read, for a task opened from it (a #N): the lines themselves, the steps opened, the scroll and the
-    // words half written. back(), once the page shows the same thread again, puts them there (#6058)
-    place: () => ({ uid: t?.uid, lines, readAt, from, open: [...open], top: log.scrollTop, words: row.area.value }),
+    // words and pictures half written. back(), once the page shows the same thread again, puts them there (#6058)
+    place: () => ({ uid: t?.uid, lines, readAt, from, open: [...open], top: log.scrollTop, draft: row.draft() }),
     back(was) {
       if (!was || !t || was.uid !== t.uid) return;
       if (was.lines) { lines = was.lines; readAt = was.readAt; from = was.from; opening = false; }
       for (const k of was.open) open.add(k);
-      if (was.words && !row.area.value) { row.area.value = was.words; row.fit(); }
+      // the project manager's own is still there, as no other thread took its field
+      const now = row.draft();
+      if (!now.words && !now.pics.length) row.restore(was.draft);
       draw(true);
       log.scrollTop = was.top;
       te.moved();

@@ -116,6 +116,13 @@ export function messagePictures(row, button, field, { to, changed = () => {} }) 
       }
       return pics.map(p => ({ name: p.name, path: p.path }));
     },
+    // What is here, to put back after clear() (a thread come back to, taskthread.js): their addresses for the
+    // thumbnails go with it, so new ones are made from the pictures themselves
+    list: () => [...pics],
+    put(list) {
+      for (const p of list) pics.push({ ...p, url: `data:image/${/\.png$/i.test(p.name) ? "png" : "jpeg"};base64,${p.data}` });
+      draw();
+    },
     clear() {
       for (const p of pics.splice(0)) URL.revokeObjectURL(p.url);
       draw();

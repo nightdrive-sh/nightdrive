@@ -110,7 +110,7 @@ function inline(line, base, from, st, out, pending, image) {
         set(b, c, "link", m[4])
     }
     for (URL.lastIndex = 0; (m = URL.exec(mask));) {
-        const a = m.index, d = a + m[1].length
+        const a = m.index + m[1].length, d = a + m[2].length
         set(a, d, "link", m[2]); take(a, d)
     }
     const emphasis = (re, flag, at) => {
@@ -172,7 +172,7 @@ function spans(line, a, b, st, c, size, full) {
 function numbers(line, from, st) {
     let m
     for (NUMBER.lastIndex = from; (m = NUMBER.exec(line));) {
-        const a = m.index + m[1].length, d = a + m[2].length
+        const a = m.index, d = a + m[1].length
         let free = a >= from
         for (let q = a; free && q < d; q++) free = !(st[q] && (st[q].code || st[q].link || st[q].hide || st[q].img))
         if (free) for (let q = a; q < d; q++) st[q] = Object.assign({}, st[q], { tag: m[1], tagLink: true })

@@ -8,7 +8,7 @@ import { esc, post, store, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { holds, selecting } from "./keepselection.js";
 import { glyph } from "./glyph.js";
-import { data, edit } from "./taskdata.js";
+import { data, edit, old } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
 import { numberChip, projectTag } from "./taskrow.js";
 import { openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
@@ -142,7 +142,7 @@ export function taskPage(box, on) {
 
   function render(m) {
     if (!uid || !m) return;
-    row = m.rows.find(r => r.id === uid);
+    row = m.rows.find(r => r.id === uid) || m.past.find(r => r.id === uid);
     if (!row) { close(); return on.step(); }
     const st = m.states[uid] || {};
     backLabel.textContent = stack.length ? "#" + (stack[stack.length - 1].number || "") : backTo;
@@ -163,9 +163,10 @@ export function taskPage(box, on) {
   function open(id, from, m, { over = null, then = null } = {}) {
     const go = () => {
       // back to it the note or the conversation shows where it was read (#6058)
-      if (uid && id !== uid) stack.push({ uid, number: row?.number, place: place(), pane, thread: thread.place(), again });
+      // (then: a #N of its own in a session's view over it, whose Back is that view again)
+      if (uid && (id !== uid || then)) stack.push({ uid, number: row?.number, place: place(), pane, thread: thread.place(), again });
       else if (!uid) { stack = []; under = over; }
-      if (id !== uid) again = then;
+      if (id !== uid || then) again = then;
       if (!uid) backTo = from;
       uid = id;
       shown = { head: "", side: "", btns: "" };
@@ -175,7 +176,7 @@ export function taskPage(box, on) {
       scrollTo();       // once it shows: hidden, it takes none
       render(m);
     };
-    if (id === uid) { go(); return on.step(); }     // left open as Tasks was: its step went with the way home
+    if (id === uid && !then) { go(); return on.step(); }     // left open as Tasks was: its step went with the way home
     pushPage(main(), go, { back: on.leave, owner: box, pop: () => back(on.model()) });
     on.step();
   }
@@ -209,7 +210,7 @@ export function taskPage(box, on) {
     });
   }
 
-  const task = () => data.tasks.find(x => x.uid === uid);
+  const task = () => data.tasks.find(x => x.uid === uid) || old.find(x => x.uid === uid);
   box.addEventListener("click", async e => {
     const t = task();
     if (!t) return;

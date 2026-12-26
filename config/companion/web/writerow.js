@@ -122,6 +122,9 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
   return {
     el, area, fit,
     put(words) { area.value = words; fit(); },
+    // What is half written, and put back once its thread is (taskthread.js back)
+    draft: () => ({ words: area.value, pics: pics.list() }),
+    restore(d) { area.value = d.words; pics.put(d.pics); fit(); },
     // Another thread's: its words and pictures go
     clear() { mic?.stop(); area.value = ""; pics.clear(); fit(); },
     typing: () => document.activeElement === area,

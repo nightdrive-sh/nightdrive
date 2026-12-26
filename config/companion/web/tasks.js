@@ -12,7 +12,7 @@ import { esc, subscribe, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
-import { data, edit, load, onTasks, ticked } from "./taskdata.js";
+import { data, edit, findTask, load, onTasks, ticked } from "./taskdata.js";
 import { loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
 import { askDone } from "./taskask.js";
 import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
@@ -284,8 +284,8 @@ async function quickTap(id, done) {
 function openPage(t, cameFrom = "", again = null) {
   const m = model();
   if (!m) return;
-  from = cameFrom;
-  reopen = cameFrom ? again : null;
+  // over a page that is open already, that one's way back stays as it was
+  if (!page.isOpen()) { from = cameFrom; reopen = cameFrom ? again : null; }
   const name = first ? "Tasks" : view.kind === "list" ? m.lists.find(l => l.id === view.id)?.name : sources(m, fold).find(s => s.kind === view.kind)?.name;
   // A run's tile opens its task over the PM's page: one page at a time. Not where Back comes here again
   const over = again && !cameFrom && pm.isOpen() ? pm.hold() : null;
@@ -293,17 +293,27 @@ function openPage(t, cameFrom = "", again = null) {
   page.open(t.uid, from || name || "Tasks", m, { over, then: cameFrom ? null : again });
 }
 
+// Task n, or null once a toast has said why not, as on the desktop
+async function taskOf(n) {
+  try {
+    const t = await findTask(n);
+    if (!t) toast(`No task #${n} here.`, true);
+    return t;
+  } catch (e) {
+    toast(e.message, true);
+    return null;
+  }
+}
+
 // A #N tapped in a task's page or a project manager's conversation: its task's page over it, and Back comes to the
-// same place in it (#6058). A number not in the copy yet (just added) is looked for once; none: said, as on the desktop
+// same place in it (#6058)
 async function openNumber(n) {
-  const find = () => data.tasks.find(x => Number(x.number) === n);
   const on = () => app() + page.uid() + pm.list(), was = on();
-  if (!find()) await load();
-  if (on() !== was) return;         // left meanwhile
-  const t = find(), m = model();
-  if (!t || !m) return toast(`No task #${n} here.`, true);
+  const t = await taskOf(n), m = model();
+  if (!t || !m || on() !== was) return;         // left meanwhile
   if (page.isOpen() || !pm.isOpen()) return page.open(t.uid, "Tasks", m);
   from = "";
+  reopen = null;
   page.open(t.uid, pm.name(), m, { over: pm.hold() });
 }
 
@@ -314,12 +324,9 @@ addEventListener("nightdrive:open-task", async e => {
   const n = Number(e.detail?.number);
   if (!n) return;
   e.preventDefault();
-  const find = () => data.tasks.find(x => x.number && Number(x.number) === n);
   // A #N in a session's view: one there isn't leaves the view as it is
-  if (e.detail.again && !find()) {
-    await load();
-    if (!find()) return toast(`No task #${n} here.`, true);
-  }
+  const known = e.detail.again && await taskOf(n);
+  if (e.detail.again && (!known || !history.state?.detail)) return;       // (or closed meanwhile)
   // From a card in a session's view: that goes first, or the task would open unseen under it
   if (history.state?.detail) {
     await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); history.back(); });
@@ -327,11 +334,13 @@ addEventListener("nightdrive:open-task", async e => {
   // again: from a session's view (detail.js), opened again on Back, over the view it was opened from
   const was = app(), again = e.detail.again && (() => { if (was !== "tasks" && was !== "home") openApp(was); e.detail.again(); });
   // from the home (or Inbox over it) the first page is under the task, not the list last open
-  if (was !== "tasks") enter();
-  if (!find()) { lastLook = Date.now(); await load(); }
-  const t = find();
-  if (t) return openPage(t, was === "tasks" && again ? "" : e.detail.from, again);
-  toast(`No task #${n} here.`, true);
+  if (was !== "tasks") {
+    enter();
+    // Beside the list a page left open stays: under this one, Back would come to it instead of what opened this
+    if (e.detail.from) { page.close(); pm.close(); }
+  }
+  const t = known || await taskOf(n);
+  if (t) openPage(t, was === "tasks" && again ? "" : e.detail.from, again);
 });
 
 // The home's Tasks tile, away from its rows (tiletasks.js, #4283): narrow, the first page (#6030); with the sidebar

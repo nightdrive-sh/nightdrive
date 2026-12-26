@@ -178,7 +178,7 @@ shows it at once and its own undo has it too.
 
 | Request | Body | Does |
 | --- | --- | --- |
-| `GET /api/tasks/N` | | `{ "number": 3975, "title": "…", "done": false, "waits": [] }`, 404 when there is no task N. `waits`: what its Done asks about first (its run's files uncommitted, why it waits, #4303) |
+| `GET /api/tasks/N` | | `{ "number": 3975, "title": "…", "done": false, "waits": [], "row": {…} }`, 404 when there is no task N. `row`: it as in `GET /api/tasks`, also when that leaves it out (done over 2 days ago), for a *#N* tapped in a conversation (#6058); null without one. `waits`: what its Done asks about first (its run's files uncommitted, why it waits, #4303) |
 | `POST /api/tasks/N/done` | `{ anyway }` | `tasks done N` (nothing when it is done already); with `waits`, it fails unless `anyway` is true (the user said yes) |
 | `POST /api/tasks/N/undone` | | `tasks undone N`: back among the open ones |
 

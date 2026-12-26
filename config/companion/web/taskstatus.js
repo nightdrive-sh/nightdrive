@@ -4,7 +4,7 @@
 // become rows as Tasks' `list --json` has them, with what only the computer knows (GET /api/tasks/live: its sessions,
 // runs, replies read, branches to land, lib/tasklive.py) when it answers. With the computer off a task's own file
 // still says why it waits, that Claude said it's ready, or that its plan is: Needs you has those.
-import { data, dueLabel, isoDay, overdue, ticked } from "./taskdata.js";
+import { data, dueLabel, isoDay, old, overdue, ticked } from "./taskdata.js";
 
 export const Status = await import("./shared/Status.js").catch(() => null);
 export const Kinds = await import("./shared/Kinds.js").catch(() => null);
@@ -71,8 +71,11 @@ export function model() {
   for (const t of data.tasks) if (t.inner && t.inner.open + t.inner.done) counts[t.uid] = { done: t.inner.done, total: t.inner.open + t.inner.done };
   // now: a task whose due is ahead waits out of Needs you, its label "Needs you at 18:00" (#4487)
   const states = {}, now = nowText();
-  for (const r of rows) states[r.id] = Status.state(r, live.sessions, live.runs, counts, now);
-  return { rows, states, lists: data.lists, today: today(), now };
+  // Opened by its number though the views haven't it (taskdata.js old): its page's alone
+  const past = old.filter(t => !data.tasks.some(x => x.uid === t.uid)).map(t => row(t, open));
+  for (const t of old) if (t.inner && !counts[t.uid] && t.inner.open + t.inner.done) counts[t.uid] = { done: t.inner.done, total: t.inner.open + t.inner.done };
+  for (const r of [...rows, ...past]) states[r.id] = Status.state(r, live.sessions, live.runs, counts, now);
+  return { rows, past, states, lists: data.lists, today: today(), now };
 }
 
 // The sidebar's rows (Status.sources, which counts each project's as its page's heading, #5850): Needs you, Running, Today, Upcoming, the projects (More folds the rest), Done

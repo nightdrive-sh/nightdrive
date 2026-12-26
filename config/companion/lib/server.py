@@ -216,7 +216,9 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
             # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
             try:
-                return self._send(200, self.state.tasks.task(parts[2]))
+                got = self.state.tasks.task(parts[2])
+                # row: it whole, for its page when the view's own answer leaves it out (done long ago, #6058)
+                return self._send(200, dict(got, row=self.state.taskview.row(int(parts[2])) if self.state.taskview else None))
             except (ValueError, OSError, subprocess.SubprocessError) as e:
                 return self._send(404, {"error": str(e)})
         if path == "/api/app/manifest":

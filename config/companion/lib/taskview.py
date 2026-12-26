@@ -210,6 +210,17 @@ class Files:
         return {"version": sig, "today": now.date().isoformat(), "lists": lists, "tasks": shown(tasks, now),
                 "source": "computer"}
 
+    def row(self, number):
+        """Task number as the view reads it, done long ago too (a #N in a conversation, #6058), None when there is none"""
+        self.read()
+        with self.lock:
+            tasks = [t for _, t in self.parsed.values() if t]
+        mine = next((t for t in tasks if t["number"] and int(t["number"]) == number), None)
+        if not mine:
+            return None
+        inside = [t["done"] for t in tasks if t["parent"] == mine["uid"]]
+        return dict(mine, inner={"open": inside.count(False), "done": inside.count(True)})
+
     def one(self, uid):
         lst, _, task = store.find(uid)
         every = self.read()["tasks"]

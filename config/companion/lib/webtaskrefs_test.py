@@ -48,7 +48,7 @@ THREAD = [
     {"role": "user", "kind": "text", "text": "And now?"},
     {"role": "assistant", "kind": "text", "text":
      "**#4102** is running (#4103): see #99999 too, and `#4101`, https://example.com/#4101, #719800.\n\n"
-     "- #4103 waits\n- #4111 is done\n\n" + LONG},
+     "- #4103 waits\n- #4111 is done\n- #3900 long ago\n\n" + LONG},
 ]
 
 DRIVE = r"""
@@ -133,6 +133,13 @@ out.pm.again = await ev(`document.querySelector(".tk-app").className`);
 await ev(`[...document.querySelectorAll(".tk-pm .tp-ref")].find(a => a.textContent === "#99999").click()`);
 await sleep(600);
 out.none = { toast: await ev(`document.body.innerText.includes("No task #99999 here.")`), paged: await ev(`!!document.querySelector(".tk-app.paged")`) };
+// done long ago, so in no view: its page opens all the same
+await ev(`[...document.querySelectorAll(".tk-pm .tp-ref")].find(a => a.textContent === "#3900").click()`);
+await until(`(${TITLE}) === "Finished long ago"`);
+await sleep(300);
+out.old = await ev(`document.querySelector(".tk-page .tp-back span").textContent`);
+await ev("history.back()");
+await until(`!document.querySelector(".tk-app.paged")`);
 // the line is as high as one without a link; the reach past the word; a selection over a link has its words
 out.look = JSON.parse(await ev(`(() => { const a = document.querySelector(".tk-pm .msg.claude li .tp-ref"), li = a.closest("li"), h = li.offsetHeight;
   const css = getComputedStyle(a), box = getComputedStyle(a, "::after"), s = { color: css.color, line: css.textDecorationLine },
@@ -155,13 +162,19 @@ await home();
 await openTask(4101);
 await until(`!!document.querySelector('.tk-page .tp-segs [data-pane="1"]')`);
 await ev(`document.querySelector('.tk-page .tp-segs [data-pane="1"]').click()`);
+await ev(`(async () => { const c = document.createElement("canvas"); c.width = c.height = 20;
+  const d = new DataTransfer(); d.items.add(new File([await new Promise(r => c.toBlob(r))], "a.png", { type: "image/png" }));
+  const f = document.querySelector('.tk-page .wr-field input[type=file]'); f.files = d.files; f.dispatchEvent(new Event("change")); })()`);
+await until(`document.querySelectorAll('.tk-page .wr-field .tk-pic img').length === 1`);
 await ev(`document.querySelector('.tk-page .wr-field textarea').value = "half written"`);
 await there("task", ".tk-page .tt-log", true);
 out.task.words = await ev(`document.querySelector('.tk-page .wr-field textarea').value`);
+out.task.pics = await ev(`[...document.querySelectorAll('.tk-page .wr-field .tk-pic img')].filter(i => i.naturalWidth === 20).length`);
 out.task.title = await ev(TITLE);
 
-// A run's session view, over the home
-await home();
+// A run's session view, over the home; a page left open in Tasks isn't what Back comes to
+await ev(`import("/home.js").then(m => m.goHome())`);
+await sleep(500);
 await ev(`dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "run-demo" }, cancelable: true }))`);
 await there("session", "body > .detail .log");
 await ev("history.back()");
@@ -232,6 +245,12 @@ class PageTest(unittest.TestCase):
         ses = server.Handler.state.sessions
         log = ses.log
         ses.log = lambda sid, *a, **k: THREAD if sid == "run-demo" else log(sid, *a, **k)
+        view = server.Handler.state.taskview
+        gone = view.path("demo-winter").read_bytes().decode().replace("UID:demo-winter", "UID:demo-gone")
+        gone = re.sub(r"SUMMARY:.*?\r\n", "SUMMARY:Finished long ago\r\nCOMPLETED:20250101T100000Z\r\n", gone)
+        gone = re.sub(r"STATUS:.*?\r\n", "STATUS:COMPLETED\r\n", gone)
+        gone = re.sub(r"X-NIGHTDRIVE-NUMBER:\d+", "X-NIGHTDRIVE-NUMBER:3900", gone)
+        (view.root / "home" / "demo-gone.ics").write_text(gone, encoding="utf-8", newline="")
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         cls.httpd.daemon_threads = True
         server.Handler.port = cls.httpd.server_address[1]
@@ -268,7 +287,7 @@ class PageTest(unittest.TestCase):
         for name in ("pm", "task", "session"):
             with self.subTest(name):
                 s = seen[name]
-                self.assertEqual(s["links"], ["#4102", "#4103", "#4102", "#4103", "#99999", "#4103", "#4111"])
+                self.assertEqual(s["links"], ["#4102", "#4103", "#4102", "#4103", "#99999", "#4103", "#4111", "#3900"])
                 self.assertGreater(s["before"], 100)
                 self.assertAlmostEqual(s["after"], s["before"], delta=2)
                 self.assertAlmostEqual(s["later"], s["before"], delta=2)
@@ -277,8 +296,10 @@ class PageTest(unittest.TestCase):
         self.assertNotIn("pmed", seen["pm"]["list"])
         self.assertEqual(seen["task"]["back"], "#4101")
         self.assertEqual(seen["task"]["words"], "half written")
+        self.assertEqual(seen["task"]["pics"], 1)
         self.assertIn("Release notes", seen["task"]["title"])
         self.assertTrue(seen["session"]["home"], seen["session"])
+        self.assertEqual(seen["old"], "Nightdrive PM")
         self.assertEqual(seen["none"], {"toast": True, "paged": False})
         look = seen["look"]
         self.assertEqual(look["h"], look["plain"])
