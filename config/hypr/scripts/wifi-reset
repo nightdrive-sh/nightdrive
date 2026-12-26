@@ -10,8 +10,10 @@
 #                        the system's password prompt, once. --notify says how it went in a notification.
 # Seen on a MacBook's BCM4388 (brcmfmac, Asahi), 18.12.2026: after a failed roam every firmware command returned -52
 # (EBADE), scans too. `nmcli radio wifi off/on`, the menu's toggle, only soft-blocks rfkill and leaves the firmware as
-# it was; only a restart helped. brcmfmac's "Set join_pref error (-52)" comes on every healthy start too, so it isn't
-# a sign. Other drivers have no signs listed: nothing is offered for them (`reset` still works by hand).
+# it was; only a restart helped. The cause is the driver's handling of a move asked by wpa_supplicant (roamoff=1), fixed
+# in a patch to it that no released kernel has (#6063); other causes may leave the same signs. brcmfmac's "Set join_pref
+# error (-52)" comes on every healthy start too, so it isn't a sign. Other drivers have no signs listed: nothing is
+# offered for them (`reset` still works by hand).
 # Exit: 0 done, 1 failed (one line on stderr), 2 not authorized (the prompt dismissed or the password refused),
 # 3 refused before anything changed.
 
