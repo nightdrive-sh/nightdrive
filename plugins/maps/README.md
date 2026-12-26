@@ -185,13 +185,13 @@ A country's is one file in [`lib/`](lib), and its name in `SOURCES` in [`lib/cha
 - `ID` (the file's name), `NAME`, `CREDIT` and `KEY`, as [a traffic source](#adding-a-traffic-source) has them.
 - `AREA`: `{"name", "outline", "cc", "zone"}`, from `lib/areas.py`: the country's code in small letters and its time zone are for the opening hours and the prices of the day.
 - `places()`: `(stations, tariffs)`, the whole area at once, asked once a day, so the service doesn't learn where you look. One asked by a part of the map isn't supported yet.
-  - A station is `{"lat", "lng", "points"}`, and where it tells them `name`, `operator`, `website`, `phone`, `street`, `postcode`, `city` and `hours` (as OpenStreetMap writes them). `points` is `[[id, [[plug, kW, [ids of its tariffs]], …]], …]`, `plug` one of `WORDS`, any other becomes `other`. Stations within 60 m are made one mark.
+  - A station is `{"lat", "lng", "points"}`, and where it tells them `name`, `operator`, `website`, `phone`, `street`, `postcode`, `city` and `hours` (as OpenStreetMap writes them). `points` is `[[id, [[plug, kW, [ids of its tariffs]], …]], …]`, `plug` one of `WORDS`, any other becomes `other`. Stations within 60 m are made one mark. One more than half a degree outside the area is left out as a slip.
   - `tariffs` is `{id: tariff}`, a tariff OCPI's: `currency` (three letters; without it the price is shown as unknown), `elements`, and `taxIncluded` (`"NO"` when it isn't), `type`, `minPrice`, `start` and `end` (seconds since 1970) where there are any. A plain price by the kWh is `{"currency": "SEK", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 4.2}]}]}`. None: `{}`.
 - `STATES`: how many seconds old the states may be, or 0 when it has none: they are shown as unknown. With them it also has:
   - `states(last, own)`: `({point's id: [state, when it last changed]}, own)`, the state `f` free, `t` taken, `x` out of order or `?`. It is given what it returned the last time (`{}` and `None` at first), for a service that tells only what has changed.
   - `feed(point)`: whose feed a point is in. One with nothing new in a day is dead, and its states unknown.
 
-When the service fails it raises `fetch.Error` with why, in words for the user: the other sources go on. Send it nothing of the user, add it to *What it sends* above and the credit below, and a test beside `lib/chargesources_test.py`. Companion asks Fintraffic from the phone itself (`config/companion/web/mapsafir.js`), so a new country doesn't show there without a part of its own.
+When the service fails it raises `fetch.Error` with why, in words for the user: the other sources go on, and only a route through its area gets no plan. Send it nothing of the user, add it to *What it sends* above and the credit below, and a test beside `lib/chargesources_test.py`. Companion asks Fintraffic from the phone itself (`config/companion/web/mapsafir.js`), so a new country doesn't show there without a part of its own.
 
 ## Accidents and road works
 
