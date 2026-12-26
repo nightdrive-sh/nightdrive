@@ -156,6 +156,7 @@ function end() {
   const { el, stop } = view;
   stop?.abort();
   near.close();
+  kinds.close();
   H.clear();
   need(false);
   view = null;

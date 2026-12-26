@@ -4,12 +4,15 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data } from "./mapsdata.js";
-import * as K from "./shared/ServiceKinds.js";
+
+// A server started before this file was shared hasn't got it: the buttons are then all there in kinds.json's order, as they
+// were, rather than the whole page not loading (the home imports Maps)
+const K = await import("./shared/ServiceKinds.js").catch(() => null);
 
 const KEEP = "nightdrive.maps.kinds";
 const used = () => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } };
 export function count(kind) {
-  try { localStorage.setItem(KEEP, JSON.stringify(K.picked(used(), kind.id))); } catch { /* private: the usual order */ }
+  if (K) try { localStorage.setItem(KEEP, JSON.stringify(K.picked(used(), kind.id))); } catch { /* private: the usual order */ }
 }
 
 // The order is made as the search opens and holds until it closes, whatever is picked or comes from the computer meanwhile
@@ -19,7 +22,8 @@ export function toggle() { all = !all; }
 
 export function html(kinds) {
   if (!kinds.length) return "";          // kinds.json hasn't come yet
-  order ??= K.order(kinds.map(k => k.id), used(), !!data.settings?.car);
+  const ids = kinds.map(k => k.id);
+  order ??= K ? K.order(ids, used(), !!data.settings?.car) : ids;
   const chip = k => `<button class="pill" data-kind="${k.id}">${glyph(k.glyph)}<span>${esc(k.label)}</span></button>`;
   return `<div class="mv-kinds">${order.map(id => chip(kinds.find(k => k.id === id))).join("")}
     <button class="pill mv-more" data-kinds="more" aria-expanded="${all}"><span>${all ? "Less" : "More…"}</span></button></div>`;
@@ -32,7 +36,7 @@ export function lay(box) {
   for (const e of [...chips, more]) e.hidden = false;
   const css = getComputedStyle(el), wide = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
   const of = e => e.getBoundingClientRect().width;
-  const n = K.fit(chips.map(of), of(more), wide, parseFloat(css.columnGap));
+  const n = K ? K.fit(chips.map(of), of(more), wide, parseFloat(css.columnGap)) : chips.length;
   more.hidden = n === chips.length;
   if (!all) chips.forEach((e, i) => { e.hidden = i >= n; });
 }

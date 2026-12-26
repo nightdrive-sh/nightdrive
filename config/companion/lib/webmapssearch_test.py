@@ -103,6 +103,13 @@ await tapMap(190, 0);               // beside the panel: it closes
 await until(`document.querySelector(".mv-found").hidden`);
 await search();
 out.closed = await kinds();
+await click("[data-kinds]");        // left open as Maps is closed: short again when it is opened
+await ev(`history.back()`);
+await until(`!document.querySelector(".detail.maps")`);
+await click('[data-tile="maps"]');
+await until(`document.querySelectorAll(".mv-map .mark").length === 9`, 20000);
+await search();
+out.left = await kinds();
 
 // Picked twice: first from then on, but not while the panel is open
 const pick = async id => { await search(); await click(`[data-kind="${id}"]`); await until(`!document.querySelector(".mv-list").hidden`); await click('[data-near="close"]'); };
@@ -178,7 +185,7 @@ class SearchPageTest(Panel, MapsPage):
         self.assertGreaterEqual(len(s["usual"]), SHOWN)
         self.assertEqual(usual[:len(s["usual"])], s["usual"])
         self.assertEqual((usual, "Less"), (s["all"], s["less"]))
-        self.assertEqual((s["usual"], s["usual"]), (s["short"], s["closed"]))
+        self.assertEqual([s["usual"]] * 3, [s["short"], s["closed"], s["left"]])
         self.assertEqual(["toilets", "fuel", "restaurant"], s["used"][:3])
         self.assertEqual(s["used"], s["held"], "the order changed while the panel was open")
         self.assertEqual("nightdrive.maps.kinds", s["kept"])

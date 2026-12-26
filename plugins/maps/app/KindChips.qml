@@ -21,8 +21,9 @@ Flow {
     // As a click on the one at i. More… leaves the arrows on the first one it brought, Less on More…
     function press(i) {
         if (i < shown) { picked(kinds[i]); return }
+        const first = fits          // before the label changes: beside Less, which is narrower, one more may fit
         all = !all
-        if (index >= 0) index = fits
+        if (index >= 0) index = all ? first : fits
     }
     spacing: 6
     Repeater {
