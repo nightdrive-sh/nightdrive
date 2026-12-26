@@ -200,7 +200,10 @@ def tell_chargers(d):
         slower = f" ({s['kw_free']:g} kW)" if 0 < s["kw_free"] < s["kw"] else ""
         print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {free}{slower}  {s['price'] or 'price unknown'}  {s['lat']:.5f},{s['lng']:.5f}")
     if not d["sites"]:
-        print(f"No charging points {'along the route' if 'way' in d else 'nearby'}. Only {d['country']} is covered.")
+        none, many = f"No charging points {'along the route' if 'way' in d else 'nearby'}.", " and " in d["country"]
+        print(f"{none} Only {d['country']} {'are' if many else 'is'} covered." if d["country"] and not d.get("outside") else none)
+    if d.get("outside"):
+        print(d["outside"])
     if d["trouble"]:
         print(d["trouble"], file=sys.stderr)
 
@@ -353,7 +356,7 @@ def main():
     s.add_argument("--mode", choices=valhalla.MODES)
     s.add_argument("--charge", type=percent, metavar="PERCENT", help="your electric car's charge at the start")
     s.add_argument("--around", type=minutes, metavar="MINUTES", help="how far from the start (default: about 2 hours, or halfway)")
-    s = command("chargers", "charging points near a place or along a driving route (Finland)")
+    s = command("chargers", "charging points near a place or along a driving route")
     where = s.add_mutually_exclusive_group()
     where.add_argument("--near", type=point, help="LAT,LNG (default: the last map view)")
     where.add_argument("--route", nargs=2, metavar=("FROM", "TO"), help="along a route; FROM and TO as in maps route")

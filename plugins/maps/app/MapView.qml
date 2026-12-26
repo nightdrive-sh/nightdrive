@@ -53,6 +53,7 @@ Item {
     property var incident: null         // the picked one of them
     property bool trafficked: false     // they are on
     property var trafficCredits: []
+    property var chargerCredits: []
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
@@ -284,5 +285,5 @@ Item {
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }
-    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: !!root.chargers; traffic: root.trafficCredits; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: root.chargerCredits; traffic: root.trafficCredits; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
 }

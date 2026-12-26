@@ -4,7 +4,8 @@
 import { even } from "./mapsafir.js";
 
 const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
-const money = (v, unit = "", taxed = true) => `${even(v, 2).toFixed(2)} €${unit}${taxed ? "" : " + VAT"}`;
+const SIGNS = { EUR: "€", GBP: "£" };
+const money = (v, coin, unit = "", taxed = true) => `${even(v, 2).toFixed(2)} ${SIGNS[coin] || coin}${unit}${taxed ? "" : " + VAT"}`;
 
 function paid(part, taxed) {
   if (taxed !== "NO") return [part.price, true];
@@ -43,7 +44,7 @@ function hourly(tariff, kind, now, kw) {
     if (!price || !onDay(rule, now) || !onClock(rule, now) || !strong(rule, kw)) continue;
     const wait = rule.minDuration || 0;
     if (begun && !wait) continue;
-    const line = money(price, "/h", taxed) + (wait ? ` after ${after(wait)}` : "");
+    const line = money(price, tariff.currency, "/h", taxed) + (wait ? ` after ${after(wait)}` : "");
     if (!out.includes(line)) out.push(line);
     if (!wait && !("maxDuration" in rule)) break;
     begun ||= !wait;
@@ -51,27 +52,29 @@ function hourly(tariff, kind, now, kw) {
   return out;
 }
 
-// A tariff's price now for a connector of kw: { price, more, fees }, or null when it has none for it
+// A tariff's price now for a connector of kw: { price, more, fees }, or null when it has none for it, or doesn't tell of which money
 function one(tariff, now, kw) {
+  const coin = tariff.currency;
+  if (!coin) return null;
   const energy = parts(tariff, "ENERGY").filter(([r]) => onDay(r, now) && !r.minDuration), mine = energy.filter(([r]) => strong(r, kw));
   const current = mine.find(([r]) => onClock(r, now));
   let timed = mine.filter(([r]) => "startTime" in r), price = "", more = [];
   if (!timed.length) timed = mine.slice(0, 1);
   if (current) {
-    price = money(current[1], "/kWh", current[2]);
+    price = money(current[1], coin, "/kWh", current[2]);
     const day = [...new Set([...timed, current].map(x => even(x[1], 2)))].sort((a, b) => a - b);
-    if (day.length > 1) more.push(`${day[0].toFixed(2)}–${day.at(-1).toFixed(2)} €${current[2] ? "" : " + VAT"} depending on the time of day`);
+    if (day.length > 1) more.push(`${day[0].toFixed(2)}–${money(day.at(-1), coin, "", current[2])} depending on the time of day`);
     const slow = energy.find(x => "maxPower" in x[0] && !strong(x[0], kw) && onClock(x[0], now) && even(x[1], 2) !== even(current[1], 2));
-    if (slow) more.push(`${money(slow[1], "/kWh", slow[2])} under ${+slow[0].maxPower.toPrecision(6)} kW`);
+    if (slow) more.push(`${money(slow[1], coin, "/kWh", slow[2])} under ${+slow[0].maxPower.toPrecision(6)} kW`);
   } else if (energy.length) return null;
   const flat = parts(tariff, "FLAT").find(([r, p]) => p && onDay(r, now) && onClock(r, now) && strong(r, kw));
-  if (flat) more.unshift(money(flat[1], " per session", flat[2]));
+  if (flat) more.unshift(money(flat[1], coin, " per session", flat[2]));
   const time = hourly(tariff, "TIME", now, kw), idle = hourly(tariff, "PARKING_TIME", now, kw);
   if (!price && time.length && !time[0].includes(" after ")) price = time.shift();
   more = [...more, ...time, ...idle.filter(line => !time.includes(line) && line !== price)
     .map(line => line.includes(" after ") ? `${line}, also after charging ends` : `${line} after charging ends`)];
   if (parts(tariff, "CONGESTION_TIME").some(([, p]) => p)) more.push("extra fee at busy times");
-  if (tariff.minPrice?.afterTaxes) more.push(`minimum charge ${money(tariff.minPrice.afterTaxes)}`);
+  if (tariff.minPrice?.afterTaxes) more.push(`minimum charge ${money(tariff.minPrice.afterTaxes, coin)}`);
   if (!price) {
     if (!more.length) return null;
     [price, ...more] = more;

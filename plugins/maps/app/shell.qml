@@ -133,7 +133,7 @@ ShellRoot {
         Connections { target: lookup; function onPlaceChanged() { if (lookup.place && here.busy) here.clear() } }
         Connections { target: route; function onPickingChanged() { if (here.then) here.clear() } }
         Here { id: here; lookup: lookup; onFound: spot => map.toHere(spot); onServiceChanged: if (service) hereAsk.made() }
-        Chargers { id: chargers; lookup: lookup; route: route; watched: content.Window.active; listing: stops.rows.charging }
+        Chargers { id: chargers; lookup: lookup; route: route; map: map; watched: content.Window.active; listing: stops.rows.charging }
         // Route ------------------------------------------------------------------------------------------------------
         RouteHands {
             id: stops
@@ -337,7 +337,7 @@ ShellRoot {
                 readonly property real under: 68 + (sieve.visible && sieve.under ? 52 : 0) + (bar.visible && bar.under ? 52 : 0)
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + creditRoom : chip.visible ? height - chip.y - 30 : 0
-                chargers: chargers.marks; layered: chargers.on; charger: chargers.mark
+                chargers: chargers.marks; chargerCredits: chargers.credits; layered: chargers.on; charger: chargers.mark
                 services: services.marks || stops.ideas && stops.ideas.marks; service: services.mark || stops.ideas && stops.ideas.mark
                 onServiceAsked: (id, spot) => stops.ideas && stops.ideas.pickId(id) || win.goService((services.found || []).find(p => p.id === id), true)
                 onLightAsked: win.turnLight()
@@ -628,7 +628,7 @@ ShellRoot {
         // Where it is and what it shows, as JSON
         function where(): string {
             return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place,
-                                                  chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, abroad: note.abroad, mark: chargers.mark, marks: tests ? (chargers.marks || []).slice(0, 20) : null,
+                                                  chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, abroad: note.abroad, credits: chargers.credits.map(t => t.text), mark: chargers.mark, marks: tests ? (chargers.marks || []).slice(0, 20) : null,
                                                       trouble: chargers.trouble, card: chargers.card, beside: chargers.listed ? chargers.listed.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", picked: map.picked, pin: !!map.pin, marks: map.marks.map(m => m.name), favourites: favourites.list.map(f => f.name),
                                                   asking: address.visible ? address.which : "",

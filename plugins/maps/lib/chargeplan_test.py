@@ -14,6 +14,7 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import areas  # noqa: E402
 import car as cars  # noqa: E402
 import charge_service  # noqa: E402
 import chargeplan  # noqa: E402
@@ -23,6 +24,7 @@ import route_service  # noqa: E402
 FROM, TO = (",".join(map(str, p)) for p in (route_service.FROM, route_service.TO))
 KM = 1 / 110.574        # degrees of latitude: the road goes straight north, inside Finland
 START = 61.0
+SOURCES = [{"id": "fintraffic", "area": areas.FINLAND}]
 CAR = {"name": "Test car", "usable": 100, "use": 20, "plug": "ccs", "dc": 200, "ac": 11}       # 0.2 % a kilometre, at 90 km/h
 
 
@@ -35,7 +37,7 @@ def spot(km, aside=0.0):
 
 
 def site(name, km, kw, plug="ccs", points=2):
-    return {**spot(km, 0.0002), "stations": [{"name": name, "operator": "", "website": "", "phone": "", "street": "", "postcode": "", "city": "", "hours": "",
+    return {**spot(km, 0.0002), "source": "fintraffic", "stations": [{"name": name, "operator": "", "website": "", "phone": "", "street": "", "postcode": "", "city": "", "hours": "",
                                               **spot(km, 0.0002), "points": [[f"{name}-{i}", [[plug, kw, []]]] for i in range(points)]}]}
 
 
@@ -66,8 +68,7 @@ class Plan(unittest.TestCase):
                 raise fails[len(self.routed)]
             return [way(points, [(s["lat"], (slow or {})[s["stations"][0]["name"]]) for s in sites if s["stations"][0]["name"] in (slow or {})])]
         every = {p[0]: ["f", 1] for s in sites for p in s["stations"][0]["points"]}
-        with mock.patch.multiple(chargeplan.source, sites=lambda: {"sites": sites}, tariffs=lambda: {"tariffs": {}},
-                                 states=lambda: {"states": {**every, **(states or {})}, "trouble": ""}), \
+        with mock.patch.object(chargeplan.source, "known", lambda *_: {"sites": sites, "tariffs": {}, "states": {**every, **(states or {})}, "trouble": "", "failed": "", "sources": SOURCES}), \
                 mock.patch.object(chargeplan.valhalla, "route", route):
             return chargeplan.plan(way([(p["lat"], p["lng"]) for p in places]), places, car or mine())
 
@@ -114,7 +115,7 @@ class Plan(unittest.TestCase):
         d = self.plan([spot(0), spot(440)], [site(str(km), km, 200) for km in range(20, 440, 10)], small)
         self.assertEqual(d["trouble"], "Charging on the way would take more stops than a route can have (8).")
         d = self.plan([{"lat": 60.2, "lng": 25.0}, {"lat": 59.3, "lng": 18.1}], [])
-        self.assertEqual(d["trouble"], "The route leaves Finland, and charging points are known only there.")
+        self.assertEqual(d["trouble"], "The route is outside Finland from 74.4 km on, and charging points are known only there.")
 
     def test_there_and_back(self):
         places = [spot(0), spot(300), spot(0)]

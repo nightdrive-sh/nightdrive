@@ -1,7 +1,7 @@
 .pragma library
 .import "MapMath.js" as M
-// What the window and Companion's page have in common of the traffic's disturbances (lib/traffic.py's layer): when more has to be asked for,
-// what is wrong, and an item's words.
+// What the window and Companion's page have in common of the traffic's disturbances (lib/traffic.py's layer), and Chargers.qml of the
+// charging points' sources: when more has to be asked for, what is wrong, and an item's words.
 
 // The box a view of `w` x `h` px shows, [west, south, east, north]: all round the world where it goes over the date line, or is as wide
 function box(v, w, h) {

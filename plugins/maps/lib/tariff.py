@@ -1,13 +1,16 @@
-"""What charging costs, in words, from an operator's tariff (OCPI 2.3's elements, as fintraffic.py keeps them): the price of
-now with its VAT, what is added after some hours, and how it goes over the day. Only what the tariff says: without one the
+"""What charging costs, in words, from an operator's tariff (OCPI 2.3's elements, as chargesources.py keeps them), in the money its source
+tells: the price of now with its VAT, what is added after some hours, and how it goes over the day. Only what the tariff says: without one the
 price isn't known, and a rule this doesn't read is named rather than left out."""
 
 DAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
 
 
-def money(value, unit="", taxed=True):
+SIGNS = {"EUR": "€", "GBP": "£"}         # any other goes by its letters: a kr is of three countries
+
+
+def money(value, currency, unit="", taxed=True):
     """A price with its unit; one whose VAT isn't in it, nor told, says so wherever it goes"""
-    return f"{value:.2f} €{unit}{'' if taxed else ' + VAT'}"
+    return f"{value:.2f} {SIGNS.get(currency, currency)}{unit}{'' if taxed else ' + VAT'}"
 
 
 def _price(part, taxed):
@@ -58,7 +61,7 @@ def _hourly(tariff, kind, words, now, kw):
             wait = rule.get("minDuration") or 0
             if begun and not wait:
                 continue
-            line = f"{money(price, '/h', taxed)}{words}{' after ' + _after(wait) if wait else ''}"
+            line = f"{money(price, tariff['currency'], '/h', taxed)}{words}{' after ' + _after(wait) if wait else ''}"
             if line not in out:
                 out.append(line)
             if not wait and "maxDuration" not in rule:
@@ -68,7 +71,10 @@ def _hourly(tariff, kind, words, now, kw):
 
 
 def one(tariff, now, kw):
-    """A tariff's price now for a connector of kw: {price, more, fees}, or None when it has none for it"""
+    """A tariff's price now for a connector of kw: {price, more, fees}, or None when it has none for it, or doesn't tell of which money"""
+    coin = tariff.get("currency")
+    if not coin:
+        return None
     # A price that starts only after a while is an addition (more), not the price
     energy = [(r, p, v) for r, p, v in _parts(tariff, ("ENERGY",)) if _day(r, now) and not r.get("minDuration")]
     mine = [x for x in energy if _power(x[0], kw)]
@@ -77,19 +83,19 @@ def one(tariff, now, kw):
     timed = [x for x in mine if "startTime" in x[0]] or mine[:1]
     more = []
     if current:
-        price = money(current[1], "/kWh", current[2])
+        price = money(current[1], coin, "/kWh", current[2])
         day = sorted({round(x[1], 2) for x in timed} | {round(current[1], 2)})
         if len(day) > 1:
-            more.append(f"{day[0]:.2f}–{day[-1]:.2f} €{'' if current[2] else ' + VAT'} depending on the time of day")
+            more.append(f"{day[0]:.2f}–{money(day[-1], coin, '', current[2])} depending on the time of day")
         slow = next((x for x in energy if "maxPower" in x[0] and not _power(x[0], kw) and _clock(x[0], now) and round(x[1], 2) != round(current[1], 2)), None)
         if slow:
-            more.append(f"{money(slow[1], '/kWh', slow[2])} under {slow[0]['maxPower']:g} kW")
+            more.append(f"{money(slow[1], coin, '/kWh', slow[2])} under {slow[0]['maxPower']:g} kW")
     elif energy:
         return None             # by the kWh, but not at this hour or power: no guess
     else:
         price = ""
     for _, p, taxed in [x for x in _parts(tariff, ("FLAT",)) if x[1] and _day(x[0], now) and _clock(x[0], now) and _power(x[0], kw)][:1]:
-        more.insert(0, money(p, " per session", taxed))
+        more.insert(0, money(p, coin, " per session", taxed))
     hourly, idle = _hourly(tariff, "TIME", "", now, kw), _hourly(tariff, "PARKING_TIME", "", now, kw)
     if not price and hourly and " after " not in hourly[0]:
         price = hourly.pop(0)
@@ -98,7 +104,7 @@ def one(tariff, now, kw):
         more.append("extra fee at busy times")
     least = tariff.get("minPrice") or {}
     if least.get("afterTaxes"):
-        more.append(f"minimum charge {money(least['afterTaxes'])}")
+        more.append(f"minimum charge {money(least['afterTaxes'], coin)}")
     if not price:
         if not more:
             return None

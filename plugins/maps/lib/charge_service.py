@@ -1,4 +1,4 @@
-"""A stand-in for Fintraffic's charging data in the tests (chargers_test.py, app/chargers_test.py): seven stations and their
+"""A stand-in for the sources of charging points in the tests (chargers_test.py, app/chargers_test.py): Fintraffic's with seven stations and their
 tariffs as they were on 25.12.2026 (charge_answer.json, a few posts of each; Source: Fintraffic / digitraffic.fi, CC BY 4.0;
 one operator renamed, whose feed is silent), with states given here, as old as the test wants them."""
 import gzip
@@ -13,19 +13,29 @@ from urllib.parse import parse_qsl, urlsplit
 ANSWER = json.loads(Path(__file__).with_name("charge_answer.json").read_text())
 STOCKMANN, AALTO = (60.168228, 24.9405), (60.175243, 24.938409)       # both beside route_service's way
 HOUR = 3600
+# testcharge.py's, a made-up country's that begins halfway along route_service's way: beside it, and one whose price has no currency
+NORTH = (60.1848, 24.934)
+POSTS = [{"n": "1", "where": "North Yard", "at": NORTH, "kw": 240, "money": "TLD", "costs": 4.2}, {"n": "2", "where": "Forest Road", "at": (60.3, 25.3), "kw": 60, "money": None, "costs": 3}]
 
 
 def stamp(at):
     return datetime.fromtimestamp(at, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def both(base):
+    """The environment that has the made-up country's asked too"""
+    return {"MAPS_CHARGERS": "fintraffic testcharge", "MAPS_TESTCHARGE": base}
+
+
 def start(test):
     """Runs until the test ends: its address, and what it was asked, [(path, query, headers)]. asked.states: {point: [status,
-    seconds since it changed]}, asked.changes: what a modifiedAfter gives, asked.refuse: an HTTP status it answers instead."""
+    seconds since it changed]}, asked.changes: what a modifiedAfter gives, asked.refuse: an HTTP status it answers instead,
+    asked.posts: testcharge.py's, which is asked when the environment is both(address)."""
     class Asked(list):
         refuse = 0
         states = {}
         changes = {}
+        posts = POSTS
         locations, tariffs = ANSWER["locations"], ANSWER["tariffs"]
     asked = Asked()
     points = [e["id"] for f in ANSWER["locations"] for e in f["properties"]["evses"]]
@@ -41,14 +51,16 @@ def start(test):
             url = urlsplit(self.path)
             asked.append((url.path, dict(parse_qsl(url.query)), dict(self.headers)))
             page = {"pagination": {"limit": 500}, "modifiedAt": stamp(time.time())}
-            body = {"/locations/all": {"features": asked.locations}, "/tariffs/all": {"tariffs": asked.tariffs},
+            packed = url.path != "/posts"
+            body = asked.posts if not packed else {"/locations/all": {"features": asked.locations}, "/tariffs/all": {"tariffs": asked.tariffs},
                     "/locations/statuses/all": {"statuses": rows(asked.states)}, "/locations/statuses": {"statuses": rows(asked.changes)}}.get(url.path)
             status = asked.refuse or (200 if body else 404)
             try:
                 self.send_response(status)
-                self.send_header("Content-Encoding", "gzip")
+                if packed:
+                    self.send_header("Content-Encoding", "gzip")
                 self.end_headers()
-                self.wfile.write(gzip.compress(json.dumps({**page, **(body or {})}).encode()))
+                self.wfile.write(gzip.compress(json.dumps({**page, **(body or {})}).encode()) if packed else json.dumps(body).encode())
             except OSError:
                 pass            # who asked has gone
 

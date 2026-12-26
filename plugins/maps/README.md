@@ -159,7 +159,7 @@ A click on one, on the map or in the sidebar, opens it in its place: how many ar
 - They are the stops with which driving and charging together take the least time. Each keeps at least 10 % left on coming to a charger and on arrival; both are set with your car's numbers.
 - **The times are estimates.** Charging is counted at the charger's or your car's greatest power, whichever is less: the car's in full up to 50 % of charge, falling to half of it by 80 % and to a quarter and less after that. Each stop has 5 minutes more to leave the road and plug in. Without your car's power it is guessed from the battery (1.5 kW for each kWh).
 - Only chargers with your car's plug, within 2 km of the route: at least 20 kW, or 11 kW for a car that only takes AC. One known to be out of order is left out. One taken now may be proposed, as that says little about when you get there: its colour and words tell.
-- When no chargers get you there, a route would need more than eight stops, or it leaves Finland, Maps says so and proposes none.
+- When no chargers get you there, a route would need more than eight stops, or a part of it is where the chargers aren't known, Maps says so (and which part) and proposes none.
 - An added stop keeps the charge it is left with. If the route changes so that it isn't enough any more, *Update charging* gives the new ones.
 - `maps route` tells them too (`plan` in `--json`).
 
@@ -173,10 +173,25 @@ A click on one, on the map or in the sidebar, opens it in its place: how many ar
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
 - On a route by car, with [your electric car](#your-electric-car) given, *All chargers on the way* in the sidebar's *Charging* (`e`) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone, and once it is closed what it showed before. The charger button on the map, while lit, takes them all away.
 - Those your car can't plug into are left out along a route, and its plug is marked among the choices. Where to stop, and for how long, is in [Charging stops](#charging-stops).
-- What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
+- What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices are in the country's own money and have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
 - `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
 
 The places and prices are read once a day, the free ones each minute while they show (every five when you are in another window).
+
+### Adding a source of charging points
+
+A country's is one file in [`lib/`](lib), and its name in `SOURCES` in [`lib/chargesources.py`](lib/chargesources.py). The map, a card, the lists, a route's [charging stops](#charging-stops), the terminal and Claude know only what `chargesources.py` makes of it, so nothing else changes; a route over a border uses each country's. [`lib/testcharge.py`](lib/testcharge.py) is the shortest there can be (the tests' made-up country), [`lib/fintraffic.py`](lib/fintraffic.py) a real one. It has:
+
+- `ID` (the file's name), `NAME`, `CREDIT` and `KEY`, as [a traffic source](#adding-a-traffic-source) has them.
+- `AREA`: `{"name", "outline", "cc", "zone"}`, from `lib/areas.py`: the country's code in small letters and its time zone are for the opening hours and the prices of the day.
+- `places()`: `(stations, tariffs)`, the whole area at once, asked once a day, so the service doesn't learn where you look. One asked by a part of the map isn't supported yet.
+  - A station is `{"lat", "lng", "points"}`, and where it tells them `name`, `operator`, `website`, `phone`, `street`, `postcode`, `city` and `hours` (as OpenStreetMap writes them). `points` is `[[id, [[plug, kW, [ids of its tariffs]], …]], …]`, `plug` one of `WORDS`, any other becomes `other`. Stations within 60 m are made one mark.
+  - `tariffs` is `{id: tariff}`, a tariff OCPI's: `currency` (three letters; without it the price is shown as unknown), `elements`, and `taxIncluded` (`"NO"` when it isn't), `type`, `minPrice`, `start` and `end` (seconds since 1970) where there are any. A plain price by the kWh is `{"currency": "SEK", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 4.2}]}]}`. None: `{}`.
+- `STATES`: how many seconds old the states may be, or 0 when it has none: they are shown as unknown. With them it also has:
+  - `states(last, own)`: `({point's id: [state, when it last changed]}, own)`, the state `f` free, `t` taken, `x` out of order or `?`. It is given what it returned the last time (`{}` and `None` at first), for a service that tells only what has changed.
+  - `feed(point)`: whose feed a point is in. One with nothing new in a day is dead, and its states unknown.
+
+When the service fails it raises `fetch.Error` with why, in words for the user: the other sources go on. Send it nothing of the user, add it to *What it sends* above and the credit below, and a test beside `lib/chargesources_test.py`. Companion asks Fintraffic from the phone itself (`config/companion/web/mapsafir.js`), so a new country doesn't show there without a part of its own.
 
 ## Accidents and road works
 
@@ -193,7 +208,7 @@ Accidents are asked for every two minutes at most, road works every 15 minutes, 
 
 A country's road authority is one file in [`lib/`](lib), and its name in `SOURCES` in [`lib/traffic.py`](lib/traffic.py). The map, a route's list, Companion, the terminal and Claude know only what `traffic.py` makes of it, so nothing else changes. [`lib/testland.py`](lib/testland.py) is the shortest there can be (the tests' made-up country), [`lib/digitraffic.py`](lib/digitraffic.py) a real one. It has:
 
-- `ID`, `NAME`, and `AREA`: `{"name", "outline"}`, the country's name in words and its border as `(lng, lat)` points. A country's outline goes in `lib/areas.py`, for what else knows the same country.
+- `ID` (the file's name), `NAME`, and `AREA`: `{"name", "outline"}`, the country's name in words and its border as `(lng, lat)` points. A country's outline goes in `lib/areas.py`, for what else knows the same country.
 - `CREDIT`: `{"text", "url", "licence", "licence_url"}`, shown on the map and with each one opened, as the licence asks.
 - `FEEDS`: `{name: seconds}`, what it is asked for and how often at most. The answers are kept on the disk, for whoever asks.
 - `WHOLE`: whether a feed is the whole area at once. If not, `read` gets a box, always in whole degrees, so the service doesn't learn where you look.

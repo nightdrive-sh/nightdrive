@@ -93,7 +93,7 @@ class Finder:
     def __init__(self, trip, kind, lang="", mine=None, connector=""):
         self.trip, self.kind, self.lang, self.mine, self.connector = trip, kind, lang, mine, connector
         self.aside, self.speed, self.off = ASIDE[trip.mode]
-        self.closed, self.trouble, self.asked = 0, "", 0
+        self.closed, self.trouble, self.outside, self.asked = 0, "", "", 0
 
     def _row(self, p, seconds, metres, off, leg, charge=None):
         return {**p, "metres": round(metres), "at": round(seconds), "arrive": round(self.trip.there(seconds)), "leg": leg, "charge": charge,
@@ -182,7 +182,7 @@ class Finder:
         """The fast chargers along the way, for a car whose charge lasts or that isn't known"""
         connector, power = cars.fitting(self.mine, self.connector, None, chargers.FAST)
         found = chargers.along(self.trip.way, connector, chargers.FAST if power is None else power, self.aside)
-        self.trouble = found["trouble"]
+        self.trouble, self.outside = found["trouble"], found["outside"]
         rows, sites = [], [s for s in found["sites"] if s["state"] != "broken" and not self._taken(s, self.trip.places, chargers.NEAR)]
         for s, seconds, metres, off, leg in self.trip.by.passed(sites, self.aside):
             if start <= seconds <= end:
@@ -195,7 +195,7 @@ class Finder:
         if self.closed:
             return f"The {many} found near the route are closed when you would get there."
         where = {-1: " earlier on the route", 1: " later on the route"}.get(bounded, " near the route")
-        return f"No {many} found{where}." + (f" Charging points are known only in {chargers.source.COUNTRY}." if self.kind["id"] == "charge" and chargeplan.leaves(self.trip.way) else "")
+        return f"No {many} found{where}." + (" " + self.outside if self.outside else "")
 
 
 def _through(trip, row):

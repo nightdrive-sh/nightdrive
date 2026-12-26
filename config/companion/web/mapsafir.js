@@ -1,4 +1,4 @@
-// Finland's charging points as Fintraffic gives them (#6021), made into sites: plugins/maps/lib/fintraffic.py in the page's
+// Finland's charging points as Fintraffic gives them (#6021), made into sites: plugins/maps/lib/fintraffic.py and chargesources.py in the page's
 // words, which say why each thing is so. maps_same_test.py runs both on the same data: change them together.
 // The country's places are 41 MB of JSON, so they are read in a worker: mapsafirnet.js starts one from this file's own text, as a
 // blob:, which is why it imports nothing.
@@ -86,8 +86,8 @@ export function distil(locations, tariffs) {
   if (!stations.length) return null;
   const used = new Set(stations.flatMap(s => s.points.flatMap(([, plugs]) => plugs.flatMap(c => c[2])))), out = {};
   for (const t of tariffs.tariffs) {
-    if (!used.has(t.id) || t.currency !== "EUR") continue;
-    out[t.id] = { type: t.type ?? null, taxIncluded: t.taxIncluded ?? null, elements: t.elements ?? null, minPrice: t.minPrice ?? null,
+    if (!used.has(t.id) || !/^[a-z]{3}$/i.test(t.currency ?? "")) continue;        // a price is of a currency
+    out[t.id] = { currency: t.currency.toUpperCase(), type: t.type ?? null, taxIncluded: t.taxIncluded ?? null, elements: t.elements ?? null, minPrice: t.minPrice ?? null,
                   start: moment(t.startDateTime), end: moment(t.endDateTime) };
   }
   return { sites: gather(stations), tariffs: out };

@@ -15,7 +15,8 @@ import route_service  # noqa: E402
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Chargers(unittest.TestCase):
-    def open(self):
+    def open(self, second=False):
+        """second: with the made-up country's source too"""
         base, self.asked = charge_service.start(self)
         ways, _ = route_service.start(self)
 
@@ -27,7 +28,7 @@ class Chargers(unittest.TestCase):
             (settings / "maps.json").write_text('{"homeAsked": true}')      # address_test.py's
             at = {"view": {"lat": 60.17, "lng": 24.94, "zoom": 13}, "shade": ""}
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_AFIR": base, "MAPS_VALHALLA": ways, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": ways},
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_AFIR": base, "MAPS_VALHALLA": ways, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": ways, **(charge_service.both(base) if second else {})},
                           stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
         app.until(lambda s: self.where(app).get("zoom"))
@@ -78,6 +79,24 @@ class Chargers(unittest.TestCase):
         app.call("maps", "go", "62.5", "26.3", "15")
         app.until(lambda s: not self.points(app)["abroad"])
         self.assertEqual(self.words(app), [], "an empty place in Finland")
+
+    def test_a_second_source(self):
+        app = self.open(second=True)
+        app.press("e")
+        self.sites(app, 8)
+        self.assertEqual(self.points(app)["credits"], ["Fintraffic / digitraffic.fi", "Testland Power"])
+        lat, lng = charge_service.NORTH
+        app.call("maps", "card", json.dumps({"id": "", "name": "North", "kind": "Charging point", "glyph": "ev-charger", "lat": lat, "lng": lng, "address": [], "brief": "", "zoom": 16}))
+        texts = app.until(lambda s: "4.20 TLD/kWh" in s["texts"])["texts"]
+        self.assertIn("Availability unknown", texts)
+        self.assertTrue(any(t.startswith("Source: Testland Power, Open Test Licence. Prices ") for t in texts), "no word of states it hasn't")
+        self.assertEqual(self.points(app)["mark"], [lng, lat, 240, "unknown", 0, 1])
+        app.press("Escape")
+        app.call("maps", "go", "62.5", "26.3", "13")
+        self.sites(app, 8)
+        app.call("maps", "go", "59.33", "18.06", "13")
+        app.until(lambda s: self.points(app)["abroad"])
+        self.assertEqual(self.words(app), ["Charging points are shown only in Finland and Testland."])
 
     def test_the_picked_one_is_its_own_mark(self):
         app = self.open()

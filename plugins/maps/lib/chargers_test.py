@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import charge_service  # noqa: E402
 import chargers  # noqa: E402
+import chargesources  # noqa: E402
 import fintraffic  # noqa: E402
 import route_service  # noqa: E402
 import tariff  # noqa: E402
@@ -47,13 +48,17 @@ class Chargers(unittest.TestCase):
 
     def older(self, name, **by):
         """The copy on the disk as if read so many seconds ago"""
-        d = json.loads((self.cache / name).read_text())
-        (self.cache / name).write_text(json.dumps({**d, **{k: d[k] - s for k, s in by.items()}}))
+        path = self.cache / f"fintraffic-{name}"
+        d = json.loads(path.read_text())
+        for k, s in by.items():
+            of = d if k in d else d["own"]
+            of[k] -= s
+        path.write_text(json.dumps(d))
 
     def test_the_layer_and_its_filter(self):
         d = self.ask("chargers.py", "layer")
         self.assertEqual(len(d["sites"]), 6, "seven, without the operators' own trial")
-        self.assertGreater(len(d["outline"]), 20)
+        self.assertGreater(len(d["sources"][0]["area"]["outline"]), 20)
         at = {tuple(s[:2]): s[2:] for s in d["sites"]}
         self.assertEqual(at[24.9405, 60.168228], [180, "free", 3, 4])
         self.assertEqual(at[24.952292, 60.171575], [22, "unknown", 0, 2], "a feed silent for 26 days isn't free")
@@ -136,9 +141,9 @@ class Chargers(unittest.TestCase):
         # 20 km east and back on the other carriageway, some metres nearer the sites
         out = [[25 + n / 1000, 60.2] for n in range(361)]
         line = out + [[lng - 0.0004, 60.20005] for lng, _ in reversed(out)]
-        sites = [{"id": str(n), "lat": 60.201 + n / 2000, "lng": 25.05 + n / 20} for n in range(5)]
+        sites = [{"id": str(n), "source": "fintraffic", "lat": 60.201 + n / 2000, "lng": 25.05 + n / 20} for n in range(5)]
         s = chargers.source
-        with mock.patch.multiple(s, sites=lambda: {"sites": sites}, states=lambda: {"states": {}, "read": 0, "trouble": ""}, tariffs=lambda: {"tariffs": {}}), \
+        with mock.patch.multiple(s, known=lambda *_: {"sites": sites, "states": {}, "tariffs": {}, "read": 0, "trouble": "", "sources": []}), \
              mock.patch.multiple(chargers, fit=lambda *_: {"x": 1}, named=lambda p: {"id": p["id"]}, operators=lambda p: [], _priced=lambda *_: {}):
             there = chargers.along({"line": out, "metres": 20000})["sites"]
             both = chargers.along({"line": line, "metres": 40000})["sites"]
@@ -159,8 +164,8 @@ class Chargers(unittest.TestCase):
             e["id"] = e["id"].replace("FI*PLG", "FI*HLN")
         self.asked.locations = [*self.asked.locations, old]
         self.assertIn([300, "free", 3, 4], [s[2:] for s in self.ask("chargers.py", "layer")["sites"]], "its posts aren't counted twice")
-        d = json.loads((self.cache / "sites.json").read_text())
-        (self.cache / "sites.json").write_text(json.dumps({**d, "format": 1}))
+        d = json.loads((self.cache / "fintraffic-sites.json").read_text())
+        (self.cache / "fintraffic-sites.json").write_text(json.dumps({**d, "format": 1}))
         self.ask("chargers.py", "layer")
         self.assertEqual(self.paths().count("/locations/all"), 2, "an older copy is read again at once")
 
@@ -187,7 +192,7 @@ class Parts(unittest.TestCase):
     MONDAY = datetime(2026, 12, 21, 17, 30)
 
     def price(self, *elements, taxed="YES", kw=100, now=MONDAY, **more):
-        return tariff.price([{"taxIncluded": taxed, "elements": [{"priceComponents": [{"type": t, "price": p, "vat": 25.5}], "restrictions": r} for t, p, r in elements],
+        return tariff.price([{"currency": "EUR", "taxIncluded": taxed, "elements": [{"priceComponents": [{"type": t, "price": p, "vat": 25.5}], "restrictions": r} for t, p, r in elements],
                               **more}], now, kw)
 
     def test_a_price_by_the_time_of_day(self):
@@ -201,10 +206,11 @@ class Parts(unittest.TestCase):
         self.assertIsNone(self.price(("ENERGY", 0.4, {"dayOfWeek": ["SUNDAY"]})), "no price for this day")
         self.assertIsNone(self.price(("ENERGY", 0.4, {}), end=self.MONDAY.timestamp() - 1), "it has ended")
         self.assertIsNone(self.price(("FLAT", 1, {"reservation": "RESERVATION"})))
+        self.assertIsNone(self.price(("ENERGY", 0.4, {}), currency=None), "of which money isn't told")
 
     def test_vat_power_and_fees(self):
         self.assertEqual(self.price(("ENERGY", 0.2, {}), taxed="NO")["price"], "0.25 €/kWh")
-        bare = [{"taxIncluded": "NO", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 0.37}]}, {"priceComponents": [{"type": "CONGESTION_TIME", "price": 30}]}]}]
+        bare = [{"currency": "EUR", "taxIncluded": "NO", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 0.37}]}, {"priceComponents": [{"type": "CONGESTION_TIME", "price": 30}]}]}]
         self.assertEqual(tariff.price(bare, self.MONDAY, 250), {"price": "0.37 €/kWh + VAT", "more": ["extra fee at busy times"], "fees": False, "plan": ""})
         by_power = [("ENERGY", 1, {"maxPower": 50}), ("ENERGY", 0.39, {"minPower": 50})]
         self.assertEqual(self.price(*by_power, kw=150), {"price": "0.39 €/kWh", "more": ["1.00 €/kWh under 50 kW"], "fees": False, "plan": ""})
@@ -220,20 +226,20 @@ class Parts(unittest.TestCase):
 
     def test_posts_of_different_prices_keep_their_own_terms(self):
         with_vat = self.price(("ENERGY", 0.39, {}), ("FLAT", 0.3, {}))
-        without = tariff.price([{"taxIncluded": "NO", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 0.43}]}]}], self.MONDAY, 250)
+        without = tariff.price([{"currency": "EUR", "taxIncluded": "NO", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 0.43}]}]}], self.MONDAY, 250)
         both = tariff.join([with_vat, without, without, None])
         self.assertEqual(both["price"], "0.39 €/kWh or 0.43 €/kWh + VAT")
         self.assertEqual(both["more"], ["0.39 €/kWh: 0.30 € per session", "not known for all plugs"])
 
     def test_without_a_contract_first(self):
-        t = [{"type": k, "taxIncluded": "YES", "elements": [{"priceComponents": [{"type": "ENERGY", "price": p}]}]} for k, p in (("REGULAR", 0.3), ("AD_HOC_PAYMENT", 0.5))]
+        t = [{"type": k, "currency": "EUR", "taxIncluded": "YES", "elements": [{"priceComponents": [{"type": "ENERGY", "price": p}]}]} for k, p in (("REGULAR", 0.3), ("AD_HOC_PAYMENT", 0.5))]
         self.assertEqual(tariff.price(t, self.MONDAY, 50), {"price": "0.50 €/kWh", "more": [], "fees": False, "plan": ""})
         self.assertEqual(tariff.price(t[:1], self.MONDAY, 50)["plan"], "regular")
 
     def test_stations_of_one_place(self):
         def station(lat, lng, kw):
             return {"name": "", "lat": lat, "lng": lng, "points": [["", [["ccs", kw, []]]]]}
-        sites = fintraffic.gather([station(60, 25, 22), station(60.0004, 25, 150), station(60.0008, 25, 50), station(60.01, 25, 11)])
+        sites = chargesources.gather([station(60, 25, 22), station(60.0004, 25, 150), station(60.0008, 25, 50), station(60.01, 25, 11)])
         self.assertEqual([(s["lat"], len(s["stations"])) for s in sites], [(60.0004, 3), (60.01, 1)], "a chain of neighbours is one, at its strongest")
 
     def test_a_slip_in_the_power_and_the_hours(self):

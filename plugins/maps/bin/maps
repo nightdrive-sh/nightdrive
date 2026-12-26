@@ -27,7 +27,7 @@ Usage: maps [command]
                    LAT,LNG, home, work, a favourite's name or an address
   suggest KIND FROM TO  a stop on the way: charge, food or cafe [--via STOP]… [--mode car|bike|foot]
                    [--around MINUTES from the start] [--json]
-  chargers         charging points (Finland) near the last map view or [--near LAT,LNG], or along a route
+  chargers         charging points near the last map view or [--near LAT,LNG], or along a route
                    [--route FROM TO [--via STOP]…]; [--power KW] [--connector ccs|type2|chademo] [--limit N] [--json]
   traffic          accidents, road works and closed roads near the last map view or [--near LAT,LNG], or on a
                    route [--route FROM TO [--via STOP]…]; [--limit N] [--json]

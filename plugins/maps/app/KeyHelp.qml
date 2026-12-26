@@ -12,7 +12,7 @@ QtObject {
             ["0", "Back to the starting view"],
             ["⇧L", "My location (Esc hides it)"],
             ["t", "Light or dark map"],
-            ["e", "Show or hide charging points (Finland), or on an electric car's route those along it"],
+            ["e", "Show or hide charging points, or on an electric car's route those along it"],
             ["⇧T", "Show or hide accidents and road works"],
             ["⇧P  ⇧C", "Change minimum power, plug type"],
             ["drag", "Move the map; scroll or pinch to zoom"],

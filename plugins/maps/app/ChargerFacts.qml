@@ -80,7 +80,9 @@ Column {
     Words { visible: !!root.card && root.chargers.cardTrouble !== ""; text: root.chargers.cardTrouble; color: root.c.danger }
     Words {
         visible: !!root.card
-        text: root.card ? "Source: Fintraffic / digitraffic.fi, CC BY 4.0" + (root.card.states_read ? ". Updated " + M.ago(root.now - root.card.states_read) : "") + ", prices " + M.ago(root.now - root.card.prices_read) : ""
+        // A source may have no states, or no prices
+        readonly property string read: !root.card ? "" : [root.card.states_read ? "updated " + M.ago(root.now - root.card.states_read) : "", root.card.prices_read ? "prices " + M.ago(root.now - root.card.prices_read) : ""].filter(t => t).join(", ")
+        text: root.card ? "Source: " + root.card.credit.text + ", " + root.card.credit.licence + (read ? ". " + read[0].toUpperCase() + read.slice(1) : "") : ""
         color: root.c.faint; font.pixelSize: Theme.size.caption
     }
 }

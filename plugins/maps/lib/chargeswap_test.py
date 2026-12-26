@@ -11,7 +11,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chargeplan  # noqa: E402
 import chargeswap  # noqa: E402
-from chargeplan_test import mine, site, spot, way  # noqa: E402
+from chargeplan_test import SOURCES, mine, site, spot, way  # noqa: E402
 
 source = chargeplan.source
 
@@ -29,7 +29,7 @@ class Swap(unittest.TestCase):
             self.routed.append(points)
             return [way(points, [(s["lat"], self.slow[s["stations"][0]["name"]]) for s in SITES if s["stations"][0]["name"] in self.slow])]
         every = {p[0]: ["f", 1] for s in SITES for p in s["stations"][0]["points"]}
-        for p in (mock.patch.multiple(source, sites=lambda: {"sites": SITES}, tariffs=lambda: {"tariffs": {}}, states=lambda: {"states": {**every, **STATES}, "trouble": ""}),
+        for p in (mock.patch.object(source, "known", lambda *_: {"sites": SITES, "tariffs": {}, "states": {**every, **STATES}, "trouble": "", "failed": "", "sources": SOURCES}),
                   mock.patch.object(chargeplan.valhalla, "route", route)):
             p.start()
             self.addCleanup(p.stop)

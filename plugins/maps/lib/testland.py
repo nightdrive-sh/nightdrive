@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import fetch
 
 ID, NAME = "testland", "Testland's roads"
-AREA = {"name": "Testland", "outline": ((24.92, 60.178), (25.5, 60.178), (25.5, 60.6), (24.92, 60.6))}       # its border goes across Helsinki
+AREA = {"name": "Testland", "cc": "tl", "zone": "Asia/Tokyo", "outline": ((24.92, 60.178), (25.5, 60.178), (25.5, 60.6), (24.92, 60.6))}       # its border goes across Helsinki
 CREDIT = {"text": "Testland Roads", "url": "https://roads.example/", "licence": "Open Test Licence", "licence_url": "https://roads.example/licence"}
 FEEDS = {"all": 60}
 WHOLE, KEY = False, ""

@@ -8,7 +8,6 @@ Each feed of a source is kept on the disk and asked anew no oftener than the sou
 the terminal, Claude. One that fails says so in its own `trouble` and doesn't take the others with it."""
 import argparse
 import contextlib
-import fcntl
 import hashlib
 import importlib
 import json
@@ -20,6 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import fetch
+import kept
+from areas import bounds, covered, inside, meet
 
 # Those asked, in the order their credits show. MAPS_TRAFFIC names others for the tests, "" none
 SOURCES = ("digitraffic",)
@@ -111,50 +112,15 @@ def folder():
     return fetch.folder() / "traffic"       # not beside the answers, of which fetch.py lets the oldest go
 
 
-def _read(path):
-    try:
-        d = json.loads(path.read_text())
-        return d if d["format"] == FORMAT else None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-
-
-def _fresh(when, age):
-    return 0 <= time.time() - when < age
-
-
-@contextlib.contextmanager
-def _locked(path):
-    """One process asks at a time; the next finds it done. On a disk that can't be written each asks for itself"""
-    f = None
-    with contextlib.suppress(OSError):
-        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        f = open(path.with_suffix(".lock"), "a")
-        fcntl.flock(f, fcntl.LOCK_EX)
-    try:
-        yield
-    finally:
-        if f:
-            f.close()
-
-
-def _write(path, data):
-    """A full disk costs the copy, not the answer (as fetch.py)"""
-    part = path.with_suffix(".part")
-    with contextlib.suppress(OSError):
-        part.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-        part.replace(path)
-
-
 def _feed(source, feed, every, box):
     """{read, items, trouble} of one feed: the copy while it is fresh, else asked for"""
     name = f"{source.ID}-{feed}" + ("" if box is None else "-" + hashlib.sha1(repr(box).encode()).hexdigest()[:12])
     path = folder() / f"{name}.json"
-    d = _read(path)
-    if not (d and _fresh(d["tried"], AGAIN if d["trouble"] else every)):
-        with _locked(path):
-            d = _read(path)
-            if not (d and _fresh(d["tried"], AGAIN if d["trouble"] else every)):
+    d = kept.read(path, FORMAT)
+    if not (d and kept.fresh(d["tried"], AGAIN if d["trouble"] else every)):
+        with kept.locked(path):
+            d = kept.read(path, FORMAT)
+            if not (d and kept.fresh(d["tried"], AGAIN if d["trouble"] else every)):
                 now = time.time()
                 try:
                     items = [i for i in (shaped(source, g) for g in source.read(feed, box)) if i]
@@ -164,40 +130,23 @@ def _feed(source, feed, every, box):
                 except Exception as e:          # noqa: BLE001  a source's own slip is its own trouble, whatever it is
                     print(f"{source.ID}: {type(e).__name__}: {e}", file=sys.stderr)
                     d = {"read": 0, "items": [], **(d or {}), "format": FORMAT, "tried": now, "trouble": "The traffic service sent an unexpected answer."}
-                _write(path, d)
+                kept.write(path, d)
                 if box is not None:
                     _sweep(source, path)
-    if d["trouble"] and not _fresh(d["read"], max(STALE, 4 * every)):
+    if d["trouble"] and not kept.fresh(d["read"], max(STALE, 4 * every)):
         return {**d, "items": []}
     return d
 
 
-def _sweep(source, kept):
+def _sweep(source, but):
     """The copies of other squares a day old, of a source asked by them. Their locks stay: they are empty, and one may be held"""
     for old in folder().glob(f"{source.ID}-*.json"):
         with contextlib.suppress(OSError):          # another process sweeps too
-            if old != kept and not _fresh(old.stat().st_mtime, 24 * 3600):
+            if old != but and not kept.fresh(old.stat().st_mtime, 24 * 3600):
                 old.unlink()
 
 
 # Where --------------------------------------------------------------------------------------------------------------------
-def inside(lng, lat, outline):
-    """Whether a point is within an area"""
-    out = False
-    for (ax, ay), (bx, by) in zip(outline, (*outline[1:], outline[0])):
-        if (ay > lat) != (by > lat) and lng < ax + (bx - ax) * (lat - ay) / (by - ay):
-            out = not out
-    return out
-
-
-def bounds(points):
-    return [min(p[0] for p in points), min(p[1] for p in points), max(p[0] for p in points), max(p[1] for p in points)]
-
-
-def meet(a, b):
-    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
-
-
 def _asked(source, box):
     """The box a source is asked by: None for all of it, else whole degrees round what is wanted, so the next look finds the copy, and the
     service learns no more than that"""
@@ -218,12 +167,6 @@ def gather(box):
         told.append({"id": s.ID, "name": s.NAME, "area": {"name": s.AREA["name"], "outline": s.AREA["outline"], "box": bounds(s.AREA["outline"])}, "credit": s.CREDIT, "asked": bool(mine), "whole": s.WHOLE,
                      "trouble": next((d["trouble"] for d in mine if d["trouble"]), ""), "read": min((d["read"] for d in mine), default=0)})
     return {"items": items, "sources": told}
-
-
-def covered(told):
-    """The areas there are sources for, in words"""
-    names = list(dict.fromkeys(s["area"]["name"] for s in told))
-    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 def trouble(told):

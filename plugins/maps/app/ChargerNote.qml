@@ -3,7 +3,7 @@ import qs
 import qs.kit
 
 // What the map says of the charging points themselves: that they can't be read, that it takes a while, or that all in sight is
-// outside the country they are known in. An empty place inside it says nothing: the map without marks tells that.
+// outside the countries they are known in. An empty place inside it says nothing: the map without marks tells that.
 AppFloatCard {
     id: root
     required property QtObject chargers

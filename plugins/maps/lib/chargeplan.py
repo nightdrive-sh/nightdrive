@@ -12,7 +12,8 @@ the wish is of the proposal's own stops: { want: those picked in another's place
 others there may be beside, so that picking one doesn't change them all, most: how many new stops in all }, each { lat, lng, at:
 seconds along the way }. chargeswap.py tells what there is to pick.
 
-Finland only, by its data (fintraffic.py); a way that leaves it gets words, not half a plan."""
+Only where the chargers are known (chargesources.py), over a border by each country's own; a way that goes elsewhere gets words of which part
+that is, not half a plan."""
 import bisect
 import json
 import math
@@ -38,19 +39,6 @@ def fitting(mine):
     return mine["plug"], AC if mine["plug"] == "type2" else DC
 
 
-def _inside(lng, lat, ring):
-    hit = False
-    for (x1, y1), (x2, y2) in zip(ring, (*ring[1:], ring[0])):
-        if (y1 > lat) != (y2 > lat) and lng < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
-            hit = not hit
-    return hit
-
-
-def leaves(way):
-    """Whether a way goes where the chargers aren't known"""
-    return any(not _inside(lng, lat, source.OUTLINE) for lng, lat, _ in chargers._thin(way["line"], 1000))
-
-
 class Gone:
     """What has gone by at each metre of a way: per cent of the battery, and seconds"""
     def __init__(self, way, mine):
@@ -72,15 +60,20 @@ class Gone:
         return self.charge[self.starts[n]], self.seconds[self.starts[n]]
 
 
+def nearby(way):
+    """What the sources along a way know (chargesources.known)"""
+    return source.known(source.around(way["line"], chargers.ASIDE))
+
+
 def _working(site, states):
     """A site without its points known to be out of order"""
     return {**site, "stations": [{**s, "points": [p for p in s["points"] if states.get(p[0], "?")[0] != "x"]} for s in site["stations"]]}
 
 
-def candidates(way, places, gone, mine, states):
+def candidates(way, places, gone, mine, known):
     """The chargers a stop could be at: { site, kw, leg: which part of the way, place: which of the places it is
     already or None, floor: what it was accepted to be charged to, charge, seconds: gone by there, come, away: what coming to it and going on add, (per cent, seconds) }"""
-    here, out = source.sites()["sites"], []
+    here, states, out = known["sites"], known["states"], []
 
     def kw(site):
         row = chargers.fit(_working(site, states), states, *fitting(mine))
@@ -329,21 +322,26 @@ def plan(way, places, mine, wish=None):
     power isn't known, trouble: "" or why there are none, dropped: what the wish wants can't be done, and there is no plan by it }. No stops and no trouble: the route's own charging stops aren't needed"""
     none = {"stops": [], "seconds": 0, "charging": 0, "metres": 0, "end": None, "guessed": False, "dropped": False}
     try:
-        if leaves(way):
-            raise Unable(f"The route leaves {source.COUNTRY}, and charging points are known only there.")
-        now = source.states()
+        now = nearby(way)
+        outside = chargers.outside(way, now["sources"])
+        if outside:
+            raise Unable(outside)
         base = Gone(way, mine)
-        found = _kept_to(candidates(way, places, base, mine, now["states"]), base, places, mine, wish or {})
+        try:
+            found = _kept_to(candidates(way, places, base, mine, now), base, places, mine, wish or {})
+        except Unable as e:
+            # One country's can't be read: that is why, as far as is known
+            raise Unable(now["failed"] or str(e)) from e
         if not found:
             return {**none, "trouble": "", "dropped": True}
     except (Unable, fetch.Error) as e:
         return {**none, "trouble": str(e)}
     real, by, levels = found
     charge = cars.arrive(real, mine, [{"to": levels[n], "kw": p["stop"]["kw"]} if n in levels else None for n, p in enumerate(by)])
-    costs, gone, out = source.tariffs()["tariffs"], Gone(real, mine), []
+    gone, out = Gone(real, mine), []
     for n in sorted(levels):
         s = by[n]["stop"]
-        row = chargers.told(s["site"], now["states"], costs, *fitting(mine))
+        row = chargers.told(s["site"], now["states"], now["tariffs"], *fitting(mine))
         out.append({**row, "kw": s["kw"], "metres": gone.metres[gone.starts[n]], "place": n, "old": by[n]["old"] is not None,
                     "arrive": charge["at"][n], "leave": levels[n], "seconds": charge["there"][n]["seconds"],
                     "by": {"at": round(s["seconds"]), "come": s["come"], "away": s["away"]}})

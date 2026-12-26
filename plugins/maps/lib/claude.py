@@ -7,7 +7,7 @@ map needs (a route's line has thousands of points) and without what the user kee
   place PLACE                                    all of one
   route [--mode MODE] [--charge PERCENT] -- FROM TO [STOP …]        the way there, by the stops in their order
   suggest [--mode MODE] [--charge PERCENT] [--around MINUTES] -- KIND FROM TO [STOP …]   a stop on the way (suggest.py)
-  chargers --near LAT,LNG | --route FROM TO [--via STOP …]   charging points (Finland) [--power N] [--connector C]
+  chargers --near LAT,LNG | --route FROM TO [--via STOP …]   charging points [--power N] [--connector C]
   traffic --near LAT,LNG | --route FROM TO [--via STOP …]    accidents, road works and closed roads (traffic.py)
   favourites                                     those saved in Maps
   save [--name NAME] [--note TEXT] -- PLACE      puts one in Favourites
@@ -217,7 +217,7 @@ def chargers_of(a):
         d = chargers.between(by, a.connector, a.power, mine=prefs.car())
         rows = [charging(p) for p in d["sites"]]
         return {"from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]]} if a.via else {}), "at_least_kw": d["power"], "plug": d["connector"], "chargers": rows[:CHARGERS],
-                "left_out": max(0, len(rows) - CHARGERS), "country": d["country"], "trouble": d["trouble"]}
+                "left_out": max(0, len(rows) - CHARGERS), "country": d["country"], "outside": d["outside"], "trouble": d["trouble"]}
     if a.via:
         raise fetch.Error("Stops need from and to.")
     d = chargers.near(*a.near, a.connector, a.power or 0, a.limit)

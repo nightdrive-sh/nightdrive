@@ -24,8 +24,10 @@ ColumnLayout {
         textFormat: Text.PlainText
         readonly property string which: !root.chargers.beside ? "" : (root.chargers.beside.power ? root.chargers.beside.power + " kW or more" : "Any power")
             + (root.chargers.beside.connector ? ", " + root.chargers.plugWords[root.chargers.beside.connector] : "") + ", within " + M.distance(2000, Prefs.imperial)
-        text: root.chargers.besideTrouble || (!root.chargers.beside ? "Finding charging points…" : root.list.length ? root.list.length + "  ·  " + which + " of the route"
-            : "No charging points along the route (" + which + "). Only " + root.chargers.country + " is covered.")
+        // Which part of it is in a country they aren't known in, "" none
+        readonly property string outside: root.chargers.beside ? root.chargers.beside.outside : ""
+        text: root.chargers.besideTrouble || (!root.chargers.beside ? "Finding charging points…" : root.list.length ? root.list.length + "  ·  " + which + " of the route" + (outside ? ". " + outside : "")
+            : "No charging points along the route (" + which + "). " + (outside || "Only " + root.chargers.beside.country + (root.chargers.beside.country.includes(" and ") ? " are" : " is") + " covered."))
         color: root.chargers.besideTrouble ? root.c.danger : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
     Repeater {

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "MapMath.js" as M
+import "TrafficInfo.js" as Info
 
 // The charging points (lib/chargers.py): those on the map while the layer is on, the picked one's card, and those along the
 // route. Read again each minute while the window has the keyboard, else every five: only what has changed is fetched.
@@ -8,6 +9,7 @@ Item {
     id: root
     required property QtObject lookup
     required property QtObject route
+    property Item map: null             // the countries asked are those in its view
     property bool watched: false        // the window is in use
     // The user's own layer, all there are; and a route's Chargers open in the sidebar (RouteHands), which shows its own alone. Two of
     // them, so that closing the list leaves the map as it was, however it is closed
@@ -21,8 +23,9 @@ Item {
     readonly property var powerWords: ({ 0: "Any power", 50: "50 kW or more", 150: "150 kW or more" })
 
     property var sites: null            // [[lng, lat, kW, state, free, how many] …], null until read or while off
-    property string country: "Finland"
-    property var outline: []            // the country's, [[lng, lat] …]
+    property string country: ""         // those there are sources for, in words
+    property var sources: []            // lib/chargesources.py's: { id, area: { name, outline, box }, credit, asked, … }
+    property var asked: []              // the box they were asked by
     property bool slow: false           // read for so long that the map says so
     Timer { interval: 1000; running: root.on && !root.sites; onRunningChanged: if (running) root.slow = false; onTriggered: root.slow = true }
     property string trouble: ""
@@ -44,16 +47,24 @@ Item {
 
     // The map's
     function read() {
-        if (!on) { layer.drop(); sites = null; trouble = ""; return }
-        layer.ask(["layer"].concat(filter), (d, error) => {
+        if (!on) { layer.drop(); sites = null; sources = []; trouble = ""; return }
+        if (!able) return
+        const b = box()
+        layer.ask(["layer", "--box=" + b.map(v => v.toFixed(2)).join(",")].concat(filter), (d, error) => {
             trouble = error || d.trouble
-            if (d) { sites = d.sites; country = d.country; outline = d.outline }
+            if (d) { sites = d.sites; country = d.country; sources = d.sources; asked = b }
         })
     }
-    // Whether a part of the map, { lng, lat, zoom } of w x h px, is all outside the country. Not with a mark in it: some
+    function box() { return Info.box(map.view, map.width, map.height) }
+    readonly property bool able: on && !!map && !!map.view && map.width > 0
+    onAbleChanged: if (able) read()
+    // Another country's come once it is in view
+    Timer { id: rested; interval: 400; onTriggered: if (root.able && root.sites && !layer.busy && Info.beyond(root, root.asked, root.box())) root.read() }
+    Connections { target: root.map; function onViewChanged() { if (root.on) rested.restart() } }
+    // Whether a part of the map, { lng, lat, zoom } of w x h px, is all outside the countries there are. Not with a mark in it: some
     // operators have one a border away, or at sea
     function abroad(view, w, h) {
-        return outline.length > 0 && M.outside(view, w, h, outline) && !(sites || []).some(s => { const o = M.offset(view, s[0], s[1]); return Math.abs(o.x) < w / 2 && Math.abs(o.y) < h / 2 })
+        return sources.length > 0 && sources.every(s => M.outside(view, w, h, s.area.outline)) && !(sites || []).some(s => { const o = M.offset(view, s[0], s[1]); return Math.abs(o.x) < w / 2 && Math.abs(o.y) < h / 2 })
     }
 
     // The marks on the map: with a route's listed (`listed`, else null), those alone: none until they are known, never all there are
@@ -70,7 +81,7 @@ Item {
     function key(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
     function now(p) { return rows[key(p)] || null }
     function learn(list) { const all = Object.assign({}, rows); for (const p of list) if (p && p.state) all[key(p)] = root.told(p); rows = all }
-    function told(p) { const q = {}; for (const k of ["lat", "lng", "kw", "kw_free", "state", "free", "total", "operators", "price"]) q[k] = p[k]; return q }
+    function told(p) { const q = {}; for (const k of ["lat", "lng", "kw", "kw_free", "state", "free", "total", "operators", "price", "credit"]) q[k] = p[k]; return q }
     onProposedChanged: learn(proposed)
     onPointsChanged: if (accepted.some(p => !now(p))) readOwn()
     function readOwn() {
@@ -84,6 +95,9 @@ Item {
         const all = !on ? [] : listed ? listed.map(mark) : sites || []
         return !on && !own.length ? null : own.length ? all.concat(own.filter(p => !all.some(s => s[0] === p.lng && s[1] === p.lat)).map(mark)) : all
     }
+    // Whose they are, for the map's foot: the countries' in view while the layer is on, and those of the route's own marks
+    readonly property var credits: !marks ? [] : (able ? Info.inBox(sources, box()).map(s => s.credit) : []).concat((listed || []).concat(proposed, accepted.map(now)).map(p => p && p.credit))
+        .filter((t, i, all) => t && all.findIndex(o => o && o.text === t.text && o.url === t.url) === i)
     // Whether a place has a mark of the layer's now
     function marked(p) { return !!marks && (isOne(p) || p.kind === osmKind) && marks.some(s => M.metres(p.lng, p.lat, s[0], s[1]) < 60) }
     // The picked one's, or null. A saved place may be a little off its site (lib/chargers.py's NEAR) until its card has told
@@ -104,7 +118,7 @@ Item {
     // A row of the route's as a place, without what is only a row's
     function bare(p) {
         const q = Object.assign({}, p)
-        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside", "place", "old", "arrive", "leave", "seconds", "by", "more", "wish", "charge"]) delete q[k]
+        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "credit", "kw_free", "metres", "aside", "place", "old", "arrive", "leave", "seconds", "by", "more", "wish", "charge"]) delete q[k]
         return q
     }
     // One clicked: its place comes with its card. The picked one again is as it was: its
@@ -138,7 +152,7 @@ Item {
         })
     }
 
-    onOnChanged: read()
+    onOnChanged: if (!on) read()
     onFilterChanged: if (on) read()
     function again() { if (on) read(); readCard(); readBeside(); readOwn() }
     Timer { interval: root.watched ? 60000 : 300000; repeat: true; running: root.on || root.picked !== "" || root.accepted.length + root.proposed.length > 0; onTriggered: root.again() }

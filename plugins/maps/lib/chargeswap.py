@@ -19,8 +19,8 @@ def others(way, places, mine, asked):
     than now, wish: what the plan with it is asked by }].
     asked: { current: { lat, lng, at or leg }, stops: the new ones proposed now with their `by` (the current one too, unless it is accepted
     and left out of places), wish, seconds: the trip now }"""
-    now, base = source.states(), chargeplan.Gone(way, mine)
-    every, whole = chargeplan.candidates(way, places, base, mine, now["states"]), base.place(len(places) - 1)
+    now, base = chargeplan.nearby(way), chargeplan.Gone(way, mine)
+    every, whole = chargeplan.candidates(way, places, base, mine, now), base.place(len(places) - 1)
     known, current = [], asked["current"]
     for p in asked["stops"]:            # what the route service has told of these already
         s = chargeplan.spotted(every, {**p, "at": p["by"]["at"]})
@@ -56,9 +56,9 @@ def others(way, places, mine, asked):
         if out:
             break
     out.sort(key=lambda o: o[0])
-    costs, rows = source.tariffs()["tariffs"], []
+    rows = []
     for seconds, to, had, s, given in out[:SHOWN]:
-        rows.append({**chargers.told(s["site"], now["states"], costs, *chargeplan.fitting(mine)), "kw": s["kw"], "metres": _metres(base, s["seconds"]), "old": False,
+        rows.append({**chargers.told(s["site"], now["states"], now["tariffs"], *chargeplan.fitting(mine)), "kw": s["kw"], "metres": _metres(base, s["seconds"]), "old": False,
                      "arrive": had, "leave": to, "seconds": round(cars.between(cars.filling(mine, s["kw"]), had, to) + cars.SETTLE),
                      "by": {"at": round(s["seconds"]), "come": s["come"], "away": s["away"]}, "more": round(seconds - asked["seconds"]), "wish": given})
     return {"others": rows}
@@ -75,10 +75,12 @@ def _metres(gone, seconds):
 
 def rows(points, mine):
     """The chargers at points as they are now, by the car's plug: [a charger as a list has it, or None where there is none]"""
-    here, now, costs, out = source.sites()["sites"], source.states()["states"], source.tariffs()["tariffs"], []
+    if not points:
+        return {"rows": []}
+    now, out = source.known(source.around([[p["lng"], p["lat"]] for p in points], chargers.NEAR)), []
     for p in points:
-        site = min(here, key=lambda s: source.metres(p, s), default=None)
-        out.append(chargers.told(site, now, costs, *chargeplan.fitting(mine)) if site and source.metres(p, site) <= chargers.NEAR else None)
+        site = min(now["sites"], key=lambda s: source.metres(p, s), default=None)
+        out.append(chargers.told(site, now["states"], now["tariffs"], *chargeplan.fitting(mine)) if site and source.metres(p, site) <= chargers.NEAR else None)
     return {"rows": out}
 
 

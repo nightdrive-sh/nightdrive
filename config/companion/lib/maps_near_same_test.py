@@ -22,6 +22,7 @@ MAPS = HERE.parents[2] / "plugins/maps"
 sys.path[:0] = [str(HERE), str(MAPS / "lib")]
 import charge_service  # noqa: E402
 import chargers  # noqa: E402
+import chargesources  # noqa: E402
 import fintraffic  # noqa: E402
 import mapsfiles  # noqa: E402
 import nominatim  # noqa: E402
@@ -72,7 +73,7 @@ def tariffs():
         for j, kind in enumerate(TYPES):
             other = RULES[(i * 5 + j * 3 + 1) % len(RULES)]
             for taxed in ("YES", "NO", None):
-                out.append([{"type": ["REGULAR", "AD_HOC_PAYMENT", None][j % 3], "taxIncluded": taxed, "start": 0, "end": 0,
+                out.append([{"currency": ["EUR", "SEK", None][(i + j) % 7 % 3], "type": ["REGULAR", "AD_HOC_PAYMENT", None][j % 3], "taxIncluded": taxed, "start": 0, "end": 0,
                              "minPrice": {"afterTaxes": 2.125} if i == 2 else None,
                              "elements": [element(kind, 0.375 + i / 7, rule), element(TYPES[(j + i) % 5], 1.5, other, None), element("ENERGY", 0.3, RULES[(i + 4) % len(RULES)])]}])
     several = [out[1][0], out[7][0], out[40][0]]
@@ -121,33 +122,34 @@ class Same(unittest.TestCase):
         if done.returncode:
             raise AssertionError(done.stderr)
         cls.page = json.loads(done.stdout)
-        # The desktop's, made as when they are renewed, with nothing asked nor written
-        kept, answers = {}, {"locations/all": {"features": cls.locations}, "tariffs/all": given["tariffs"]}
-        with mock.patch.object(fintraffic, "_ask", lambda path, **_: answers[path]), mock.patch.object(fintraffic, "_write", kept.__setitem__):
-            fintraffic._renew()
+        # The desktop's, made as when they are renewed, with nothing asked nor written. Its ids have their source before them
+        answers = {"locations/all": {"features": cls.locations}, "tariffs/all": given["tariffs"]}
+        with mock.patch.object(fintraffic, "_ask", lambda path, **_: answers[path]):
+            sites, costs = chargesources.distil(fintraffic)
         states = {}
         fintraffic._take(states, cls.statuses)
-        fresh = {"at": "", "read": cls.now, "whole": cls.now, "states": states}
-        with mock.patch.object(fintraffic, "_read", lambda name: fresh), mock.patch.object(fintraffic.time, "time", lambda: cls.now):
-            told = fintraffic.states()
-        cls.net = {"sites": kept["sites.json"], "tariffs": kept["tariffs.json"], "states": told}
+        with mock.patch.object(chargesources.time, "time", lambda: cls.now):
+            told = chargesources.heard(fintraffic, states)
+        area = {"name": fintraffic.AREA["name"], "outline": fintraffic.AREA["outline"]}
+        cls.net = {"sites": sites, "tariffs": costs, "states": told, "read": cls.now, "trouble": "", "failed": "",
+                   "sources": [{"id": fintraffic.ID, "area": area, "credit": fintraffic.CREDIT, "read": cls.now, "priced": cls.now, "trouble": ""}]}
 
     def setUp(self):
-        for name, d in self.net.items():
-            patch = mock.patch.object(fintraffic, name, lambda d=d: d)
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = mock.patch.object(chargesources, "known", lambda *_, **__: self.net)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def same(self, desk, page):
         self.assertEqual(json.loads(json.dumps(desk)), page)
 
     def test_the_sites_and_their_states(self):
-        self.assertEqual(len(self.net["sites"]["sites"]), 7)
-        self.same(self.net["sites"]["sites"], self.page["sites"])
-        self.same(self.net["states"]["states"], self.page["states"])
-        whole = {k: {**t, "start": int(t["start"]), "end": int(t["end"])} for k, t in self.net["tariffs"]["tariffs"].items()}       # the page's clock has no µs
+        self.assertEqual(len(self.net["sites"]), 7)
+        bare = json.loads(json.dumps({k: self.net[k] for k in ("sites", "states", "tariffs")}).replace(f'"{fintraffic.ID}:', '"'))
+        self.same([{k: v for k, v in s.items() if k != "source"} for s in bare["sites"]], self.page["sites"])
+        self.same(bare["states"], self.page["states"])
+        whole = {k: {**t, "start": int(t["start"]), "end": int(t["end"])} for k, t in bare["tariffs"].items()}       # the page's clock has no µs
         self.same(whole, {k: {**t, "start": int(t["start"]), "end": int(t["end"])} for k, t in self.page["tariffs"].items()})
-        self.same([fintraffic.OUTLINE, fintraffic.COUNTRY, fintraffic.ZONE], [self.page[k] for k in ("outline", "country", "zone")])
+        self.same([fintraffic.AREA[k] for k in ("outline", "name", "zone")], [self.page[k] for k in ("outline", "country", "zone")])
 
     def test_the_filter_and_its_words(self):
         for (plug, power), page in zip(self.filters, self.page["layers"], strict=True):
@@ -161,9 +163,9 @@ class Same(unittest.TestCase):
 
     def test_cards_and_rows(self):
         for when, cards, near in zip(self.whens, self.page["cards"], self.page["near"], strict=True):
-            clock = datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone(ZoneInfo(fintraffic.ZONE))
-            with mock.patch.object(chargers, "_clock", lambda clock=clock: clock):
-                for site, page in zip(self.net["sites"]["sites"], cards, strict=True):
+            clock = datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone(ZoneInfo(fintraffic.AREA["zone"]))
+            with mock.patch.object(chargers, "_clock", lambda _, clock=clock: clock):
+                for site, page in zip(self.net["sites"], cards, strict=True):
                     card = chargers.card(site["lat"], site["lng"])
                     for o in card["operators"]:
                         o["hours"] = o["hours"] and {**o["hours"], "now": None}
@@ -173,7 +175,7 @@ class Same(unittest.TestCase):
                     self.assertEqual([o["hours"] and o["hours"]["raw"] for o in card["operators"]], [o["hours"] and o["hours"]["raw"] for o in page["operators"]])
                 with mock.patch.object(chargers, "FAR", 1e9):
                     for (plug, power), page in zip(self.filters, near, strict=True):
-                        self.same([{k: v for k, v in s.items() if k not in ("operators", "price_notes")} for s in chargers.near(60.17, 24.94, plug, power)["sites"]], page)
+                        self.same([{k: v for k, v in s.items() if k not in ("operators", "price_notes", "credit")} for s in chargers.near(60.17, 24.94, plug, power)["sites"]], page)
 
     def test_every_rule_of_a_tariff(self):
         for (given, when, kw), page in zip(self.prices, self.page["prices"], strict=True):

@@ -14,7 +14,7 @@ const NAME = { "Digitraffic-User": "Nightdrive/Maps" };
 const DAY = 24 * 3600 * 1000, MINUTE = 55 * 1000, WHOLE = 3600 * 1000, AGAIN = 600 * 1000;
 const WRITE = 5 * 60 * 1000;          // the states are written down this often: a second start then asks for the changes alone
 const LONG_MS = 60000;                // the country's places are 1.5 MB on the way
-const FORMAT = 1;                     // of the kept copy: one of another is read again
+const FORMAT = 2;                     // of the kept copy: one of another is read again
 let places = null, failed = 0;        // { read, sites, tariffs }; when a renewal last failed
 let why = null, prices = null;        // its error, for when there are no places; the prices that came before the places failed
 let states = null, written = 0;       // { at (the service's), read, whole, states }
