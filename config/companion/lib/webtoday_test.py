@@ -441,7 +441,7 @@ class TodayPageTest(unittest.TestCase):
         # Its Done adds the next one and takes away what it waits for: Undo is to put both back
         subprocess.run([tasks, "edit", "3", "--waiting", "Which stamp?", "--repeat", "weekly"], check=True, capture_output=True, stdin=subprocess.DEVNULL)
         state = server.State(True)
-        state.taskview, state.todayview = taskview.Computer(), todayview.Computer(plugins)
+        state.tasks, state.taskview, state.todayview = taskruns, taskview.Computer(), todayview.Computer(plugins)
         self.serve(state)
         self.assertEqual(self.drive(DESK, 440, 956)["rows"], 1)
         review = json.loads(subprocess.run([todayview.TODAY, "show", "--json"], check=True, capture_output=True, text=True).stdout)
