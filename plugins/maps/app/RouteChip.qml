@@ -4,7 +4,7 @@ import qs.kit
 import "MapMath.js" as M
 
 // The route in a line over the map, while the sidebar with its steps is away (a narrow window, or hidden): how, how long and
-// how far, and the buttons for a stop on the way under it. A click opens the steps.
+// how far, and the buttons for a stop on the way under it. A click goes to the sidebar, with the steps open unless something is already.
 AppFloatCard {
     id: root
     required property QtObject route

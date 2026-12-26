@@ -42,7 +42,8 @@ Item {
 
     // What is open under the ways in the sidebar: "" (a new route's), "steps" or "chargers", one at a time
     property string side: ""
-    readonly property bool charging: side === "chargers" && route.charged
+    // Not where no way was found: there is nothing to list, and the user's own layer shows. While one is being found it holds
+    readonly property bool charging: side === "chargers" && route.charged && !route.trouble
     function turn(which) {
         side = side === which ? "" : which
         route.step = -1                 // the one looked at is no row any more, nor a mark on the map
@@ -53,9 +54,9 @@ Item {
         function onTripChanged() { root.side = "" }
         function onChargedChanged() { if (!root.route.charged && root.side === "chargers") root.side = "" }
     }
-    function turnSteps() { if (!open || !route.way) return false; turn("steps"); return true }
+    function turnSteps() { if (!open || !route.way || services.on) return false; turn("steps"); return true }
     // The key: the route's chargers where it has them, else the layer of them all
-    function turnChargers() { if (charging || open && route.charged) turn("chargers"); else chargers.everywhere = !chargers.everywhere }
+    function turnChargers() { if (charging || open && route.charged && !route.trouble) turn("chargers"); else chargers.everywhere = !chargers.everywhere }
     // The map's button, lit while any show: then it takes them all away
     function pressChargers() {
         if (!chargers.on) { turnChargers(); return }

@@ -90,7 +90,7 @@ AppSidebar {
     }
     Loader {                            // made only when asked for: a long way has a hundred of them
         Layout.fillWidth: true
-        active: root.steps && root.side === "chargers" && !!root.route.way; visible: active
+        active: root.steps && root.side === "chargers" && root.route.charged && !!root.route.way; visible: active
         sourceComponent: RouteChargers {
             c: root.c; chargers: root.chargers
             at: root.index - root.under; active: root.activeFocus

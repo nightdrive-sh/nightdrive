@@ -185,6 +185,33 @@ class RouteSide(unittest.TestCase):
         app.press("S")
         self.none(app)
 
+    def test_the_car_gone_meanwhile(self):
+        ends = [{"name": n, "lat": lat, "lng": lng} for n, (lat, lng) in (("A", HERE), ("B", THERE))]
+        app = self.open(route=False, car=None, kept={"route": {"from": ends[0], "to": ends[1], "stops": []}, "side": "chargers", "mode": "car"})
+        self.found(app)
+        self.none(app)
+        self.assertNotIn("Finding charging points…", app.state()["texts"])
+        app.press("S")
+        self.assertEqual((self.side(app), self.rows(app)), ("steps", WAYS + STEPS))
+
+    def test_no_way_found(self):
+        app = self.open(route=False)
+        app.press("e")
+        app.until(lambda s: self.points(app)["count"] == ALL)
+        self.go(app)
+        app.press("e")
+        self.along(app)
+        self.routes.refuse = (400, {"error_code": 442, "error": "No path"})
+        app.press("b")
+        app.until(lambda s: self.where(app)["route"]["trouble"])
+        self.assertEqual(len(self.points(app)["marks"]), ALL, "nothing to list: the user's own layer shows")
+        app.press("e")
+        self.none(app, "and e is the layer's")
+        self.routes.refuse = None
+        app.press("ctrl+r")
+        self.found(app)
+        self.along(app)
+
     def test_one_left_by_an_older_version(self):
         app = self.open(route=False, kept={"chargers": True, "besides": True})
         self.none(app)
