@@ -2,8 +2,9 @@
 (config/hub/rules/runner.py) instead of the bus here. Both sides ask this: the store before it keeps one, and the
 Hub's service before it runs one, as a file of a synced folder may say anything.
 
-- It waits for a time of day (clock) or for a Home Assistant entity it names (home_assistant.state, `entity eq` or
-  `in`), and a while asks only about such entities: nothing else is known there.
+- It waits for a time of day (clock), for a Home Assistant entity it names (home_assistant.state, `entity eq` or
+  `in`), or for the phone at one location (place.arrive, place.leave with `place eq`, #5736: the computer's own coming by
+  its Wi-Fi isn't known there), and a while asks only about such entities: nothing else is known there.
 - It does what ALLOWED names and sends notifications to the phone. No command, no Claude, no other tool.
 - It never unlocks, opens or disarms, nor turns an automation on or off, whatever Access allows on the computer, and
   runs no script or automation: what one would do can be read only with an admin's token, which the Hub isn't given.
@@ -16,6 +17,7 @@ import rules_match
 import rules_time
 
 TOPIC = "home_assistant.state"
+PLACED = ("place.arrive", "place.leave")
 ENTITY = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")          # phones.REMIND_ID
 MOST_ENTITIES = 50        # a rule: more is a runaway script's
@@ -42,6 +44,29 @@ def waited(rule):
     for c in rule.get("if") or ():
         if c.get("field") in ("entity", "@key") and c.get("op") in ("eq", "in"):
             out += ids_of(c.get("value")) or []
+    return out
+
+
+def location(rule):
+    """("arrive" | "leave", the location's name folded) of a rule that waits for the phone at one, else None."""
+    if rule.get("on") not in PLACED:
+        return None
+    names = [c["value"] for c in rule.get("if") or () if c.get("field") == "place" and c.get("op") == "eq"]
+    one = len(names) == 1 and isinstance(names[0], str) and names[0].strip()
+    return (rule["on"][6:], one.casefold()) if one else None
+
+
+def place_problems(rule, conds):
+    """What a rule on place.arrive or place.leave asks that isn't known there."""
+    out = []
+    if location({**rule, "if": conds}) is None:
+        out.append(f"{rule['on']} there names one location: --if 'place eq home'")
+    if any(c.get("field") not in ("place", "by") for c in conds):
+        out.append(f"of {rule['on']} only place and by are known there")
+    if any(c.get("field") == "by" and not rules_match.holds(c.get("op"), "phone", c.get("value")) for c in conds):
+        out.append("by: only your phone's coming and going is known there, the computer's own Wi-Fi isn't")
+    if "for" in rule:
+        out.append("for goes with a state, not with " + rule["on"])
     return out
 
 
@@ -106,13 +131,15 @@ def problems(rule):
     if "id" in rule and not (isinstance(rule["id"], str) and ID.fullmatch(rule["id"])):
         out.append("its id is the name of its file there: letters, digits, - and _, at most 64")
     on = rule.get("on")
-    if on not in ("clock", TOPIC):
-        out.append(f"it waits there for a time (clock) or a Home Assistant entity ({TOPIC}), not {on!r}: the rest is "
-                   "known only on this computer")
+    if on not in ("clock", TOPIC, *PLACED):
+        out.append(f"it waits there for a time (clock), a Home Assistant entity ({TOPIC}) or your phone at a location "
+                   f"({', '.join(PLACED)}), not {on!r}: the rest is known only on this computer")
     conds, during = rule.get("if", []), rule.get("while", [])
     conds, during = [[c for c in x if isinstance(c, dict)] if isinstance(x, list) else [] for x in (conds, during)]
     if on == TOPIC and not waited({"if": conds}):
         out.append(f"{TOPIC} needs the entity it waits for: --if 'entity eq binary_sensor.door'")
+    if on in PLACED:
+        out += place_problems(rule, conds)
     for c in during:
         if c.get("topic") != TOPIC or ids_of(c.get("key")) is None:
             out.append(f"a while there names a Home Assistant entity: '{TOPIC}@light.hall state eq on'")

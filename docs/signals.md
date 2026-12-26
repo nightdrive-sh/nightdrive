@@ -180,8 +180,9 @@ nightdrive rules add home_assistant.state --if 'entity eq binary_sensor.leak' --
 
 - **Marking one:** `rules hub ID on` moves a rule there and `off` back. So does Settings › Behaviour › Your rules, or
   Ctrl+Enter on it in the launcher. Claude can mark one as it makes it.
-- **It waits for** a time (`clock`) or a Home Assistant entity; a `--while` is an entity's state. Every other signal is
-  known only on the computer.
+- **It waits for** a time (`clock`), a Home Assistant entity, or your phone at one location (`place.arrive` or
+  `place.leave` with `--if 'place eq home'`: never the computer's own Wi-Fi there); a `--while` is an entity's state.
+  Every other signal is known only on the computer.
 - **It does** a notification on your phone, and in Home Assistant only this, by the entity's id: on and off (lights,
   switches, fans, thermostats, media players, helpers), brightness, closing a cover, locking a lock, running a scene
   or a button (which may open something, as may a switch wired to a door: those are for you to leave out). No unlocking or opening, not in a scene either (one that doesn't tell what it sets, as some integrations' don't, isn't run), and no script, automation, command or Claude, whatever

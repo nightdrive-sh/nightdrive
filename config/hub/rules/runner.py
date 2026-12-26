@@ -15,6 +15,8 @@ It is the bus's engine (rules_engine.py) cut to what such a rule may be, on the 
   as something else has changed, however long it was: so Home Assistant's own automations take it.
 - A `for` that has fired doesn't again until its conditions break, also when this and Home Assistant both start again:
   the note on the Hub has the entities it still holds for (holds).
+- A rule on a location goes by the phone's crossings in the collection (crossings.py, #5736): each once, whoever tells it.
+  One the phone could tell only later still notifies within LATER, but switches nothing past crossings.LATE.
 - Each action looks at the clock again: the one before it may have waited for Home Assistant half a minute.
 - Each run is noted on the Hub, ran/HOST/ID.json, for the computer's lists, for a once rule's leaving, and so that a
   restart doesn't run it again. The Hub out of reach doesn't stop a rule: the note goes when it can.
@@ -29,6 +31,7 @@ import traceback
 import zoneinfo
 
 import client as hubclient
+import crossings
 import due
 import fill
 import phones
@@ -49,6 +52,7 @@ MOST = 500                # rules of one computer: as many as it keeps itself (r
 FILE = re.compile(r"(rules|ran)/([A-Za-z0-9_-]{1,64})/([A-Za-z0-9_-]{1,64})\.json")
 GONE = ("unavailable", "unknown")
 TOO_LATE = "Its time passed while the Hub was held up or didn't reach Home Assistant, so nothing was switched"
+PLACE_LATE = "Your phone told of it too late, so nothing was switched"
 UNASKED = "%s in Home Assistant, so its condition couldn't be checked"
 NO_HOME = "Home Assistant doesn't answer the Hub, so its condition couldn't be checked"
 DONE = float("inf")       # a count's time once it has fired (rules_time.Durations)
@@ -94,6 +98,7 @@ class Runner:
         self.pushes = phones.Pushes(lambda: due.push_files(self.files), send, who="rules")
         self.rules, self.index, self.durations = {}, rules_match.Index([]), rules_time.Durations()
         self.due = {}            # rule → (its at, days and zone, when it is next due)
+        self.places = crossings.Rules()      # the rules on a location
         self.first = True
         self.said = {}           # a file left out → why, for the log once
         self.spent, self.rate = set(), rules_rate.Rate()
@@ -174,6 +179,7 @@ class Runner:
             after = max(now - LATE, min(now, number(r.get("created"))), ran.get(key, 0)) if self.first else now
             clocks[key] = (goes, rules_time.next_time(r, after, zone(r)))
         self.due = clocks
+        self.places.load(files, self.rules, ran, now, self.first)
         wanted = set(self.entities())
         for d in (self.states, self.doubt, self.real, self.held):
             for e in [e for e in d if e not in wanted]:
@@ -331,10 +337,32 @@ class Runner:
             return ""
         return UNASKED % (away + (" isn't there" if away not in self.states else " is unavailable"))
 
+    def crossed(self):
+        """The rules on a location whose phone came or went."""
+        for key, c in self.places.waiting():
+            now, r, at = self.clock(), self.rules.get(key), c["made"]
+            if r is None or key in self.spent:
+                continue
+            why = self.blocked(r)
+            if why and now - at < LATE:
+                continue
+            self.places.had(key, c)
+            if now - at > LATER:
+                log("%s: the phone told of it %d s late: let go" % (key, now - at))
+                continue
+            msg = {"t": r["on"], "kind": "event", "src": "hub", "ts": at, "data": {"place": c["place"], "by": "phone"}}
+            if why:
+                if r.get("once"):
+                    self.spent.add(key)
+                self.failed(r, at, [why])
+            elif rules_match.matches(r, msg, self.current):
+                self.fire(r, msg, at, crossings.LATE, PLACE_LATE)
+
     def next_in(self):
         """Seconds until something here is to be done."""
         now = self.clock()
         times = [at + LATE if at <= now and self.blocked(self.rules[k]) else at for k, (_, at) in self.due.items() if at] + [n for _, n, *_ in self.unsent]
+        times += [c["made"] + LATE for k, c in self.places.waiting() if k in self.rules and k not in self.spent]
         if self.lost is None:
             times += [at for at, _ in self.durations.armed.values()]
         if self.notes:
@@ -361,6 +389,7 @@ class Runner:
                 self.failed(r, at, [why or TOO_LATE])
             elif rules_match.while_holds(r, "clock", "", self.current):
                 self.fire(r, msg, at)
+        self.crossed()
         now = self.clock()
         if self.lost is None:
             due_at = {k: at for k, (at, _) in self.durations.armed.items()}
@@ -387,7 +416,8 @@ class Runner:
 
     # Running one
 
-    def fire(self, r, msg, at):
+    def fire(self, r, msg, at, late=LATE, too_late=TOO_LATE):
+        """late: how long after `at` a device is still switched; too_late: what is told when it isn't."""
         key, now = r["id"], self.clock()
         if key in self.spent or number(r.get("expires")) and r["expires"] <= now:
             return
@@ -405,9 +435,9 @@ class Runner:
                     title, body = (fill.fill(a.get(k, ""), msg) for k in ("title", "body"))
                     if not self.notify(key, title.strip() or r.get("label") or r["on"], body, at):
                         why.append(NO_PHONE)
-                elif self.clock() - at > LATE:
-                    if TOO_LATE not in why:
-                        why.append(TOO_LATE)
+                elif self.clock() - at > late:
+                    if too_late not in why:
+                        why.append(too_late)
                 elif self.home:
                     self.home.act(a)
             except Exception as e:      # noqa: BLE001: one action's failure doesn't stop the rest, nor the other rules

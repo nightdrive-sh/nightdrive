@@ -16,6 +16,9 @@ either one is enough. Kept per phone in the state (phones → device → {name, 
 - Leaving: at once (the phone itself waits until it is well out), but for one that was back too soon to be told.
 - The same arrival by the phone and the Wi-Fi is told once, by whichever comes first; SAME is how far apart they may be
   (a geofence can be minutes late). arrived_already and left_already ask that for the Wi-Fi.
+- Two tellers of the phone (the app's circle, a computer that notices it) may be further apart: it reached the yard at six
+  and its Wi-Fi at seven. The other's arrival since this one last saw it go, with the phone still there, is this
+  arrival (#5736); a leaving the same way.
 - A place the state doesn't know for this phone takes its first report as it is: crossing the edge is a crossing.
   What the phone finds as it starts to watch (watch) is no crossing, and tells nothing.
 - A phone not heard of in GONE is forgotten: a reinstalled app or a new phone has another id, and the old one would
@@ -88,9 +91,22 @@ def _others(state, name, mine):
     return [e for e in entries(state, name) + ([wifi] if wifi else []) if e is not mine]
 
 
+def _told_by_phone(state, name, mine, event, since):
+    """Whether another teller of the phone told this same crossing, however long ago: since this one saw the opposite."""
+    here, key = event == "arrive", "told_" + event
+    return bool(since) and any(e.get("here") == here and (e.get(key) or 0) >= since
+                               for e in entries(state, name) if e is not mine)
+
+
 def report(state, device, name, event, made, now, left=None):
+    """report_whole's word of telling alone."""
+    return report_whole(state, device, name, event, made, now, left)[0]
+
+
+def report_whole(state, device, name, event, made, now, left=None):
     """One crossing: event "arrive" or "leave" at made. left: when the phone went out before this arrival, as a leaving
-    the computer never heard of (it was off) is known only from it. → whether it is to be told."""
+    the computer never heard of (it was off) is known only from it. → (whether it is to be told, the crossing {event,
+    made, left?, arrived?} when it counts, told or not, else None: rules_hub.pass_on)."""
     state.setdefault("phones", {})
     phone = state["phones"].setdefault(device, {"name": "", "places": {}})
     phone["seen"] = now
@@ -100,23 +116,25 @@ def report(state, device, name, event, made, now, left=None):
         e = phone["places"][name] = {"here": event != "arrive", "arrived": None, "left": None, "made": 0}
     made = min(made, now)           # a phone's clock ahead of this one's
     if made <= e["made"]:
-        return False
+        return False, None
     if event == "arrive":
         since = max(filter(None, (left, e["left"])), default=None)
         if e["here"] and not (since and since > (e["arrived"] or 0)):
-            return False            # there already, and it never went
+            return False, None      # there already, and it never went
         back = bool(since) and made - since < AWAY
         e.update(here=True, arrived=made, left=since, made=made, quiet=back, missed=False)
-        tell = not back
+        tell, opposite = not back, {"left": since}
     else:
         gone = e["here"] or e.get("missed")
-        tell = gone and not (e.get("quiet") and made - (e["arrived"] or 0) < AWAY)
+        tell, opposite = gone and not (e.get("quiet") and made - (e["arrived"] or 0) < AWAY), {"arrived": e["arrived"]}
         e.update(here=False, left=made, made=made, missed=False)
     key = "told_" + event
-    if not tell or now - made > OLD or any((o.get(key) or 0) >= made - SAME for o in _others(state, name, e)):
-        return False
+    crossing = {"event": event, "made": made, **{k: v for k, v in opposite.items() if v}} if tell else None
+    if (not tell or now - made > OLD or any((o.get(key) or 0) >= made - SAME for o in _others(state, name, e))
+            or _told_by_phone(state, name, e, event, next(iter(opposite.values())))):
+        return False, crossing
     e[key] = made
-    return True
+    return True, crossing
 
 
 def arrived_already(state, name, last_seen):

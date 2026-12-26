@@ -8,16 +8,18 @@ file written by one side only, so nothing is ever merged. HOST is phones.host(),
                          (service: rules_setup.py)
   push/HOST.json         this computer's phones (phones.share)
   waiting/HOST/ID.json   {id, at, message}: a time reminder that waits, by this computer; gone once told or cancelled,
-                         which is how the Hub knows not to tell it
+                         which is how the Hub knows not to tell it. One that waits for a location (#5736) has {on: arrive
+                         | leave, place, since} for at: crossings before `since` don't count
   sent/HOST/ID.json      {id, at, sent, to: [device]}: the Hub's, what it told and to which phones
   answers/HOST/ID.json   {id, action: done | later, at, message, made}: a phone's Done or Later that couldn't reach this
                          computer (config/companion/protocol.md); this computer does it and takes the file away
   places/HOST/DEVICE.json  {device, places}: a phone's arrivals and leavings that couldn't reach this computer (#5790,
                          config/hypr/scripts/place_report.py), done and taken away here. Needs no service: the phone
-                         writes it on the Hub this computer names, and only this computer reads it
-  rules/HOST/ID.json, ran/HOST/ID.json   the rules that run there, and their runs (rules_hub.py)
+                         writes it on the Hub this computer names. The service tells the waiting reminders by it
+  rules/HOST/ID.json, ran/HOST/ID.json, came/HOST.json   the rules that run there, their runs, and the phone's
+                         crossings this computer heard, for the ones on a location (rules_hub.py)
 
-- Only a time's reminders go there: an event (wake, login, a place) happens on this computer, and a comeback of one
+- Only a time's reminders and a location's go there: a wake and a login happen on this computer, and a comeback of one
   closed here (again) was seen here. One that waits for the unlock (state) is told already: the phone heard as it came.
 - mirror writes them from the rules under the rules' own lock (rules_file.locked calls it for every write), so an older
   look at the rules never brings a cancelled one back. kick then sends them by itself: the live service would too, but
@@ -25,7 +27,8 @@ file written by one side only, so nothing is ever merged. HOST is phones.host(),
 - One that comes late (LATE: the computer slept past it) asks the Hub first (settle), before anything is shown: it is
   marked late, which takes its file away so the Hub doesn't tell it any more, then a sync brings what the Hub told and
   the phone answered. Done there, it never shows; Later there, it waits again; told there, the phone isn't told twice
-  (told). Without the Hub in WAIT seconds it is shown as it is.
+  (told). Without the Hub in WAIT seconds it is shown as it is. A location's always asks: the laptop opened at home
+  doesn't know that the phone came there before it, and that the Hub told it.
 Nothing here may stop a reminder: every way in catches its own errors.
 """
 import os, subprocess, sys, time
@@ -87,9 +90,19 @@ def is_time(row):
     return "on" not in row and isinstance(at, (int, float)) and not isinstance(at, bool)
 
 
+def is_placed(row):
+    """It waits for a location, which the phone may come to with this computer off."""
+    return row.get("on") in ("arrive", "leave") and isinstance(row.get("place"), str)
+
+
+def since(row):
+    """From when a location's counts, as its rule has it (rules_rows.as_rule)."""
+    return int(row.get("from") or row.get("added") or 0)
+
+
 def waits(row):
     """Whether the Hub is to tell this row if the computer doesn't."""
-    return (is_time(row) and not row.get("again") and not row.get("state") and not row.get("late")
+    return ((is_time(row) or is_placed(row)) and not row.get("again") and not row.get("state") and not row.get("late")
             and isinstance(row.get("id"), str) and bool(phones.REMIND_ID.fullmatch(row["id"])))
 
 
@@ -103,7 +116,8 @@ def mirror(rules):
     import rules_hub
     changed = rules_hub.mirror(rules)
     for rid, row in rows.items():
-        changed |= phones.write(file("waiting", rid), {"id": rid, "at": int(row["at"]),
+        when = {"at": int(row["at"])} if is_time(row) else {"on": row["on"], "place": row["place"], "since": since(row)}
+        changed |= phones.write(file("waiting", rid), {"id": rid, **when,
                                                        "message": str(row.get("message") or "Reminder")[:MESSAGE]})
     for rid in ids("waiting"):
         if rid not in rows:
@@ -155,11 +169,13 @@ def leave():
     """This computer leaves the Hub: nothing of its own stays there, or the Hub would go on telling its reminders →
     whether there was something."""
     mine = [drop(kind, x) for kind in ("waiting", "rules", "answers", "places") for x in ids(kind)]
-    try:
-        os.unlink(os.path.join(folder(), "push", phones.host() + ".json"))
-        return True
-    except OSError:
-        return bool(mine)
+    for kind in ("push", "came"):
+        try:
+            os.unlink(os.path.join(folder(), kind, phones.host() + ".json"))
+            mine.append(True)
+        except OSError:
+            pass
+    return any(mine)
 
 
 def sync_argv(wait):
@@ -193,18 +209,24 @@ def ask():
 
 
 def settle(rid=None, p=None, now=None):
-    """Before a late one is told (rid; None: each that is, at login): the Hub asked first. The caller then takes the
-    rows as the rules have them: gone (Done on the phone), or at a new time (Later). → whether it asked."""
+    """Before a late one is told (rid; None: each that is, at login), or one of a location: the Hub asked first. The caller
+    then takes the rows as the rules have them: gone (Done on the phone), or at a new time (Later). → whether it asked."""
     global holding
     try:
         if p not in (None, rules_path()) or not on():
             return False
-        import rules_rows
+        import rules_rows       # it puts hypr/scripts on the path, for events
+        import events
         now = time.time() if now is None else now
         late, holding = [], True
+
+        def asks(r):
+            if is_placed(r):        # at login only the ones told now: their week is over
+                return rid is not None or (events.deadline(r) or now) <= now
+            return is_time(r) and r["at"] + LATE < now
         with rules_rows.locked("remind") as rows:
             for r in rows:
-                if (rid is None or r["id"] == rid) and is_time(r) and not r.get("again") and r["at"] + LATE < now:
+                if (rid is None or r["id"] == rid) and not r.get("again") and asks(r):
                     late.append(r["id"])
                     r["late"] = True
         holding = False
@@ -218,6 +240,13 @@ def settle(rid=None, p=None, now=None):
         holding = False
 
 
+def told_at(row):
+    """When the Hub told this location's reminder on a phone, as its sent file says, or None."""
+    s = phones.read(file("sent", str(row.get("id"))), {}) if on() else {}
+    at = s.get("at")
+    return at if number(at) and at >= since(row) and isinstance(s.get("to"), list) and s["to"] else None
+
+
 def told(row):
     """What remind.came says of a phone that knows already (config/companion/lib/pushwatch.py): {} when none does. row:
     the reminder's as it was claimed, or None (a rule's). A comeback always goes."""
@@ -225,11 +254,11 @@ def told(row):
         return {}
     if row.get("state") == "unlock":
         return {"told_by": "lock"}      # it went as this one began to wait for the unlock (rules_rows.take)
-    if not is_time(row):
+    if not is_time(row) and not (is_placed(row) and told_at(row)):
         return {}
     s = phones.read(file("sent", str(row.get("id"))), {}) if on() else {}
     to = s.get("to")
-    if s.get("at") != int(row["at"]) or not isinstance(to, list) or not to:
+    if is_time(row) and s.get("at") != int(row["at"]) or not isinstance(to, list) or not to:
         return {}
     return {"told_by": "hub", "told_to": [d for d in to if isinstance(d, str) and phones.REMIND_ID.fullmatch(d)]}
 

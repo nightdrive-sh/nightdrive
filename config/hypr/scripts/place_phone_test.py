@@ -142,6 +142,22 @@ class Together(Base):
         self.wifi(["Koti"], T + 9 * HOUR)
         self.assertEqual(self.told(), [("leave home", "wifi"), ("arrive home", "wifi")])
 
+    def test_two_tellers_of_the_phone_far_apart(self):
+        """The app's circle and the computer that notices the phone (#5736): in the yard an hour before the Wi-Fi."""
+        self.watch(T, here=["home"], device="near-iphone", names=("home",))
+        self.says("leave", T + 60)
+        self.assertFalse(self.says("leave", T + 60 + HOUR, device="near-iphone"), "in the garden, on the Wi-Fi")
+        self.says("arrive", T + 5 * HOUR)
+        self.assertFalse(self.says("arrive", T + 6 * HOUR, device="near-iphone"))
+        self.assertEqual(self.told(), [("leave home", "phone"), ("arrive home", "phone")])
+        # The next day the Wi-Fi is first; the app, not run since, tells only in the evening
+        self.assertTrue(self.says("leave", T + 20 * HOUR, device="near-iphone"))
+        self.assertTrue(self.says("arrive", T + 28 * HOUR, device="near-iphone"))
+        self.assertFalse(self.says("arrive", T + 30 * HOUR, left=T + 20 * HOUR + 60))
+        # One of them deaf to a whole day doesn't silence the other
+        self.assertTrue(self.says("leave", T + 44 * HOUR, device="near-iphone"))
+        self.assertTrue(self.says("arrive", T + 50 * HOUR, device="near-iphone"))
+
     def test_current_is_the_computers_and_phone_the_phones(self):
         self.says("leave", T + 60)
         self.says("arrive", T + HOUR, place="work")

@@ -5,7 +5,8 @@ files, config/companion/protocol.md what a phone writes in one.
 
 An answer is to the reminder as it had come by the time of the press (made):
 - open here since: done, or waiting again, as the banner's own Done and Later;
-- waiting here, its time passed (the computer slept past it) or its event come (it waits for the unlock): done without
+- waiting here, its time passed (the computer slept past it) or its event come (it waits for the unlock, or the Hub
+  told the phone of a location's while this computer was off, #5736): done without
   ever showing, or waiting for the new time, marked put_off so that who waits for the unlock leaves it to its timer
   (rules_rows.put_off);
 - anything else (done or put off here since, cancelled, the same rule's next one): answered already, nothing to do.
@@ -30,8 +31,13 @@ def came(r):
 
 def came_at(row):
     """When a waiting one came as the phone sees it: its time, or for an event (wake, login, a place) when it began to
-    wait for the unlock (rules_rows.take); None before that."""
-    return row["at"] if remind_hub.is_time(row) else row.get("waited") if row.get("state") == "unlock" else None
+    wait for the unlock (rules_rows.take); None before that. A location's the Hub told: from when it counted, as a Later's
+    time takes the arrival's place in what the Hub says it told."""
+    if remind_hub.is_time(row):
+        return row["at"]
+    if remind_hub.is_placed(row) and remind_hub.told_at(row):
+        return remind_hub.since(row)
+    return row.get("waited") if row.get("state") == "unlock" else None
 
 
 def set_again(s, rows, row):

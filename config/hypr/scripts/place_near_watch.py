@@ -25,7 +25,7 @@ import place_near_net as net
 import place_phone
 import place_rules
 import places
-from place_report import NoBus
+from place_report import NoBus, pass_on
 
 GAP = 5 * 60             # s between two rounds that says the computer slept, even if nobody told
 TOUCH = 24 * 3600        # s between the words that it is still watched (place_phone.GONE forgets a silent phone)
@@ -224,12 +224,14 @@ class Watcher:
         name, phone = self.c["place"], self.c["phone"]
         topic = "phone.home" if what == "arrive" else "phone.away"
         with place_check.locked_state() as state:
-            told = place_phone.report(state, teller(phone), name, what, made, now)
+            told, crossing = place_phone.report_whole(state, teller(phone), name, what, made, now)
             sent = self.send(topic, {"phone": phone, "place": name}, "event", made)
             if sent is not False and told:
                 sent = self.send("place." + what, {"place": name, "by": "phone"}, "event", made)
             if sent is False:
                 raise NoBus("the signal bus isn't up: not told yet")      # nothing of it is kept: locked_state
+        if crossing:
+            pass_on(name, crossing)
         place_check.log(f"{what} {name} (phone on the network{'' if told else ', told already'})")
 
 

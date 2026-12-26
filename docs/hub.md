@@ -362,7 +362,7 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
 
 ## Reminders on the Hub
 
-Optional: a [reminder](reminders.md#reminders) set for a time comes to your phone ([Companion](companion.md)) from the
+Optional: a [reminder](reminders.md#reminders) set for a time, or for your phone coming to a location or leaving it, comes to your phone ([Companion](companion.md)) from the
 Hub's machine when your computer is asleep, off or out of reach.
 
 ```sh
@@ -381,8 +381,9 @@ python3-cryptography; nothing there needs sudo. Settings › Hub shows whether i
   until Done there, and the phone isn't told again. *Done* and *Later* pressed on the phone go
   through the Hub when the computer doesn't answer, and the computer does them as it wakes: one done on the phone never
   shows there. The phone needs the Hub's address (its computers' screen › Hub).
-- **Which reminders:** those with a time. Waking, login and locations happen on the computer; your phone's arrival at a location waits on the Hub for it. Do Not Disturb on a computer
-  that is off doesn't hold them.
+- **Which reminders:** those with a time, and those on arriving at or leaving a [location](reminders.md#locations) once
+  Companion on the phone watches it: about a minute after the phone tells. Waking and login happen on the computer. Do Not
+  Disturb on a computer that is off doesn't hold them.
 - **Another machine:** `rules on` there moves it, even when the old one is gone; what is left on the old one sends
   nothing. A computer that leaves the Hub takes its reminders along.
 - **Which phone:** the ones with *Notifications* on for the computer that has the reminder.
@@ -395,8 +396,8 @@ python3-cryptography; nothing there needs sudo. Settings › Hub shows whether i
 ## Rules on the Hub
 
 A [rule](signals.md#on-the-hub) marked for the Hub runs on the Hub's machine and never on your computer, so it works with
-the computer off: "at 22:30 turn the hall light off", "when the leak sensor goes on, tell my phone". Rules by a
-time that only notify need nothing more than `rules on` above. Those with Home Assistant need a service of their own:
+the computer off: "at 22:30 turn the hall light off", "when the leak sensor goes on, tell my phone", "when I come home,
+turn the hall light on". Rules by a time or a location that only notify need nothing more than `rules on` above. Those with Home Assistant need a service of their own:
 
 ```sh
 nightdrive hub setup you@server rules ha on    # or here; --new-token asks for another token
@@ -411,6 +412,9 @@ nightdrive hub setup you@server rules ha off
 - **Needs there:** sudo (it asks), systemd 250 or newer, the system's Python 3, and a way to Home Assistant: https, or
   plain http over Tailscale. `ha on` tries your computer's Home Assistant addresses from there, but not
   `localhost`: on a shared machine anyone could answer at that port. Home Assistant on the Hub's own machine needs https.
+- **By a location:** your phone's coming and going, told by Companion on it or by a computer at home that
+  [notices it](reminders.md#a-computer-that-stays-home), once whoever tells it. A phone that found no network for 10
+  minutes switches nothing any more; a notification still comes within an hour.
 - **When something fails:** your phone is told once. Nothing is tried again later, so no light comes on hours late: a
   time that passed over two minutes ago with the service stopped is skipped, and so is a change the Hub finds only after
   a longer break. A device that was away by itself (its battery, its network) and comes back changed counts as changed

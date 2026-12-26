@@ -5,6 +5,9 @@ such a rule may be: rules_hub_check.py.
 In the Hub's collection `remind`, beside the reminders (remind_hub.py), whose mirror and leaving take these along:
   rules/HOST/ID.json   the rule, by this computer; gone once the rule or its mark is
   ran/HOST/ID.json     {id, at, error?}: when the Hub ran it last, and what didn't go; taken away there after the rule
+  came/HOST.json       {places: {NAME: {event, made, left?, arrived?}}}: the phone's last coming or going at each location
+                       as this computer heard it (pass_on), while a rule there waits for one. The phone tells the Hub
+                       itself only when this computer doesn't answer (config/hub/rules/crossings.py)
 service.json says what is there: rules (the service knows rules; one set up before #5735 doesn't) and ha (the service
 that has Home Assistant's token: rules_ha_setup.py).
 
@@ -21,6 +24,7 @@ import rules_hub_check as check
 
 phones = remind_hub.phones
 SETUP = "nightdrive hub setup %s rules %s"
+PLACES = 2                # service.json's `rules` from which the service knows locations (rules_setup.RULES)
 
 
 def zone():
@@ -62,10 +66,19 @@ def missing(rule, new=True):
         return "The Hub's service is from before rules: " + SETUP % (where(), "update")
     if check.needs_home(rule) and not has_home():
         return "The Hub has no Home Assistant yet: " + SETUP % (where(), "ha on")
+    s = remind_hub.service()
+    if check.location(rule) and not knows_places(s["ha"] if check.needs_home(rule) else s):
+        return ("The Hub's service is from before rules on a location: "
+                + SETUP % (where(), "ha update" if check.needs_home(rule) else "update"))
     kinds = {a["type"] for a in rule["do"]}
     if "notify" in kinds and (new or "tool" not in kinds) and not has_phone():
         return "No phone gets this computer's notifications, and the Hub's go nowhere else: Companion › Notifications"
     return ""
+
+
+def knows_places(service):
+    v = service.get("rules")
+    return isinstance(v, int) and v >= PLACES
 
 
 def has_phone():
@@ -86,7 +99,34 @@ def mirror(rules):
     for rid in remind_hub.ids("rules"):
         if rid not in rows:
             changed |= remind_hub.drop("rules", rid)
+    if not any(check.location(r) for r in rows.values()):
+        changed |= drop_came()
     return renamed() or changed
+
+
+def came_path():
+    return os.path.join(remind_hub.folder(), "came", phones.host() + ".json")
+
+
+def drop_came():
+    try:
+        os.unlink(came_path())
+        return True
+    except OSError:
+        return False
+
+
+def pass_on(place, crossing):
+    """The phone's coming to a location or leaving it, heard here, for the rules there → whether it was sent on. crossing:
+    {event, made, left?, arrived?} (place_phone.report_whole)."""
+    import rules_store
+    if not remind_hub.on() or not any(wants(r) and check.location(r) for r in rules_store.read()):
+        return False
+    got = phones.read(came_path(), {}).get("places")
+    if not phones.write(came_path(), {"places": {**(got if isinstance(got, dict) else {}), place: crossing}}):
+        return False
+    remind_hub.kick()
+    return True
 
 
 def renamed():
@@ -125,11 +165,13 @@ def forget(host):
         if os.path.isdir(path):
             there = True
             shutil.rmtree(path, ignore_errors=True)
-    try:
-        os.unlink(os.path.join(remind_hub.folder(), "push", host + ".json"))
-        return True
-    except OSError:
-        return there
+    for kind in ("push", "came"):
+        try:
+            os.unlink(os.path.join(remind_hub.folder(), kind, host + ".json"))
+            there = True
+        except OSError:
+            pass
+    return there
 
 
 def ran(rid):

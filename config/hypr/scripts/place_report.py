@@ -91,11 +91,14 @@ def event(d, now=None, send=None, by_hub=False):
     send = send or place_check.to_bus
     with place_check.locked_state() as state:
         newest = _newest(state, device, name, made, now)
-        told = (newest or not by_hub) and place_phone.report(state, device, name, what, made, now, left)
+        told, crossing = (place_phone.report_whole(state, device, name, what, made, now, left)
+                          if newest or not by_hub else (False, None))
         if told:
             if send("place." + what, {"place": name, "by": "phone"}, "event", min(made, now)) is False:
                 raise NoBus("the signal bus isn't up: not told yet")      # nothing of it is kept: locked_state
         place_check.tell_phone(state, now, send, place_check.bus_started())
+    if crossing and not by_hub:
+        pass_on(name, crossing)
     place_check.log(f"{what} {name} (phone{'' if told else ', not told'})")
     return {"place": name, "event": what, "told": told}
 
@@ -148,6 +151,16 @@ def hub_side():
         sys.path.append(signals)        # last: none of its names hide ours
     import remind_hub
     return remind_hub
+
+
+def pass_on(name, crossing):
+    """One that came here goes on to the Hub, for this computer's rules that run there on the phone's coming and going."""
+    try:
+        hub_side()
+        import rules_hub
+        rules_hub.pass_on(name, crossing)
+    except Exception as e:      # noqa: BLE001: what is told here must not fail for it
+        place_check.log(f"to the Hub: {e!r}")
 
 
 def from_hub(now=None, send=None):

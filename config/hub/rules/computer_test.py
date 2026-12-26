@@ -51,7 +51,7 @@ class AwakeTest(Case):
                         "rules_store.remove(%r)" % (SIGNALS, "remind-" + r["id"])], env=self.a.env, check=True)
         self.assertEqual({}, self.a.folder("waiting"))
 
-    def test_only_times_go_to_the_hub(self):
+    def test_a_wakes_reminder_doesnt_go_to_the_hub(self):
         self.a.remind("add", "wake", "Stretch")
         self.a.only()
         self.assertEqual([], self.on_hub("waiting"))

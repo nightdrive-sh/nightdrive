@@ -110,7 +110,8 @@ radius (150 m by default), and Companion on the phone watches it.
 - [Maps](../plugins/maps/README.md#home-and-work) sets Home's and Work's by their address, which stays with the circle.
 - Only "arrived" and "left" leave the phone, never where it is; a circle's centre does when you set it there.
   It stays in `places.json`: Claude sees that a phone watches the location, not the centre or its address.
-- With the computer off, the phone tells the [Hub](hub.md), and the reminder comes once the computer is on.
+- With the computer off, the phone (Companion's circle) tells the [Hub](hub.md). The reminder then comes to your phone
+  from there when [reminders on the Hub](hub.md#reminders-on-the-hub) are on, else once the computer is on.
 - A rule can tell them apart (`by`: `wifi` or `phone`; [Signals](signals.md#network-companion-and-locations)).
 
 | `nightdrive places …` | |

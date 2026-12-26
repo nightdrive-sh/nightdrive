@@ -181,13 +181,14 @@ knows nothing of them.
 | File | What |
 | --- | --- |
 | `rules/shelf.py`, `rules/runner.py` | What both services share: the collection as a client sees it, and running rules (once, never late, failures told) |
-| `rules/server.py` | `nightdrive-hub-rules`: reminders, and rules of a time and a notification |
+| `rules/crossings.py` | The phone's coming to a location and leaving it, for reminders and rules: which one each hasn't had yet |
+| `rules/server.py` | `nightdrive-hub-rules`: reminders, and rules of a time or a location and a notification |
 | `rules/home.py`, `rules/ha.py` | `nightdrive-hub-home`: rules with Home Assistant, a system service that alone has the token, and its connection |
 | `rules/rules_ha_setup.py`, `rules/rules_ha_token.py` | `hub setup … rules ha on|off|update`, and why a pasted token was refused |
 | `config/signals/rules_hub_check.py` | What such a rule may be. Checked on the computer as it is made and on the Hub before each run |
 | `config/signals/rules_hub.py` | The computer's side: the mark, the files, what the Hub said back |
 
-Tests: `runner_test.py`, `runner_doubt_test.py`, `runner_again_test.py` (nothing late or twice), `home_computer_test.py`, `home_test.py`, `home_away_test.py` (a made-up Home Assistant, `fakehome.py`), `rules_ha_setup_test.py`.
+Tests: `crossings_test.py`, `runner_test.py`, `runner_doubt_test.py`, `runner_again_test.py` (nothing late or twice), `home_computer_test.py`, `home_test.py`, `home_away_test.py` (a made-up Home Assistant, `fakehome.py`), `rules_ha_setup_test.py`.
 
 ## Ask Claude on the Hub's machine
 

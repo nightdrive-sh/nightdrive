@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """nightdrive-hub-rules (#5733, plan #3779): on the Hub's machine, beside the Hub, what works with every computer off.
-- The reminders: one its computer hasn't told a minute past its time goes to that computer's phones, on Companion's
+- The reminders: one its computer hasn't told a minute past its time, or past the phone's word of coming to the
+  location it waits for (crossings.py, #5736), goes to that computer's phones, on Companion's
   push route (phones.py: the relay notify.nightdrive.sh, end-to-end encrypted, signed with that computer's own key).
-- The rules marked for the Hub that need no Home Assistant (#5735): a time and a notification, on a thread of their own
+- The rules marked for the Hub that need no Home Assistant (#5735): a time or a location and a notification, on a thread of their own
   (runner.py). The others are home.py's, which has its token.
 
 A client of the Hub like any computer, at the same address: it follows the collection `remind` (one waiting changes
@@ -46,6 +47,7 @@ class Service(Shelf):
         self.clock = clock
         self.unsaved = {}       # path: a sent file whose phones the Hub hasn't taken yet
         self.not_before = {}    # (host, id): when one that didn't go is tried again
+        self.seen = {}          # when each crossing a reminder waits for was first seen (due.plan)
         self.pushes = phones.Pushes(lambda: due.push_files(self.files), send, who="rules")
         self.noted = Shelf(url, server, 0)      # the runner's own connection: this one waits on the Hub for most of the time
         self.runner = runner.Runner(self.noted.write, send, clock=clock)
@@ -92,11 +94,11 @@ class Service(Shelf):
             self.look()
             self.follow()
         now = self.clock()
-        ready, left = due.plan(self.mine(), now, self.not_before)
+        ready, left = due.plan(self.mine(), now, self.not_before, self.seen)
         self.save()
         self.follow(0 if ready else self.wait if left is None else max(0, min(self.wait, int(left) + 1)))
         now, files = self.clock(), self.mine()
-        ready, _ = due.plan(files, now, self.not_before)
+        ready, _ = due.plan(files, now, self.not_before, self.seen)
         if ready:
             self.tell(*ready[0])
         self.runner.give(files)

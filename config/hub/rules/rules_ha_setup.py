@@ -285,7 +285,7 @@ def put_there(ssh, facts, new_token, unit_text):
 def told(service, sync):
     """service.json's word of the service (None: none) here and on the Hub."""
     s = remind_hub.service()
-    s = dict(s, ha={"service": service, "code": rs.code_time(FILES)}) if service else {
+    s = dict(s, ha={"service": service, "code": rs.code_time(FILES), "rules": rs.RULES}) if service else {
         k: v for k, v in s.items() if k != "ha"}
     rs.write_service(s)
     remind_hub.refresh()

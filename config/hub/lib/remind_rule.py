@@ -28,7 +28,7 @@ CONFIG = Path(__file__).resolve().parents[2]
 REMIND = CONFIG / "hypr/scripts/remind"
 PLACES = CONFIG / "hypr/scripts/places"
 NAME = r"[A-Za-z0-9_-]{1,64}"           # phones.HOST, phones.REMIND_ID
-FILES = re.compile(r"service\.json|push/%s\.json|(waiting|sent|answers|places|rules|ran)/%s/%s\.json" % (NAME, NAME, NAME))
+FILES = re.compile(r"service\.json|(push|came)/%s\.json|(waiting|sent|answers|places|rules|ran)/%s/%s\.json" % (NAME, NAME, NAME))
 TIMEOUT = 60
 
 

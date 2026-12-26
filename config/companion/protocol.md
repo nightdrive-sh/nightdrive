@@ -912,11 +912,12 @@ The Hub's collection `remind`, JSON files each written by one side only (config/
 | --- | --- | --- |
 | `service.json` | `rules on` | `{on, hub, service, code, setup, rules?, ha?}`: the service is there: on which Hub (its id), and which one tells; `rules` 1: it runs rules; `ha` `{service, code}`: the one with Home Assistant (`rules ha on`) |
 | `push/HOST.json` | the computer | `{key, subs}`: its push key and its phones |
-| `waiting/HOST/ID.json` | the computer | `{id, at, message}`: a reminder that waits, gone once told or cancelled |
+| `waiting/HOST/ID.json` | the computer | `{id, at, message}`: a reminder that waits, gone once told or cancelled; one on a location has `on` (`arrive`, `leave`), `place` and `since` for `at` |
 | `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
 | `answers/HOST/ID.json` | a phone | the answer, below |
 | `rules/HOST/ID.json` | the computer | a rule marked for the Hub, whole (docs/signals.md › On the Hub) |
 | `ran/HOST/ID.json` | the service | `{id, at?, error?, holds?}`: when that rule last ran; `holds`: the entities a `for` has fired for and that haven't changed since |
+| `came/HOST.json` | the computer | the phone's crossings it heard itself, while a rule there waits for one |
 | `places/HOST/DEVICE.json` | a phone | its arrivals and leavings: Places, below |
 
 The phone reads `service.json` first: `on`, and its `hub` the Hub that answers, or nobody would read the answer.
@@ -968,7 +969,8 @@ to the front, and keeps the last answer for the background.
   the last known does nothing.
 - `left`, on an arrival: when the phone last went out of this circle, if it knows. The computer may have been off then,
   and else takes the phone for one that never went.
-- `told: false` is no error: known already, told by the computer's Wi-Fi within 15 minutes, or back in under 10 minutes.
+- `told: false` is no error: known already, told by the computer's Wi-Fi within 15 minutes or by the computer that noticed
+  the phone on its network, or back in under 10 minutes.
 - 400 with why for a bad body, 404 for a place that is gone or has no circle (drop the event, ask for the list again),
   500 when it failed here, as before the desktop's session is up (send it again, or by the Hub).
 
@@ -977,7 +979,8 @@ A told crossing is the signal `place.arrive` or `place.leave` with `by` `phone`,
 
 **With the computer off** (no answer, or 5xx), the event goes to the Hub, if `hub` is the id of the one the app has: the
 file `places/HOST/DEVICE.json` of its collection `remind`, `HOST` being `host` above and `DEVICE` the device. It needs
-no `service.json`: only this computer reads it.
+no `service.json`. Where the Hub's reminders are on, the service there tells the reminders and runs the rules that wait for
+it; the computer still does the rest.
 
 ```json
 { "device": "<the install's id>",
@@ -986,7 +989,8 @@ no `service.json`: only this computer reads it.
 
 `mac` says that the phone wrote it, as others sync that collection too: HMAC-SHA256, in hex, with `key` above (its 32
 bytes), of these lines joined by `\n`: `nightdrive-place-1`, the device, the place, the event, `made`, and `left` (empty
-without one). The computer drops a crossing without it.
+without one). The computer drops a crossing without it. The service there can't check it (it has no key): it only does
+what a file in that collection could tell it to anyway.
 
 It has each place's latest crossing that the computer hasn't answered, and is written over whole (`PUT` with `base`; on a
 `409` again with the version there). The computer does what is in it at its next sync and deletes it. A crossing over a

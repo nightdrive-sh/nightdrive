@@ -5,9 +5,14 @@ A reminder is due GRACE seconds past its time, if its computer hasn't taken its 
 or it was cancelled) and nothing was sent for that time already. The phone's answer comes before the waiting file it
 is about: Done ends it, Later moves it to a new time, which the Hub tells too, as the computer may sleep past that one
 as well. The computer's own later change (a new time set there after the press) comes before the answer.
+
+One that waits for the phone at a location (#5736: {on, place, since} in place of at) is due GRACE seconds after its
+crossing was first seen here, not after it happened: a phone tells late, and a computer that is on takes it meanwhile.
+It comes once: the first crossing's, whatever the phone does after it. Later makes it a time's.
 """
 import re
 
+import crossings
 import phones
 
 GRACE = 60                # s past its time: a computer that is on has told it and its sync has said so
@@ -40,7 +45,7 @@ def next_time(of):
     if a is not None and number(a.get("made")) and (w is None or a["made"] + SKEW >= w["at"]):
         if a.get("action") != "later" or not number(a.get("at")):
             return None
-        return int(a["at"]), str(a.get("message") or (w or {}).get("message") or "Reminder")
+        return int(a["at"]), str(a.get("message") or (of.get("waiting") or {}).get("message") or "Reminder")
     return (int(w["at"]), str(w.get("message") or "Reminder")) if w else None
 
 
@@ -50,19 +55,38 @@ def told(of, at):
     return s.get("at") == at and bool(s.get("to"))
 
 
-def plan(files, now, not_before=None):
+def at_location(of, rows, waits):
+    """(the crossing's time, message) of a reminder that waits for the phone at a location, None before one or once told."""
+    s = of.get("sent") or {}
+    c = crossings.first(rows, waits)
+    if c is None or s.get("to") and number(s.get("at")) and s["at"] >= int(waits[2]):
+        return None
+    return int(c["made"]), str(of["waiting"].get("message") or "Reminder")
+
+
+def plan(files, now, not_before=None, seen=None):
     """([(host, id, at, message)] due now, oldest first; the seconds to the next one, or None). not_before: {(host, id):
-    a time}, those that didn't go and are tried again then."""
+    a time}, those that didn't go and are tried again then. seen: {(host, id, at): when a crossing was first seen here},
+    kept up here."""
     due, later = [], []
+    seen = {} if seen is None else seen
+    came = crossings.read(files, passed_on=False)
+    was, still = dict(seen), {}
     for key, of in by_reminder(files).items():
-        n = next_time(of)
+        waits, answered = crossings.waited(of.get("waiting")), number((of.get("answers") or {}).get("made"))
+        n = at_location(of, came.get(key[0], ()), waits) if waits and not answered else next_time(of)
         if n is None or told(of, n[0]) or now - n[0] > OLD:
             continue
-        when = max(n[0] + GRACE, (not_before or {}).get(key, 0))
+        start = n[0]
+        if waits and not answered:
+            start = still[(*key, n[0])] = was.get((*key, n[0]), now)
+        when = max(start + GRACE, (not_before or {}).get(key, 0))
         if when <= now:
             due.append((*key, *n))
         else:
             later.append(when - now)
+    seen.clear()
+    seen.update(still)
     return sorted(due, key=lambda d: d[2]), min(later) if later else None
 
 

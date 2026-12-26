@@ -47,11 +47,11 @@ BASE = ".local/share/nightdrive/hub-rules"           # relative to the user's ho
 UNIT = ".config/systemd/user/%s.service" % NAME
 # All the service runs from: rules_test.py starts it with nothing else
 FILES = ["config/hub/rules/server.py", "config/hub/rules/shelf.py", "config/hub/rules/runner.py",
-         "config/hub/rules/due.py", "config/hub/lib/client.py", "config/companion/lib/phones.py",
+         "config/hub/rules/due.py", "config/hub/rules/crossings.py", "config/hub/lib/client.py", "config/companion/lib/phones.py",
          "config/companion/lib/webpush.py", "config/signals/fill.py", "config/signals/rules_hub_check.py",
          "config/signals/rules_match.py", "config/signals/rules_rate.py", "config/signals/rules_time.py",
          "config/signals/wire.py"]
-RULES = 1               # service.json's word that the service knows rules (rules_hub.py; one from before #5735 doesn't)
+RULES = 2               # service.json's word of the rules the service knows (rules_hub.py): 1 #5735's, 2 also those on a location (#5736)
 
 # Read only: the service there already, python3-cryptography for the Python that will run it, and what the Hub's address answers there
 PROBE = r"""
@@ -286,7 +286,7 @@ def off(target, ssh=None, sync=True):
         print("%s %s. The reminders' service is on %s and stays on: nightdrive hub setup USER@HOST rules off there." %
               ("Removed what was left on" if had else "There was no service on", ssh.target, place(s)))
         return 0 if had else 1
-    for name in ("service.json", "push", "waiting", "sent", "answers", "rules", "ran"):
+    for name in ("service.json", "push", "waiting", "sent", "answers", "rules", "ran", "came"):
         path = os.path.join(remind_hub.folder(), name)
         shutil.rmtree(path) if os.path.isdir(path) else os.path.exists(path) and os.unlink(path)
     if sync and not sync_now():
