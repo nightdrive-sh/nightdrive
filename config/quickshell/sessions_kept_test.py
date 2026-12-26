@@ -21,7 +21,7 @@ TASKS_APP = REPO / "plugins/tasks/app"
 
 BAR_PARTS = ("Claude.qml", "Sh.qml", "SessionsSound.qml", "SessionsSignals.qml", "SessionsSignals.js",
              "SessionGroups.js", "SessionsTime.js", "SessionsHidden.js", "SessionsKept.js")
-READS_PARTS = ("Reads.qml", "Status.js", "SessionsKept.js")
+READS_PARTS = ("Reads.qml",)        # the rest of Tasks' app is linked as it is: a part Reads.qml begins to use is there (#6055)
 NOTIFS = "pragma Singleton\nimport QtQuick\nQtObject { property bool locked: false; property bool dnd: false }\n"
 
 SHOWN = """
@@ -61,13 +61,33 @@ ShellRoot {
         property var runs: ({})
         property bool reading: true
         property bool dragging: false
+        property bool opened: false     // what the first rows (Reads.start, #6050) are set on
+        property var waiting: null
+        property var tasks: []
+        property double tasksAt: 0
+        property var lists: []
+        property string today: ""
+        property string now: ""
+        property var sources: [{ kind: "today" }]
+        property int source: -1
+        property string viewKey: "today:"
+        function afterFirstRead() {}
     }
-    QtObject { id: none; property bool busy: false; property int returned: 0; function run(args, then) {} function runsRead(r) {} }
-    Reads { app: window; listCli: none; toast: none; viewKeep: none; reorder: none; runs: none }
+    QtObject {
+        id: none
+        property bool busy: false
+        property int returned: 0
+        property bool reloaded: false
+        function restore() { return false }
+        function run(args, then) {}
+        function runsRead(r) {}
+    }
+    Reads { app: window; listCli: none; toast: none; viewKeep: none; reorder: none; runs: none; Component.onCompleted: start() }
     IpcHandler {
         target: "test"
         function rows(): string { return root.shown(window.sessions) }
         function sets(): string { return String(window.sets) }
+        function first(): string { return [window.opened, window.source, window.today, window.tasks.map(t => t.title)].join("|") }
     }
 }
 """ % SHOWN
@@ -81,6 +101,12 @@ case $(<"$HOME/mode") in
 esac
 [[ " $* " == *" --pms "* ]] && exec cat "$HOME/answer.json"
 exec python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))["rows"]))' "$HOME/answer.json"
+"""
+
+# Tasks' own command, asked for the first rows (Reads.start) and for the runs
+CLI = """import json, sys
+start = sys.argv[1:] == ["list", "--json", "--view", "start"]
+print(json.dumps({"tasks": [{"id": "a", "title": "Milk"}], "lists": [], "now": "2026-12-26T12:00"} if start else {}))
 """
 
 SID = "4567abcd-0000-4000-8000-00000000cafe"
@@ -239,13 +265,23 @@ class TasksWindow(Kept, unittest.TestCase):
     def app(self):
         plugin = self.home / "repo/plugins/tasks"
         self.copy(plugin / "app", READS_PARTS, TASKS_APP)
+        for part in TASKS_APP.iterdir():
+            if part.name not in (*READS_PARTS, "shell.qml") and not part.name.endswith("_test.py"):
+                (plugin / "app" / part.name).symlink_to(part.resolve())
         (plugin / "app/shell.qml").write_text(READS)
-        stub(plugin / "lib/cli.py", "print('{}')\n")
+        stub(plugin / "lib/cli.py", CLI)
         # Until the window that reads it has gone, not a sleep that outlives it (#5963)
         stub(plugin / "lib/watch.py", "import select\np = select.poll()\np.register(1, 0)\np.poll()\n")
         (self.home / "repo/config/topbar").mkdir(parents=True)
         (self.home / "repo/config/topbar/scripts").symlink_to(REPO / "config/topbar/scripts")
         return plugin / "app"
+
+    def test_the_first_rows_come(self):
+        """Read by a command of Reads' own (startCli, #6050), which a missing part would take the whole window with"""
+        end = time.monotonic() + 30
+        while (got := self.call("test", "first")) != "true|0|2026-12-26|Milk":
+            self.assertLess(time.monotonic(), end, got)
+            time.sleep(0.05)
 
     def test_nothing_is_set_for_a_failure(self):
         """A new array works out every task's state again (#3957), also when it says the same"""

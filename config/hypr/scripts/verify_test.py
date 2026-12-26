@@ -31,6 +31,9 @@ TESTS = {
     "config/inbox/store_test.py": "nothing\n",
     "config/quickshell/kit/textformat_test.py": '"""doc"""\n# verify-scans: config/quickshell/kit/*.qml\nimport re\n',
     "config/quickshell/kit/rowstate_test.py": "# verify-scans: plugins/*/app/**/*.qml config/welcome/*.qml\n",
+    "config/quickshell/kept_test.py": 'APP = REPO / "plugins/tasks/app"\nPARTS = ("Reads.qml", "Status.js")\n# .github/ci/check.py\n',
+    "config/quickshell/joined_test.py": 'os.path.join(REPO, "plugins", "tasks", "app", "Reads.qml")\n',
+    "config/quickshell/another_test.py": 'APP = REPO / "plugins/mail/app"\nPARTS = ("Reads.qml", "MyStatus.js")\n',
     ".github/ci/sockets_test.py": "# verify-scans-text: one.sock two.sock\n",
 }
 
@@ -91,6 +94,14 @@ class RelatedTestsTest(unittest.TestCase):
     def test_a_common_name_only_in_its_own_area(self):
         # cli.py in Tasks is Tasks' cli: Mail's cli_test.py imports a cli of its own
         self.assertEqual(self.related("plugins/tasks/lib/cli.py"), ["plugins/tasks/lib/cli_test.py"])
+
+    def test_from_another_area_a_test_names_the_folder_too(self):
+        """sessions_kept_test copied Tasks' Reads.qml, and #6050's verify didn't run it (#6055)"""
+        kept, joined = "config/quickshell/kept_test.py", "config/quickshell/joined_test.py"
+        self.assertEqual([t for t in self.related("plugins/tasks/app/Reads.qml") if "rowstate" not in t], [joined, kept])
+        self.assertEqual(self.related("plugins/tasks/app/Status.js"), [kept])
+        self.assertEqual(self.related("plugins/tasks/app/lib/Status.js"), [])      # another folder's
+        self.assertEqual(self.related(".github/ci/check.py"), [])                  # in every test's docstring
 
     def test_an_import_counts(self):
         self.assertIn("plugins/tasks/lib/pin_test.py", self.related("plugins/tasks/lib/pin.py"))

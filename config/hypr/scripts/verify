@@ -7,7 +7,8 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
   1. size guard: each commit since the base (as its commit-msg hook would, Size-guard: trailers pass) and the working tree
   2. syntax: bash -n, ast.parse and JSON for the changed scripts and data; shellcheck against check.py's baseline
   3. secrets: gitleaks over the commits since the base, as CI has it over the whole history (#4572)
-  4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, a test naming the file, or
+  4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, a test naming the file (from
+     another part of the repo its folder too, #6055), or
      one whose "# verify-scans:" line has a glob matching it: a test of every file of a folder, #5150, or whose "# verify-scans-text:" line has a
      word that is in it: a test of every file that says it, wherever it is, #5972), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
   5. plugin check, when a plugin changed (in a throwaway home, as CI)
@@ -220,6 +221,7 @@ def related_tests(root, files, all_tests):
     picked = {f for f in files if f in tracked}
     code = [f for f in files if f not in tracked and not f.endswith(".md")]
     wanted = []   # (regex for the file's name, the area a test must be in or None for any)
+    elsewhere = []   # (area, the file's folder, its name): a test outside the area must name both
     for f in files:
         if f in tracked or f.endswith(".md"):
             continue
@@ -236,7 +238,14 @@ def related_tests(root, files, all_tests):
         name = re.escape(b if re.search(r"[-_.]", b) else f"{os.path.basename(d)}/{b}")
         if b.endswith(".py"):
             name += rf"|\b(?:import|from) {re.escape(b[:-3])}\b"
-        wanted.append((re.compile(name), None if re.search(r"[-_]", b) else area(f)))
+        wide = re.search(r"[-_]", b)
+        wanted.append((re.compile(name), None if wide else area(f)))
+        # sessions_kept_test, in config/quickshell, runs plugins/tasks/app's Reads.qml (#6055): its folder, as a path or
+        # as path parts ("plugins", "tasks", "app"), says which one is meant. Not .github: every test names its check.py;
+        # nor a bare word (status), which a sentence has
+        if d and "." in b and not wide and not f.startswith(".github/"):
+            folder = r"""["', /]+""".join(map(re.escape, d.split("/")))
+            elsewhere.append((area(f) + "/", re.compile(folder + r"(?![\w-])"), re.compile(rf"(?<![\w-]){re.escape(b)}(?!\w)")))
     said = "\n".join(read(root, f) for f in code)
     for t in all_tests:
         if t in picked:
@@ -245,7 +254,9 @@ def related_tests(root, files, all_tests):
         if not pats and not code:
             continue
         text = read(root, t)
-        if (any(p.search(text) for p in pats) or any(g.fullmatch(f) for g in scans(text) for f in code)
+        if (any(p.search(text) for p in pats)
+                or any(b.search(text) and d.search(text) for a, d, b in elsewhere if not t.startswith(a))
+                or any(g.fullmatch(f) for g in scans(text) for f in code)
                 or any(w in said for line in SCANS_TEXT.findall(text) for w in line.split())):
             picked.add(t)
     return sorted(picked)
