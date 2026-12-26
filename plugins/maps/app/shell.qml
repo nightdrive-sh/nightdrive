@@ -612,7 +612,8 @@ ShellRoot {
         }
         // A click on a charging point's mark
         function chargerMark(lat: real, lng: real): void { if (tests) map.heard({ charger: { lat: lat, lng: lng } }) }
-        function trafficMark(id: string): void { if (tests) map.heard({ traffic: id }) }     // a disturbance's
+        function trafficMark(id: string): void { if (tests) map.heard({ traffic: id }) }     // a disturbance's, and on its road
+        function trafficRoad(id: string, lat: real, lng: real): void { if (tests) map.heard({ traffic: id, on: { lat: lat, lng: lng } }) }
         function panelRemove(): void { if (tests && win.editing) panel.item.remove() }
         // The way between two points, by "car", "bike" or "foot" (the tests; `maps route` tells it in the terminal)
         function way(fromLat: real, fromLng: real, toLat: real, toLng: real, mode: string): void {

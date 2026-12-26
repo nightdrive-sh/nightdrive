@@ -43,7 +43,7 @@ function asked({ x, y }, at, mark, right = false) {
     const charger = chargerAt(map, { x, y })
     if (charger) return charger.group || tell({ charger, menu })
     const incident = trafficAt(map, { x, y })
-    if (incident) return tell({ traffic: incident, menu })
+    if (incident) return tell({ traffic: incident.id, on: incident.road ? { lng: at.wrap().lng, lat: at.lat } : null })
     // Another way there than the one picked
     const way = map.getLayer(OTHER) && map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: [OTHER] })[0]
     if (way) return tell({ way: way.properties.i })

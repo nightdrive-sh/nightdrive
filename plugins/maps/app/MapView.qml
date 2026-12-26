@@ -87,7 +87,7 @@ Item {
     signal chargerAsked(var at, var menu)      // a click on one: { lng, lat }; menu as above
     signal serviceAsked(string id, var menu)   // a click on one searched for
     signal trafficToggled()             // the disturbances' button
-    signal trafficAsked(string id)      // a click on one
+    signal trafficAsked(string id, var on)      // a click on one; on: where, when it was on its road and not on its sign
     signal wayAsked(int index)          // a click on another way of the route's
 
     // Where it was last (AppPlace), or null on a first start: then Home, or the time zone's city
@@ -210,7 +210,7 @@ Item {
         if (m.mark) markAsked(m.mark, m.menu || null)
         if (m.charger) chargerAsked(m.charger, m.menu || null)
         if (m.service) serviceAsked(m.service, m.menu || null)
-        if (m.traffic) trafficAsked(m.traffic)
+        if (m.traffic) trafficAsked(m.traffic, m.on || null)
         if (m.way !== undefined) wayAsked(m.way)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }

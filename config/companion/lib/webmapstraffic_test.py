@@ -60,6 +60,8 @@ await until(`document.querySelectorAll(".mv-map .mark").length === 2`, 20000);
 out.kept = await pressed(false);
 
 // Far from any of the sources' areas
+out.holds = JSON.parse(await ev(`import("/shared/TrafficInfo.js").then(I => JSON.stringify([
+  I.current([{ id: 1, end: 0 }, { id: 2, end: 100 }, { id: 3, end: 90 }], 95000, 95000).map(i => i.id), I.current([{ id: 1, end: 0 }], 0, 1800001).length]))`));
 await go(2.35, 48.86, 11);
 await click(".mv-jams");
 out.abroad = await until(`/only in Finland and Testland/.test(document.querySelector(".toast")?.textContent || "")`);
@@ -78,6 +80,26 @@ out.said = await until(`/Traffic information/.test(document.querySelector(".toas
 await ev(`fetch("/test/on")`);
 await click(".mv-jams");
 out.again = await pressed(true);
+
+// Told of them before its style has loaded, the map has their roads in the kinds' colours too (a page of its own: the kinds aren't known yet)
+await open();
+out.colour = await ev(`(async () => {
+  const lib = await import("/maps/vendor/maplibre-gl.mjs"), was = lib.Map.prototype.getLayer;
+  let map = null;
+  lib.Map.prototype.getLayer = function (...a) { map = this; return was.apply(this, a); };
+  const mod = await import("/maps/map.js"), worker = await (await fetch("/maps/vendor/maplibre-gl-worker.mjs")).blob(), el = document.createElement("div");
+  el.style.cssText = "width: 200px; height: 200px";
+  document.body.append(el);
+  const grey = "#777777", look = { light: false, ground: "#000000", primary: "#0000ff", text: "#ffffff", go: "#00ff00", goDark: "#008800", busy: "#ffff00", stop: "#ff0000", stopDark: "#880000",
+    faint: grey, warn: "#ff8800", warnDark: "#884400", font: "Inter", icons: "lucide", lang: "en" };
+  mod.begin(el, () => {}, URL.createObjectURL(new Blob([worker], { type: "text/javascript" })));
+  mod.maps.start(look, { lng: 25, lat: 60, zoom: 10 });
+  mod.maps.traffic({ kinds: { accident: { glyph: "x", tone: "danger" } }, marks: [{ id: "1", kind: "accident", at: [25, 60], lines: [[[25, 60], [25.1, 60]]] }] });
+  let colour = null;
+  for (let i = 0; i < 50 && !Array.isArray(colour); i++) { await new Promise(r => setTimeout(r, 100)); try { colour = map && map.getPaintProperty("traffic-road", "line-color"); } catch { } }
+  mod.maps.end();
+  return JSON.stringify(colour);
+})()`);
 """
 
 
@@ -101,6 +123,8 @@ class TrafficPageTest(MapsPage):
         self.assertEqual("", s["none"])
         self.assertNotIn("Tie 13", s["other"])
         self.assertTrue(s["away"] and s["quiet"] and s["said"] and s["again"], s)
+        self.assertEqual([[1, 2], 0], s["holds"], "one that ended goes, and all when no newer answer has come")
+        self.assertIn("#ff0000", s["colour"] or "")
         self.assertLessEqual(len(self.asked), 4, "a source is asked no oftener for the page")
 
     def test_a_phone(self):

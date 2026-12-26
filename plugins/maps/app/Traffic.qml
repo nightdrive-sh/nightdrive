@@ -20,6 +20,7 @@ Item {
     // The map's -----------------------------------------------------------------------------------------------------------
     property var known: null            // the layer's answer: { items, sources, kinds, covers }
     property var asked: null            // the box it is of
+    property real came: 0               // when it came, ms: without a newer one it isn't good for ever
     property bool tells: false          // the key or the button was pressed: why there is nothing is told
     property real last: 0               // when it was asked, ms
     readonly property string trouble: on && known ? Info.troubles(known.sources) : ""
@@ -33,7 +34,7 @@ Item {
         last = Date.now()
         layer.ask(["layer", b.map(v => v.toFixed(2)).join(",")], (d, error) => {
             failed = error
-            if (d) { known = d; asked = b }
+            if (d) { known = d; asked = b; came = Date.now(); now = new Date() }
             if (tells) { tells = false; tell() }
         })
     }
@@ -50,6 +51,7 @@ Item {
     // For each of the ways, so a step from one to another waits for nothing: { items (each with metres, from the start), sources, kinds, covers,
     // trouble, here, all }
     property var ways: []
+    property real wayCame: 0
     readonly property var found: ways[route.index] || null
     property string wayFailed: ""
     readonly property string way: hands.open && route.mode === "car" && route.way ? JSON.stringify(route.places.map(route.at)) : ""
@@ -58,9 +60,9 @@ Item {
     onPickedChanged: { all = false; atMore = false }
     function readWay() {
         if (!way) { finder.drop(); return }
-        finder.ask(hands.lookup.args("traffic", "--json", "--ways", ...route.via, "--route", route.at(route.from), route.at(route.to)), (d, error) => { wayFailed = error; if (d) ways = d.ways })
+        finder.ask(hands.lookup.args("traffic", "--json", "--ways", ...route.via, "--route", route.at(route.from), route.at(route.to)), (d, error) => { wayFailed = error; if (d) { ways = d.ways; wayCame = Date.now(); now = new Date() } })
     }
-    readonly property var rows: found ? found.items : []
+    readonly property var rows: found ? Info.current(found.items, wayCame, now.getTime()) : []
     property bool all: false            // each of them is listed, else the first ones and how many more
     property bool atMore: false         // the keys are on the row that tells that
     readonly property var shown: all || rows.length < 6 ? rows : rows.slice(0, 4)
@@ -79,7 +81,7 @@ Item {
 
     // The open one --------------------------------------------------------------------------------------------------------
     property string at: ""
-    readonly property var items: (on && known ? known.items.filter(i => !rows.some(r => r.id === i.id)) : []).concat(rows)
+    readonly property var items: (on && known ? Info.current(known.items, came, now.getTime()).filter(i => !rows.some(r => r.id === i.id)) : []).concat(rows)
     readonly property var item: at ? items.find(i => i.id === at) || null : null
     readonly property var kinds: found ? found.kinds : known ? known.kinds : []
     readonly property var sources: (known && on ? known.sources : []).concat(rows.length ? found.sources : []).filter((s, i, list) => s.asked && list.findIndex(o => o.id === s.id) === i)
@@ -87,6 +89,7 @@ Item {
     function tint(i, c) { return ({ danger: c.danger, warning: c.warning })[kindOf(i).tone] || c.dim }
     function sourceOf(i) { return sources.find(s => s.id === i.source) || null }
     property date now: new Date()
+    Timer { interval: 60000; repeat: true; running: root.items.length > 0; onTriggered: root.now = new Date() }     // one that ends goes by itself
     readonly property var form: ({ day: (d, year) => Regional.format(d, year ? "short" : "day"), time: d => Regional.format(d, "time") })
     function show(id) {
         hands.lookup.close(); hands.charge.close()
@@ -118,9 +121,9 @@ Item {
     Connections {
         target: root.map
         function onTrafficToggled() { root.toggle() }
-        function onTrafficAsked(id) {
+        function onTrafficAsked(id, on) {
             const i = root.items.find(i => i.id === id)
-            if (i && root.route.picking) root.hands.give(root.route.pointAt({ lng: i.at[0], lat: i.at[1] }))
+            if (i && root.route.picking) root.hands.give(root.route.pointAt(on || { lng: i.at[0], lat: i.at[1] }))
             else if (i) root.show(id)
         }
     }

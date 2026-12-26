@@ -20,6 +20,9 @@ function troubles(sources) { return sources.map(s => s.trouble).filter((t, i, al
 function abroad(known, v, w, h) {
     return known && known.covers && known.sources.every(s => M.outside(v, w, h, s.area.outline)) ? "Traffic information is shown only in " + known.covers : ""
 }
+// The items that still hold: `came` is when the answer came, ms. One that no newer has followed is good for half an hour
+const OLD_MS = 1800000
+function current(items, came, now) { return now - came > OLD_MS ? [] : items.filter(i => !i.end || i.end * 1000 > now) }
 // Those whose area is in the box, of the ones asked: theirs is what shows, and the credit
 function inBox(sources, b) { return sources.filter(s => s.asked && meet(b, s.area.box)) }
 

@@ -62,6 +62,8 @@ export function drawTraffic(map, look) {
         putImage(map, `${DOT}-${kind}`, diamond(kind, look, SMALL, 0))
         putImage(map, `${PICKED}-${kind}`, diamond(kind, look, SIDE + 2, 4))
     }
+    // The style may have been made before the kinds were known
+    for (const id of [ROAD, 'incident-road']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', colours(look))
 }
 
 function redrawPicked(map) {
@@ -78,18 +80,15 @@ export function setTraffic(map, given, look) {
     marks = given ? given.marks : []
     if (given && JSON.stringify(given.kinds) !== JSON.stringify(kinds)) {
         kinds = given.kinds
-        if (map) {
-            drawTraffic(map, look)
-            for (const id of [ROAD, 'incident-road']) if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', colours(look))
-        }
+        if (map) drawTraffic(map, look)
     }
     redrawTraffic(map)
 }
 // The picked one, as one of the marks, or null
 export function setIncident(map, given) { picked = given; redrawPicked(map) }
-// The one under a click: its sign's first, else its road's
+// The one under a click, { id, road }: its sign's first, else its road's, which may be long
 export function trafficAt(map, { x, y }) {
     const under = (ids, by) => { const layers = ids.filter(id => map.getLayer(id)); return layers.length && map.queryRenderedFeatures([[x - by, y - by], [x + by, y + by]], { layers })[0] }
-    const f = under([PICKED, MARK, DOT], 3) || under(['incident-road', ROAD], 4)
-    return f ? f.properties.id : ''
+    const sign = under([PICKED, MARK, DOT], 3), f = sign || under(['incident-road', ROAD], 4)
+    return f ? { id: f.properties.id, road: !sign } : null
 }

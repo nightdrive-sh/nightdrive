@@ -69,8 +69,7 @@ export function toggle() {
   read();
 }
 
-const now = () => Date.now() / 1000;
-const items = () => !on() ? [] : known.items.filter(i => !i.end || i.end > now());
+const items = () => on() ? Info.current(known.items, came, Date.now()) : [];
 export const find = id => items().find(i => i.id === id) || null;
 const kindOf = i => known.kinds.find(k => k.id === i.kind) || { label: "", glyph: "info", tone: "quiet" };
 const markOf = i => ({ id: i.id, kind: i.kind, at: i.at, lines: i.lines });

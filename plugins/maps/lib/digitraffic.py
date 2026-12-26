@@ -78,14 +78,14 @@ def _one(p, geometry, now):
     found = SAYS.search(_tidy(a.get("title")))
     if found:
         title, says = _tidy(a["title"])[:found.start()], found[1]
-    phases = a.get("roadWorkPhases") or []
-    phases = [h for h in phases if _holds(h, now)] or phases
+    every = a.get("roadWorkPhases") or []
+    phases = [h for h in every if _holds(h, now)]          # none between two: nothing is restricted then
     limits = {r.get("type") for h in phases for r in h.get("restrictions") or []}
     # Of a work in several phases they are all of its phases' together; those of the present one are in its own restrictions
-    several = len(a.get("roadWorkPhases") or []) > 1
+    several = len(every) > 1 or every and not phases
     features = [_feature(f) for f in ([r["restriction"] for h in phases for r in h.get("restrictions") or [] if r.get("type") not in SMALL] if several else a.get("features") or [])]
-    closed = "road closed" in limits if phases else CLOSED in (f.lower() for f in features)
-    works = list(dict.fromkeys(t for h in phases for w in h.get("workTypes") or [] if (t := _tidy(w.get("description")))))
+    closed = "road closed" in limits if every else CLOSED in (f.lower() for f in features)
+    works = list(dict.fromkeys(t for h in phases or every for w in h.get("workTypes") or [] if (t := _tidy(w.get("description")))))
     # The road and its ends, then "Tarkempi paikka: …", which alone tells where on it
     where = _tidy(((a.get("location") or {}).get("description") or "").split("Tarkempi paikka:")[-1])
     more = re.search(r"https://[^\s]+", a.get("additionalInformation") or "")

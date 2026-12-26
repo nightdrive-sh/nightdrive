@@ -125,17 +125,25 @@ def _fresh(when, age):
 
 @contextlib.contextmanager
 def _locked(path):
-    """One process asks at a time; the next finds it done"""
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with open(path.with_suffix(".lock"), "a") as f:
+    """One process asks at a time; the next finds it done. On a disk that can't be written each asks for itself"""
+    f = None
+    with contextlib.suppress(OSError):
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        f = open(path.with_suffix(".lock"), "a")
         fcntl.flock(f, fcntl.LOCK_EX)
+    try:
         yield
+    finally:
+        if f:
+            f.close()
 
 
 def _write(path, data):
+    """A full disk costs the copy, not the answer (as fetch.py)"""
     part = path.with_suffix(".part")
-    part.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    part.replace(path)
+    with contextlib.suppress(OSError):
+        part.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+        part.replace(path)
 
 
 def _feed(source, feed, every, box):
@@ -165,10 +173,11 @@ def _feed(source, feed, every, box):
 
 
 def _sweep(source, kept):
-    """The copies of other squares a day old, of a source asked by them"""
-    for old in folder().glob(f"{source.ID}-*"):
-        if old != kept and not _fresh(old.stat().st_mtime, 24 * 3600):
-            old.unlink(missing_ok=True)
+    """The copies of other squares a day old, of a source asked by them. Their locks stay: they are empty, and one may be held"""
+    for old in folder().glob(f"{source.ID}-*.json"):
+        with contextlib.suppress(OSError):          # another process sweeps too
+            if old != kept and not _fresh(old.stat().st_mtime, 24 * 3600):
+                old.unlink()
 
 
 # Where --------------------------------------------------------------------------------------------------------------------
@@ -227,12 +236,24 @@ def layer(box):
     return {**d, "kinds": KINDS, "covers": covered(d["sources"])}
 
 
+def _off(p, line):
+    """Metres from a point to a line, whose points may be kilometres apart"""
+    wide, best = UP * math.cos(math.radians(p[1])), math.inf
+    pts = [((x - p[0]) * wide, (y - p[1]) * UP) for x, y in line]
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        dx, dy = bx - ax, by - ay
+        long = dx * dx + dy * dy
+        t = max(0, min(1, -(ax * dx + ay * dy) / long)) if long else 0
+        best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+    return best
+
+
 def near(lat, lng, limit=10):
     """Those within FAR of a point, nearest first, with their distance"""
     up, side = FAR / UP, FAR / UP / max(0.01, math.cos(math.radians(lat)))
     d, here, out = gather([lng - side, lat - up, lng + side, lat + up]), [lng, lat], []
     for i in d["items"]:
-        off = min(metres(here, p) for p in ([i["at"]] + [p for line in i["lines"] for p in line]))
+        off = min((_off(here, line) for line in i["lines"]), default=metres(here, i["at"]))
         if off <= FAR:
             out.append({**i, "metres": round(off)})
     out.sort(key=lambda i: i["metres"])

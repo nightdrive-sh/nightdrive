@@ -173,6 +173,33 @@ class Traffic(unittest.TestCase):
         self.assertEqual(digitraffic._one(f["properties"], f["geometry"], now - 5000)["kind"], "closed")
 
 
+        # Between two phases nothing holds: the road is open, though it was closed and the whole goes on
+        a["roadWorkPhases"][1] = phase(7200, 9000, "Paving", "detour")
+        d = digitraffic._one(f["properties"], f["geometry"], now)
+        self.assertEqual((d["kind"], d["severity"], d["details"].splitlines()[1:]), ("roadwork", "", ["Bridge, Paving"]))
+        a["roadWorkPhases"] = [phase(-7200, -3600, "Bridge", "road closed")]
+        self.assertEqual(digitraffic._one(f["properties"], f["geometry"], now)["kind"], "roadwork")
+
+    def test_near_a_long_straight_road(self):
+        """Thinned it has only its ends: how far it is goes by the road, not by them"""
+        self.asked.feeds.update({"traffic-announcements": [], "roadworks": [
+            traffic_service.message("roadwork", traffic_service.lines([(25.0, 62.0), (25.1, 62.0), (25.2, 62.0)]), situationId="ON"),
+            traffic_service.message("roadwork", {"type": "Point", "coordinates": [25.05, 62.011]}, situationId="BESIDE")]})
+        d = self.ask("cli.py", "traffic", "--json", "--near", "62.0,25.05", "--limit", "1")
+        self.assertEqual(([i["id"] for i in d["items"]], d["more"]), (["digitraffic:ON"], 1))
+        self.assertLess(d["items"][0]["metres"], 10)
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes anywhere")
+    def test_a_disk_that_cannot_be_written(self):
+        """costs the copy, not the answer"""
+        self.cache.mkdir(parents=True, exist_ok=True)
+        self.cache.chmod(0o500)
+        self.addCleanup(self.cache.chmod, 0o700)
+        d = self.layer()
+        self.assertEqual({i["source"] for i in d["items"]}, {"digitraffic", "testland"})
+        self.assertEqual([s["trouble"] for s in d["sources"]], ["", ""])
+
+
 class Way(unittest.TestCase):
     """Which road is the route's own"""
     LINE = [[25, 61], [25.1, 61], [25.1, 61.05]]       # 5.4 km east, 5.6 km north

@@ -19,7 +19,7 @@ HELSINKI, PARIS = {"lat": 60.178, "lng": 24.935, "zoom": 13}, {"lat": 48.86, "ln
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Traffic(unittest.TestCase):
     def open(self, at=HELSINKI, route=False, refuse=(), more=(), **kept):
-        ways, _ = route_service.start(self)
+        ways, self.routes = route_service.start(self)
         env, self.asked = traffic_service.start(self)
         self.asked.refuse.update(refuse)
         self.asked.feeds["roadworks"] += more
@@ -126,6 +126,18 @@ class Traffic(unittest.TestCase):
         app.until(lambda s: self.where(app)["route"] and self.where(app)["route"]["to"])
         self.assertTrue(self.where(app)["route"]["to"])
         self.assertIsNone(self.traffic(app)["open"])
+
+    def test_a_click_on_its_road_is_that_point(self):
+        """Not the middle of a road work kilometres long"""
+        app = self.open()
+        self.until(app, lambda t: t["count"] > 0)
+        app.press("shift+r")
+        app.call("maps", "trafficRoad", "testland:1", "60.18001", "24.93002")
+        app.until(lambda s: self.where(app)["route"] and self.where(app)["route"]["to"])
+        app.call("maps", "trafficMark", "testland:2")
+        app.until(lambda s: self.routes)
+        self.assertIn("60.18001", str(self.routes[0]))
+        self.assertIn("24.93002", str(self.routes[0]))
 
     def test_one_that_does_not_answer(self):
         app = self.open(route=True, refuse={"jams": 503})
