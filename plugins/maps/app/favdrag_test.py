@@ -35,7 +35,7 @@ ShellRoot {
         }
         Route { id: route; lookup: lookup }
         Favourites { id: favourites; lookup: lookup }
-        QtObject { id: services; property bool on: false; property var list: [] }
+        QtObject { id: services; property bool on: false; property var list: []; property var places: []; property var listed: [] }
         QtObject { id: none }
         SideRows { id: rows; favourites: favourites; lookup: lookup; route: route }
         Item {
