@@ -142,7 +142,7 @@ AREAS = {
     # Read allowed on Normal: places and routes are the public map's. Where the user goes isn't: a choice of its own, off
     # there as Contacts' addresses are, and where their Locations are never (plugins/maps/lib/claude.py, #5934)
     "maps": {"name": "Maps", "glyph": "map", "app": True,
-             "read": "finds places, addresses and directions (search words go to Photon, a route's start "
+             "read": "finds places, addresses, directions, accidents and road works (search words go to Photon, a route's start "
                      "and destination to FOSSGIS)",
              "modify": "saves places to your Maps favourites",
              "options": [

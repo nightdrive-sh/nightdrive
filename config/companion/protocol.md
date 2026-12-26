@@ -581,6 +581,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 | Request | Answer |
 | --- | --- |
 | `GET /api/maps` | `{ host, places, settings }`: Home, Work, then Favourites, as the window's sidebar has them (`favourites.py list --json`); `settings` `{ power, plug, car, imperial }`: the charging points' filter, the car's plug, miles (`prefs.py`) |
+| `GET /api/maps/traffic/W,S,E,N` | the traffic's disturbances for the map, as `plugins/maps/lib/traffic.py`'s `layer` gives them for that box, and their `stamp`; `…/STAMP` answers only `{ same: true }` while they are the same |
 | `POST /api/maps/save` | a place as the search gives it, with `name` and `note`; or `{ key, name, note, address, was, whole }` changes one: `was` what the page had, so what changed elsewhere stays, `whole` the place, for one removed since |
 | `POST /api/maps/remove` | `{ key }` |
 | `POST /api/maps/address`, `noaddress` | `{ which: home \| work, lat, lng, address, move }`: Home's or Work's; `{ which }` takes it away |
@@ -593,6 +594,9 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
   OpenStreetMap's tags are called), `maps/kinds.json` (the kinds of service) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
   the page loads them (1.5 MB) as the view opens. A new module of the map's goes in `mapsfiles.FILES`.
+- **The traffic's disturbances** (`web/mapstraffic.js`, #6064) come through the computer, unlike the rest: each country has a source and a shape of its own, and those stay in one place
+  (`plugins/maps/README.md` › Adding a traffic source). The page knows no country, kind or licence by name: they come with the answer. It asks as Maps opens, every 2 minutes in
+  sight, and when the map goes where no source has been asked. With the computer off the last ones show for half an hour, then none.
 - **The services** are asked by the device itself, computer on or off: OpenFreeMap the tiles, Photon the search, Nominatim a
   place's details, Fintraffic the charging points. A page's fetch would tell them its address, the computer's name in the tailnet, so a sandboxed frame does
   it (`web/mapsnet.js`, `mapsframe.js`, allowed by its hash): they see `Origin: null` and no referrer. Nominatim gets the app's name as

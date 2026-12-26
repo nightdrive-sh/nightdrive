@@ -6,9 +6,11 @@ It also finds [services near you](#services-nearby): restaurants, petrol station
 
 Your favourites are in the sidebar and on the map, each with its icon (Home a house, Work a briefcase), the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
 
-It is on your phone and iPad too, in [Companion](../../docs/companion.md#more-views): the map, the search, services nearby, charging points and your places, with directions in Apple Maps or Google Maps.
+It is on your phone and iPad too, in [Companion](../../docs/companion.md#more-views): the map, the search, services nearby, charging points, road works and your places, with directions in Apple Maps or Google Maps.
 
 It gives directions from one place to another by car, by bike or on foot, step by step, and [suggests a stop](#suggested-stops) on the way: a charger, food or a cafe.
+
+It shows [accidents and road works](#accidents-and-road-works) in Finland, on the map and along a route.
 
 For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route. Tell it [your car](#your-electric-car), and a route tells how much charge is left on arrival, and [where to charge](#charging-stops) when it isn't enough.
 
@@ -43,6 +45,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | `⇧L` | [My location](#where-you-are); `Esc` hides it |
 | `t` | Light or dark map |
 | `e` | Show or hide [charging points](#charging-points) |
+| `⇧T` | Show or hide [accidents and road works](#accidents-and-road-works) |
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
 | `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
 | ⌘R | Reload the map, and a route or its charging stops that failed |
@@ -59,7 +62,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a [suggested stop](#suggested-stops) is looked for the same way around a few spots of the route, only when you press its button; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's ends and stops to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card, ask for them in the terminal or open a route your car's charge isn't enough for. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. In Companion the phone asks OpenFreeMap, Photon, Nominatim and Fintraffic itself, without telling them your computer's name. Their answers are kept in `~/.cache/nightdrive/maps`, Recents and the favourites as last seen in `~/.local/state/maps`.
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a [suggested stop](#suggested-stops) is looked for the same way around a few spots of the route, only when you press its button; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's ends and stops to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card, ask for them in the terminal or open a route your car's charge isn't enough for. [Accidents and road works](#accidents-and-road-works) come from it too, again the whole country at once, while Maps is open over Finland or has a route by car there; it sees your address on the net and nothing of your route. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. In Companion the phone asks OpenFreeMap, Photon, Nominatim and, for the charging points, Fintraffic itself, without telling them your computer's name; accidents and road works it gets from your computer. Their answers are kept in `~/.cache/nightdrive/maps`, Recents and the favourites as last seen in `~/.local/state/maps`.
 
 ## Services nearby
 
@@ -83,7 +86,7 @@ The empty search (`/`) has a button for each kind: restaurants, cafes, petrol st
 
 ## With Claude
 
-Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?", "where should I charge on the way to Rovaniemi?", "where could we eat on the way?"), and saves a place in Favourites, with Undo.
+Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?", "where should I charge on the way to Rovaniemi?", "where could we eat on the way?"), tells of [accidents and road works](#accidents-and-road-works) ("is there anything on the road to Lahti?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Locations are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
@@ -115,7 +118,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `Esc` | Close the route |
 
 - `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions (`--charge PERCENT`: [your car's](#your-electric-car) charge at the start; `--no-plan`: without [charging stops](#charging-stops) proposed), by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. There and back: `maps route home home --via cottage`. `--json` for scripts (`parts`: from each place to the next).
-- Times know nothing of the traffic, and there is no guidance as you go.
+- Times know nothing of the traffic, and there is no guidance as you go. [Accidents and road works](#accidents-and-road-works) on the way are listed under the routes.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
 
@@ -174,11 +177,35 @@ A click on one, on the map or in the sidebar, opens it in its place: how many ar
 
 The places and prices are read once a day, the free ones each minute while they show (every five when you are in another window).
 
+## Accidents and road works
+
+Diamonds on the map, each with the stretch of road it is on: red for accidents and closed roads, orange for road works, grey for other notices. **Finland only** for now. `⇧T` or the cone button hides and shows them.
+
+- A click tells what it is, where, since when and until when, as far as the road authority has told. Its own words are in Finnish. Road works show once you zoom in to a region, accidents and closed roads from further out.
+- **On a route by car** those on your way are listed under the routes, accidents first, with how far on they are; `j` `k` go to them. One on a road you only cross, or on one beside yours, isn't listed. The route and its time stay as they are: going around is your choice.
+- Outside Finland nothing changes, and a route says when only a part of it is covered. When the service doesn't answer, Maps says so once and shows what it last had for up to half an hour (road works for an hour).
+- `maps traffic` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those on the way. `--limit N`, and `--json` for scripts.
+
+Accidents are asked for every two minutes at most, road works every 15 minutes, and only while Maps is open or you ask.
+
+### Adding a traffic source
+
+A country's road authority is one file in [`lib/`](lib), and its name in `SOURCES` in [`lib/traffic.py`](lib/traffic.py). The map, a route's list, Companion, the terminal and Claude know only what `traffic.py` makes of it, so nothing else changes. [`lib/testland.py`](lib/testland.py) is the shortest there can be (the tests' made-up country), [`lib/digitraffic.py`](lib/digitraffic.py) a real one. It has:
+
+- `ID`, `NAME`, and `AREA`: `{"name", "outline"}`, the country's name in words and its border as `(lng, lat)` points. A country's outline goes in `lib/areas.py`, for what else knows the same country.
+- `CREDIT`: `{"text", "url", "licence", "licence_url"}`, shown on the map and with each one opened, as the licence asks.
+- `FEEDS`: `{name: seconds}`, what it is asked for and how often at most. The answers are kept on the disk, for whoever asks.
+- `WHOLE`: whether a feed is the whole area at once. If not, `read` gets a box, always in whole degrees, so the service doesn't learn where you look.
+- `KEY`: "" when it needs none. No source with one is in yet; its key would be the user's own, in the keyring.
+- `read(feed, box)`: a list of `{"id", "kind", "title", "details", "language", "start", "end", "severity", "link", "geometry"}`. `kind` is one of [`lib/traffic.json`](lib/traffic.json)'s, any other becomes `other`; `start` and `end` are seconds since 1970; `severity` is `low`, `medium` or `high`; `geometry` is GeoJSON's point or line. Only `id` and `geometry` are a must. When the service fails it raises `fetch.Error` with why, in words for the user: the other sources go on.
+
+Send the service nothing of the user (`fetch.py` has the agent's name), add what is sent to *What it sends* above and the credit below, and a test beside `lib/traffic_test.py` with an answer of the service's own, shortened.
+
 ## Installing
 
 Launcher › System › Install › Plugins › Maps. It installs `qt6-qtwebengine` (about 270 MB), which draws the map, and `geoclue2`, and needs Nightdrive's Quickshell 0.3.2-4 or newer (`nightdrive update`).
 
-The map is drawn by [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), which comes with it. Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap on the OpenMapTiles schema, search by Photon and Nominatim, routes by [Valhalla](https://github.com/valhalla/valhalla) on FOSSGIS's server. Charging points: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/road-traffic/afir/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged by Maps (stations of one place as one, VAT added to prices). A road that is wrong anyone can [fix](https://www.openstreetmap.org/fixthemap).
+The map is drawn by [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), which comes with it. Map data © OpenStreetMap contributors (ODbL), tiles by OpenFreeMap on the OpenMapTiles schema, search by Photon and Nominatim, routes by [Valhalla](https://github.com/valhalla/valhalla) on FOSSGIS's server. Charging points: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/road-traffic/afir/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged by Maps (stations of one place as one, VAT added to prices). Accidents and road works: Fintraffic / [digitraffic.fi](https://www.digitraffic.fi/en/road-traffic/), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rearranged by Maps (shortened, only what holds now, and which are on your route worked out here). A road that is wrong anyone can [fix](https://www.openstreetmap.org/fixthemap).
 
 Needs: qt6-qtwebengine, geoclue2 (installed with it), Quickshell 0.3.2-4 or newer
 Keys: Hyper O
