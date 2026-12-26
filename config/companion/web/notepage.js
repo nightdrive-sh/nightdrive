@@ -260,6 +260,7 @@ function renderHead() {
   pane.querySelector(".nconf").innerHTML = conflictHtml();
 }
 
+let drawn = "";        // the text the page shows: older than cur's while its words are selected
 export function render() {
   if (!pane) return;
   if (!cur) { pane.innerHTML = ""; return; }
@@ -274,6 +275,7 @@ export function render() {
     <div class="nstate${c.state && !["Saved", "Saving…"].includes(c.state) ? " bad" : ""}">${esc(c.state)}</div>`;
   // As a value, not inside the tag: the parser would drop a first line break
   if (c.editing) pane.querySelector(".ntext").value = c.text;
+  drawn = c.text;
   renderHead();
 }
 
@@ -285,6 +287,8 @@ async function click(e) {
   if (e.target.closest(".nedit")) return edit(!cur.editing);
   const box = e.target.closest(".tp-box");
   if (box) {
+    // read anew since it was drawn: its line may be another box's now, so the note as it is first
+    if (drawn !== cur.text) return render();
     cur.text = toggledBox(cur.text, Number(box.dataset.box));
     changed();
     render();

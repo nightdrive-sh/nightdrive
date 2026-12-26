@@ -10,6 +10,7 @@
 // app on the home screen a swipe from the left edge does (swipe.js).
 import { esc, get, store, subscribe } from "./api.js";
 import { rewrite } from "./keepplace.js";
+import { letGo } from "./keepselection.js";
 import { icon } from "./icons.js";
 import { act, ASKS } from "./act.js";
 import { askHTML, drawAsk } from "./askcard.js";
@@ -187,6 +188,6 @@ function frame(state) {
 
 subscribe(frame);
 // Words sent show at once at the end, following them down, as your own words do
-onPending(id => { if (view?.id === id && view.logSig) draw(true); });
+onPending(id => { if (view?.id === id && view.logSig) { letGo(); draw(true); } });
 // The keyboard came or went (keyboard.js): the conversation's end stays in sight when it was
 onViewport(() => view?.te.pin());

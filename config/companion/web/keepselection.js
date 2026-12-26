@@ -41,11 +41,17 @@ if (typeof document !== "undefined") {
     timer = setTimeout(settle, SETTLE_MS);
   });
   // iOS keeps a selection through a tap on what can't be selected: a button's own redraw would wait on it for good.
-  // Capture: before the button does its work
+  // Capture: before the button does its work. Only when the press began there too: a mouse's drag that ends past the
+  // text is a click on what holds both, and would take away what it just selected
+  let from = null;
+  const fixed = el => {
+    const s = el instanceof Element ? getComputedStyle(el) : null;
+    return !!s && (s.userSelect || s.webkitUserSelect) === "none";
+  };
+  document.addEventListener("pointerdown", e => { from = e.target; }, true);
   document.addEventListener("click", e => {
-    if (!(e.target instanceof Element)) return;
-    const s = getComputedStyle(e.target);
-    if ((s.userSelect || s.webkitUserSelect) === "none") letGo();
+    if (fixed(e.target) && (!from?.isConnected || fixed(from))) letGo();
+    from = null;
   }, true);
   addEventListener("popstate", letGo, true);
 }

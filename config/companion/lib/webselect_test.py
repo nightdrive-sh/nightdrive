@@ -103,7 +103,14 @@ for (const dx of [20, 60, 120]) await mouse("mouseMoved", t[0] + dx, t[1]);
 await mouse("mouseReleased", t[0] + 120, t[1]);
 await sleep(200);
 out.title = { words: await words(), sheet: await ev(`!!document.querySelector(".sheet")`) };
-await ev(`document.querySelector('.tk-page .tp-segs [data-pane="1"]').click()`);
+// a drag that ends on the line under the title keeps what it selected
+await mouse("mousePressed", t[0] + 2, t[1]);
+const under = JSON.parse(await ev(`(() => { const r = document.querySelector(".tp-meta").getBoundingClientRect(); return JSON.stringify([r.right - 4, r.bottom - 2]); })()`));
+await mouse("mouseMoved", t[0] + 60, t[1]); await mouse("mouseMoved", ...under); await mouse("mouseReleased", ...under);
+await sleep(200);
+out.past = await words();
+const seg = JSON.parse(await ev(`(() => { const r = document.querySelector('.tk-page .tp-segs [data-pane="1"]').getBoundingClientRect(); return JSON.stringify([r.left + 20, r.top + 15]); })()`));
+await mouse("mousePressed", ...seg); await mouse("mouseReleased", ...seg);
 out.released = await words();
 await until(`!!document.querySelector('.tk-page .tt-log .pre.cmd')`);
 await sleep(400);
@@ -130,6 +137,18 @@ await home();
 await openTask(4103);
 await until(`!!document.querySelector('.tk-page .tp-note')`);
 await look("note", [".tp-note"], [".tp-inner .tk-row"]);
+// The note changed while a word of it is selected: the page keeps the old one, and a tick is of the box it shows
+out.tick = JSON.parse(await ev(`(async () => { const { data } = await import("/taskdata.js"), t = data.tasks.find(x => x.number === 4103);
+  const was = t.note, sent = [], real = window.fetch;
+  window.fetch = (u, o) => { if (String(u).includes("/api/tasks/edit")) { sent.push(JSON.parse(o.body)); return new Promise(() => {}); } return real(u, o); };
+  getSelection().selectAllChildren(document.querySelector(".tp-note p"));
+  t.note = "- [ ] New first\\n" + was;
+  dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: 4103 }, cancelable: true }));
+  await new Promise(r => setTimeout(r, 100));
+  const held = !document.querySelector(".tp-note").textContent.includes("New first");
+  const box = [...document.querySelectorAll(".tp-note .tp-box")].at(-1); box.click();
+  await new Promise(r => setTimeout(r, 100));
+  return JSON.stringify([held, sent[0]?.note_base === was, sent[0]?.note.includes("- [x] Docs")]); })()`));
 await home();
 await openTask(4101);
 await until(`!!document.querySelector('.tk-page .tp-segs')`);
@@ -255,7 +274,9 @@ class SelectTest(unittest.TestCase):
         # dragged over, the title is selected and its sheet stays shut; a button pressed lets the words go
         self.assertTrue(seen["title"]["words"].strip(), seen["title"])
         self.assertFalse(seen["title"]["sheet"])
+        self.assertTrue(seen["past"].strip())
         self.assertEqual(seen["released"], "")
+        self.assertEqual(seen["tick"], [True, True, True])
         # selected and its node kept, nothing new yet; let go: the latest, not the one before it; elsewhere: at once
         self.assertEqual(seen["kept"], [True, False, True, False, True])
 

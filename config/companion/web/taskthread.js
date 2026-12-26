@@ -166,6 +166,7 @@ export function threadView(el, src = TASK) {
       setTimeout(look, 1200);
       return true;
     }
+    letGo();           // they show, whatever was selected (a held microphone's release is no click)
     sent.push(text);
     draw();
     te.follow();       // your own words: always to the end, and kept there as their picture's chip comes

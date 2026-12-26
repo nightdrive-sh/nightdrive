@@ -6,7 +6,7 @@
 // show, as the app's copy can't change them. Drawn again from the view's model with every look, the thread apart.
 import { esc, post, store, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
-import { selecting } from "./keepselection.js";
+import { holds, selecting } from "./keepselection.js";
 import { glyph } from "./glyph.js";
 import { data, edit } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
@@ -52,6 +52,7 @@ export function taskPage(box, on) {
   const scrollTo = (tops = [0, 0]) => scrollers.forEach((s, i) => { s.scrollTop = tops[i]; });
   const thread = threadView(box.querySelector(".tp-right"));
   let uid = "", stack = [], backTo = "", pane = 0, row = null, shown = { head: "", side: "", btns: "" };
+  let drawn = "";        // the note as the page shows it: older than the task's while its words are selected
 
   const fit = keyboardPage(box, { open: () => !!uid, pin: thread.pin });
 
@@ -141,9 +142,10 @@ export function taskPage(box, on) {
     backLabel.textContent = stack.length ? "#" + (stack[stack.length - 1].number || "") : backTo;
     const h = headHtml(row, st, m), s = noteSide(row, m), b = btnsHtml(row, st);
     if (h !== shown.head) rewrite(head, h);
-    if (s !== shown.side) rewrite(side, s);
+    const wait = s !== shown.side && holds(side, () => render(on.model()));
+    if (s !== shown.side && !wait) { rewrite(side, s); drawn = row.note || ""; }
     if (b !== shown.btns) rewrite(btns, b);
-    shown = { head: h, side: s, btns: b };
+    shown = { head: h, side: wait ? shown.side : s, btns: b };
     box.classList.toggle("working", st.kind === "working");
     thread.show({ ...row, uid: row.id }, st, sessionOf(row));
   }
@@ -207,7 +209,7 @@ export function taskPage(box, on) {
     if (e.target.closest(".tp-stop")) return post(`/api/sessions/${encodeURIComponent(sessionId(row))}/stop`, {});
     const b = e.target.closest(".tp-box");
     if (b) {
-      const note = row.note || "";      // as drawn: the box's line is this one's
+      const note = drawn;      // the box's line is this one's; what changed since is merged in (note_base)
       return edit(t.uid, { note: toggledBox(note, +b.dataset.box), note_base: note }).catch(err => toast(err.message, true));
     }
     const n = e.target.closest("[data-number]");

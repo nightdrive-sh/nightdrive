@@ -6,6 +6,7 @@
 // does the tap while you're away from the computer (presence.js). The buttons' requests are act.js's.
 import { esc, sessionsKnown, subscribe } from "./api.js";
 import { rewrite } from "./keepplace.js";
+import { holds } from "./keepselection.js";
 import { icon } from "./icons.js";
 import { compose } from "./compose.js";
 import { act, ASKS, sessionReview } from "./act.js";
@@ -129,7 +130,8 @@ function render(state) {
   const html = list.map(s => s.state === "permission" ? permission(s) : s.state === "waiting" ? waiting(s) : working(s)).join("")
     + (list.length ? "" : `<div class="empty">${sessionsKnown(state) ? "No Claude Code sessions on the desktop." : "Reading the sessions…"}</div>`) + NEW_TILE;
   if (holding) return;            // not under a held Answer: the button would go from under the finger
-  if (html !== last) { rewrite(grid, html); last = html; fitLines(); answers(); }
+  // a permission's command selected: the whole draw waits, the new Answer buttons' holds with it
+  if (html !== last && !holds(grid, () => render(lastState))) { rewrite(grid, html); last = html; fitLines(); answers(); }
 }
 
 // A tile's Answer held: talk and let go, the words go into its session (as the panel's button, speech.js); a tap

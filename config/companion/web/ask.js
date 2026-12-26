@@ -13,6 +13,7 @@
 // (#5105): when it is the other machine's, a line says a request starts a new one where it goes.
 import { esc, store, subscribe, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
+import { letGo } from "./keepselection.js";
 import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
 import { markdown } from "./markdown.js";
@@ -97,6 +98,7 @@ export function say(words) {
 // followed from its beginning (draw), so an answer that comes with its first lines is new and not one found there
 async function request(v, words, dictated, files = []) {
   v.asked = true;
+  letGo();       // your words and the answer show, whatever was selected (a held microphone's release is no click)
   v.te.follow();
   const ok = await askClaude(words, dictated, files);
   v.asked = ok && conv.id;
