@@ -32,6 +32,7 @@ AGAIN = 600                     # after a failed try, before the next; and how o
 SILENT = 24 * 3600              # an operator's feed with nothing new in this long is dead, and its states not known
 FORMAT = 3                      # of the copies on the disk: one of another is read again at once
 OLD = ("sites", "tariffs", "states")    # the copies' names before there were several sources
+OVER = 0.5                      # degrees: an operator may have some over the border, or at sea. Further off is a slip
 SITE = 60                       # metres: stations this near one another are one site
 SLIP = "The charging data service sent an unexpected answer."
 
@@ -44,6 +45,12 @@ def sources():
 def module(site):
     """Its source"""
     return importlib.import_module(site["source"])
+
+
+def reach(source):
+    """The box a source's may be in: with it a view, a card or a route finds those that are over its border too"""
+    west, south, east, north = bounds(source.AREA["outline"])
+    return [west - OVER, south - OVER, east + OVER, north + OVER]
 
 
 def metres(a, b):
@@ -73,7 +80,7 @@ def _station(source, given):
             if mine:
                 points.append([_own(source, point), mine])
         lat, lng = given["lat"], given["lng"]
-        if not points or not (abs(lat) <= 90 and abs(lng) <= 180):
+        if not points or not meet([lng, lat, lng, lat], reach(source)):
             return None
         return {**{k: str(given.get(k) or "") for k in TEXTS}, "lat": lat, "lng": lng, "points": points}
     except (AttributeError, KeyError, TypeError, ValueError):
@@ -160,33 +167,42 @@ def _lately(source):
         return False
 
 
-def _places(source, name):
-    """{read, sites} or {read, tariffs} of a source: the copy while it is a day old, else both read again"""
-    path = _path(source, name)
-    d = kept.read(path, FORMAT)
-    if d and (kept.fresh(d["read"], DAY) or _lately(source)):
+def _places(source, names):
+    """{name: {read, name: …}} of a source's sites and tariffs: the copies while they are a day old, else both read again"""
+    def copies():
+        return {k: kept.read(_path(source, k), FORMAT) for k in names}
+    path, d = _path(source, "sites"), copies()
+    if all(d.values()) and (all(kept.fresh(c["read"], DAY) for c in d.values()) or _lately(source)):
         return d
-    with kept.locked(_path(source, "sites")):
-        d = kept.read(path, FORMAT)
-        if d and kept.fresh(d["read"], DAY):
+    with kept.locked(path):
+        d = copies()
+        if all(d.values()) and all(kept.fresh(c["read"], DAY) for c in d.values()):
             return d
+        failed = path.with_suffix(".failed")
         try:
-            found = dict(zip(("sites", "tariffs"), distil(source)))
-        except Exception as e:          # noqa: BLE001
-            if not d:
-                raise _slip(source, e) from e
-            _slip(source, e)
+            # A country is megabytes: with nowhere to keep it each question would have it sent again
             with contextlib.suppress(OSError):
-                _path(source, "sites").with_suffix(".failed").touch()
+                failed.unlink()
+            try:
+                failed.touch()
+            except OSError as e:
+                raise fetch.Error("The charging data can't be kept on this computer's disk.") from e
+            new = dict(zip(("sites", "tariffs"), distil(source)))
+        except Exception as e:          # noqa: BLE001
+            slip = _slip(source, e)
+            if not all(d.values()):
+                raise slip from e
             return d
         now = time.time()
+        new = {k: {"format": FORMAT, "read": now, k: v} for k, v in new.items()}
         for k in ("tariffs", "sites"):
-            kept.write(_path(source, k), {"format": FORMAT, "read": now, k: found[k]})
-        for old in OLD:
-            for end in ("json", "lock", "failed"):
-                with contextlib.suppress(OSError):
+            kept.write(_path(source, k), new[k])
+        with contextlib.suppress(OSError):
+            failed.unlink()
+            for old in OLD:
+                for end in ("json", "lock", "failed"):
                     (folder() / f"{old}.{end}").unlink(missing_ok=True)
-        return {"read": now, name: found[name]}
+        return {k: new[k] for k in names}
 
 
 def states(source):
@@ -201,8 +217,9 @@ def states(source):
             d = kept.read(path, FORMAT)
             if not (d and kept.fresh(d["read"], source.STATES)):
                 try:
-                    now, own = source.states(*((d["states"], d["own"]) if d else ({}, None)))
-                    d = {"format": FORMAT, "read": time.time(), "states": now, "own": own}
+                    given, own = source.states(*((d["states"], d["own"]) if d else ({}, None)))
+                    heard(source, given)            # one that can't be read isn't kept
+                    d = {"format": FORMAT, "read": time.time(), "states": given, "own": own}
                     kept.write(path, d)
                 except Exception as e:          # noqa: BLE001
                     trouble = str(_slip(source, e))
@@ -224,8 +241,8 @@ def heard(source, given):
 # All of them --------------------------------------------------------------------------------------------------------------
 def _known(source, prices):
     try:
-        sites = _places(source, "sites")["sites"]
-        costs = _places(source, "tariffs") if prices else {"read": 0, "tariffs": {}}
+        d = _places(source, ("sites", "tariffs") if prices else ("sites",))
+        sites, costs = d["sites"]["sites"], d.get("tariffs") or {"read": 0, "tariffs": {}}
     except fetch.Error as e:
         return {"sites": [], "states": {}, "tariffs": {}, "read": 0, "priced": 0, "trouble": "", "failed": str(e)}
     now = states(source)
@@ -235,8 +252,8 @@ def _known(source, prices):
 def known(box=None, prices=True):
     """What the sources whose area comes into the box [west, south, east, north] know, all of them without one: {sites, states, tariffs,
     read: when the oldest states were (0: there are none), trouble, failed: of those whose places can't be read, sources: [{id, name, area {name,
-    outline, box}, credit, asked, whole, read, priced, trouble}]}. fetch.Error when none of those asked can be read"""
-    every = [(s, box is None or meet(box, bounds(s.AREA["outline"]))) for s in sources()]
+    outline, box}, credit, asked, whole, read, priced, trouble, failed}]}. fetch.Error when none of those asked can be read"""
+    every = [(s, box is None or meet(box, reach(s))) for s in sources()]
     asked = [s for s, wanted in every if wanted]
     with ThreadPoolExecutor(max(1, len(asked))) as pool:
         got = dict(zip([s.ID for s in asked], pool.map(lambda s: _known(s, prices), asked)))
@@ -254,8 +271,8 @@ def known(box=None, prices=True):
         out["tariffs"].update(d["tariffs"])
     for s, wanted in every:
         d = got.get(s.ID) or {"read": 0, "priced": 0, "trouble": "", "failed": ""}
-        out["sources"].append({"id": s.ID, "name": s.NAME, "area": {"name": s.AREA["name"], "outline": s.AREA["outline"], "box": bounds(s.AREA["outline"])}, "credit": s.CREDIT,
-                               "asked": wanted, "whole": True, "read": d["read"], "priced": d["priced"], "trouble": d["failed"] or d["trouble"]})
+        out["sources"].append({"id": s.ID, "name": s.NAME, "area": {"name": s.AREA["name"], "outline": s.AREA["outline"], "box": reach(s)}, "credit": s.CREDIT,
+                               "asked": wanted, "whole": True, "read": d["read"], "priced": d["priced"], "trouble": d["failed"] or d["trouble"], "failed": bool(d["failed"])})
     return out
 
 

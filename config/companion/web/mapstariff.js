@@ -91,12 +91,14 @@ export function join(costs) {
         fees: same.some(c => c.fees), plan: same.every(c => c.plan) ? "regular" : "" };
   return costs.every(Boolean) ? out : { ...out, more: [...out.more, "not known for all plugs"] };
 }
+// Of a tariff that is written wrong no price: it is an operator's slip, and not the others' end
+function sound(t, now, kw) { try { return one(t, now, kw); } catch { return null; } }
 const valid = (t, { at }) => (t.start || 0) <= at && at < (t.end || Infinity);
 // A connector's: { price, more, fees, plan }, or null: not known. Of several, those for paying on the spot
 export function price(tariffs, now, kw) {
   tariffs = tariffs.filter(t => valid(t, now));
   const spot = tariffs.filter(t => t.type === "AD_HOC_PAYMENT");
-  return join((spot.length ? spot : tariffs).map(t => [t, one(t, now, kw)]).filter(([, w]) => w).map(([t, w]) => ({ ...w, plan: t.type === "REGULAR" ? "regular" : "" })));
+  return join((spot.length ? spot : tariffs).map(t => [t, sound(t, now, kw)]).filter(([, w]) => w).map(([t, w]) => ({ ...w, plan: t.type === "REGULAR" ? "regular" : "" })));
 }
 // For a row: the price, and that there is more to pay from the start
 export const brief = cost => cost ? cost.price + (cost.fees ? " + fees" : "") : "";

@@ -93,7 +93,7 @@ class Finder:
     def __init__(self, trip, kind, lang="", mine=None, connector=""):
         self.trip, self.kind, self.lang, self.mine, self.connector = trip, kind, lang, mine, connector
         self.aside, self.speed, self.off = ASIDE[trip.mode]
-        self.closed, self.trouble, self.outside, self.asked = 0, "", "", 0
+        self.closed, self.trouble, self.outside, self.failed, self.asked = 0, "", "", "", 0
 
     def _row(self, p, seconds, metres, off, leg, charge=None):
         return {**p, "metres": round(metres), "at": round(seconds), "arrive": round(self.trip.there(seconds)), "leg": leg, "charge": charge,
@@ -182,7 +182,7 @@ class Finder:
         """The fast chargers along the way, for a car whose charge lasts or that isn't known"""
         connector, power = cars.fitting(self.mine, self.connector, None, chargers.FAST)
         found = chargers.along(self.trip.way, connector, chargers.FAST if power is None else power, self.aside)
-        self.trouble, self.outside = found["trouble"], found["outside"]
+        self.trouble, self.outside, self.failed = found["trouble"], found["outside"], found["failed"]
         rows, sites = [], [s for s in found["sites"] if s["state"] != "broken" and not self._taken(s, self.trip.places, chargers.NEAR)]
         for s, seconds, metres, off, leg in self.trip.by.passed(sites, self.aside):
             if start <= seconds <= end:
@@ -292,6 +292,8 @@ def suggest(trip, kind, lang="", mine=None, connector="", at=None, before=None, 
         rows = []
     elif kind["id"] == "charge":
         rows = find.strong(start, end)
+        if not rows and find.failed:
+            raise fetch.Error(find.failed)      # there may be some in the country that can't be read
     else:
         around = waytiles.Around(lang)
         rows = find.beside(around, start, end)

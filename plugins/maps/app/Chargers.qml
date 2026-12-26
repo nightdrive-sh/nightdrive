@@ -53,6 +53,7 @@ Item {
         layer.ask(["layer", "--box=" + b.map(v => v.toFixed(2)).join(",")].concat(filter), (d, error) => {
             trouble = error || d.trouble
             if (d) { sites = d.sites; country = d.country; sources = d.sources; asked = b }
+            rested.restart()        // the map may have gone to another country meanwhile
         })
     }
     function box() { return Info.box(map.view, map.width, map.height) }

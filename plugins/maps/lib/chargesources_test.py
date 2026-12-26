@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -21,6 +22,8 @@ import chargeswap  # noqa: E402
 import fetch  # noqa: E402
 import fintraffic  # noqa: E402
 import route_service  # noqa: E402
+import suggest  # noqa: E402
+import tariff  # noqa: E402
 import testcharge  # noqa: E402
 from chargeplan_test import CAR, KM, START, mine, spot, way  # noqa: E402
 
@@ -149,12 +152,45 @@ class Border(unittest.TestCase):
             self.assertRegex(self.plan(600)["trouble"], r"^The route is outside Testland for the first 2[45]\d km, and")
 
     def test_one_country_cant_be_read(self):
-        self.north, self.south = None, [("South too", 60, 200)]
+        self.north = None
         d = self.plan(600)
-        self.assertEqual((d["stops"], d["trouble"]), ([], "No answer."), "not that there are none")
+        self.assertEqual((d["stops"], d["trouble"]), ([], "No answer."), "nor a plan that passes by what may be there")
+        self.assertEqual(self.plan(240)["trouble"], "", "the way doesn't go there")
+        there = way([(spot(0)["lat"], 26.0), (spot(600)["lat"], 26.0)])
+        trip = suggest.Trip(there, [spot(0), spot(600)], "car", [])
+        with self.assertRaisesRegex(fetch.Error, "No answer."):
+            suggest.suggest(trip, "charge", after=trip.seconds * 0.7)
+
+    def test_a_slip_of_one_is_its_own(self):
+        for given in ({"1North": ["f", None]}, {"1North": "f"}, None):
+            with self.subTest(given=given), mock.patch.multiple(testcharge, STATES=60, create=True, states=lambda *_, given=given: (given, None), feed=lambda p: ""), \
+                    mock.patch("sys.stderr"):
+                d = chargers.layer()
+                self.assertEqual((len(d["sites"]), d["trouble"]), (3, chargesources.SLIP))
+        now = datetime(2026, 12, 21, 17, 30)
+        fine = {"currency": "EUR", "elements": [{"priceComponents": [{"type": "ENERGY", "price": 1}]}]}
+        for slip in ({"start": "2026-01-01"}, {"elements": None}, {"elements": [{"priceComponents": [{"type": "ENERGY", "price": "1"}]}]}):
+            self.assertIsNone(tariff.price([{**fine, **slip}], now, 50), slip)
+
+    def test_one_over_its_own_border_opens(self):
+        self.south.append(("At sea", -40, 200))
+        self.assertIn("At sea", [s["stations"][0]["name"] for s in chargesources.known()["sites"]])
+        at = spot(-40, 0.0002)
+        self.assertEqual(chargers.card(at["lat"], at["lng"])["place"]["name"], "At sea")
+
+    def test_a_disk_that_cant_be_written(self):
+        self.calls = 0
+        os.makedirs(chargesources.folder(), mode=0o500)
+
+        def places():
+            self.calls += 1
+            return [], {}
+        with mock.patch.object(fintraffic, "places", places), mock.patch.object(testcharge, "places", places), self.assertRaisesRegex(fetch.Error, "can't be kept"):
+            chargesources.known()
+        self.assertEqual(self.calls, 0, "a country isn't sent for again and again")
 
     def test_one_over_the_border_is_the_other_countrys_to_tell(self):
-        self.south.append(("North by the southern", 400, 200))
+        self.south.append(("North by the southern", 280, 200))
         names = [s["stations"][0]["name"] for s in chargesources.known()["sites"]]
         self.assertEqual(names, ["South", "South too", "North"])
         with mock.patch.dict(os.environ, {"MAPS_CHARGERS": "fintraffic"}):

@@ -62,7 +62,12 @@ class Gone:
 
 def nearby(way):
     """What the sources along a way know (chargesources.known)"""
-    return source.known(source.around(way["line"], chargers.ASIDE))
+    d = source.known(source.around(way["line"], chargers.ASIDE))
+    # Without a country's on the way a plan would pass by what is there, one accepted too, and not say so
+    lost = [s for s in d["sources"] if s.get("failed") and any(source.inside(lng, lat, s["area"]["outline"]) for lng, lat, _ in chargers._thin(way["line"], 1000))]
+    if lost:
+        raise fetch.Error(" ".join(dict.fromkeys(s["trouble"] for s in lost)))
+    return d
 
 
 def _working(site, states):
@@ -327,11 +332,7 @@ def plan(way, places, mine, wish=None):
         if outside:
             raise Unable(outside)
         base = Gone(way, mine)
-        try:
-            found = _kept_to(candidates(way, places, base, mine, now), base, places, mine, wish or {})
-        except Unable as e:
-            # One country's can't be read: that is why, as far as is known
-            raise Unable(now["failed"] or str(e)) from e
+        found = _kept_to(candidates(way, places, base, mine, now), base, places, mine, wish or {})
         if not found:
             return {**none, "trouble": "", "dropped": True}
     except (Unable, fetch.Error) as e:

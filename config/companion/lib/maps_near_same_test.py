@@ -77,7 +77,9 @@ def tariffs():
                              "minPrice": {"afterTaxes": 2.125} if i == 2 else None,
                              "elements": [element(kind, 0.375 + i / 7, rule), element(TYPES[(j + i) % 5], 1.5, other, None), element("ENERGY", 0.3, RULES[(i + 4) % len(RULES)])]}])
     several = [out[1][0], out[7][0], out[40][0]]
-    return [*out, several, [{**out[0][0], "end": 5}], []]
+    fine = {"currency": "EUR", "elements": [element("ENERGY", 0.3, {})]}
+    slips = [[{**fine, **slip}] for slip in ({"minPrice": 5}, {"start": "2026-01-01"}, {"elements": None}, {"elements": [{}]})]
+    return [*out, *slips, several, [{**out[0][0], "end": 5}], []]
 
 
 @unittest.skipUnless(NODE, "needs Node to run the page's scripts")

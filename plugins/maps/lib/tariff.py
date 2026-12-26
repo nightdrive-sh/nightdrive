@@ -102,8 +102,8 @@ def one(tariff, now, kw):
     more += hourly + [f"{line} after charging ends" if " after " not in line else f"{line}, also after charging ends" for line in idle if line not in hourly and line != price]
     if any(p for _, p, _ in _parts(tariff, ("CONGESTION_TIME",))):
         more.append("extra fee at busy times")
-    least = tariff.get("minPrice") or {}
-    if least.get("afterTaxes"):
+    least = tariff.get("minPrice")
+    if isinstance(least, dict) and least.get("afterTaxes"):
         more.append(f"minimum charge {money(least['afterTaxes'], coin)}")
     if not price:
         if not more:
@@ -116,7 +116,18 @@ def one(tariff, now, kw):
 
 def valid(tariff, now):
     """Whether it holds now: a copy a day old may have one that has ended"""
-    return (tariff.get("start") or 0) <= now.timestamp() < (tariff.get("end") or float("inf"))
+    try:
+        return (tariff.get("start") or 0) <= now.timestamp() < (tariff.get("end") or float("inf"))
+    except TypeError:
+        return False
+
+
+def _one(tariff, now, kw):
+    """one(), and of a tariff that is written wrong no price: it is an operator's slip, and not the others' end"""
+    try:
+        return one(tariff, now, kw)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
 
 
 def join(costs):
@@ -136,7 +147,7 @@ def price(tariffs, now, kw):
     "regular" when the operator gives only its regular price."""
     tariffs = [t for t in tariffs if valid(t, now)]
     spot = [t for t in tariffs if t.get("type") == "AD_HOC_PAYMENT"]
-    found = [{**w, "plan": "regular" if t.get("type") == "REGULAR" else ""} for t in spot or tariffs for w in [one(t, now, kw)] if w]
+    found = [{**w, "plan": "regular" if t.get("type") == "REGULAR" else ""} for t in spot or tariffs for w in [_one(t, now, kw)] if w]
     return join(found)
 
 

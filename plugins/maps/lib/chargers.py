@@ -253,7 +253,7 @@ def along(way, connector="", power=0, aside=ASIDE):
         if row:
             out.append({**row, "metres": round(gone * scale), "aside": round(off)})
     out.sort(key=lambda r: r["metres"])
-    return {"sites": out, "read": d["read"], "trouble": d["trouble"], "country": source.covered(d["sources"]), "outside": outside(way, d["sources"])}
+    return {"sites": out, "read": d["read"], "trouble": d["trouble"], "country": source.covered(d["sources"]), "outside": outside(way, d["sources"]), "failed": d["failed"]}
 
 
 def between(places, connector="", power=None, number=0, mine=None):

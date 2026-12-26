@@ -143,7 +143,7 @@ class Chargers(unittest.TestCase):
         line = out + [[lng - 0.0004, 60.20005] for lng, _ in reversed(out)]
         sites = [{"id": str(n), "source": "fintraffic", "lat": 60.201 + n / 2000, "lng": 25.05 + n / 20} for n in range(5)]
         s = chargers.source
-        with mock.patch.multiple(s, known=lambda *_: {"sites": sites, "states": {}, "tariffs": {}, "read": 0, "trouble": "", "sources": []}), \
+        with mock.patch.multiple(s, known=lambda *_: {"sites": sites, "states": {}, "tariffs": {}, "read": 0, "trouble": "", "failed": "", "sources": []}), \
              mock.patch.multiple(chargers, fit=lambda *_: {"x": 1}, named=lambda p: {"id": p["id"]}, operators=lambda p: [], _priced=lambda *_: {}):
             there = chargers.along({"line": out, "metres": 20000})["sites"]
             both = chargers.along({"line": line, "metres": 40000})["sites"]
