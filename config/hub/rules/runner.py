@@ -341,13 +341,13 @@ class Runner:
         """The rules on a location whose phone came or went."""
         for key, c in self.places.waiting():
             now, r, at = self.clock(), self.rules.get(key), c["made"]
-            if r is None or key in self.spent:
+            if r is None or key in self.spent or self.places.again(key, c):
                 continue
             why = self.blocked(r)
             if why and now - at < LATE:
                 continue
             self.places.had(key, c)
-            if now - at > LATER:
+            if now - at > crossings.LATER:
                 log("%s: the phone told of it %d s late: let go" % (key, now - at))
                 continue
             msg = {"t": r["on"], "kind": "event", "src": "hub", "ts": at, "data": {"place": c["place"], "by": "phone"}}

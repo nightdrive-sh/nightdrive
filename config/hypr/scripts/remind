@@ -277,8 +277,8 @@ def cmd_uncancel(a):
 def cmd_fire(a):
     r = take_row(a.id)
     if r:   # one cancelled meanwhile has no row: nothing to say
-        tell(r["id"], r["message"], "", again=bool(r.get("again")), signal=r.get("signal"),
-             row=r)   # the message alone: it's due now, its time needs no saying
+        tell(r["id"], r["message"], rules_rows.note(r), again=bool(r.get("again")), signal=r.get("signal"),
+             row=r)   # a time's has no note: it's due now, its time needs no saying
 
 
 class Host:

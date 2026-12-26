@@ -235,6 +235,15 @@ class Watching(Base):
         os.remove(place_report.key_path())
         self.assertEqual(self.hub({"home": {**good, "made": T + 70}}), [], "no key given yet: nobody can have signed")
 
+    def test_one_from_the_hub_goes_back_for_the_rules_there(self):
+        """Its file leaves the Hub as it is done here, maybe before a rule there has had it (#5736)."""
+        on, real = [], place_report.pass_on
+        place_report.pass_on = lambda *a: on.append(a)
+        self.addCleanup(setattr, place_report, "pass_on", real)
+        self.watch(T, here=["work"])
+        self.hub({"home": self.signed("arrive", T + 60, left=T - HOUR), "work": {"event": "leave", "made": T + 70}})
+        self.assertEqual(on, [("home", {"event": "arrive", "made": T + 60, "left": T - HOUR})], "the unsigned one doesn't")
+
     def test_a_kept_file_isnt_done_again(self):
         """Signed as it is: the phone's own entry, with the time of its last crossing, goes as it stops watching"""
         self.watch(T, here=["work"])

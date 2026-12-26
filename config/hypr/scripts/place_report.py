@@ -97,7 +97,7 @@ def event(d, now=None, send=None, by_hub=False):
             if send("place." + what, {"place": name, "by": "phone"}, "event", min(made, now)) is False:
                 raise NoBus("the signal bus isn't up: not told yet")      # nothing of it is kept: locked_state
         place_check.tell_phone(state, now, send, place_check.bus_started())
-    if crossing and not by_hub:
+    if crossing:            # one from the Hub too: its file goes from there now, maybe before a rule there has had it
         pass_on(name, crossing)
     place_check.log(f"{what} {name} (phone{'' if told else ', not told'})")
     return {"place": name, "event": what, "told": told}

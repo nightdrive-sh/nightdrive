@@ -247,6 +247,29 @@ def told_at(row):
     return at if number(at) and at >= since(row) and isinstance(s.get("to"), list) and s["to"] else None
 
 
+def told_there(rows):
+    """The ids of the locations' reminders a phone has from the Hub and that still wait here. This computer may never hear
+    of that coming (the phone left again before it woke), so they are told by this and not by the next coming."""
+    return [r["id"] for r in rows if is_placed(r) and not r.get("again") and not r.get("state") and told_at(r)]
+
+
+def show_told():
+    """After a sync: those shown here, open until Done. Each by `remind fire`, on its own, as it may wait for the unlock.
+    Before the session's bus is up they wait for the login's restore."""
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    if not on() or not ids("sent") or not base or not os.path.exists(os.path.join(base, "nightdrive/signals.sock")):
+        return
+    import rules_rows
+    import actions
+    with rules_rows.locked("remind") as rows:
+        # late: settle has it already, and its own sync comes here too
+        mine = [i for i in told_there(rows) if not any(r["id"] == i and r.get("late") for r in rows)]
+    for rid in mine:
+        subprocess.Popen(actions.own_scope([os.path.join(rules_rows.SCRIPTS, "remind"), "fire", rid]),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+
+
 def told(row):
     """What remind.came says of a phone that knows already (config/companion/lib/pushwatch.py): {} when none does. row:
     the reminder's as it was claimed, or None (a rule's). A comeback always goes."""

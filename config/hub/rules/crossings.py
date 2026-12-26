@@ -20,6 +20,8 @@ import rules_hub_check as check
 
 AWAY = 10 * 60            # s out before coming back counts
 SAME = 15 * 60            # s between two words of one crossing, when nothing says when the phone went
+RETOLD = 2 * 3600         # s: the same for a leaving, when no coming between them is known (the phone doesn't say when it came)
+LATER = 3600              # s after a crossing that a notification still goes
 LATE = 10 * 60            # s after a crossing that a device is still switched: a phone just home may look for its network
 FILE = re.compile(r"places/([A-Za-z0-9_-]{1,64})/[A-Za-z0-9_-]{1,64}\.json|came/([A-Za-z0-9_-]{1,64})\.json")
 
@@ -65,27 +67,41 @@ def first(rows, waits):
     return next((c for c in rows if c["event"] == on and fold(c["place"]) == place and c["made"] >= since), None)
 
 
-def again(c, last):
-    """Whether the crossing is the one had at `last` (0: none yet), told by another or later."""
+def again(c, last, came=None):
+    """Whether the crossing is the one had at `last` (0: none yet), told by another or later. came: the phone's last known
+    coming to that location, for a leaving that doesn't say it."""
     if not last:
         return False
     if c["made"] <= last:
         return True
     if c["event"] == "arrive":
         return c["left"] <= last if c["left"] is not None else c["made"] <= last + SAME
-    return c["made"] <= last + SAME or c["arrived"] is not None and c["arrived"] <= last
+    if c["arrived"] is not None:
+        return c["arrived"] <= last
+    if came is not None and came > last:
+        return False
+    return c["made"] <= last + (SAME if came is None else RETOLD)
 
 
 class Rules:
     """The rules that wait for a location, and which crossing each has had. A rule new here has none from before it, or
-    marking one while at home would run it at once; at the service's start those of the last LATE s still count."""
+    marking one while at home would run it at once. At the service's start those of the last hour still count, as each run
+    is noted on the Hub, but of a rule with a condition only the last LATE s: one that didn't hold leaves no note. A Hub
+    out of reach (no files) forgets nothing, so what happened meanwhile counts once it is back."""
 
     def __init__(self):
         self.kept, self.rows = {}, {}      # rule → {goes, base, last}; host → its crossings
+        self.came = {}                     # (host, location) → the phone's last known coming
 
     def load(self, files, rules, ran, now, starting):
         """rules: {HOST/ID: rule}, ran: {HOST/ID: its last run}."""
         self.rows, kept = read(files), {}
+        for host, rows in self.rows.items():
+            for c in rows:
+                at = (host, fold(c["place"]))
+                self.came[at] = max(self.came.get(at, 0), (c["made"] if c["event"] == "arrive" else c["arrived"]) or 0)
+        if not files:
+            return
         for key, r in rules.items():
             goes = check.location(r)
             if goes is None:
@@ -93,7 +109,7 @@ class Rules:
             old = self.kept.get(key)
             if old is None or old["goes"] != goes:
                 made = r["created"] if when(r.get("created")) else 0
-                old = {"goes": goes, "base": max(now - LATE, min(now, made)) if starting else now, "last": 0}
+                old = {"goes": goes, "base": max(now - (LATE if r.get("while") else LATER), min(now, made)) if starting else now, "last": 0}
             kept[key] = dict(old, last=max(old["last"], ran.get(key, 0)))
         self.kept = kept
 
@@ -103,8 +119,12 @@ class Rules:
         for key, k in self.kept.items():
             event, place = k["goes"]
             out += [(key, c) for c in self.rows.get(key.partition("/")[0], ())
-                    if (c["event"], fold(c["place"])) == (event, place) and c["made"] > k["base"] and not again(c, k["last"])]
+                    if (c["event"], fold(c["place"])) == (event, place) and c["made"] > k["base"] and not self.again(key, c)]
         return sorted(out, key=lambda x: x[1]["made"])
+
+    def again(self, key, c):
+        """Whether the rule has had this one: asked again as each is taken, as the one before may be the same."""
+        return again(c, self.kept[key]["last"], self.came.get((key.partition("/")[0], fold(c["place"]))) or None)
 
     def had(self, key, c):
         self.kept[key]["last"] = max(self.kept[key]["last"], c["made"])

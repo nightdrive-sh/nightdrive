@@ -223,7 +223,14 @@ def not_open_yet(s, rid, action, at=None):
     time passed while the computer slept or was off: just woken it asks the Hub first, and started again it is told only
     at the first unlock (#5734). → its row; dies when there is none."""
     import remind_answers
-    r = remind_answers.answer_waiting(s, rid, {"action": action, "at": at, "made": time.time()}, skew=0)
+    answer = {"action": action, "at": at, "made": time.time()}
+    r = remind_answers.answer_waiting(s, rid, answer, skew=0)
+    if r is None and s.remind_hub.on():
+        with s.state() as waiting:
+            placed = any(x["id"] == rid and s.remind_hub.is_placed(x) for x in waiting)
+        if placed:          # only the Hub knows whether it told a location's, and this computer may have just woken
+            s.remind_hub.ask()
+            r = remind_answers.answer_waiting(s, rid, answer, skew=0)
     if r is False:
         die("The timer didn't start")
     if r is None:

@@ -108,6 +108,42 @@ class Reminders(Case):
         self.a.only()
         self.assertEqual(({}, {}), self.a.lists())
 
+    def test_done_straight_to_the_computer_that_just_woke(self):
+        rid = self.add()
+        self.assertIn("No open reminder", self.a.remind("done", rid, ok=False).stderr, "it hasn't come anywhere")
+        self.phone()
+        self.past()                     # the computer hasn't synced since: only the Hub knows
+        self.assertEqual({}, self.a.folder("sent"))
+        self.a.remind("done", rid)
+        self.assertEqual((({}, {}), []), (self.a.lists(), self.a.came()))
+
+    def test_the_phone_left_again_before_the_computer_woke(self):
+        """This computer never hears of the coming: what the Hub told shows here all the same, once."""
+        rid = self.add()
+        self.phone()
+        self.past()
+        self.phone("leave", ago=0, left=None)
+        self.a.only()
+        self.assertEqual({rid}, set(self.a.lists()[1]), "no session's bus yet")
+        os.makedirs(os.path.join(self.a.env["XDG_RUNTIME_DIR"], "nightdrive"))
+        with open(os.path.join(self.a.env["XDG_RUNTIME_DIR"], "nightdrive/signals.sock"), "w"):
+            pass
+        self.a.only()
+        end = time.time() + 20
+        while not self.a.came() and time.time() < end:
+            time.sleep(0.2)
+        self.assertEqual(["hub"], [c.get("told_by") for c in self.a.came()])
+        self.assertEqual(({rid}, set()), tuple(map(set, self.a.lists())))
+
+    def test_the_login_shows_what_the_hub_told(self):
+        rid = self.add()
+        self.phone()
+        self.past()
+        self.a.only()
+        self.a.remind("restore")
+        self.assertEqual({rid}, set(self.a.lists()[0]))
+        self.assertEqual(["hub"], [c.get("told_by") for c in self.a.came()])
+
     def test_what_doesnt_count(self):
         self.add()
         for word in ({"event": "leave"}, {"place": "work"}, {"left": 300}, {"ago": 3 * HOUR}, {"ago": 13 * HOUR}):
@@ -151,6 +187,10 @@ class Reminders(Case):
         self.assertIn("rules update", r.stderr, "the service set up here is from before")
         with open(self.a.path("service.json")) as f:
             self.a.put("service.json", dict(json.load(f), rules=2))
+        r = subprocess.run([*rules, *add], env=self.a.env, capture_output=True, text=True)
+        self.assertIn("places notice", r.stderr, "nobody tells of the phone there")
+        with open(os.path.join(self.a.home, ".local/state/nightdrive/places-seen.json"), "w") as f:
+            json.dump({"phones": {"p": {"name": "iPhone", "places": {"home": {"here": True}}}}}, f)
         r = subprocess.run([*rules, *add], env=self.a.env, capture_output=True, text=True, check=True)
         self.assertEqual("True", says())
         self.a.only()
@@ -209,6 +249,38 @@ class Rules(RunnerCase):
         self.now += 5 * HOUR
         self.phone(r, "leave", path="came/a.json", arrived=self.now - HOUR)
         self.assertEqual(2, len(self.titles()))
+
+    def test_two_words_of_one_at_once(self):
+        r = self.runner(self.rule(), now=self.NOW)
+        self.files["came/a.json"] = {"places": {"home": {"event": "arrive", "made": self.NOW - 5, "left": self.NOW - HOUR}}}
+        self.phone(r, left=self.NOW - HOUR - 90)
+        self.assertEqual(1, len(self.titles()))
+
+    def test_leaving_told_again_much_later_and_a_real_one_soon(self):
+        r = self.runner(self.rule(on="place.leave"), now=self.NOW)
+        self.phone(r, "leave", path="came/a.json", arrived=self.NOW - 9 * HOUR)
+        self.now += 1800
+        self.phone(r, "leave", ago=600)
+        self.assertEqual(1, len(self.titles()), "the phone doesn't say when it came")
+        self.phone(r, "leave", ago=0, path="came/a.json", arrived=self.now - 700)
+        self.assertEqual(2, len(self.titles()), "it came between: another leaving")
+
+    def test_what_came_while_the_hub_was_away_or_the_service_down(self):
+        r = self.runner(self.rule(), now=self.NOW)
+        r.stop("gone")
+        r.take_in()
+        self.phone(r, ago=60)
+        self.assertEqual(1, self.titles().count("At home"))
+        dark = {"topic": check.TOPIC, "key": "sun.sun", "field": "state", "op": "eq", "value": "on"}
+        came = {"places/a/p.json": {"places": {"home": {"event": "arrive", "made": self.NOW - 1800}}}}
+        r = self.runner(self.rule(), now=self.NOW, ran=came)
+        r.tick()
+        self.assertEqual(["At home"], self.titles())
+        house = House()
+        r = self.runner(self.rule(LIGHT, **{"while": [dark]}), home=house, now=self.NOW, ran=came)
+        self.came(r, "on", "sun.sun")
+        r.tick()
+        self.assertEqual(([], []), (house.done, self.titles()), "its condition may not have held then")
 
     def test_nothing_is_switched_late(self):
         house = House()

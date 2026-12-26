@@ -91,6 +91,10 @@ class RemindRule(apps.Rule):
             self.hand_on(REMIND, "answers")
         if r.ids("places"):         # after the answers: an arrival may bring a reminder one of them put off
             self.hand_on(PLACES, "phone", "hub")
+        try:
+            r.show_told()
+        except Exception as e:      # noqa: BLE001: the sync itself went
+            print("remind: %r" % e, file=sys.stderr, flush=True)
 
     @staticmethod
     def hand_on(script, *args):

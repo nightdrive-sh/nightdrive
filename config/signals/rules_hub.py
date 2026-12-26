@@ -17,6 +17,7 @@ that has Home Assistant's token: rules_ha_setup.py).
 """
 import os
 import shutil
+import sys
 import time
 
 import remind_hub
@@ -70,10 +71,24 @@ def missing(rule, new=True):
     if check.location(rule) and not knows_places(s["ha"] if check.needs_home(rule) else s):
         return ("The Hub's service is from before rules on a location: "
                 + SETUP % (where(), "ha update" if check.needs_home(rule) else "update"))
+    name = check.location(rule) and next(c["value"] for c in rule["if"] if c.get("field") == "place")
+    if name and not watched(name):
+        return (f"No phone is followed at {name}, and only its coming and going is known there: turn it on in Companion "
+                f"on the phone (the computers' screen), or: nightdrive places notice {name}")
     kinds = {a["type"] for a in rule["do"]}
     if "notify" in kinds and (new or "tool" not in kinds) and not has_phone():
         return "No phone gets this computer's notifications, and the Hub's go nowhere else: Companion › Notifications"
     return ""
+
+
+def watched(name):
+    """Whether Companion on a phone, or this computer for it, tells of the phone at the location."""
+    scripts = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../hypr/scripts"))
+    if scripts not in sys.path:
+        sys.path.append(scripts)
+    import place_check
+    import place_phone
+    return any(n.casefold() == name.strip().casefold() for n in place_phone.watched(place_check.read_state()))
 
 
 def knows_places(service):

@@ -85,16 +85,21 @@ def restore(s):
     first: the phone may have them, done or put off already (remind_hub.settle, #5733)."""
     s.remind_hub.settle()
     now = time.time()
+    there = set()
 
     def due(r):
         if "on" not in r:
             return r["at"] <= now
+        if r["id"] in there:
+            return True             # the phone has it from the Hub: it came, whatever this computer saw
         end = events.deadline(r)
         if end is not None and end <= now and r.get("state") is None:
             r["expired"] = True   # told with its note: the week went by while away
             return True
         return r.get("state") == "unlock" or r["on"] == "login" and events.ready(r, now)
 
+    with s.state() as rows:
+        there.update(s.remind_hub.told_there(rows))
     opened = open_all(s, take(s, due))   # at once: until then the phone's answer finds nothing
     with s.state() as rows:
         for r in rows:
