@@ -33,8 +33,11 @@ def _field(number, value):
     return _number(number << 3) + _number(value) if isinstance(value, int) else _number(number << 3 | 2) + _number(len(value)) + value
 
 
-def tile(z, x, y, places=PLACES):
+def tile(z, x, y, places=PLACES, towns=()):
+    """The poi layer's places, or in a tile of the whole region the towns, (class, name, metres north and east of the middle)"""
     keys, values, features = ["class", "subclass", "name", "name:fi", "rank"], [], b""
+    if z < 14:
+        places = [(f"N{i}", kind, name, north, east, None) for i, (kind, name, north, east) in enumerate(towns, 1)]
     for number, subclass, name, north, east, _ in places:
         lat = MIDDLE[0] + north / 111320
         lng = MIDDLE[1] + east / (111320 * math.cos(math.radians(MIDDLE[0])))
@@ -51,18 +54,20 @@ def tile(z, x, y, places=PLACES):
         body = _field(1, int(number[1:]) * 10 + " NWR".index(number[0])) + _field(2, b"".join(map(_number, tags))) + _field(3, 1) \
             + _field(4, b"".join(map(_number, [9, *zigzag])))
         features += _field(2, body)
-    layer = _field(1, b"poi") + features + b"".join(_field(3, k.encode()) for k in keys) \
+    layer = _field(1, b"poi" if z >= 14 else b"place") + features + b"".join(_field(3, k.encode()) for k in keys) \
         + b"".join(_field(4, _field(1, v.encode()) if isinstance(v, str) else _number(2 << 3 | 5) + struct.pack("<f", v)) for v in values) + _field(5, 4096)
     return _field(3, _field(1, b"water") + _field(5, 4096)) + _field(3, layer)
 
 
 def start(test):
     """Runs until the test ends: its address, and what it was asked, [(path, query, User-Agent)]. asked.refuse: the paths'
-    beginnings it answers with a 503; asked.gone: a tile address that is no more."""
+    beginnings it answers with a 503; asked.gone: a tile address that is no more; asked.places and asked.towns: others than those
+    here (tile)."""
     class Asked(list):
         refuse = ()
         gone = "/old/"
         week = "new"
+        places, towns = None, ()            # None: PLACES
     asked = Asked()
 
     class Service(BaseHTTPRequestHandler):
@@ -76,9 +81,9 @@ def start(test):
             elif url.path == "/planet":
                 body = json.dumps({"tiles": [f"http://127.0.0.1:{self.server.server_port}/{asked.week}/{{z}}/{{x}}/{{y}}.pbf"]}).encode()
             elif url.path.startswith("/new/"):
-                body = gzip.compress(tile(*(int(v) for v in url.path[5:-4].split("/"))))
+                body = gzip.compress(tile(*(int(v) for v in url.path[5:-4].split("/")), asked.places or PLACES, asked.towns))
             elif url.path == "/lookup":
-                known = {p[0]: p for p in PLACES if p[5] is not None}
+                known = {p[0]: p for p in asked.places or PLACES if p[5] is not None}
                 body = json.dumps([self.place(known[i]) for i in query["osm_ids"].split(",") if i in known]).encode()
             else:
                 status = 404

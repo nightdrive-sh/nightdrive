@@ -36,6 +36,7 @@ LOOKED, ASKED = 12, 3   # groups of spots, and requests for hours, at most
 OTHERS = 5
 CALLS = 4               # ways asked of the route service for one proposal, at most
 BESIDE = 800            # metres: two places as near each other take as long to go to
+SAME = 30               # metres
 CLEAR = 120             # seconds: another that may be this much better isn't worth asking about
 FULL = 80               # per cent: what a charger is stopped at for, when the plan doesn't need it
 
@@ -230,11 +231,12 @@ def weighed(trip, rows, target, mine, calls=CALLS):
 
 
 def apart(rows):
-    """Not five of one yard: two a spot at most, by turns"""
+    """Not five of one yard: two a spot at most, and one that is on the map twice once"""
     out = []
     for r in rows:
         beside = [o for o in out if abs(o["at"] - r["at"]) < 240]
-        if len(beside) < (3 if r["charge"] else 2) and not any(o["name"] == r["name"] and abs(o["at"] - r["at"]) < 240 for o in out):
+        if len(beside) < (3 if r["charge"] else 2) \
+                and not any(o["name"] == r["name"] or services.metres((o["lat"], o["lng"]), (r["lat"], r["lng"])) < SAME for o in beside):
             out.append(r)
     return out
 

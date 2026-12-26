@@ -57,7 +57,8 @@ Item {
     property var listed: null
     // The route's charging stops always, with the layer off too: those proposed (ChargePlan) and those accepted. A place of the
     // route's has no state of its own, so it is read for them; rows: the latest known, by its point
-    readonly property var proposed: route.plan ? route.plan.marked : []
+    property var suggested: []          // the one a stop is suggested at (SuggestStops) and the others, rows of suggest.py's
+    readonly property var proposed: (route.plan ? route.plan.marked : []).concat(suggested)
     readonly property var accepted: route.charged && !route.picking ? route.places.filter(p => p && p.charge).map(spot) : []
     readonly property string points: JSON.stringify(accepted)
     // Where the charger of a place of the route's is: a place of the user's own may be some way off the one it is charged at
@@ -85,7 +86,8 @@ Item {
     // The picked one's, or null. A saved place may be a little off its site (lib/chargers.py's NEAR) until its card has told
     // which it is; one the filter leaves out has its mark from the card
     readonly property var mark: {
-        if (marks && opened) return marks.find(s => route.same(opened, { lng: s[0], lat: s[1] })) || null
+        const open = opened || suggested[0]
+        if (marks && open) return marks.find(s => route.same(open, { lng: s[0], lat: s[1] })) || null
         if (!marks || !isOne(lookup.place) && !(lookup.place && lookup.place.kind === osmKind)) return null
         const own = card ? card.mark : null, at = own || [lookup.place.lng, lookup.place.lat]
         let best = null, least = own ? 1 : 60

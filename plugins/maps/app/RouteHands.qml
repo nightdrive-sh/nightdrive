@@ -1,4 +1,6 @@
 import QtQuick
+import qs
+import qs.kit
 import "Stops.js" as Stops
 
 // What the window's keys, clicks and buttons do to an open route: its places given, moved and taken away, its ways and steps gone
@@ -17,6 +19,25 @@ Item {
     required property Item keys
     required property Item search
 
+    // Stops suggested on the way: made with the first route
+    readonly property QtObject ideas: suggester.item
+    AppLater { id: suggester; under: root; file: Qt.resolvedUrl("SuggestStops.qml"); given: () => ({ hands: root }) }
+    Connections { target: root.route; function onOpenChanged() { if (root.route.open) suggester.made() } }
+    readonly property var suggestKeys: {
+        const out = { ",": () => ideas && ideas.shift(-1) ? undefined : keys.pass, ".": () => ideas && ideas.shift(1) ? undefined : keys.pass }
+        for (const k of ideas ? ideas.kinds : []) if (k.key) out[k.key] = () => { if (!ideas.ready) return keys.pass; ideas.press(k) }
+        return out
+    }
+    // The tile open on the map, a charging stop's or a suggestion's: closed, and whether there was one
+    function closeTile() { if (ideas && ideas.close()) return true; const was = !!charge.at; charge.close(); return was }
+    function change() { return !!ideas && ideas.change() || charge.change() }
+    // A click on a charger that is the route's: proposed, suggested or accepted
+    function opens(at) { if (ideas && ideas.pickAt(at)) return true; const its = charge.has(at); if (its) charge.show(at); return its }
+    // The places taken with a charging stop, as the map marks the favourites, once they don't lie on the charger's mark; one clicked
+    readonly property bool close: !!map.view && map.view.zoom >= 14.5
+    readonly property var nears: route.open && !route.picking && close ? route.places.filter(p => p && p.near).map(p => ({ key: "near:" + p.near.id, name: p.near.name, glyph: Icons.g(p.near.glyph || "map-pin"), lng: p.near.lng, lat: p.near.lat })) : []
+    function openNear(key) { const p = route.places.find(p => p && p.near && "near:" + p.near.id === key); if (p) lookup.pick(p.near, true) }
+
     readonly property int ways: route.places.length         // where the ways begin among the rows, and what comes under them
     readonly property int planned: ways + route.routes.length       // the chargers proposed, if any
     readonly property int under: planned + route.planned.length
@@ -30,6 +51,7 @@ Item {
     function go(i) {
         if (i < ways) { goPlace(i); return }
         route.spot = -1
+        if (ideas) ideas.drop()
         near = i - planned
         if (near >= 0 && (near < places.length || win.charging)) { if (near < route.planned.length) charge.show(places[near], near); else if (places[near]) lookup.pick(chargers.bare(places[near]), true); return }
         charge.close()
@@ -44,7 +66,7 @@ Item {
     function goPlace(i) {
         const p = route.places[i]
         if (!p) return
-        charge.close()
+        closeTile()
         route.spot = i
         map.toSee(p)
     }
@@ -75,6 +97,7 @@ Item {
     readonly property bool addable: open && !!lookup.place && route.fits(lookup.place)
     function add() {
         if (!open) return
+        if (ideas && ideas.place) { ideas.accept(); return }
         if (charge.proposed) { charge.accept(); return }
         if (route.full) { toast.show("A route can have up to " + route.most + " stops"); return }
         if (!lookup.place) { route.chooseStop(); return }
@@ -99,7 +122,8 @@ Item {
         return { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode,
                  busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge,
                  plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, wish: route.plan.wish, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) },
-                 tile: !charge.stop ? null : { name: charge.stop.name, kw: charge.stop.kw, state: charge.stop.state, arrive: charge.stop.arrive, leave: charge.stop.leave, place: charge.place, ready: charge.ready } }
+                 tile: !charge.stop ? null : { name: charge.stop.name, kw: charge.stop.kw, state: charge.stop.state, arrive: charge.stop.arrive, leave: charge.stop.leave, place: charge.place, ready: charge.ready },
+                 suggested: ideas ? ideas.told() : null, nears: route.places.filter(p => p && p.near).map(p => [p.name, p.near.name, p.near.metres]) }
     }
     // An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`
     function back(trip, before, otherwise) {

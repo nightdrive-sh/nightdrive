@@ -4,18 +4,26 @@ import qs.kit
 import "MapMath.js" as M
 
 // The route in a line over the map, while the sidebar with its steps is away (a narrow window, or hidden): how, how long and
-// how far. A click opens the steps.
+// how far, and the buttons for a stop on the way under it. A click opens the steps.
 AppFloatCard {
     id: root
     required property QtObject route
+    property QtObject ideas: null       // SuggestStops
+    readonly property bool suggests: !!ideas && !route.picking && !!route.way
     readonly property var way: route.way
     property real room: 400             // the width it may take
     signal opened()
-    width: row.width + 20; height: 44
+    width: Math.max(row.width + 20, suggests ? Math.min(room, 270) : 0); height: 44 + (bar.item ? bar.height + 12 : 0)
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.opened(); onWheel: w => w.accepted = true }
+    Loader {
+        id: bar
+        x: 12; y: 44; width: parent.width - 24
+        active: root.suggests
+        sourceComponent: SuggestBar { c: root.c; ideas: root.ideas }
+    }
     Row {
         id: row
-        x: 14; height: parent.height
+        x: 14; height: 44
         spacing: 10
         Text {
             anchors.verticalCenter: parent.verticalCenter

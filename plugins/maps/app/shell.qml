@@ -10,7 +10,7 @@ import "Stops.js" as Stops
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, changed by RouteHands);
-// the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal, its stops taken by ChargeStops, one opened on the map ChargeTile);
+// the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal, its stops taken by ChargeStops, one opened on the map ChargeTile); a stop suggested SuggestStops, made by RouteHands;
 // where this computer is Here (asked for by HereAsk, its words HereCard);
 // services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
@@ -248,7 +248,7 @@ ShellRoot {
                 does: ({
                     move: d => map.pan(0, d),
                     close: () => {
-                        if (route.picking) route.cancel(); else if (charge.at) charge.close()
+                        if (route.picking) route.cancel(); else if (stops.closeTile()) return
                         else if (lookup.place) lookup.close()
                         else if (services.on) services.close()
                         else if (route.open) route.close()
@@ -271,7 +271,7 @@ ShellRoot {
                     "delete": i => win.dropRow(i), views: i => keys.does.views(i), rename: () => win.keepPlace(),
                     open: i => { if (nav.steps && route.spot >= 0) { route.choosePlace(route.spot); return } if (win.blank && !route.open) { win.askAddress(win.blank); return } if (!route.picking || win.pointed < 0) return keys.pass; win.goNav(win.pointed) }
                 })
-                own: ({
+                own: Object.assign({
                     f: () => win.keepPlace(),
                     "⇧R": () => stops.start(lookup.place),
                     "⇧H": () => stops.goHome(),
@@ -281,7 +281,7 @@ ShellRoot {
                     "<": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart - 5) },
                     ">": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart + 5) },
                     "⇧N": () => { if (!route.plan || !route.plan.found) return keys.pass; charge.addAll() },
-                    "⇧X": () => charge.change() ? undefined : keys.pass,
+                    "⇧X": () => stops.change() ? undefined : keys.pass,
                     "⇧W": () => { if (!route.charged) return keys.pass; Prefs.setWinter(!Prefs.winter) },
                     w: () => card.item ? card.item.openWebsite() : keys.pass,
                     "←": () => map.pan(-1, 0), "→": () => map.pan(1, 0),
@@ -294,9 +294,9 @@ ShellRoot {
                     e: () => win.showChargers(),
                     "⇧P": () => { if (!chargers.on) return keys.pass; chargers.turnPower() },
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
-                })
+                }, stops.suggestKeys)
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], "⇧X": own["⇧X"], e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
+                navOwn: Object.assign({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], "⇧X": own["⇧X"], e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] }, stops.suggestKeys)
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -308,7 +308,7 @@ ShellRoot {
                 z: 1
                 c: win.look
                 favourites: favourites; rows: win.mine; route: route; recents: win.recents; index: win.navIndex
-                chargers: chargers; charging: win.charging; services: services
+                chargers: chargers; charging: win.charging; services: services; ideas: stops.ideas
                 onSideAsked: yes => win.showBeside(yes)
                 onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onStopRemoved: i => stops.remove(i); onStopAsked: { lookup.close(); charge.close(); stops.add() } onReturnAsked: stops.goBack(); onChargingAsked: charge.addAll()
@@ -335,7 +335,7 @@ ShellRoot {
                 step: route.way && route.step >= 0 ? route.way.steps[route.step] : null
                 // Not a saved charging point's while it is the picked one of the layer's, which has one of its own
                 marks: favourites.list.filter(f => !(chargers.mark && f === win.favourite) && f !== win.herePlace)
-                    .map(f => ({ key: f.key, name: f.name, glyph: Icons.g(f.glyph || "map-pin"), lng: f.lng, lat: f.lat }))
+                    .map(f => ({ key: f.key, name: f.name, glyph: Icons.g(f.glyph || "map-pin"), lng: f.lng, lat: f.lat })).concat(stops.nears)
                 here: !here.spot ? null : Object.assign({}, here.spot, { name: win.herePlace ? win.herePlace.name : here.spot.place, key: win.herePlace ? win.herePlace.key : "" })
                 seeking: here.busy
                 onHereAsked: win.goHere()
@@ -345,25 +345,25 @@ ShellRoot {
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + creditRoom : chip.visible ? height - chip.y - 30 : 0
                 chargers: chargers.marks; layered: chargers.on; charger: chargers.mark
-                services: services.marks; service: services.mark
-                onServiceAsked: (id, spot) => win.goService((services.found || []).find(p => p.id === id), true)
+                services: services.marks || stops.ideas && stops.ideas.marks; service: services.mark || stops.ideas && stops.ideas.mark
+                onServiceAsked: (id, spot) => stops.ideas && stops.ideas.pickId(id) || win.goService((services.found || []).find(p => p.id === id), true)
                 onLightAsked: win.turnLight()
                 onChargersAsked: win.showChargers()
                 // A right click on a favourite's mark: its row's menu, also on the picked charging point's, which is there in its stead
                 onChargerAsked: (at, spot) => {
                     const m = chargers.mark
-                    if (route.picking) stops.give(route.pointAt(at)); else if (charge.has(at)) charge.show(at)
+                    if (route.picking) stops.give(route.pointAt(at)); else if (stops.opens(at)) return
                     else if (spot && win.favourite && m && m[0] === at.lng && m[1] === at.lat) menu.made().openFor(win.favourite, false, map, spot)
                     else { chargers.pick(at); map.clear(at) }
                 }
                 onMarkAsked: (key, spot) => {
                     const f = favourites.list.find(f => f.key === key)
-                    if (!f) return
+                    if (!f) { stops.openNear(key); return }
                     if (route.picking) stops.give(f)
                     else if (spot) menu.made().openFor(f, false, map, spot)
                     else win.goFavourite(f, true)
                 }
-                onAsked: at => { if (route.picking) { stops.give(route.pointAt(at)); return } if (charge.at) { charge.close(); return } map.clear(at); lookup.here(at) }
+                onAsked: at => { if (route.picking) { stops.give(route.pointAt(at)); return } if (stops.closeTile()) return; map.clear(at); lookup.here(at) }
                 onWayAsked: i => route.show(i)
                 AppFloatCard {
                     id: opener
@@ -457,7 +457,7 @@ ShellRoot {
                 RouteChip {
                     id: chip
                     c: win.look
-                    route: route
+                    route: route; ideas: stops.ideas
                     visible: route.open && !keys.navShown && !(map.slim && card.visible)
                     x: map.slim ? 12 : 16; y: map.height - (map.slim ? Math.max(60, map.creditRoom) : 60) - height
                     room: map.width - x - map.toolsRoom       // a low window has the buttons down to it

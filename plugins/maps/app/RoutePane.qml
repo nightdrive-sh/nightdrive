@@ -11,6 +11,7 @@ ColumnLayout {
     id: root
     required property QtObject c
     required property QtObject route
+    property QtObject ideas: null       // SuggestStops
     property int index: -1              // the row of the sidebar's the keys are on
     property bool active: false
     readonly property int ways: route.places.length      // the rows before the ways
@@ -110,6 +111,12 @@ ColumnLayout {
                 }
             }
         }
+    }
+    Loader {
+        Layout.fillWidth: true
+        Layout.leftMargin: root.c.inset + 12; Layout.rightMargin: root.c.inset; Layout.topMargin: 8; Layout.bottomMargin: 4
+        active: !!root.ideas && !root.route.picking && !!root.route.way; visible: active
+        sourceComponent: SuggestBar { c: root.c; ideas: root.ideas }
     }
     // Made only when the charge doesn't last
     Loader {

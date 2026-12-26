@@ -8,7 +8,7 @@ Your favourites are in the sidebar and on the map, each with its icon (Home a ho
 
 It is on your phone and iPad too, in [Companion](../../docs/companion.md#more-views): the map, the search, services nearby, charging points and your places, with directions in Apple Maps or Google Maps.
 
-It gives directions from one place to another by car, by bike or on foot, step by step.
+It gives directions from one place to another by car, by bike or on foot, step by step, and [suggests a stop](#suggested-stops) on the way: a charger, food or a cafe.
 
 For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route. Tell it [your car](#your-electric-car), and a route tells how much charge is left on arrival, and [where to charge](#charging-stops) when it isn't enough.
 
@@ -58,7 +58,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's ends and stops to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card, ask for them in the terminal or open a route your car's charge isn't enough for. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. In Companion the phone asks OpenFreeMap, Photon, Nominatim and Fintraffic itself, without telling them your computer's name. Their answers are kept in `~/.cache/nightdrive/maps`, Recents and the favourites as last seen in `~/.local/state/maps`.
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a [suggested stop](#suggested-stops) is looked for the same way around a few spots of the route, only when you press its button; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's ends and stops to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card, ask for them in the terminal or open a route your car's charge isn't enough for. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. In Companion the phone asks OpenFreeMap, Photon, Nominatim and Fintraffic itself, without telling them your computer's name. Their answers are kept in `~/.cache/nightdrive/maps`, Recents and the favourites as last seen in `~/.local/state/maps`.
 
 ## Services nearby
 
@@ -82,7 +82,7 @@ The empty search (`/`) has a button for each kind: restaurants, cafes, petrol st
 
 ## With Claude
 
-Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?", "where should I charge on the way to Rovaniemi?"), and saves a place in Favourites, with Undo.
+Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?", "where should I charge on the way to Rovaniemi?", "where could we eat on the way?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Locations are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
@@ -107,7 +107,9 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `j` `k` in the sidebar | Next, previous place, route or step |
 | `<` `>` | With [your electric car](#your-electric-car): less, more charge at the start |
 | `⇧N` | Add all the [charging stops](#charging-stops) proposed |
-| `n` `⇧X` `d` | With a charging stop open on the map: accept it, change it to another charger, or remove one on the route |
+| `n` `⇧X` `d` | With a charging stop open on the map: accept it, change it to another charger, or remove one on the route. With a [suggested stop](#suggested-stops): accept, change |
+| `⇧E` `⇧F` `⇧K` | [Suggest a stop](#suggested-stops): Charge, Food, Cafe |
+| `,` `.` | Look earlier, later on the route than the stop suggested |
 | `⇧W` | The car's extra consumption in winter on or off |
 | `Esc` | Close the route |
 
@@ -115,6 +117,18 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 - Times know nothing of the traffic, and there is no guidance as you go.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
+
+### Suggested stops
+
+*Charge*, *Food* and *Cafe* under an open route (`⇧E`, `⇧F`, `⇧K`) suggest one good place on the way, not a list to search: it opens on the map with how far along it is, what the trip takes more, and whether it is open when you get there. Nothing goes on the route before **Accept** (`n`).
+
+- Good is little extra time, not known to be closed when you'd arrive if you left now, and a sensible part of the way: about two hours on (a cafe an hour and a half) or halfway, never right at the start or the end.
+- **Change** (`⇧X`) lists up to five others. Their times are estimates until you pick one. **Earlier** and **Later** (`,` `.`) look elsewhere on the route.
+- **While the car charges:** when [your electric car](#your-electric-car) stops to charge on the way, a place within a short walk of the charger comes first ("Charging 25 min at …, restaurant 200 m away"). It goes on the route with that stop: no stop more, and no extra time.
+- *Charge* opens the [charging stops](#charging-stops) proposed when the charge isn't enough. Otherwise, or without a car, it suggests a fast charger (Finland only), where your car is charged to 80 %.
+- Many places have no opening hours in OpenStreetMap: those are suggested too, as *Opening hours unknown*. On a holiday the hours may differ.
+- It looks only around a few towns and junctions near the right part of the route, not the whole way, so a good place in between can be missed.
+- `maps suggest food FROM TO` (`cafe`, `charge`) does the same in the terminal: `--around MINUTES` from the start, `--via STOP`, `--mode`, `--charge PERCENT`, `--json`.
 
 ## Your electric car
 

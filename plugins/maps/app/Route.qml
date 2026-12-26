@@ -111,9 +111,10 @@ Item {
     }
     // The stops ChargePlan proposed, each a place with its charge and `at`, where among places it goes (old: it is there already), and `of` is places without
     // the one another takes the place of
+    // `near` of one: a place beside it, taken with it (SuggestStops)
     function chargeAt(list, of) {
         const all = (of || places).map(p => p.charge ? Object.assign({}, p, { charge: undefined }) : p)
-        for (const s of list) all.splice(s.at, s.old ? 1 : 0, Object.assign({}, s.old ? all[s.at] : s.place, { charge: s.charge }))
+        for (const s of list) all.splice(s.at, s.old ? 1 : 0, Object.assign({}, s.old ? all[s.at] : s.place, { charge: s.charge }, s.near ? { near: s.near } : {}))
         order(all, true)        // the way is much the same: the map stays, for the next one to be looked at
     }
     function move(i, j) {
@@ -187,12 +188,12 @@ Item {
     // Over a restart (AppPlace): the places and the mode; the way is read again, from the disk mostly. Not one from Current
     // location (now): it would be on the disk, and no longer true
     readonly property var kept: open && from && to && !places.some(p => p.now) ? { from: bare(from), to: bare(to), stops: stops.map(bare) } : null
-    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, kind: p.kind || "", lat: p.lat, lng: p.lng, charge: p.charge } }
+    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, kind: p.kind || "", lat: p.lat, lng: p.lng, charge: p.charge, near: p.near } }
     function restore(k) {
         const whole = p => p && typeof p.name === "string" && typeof p.lat === "number" && typeof p.lng === "number"
         if (!k || !whole(k.from) || !whole(k.to)) return
         const sound = v => v && v.to >= 0 && v.to <= 100 && v.kw > 0
-        const bare = p => sound(p.charge) ? p : Object.assign({}, p, { charge: undefined })
+        const bare = p => Object.assign({}, p, { charge: sound(p.charge) ? p.charge : undefined, near: whole(p.near) && p.near.metres >= 0 ? p.near : undefined })
         from = bare(k.from); to = bare(k.to); stops = Array.isArray(k.stops) ? k.stops.filter(whole).slice(0, most).map(bare) : []; open = true
         ask(true)
     }

@@ -16,6 +16,7 @@ StopTile {
     about: "Plugs, prices and opening hours"
     onClosed: stops.close()
     onAsked: stops.chargers.pick({ lat: stop.lat, lng: stop.lng })
+    function near(n) { const t = stops.words(n, s); return t[0].toUpperCase() + t.slice(1) + ", " + M.distance(n.metres, Prefs.imperial).replace(" ", "\u00a0") + " away" }
     function change() { swap.open(changer) }
 
     sign: ChargeSign { c: root.c; site: root.s }
@@ -35,7 +36,7 @@ StopTile {
     StopTile.Words {
         c: root.c
         visible: !!root.s.near
-        text: !root.s.near ? "" : root.s.near.name + ", " + M.distance(root.s.near.metres, Prefs.imperial) + " away"
+        text: !root.s.near ? "" : near(root.s.near)
         color: root.c.text
     }
     Row {

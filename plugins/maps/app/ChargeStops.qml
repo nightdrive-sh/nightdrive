@@ -59,9 +59,10 @@ Item {
     }
 
     // The stops of a plan (chargeplan.py's) on the route: `one` of them alone, or null for all. places: the route's it was made for
-    function put(d, one, places) {
+    // near: a place beside `one`, to go with it
+    function put(d, one, places, near) {
         const rest = one ? d.stops.filter(s => !s.old && s !== one) : []
-        const list = d.stops.filter(s => !rest.includes(s)).map(s => ({ at: s.place - rest.filter(o => o.place < s.place).length, old: s.old, place: chargers.bare(s), charge: { to: s.leave, kw: s.kw, lat: s.lat, lng: s.lng } }))
+        const list = d.stops.filter(s => !rest.includes(s)).map(s => ({ at: s.place - rest.filter(o => o.place < s.place).length, old: s.old, place: chargers.bare(s), charge: { to: s.leave, kw: s.kw, lat: s.lat, lng: s.lng }, near: s === one ? near : undefined }))
         lookup.close()
         route.chargeAt(list, places)
         plan.keep(rest)
@@ -71,12 +72,14 @@ Item {
         const wish = plan.wish, places = plan.places, before = route.places, trip = route.trip
         return () => { const run = hands.back(trip, before, () => otherwise(before)); return { action: "Undo", run: () => { run(); if (plan) plan.restore(wish, places) } } }
     }
-    function accept() {
-        if (!proposed || !ready) return
-        const s = proposed, back = undo(before => s.old ? null : hands.dropNear(s, s.place, before))
-        put(plan.found, s)
+    // A place taken with a stop: by its name, or where both have the same one (ABC), by what it is
+    function words(near, s) { return near.name === s.name ? "its " + (near.what || "other place") : near.name }
+    function accept() { if (proposed && ready) take(proposed) }
+    function take(s, near) {
+        const back = undo(before => s.old ? null : hands.dropNear(s, s.place, before))
+        put(plan.found, s, undefined, near)
         close()
-        toast.show(s.name + " added", back())
+        toast.show(s.name + " added" + (near ? ", with " + words(near, s) : ""), back())
     }
     function addAll() {
         if (!hands.open || !plan || !plan.found) return     // with no stops, those there were to charge at aren't needed

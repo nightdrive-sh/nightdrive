@@ -68,11 +68,22 @@ ColumnLayout {
                 }
             }
             Text {
-                anchors { left: badge.right; leftMargin: 10; right: parent.right; rightMargin: gone.visible ? 34 : there.text ? there.width + 18 : 10; verticalCenter: parent.verticalCenter }
+                anchors { left: badge.right; leftMargin: 10; right: parent.right; rightMargin: (gone.visible ? 34 : there.text ? there.width + 18 : 10) + (also.visible ? 20 : 0); verticalCenter: parent.verticalCenter }
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: row.modelData ? row.modelData.name : row.picked ? "Search or click the map" : row.first ? "Choose a start" : "Choose a destination"
                 color: row.modelData ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
+            }
+            // What was taken with the stop (SuggestStops): a restaurant beside the charger
+            Text {
+                id: also
+                visible: !!row.modelData && !!row.modelData.near
+                anchors { right: parent.right; rightMargin: gone.visible ? 34 : there.text ? there.width + 18 : 10; verticalCenter: parent.verticalCenter }
+                textFormat: Text.PlainText
+                text: visible ? Icons.g(row.modelData.near.glyph || "map-pin") : ""
+                color: root.c.accent; font.family: Icons.familyLight; font.pixelSize: 13
+                HoverHandler { id: alsoOver }
+                Tip { y: parent.height + 8; c: root.c; text: also.visible ? row.modelData.near.name : ""; hovered: alsoOver.hovered }
             }
             // The charge there, in the user's electric car; the start's is under the places, where it is set
             Text {

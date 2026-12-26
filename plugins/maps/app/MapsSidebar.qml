@@ -12,6 +12,7 @@ AppSidebar {
     required property QtObject route
     required property QtObject chargers
     required property QtObject services
+    property QtObject ideas: null       // SuggestStops
     property bool charging: false       // a route's chargers show in its steps' place
     property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
     signal sideAsked(bool charging)
@@ -67,7 +68,7 @@ AppSidebar {
     Part {
         shows: root.route.open && !root.serving
         sourceComponent: RoutePane {
-            c: root.c; route: root.route
+            c: root.c; route: root.route; ideas: root.ideas
             index: root.steps ? root.index : -1; active: root.activeFocus
             onShown: i => root.picked(i)
             onRemoved: i => root.stopRemoved(i)
