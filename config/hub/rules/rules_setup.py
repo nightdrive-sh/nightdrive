@@ -35,6 +35,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 for d in ("config/hub/lib", "config/hub/ask", "config/signals"):
     sys.path.insert(0, str(REPO / d))
+# For rules_ha_setup, imported below only when needed: nightdrive update starts this with python3 -I, which leaves the
+# script's own folder out (#6038). Last, as ask/ has a server.py too
+sys.path.append(str(HERE))
 import remind_hub  # noqa: E402
 import install as ask  # noqa: E402  (Ask's: Local, put)
 import remote  # noqa: E402
@@ -317,14 +320,14 @@ def ha_pending():
     return s if remind_hub.on() and isinstance(ha, dict) and older(ha.get("code"), rules_ha_setup.FILES) else None
 
 
-def reach(s):
-    """(where, None) when it can be updated from here, or (None, the command that does it)."""
+def reach(s, what="rules update"):
+    """(where, None) when it can be updated from here, or (None, the command that does it: what, on that machine)."""
     known = setup_of(s)
     where, by = known.get("where"), known.get("from")
     if where == "here" and by != phones.host():
-        return None, "on %s: nightdrive hub setup here rules update" % remote.clean(by or "the Hub's machine")
+        return None, "on %s: nightdrive hub setup here %s" % (remote.clean(by or "the Hub's machine"), what)
     if not isinstance(where, str) or not where or (where != "here" and remote.bad_target(where)):
-        return None, "nightdrive hub setup USER@HOST rules update (the Hub's machine)"
+        return None, "nightdrive hub setup USER@HOST %s (the Hub's machine)" % what
     return where, None
 
 
@@ -371,10 +374,10 @@ def run():
     if s is None:
         return 0
     # Its code is root's there: a password to answer, so the person runs it
-    where, _ = reach(s)
+    where, hand = reach(s, "rules ha update")
     if where and where != "here" and not remote.known(where):
         print("    " + remote.unknown(where), file=sys.stderr)
-    print("nightdrive hub setup %s rules ha update" % (where or "USER@HOST"))
+    print(hand or "nightdrive hub setup %s rules ha update" % where)
     return 1
 
 
@@ -395,6 +398,26 @@ def update_service():
     return 1
 
 
+def step(what):
+    """nightdrive update's step: pending or run, → the exit code. What goes wrong in it is one line, never a traceback:
+    a check that fails leaves the step out (0), a run that fails is a missed step with its command."""
+    try:
+        if what == "run":
+            return run()
+        return 1 if pending() or ha_pending() else 0
+    except Exception as e:
+        print("    The Hub's reminders and rules: couldn't %s (%s: %s)" % (
+            "update them" if what == "run" else "check for newer code", type(e).__name__, remote.clean(e)), file=sys.stderr)
+    if what != "run":
+        return 0
+    try:
+        where, hand = reach(remind_hub.service())
+        print(hand or "nightdrive hub setup %s rules update" % where)
+    except Exception:
+        pass                    # update.sh has the command without the address
+    return 1
+
+
 def main(where, state, ha=False, again=False):
     if where != "here" and not remote.is_target(where):
         print("The reminders' service goes on the Hub's machine: nightdrive hub setup USER@HOST rules on (or here)",
@@ -411,9 +434,7 @@ def main(where, state, ha=False, again=False):
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) == 2 else ""
-    if what == "pending":
-        sys.exit(1 if pending() or ha_pending() else 0)
-    if what == "run":
-        sys.exit(run())
+    if what in ("pending", "run"):
+        sys.exit(step(what))
     print("rules_setup.py pending|run", file=sys.stderr)
     sys.exit(2)

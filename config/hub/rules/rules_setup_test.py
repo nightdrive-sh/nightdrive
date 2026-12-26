@@ -203,6 +203,45 @@ class RulesSetupTest(unittest.TestCase):
         self.assertIn("USER@HOST", rules_setup.reach({"setup": {"where": "-oProxyCommand=x"}})[1])
         self.assertIn("USER@HOST", rules_setup.reach({})[1])
 
+    def test_as_nightdrive_update_runs_it(self):
+        """python3 -I in a process of its own, which leaves the script's folder out of the path (#6038)"""
+        self.assertEqual(0, self.on())
+        s, new = self.service(), 1 << 40
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+        env["HOME"] = str(self.home)
+
+        def update(what, code, ha, **setup):
+            rules_setup.write_service(dict(s, code=code, ha={"code": ha, "service": "ab"}, setup=dict(s["setup"], **setup)))
+            r = subprocess.run([sys.executable, "-I", str(HERE / "rules_setup.py"), what], env=env, capture_output=True,
+                               text=True, timeout=60)
+            self.assertNotIn("Traceback", r.stderr)
+            return r.returncode, r.stdout
+
+        # Set up on another computer, at an address this one hasn't gone to: nothing is reached, the command is named
+        far = {"where": "jari@far.example", "from": "box-1"}
+        self.assertEqual((0, ""), update("pending", new, new, **far))
+        self.assertEqual((0, ""), update("run", new, new, **far))
+        self.assertEqual((1, ""), update("pending", new, 1, **far))
+        self.assertEqual((1, "nightdrive hub setup jari@far.example rules ha update\n"), update("run", new, 1, **far))
+        self.assertEqual((1, "nightdrive hub setup jari@far.example rules update\n"), update("run", 1, 1, **far))
+        # Set up on the Hub's machine itself
+        self.assertEqual((1, "on box-1: nightdrive hub setup here rules ha update\n"),
+                         update("run", new, 1, where="here", **{"from": "box-1"}))
+
+    def test_a_failure_in_updates_step_is_one_line(self):
+        self.assertEqual(0, self.on())
+
+        def step(what):
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.object(rules_setup, "ha_pending", side_effect=ImportError("No module\nnamed 'x'")), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = rules_setup.step(what)
+            self.assertEqual(1, err.getvalue().count("\n"), err.getvalue())
+            self.assertIn("ImportError", err.getvalue())
+            return code, out.getvalue()
+        self.assertEqual((0, ""), step("pending"), "the update goes on without it")
+        self.assertEqual((1, "nightdrive hub setup jari@hub rules update\n"), step("run"))
+
 
 if __name__ == "__main__":
     unittest.main()
