@@ -39,6 +39,7 @@ import state
 import studioview
 import tailserve
 import taskruns
+import todayview
 import webfiles
 try:
     import taskview
@@ -141,6 +142,9 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if parts[:2] == ["api", "calendar"]:
             # today's and tomorrow's events (calendarview.py); {installed: false} without the Calendar plugin
             return self._send(*calendarview.get(self.state.calendarview, parts[2:]))
+        if parts[:2] == ["api", "today"]:
+            # the day's review as the desktop's Today has it (todayview.py, #6026)
+            return self._send(*todayview.get(self.state.todayview, parts[2:], parse_qs(self.path.partition("?")[2])))
         if parts[:2] == ["api", "ask"]:
             # Ask Claude's conversation, its result cards and a card's file (ask.py)
             code, body = self.state.ask.get(parts[2:], parse_qs(self.path.partition("?")[2]))

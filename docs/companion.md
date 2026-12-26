@@ -27,10 +27,10 @@ Not reaching it? See [Troubleshooting](#troubleshooting).
 The home has a tile for each app, beside the dictation button and the actions.
 
 - **Tiles:** tall ones with their contents, *Tasks* and *Today*, then low ones: *Now playing*, *Sessions*, *Inbox*, *Notes*, *Recorder*, *Maps*, *Studio* and *Reader*. Each says how it stands in a line (*3 need you · 2 working*, *2 unread*, *42 notes*; on a phone, the first part only).
-- **Plugins:** Today, Now playing, Recorder, Maps, Studio and Reader are there only with their plugin on the computer.
+- **Plugins:** Today, Now playing, Recorder, Maps, Studio and Reader are there only with their plugin on the computer (Today with Calendar or Today).
 - **Layout:** wider than a phone, two tiles in a row, the low ones three in a row on a wide screen once there are more than six, so they fit on one screen. A phone has one column that scrolls.
 - **Your own order:** hold a tile until they wiggle, then drag it (hold another briefly to lift it too); *Done*, or a tap beside the tiles, ends it. *Tasks* and *Today* stay above the low ones until you give one of them a size; then they are tiles like the others. Phones and iPads each have their own order, which the computer keeps and [syncs](sync.md); a new app comes last. With *Reduce motion* on the tiles have a dashed outline instead.
-- **Sizes:** while they wiggle, drag the handle on a tile's lower right corner: from the icon alone (1×1) to four wide and three high (*Tasks* and *Today* six), the others flowing around it. *Tasks*, *Today*, *Reader*, *Notes*, *Podcasts*, *Maps* and *Now playing* show more the larger they are: the newest item, then a list or a player. The rest stop at 2×1. A tap on a small *Today* opens the whole day. The widest is a phone's whole width, an iPad's half. At the bottom of the screen, hold the handle down at the edge for the next size; a tile with no room on its right widens to the left when you pull or hold its handle at the right edge. Sizes are kept with the order.
+- **Sizes:** while they wiggle, drag the handle on a tile's lower right corner: from the icon alone (1×1) to four wide and three high (*Tasks* and *Today* six), the others flowing around it. *Tasks*, *Today*, *Reader*, *Notes*, *Podcasts*, *Maps* and *Now playing* show more the larger they are: the newest item, then a list or a player. The rest stop at 2×1. A tap on *Today* beside its events opens [the whole day](#today). The widest is a phone's whole width, an iPad's half. At the bottom of the screen, hold the handle down at the edge for the next size; a tile with no room on its right widens to the left when you pull or hold its handle at the right edge. Sizes are kept with the order.
 - **Computer off** (the red dot by its name): Sessions, Now playing, Ask Claude, Desktop, Studio and Reader are dimmed, and a tap only says it is off. The rest show what was last read.
 - **Going back:** the arrow in the top left corner, a swipe from the left edge, or a browser's Back. Views and their pages slide in from the right as an iPhone app's do; on a page the swipe goes back one step, to its list. With *Reduce motion* on nothing slides.
 - **Top bar:** the Nightdrive badge in the middle, *Away* (the moon) and the usage at the right. The badge has the computer's name and a dot for the connection (green, red when it is lost); in the iOS app a tap on it opens Companion's settings (the computers, the Hub, notifications). Wider than a phone it stays over every app's view. On a phone it is on the home only, and a view has its own ←.
@@ -138,9 +138,18 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
   - With the lid open the computer's own microphone listens; closed with no app ready, the next one ([Dictation › The lid closed](dictation.md#the-lid-closed)).
 - **Actions:** tap an empty slot to pick what it does (Lock, Mute mic, Do not disturb, music, a new Claude session) or write a command of your own. Hold a slot to change it.
 
+## Today
+
+The tile has the day's events: today's (all-day first, past ones dimmed), then tomorrow's, and how long until the next. A day without any says what else it has (*5 tasks · 2 unread*). A tap on an event shows its time, place and calendar, *Join* opens its video call, and a tap elsewhere opens the view.
+
+- **The view** is the computer's [Today](../plugins/today/README.md): *Calendar*, *Tasks*, *Needs you*, *Quick tasks*, *Claude suggests*, *Mail*, *Inbox* and *Sessions*, each a card of its first five, side by side on an iPad. *Show all*, a card's name or the sidebar (on a phone a menu: tap the title) shows one whole. An empty one isn't there.
+- **A tap on a row** opens it here: a task in Tasks, a message in Inbox, a session; Back returns to the same place. Mail only shows who wrote and what about: read it on the computer.
+- **A task's row:** the ring marks it done, the calendar button moves it (today, tomorrow, next Monday, in a week, no due), a suggestion's *Today* puts it on today. Each has *Undo*.
+- **Without the Today plugin** on the computer the parts Companion has itself are there: no mail, no suggestions.
+- **Computer off:** events, tasks, *Needs you* and Inbox as last read, dimmed, with their time. Tasks can still be done and moved. A line says what comes back with the computer. Mail's senders and subjects never go through the Hub, and aren't kept on the device.
+
 ## More views
 
-- **Today:** with the [Calendar](../plugins/calendar/README.md) plugin, today's events (all-day first, past ones dimmed), then tomorrow's, and how long until the next. *Join* opens an event's video call; tap an event for its time, place and calendar. With the computer off, they are as last read, with that time at the foot.
 - **Desktop** (the iOS app): the computer's own screen, to use it from the sofa or away, lock screen too.
   - Pick a screen when there are several, or **Extend**: a new screen of the device's size beside the desk's, on workspace 9 or the next free one down. It goes when the view closes, its windows back to workspace 1.
   - While it is shown, the top bar has an orange screen icon, whose menu ends it (*Sharing this screen*). Each time it opens with a new password, which the app gets by itself.

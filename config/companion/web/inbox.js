@@ -55,7 +55,7 @@ let lastLook = 0;
 const wide = viewsWide;
 
 // "13:31" today, "Yesterday", "Thu" this week, else "19 Nov"
-function when(iso) {
+export function when(iso) {
   const t = new Date(iso);
   if (isNaN(t)) return "";
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -74,7 +74,8 @@ function stamp(iso) {
   return isNaN(t) ? "" : `${t.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} ${clock(t)}`;
 }
 
-export function openInbox() {
+// id: a message to open in it at once (a row of the Today view). Back from it goes straight there, not by the list
+export function openInbox(id) {
   if (view) return;
   history.pushState({ inbox: true }, "");
   const el = document.createElement("div");
@@ -98,6 +99,7 @@ export function openInbox() {
   el.addEventListener("leave", () => closeView());     // the top bar's ← (viewbar.js, #4984)
   renderSide();
   load({ archived: false, query: "" });
+  if (typeof id === "string") { view.straight = id; open(id); }
 }
 
 // A row of the sidebar picked: its list, the message open there closed (it may not be in the one picked)
@@ -139,6 +141,7 @@ function back() {
 addEventListener("popstate", () => {
   if (!view || viewerPop()) return;     // a picture's viewer closing: the message stays (lightbox.js)
   if (!history.state?.inbox) return shut();
+  if (!history.state.msg && !wide() && view.msg?.id && view.msg.id === view.straight) return history.back();
   if (!history.state.msg && !wide() && view.msg) { view.msg = null; renderList(); renderMsg(); }
 });
 if (history.state?.inbox) history.replaceState(null, "");    // a reload opens the page, not the view

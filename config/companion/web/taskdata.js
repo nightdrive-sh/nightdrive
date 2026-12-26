@@ -15,6 +15,10 @@ const changed = () => { for (const fn of listeners) fn(data); };
 // Ticked here this load: they stay in their view, struck through, to be untouched (until the view changes)
 export const ticked = new Set();
 
+// The tasks ticked or moved here, by uid → when it was saved (0 while it is on its way): the Today view has them as they are
+// here until the computer's review has the change too (todaydesk.js, #6026)
+export const edited = new Map();
+
 async function call(path, body) {
   const r = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body) });
@@ -71,6 +75,8 @@ let turn = Promise.resolve();
 export async function edit(uid, change) {
   const t = data.tasks.find(x => x.uid === uid);
   const before = t && { ...t };
+  const moved = "done" in change || "due" in change, was = edited.get(uid);
+  if (moved) edited.set(uid, 0);
   if (t) {
     const { note_base: _, ...shown } = change;
     Object.assign(t, shown);
@@ -81,9 +87,11 @@ export async function edit(uid, change) {
   if ("note" in change) turn = sent.catch(() => {});
   try {
     const { task } = await sent;
+    if (moved) edited.set(uid, Date.now());
     put(task);
     return task;
   } catch (e) {
+    if (moved) { if (was === undefined) edited.delete(uid); else edited.set(uid, was); }
     if (t) { Object.assign(t, before); changed(); }
     throw e;
   }

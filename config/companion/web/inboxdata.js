@@ -28,6 +28,9 @@ async function call(path, body) {
   return answer;
 }
 
+// Read or archived here: out of the Today view at once, though the computer may hear of it later (todaydesk.js, #6026)
+export const seenHere = new Set();
+
 let asked = 0;      // the newest look: an older one's answer, for a scope left meanwhile, is dropped
 const held = holder();   // the app's copy half way through its sync isn't drawn (synchold.js, #5239)
 
@@ -88,6 +91,7 @@ export const readMessage = id => call(`/api/inbox/${encodeURIComponent(id)}`);
 // count follows by what changed, as the rows shown may be the archive's or a search's
 export async function mark(id, what) {
   await call(`/api/inbox/${encodeURIComponent(id)}/${what}`, {});
+  if (what === "read" || what === "archive") seenHere.add(id); else if (what === "unread") seenHere.delete(id);
   stale();
   const row = data.messages.find(m => m.id === id);
   const unreadRow = row && !row.read, inbox = !data.scope.archived;

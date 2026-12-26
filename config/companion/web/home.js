@@ -212,7 +212,8 @@ box.addEventListener("click", e => {
   if (c && dimmed(c)) { e.stopPropagation(); tapped(e); }
 }, true);
 box.addEventListener("keydown", e => {
-  if (e.target.closest("[data-app]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tapped(e); }
+  // (a link in a tile, Today's Join, opens by itself)
+  if (!e.target.closest("a") && e.target.closest("[data-app]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tapped(e); }
 });
 addEventListener("popstate", () => {
   // a session's view or the Inbox closing leaves the app's step: its view stays

@@ -33,7 +33,8 @@ const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "
 const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
 
 // box: the page's element; on: { back(), tick(task), open(task), leave(): the page's step back in the history, step():
-// a page came or went, the history to follow (taskstep.js) } from tasks.js
+// a page came or went, the history to follow (taskstep.js), away(): out to the view it was opened from (Today), true
+// when it was } from tasks.js
 export function taskPage(box, on) {
   box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>${linkMark()}
       <span class="spacer"></span><div class="tp-btns"></div></div>
@@ -183,6 +184,7 @@ export function taskPage(box, on) {
 
   function back(m) {
     const prev = stack.pop();
+    if (!prev && on.away?.()) return;
     if (!prev) return popPage(main(), () => { close(); on.back(); });
     popPage(main(), () => {
       uid = prev.uid;

@@ -1,0 +1,56 @@
+/* The Today view (todayview.js, todaycards.js, #6026): the desktop's cards (SectionCard.qml) on Companion's ground, the
+   events' rows as the home's tile has them (today.css), the tasks' marks as Tasks' (tasks.css) */
+.tv-list { container: tv-list / inline-size; padding: 4px 4px max(24px, env(safe-area-inset-bottom)); }
+.tv-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@container tv-list (min-width: 680px) { .tv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tv-card { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+           padding: 6px 8px 8px; }
+.tv-card.whole { max-width: 860px; }
+.tv-head { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px; border-radius: 10px; text-align: left; }
+.tv-head > .g { font-size: 18px; color: var(--primary); }
+.tv-head h3 { margin: 0; font-size: var(--fs-large); font-weight: 600; color: var(--title); }
+.tv-count { min-width: 24px; padding: 1px 7px; border-radius: 6px; font-size: var(--fs-small); text-align: center; color: var(--dim);
+            background: color-mix(in srgb, var(--dim) 14%, transparent); font-variant-numeric: tabular-nums; }
+.tv-rows .td-row { margin: 0; padding-inline: 8px; }
+
+/* A row: what is tapped open in the middle, a task's ✓ and its other button beside it, each a finger's size */
+.tv-row { display: flex; align-items: center; min-width: 0; border-radius: 10px; }
+.tv-open, .tv-still { flex: 1; min-width: 0; min-height: 52px; padding: 7px 8px; display: flex; align-items: center; gap: 12px;
+                      text-align: left; border-radius: 10px; }
+.tv-lead { font-size: 18px; color: var(--dim); }
+.tv-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tv-title { display: flex; align-items: baseline; gap: 12px; }
+.tv-title b { flex: 1; min-width: 0; font-size: var(--fs-text); font-weight: 500; line-height: 1.35; color: var(--title); overflow: hidden;
+              display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.tv-title em { flex: none; font-style: normal; font-size: var(--fs-small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.tv-sub { font-size: var(--fs-small); line-height: 1.35; color: var(--muted); overflow: hidden; display: -webkit-box;
+          -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.tv-sub i { font-style: normal; }
+.tv-accent { color: var(--accent); } .tv-ok { color: var(--ok); } .tv-late { color: var(--danger); }
+.tv-still b { font-weight: 400; color: var(--text); }          /* a mail opens nothing here */
+.tv-row .tk-mark { width: 40px; height: 44px; margin: 0; }
+.tv-act { flex: none; width: 44px; height: 44px; border-radius: 10px; color: var(--dim); font-size: 19px; display: inline-flex;
+          align-items: center; justify-content: center; }
+.tv-put { margin: 0 4px 0 8px; }
+:is(.tv-open, .tv-act, .tv-head, .tv-more):active { background: var(--hover); }
+:is(.tv-open, .tv-act, .tv-head, .tv-more, .tv-row .tk-tick):focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+.tv-more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; min-height: 44px; padding: 0 8px; border-radius: 10px;
+           color: var(--accent); font-size: var(--fs-body); font-weight: 500; }
+.tv-note { margin: 0; padding: 12px 8px; font-size: var(--fs-body); color: var(--dim); }
+.tv-note.bad { color: var(--danger); overflow-wrap: anywhere; }
+.tv-card .td-sec { padding: 16px 8px 4px; }
+.tv-clear { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 72px 24px; color: var(--muted); font-size: var(--fs-lead); text-align: center; }
+.tv-clear .g { font-size: 34px; color: var(--primary); }
+.tv-clear p { margin: 0; }
+/* (tomorrow's card under it) */
+.tv-clear + .tv-grid:not(:empty) { max-width: 560px; margin: 0 auto; grid-template-columns: minmax(0, 1fr); }
+
+/* The computer off: as last read, dimmed, with its time; what works from the app's own copy still does */
+.tv-card.old .tv-rows { opacity: .55; }
+.tv-at { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px; margin-top: auto; font-size: var(--fs-small); color: var(--dim); }
+
+/* A task's other days (todaytask.js) */
+.tv-move-sheet { gap: 10px; }
+.tv-days { display: flex; flex-direction: column; gap: 2px; }
+.tv-days .af-row { width: 100%; height: 48px; }

@@ -45,6 +45,10 @@ tasks · 12 unread), with Open. It is the signal `today.morning`, so a rule of y
 ([docs/signals.md](../../docs/signals.md)): read it aloud, or open Today instead. Turn it off in Today's Settings, or
 with `nightdrive rules mute default:today.morning`.
 
+## On the phone
+
+[Companion](../../docs/companion.md#today) has the same day as a view of its own, from its *Today* tile: the same parts in the same order, a task done or moved with a tap. It reads `today show --json`; Claude's suggestions are the ones kept for the day, never asked for from there.
+
 ## Claude's suggestions
 
 When fewer tasks are due than Settings' light day (3), Claude picks up to five of your open tasks without a day, or due

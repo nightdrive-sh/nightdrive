@@ -8,12 +8,13 @@
 // A task no computer has numbered yet (added on the phone) reads "new" until one does. In the app the tasks are its
 // own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
 // head says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
-import { ask, esc, subscribe, toast } from "./api.js";
+import { esc, subscribe, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
-import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
-import { live, loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
+import { data, edit, load, onTasks, ticked } from "./taskdata.js";
+import { loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
+import { askDone } from "./taskask.js";
 import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { ARCHIVED, archivedHtml, sideHtml } from "./taskside.js";
@@ -23,7 +24,7 @@ import { pageSteps } from "./taskstep.js";
 import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
-import { app, onApp, openApp } from "./home.js";
+import { app, goHome, onApp, openApp } from "./home.js";
 import { homeButton, linkTrouble, syncTrouble } from "./viewhead.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
@@ -55,6 +56,8 @@ const page = taskPage(box.querySelector(".tk-page"), {
   reload: () => look(),
   model: () => model(),
   leave: steps.back, step: steps.follow,
+  // Opened from the Today view: Back goes on there, not to a list it wasn't opened from. Home hears it closed (onApp)
+  away: () => { if (!from) return false; goHome(); return true; },
 });
 const pm = pmPage(box.querySelector(".tk-pm"), { back: () => render(), leave: steps.back, step: steps.follow });
 const pmButton = box.querySelector(".tk-pmbtn");
@@ -64,6 +67,7 @@ const kept = localStorage.getItem(KEEP_VIEW) || "needs";
 let view = viewOf(kept);
 const fold = { open: localStorage.getItem(KEEP_MORE) === "1", keep: "" };
 const opened = {};              // tasks opened to show their tasks inside: {id: true}
+let from = "";                  // the view a task was opened from ("Today"), which its ← goes back to; "" for these lists
 let places = [];                // Needs you's rows as last shown, in their places while it stays open (#4195)
 let shownHtml = { side: "", list: "", head: "" };
 
@@ -207,24 +211,13 @@ function render() {
   if (pm.isOpen()) pm.render();
 }
 
-// The user's Done, as the desktop's (TaskEdits.toggleDone): steps of their own not ticked ask first (#4205), and yes
-// ticks them in the same change; then open tasks inside, which go with it. First of all, what still waits (#4303): its
-// run's files uncommitted on the computer (live), or the task's waiting; yes sends anyway
+// Its mark or Done: ticked, it stays in the view struck through until that changes (taskdata.js ticked)
 async function tick(t) {
-  const done = !t.done;
-  const held = done && Status ? Status.waitsStill({ ...t, uncommitted: live.uncommitted[t.uid] || null }) : [];
-  if (held.length && !await ask(`${t.number ? "#" + t.number : "It"} still waits: ${held.join("; ")}. Done anyway?`, "Claude said it is done, but this isn't yet: Done leaves it as it is.", "Done anyway")) return;
-  const todo = done ? (t.steps || []).filter(x => !x.done) : [];
-  if (todo.length) {
-    const names = todo.slice(0, 3).map(x => x.text).join("; ") + (todo.length > 3 ? ` and ${todo.length - 3} more` : "");
-    const n = todo.length === 1 ? "1 step" : `${todo.length} steps`;
-    if (!await ask(`${n} not ticked: ${names}. Done?`, `${t.number ? "#" + t.number : "It"} waits for ${todo.length === 1 ? "this step" : "these steps"} of yours: yes ticks ${todo.length === 1 ? "it" : "them"} with the Done.`, todo.length === 1 ? "Done it" : "Done them")) return;
-  }
-  const left = inside(t.uid).filter(x => !x.done);
-  if (done && left.length && !await ask("Tasks inside", `"${t.title}" has ${left.length} open task${left.length === 1 ? "" : "s"} inside. Mark ${left.length === 1 ? "it" : "them"} done too?`, "All done")) return;
-  if (done) ticked.add(t.uid);
+  const change = t.done ? { done: false } : await askDone(t);
+  if (!change) return;
+  if (change.done) ticked.add(t.uid);
   try {
-    await edit(t.uid, { done, ...(todo.length ? { steps_done: true } : {}), ...(held.length ? { anyway: true } : {}) });
+    await edit(t.uid, change);
   } catch (e) {
     toast(e.message, true);
   }
@@ -277,12 +270,13 @@ async function quickTap(id, done) {
 }
 
 // The view's name for the page's Back (the desktop's backTo): a project's, or Needs you, Today …
-function openPage(t) {
+function openPage(t, cameFrom = "") {
   const m = model();
   if (!m) return;
+  from = cameFrom;
   const name = first ? "Tasks" : view.kind === "list" ? m.lists.find(l => l.id === view.id)?.name : sources(m, fold).find(s => s.kind === view.kind)?.name;
   pm.close();          // a run's tile opens its task over the PM's page: one page at a time
-  page.open(t.uid, name || "Tasks", m);
+  page.open(t.uid, from || name || "Tasks", m);
 }
 
 // A Tasks run's tile in the sessions' snapshot (snapshot.js, #4073): its task, opened here. The copy is read first
@@ -301,14 +295,14 @@ addEventListener("nightdrive:open-task", async e => {
   const find = () => data.tasks.find(x => x.number && Number(x.number) === n);
   if (!find()) { lastLook = Date.now(); await load(); }
   const t = find();
-  if (t) openPage(t); else toast(`#${n} isn't in Tasks' copy`, true);
+  if (t) openPage(t, e.detail.from); else toast(`#${n} isn't in Tasks' copy`, true);
 });
 
 // The home's Tasks tile, away from its rows (tiletasks.js, #4283): narrow, the first page (#6030); with the sidebar
 // beside the list, the view the tile shows
 addEventListener("nightdrive:tasks-view", e => {
   enter();
-  if (!narrow()) setView(e.detail?.view || "needs");
+  if (!narrow() || e.detail?.from) setView(e.detail?.view || "needs");
 });
 
 // The tasks (from the copy in the app) and the computer's part of them, asked for together
@@ -336,7 +330,10 @@ subscribe(() => {
   if (page.isOpen()) page.render(model());
   if (pm.isOpen()) pm.render();
 });
-onApp(id => { if (id === "tasks" || id === "home") look(); });
+onApp(id => {
+  if (id === "home" && from) { from = ""; page.close(); }     // back in the view it was opened from
+  if (id === "tasks" || id === "home") look();
+});
 render();
 let lastLook = 0;
 look();

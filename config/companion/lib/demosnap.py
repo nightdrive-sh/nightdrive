@@ -34,7 +34,7 @@ DENIED = "This is the demo: with your own computer, this happens there."
 KEPT_HEADERS = ("Content-Type", "Content-Disposition", "Content-Security-Policy")
 # The page's own GETs that the lists don't name
 SEEDS = ["/", "/api/state", "/api/presets", "/api/push", "/api/tasks", "/api/tasks/live", "/api/inbox",
-         "/api/inbox?archived=1", "/api/notes", "/api/calendar/today", "/api/deck/playing", "/api/deck/library",
+         "/api/inbox?archived=1", "/api/notes", "/api/calendar/today", "/api/today", "/api/deck/playing", "/api/deck/library",
          "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio", "/api/reader", "/api/recorder",
          "/api/podcasts", "/api/podcasts/search?q=moss", "/api/ask/podcasts", "/api/maps"]
 LIMIT = 2000        # answers at most: a loop in the crawl stops here

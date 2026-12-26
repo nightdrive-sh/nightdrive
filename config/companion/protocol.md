@@ -354,8 +354,8 @@ changes with its sync), with `?since=`.
 
 ## Calendar
 
-The home's Today tile (`web/tiletoday.js`, #4286) asks the computer's Calendar for today's events (`lib/calendarview.py`,
-#4284; the demo's are made up around now). Only the computer answers it. With the computer off, the tile asks the iOS
+The home's Today tile (`web/tiletoday.js`, #4286) and the Today view ask (`web/todayevents.js`) the computer's Calendar for today's events (`lib/calendarview.py`,
+#4284; the demo's are made up around now). Only the computer answers it. With the computer off, they ask the iOS
 app for the computer's copy through the Hub, `GET /app/calendar/<host>` (The calendar copy, below), shown dimmed with
 its time; without one, the page's own last answer.
 
@@ -371,6 +371,29 @@ its time; without one, the page's own last answer.
   call, or `null`. Notes, ids and reminders stay on the computer.
 - The answer is kept until an event is added, changed or removed (`calendar.event.*` on the signal bus, a sync's too),
   a sync ends, or the day turns; at most 15 minutes (one without the bus), so asking each time the home shows is cheap.
+
+## Today
+
+The Today view (`web/todayview.js`, #6026) shows the desktop's Today: `lib/todayview.py` runs its `today show --json` and
+cuts the answer to what the rows show. Only the computer answers it. The events aren't in it: they are Calendar's (above),
+which has tomorrow's too.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/today[?fresh=1]` | `{ installed: true, date, sources, errors, tasks, needs, quick, mail, inbox, sessions, suggestions }`; `{ installed: false }` without the Today plugin on; `500 { error }` when Today didn't answer |
+
+- `sources`: the parts whose app the computer has; `errors`: `{ part: why }` for one that didn't answer.
+- `tasks`: `{ id, number, title, due, overdue, list }`; `needs` the same with `state` (`waiting`, `plan`, `ready`) and `why`.
+- `quick`: `{ id, kind, title, source, icon }`; `sessions`: `{ id, name, window, status, task }`; `suggestions`:
+  `{ task, title, why }`, the ones kept for the day while they are on, never asked for by this.
+- `mail`: `{ total, threads: [{ date, authors, subject }] }`; `inbox`: `{ unread, messages: [{ id, title, at, from }] }`. The
+  totals count those left out of the lists. The mail goes only in this answer: nothing of it is written to the Hub, and the
+  page keeps it in memory alone.
+- The answer is kept 20 s; `fresh=1` has one asked for after the request came.
+
+The page draws a change made on it over the review until a later one agrees (`web/todaydesk.js`), as the app's reaches the
+computer through the Hub. With the computer off, or without the plugin, it makes the parts it can from its own copies by
+the same rules (`web/todayparts.js`; `lib/todayparts_test.py` holds them to `plugins/today/lib/gather.py`).
 
 ## Deck
 
@@ -812,7 +835,7 @@ A tapped push notification (Push, below) shows the computer it came from and fir
 `{ id }` (a session's id, as the state's `sessions` have it; web/sessions.js opens its view; `ask`, an Ask Claude
 answer's, opens Ask Claude's, web/ask.js; `card`, a confirmation card's, shows by itself, web/card.js) when it has
 `open`, else
-`nightdrive:open-task` with `{ number }` (web/tasks.js). Both are cancelable: the listener calls `preventDefault()`.
+`nightdrive:open-task` with `{ number }` (web/tasks.js), and `from`, the view its ← goes back to (the Today view). Both are cancelable: the listener calls `preventDefault()`.
 
 ## Push
 
@@ -1051,7 +1074,7 @@ when the day turns, every hour when nothing changes (so `at` stays fresh), and b
 snapshot. Nothing is written without a Hub or the Calendar plugin.
 
 The app answers `GET /app/calendar/<host>` from its copy of the collection (404 when it has none). With the computer
-off, the tile (`web/tiletoday.js`) shows it, or the page's own last answer if newer, dimmed with *As it was at 14:32* at its
+off, the tile and the Today view (`web/todayevents.js`) show it, or the page's own last answer if newer, dimmed with *As it was at 14:32* at its
 foot; with neither, the calendar's icon.
 
 ## The microphone

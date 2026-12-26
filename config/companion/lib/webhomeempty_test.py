@@ -52,8 +52,11 @@ await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
   window.fetch = async (url, ...rest) => {
     const r = await real(url, ...rest), kind = sessionStorage.getItem("case"), path = String(url);
     const tasks = /^\\/api\\/tasks(\\?|$)/.test(path), today = path === "/api/calendar/today";
-    if (!kind || kind === "full" || !(tasks || today) || !r.ok) return r;
+    const review = /^\\/api\\/today(\\?|$)/.test(path);       // what the day has besides events (#6026)
+    if (!kind || kind === "full" || !(tasks || today || review) || !r.ok) return r;
     const a = await r.json();
+    if (review) return new Response(JSON.stringify({ ...a, tasks: [], needs: [], quick: [], suggestions: [], sessions: [],
+      mail: { total: 0, threads: [] }, inbox: { unread: 0, messages: [] } }), { status: 200, headers: { "Content-Type": "application/json" } });
     if (tasks && a.tasks) a.tasks = [];
     if (today) a.events = kind === "tomorrow" ? a.events.filter(e => e.start.slice(0, 10) > a.from) : [];
     return new Response(JSON.stringify(a), { status: 200, headers: { "Content-Type": "application/json" } });

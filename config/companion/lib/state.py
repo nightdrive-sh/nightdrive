@@ -42,6 +42,8 @@ import studiolive
 import studiolive_demo
 import studioview
 import taskruns
+import todayview
+import todayview_demo
 import vncshare
 try:
     import taskview
@@ -58,7 +60,7 @@ USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
 # The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
 # for an app the computer has (web/home.js, #4282). Only these are told, not the whole list.
 PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
-TILE_PLUGINS = ("calendar", "deck", "studio", "reader", "forge", "recorder", "podcasts", "maps")
+TILE_PLUGINS = ("calendar", "deck", "studio", "reader", "forge", "recorder", "podcasts", "maps", "today")
 DEMO_USAGE = [{"account": "default", "windows": [{"key": "session", "percent": 62}, {"key": "weekly", "percent": 31}]},
               {"account": "work", "windows": [{"key": "session", "percent": 8}, {"key": "weekly", "percent": 74}]}]
 
@@ -84,6 +86,9 @@ class State:
         self.noteview = noteview_demo.Demo() if demo else noteview.Computer()
         # Today's events for the home's Today tile (#4284), through the `calendar` command or the demo's own
         self.calendarview = calendarview_demo.Demo() if demo else calendarview.Computer(PLUGINS)
+        # The Today view's review of the day, as the desktop's window has it (todayview.py, #6026)
+        self.todayview = (todayview_demo.Demo(self.taskview, self.tasklive, self.inbox, self.sessions) if demo
+                          else todayview.Computer(PLUGINS))
         self.wake = threading.Event()
         # Settings › Region's clock, so the page writes 13:00 or 1:00 PM as the desktop does (#4340)
         self.region = regional.Region()
@@ -181,7 +186,7 @@ class State:
                 "presence": self.presence.look(),
                 # Nightdrive Inbox's unread count, and a stamp: the page reads the list again when it changes (inbox.py)
                 "inbox": self.inbox.state(),
-                # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge, recorder, podcasts, maps)
+                # which of the home's tiles' apps the computer has (calendar, today, deck, studio, reader, forge, recorder, podcasts, maps)
                 "plugins": self._plugins(),
                 # the home's tiles' order and sizes: {phone: [ids], pad: [ids], sizes: {phone: {id: size}}} (homeorder.py)
                 "home": self.home.state(),

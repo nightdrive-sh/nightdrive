@@ -152,21 +152,22 @@ await ev(`${tile("tasks")}.scrollIntoView({ block: "start" })`); await shot("tal
 await ev(`import("/homeorder.js").then(m => { m.setOrder(m.order(), { ...m.sizes(), today: "2x1" }); return import("/api.js"); }).then(m => m.store.listeners.forEach(f => f(m.store.state)))`);
 await sleep(300);
 const p = await mid("today"); await touch("touchStart", p.x, p.y); await touch("touchEnd"); await sleep(400);
-out.day = await ev(`document.querySelectorAll(".td-sheet .td-row").length`);
+out.day = await ev(`document.querySelectorAll('.detail.today [data-card="events"] .td-row').length`);
 await shot("day");
-// The tile's events change under the open sheet; its row still opens its own, by a key too
+// The tile's events change under the open view; its row still opens its own, by a key too
 out.own = await ev(`(async () => {
-  const real = fetch, r = await (await real("/api/calendar/today")).json(), row = [...document.querySelectorAll(".td-sheet .td-row")].at(-1), title = row.querySelector(".td-title").textContent;
+  const real = fetch, r = await (await real("/api/calendar/today")).json(), row = [...document.querySelectorAll('.detail.today [data-card="events"] .td-row')].at(-1), title = row.querySelector(".td-title").textContent;
   window.fetch = async (u, o) => String(u).includes("/api/calendar/today") ? new Response(JSON.stringify({ ...r, events: r.events.slice(1) }), { status: 200 }) : real(u, o);
   document.dispatchEvent(new Event("visibilitychange")); await new Promise(f => setTimeout(f, 400));
   window.fetch = real;
-  row.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await new Promise(f => setTimeout(f, 200));
+  [...document.querySelectorAll('.detail.today .td-row')].find(r => r.textContent.includes(title)).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await new Promise(f => setTimeout(f, 200));
   return [...document.querySelectorAll(".td-s-title")].at(-1).textContent === title; })()`);
 // A small Tasks opens the list it shows, whatever the large one's switch was left at
 out.view = await ev(`(async () => { let seen = "";
   addEventListener("nightdrive:tasks-view", e => { seen = e.detail.view; e.stopImmediatePropagation(); }, { capture: true, once: true });
   const t = ${tile("tasks")}; t.querySelector('.nt-segs [data-view="today"]')?.click(); t.querySelector(".tf-cap, .tf-head, .tile-face").click(); return seen; })()`);
 await ev(`document.querySelectorAll(".td-sheet .close").forEach(b => b.click())`);
+await ev(`history.back()`); await sleep(500);
 if (!wide && MOTION === "move") {
   await cmd("Network.enable"); await cmd("Network.setBlockedURLs", { urls: ["*/api/deck/cover*"] });
   await reload();
