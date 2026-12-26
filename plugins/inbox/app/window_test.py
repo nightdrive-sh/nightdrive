@@ -42,9 +42,14 @@ STEPS = r'''
             function end() { console.warn("RESULT " + JSON.stringify(out)); Qt.quit() }
             Timer {
                 interval: 20; running: true; repeat: true
+                // A key pressed by a step (QtTest's) lets the window's events run, this timer's too when it is late: the
+                // next step, or the end, came in the middle of this one (#6068)
+                property bool busy: false
                 onTriggered: {
+                    if (busy) return
                     if (!t.steps.length) return t.end()
-                    if (t.steps[0][0]()) t.steps.shift()[1]()
+                    busy = true
+                    try { if (t.steps[0][0]()) t.steps.shift()[1]() } finally { busy = false }
                 }
             }
             Timer { running: true; interval: 30000; onTriggered: { t.out.stuck = [t.steps.length, store.picked, t.open(), store.messages.map(m => m.title), store.error]; t.end() } }
