@@ -130,7 +130,7 @@ this screen* (a click stops it); `connect viewing` and `connect viewers` list th
 | `nightdrive remind 15 "Tea"` | A reminder in minutes, at a time, on waking, at login or at a location ([Reminders](reminders.md#reminders)) |
 | `nightdrive schedule 14:45 "make"` | A command, or a message to Claude, at the same times ([Scheduled commands](reminders.md#scheduled-commands)) |
 | `nightdrive followup add --every 1h -- "…"` | Claude follows something up in the background, once or until it is done ([Claude follows up](claude.md#claude-follows-up)) |
-| `nightdrive places add work` | Names the Wi-Fi network you're on; `centre home LAT LON` gives a location its circle for your phone ([Locations](reminders.md#locations)) |
+| `nightdrive places add work` | Names the Wi-Fi network you're on; `centre home LAT LON` gives a location its circle for your phone, `notice home iphone` has a computer that stays there notice it ([Locations](reminders.md#locations)) |
 | `nightdrive notifications` | The latest ones (`--limit N`); `dnd on` and `off` is Do Not Disturb, `send "Title" "Text"` shows one (`--app NAME`), `remove TAG` takes it away |
 | `nightdrive signals watch` | Nightdrive's events in one stream, as they come ([Signals](signals.md#commands)) |
 | `nightdrive rules add` | Does something when an event comes ([Rules](signals.md#rules)); `rules hub ID on` runs it on the Hub ([On the Hub](signals.md#on-the-hub)) |

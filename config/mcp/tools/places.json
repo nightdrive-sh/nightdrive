@@ -3,7 +3,7 @@
     {
       "name": "places_list",
       "title": "Locations",
-      "description": "The user's locations (Settings › Network › Locations): names they gave to Wi-Fi networks (work = the office's network), for reminders and scheduled commands that wait for arriving at or leaving one. Each location's name, its networks (wifi: SSIDs), whether this computer is there now (here) and whether the user's phone watches it (phone), and the Wi-Fi networks it is on now (wifi). With phone true, arriving and leaving are the user's own: \"when I come home\" works though this computer stays at home, here true or not. With phone false only this computer's coming and going counts. Look here first when the user says \"when I get to work\" or \"when I leave home\": a place is matched by its name, in any case.",
+      "description": "The user's locations (Settings › Network › Locations): names they gave to Wi-Fi networks (work = the office's network), for reminders and scheduled commands that wait for arriving at or leaving one. Each location's name, its networks (wifi: SSIDs), whether this computer is there now (here) and whether the user's phone is followed there (phone), and the Wi-Fi networks it is on now (wifi). With phone true, arriving and leaving are the user's own: \"when I come home\" works though this computer stays at home, here true or not. With phone false only this computer's coming and going counts; a computer that stays there can notice the phone on its network (places_notice_phone). notice is what it notices now ({place, phone, here}, or null), phones the user's phones it could. Look here first when the user says \"when I get to work\" or \"when I leave home\": a place is matched by its name, in any case.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "places", "list", "--json", "--for-claude"],
       "class": "read",
@@ -26,6 +26,26 @@
       "before": ["nightdrive", "places", "show", "--", "{name}"],
       "undo": ["nightdrive", "places", "put", "--", "{name}", "{previous}"],
       "notice": "Location {name}: {wifi}",
+      "class": "change",
+      "area": "sound-display"
+    },
+    {
+      "name": "places_notice_phone",
+      "title": "Notice the phone at a location",
+      "description": "This computer, which stays at a location (home), notices when the user's phone comes to its network and when it leaves: from then on arriving there and leaving count the phone too (arrive home, leave home), and the signals phone.home and phone.away come for rules. For when the user, not the computer, comes home, and places_list has phone false for the location. It needs no permission on the phone, only Tailscale on in it. One location and one phone at a time, on this computer only, and it works while the computer is awake on that network. phone is one of places_list's phones (the user's own on Tailscale): with one that is a phone rather than a tablet, take it, else ask which. An arrival shows within a minute or two; leaving takes about 6 minutes, as a phone sleeps its Wi-Fi. Returns {place, phone, here}: here null means the phone didn't answer yet, so say that Tailscale must be on there.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 40, "title": "Location", "description": "Its name from places_list, where this computer is now"},
+          "phone": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "maxLength": 63, "title": "Phone", "description": "Its name among places_list's phones (iphone)"}
+        },
+        "required": ["name", "phone"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "places", "notice", "--json", "--", "{name}", "{phone}"],
+      "before": ["nightdrive", "places", "notice-show"],
+      "undo": ["nightdrive", "places", "notice-put", "--", "{previous}"],
+      "notice": "Notices {phone} at {place}",
       "class": "change",
       "area": "sound-display"
     },

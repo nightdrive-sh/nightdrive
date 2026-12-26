@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claude's places tools (#3276): `python3 config/hypr/scripts/places_mcp_test.py`. The three load in the Sound and
+"""Claude's places tools (#3276): `.github/ci/check.py --test config/hypr/scripts/places_mcp_test.py`. They load in the Sound and
 display area with the right classes; their argv, filled as the server fills it, is what `places` reads; the notice
 has its values from the output; and an add's or a remove's undo (before's snapshot, then put) leaves the file as it
 was. The `places` beside this file stands in for `nightdrive places`, with a throwaway HOME and the Wi-Fi from
@@ -18,6 +18,8 @@ sys.path.insert(0, MCP)
 sys.dont_write_bytecode = True
 import registry  # noqa: E402
 import run  # noqa: E402
+sys.path.insert(0, HERE)
+import near_stubs  # noqa: E402
 import undo  # noqa: E402
 
 CMD = os.path.join(HERE, "places")
@@ -44,7 +46,7 @@ class Tools(unittest.TestCase):
     def places(self, argv):
         """argv as the tool gives it, `nightdrive places …` run as this checkout's script."""
         self.assertEqual(argv[:2], ["nightdrive", "places"])
-        env = {"HOME": self.home, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "NIGHTDRIVE_PLACES_WIFI": "Guest"}
+        env = {"HOME": self.home, "PATH": near_stubs.path(self.home), "NIGHTDRIVE_PLACES_WIFI": "Guest"}
         p = subprocess.run([sys.executable, CMD, *argv[2:]], capture_output=True, text=True, env=env)
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout) if p.stdout.strip().startswith("{") else p.stdout
@@ -64,11 +66,12 @@ class Tools(unittest.TestCase):
         self.undo_argv = run.expand(tool.spec["undo"], values)
         return output, notice
 
-    def test_all_three_load_in_sound_and_display(self):
+    def test_they_load_in_sound_and_display(self):
         t = tools()
-        self.assertEqual(sorted(t), ["places_add", "places_list", "places_remove"])
+        self.assertEqual(sorted(t), ["places_add", "places_list", "places_notice_phone", "places_remove"])
         self.assertEqual({n: (x.cls, x.spec["area"]) for n, x in t.items()},
                          {"places_add": ("change", "sound-display"), "places_list": ("read", "sound-display"),
+                          "places_notice_phone": ("change", "sound-display"),
                           "places_remove": ("change", "sound-display")})
         self.assertTrue(t["places_remove"].spec["deletes"])
         self.assertNotIn("mask", t["places_list"].spec)   # SSIDs are personal, not secret: network_status shows them too
@@ -76,7 +79,20 @@ class Tools(unittest.TestCase):
     def test_list(self):
         out = self.places(run.expand(tools()["places_list"].spec["command"], {}))
         self.assertEqual(out, {"places": [{"name": "work", "wifi": ["OfficeWiFi"], "here": False, "phone": False}],
-                               "wifi": ["Guest"]})
+                               "wifi": ["Guest"], "notice": None, "phones": []})
+
+    def test_notice_the_phone_and_undo(self):
+        near_stubs.write(self.home)
+        self.places(["nightdrive", "places", "add", "home", "Guest"])
+        out, notice = self.change("places_notice_phone", {"name": "Home", "phone": "iphone"})
+        self.assertEqual(out, {"place": "home", "phone": "iphone", "here": True})
+        self.assertEqual(notice, "Notices iphone at home")
+        listed = self.places(run.expand(tools()["places_list"].spec["command"], {}))
+        self.assertEqual((listed["notice"], listed["phones"]), (out, ["ipad", "iphone"]))
+        self.assertEqual([p["name"] for p in listed["places"] if p["phone"]], ["home"])
+        self.places(self.undo_argv)
+        listed = self.places(run.expand(tools()["places_list"].spec["command"], {}))
+        self.assertEqual((listed["notice"], any(p["phone"] for p in listed["places"])), (None, False))
 
     def test_add_new_place_with_the_wifi_now_and_undo(self):
         out, notice = self.change("places_add", {"name": "Cafe"})

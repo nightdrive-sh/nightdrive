@@ -78,6 +78,17 @@ SettingsPage {
         const n = name.trim().toLowerCase()
         return ["home", "koti"].includes(n) ? "home" : ["work", "työ", "työpaikka", "office"].includes(n) ? "work" : ""
     }
+    // The phone noticed on this computer's network: offered only where the computer is (on a cable it can't tell: anywhere)
+    function noticed(p) {
+        const n = places.notice && places.notice.place === p.name ? places.notice : null
+        if (!n && !(places.phones.length && (p.here || !places.ssid))) return []
+        const all = n && !places.phones.includes(n.phone) ? places.phones.concat([n.phone]) : places.phones
+        return [{ id: "notice", kind: "choice", name: "Notice when you come and go", glyph: "smartphone", section: "Your phone", off: places.busy, wraps: true,
+            value: n ? n.phone : "", text: n ? n.phone : "Off", options: [{ id: "", name: "Off" }].concat(all.map(x => ({ id: x, name: x }))),
+            note: !n ? "For a computer that stays here: it notices your phone on its network, with Tailscale on in both"
+                : n.here === null ? "The phone hasn't answered yet: is Tailscale on there?" : n.here ? "Here now" : "Away now",
+            pick: v => places.noticePhone(p.name, v) }]
+    }
     function place(p) {
         const ssid = places.ssid, off = places.busy
         const removing = { question: "Remove " + p.name + "?", detail: "Its networks stay saved.", action: "Remove", run: () => places.remove(p.name) }
@@ -90,6 +101,7 @@ SettingsPage {
                 [{ id: "add", kind: "text", name: "Add another network…", title: "Add a network to " + p.name, glyph: "plus", section: "Networks", action: "Add",
                     hint: "Its name exactly as the list of networks has it.", check: w => p.wifi.includes(w) ? p.name + " has it already" : "",
                     save: w => places.add(p.name, w) }],
+                noticed(p),
                 // The circle is set on the phone (Companion), or in Maps by the address, Home's and Work's
                 p.centre ? [{ id: "phone", kind: "info", name: "Arrival area", glyph: "smartphone", section: "On the map",
                     text: "Within " + p.centre.radius + " m" + (p.centre.address ? " of " + p.centre.address : ""), note: p.phone ? undefined : "Works once Companion on your phone follows your locations" }] : [],

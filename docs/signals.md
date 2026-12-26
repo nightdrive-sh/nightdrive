@@ -362,6 +362,8 @@ Devices pass as they change, never by polling:
   `place.arrive` and `place.leave` is `wifi` (the computer) or `phone`. `place.current` is the computer's location only, the
   phone's is the state `place.phone`. The one that tells first is the only one told, so a rule about the computer's own
   leaving goes on its state, `was` being the location before: `place.current --if 'was eq work' --if 'place ne work'`.
+- `phone.home` and `phone.away` (`phone`, `place`): your phone alone, as a computer that stays home
+  [notices it](reminders.md#a-computer-that-stays-home). They come in pairs, whatever the computer itself did.
 
 `nightdrive signals list` has each one's data.
 

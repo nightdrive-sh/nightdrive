@@ -9,6 +9,8 @@ Scope {
     property bool active: false     // reads again and again: another network may be joined meanwhile
     property var places: []         // places list --json: [{ name, wifi: [SSIDs], here, phone, centre: { lat, lon, radius, address? } | null }]
     property var wifi: []           // the SSIDs now (usually one)
+    property var notice: null       // what this computer notices: { place, phone, here }, or null (hypr/scripts/place_near_watch.py)
+    property var phones: []         // the user's phones it could notice, by their Tailscale names
     property bool loaded: false     // read once: until then "…" rather than "no places"
     property bool busy: false       // from a change until the list is read again
     property bool written: false    // … and only the reading after it ends that
@@ -26,6 +28,7 @@ Scope {
     function forget(name, ssid) { change(["forget", name, ssid]) }
     function remove(name) { change(["remove", name]) }
     function offMap(name) { change(["centre", name, "none"]) }
+    function noticePhone(name, phone) { change(phone ? ["notice", name, phone] : ["notice-off"]) }
     function change(args) {
         busy = true
         writer.write([script].concat(args, ["--json"]))
@@ -43,9 +46,9 @@ Scope {
     }
     Sh {
         id: reader
-        command: [p.script, "list", "--json"]
+        command: [p.script, "list", "--json", "--phones"]
         onResult: text => {
-            try { const d = JSON.parse(text); p.places = d.places || []; p.wifi = d.wifi || [] }
+            try { const d = JSON.parse(text); p.places = d.places || []; p.wifi = d.wifi || []; p.notice = d.notice || null; p.phones = d.phones || [] }
             catch (e) { p.places = []; p.wifi = [] }
             p.loaded = true
             if (p.written && !writer.busy) { p.written = false; p.busy = false }

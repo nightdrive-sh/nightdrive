@@ -101,8 +101,9 @@ locations (eduroam).
 **Arriving** is joining one of the location's networks after 2 hours away, so a lunch nap doesn't count and a weekend
 asleep does. **Leaving** is its network gone for 3 minutes.
 
-**Your phone** can tell it too, so "when I come home" works with the computer at home all along. The location needs a circle
-(a centre and a radius, 150 m by default), and Companion on the phone watches it.
+**Your phone** can tell it too, so "when I come home" works with the computer at home all along: the computer
+[notices it](#a-computer-that-stays-home) on its network, or the phone watches a circle itself. A circle is a centre and a
+radius (150 m by default), and Companion on the phone watches it.
 
 - Either one is enough, and when both tell the same arrival, it comes once.
 - The phone's arrival counts after 10 minutes away, its leaving at once.
@@ -118,6 +119,7 @@ asleep does. **Leaving** is its network gone for 3 minutes.
 | `add work` | names the network you're on |
 | `add home "Koti" "Koti 5G"` | names others |
 | `centre home 60.17 24.94 200` | the circle for your phone, its radius in metres (`--address=TEXT` shows it by its address); `centre home none` takes it off |
+| `notice home iphone` | this computer notices the phone at home; alone, what it notices; `notice-off` ends it |
 | `remove NAME`, `forget NAME SSID` | takes away a location, or one of its networks |
 | `check` | notices arriving and leaving; runs by itself when the network changes, at waking, login and unlock |
 
@@ -125,3 +127,15 @@ They are kept in `~/.config/nightdrive/places.json`, and `journalctl -t nightdri
 
 Reminders and scheduled commands are rules on the signal bus ([Signals](signals.md#rules)), and come once even with the
 bus down.
+
+### A computer that stays home
+
+Settings › Network › Locations › *location* › Notice when you come and go: pick your phone, on the computer that stays there. Or ask
+Claude for a reminder "when I come home", and it turns this on.
+
+- Both need [Tailscale](../plugins/tailscale/README.md): that is how the computer knows your phone from the others on the
+  network. Only your own phones can be picked. The phone needs no app of ours and no location permission.
+- Coming home shows in a minute or two. Leaving takes about 6 minutes: the phone must be silent at home and answer from
+  elsewhere, so one that sleeps, or is off for the night, hasn't left.
+- It works while the computer is awake on that network. What happened while it slept shows once it wakes.
+- The choice is this computer's own (not synced). With a new router on a cable, pick the phone again.

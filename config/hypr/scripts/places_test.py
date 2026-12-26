@@ -152,7 +152,7 @@ class Command(Base):
                                                          "phone": False, "centre": None},
                                                         {"name": "home", "wifi": ["Koti"], "here": False,
                                                          "phone": False, "centre": None}],
-                                             "wifi": ["OfficeWiFi"]})
+                                             "wifi": ["OfficeWiFi"], "notice": None})
         self.assertEqual(self.json("here", wifi="Koti"), {"wifi": ["Koti"], "places": ["home"]})
         self.assertEqual(self.json("here", wifi=""), {"wifi": [], "places": []})
         self.assertEqual(self.run_cmd("here", wifi="").stdout.strip(), "Not on Wi-Fi")

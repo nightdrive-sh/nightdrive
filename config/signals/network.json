@@ -148,7 +148,7 @@
       "name": "place.arrive",
       "kind": "event",
       "area": "signals",
-      "summary": "Arrived at a named location (nightdrive places): the computer joined one of its Wi-Fi networks, or the user's phone came there, the computer at home all along. Told once when both do.",
+      "summary": "Arrived at a named location (nightdrive places): the computer joined one of its Wi-Fi networks, or the user's phone came there, the computer at home all along. Told once when both do. by tells which one moved; for the phone alone, phone.home.",
       "data": {
         "place": "the location's name",
         "by": "wifi (the computer's) or phone"
@@ -164,7 +164,7 @@
       "name": "place.leave",
       "kind": "event",
       "area": "signals",
-      "summary": "Left a named location: the computer's network there has been gone a while (not at sleep), or the user's phone went. Told once when both do.",
+      "summary": "Left a named location: the computer's network there has been gone a while (not at sleep), or the user's phone went. Told once when both do. by tells which one moved; for the phone alone, phone.away.",
       "data": {
         "place": "the location's name",
         "by": "wifi (the computer's) or phone"
@@ -192,7 +192,7 @@
       "name": "place.phone",
       "kind": "state",
       "area": "signals",
-      "summary": "The named location the user's phone is at, or none. Known once Companion on the phone watches the locations.",
+      "summary": "The named location the user's phone is at, or none. Known once Companion on the phone watches the locations, or this computer notices the phone (places notice).",
       "data": {
         "place": "the location's name, empty when none",
         "was": "the one before it, the same when only told again"
@@ -201,6 +201,36 @@
         "only when I'm at home myself"
       ],
       "source": "places phone (config/hypr/scripts/place_report.py, #5790)"
+    },
+    {
+      "name": "phone.home",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The user's phone came to the network of the location where this computer stays (the phone moved, not the computer: that is place.arrive with by wifi). Within a minute or two, and never for a phone that only slept or was off. Sent once this computer is told to notice the phone (nightdrive places notice, places_notice_phone), while it is awake there.",
+      "data": {
+        "phone": "its Tailscale name (iphone)",
+        "place": "the location's name"
+      },
+      "examples": [
+        "when my phone comes home",
+        "when I come home, turn the lights on, though the computer stays there"
+      ],
+      "source": "net-watch (config/hypr/scripts/place_near_watch.py, #6003)"
+    },
+    {
+      "name": "phone.away",
+      "kind": "event",
+      "area": "signals",
+      "summary": "The user's phone left that network: silent there 5 minutes and answering from elsewhere. Not for one turned off or asleep. Always before the next phone.home.",
+      "data": {
+        "phone": "its Tailscale name (iphone)",
+        "place": "the location's name"
+      },
+      "examples": [
+        "when I leave home with my phone, though the computer stays",
+        "when my phone leaves the house, lock the computer"
+      ],
+      "source": "net-watch (config/hypr/scripts/place_near_watch.py, #6003)"
     }
   ]
 }

@@ -1,6 +1,7 @@
 """When the user's phone arrives at a place or leaves one (#5790, plan #5788): the rules only, as place_rules.py is for
 the computer's Wi-Fi. The phone watches a circle around each place that has a centre (Companion's region monitoring) and
-says only that it came in or went out, never where it is; place_report.py takes what it says and keeps the state.
+says only that it came in or went out, never where it is; place_report.py takes what it says and keeps the state. A
+computer that stays at home tells of the phone in the same way, as a teller of its own (place_near_watch.py, #6003).
 
 The computer may stay at home while its user goes: so a phone's arrival counts with the computer there all along, and
 either one is enough. Kept per phone in the state (phones → device → {name, seen, places: {place: the entry below}}):

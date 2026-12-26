@@ -116,6 +116,7 @@ Item {
             // The circle is set on the phone (Companion): here only that there is one, and whether a phone watches it
             p.centre ? [{ kind: "note", name: "Your phone counts as here within " + p.centre.radius + " m"
                                               + (p.phone ? "" : ", once Companion on it watches your locations") }] : [],
+            prefs.notice && prefs.notice.place === p.name ? [{ kind: "note", name: "This computer notices " + prefs.notice.phone + " as it comes and goes" }] : [],
             [{ kind: "placeremove", name: "Remove " + p.name, glyph: "trash-2", armKey: "placerm:" + p.name }])
     }
 
