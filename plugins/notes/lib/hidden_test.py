@@ -31,6 +31,8 @@ class Case(unittest.TestCase):
     def setUp(self):
         self.note = store.ROOT / "Safe.md"
         self.note.parent.mkdir(exist_ok=True)
+        for old in self.note.parent.iterdir():
+            old.unlink()
         self.put(SAFE)
         env = mock.patch.dict(os.environ, {"NIGHTDRIVE_MCP": "1"})
         env.start()
@@ -79,6 +81,25 @@ class Correct(Case):
             self.assertIn("Nothing was changed", self.refusal(edit("PIN: ", new)))
         self.assertIn("right beside", self.refusal(edit("\nThe", " The")))
 
+    def test_a_plain_link_is_no_hidden_place(self):
+        self.put("# https://example.com/x\n\nSee https://example.com/page for it.\nMore. PIN: 4821\n")
+        self.correct(edit("See https://example.com/page for", "Look at https://example.com/new for"))
+        self.assertIn("Look at https://example.com/new for it.", self.note.read_text())
+        note_edit.title_kept("Safe.md", "Links")
+
+    def test_words_like_a_mark(self):
+        self.correct(edit("blue", "[Show hidden] files"))
+        self.assertIn("would be written over", self.refusal(edit("Show", "Show [code hidden]")))
+
+    def test_a_password_alone_whatever_the_line_ends(self):
+        for mixed in ("", "More.\n"):
+            text = "# S\r\n\r\nGmail\r\nTr0ub4dor&3\r\n" + mixed
+            self.note.write_bytes(text.encode())
+            self.assertNotIn("Tr0ub", note_edit.hidden_body(text))
+            self.assertIn("0 times", self.refusal(edit("Tr0ub4dor&3", "gone")))
+            self.correct(edit("Gmail", "Mail"))
+            self.assertEqual(self.note.read_bytes().decode(), text.replace("Gmail", "Mail"))
+
     def test_held_characters_from_claude(self):
         self.assertIn("0 times", self.refusal(edit(chr(hidden.FIRST), "x")))
         self.assertIn("stand for", self.refusal(edit("blue", chr(hidden.FIRST))))
@@ -93,7 +114,12 @@ class Told(Case):
     def test_rev_is_no_sum_to_try_codes_against(self):
         import hashlib
         rev = notes.read("Safe.md")["rev"]
-        self.assertEqual(rev, notes.read("Safe.md")["rev"])
+        self.assertTrue(hidden.is_rev(rev, self.note, SAFE))
+        # Neither is it the same for a copy with the right guess, nor taken for one put in its place
+        self.assertNotEqual(rev, notes.read("Safe.md")["rev"])
+        self.note.rename(self.note.with_name("Old.md"))
+        self.put(SAFE)
+        self.assertFalse(hidden.is_rev(rev, self.note, SAFE))
         for f in (hashlib.md5, hashlib.sha256):
             self.assertFalse(f(SAFE.encode()).hexdigest().startswith(rev))
         self.assertEqual((hidden.note_chat.state_dir() / "rev.key").stat().st_mode & 0o777, 0o600)
@@ -102,6 +128,21 @@ class Told(Case):
         self.assertEqual([notes.search(q, 9)["count"] for q in ("PIN 4821", "PIN 4822", "door blue")], [0, 0, 1])
         del os.environ["NIGHTDRIVE_MCP"]
         self.assertEqual(notes.search("PIN 4821", 9)["count"], 1)
+
+    def test_search_finds_no_words_of_the_marks(self):
+        for code in ("garden99", "gar88n99"):
+            self.put(f"# Wifi\n\nPassword: {code}\nSee https://example.com/page\n")
+            self.assertEqual([notes.search(q, 9)["count"] for q in ("wifi den", "example.com wifi")], [0, 1])
+
+    def test_a_tag_a_size_or_a_title_tells_nothing(self):
+        said = []
+        for code in ("#Hunter2xyz", "#Hunter2xyzlong"):
+            self.put(f"# Wifi PIN 4821\n\nPassword: {code} #home\n")
+            row = store.brief(self.note)
+            said.append((row["tags"], row["size"]))
+        self.assertEqual(said[0], said[1])
+        self.assertEqual(said[0][0], ["home"])
+        self.assertEqual([len(store.matching(t)) for t in ("Wifi PIN 4821", "Wifi PIN 4822", row["title"])], [0, 0, 1])
 
     def test_a_listing_knows_what_the_title_tells(self):
         self.put("# Bank PIN\n\n4821\n")
@@ -132,8 +173,8 @@ class Spans(unittest.TestCase):
             if any(wide != sure for _, wide, sure in hidden.spans(text)):
                 continue            # two beside each other that can be told apart in two ways are held with what is between
             marks = iter([m for m, *_ in place.places])
-            shown = hidden.mask.visible(hidden.OWN.sub(lambda _: next(marks), place.held))
-            self.assertEqual(shown, hidden.mask.mask(text), repr(text))
+            shown = hidden.mask.visible(hidden.OWN.sub(lambda _: next(marks), place.held).replace("\r\n", "\n"))
+            self.assertEqual(shown, hidden.mask.mask(text.replace("\r\n", "\n")).replace("\r\n", "\n"), repr(text))
 
 
 if __name__ == "__main__":

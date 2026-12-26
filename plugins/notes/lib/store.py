@@ -19,7 +19,6 @@ from tags import tags_of
 
 ROOT = Path(os.environ.get("NOTES_DIR") or Path.home() / "Notes")
 SUFFIX = ".md"
-TOP_MAX = 4000        # characters a listing's title and first line are looked for in
 EXCERPT_MAX = 120     # characters of a note's first line of text in a listing
 NAME_MAX = 80         # characters of a new note's file name, from its title
 
@@ -118,7 +117,7 @@ def matches(who):
     want = who.lower()
     for p in all_paths():
         try:
-            title = title_of(p)
+            title = as_read(title_of(p))    # a guess at a code in it isn't found, and as Claude was given it, it is
         except OSError:     # gone since the walk (#4784)
             continue
         if title.lower() == want or note_id(p)[:-len(SUFFIX)].lower() == want:
@@ -169,13 +168,13 @@ def modified(path):
     return datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds")
 
 
-def as_read(text):
+def as_read(text, how="read_as"):
     """The text as whoever runs this may read it: with its codes hidden for Claude (hidden.py), told by all of it, as the
     line alone doesn't say that 4821 is a PIN"""
     if not os.environ.get("NIGHTDRIVE_MCP"):
         return text
-    from hidden import read_as      # here: it needs config/mcp's mask, which the window's and a terminal's calls don't
-    return read_as(text)
+    import hidden       # here: it needs config/mcp's mask, which the window's and a terminal's calls don't
+    return getattr(hidden, how)(text)
 
 
 def brief(path, text=None):
@@ -183,10 +182,12 @@ def brief(path, text=None):
     (tags.py)."""
     text = read_text(path) if text is None else text
     nid = note_id(path)
-    top = as_read(text[:TOP_MAX])
-    return {"id": nid, "title": title_of(path, top), "modified": modified(path),
-            "excerpt": excerpt(top), "size": path.stat().st_size,
-            "folder": nid.rpartition("/")[0], "tags": tags_of(text)}
+    told = as_read(text)
+    # The size of what is read, as the file's own would tell how long the code is; a tag may be a part of a password
+    size = path.stat().st_size if told is text else len(told.encode("utf-8", "replace"))
+    return {"id": nid, "title": title_of(path, told), "modified": modified(path),
+            "excerpt": excerpt(told), "size": size,
+            "folder": nid.rpartition("/")[0], "tags": tags_of(told)}
 
 
 def file_name(title):

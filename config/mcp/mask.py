@@ -431,7 +431,7 @@ def lone_passwords(text, found):
         if re.search(r"\d", token) and re.search(r"[A-Za-z]", token) and (mixed_case or symbol):
             return m.group(1) + found.mark(PASSWORD) + m.group(3)
         return m.group(0)
-    return re.sub(r"(?m)^([ \t]*)(\S+)([ \t]*)$", one, text)
+    return re.sub(r"(?m)^([ \t]*)(\S+)([ \t]*\r?)$", one, text)
 
 
 # --- Invisible characters -------------------------------------------------------------------------------------------

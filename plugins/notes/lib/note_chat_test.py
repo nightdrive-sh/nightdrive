@@ -136,7 +136,7 @@ class Reads(Case):
 
     def test_the_note(self):
         now = self.show()
-        self.assertEqual((now["note"], now["title"], now["rev"]), ("Plan.md", "Plan", hidden.rev(PLAN)))
+        self.assertEqual((now["note"], now["title"]), ("Plan.md", "Plan"))
         self.assertEqual(now["text"], PLAN.removeprefix("# Plan\n\n"))
         self.assertIsNone(now["selection"])
 
@@ -174,8 +174,8 @@ class Changes(Case):
         self.show()
         r = self.change(edits=[{"old": "before Friday", "new": "by Thursday"}, {"old": "The summer trip is open.\n", "new": ""}])
         self.assertEqual(self.plan.read_text(), "# Plan\n\nBook the room 🎉 by Thursday.\n\n")
-        self.assertEqual(r["rev"], hidden.rev(self.plan.read_text()))
-        note_edit.unchange(r["id"], r["back"], r["rev"])
+        self.assertTrue(hidden.is_rev(r["rev"], self.plan, self.plan.read_text()))
+        note_edit.unchange(r["id"], r["back"], r["md5"])
         self.assertEqual(self.plan.read_text(), PLAN)
 
     def test_all_or_nothing(self):
@@ -241,9 +241,9 @@ class Changes(Case):
     def test_only_what_was_on_show(self):
         self.show()
         other = NOTES / "Other.md"
-        self.refused("hasn't been open", path=other, note="Other.md", rev=hidden.rev(other.read_text()), text="x")
+        self.refused("hasn't been open", path=other, note="Other.md", rev=hidden.rev(other, other.read_text()), text="x")
         note_chat.show_note("Other.md")          # the user goes on to another: the first may still be finished
-        self.change(rev=hidden.rev(PLAN), text="Short.")
+        self.change(rev=hidden.rev(self.plan, PLAN), text="Short.")
         self.assertEqual(self.plan.read_text(), "# Plan\n\nShort.\n")
 
     def test_after_a_rename(self):
@@ -285,7 +285,7 @@ class Changes(Case):
         self.show()
         r = self.change(edits=[{"old": "One.\nTwo.", "new": "One.\nTwo.\nThree."}])
         self.assertEqual(self.plan.read_bytes(), b"# Plan\r\n\r\nOne.\r\nTwo.\r\nThree.\r\n")
-        note_edit.unchange(r["id"], r["back"], r["rev"])
+        note_edit.unchange(r["id"], r["back"], r["md5"])
         self.assertEqual(self.plan.read_bytes(), b"# Plan\r\n\r\nOne.\r\nTwo.\r\n")
 
     def test_not_utf8_is_left_alone(self):
@@ -299,16 +299,16 @@ class Changes(Case):
         r = self.change(text="Short.")
         self.plan.write_text("# Plan\n\nShort. Mine.\n")
         with self.assertRaisesRegex(NoteError, "changed since"):
-            note_edit.unchange(r["id"], r["back"], r["rev"])
+            note_edit.unchange(r["id"], r["back"], r["md5"])
         with self.assertRaises(NoteError):
-            note_edit.unchange(r["id"], "../showing.json", r["rev"])
+            note_edit.unchange(r["id"], "../showing.json", r["md5"])
 
     def test_through_the_registry(self):
         """As Claude's server runs it: the call, its answer (no undo file in it), and the undo's own command"""
         self.show()
         found, _ = registry.read_file(HERE.parent / "mcp.json", HERE.parent, "notes")
         tool = next(t for t in found if t.name == "notes_edit")
-        args = {"note": "Plan.md", "rev": hidden.rev(PLAN), "text": "Short."}
+        args = {"note": "Plan.md", "rev": hidden.rev(self.plan, PLAN), "text": "Short."}
         registry.run.check(tool, args)
         answer = registry.run.run(tool, args)
         self.assertEqual(self.plan.read_text(), "# Plan\n\nShort.\n")

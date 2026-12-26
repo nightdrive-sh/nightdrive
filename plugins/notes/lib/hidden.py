@@ -5,8 +5,9 @@ of Claude's can hold. So what is found, how many times, and why a change is refu
 and a change can't take part of it. Before it is written, every place must still be there, with the same characters
 beside it, and be hidden as it was: "PIN: " made "Locker " would give the code at the next read.
 
-rev() is what a change is checked against, a sum only this computer can make: a plain MD5 of the note, given with all
-of its text but the code, would let the code be found by trying each one.
+rev() is what a change is checked against, a sum only this computer can make and another one each time: a plain MD5 of
+the note, given with all of its text but the code, would let the code be found by trying each one, and one the same for
+the same text by writing a note with a guess in it.
 """
 
 import hashlib
@@ -24,7 +25,8 @@ from store import NoteError
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config/mcp"))
 import mask  # noqa: E402  (after the path above)
 
-MARKS = re.compile(r"\[[^\[\]\n]{0,40}hidden\]|•••• ?\d*")      # mask.py's marks, as Claude sees and may write them
+MARKS = re.compile("|".join(re.escape(m) for m in (mask.CODE, mask.PASSWORD, mask.KEY, mask.LINK, mask.ID_CODE, mask.CVV,
+                                                   mask.EXPIRY, mask.SECRET, "[hidden]")) + r"|•••• ?\d*")
 FIRST, LAST = 0x100000, 0x10FFFD     # plane 16's private use: the held places
 OWN = re.compile(f"[{chr(FIRST)}-{chr(LAST)}]")
 BESIDE = 4          # characters on each side, on its line, that stay: digits joined to a number could show its end
@@ -38,12 +40,19 @@ def shows_secrets():
         return False
 
 
-def rev(text):
-    """Names this text to Claude; "" when its key can't be kept, which no change takes."""
+def rev(path, text, salt=None):
+    """Names this text of this very file to Claude; "" when its key can't be kept, which no change takes."""
+    salt = salt or secrets.token_hex(8)
     try:
-        return hmac.new(key(), text.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()[:32]
+        # The file too, not its name alone: another note put at the name would tell whether its text is the same
+        of = json.dumps([salt, str(path), path.stat().st_ino, text])
+        return salt + hmac.new(key(), of.encode(), hashlib.sha256).hexdigest()[:24]       # 40 in all, as the tools take it
     except OSError:
         return ""
+
+
+def is_rev(given, path, text):
+    return len(given) > 16 and hmac.compare_digest(given.encode(), rev(path, text, given[:16]).encode())
 
 
 def key():
@@ -77,10 +86,12 @@ def shown_at(text, shown):
 
 
 def spans(text):
-    """[(its mark, (start, end), (start, end))]: the hidden places in the text. Where in it a place is can be read in two
+    """[(its mark, (start, end), (start, end))]: the hidden places in the text, whose line ends are read as \\n, as
+    notes_read gives them. Where in it a place is can be read in two
     ways when what follows it is in it too: the first span is the widest it can be, the second what is in it for sure."""
-    shown = mask.visible(text)
-    words, marks = mask.pieces(text)
+    lines = text.replace("\r\n", "\n")
+    shown = mask.visible(lines)
+    words, marks = mask.pieces(lines)
     if not marks:
         return []
     # Where each run of words between the places begins, as early and as late as it can; the first and last are certain
@@ -97,7 +108,8 @@ def spans(text):
     for i, m in enumerate(marks):
         wide = early[i] + len(words[i]), late[i + 1]
         sure = late[i] + len(words[i]), early[i + 1]
-        if wide[0] < wide[1]:
+        # mask sets a plain web address aside too, and gives it back as it was
+        if wide[0] < wide[1] and shown[slice(*wide)] != m:
             out.append((m, *((where[a], where[b - 1] + 1) if a < b else (where[wide[0]],) * 2 for a, b in (wide, sure))))
     return out
 
@@ -164,6 +176,15 @@ class Hidden:
                 raise NoteError(f"Nothing was changed: that would touch {mark}, a place hidden from you, or the words that tell "
                                 "what it is. Leave the characters right beside it and those words as they are.")
         return text
+
+
+def findable(text):
+    """What of the note's text a search of Claude's may find: the marks out too, as words of theirs ("hidden") would be
+    found where the code has them and not elsewhere"""
+    if shows_secrets():
+        return text
+    words, marks = mask.pieces(text)
+    return "".join(w + MARKS.sub("\n", m) for w, m in zip(words, [*marks, ""]))
 
 
 def read_as(text):

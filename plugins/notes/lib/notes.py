@@ -97,9 +97,9 @@ def search(query, limit, folder=""):
             continue
         if not has_words(row["title"] + "\n" + text, words):
             continue
-        shown = store.as_read(text)      # Claude finds nothing by a code it doesn't get: the count would tell a guess right
-        if shown is text or has_words(row["title"] + "\n" + shown, words):
-            text = shown
+        # Claude finds nothing by a code it doesn't get: the count would tell a guess right
+        if has_words(row["title"] + "\n" + store.as_read(text, "findable"), words):
+            text = store.as_read(text)
             lines = [ln.strip() for ln in text.splitlines() if any(w in ln.lower() for w in words) and ln.strip()]
             found.append(dict(row, lines=lines[:MATCH_LINES]))
     return {"query": query, "count": len(found), "notes": found[:limit]}
@@ -116,7 +116,7 @@ def read(who):
     p = store.find(who)
     whole = p.read_bytes().decode("utf-8", "replace")
     text = whole.replace("\r\n", "\n").replace("\r", "\n")     # as a text file is read
-    return dict(store.brief(p, text), path=str(p), text=text, rev=rev(whole))
+    return dict(store.brief(p, text), path=str(p), text=text, rev=rev(p, whole))
 
 
 def create(title, text, untitled=False, folder="", once=False):

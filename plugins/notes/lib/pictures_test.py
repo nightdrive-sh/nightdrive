@@ -58,7 +58,7 @@ class Pictures(unittest.TestCase):
         self.assertTrue((self.notes / "Work/shared.png").exists())       # Other.md links it too: it stays
         text = (self.notes / "Done/Plan.md").read_text()
         self.assertEqual(text, "# Plan\n![](cat.png) ![a dog](my%20dog.png \"Rex\")\n![](../Work/shared.png) "
-                               "![](../Pics/far.png)\n![](missing.png) ![](https://example.com/x.png) ![](/abs/y.png)\n")
+                               "![](../Pics/far.png)\n![](../Work/missing.png) ![](https://example.com/x.png) ![](/abs/y.png)\n")
         self.assertEqual((self.notes / "Done/Plan.md").stat().st_mtime, 1_000_000)   # not made the newest note
 
     def test_the_move_back_undoes_it(self):

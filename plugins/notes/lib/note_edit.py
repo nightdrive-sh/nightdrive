@@ -7,7 +7,7 @@ notes_edit, which no other session has (mcp.json's env); and notes_correct, ever
                                                 its id), text} on stdin: the note changed, in one write
     notes correct [--json]                      {note, rev, edits} on stdin: places of any note changed, rev being
                                                 notes read --json's (#6069)
-    notes unchange [--json] --expect REV ID BACK   a change's undo, while the note is still as it left it
+    notes unchange [--json] --expect MD5 ID BACK   a change's undo, while the note is still as it left it
 
 Nothing of the user's is written over: only a note that was on show as they wrote may be changed, only while its file is
 the text the rev is of, and what they type meanwhile in the window is its own to settle (Keep mine, Keep theirs). Its
@@ -24,7 +24,7 @@ import sys
 import note_chat
 import rename
 import store
-from hidden import OWN, Hidden, mask, rev, shows_secrets
+from hidden import OWN, Hidden, is_rev, mask, rev, shows_secrets
 from store import NoteError
 
 BACKS = 100           # as many as the log of changes keeps (config/mcp/changes.py): the texts before the last changes, kept for their undo
@@ -80,7 +80,7 @@ def current():
     at = under_title(text)
     # A piece given apart must be in the whole as hidden: "4821" alone isn't known for a PIN
     body = hidden_body(text)
-    out = {"note": nid, "title": store.title_of(p, text), "rev": rev(text), "text": body, "selection": None}
+    out = {"note": nid, "title": store.title_of(p, text), "rev": rev(p, text), "text": body, "selection": None}
     span = selected(state, text)
     if state.get("lost") or state.get("selection") and not span:
         out["selection_lost"] = True
@@ -128,8 +128,8 @@ def change(asked):
                         "it and asks. notes_append can add to its end.")
     if state.get("conflict") and nid == state.get("note"):
         raise NoteError("The user hasn't settled two versions of this note (Keep mine, Keep theirs): ask them to first.")
-    _, text = read(nid)
-    if not asked.get("rev") or rev(text) != asked["rev"]:
+    p, text = read(nid)
+    if not is_rev(asked.get("rev", ""), p, text):
         raise NoteError(f"{nid} has changed since you read it, so nothing was changed: notes_open gives it as it is now.")
     at = under_title(text)
     plain = (lambda s: s.replace("\r\n", "\n")) if windows_ends(text[at:]) else (lambda s: s)
@@ -162,8 +162,8 @@ def correct(asked):
     if "edits" not in asked:
         raise NoteError("correct takes {note, rev, edits}.")
     nid = store.note_id(store.find(asked.get("note", "")))
-    _, text = read(nid)
-    if not asked.get("rev") or rev(text) != asked["rev"]:
+    p, text = read(nid)
+    if not is_rev(asked.get("rev", ""), p, text):
         raise NoteError(f"{nid} has changed since you read it, so nothing was changed: notes_read gives it as it is now.")
     at = under_title(text)
     head, body = text[:at], text[at:]
@@ -231,8 +231,8 @@ def untitled(text, head):
 
 def written(nid, text, was):
     import notes        # here: notes.py runs this module
-    return dict({k: v for k, v in notes.write(nid, text, expect=store.digest(was)).items() if k in ("id", "title", "folder")},
-                rev=rev(text))
+    return dict({k: v for k, v in notes.write(nid, text, expect=store.digest(was)).items() if k in ("id", "title", "folder", "md5")},
+                rev=rev(store.path_of(nid), text))
 
 
 def backs():
@@ -254,7 +254,7 @@ def unchange(nid, back, expect):
     if not BACK.fullmatch(back) or not (backs() / back).is_file():
         raise NoteError("The text before that change isn't kept any more.")
     _, text = read(nid)
-    if expect not in (rev(text), store.digest(text)):       # the MD5: a change's from before #6069
+    if store.digest(text) != expect:
         raise NoteError(f"{nid} has changed since, so it's left as it is (⌘Z in the note takes back its last changes).")
     return written(nid, (backs() / back).read_bytes().decode("utf-8"), text)
 
@@ -273,5 +273,5 @@ def main(command, rest, out):
             raise NoteError("change takes {note, rev, and one of edits, selected, text} as JSON on stdin, correct {note, rev, edits}.")
         return out((change if command == "change" else correct)(asked), as_json, lambda r: f"Changed {r['id']}")
     if len(words) != 4 or words[0] != "--expect":
-        raise NoteError("Usage: notes unchange --expect REV ID BACK (as change --json gives them)")
+        raise NoteError("Usage: notes unchange --expect MD5 ID BACK (as change --json gives them)")
     return out(unchange(words[2], words[3], words[1]), as_json, lambda r: f"Took back the change in {r['id']}")
