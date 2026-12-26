@@ -32,7 +32,8 @@ const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks",
 const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger", uncommitted: "caution", waits: "dim" };
 const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
 
-// box: the page's element; on: { back(), tick(task), open(task) } from tasks.js
+// box: the page's element; on: { back(), tick(task), open(task), leave(): the page's step back in the history, step():
+// a page came or went, the history to follow (taskstep.js) } from tasks.js
 export function taskPage(box, on) {
   box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>${linkMark()}
       <span class="spacer"></span><div class="tp-btns"></div></div>
@@ -137,7 +138,7 @@ export function taskPage(box, on) {
   function render(m) {
     if (!uid || !m) return;
     row = m.rows.find(r => r.id === uid);
-    if (!row) return close();
+    if (!row) { close(); return on.step(); }
     const st = m.states[uid] || {};
     backLabel.textContent = stack.length ? "#" + (stack[stack.length - 1].number || "") : backTo;
     const h = headHtml(row, st, m), s = noteSide(row, m), b = btnsHtml(row, st);
@@ -168,11 +169,12 @@ export function taskPage(box, on) {
       render(m);
     };
     if (id === uid) return go();
-    pushPage(main(), go, { back: () => back(on.model()) });
+    pushPage(main(), go, { back: on.leave, owner: box, pop: () => back(on.model()) });
+    on.step();
   }
 
   function close() {
-    if (uid) dropPages(main());     // not the PM page's, when it closes a page that wasn't open
+    dropPages(main(), box);     // its own alone: the list may be a page over Tasks' first, and the PM's isn't its
     uid = ""; stack = []; row = null;
     fit();
     box.closest(".tk-app").classList.remove("paged");
@@ -195,7 +197,7 @@ export function taskPage(box, on) {
     const t = task();
     if (!t) return;
     const m = on.model();
-    if (e.target.closest(".tp-back")) return back(m);
+    if (e.target.closest(".tp-back")) return on.leave();
     const p = e.target.closest(".tp-segs [data-pane]");
     if (p) { setPane(+p.dataset.pane); return render(m); }      // the head's Answer goes by the pane
     if (e.target.closest(".tp-title")) return selecting(e.target) ? null : openTitle(t);      // a word of it held, or dragged over: to copy
@@ -224,7 +226,7 @@ export function taskPage(box, on) {
     open(kid.uid, backTo, m);
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && uid && !document.querySelector(".scrim") && !thread.typing()) back(on.model());
+    if (e.key === "Escape" && uid && !document.querySelector(".scrim") && !thread.typing()) on.leave();
   });
 
   return { open, close, render, isOpen: () => !!uid };

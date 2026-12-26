@@ -75,7 +75,9 @@ SCRIPT = f"const READY = () => {READY};" + r"""
   const go = uid => dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: of(uid).number }, cancelable: true }));
   go(b); await top("the home, over another", b); await read();
   go(b); await top("the home, over itself", b); await read();
-  back(); back(); await inList();
+  // Each ← is a step back in the history (web/taskstep.js), through a moment after the tap
+  back(); await until("the task under it", () => $(".tk-page .tp-title").textContent === of(a).title);
+  back(); await until("the list again", () => list.getClientRects().length); await inList();
   return JSON.stringify(out);
 """
 

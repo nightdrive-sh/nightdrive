@@ -7,7 +7,8 @@
 // on the list (the screen's own left edge is the swipe back, swipe.js); a drag to the left, a tap beside it or a pick
 // closes it. On a phone (PHONE) the view's name is the button instead, with a small chevron after it, and the sidebar's
 // rows open as a menu over the whole screen under the head (#4378); a pick, the name again, ←, Esc or the swipe back
-// close it (not the view). The looks are appframe.css's; only what goes in the rows and the list is each app's.
+// close it (not the view). A view whose sidebar is its first page instead (Tasks, #6030) has no drawer nor menu: it says
+// so with onNarrow and draws the rows itself. The looks are appframe.css's; only what goes in the rows and the list is each app's.
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { linkMark } from "./viewhead.js";
@@ -44,21 +45,27 @@ export function frameHtml({ title, label, back = backButton(), actions = "", bod
 }
 
 // The frame's behaviour on root (.af-app): narrow under narrowPx (the drawer, closed whenever it changes), the
-// sidebar's button and the scrim, the drag on list. Returns open(on) for the drawer: a pick in the sidebar closes it
-export function frame(root, { narrowPx = 720, list = root.querySelector(".af-list") } = {}) {
+// sidebar's button and the scrim, the drag on list. Returns open(on) for the drawer: a pick in the sidebar closes it;
+// open.measure() measures now rather than at the next frame, for a view that opens a page in the same turn it shows.
+// onNarrow(narrow): the view shows the sidebar's rows as a page of its own when narrow: no drawer, no menu
+export function frame(root, { narrowPx = 720, list = root.querySelector(".af-list"), onNarrow = null } = {}) {
   const side = root.querySelector(".af-side");
-  const open = drawer(root, side, list);
-  new ResizeObserver(() => {
-    const narrow = root.clientWidth > 0 && root.clientWidth < narrowPx;
+  const open = onNarrow ? () => {} : drawer(root, side, list);
+  open.measure = () => {
+    if (!root.clientWidth) return;       // hidden (Tasks behind the home): as wide as it last was, not wide
+    const narrow = root.clientWidth < narrowPx;
     if (narrow === root.classList.contains("narrow")) return;
     // Without a transition: the first measure after the view mounts (a phone) turns the sidebar into the closed
     // drawer, which would otherwise slide out to the left as the view opens (#4375); a turned screen the same
     root.classList.add("still");
     root.classList.toggle("narrow", narrow);
     open(false);
+    onNarrow?.(narrow);
     void side.offsetWidth;   // the closed place is taken before the transition comes back
     root.classList.remove("still");
-  }).observe(root);
+  };
+  new ResizeObserver(open.measure).observe(root);
+  if (onNarrow) return open;
   root.addEventListener("click", e => {
     if (e.target.closest(".af-menu")) open(!root.classList.contains("drawer"));
     else if (e.target.closest(".af-scrim")) open(false);

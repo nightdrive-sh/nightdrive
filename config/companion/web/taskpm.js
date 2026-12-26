@@ -16,7 +16,7 @@ import { linkMark } from "./viewhead.js";
 import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
 
-// box: the page's element; on: { back() } from tasks.js
+// box: the page's element; on: { back(), leave(), step() } from tasks.js, as taskpage.js's
 export function pmPage(box, on) {
   box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>${linkMark()}
       <span class="spacer"></span><div class="tp-btns"></div></div>
@@ -90,11 +90,12 @@ export function pmPage(box, on) {
       box.closest(".tk-app").classList.add("pmed");
       document.body.classList.add("tk-paged");
       render();
-    }, { back: leave });
+    }, { back: on.leave, owner: box, pop: leave });
+    on.step();
   }
 
   function close() {
-    if (pm) dropPages(main());     // not the task page's, when it closes a PM that wasn't open
+    dropPages(main(), box);
     pm = null;
     fit();
     box.closest(".tk-app").classList.remove("pmed");
@@ -103,13 +104,13 @@ export function pmPage(box, on) {
 
   box.addEventListener("click", e => {
     if (!pm) return;
-    if (e.target.closest(".tp-back")) return leave();
+    if (e.target.closest(".tp-back")) return on.leave();
     const s = run();
     if (e.target.closest(".tp-answer") && s) return openDetail(s.id);
     if (e.target.closest(".tp-stop") && s) return post(`/api/sessions/${encodeURIComponent(s.id)}/stop`, {});
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && pm && !document.querySelector(".scrim") && !thread.typing()) leave();
+    if (e.key === "Escape" && pm && !document.querySelector(".scrim") && !thread.typing()) on.leave();
   });
 
   return { open, close, render, isOpen: () => !!pm, list: () => pm?.list || "" };

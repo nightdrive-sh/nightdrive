@@ -1,8 +1,9 @@
 // The Tasks view (#3401), opened from its card on the home (home.js), drawn as the desktop window is (#4198): the
-// sidebar (taskside.js: Needs you, Running, Today, Upcoming, the projects, Done; a drawer on a phone) and the view's
+// sidebar (taskside.js: Needs you, Running, Today, Upcoming, the projects, Done) and the view's
 // list under its name and count, rows as the window's (taskrow.js). What is in a view, in what order, and what a row
 // says are the window's own Status.js, Kinds.js and NewTask.js (taskstatus.js). A tap on a row opens its page in the
-// list's place (taskpage.js, #4199); on its mark it is ticked done (and again, not done); its count opens its open
+// list's place (taskpage.js, #4199). Narrow, as on a phone, the sidebar's rows are the view's first page instead (#6030):
+// the home's tile opens it, a tap on a row slides its list in over it, and ← or the swipe back comes back to it; on its mark it is ticked done (and again, not done); its count opens its open
 // tasks inside under it. A project's head has its manager's robot, which opens it in the list's place (taskpm.js, #4982).
 // A task no computer has numbered yet (added on the phone) reads "new" until one does. In the app the tasks are its
 // own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
@@ -17,6 +18,8 @@ import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { ARCHIVED, archivedHtml, sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
+import { dropPages, popPage, pushPage, underPage } from "./pageslide.js";
+import { pageSteps } from "./taskstep.js";
 import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
@@ -29,29 +32,31 @@ const LOOK_MS = 3000;           // how often the open view asks again: a change 
 const LOOK_HOME_MS = 5000;      // on the home: its Tasks tile has Needs you's rows, the computer's part too (#4283)
 const LOOK_HIDDEN_MS = 60000;   // with another view in front
 const SYNC_LOOK_MS = 1000;      // the copy alone, while the app's sync is at the tasks: drawn as soon as it is through
-const NARROW_PX = 720;          // under this the sidebar is a drawer over the list
+const NARROW_PX = 720;          // under this the sidebar is a page of its own, the first
 const VIEWS = ["needs", "quick", "running", "today", "upcoming", "done"];
 const viewOf = id => id === ARCHIVED ? { kind: "archived" } : VIEWS.includes(id) ? { kind: id } : { kind: "list", id };
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
 
 const box = document.querySelector("section.tasks");
 box.innerHTML = frameHtml({
-  title: "Tasks", label: "Views and projects", cls: "tk-app", back: homeButton(glyph("chevron-left")),
+  title: "Tasks", label: "Views and projects", cls: "tk-app", back: homeButton(glyph("chevron-left"))
+    + `<button class="af-back tk-tofirst" aria-label="Back to Tasks' lists">${glyph("chevron-left")}</button>`,
   actions: `<button class="pill quiet tk-pmbtn" aria-label="Project Manager" title="Project Manager">${glyph("bot")}</button>`
     + `<button class="pill main af-add tk-add" aria-label="Add a task">${glyph("plus")}<span>New task</span></button>`,
-  body: `<div class="af-list"></div><div class="tk-page"></div><div class="tk-pm"></div>`,
+  body: `<div class="tk-first"></div><div class="af-list"></div><div class="tk-page"></div><div class="tk-pm"></div>`,
 });
 const root = box.querySelector(".tk-app"), rowsBox = box.querySelector(".af-rows");
-const list = box.querySelector(".af-list");
+const list = box.querySelector(".af-list"), firstBox = box.querySelector(".tk-first"), main = box.querySelector(".af-main");
 const nameBox = box.querySelector(".af-name"), countBox = box.querySelector(".af-count");
-const showDrawer = frame(root, { narrowPx: NARROW_PX });
+const steps = pageSteps(main);
 const page = taskPage(box.querySelector(".tk-page"), {
   back: () => render(),
   tick: t => tick(t),
   reload: () => look(),
   model: () => model(),
+  leave: steps.back, step: steps.follow,
 });
-const pm = pmPage(box.querySelector(".tk-pm"), { back: () => render() });
+const pm = pmPage(box.querySelector(".tk-pm"), { back: () => render(), leave: steps.back, step: steps.follow });
 const pmButton = box.querySelector(".tk-pmbtn");
 
 // The view: {kind, id} as Status.js has it. One kept from before Needs you came (today, upcoming, a list) still opens
@@ -62,16 +67,64 @@ const opened = {};              // tasks opened to show their tasks inside: {id:
 let places = [];                // Needs you's rows as last shown, in their places while it stays open (#4195)
 let shownHtml = { side: "", list: "", head: "" };
 
-function setView(id) {
+// Narrow, the sidebar's rows are a page and a view another over it (pageslide.js), as an iPhone app's; first: that page
+// is what shows, or what a task's page is over. Its rows are the sidebar's own element, moved to where they show
+let first = false;
+const VIEW_PAGE = "view";       // whose pages the lists are (pageslide.js owner)
+const narrow = () => root.classList.contains("narrow");
+const setFirst = on => { first = on; root.classList.toggle("first", on); };
+const toFirst = () => popPage(main, () => { setFirst(true); render(); });
+const measure = frame(root, { narrowPx: NARROW_PX, onNarrow: on => {
+  (on ? firstBox : box.querySelector(".af-side")).append(rowsBox);
+  // Beside the list now, or a page again: the list that shows stays in sight either way
+  if (!on) { setFirst(false); dropPages(main, VIEW_PAGE); }
+  else if (!first) underPage(main, { back: steps.back, owner: VIEW_PAGE, pop: toFirst });
+  render();
+  steps.follow();
+} }).measure;
+
+function showView(id) {
   view = viewOf(id);
   localStorage.setItem(KEEP_VIEW, id);
   ticked.clear();
   places = [];
+}
+
+// A tap in the sidebar, on the first page or on Archived's: narrow, the view comes over what shows, and goes back to it
+function setView(id) {
   page.close();
   pm.close();
-  showDrawer(false);
+  if (narrow()) {
+    const was = { first, view, top: (first ? firstBox : list).scrollTop };
+    pushPage(main, () => { setFirst(false); showView(id); render(); list.scrollTop = 0; }, { back: steps.back, owner: VIEW_PAGE,
+      pop: () => popPage(main, () => {
+        view = was.view;
+        places = [];
+        setFirst(was.first);
+        render();
+        (first ? firstBox : list).scrollTop = was.top;      // WebKit forgets it while hidden (#4376)
+      }) });
+  } else {
+    showView(id);
+    render();
+    list.scrollTop = 0;
+  }
+  steps.follow();
+}
+
+// In from the home: narrow, the first page with nothing over it, whatever was open when Tasks was left
+function enter() {
+  openApp("tasks");
+  setFirst(true);         // before it is measured: turning narrow would put the list last open over the first page
+  measure();
+  if (!narrow()) return setFirst(false);
+  page.close();
+  pm.close();
+  dropPages(main);
+  setFirst(true);
   render();
-  list.scrollTop = 0;
+  firstBox.scrollTop = 0;
+  steps.follow();
 }
 
 // "Synced 14:32", "2 to send", "Offline · 2 waiting", "No Hub set": the app's sync, after the count under the view's name
@@ -106,15 +159,24 @@ function listHtml(m, rows) {
   }).join("");
 }
 
+// The project shown was removed: Needs you, or the first page where that is what it was over
+function gone() {
+  view = { kind: "needs" };
+  if (!narrow() || first) return;
+  dropPages(main, VIEW_PAGE);
+  setFirst(true);
+  steps.follow();
+}
+
 function render() {
   const m = model();
   if (!m) {
     list.innerHTML = `<div class="tk-empty">Tasks' code didn't come with the page: reload it.</div>`;
     return;
   }
-  if (view.kind === "list" && data.loaded && !data.lists.some(l => l.id === view.id)) view = { kind: "needs" };
+  if (view.kind === "list" && data.loaded && !data.lists.some(l => l.id === view.id)) gone();
   // The last archived project brought back (#5910): an open task's page stays, as with a project gone
-  if (view.kind === "archived" && data.loaded && !data.lists.some(l => l.archived)) view = { kind: "needs" };
+  if (view.kind === "archived" && data.loaded && !data.lists.some(l => l.archived)) gone();
   // A project not pinned stays in sight under a closed More while it is shown
   fold.keep = view.kind === "list" ? view.id : view.kind === "archived" ? ARCHIVED : "";
   const srcs = sources(m, fold);
@@ -127,11 +189,12 @@ function render() {
   if (view.kind === "needs") places = rows.map(r => r.id);
   const n = quick ? quick.length : archived ? archived.length : rows.filter(r => !r.depth).length;
   const noun = quick ? " quick task" : archived ? " project" : " task";
-  const head = (theList ? projectTag(theList) : esc(here?.name || (view.kind === "quick" ? "Quick tasks" : "")));
+  const head = first && narrow() ? "Tasks" : (theList ? projectTag(theList) : esc(here?.name || (view.kind === "quick" ? "Quick tasks" : "")));
   const l = archived?.length ? archivedHtml(archived) : view.kind !== "quick" ? listHtml(m, rows) : quick ? quickHtml(quick)
           : `<div class="tk-empty">Quick tasks are the computer's: they show while it answers.</div>`;
-  const s = sideHtml(srcs, view), y = syncLine();
-  const count = [n ? n + noun + (n === 1 ? "" : "s") : "", y].filter(Boolean).join(" · ");
+  const lists = first && narrow();       // the first page: no view is picked in it, nor counted over it
+  const s = sideHtml(srcs, narrow() ? {} : view), y = syncLine();
+  const count = [n && !lists ? n + noun + (n === 1 ? "" : "s") : "", y].filter(Boolean).join(" · ");
   if (s !== shownHtml.side) rewrite(rowsBox, s);
   if (head !== shownHtml.head) nameBox.innerHTML = head;
   if (count !== countBox.textContent) countBox.textContent = count;
@@ -139,7 +202,7 @@ function render() {
   const why = data.error || syncTrouble(data.sync);
   linkTrouble(root, why && `Tasks: ${why}`, !!data.error);
   shownHtml = { side: s, list: l, head };
-  pmButton.style.display = theList ? "" : "none";       // a project's own, as the desktop list's toggle
+  pmButton.style.display = theList && !lists ? "" : "none";       // a project's own, as the desktop list's toggle
   if (page.isOpen()) page.render(m);
   if (pm.isOpen()) pm.render();
 }
@@ -181,12 +244,12 @@ box.addEventListener("click", e => {
     localStorage.setItem(KEEP_MORE, fold.open ? "1" : "");
     return render();
   }
-  if (e.target.closest(".af-menu, .af-scrim")) return;     // appframe.js's
+  if (e.target.closest(".tk-tofirst")) return steps.back();
   if (e.target.closest(".tk-pmbtn")) {
     const l = view.kind === "list" && model()?.lists.find(x => x.id === view.id);
     return l ? pm.open(l) : null;
   }
-  if (e.target.closest(".tk-add")) return openAdd({ list: view.kind === "list" ? view.id : null, due: newDue() });
+  if (e.target.closest(".tk-add")) return openAdd({ list: !first && view.kind === "list" ? view.id : null, due: newDue() });
   const q = e.target.closest(".tk-quick");
   if (q) return quickTap(q.dataset.quick, !!e.target.closest(".tk-quick-done"));
   const r = e.target.closest(".tk-row");
@@ -217,7 +280,7 @@ async function quickTap(id, done) {
 function openPage(t) {
   const m = model();
   if (!m) return;
-  const name = view.kind === "list" ? m.lists.find(l => l.id === view.id)?.name : sources(m, fold).find(s => s.kind === view.kind)?.name;
+  const name = first ? "Tasks" : view.kind === "list" ? m.lists.find(l => l.id === view.id)?.name : sources(m, fold).find(s => s.kind === view.kind)?.name;
   pm.close();          // a run's tile opens its task over the PM's page: one page at a time
   page.open(t.uid, name || "Tasks", m);
 }
@@ -229,17 +292,19 @@ addEventListener("nightdrive:open-task", async e => {
   const n = Number(e.detail?.number);
   if (!n) return;
   e.preventDefault();
-  openApp("tasks");
+  // from the home (or Inbox over it) the first page is under the task, not the list last open
+  if (app() !== "tasks") enter();
   const find = () => data.tasks.find(x => x.number && Number(x.number) === n);
   if (!find()) { lastLook = Date.now(); await load(); }
   const t = find();
   if (t) openPage(t); else toast(`#${n} isn't in Tasks' copy`, true);
 });
 
-// The home's Tasks tile, away from its rows (tiletasks.js, #4283): the view on Needs you
+// The home's Tasks tile, away from its rows (tiletasks.js, #4283): narrow, the first page (#6030); with the sidebar
+// beside the list, the view the tile shows
 addEventListener("nightdrive:tasks-view", e => {
-  setView(e.detail?.view || "needs");
-  openApp("tasks");
+  enter();
+  if (!narrow()) setView(e.detail?.view || "needs");
 });
 
 // The tasks (from the copy in the app) and the computer's part of them, asked for together

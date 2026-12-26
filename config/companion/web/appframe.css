@@ -120,7 +120,7 @@
   .af-app.narrow.drawer .af-chev { transform: rotate(180deg); }
   .af-app.narrow .af-side, .detail .af-app.narrow .af-side {
     left: -16px; right: -16px; width: auto; bottom: -8px; border-radius: 0; padding: 6px 16px 24px; transform: none;
-    box-shadow: none; background: var(--bg); border-top: 1px solid var(--line); opacity: 0; visibility: hidden;
+    box-shadow: none; background: var(--bg); opacity: 0; visibility: hidden;
     transition: opacity .16s, visibility 0s .16s; }
   .detail .af-app.narrow .af-side { bottom: -16px; }
   .af-app.narrow.drawer .af-side { opacity: 1; visibility: visible; transition: opacity .16s; }

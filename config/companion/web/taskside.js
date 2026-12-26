@@ -1,7 +1,7 @@
 // The Tasks view's sidebar as the desktop window's (Sidebar.qml, #4198): Needs you, Running, Today and Upcoming, the
 // projects under their heading with their own icons and colours (the pinned first, the rest folded under More when
 // there are many, the archived ones behind one quiet row, #5910), Done at the foot. Its rows and counts are Status.sources'.
-// The sidebar itself, beside the list or a drawer over it, is the apps' frame (appframe.js).
+// The sidebar itself is the apps' frame (appframe.js); narrow, its rows are the view's first page (tasks.js, #6030).
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 

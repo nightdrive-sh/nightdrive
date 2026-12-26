@@ -189,7 +189,8 @@ export function openApp(id) {
 // ← and the swipe: home at once, then the history's step taken back (popstate then finds home already shown)
 export function goHome() {
   show("home");
-  if (history.state?.app) history.back();
+  // with the steps of the pages open in Tasks (taskstep.js)
+  if (history.state?.app) history.go(-1 - (history.state.at || 0));
 }
 
 // A dimmed tile (the computer off): only the toast, its own buttons (Deck's) left alone

@@ -168,6 +168,15 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
               border: 1px solid var(--line); color: var(--muted); }
 
 /* Narrow (appframe.js's .narrow) */
+/* The sidebar's rows are the view's first page (tasks.js, #6030), so there is no drawer, nor a menu under the name: ←
+   goes back to it from a list, and out of the view from it (the home's ←, a phone's: wider, the top bar has that) */
+.tk-first, .tk-app .tk-tofirst { display: none; }
+.tk-app.narrow :is(.af-side, .af-scrim, .af-menu, .af-names .af-chev), .tk-app.narrow:not(.first) .vh-home { display: none; }
+.tk-app.narrow .af-names { cursor: default; }
+.tk-app.narrow.first .af-count:empty { display: none; }
+.tk-app.narrow:not(.first) .tk-tofirst { display: inline-flex; }
+.tk-app.narrow.first .af-list { display: none; }
+.tk-app.narrow.first:not(.paged, .pmed) .tk-first { display: block; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
 .tk-app.narrow .tk-row { margin: 2px 0; padding-right: 8px; padding-left: calc(2px + var(--depth) * 22px); }
 .tk-app.narrow .tk-day { padding-left: 14px; }
 .tk-app.narrow .tk-meta { flex-wrap: wrap; row-gap: 4px; white-space: normal; }

@@ -74,11 +74,12 @@ const lift = (el, on) => Object.assign(el.style, on
 const busy = main => main.getAnimations().length > 0 || !!main.closest(".swiping");
 
 // A page opened in main: apply() puts it there. back: the step back a swipe on it takes (else the view's own, as its
-// ← has: swipe.js)
-export function pushPage(main, apply, { back = null } = {}) {
+// ← has: swipe.js). owner: whose page it is, where a view has several kinds (Tasks), so that one closing drops its own
+// alone (dropPages); pop: takes the page off, for a step back in the history (taskstep.js)
+export function pushPage(main, apply, { back = null, owner = null, pop = null } = {}) {
   letGo();       // what was selected on the page before must not hold this one's words back
   if (!main?.isConnected || !main.offsetWidth) return apply();
-  const k = { ...snap(main), back };
+  const k = { ...snap(main), back, owner, pop };
   apply();
   const stack = stacks.get(main) || [];
   stack.push(k);
@@ -131,10 +132,25 @@ export function pageTo(main, on, apply, { swap = true, was = on, back = null } =
 
 export const depth = main => (stacks.get(main) || []).length;
 
-// Out of every page at once (another section picked, the view left, the panes side by side): no pictures kept
-export function dropPages(main) {
-  for (const k of stacks.get(main) || []) k.g?.remove();
-  stacks.delete(main);
+// Out of every page at once (another section picked, the view left, the panes side by side): no pictures kept. With an
+// owner, out of its pages alone
+export function dropPages(main, owner = null) {
+  const all = stacks.get(main) || [], stay = owner ? all.filter(k => k.owner !== owner) : [];
+  for (const k of all) if (!stay.includes(k)) k.g?.remove();
+  if (stay.length) stacks.set(main, stay); else stacks.delete(main);
+}
+
+// What shows now, and every page over it, stands on one more page: Tasks' first, which a wide screen has beside the list
+// (the screen turned narrow). There is no picture of it, as it never showed
+export function underPage(main, k) {
+  stacks.set(main, [{ g: null, scrolls: [], ...k }, ...(stacks.get(main) || [])]);
+}
+
+// The page on top taken off by its own pop; false when there is none
+export function popTop(main) {
+  const was = depth(main);
+  (stacks.get(main) || []).at(-1)?.pop?.();
+  return depth(main) < was;
 }
 
 // The swipe back on a page (swipe.js): the deepest page in el moves alone over the picture of what was before it,

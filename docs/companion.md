@@ -63,11 +63,11 @@ A tile for each Claude Code session, in places that stay put: project managers' 
 
 ## Tasks
 
-The home's tile lists *Needs you* or *Today*, as the switch at its top right says (each with its count; the device remembers the choice). Tap a row for that task, the rest of the tile for the view. With the computer off it still has those waiting for you, ready or with a plan.
+The home's tile lists *Needs you* or *Today*, as the switch at its top right says (each with its count; the device remembers the choice). Tap a row for that task, the rest of the tile for Tasks (on a phone its first page, with the projects). With the computer off it still has those waiting for you, ready or with a plan.
 
 The view is [Tasks](../plugins/tasks/README.md) as the desktop's window shows it.
 
-- **Sidebar:** *Needs you*, *Running*, *Today*, *Upcoming*, the projects, *Archived* (when there are any; under *More* when there is one), *Done*. On a phone it is a menu (tap the list's name); on an upright iPad a drawer (its button, or drag right on the list).
+- **Sidebar:** *Needs you*, *Running*, *Today*, *Upcoming*, the projects, *Archived* (when there are any; under *More* when there is one), *Done*. On a phone, and where an iPad has no room for it, it is the view's first page: tap a row for its list, ← or a swipe from the left edge to come back.
 - **Rows** have the desktop's marks. Tap the ring to mark a task done (a done one's check opens it again). One with tasks inside has a ring of segments that fill as they are done, and takes a tap only once all are. A turn at work and *Your turn* aren't taps.
 - **A task's page:** its title, number, type, state and due date, the note as Markdown (tap a box to tick it, a #number to open that task), the tasks inside it (*Add a task inside*) and Claude's conversation with a field to message it. On a phone the note and *Claude* take turns. While you write there, the title makes way and the conversation stays at its end over the keyboard.
 - **Its buttons**, as its state allows: *Edit*, *Later*, the project's *Land* (*Land in dev* in Nightdrive), *Accept plan*, *Done* (which asks first about your own steps not ticked, and tasks inside). With the computer off, those only it can do are dimmed.
@@ -96,7 +96,7 @@ The tile, with how many are unread, opens [Inbox](inbox.md)'s messages, newest f
 
 - **Pictures:** tap one for the whole screen. Pinch or double-tap to zoom, swipe sideways for the message's others, swipe down, × or Back to return.
 - **Under a message:** *Mark unread*, *Archive* (with *Undo*), and *Done* when it is about a task.
-- **Layout:** on an iPad on its side, list and message side by side with *Inbox*, *Unread* and *Archive*. Elsewhere a drawer, as Tasks' sidebar; on a phone the menu under the list's name. In the archive, *Back to Inbox* takes a message back.
+- **Layout:** on an iPad on its side, list and message side by side with *Inbox*, *Unread* and *Archive*. Elsewhere a drawer (its button, or drag right on the list); on a phone the menu under the list's name. In the archive, *Back to Inbox* takes a message back.
 - **Search** floats at the list's foot (× empties it) and finds messages with every word in the title, text or sender.
 - **Files:** sound and video play in the message (Ogg is converted to AAC on the computer, which needs `ffmpeg`). A PDF opens in the browser; other files download, so none runs as the page.
 - **Buttons:** an address opens in the device's browser, a task in Tasks here. Open, run, the session, Try and Land act on the computer, so they are dimmed while it is off or when the message came from another computer. A run shows its whole command and folder first and runs only from *Run* there; Land shows its commits first.
