@@ -116,7 +116,7 @@ free_port() {
 # short, as a Hyprland without inotify instances starts with no output and the error is far from the cause
 resources() {
   local n avail limit used
-  n=$(podman ps --filter "name=^$IMAGE" --format '{{.Names}}' 2>/dev/null | grep -cvx "$NAME")
+  n=$(podman ps -a --filter status=running --filter status=paused --filter "name=^$IMAGE" --format '{{.Names}}' 2>/dev/null | grep -cvx "$NAME")
   (( n > 0 )) && echo "($n other sandbox(es) running: nightdrive sandbox list)" >&2
   avail=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
   (( avail < MIN_FREE_MB )) && echo "Warning: only $avail MB of memory available; a sandbox takes ~1 GB" >&2
@@ -280,6 +280,7 @@ soak_up() {
     -v "$state/lock.pam":/etc/pam.d/nightdrive-lock:ro
     -v "$here/soak/no-watchdog.conf":/etc/systemd/system/service.d/soak.conf:ro
     -v "$here/soak/no-watchdog.conf":/etc/systemd/user/service.d/soak.conf:ro)
+  rm -f "$state/down"
   up && fit_out
 }
 need_up() { running || { echo "(sandbox not up, starting it)" >&2; ( up_in_turn ) >&2 || exit; }; }
@@ -304,6 +305,7 @@ down() {
   local other; other=$(mounted "$NAME")
   [[ -z $named && -n $other && $other != "$repo" && -d $other ]] && die "$NAME runs $other, not this checkout: \
 nightdrive sandbox down there, or nightdrive sandbox --name ${id:-main} down to remove it anyway"
+  [[ -d $state/power ]] && : > "$state/down"    # a soak's: tells it that this was meant (soak/box.py), before anything ends
   remove
   local f p r n heir=""; r=$(cat "$state/repo" 2>/dev/null); [[ -d $r ]] || r=$repo
   # Another container of the checkout has them mounted over too: they go with that one (crash ends by itself, beside it)

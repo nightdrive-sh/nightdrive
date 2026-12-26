@@ -4,7 +4,7 @@ services and killed timers' programs, and a report of what broke and when (docs/
   soak [--hours N]     starts it and returns: it runs as a unit of its own (nightdrive-sandbox-soak.service)
   soak --once          one short cycle of each kind, some minutes
   soak --on-battery    also without the charger, for half an hour at most (with --once or --hours)
-  soak --wait          stays until it has ended: exit 1 when something broke
+  soak --wait          stays until it has ended: exit 1 when something broke, 2 when it ended early
   soak status [--json] how far it is and where its report is
   soak stop            ends it and removes its container
 
@@ -12,6 +12,7 @@ It acts only inside the container: this computer doesn't sleep and its network i
 cycle takes a turn on the GPU of its own; between them, and while it waits for one, the container is frozen, so
 others get theirs. It ends by itself on a GPU timeout, on battery power, on low disk or memory (guard.py)."""
 import argparse
+import fcntl
 import json
 import os
 import shutil
@@ -39,6 +40,9 @@ ORDER = ("sleep", "network", "restart", "sleep", "stall", "network", "oneshot")
 LENGTHS = {"sleep": (5, 20, 45, 75), "network": (5, 15, 40), "restart": (0,), "stall": (0,), "oneshot": (0,)}
 QUIET_S = 240           # s without a word from a cycle before it counts as hung
 NEW_BOXES = 5           # containers started again after one broke, before the run gives up
+AGAIN_S = 20            # s before one that didn't start is tried again
+DUMP_S = 60             # s a crash's core dump may take to be written, and so to be in the journal
+DONE, TIME = "every cycle is done", "the time is up"
 COREDUMP = "MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1"      # systemd-coredump's, which on the host has the container's too
 
 
@@ -79,7 +83,8 @@ class Turns:
 
 
 def crashes(since, cid):
-    """[(program, signal, log lines)] of the core dumps in the container: the kernel gives them to the host's systemd."""
+    """[(when, program, signal, log lines)] of the core dumps in the container: the kernel gives them to the host's
+    systemd."""
     fields = "--output-fields=COREDUMP_COMM,COREDUMP_SIGNAL_NAME,COREDUMP_CGROUP,MESSAGE"
     r = subprocess.run(["journalctl", "-q", COREDUMP, f"--since=@{since:.0f}", "-o", "json", fields], capture_output=True, text=True)
     out = []
@@ -87,15 +92,26 @@ def crashes(since, cid):
         got = json.loads(line)
         if cid and f"libpod-{cid}" in str(got.get("COREDUMP_CGROUP")):
             stack = str(got.get("MESSAGE", "")).splitlines()[:25]
-            out.append((got.get("COREDUMP_COMM", "?"), got.get("COREDUMP_SIGNAL_NAME", "?"), stack))
+            out.append((got.get("__REALTIME_TIMESTAMP"), got.get("COREDUMP_COMM", "?"), got.get("COREDUMP_SIGNAL_NAME", "?"), stack))
     return out
 
 
 class Run:
-    def __init__(self, the_box, rep, turns, find_crashes=crashes):
-        self.box, self.report, self.turns, self.find_crashes = the_box, rep, turns, find_crashes
+    def __init__(self, the_box, rep, turns, check=lambda: None, find_crashes=crashes):
+        self.box, self.report, self.turns, self.check, self.find_crashes = the_box, rep, turns, check, find_crashes
+        self.began = self.last = time.time()
+        self.seen = set()
+
+    def crashed(self):
+        """The core dumps since the last look, which may be of a while before it."""
+        for when, comm, sig, lines in self.find_crashes(max(self.began, self.last - DUMP_S), self.box.id):
+            if when not in self.seen:
+                self.seen.add(when)
+                self.report.broke(comm, f"crashed ({sig})", lines)
+        self.last = time.time()
 
     def tell(self, msg):
+        self.check()
         if msg["say"] == "found":
             self.report.broke(msg["what"], msg["text"], msg.get("log", ()))
         elif msg["say"] == "log":
@@ -114,39 +130,59 @@ class Run:
     def one(self, kind, n, seconds):
         self.turns.take()
         self.box.thaw()
-        since = time.time()
         self.report.begin(kind, n, seconds)
         try:
             for msg in self.box.run(QUIET_S, do=kind, n=n, seconds=seconds):
                 self.tell(msg)
-        finally:
-            for comm, sig, lines in self.find_crashes(since, self.box.id):
-                self.report.broke(comm, f"crashed ({sig})", lines)
+        except box.Broken:
+            self.crashed()          # perhaps why
+            raise
+        self.crashed()
         self.box.freeze()
         self.report.end_cycle()
 
+    def bring_up(self, first):
+        """A container that is ready for cycles, tried again when it doesn't start; not the very first, whose trouble (no
+        room for a sandbox, no image) is still there the next time."""
+        for left in range(0 if first else NEW_BOXES, -1, -1):
+            self.check()
+            try:
+                self.start_box()
+                self.crashed()
+                return
+            except box.Broken as e:
+                self.report.broke("the container", str(e))
+                self.box.down()
+                if not left:
+                    raise guard.Stopped(f"no container starts: {str(e).splitlines()[0][:200]}") from None
+            finally:
+                self.turns.give()
+            time.sleep(AGAIN_S)
+
     def go(self, cycles):
         """Through the cycles, with a new container when one breaks."""
-        new, up = 0, False
+        broke, up = 0, False
         for kind, n, seconds in cycles:
+            self.check()
+            if not up:
+                self.bring_up(first=not broke)
+                up = True
             try:
-                if not up:
-                    self.start_box()
-                    up = True
                 self.one(kind, n, seconds)
             except box.Broken as e:
-                if up and not self.box.there():
+                if not self.box.there():
                     raise guard.Stopped("its container was removed") from None
                 self.report.broke("the container", str(e))
                 self.report.end_cycle()
                 self.box.down()
-                up, new = False, new + 1
-                if new > NEW_BOXES:
-                    raise guard.Stopped(f"{new} containers broke") from None
+                up, broke = False, broke + 1
+                if broke > NEW_BOXES:
+                    raise guard.Stopped(f"{broke} containers broke") from None
                 self.report.note("goes on in a new container")
             finally:
                 self.turns.give()
-        return "every cycle is done"
+        self.check()
+        return DONE
 
 
 # The commands
@@ -167,7 +203,7 @@ def run(folder, once, hours, battery_ok, text):
     why = "the soak itself failed"
     try:
         watch.start()
-        why = Run(the_box, rep, turns).go(plan(once))
+        why = Run(the_box, rep, turns, watch.check).go(plan(once))
     except guard.Stopped as e:
         why = str(e)
     except Exception as e:
@@ -175,17 +211,14 @@ def run(folder, once, hours, battery_ok, text):
         raise
     finally:
         watch.over.set()
-        rep.end(why)            # before the container goes: that may be what hangs
+        rep.end(why, why in (DONE, TIME))       # before the container goes: that may be what hangs
         turns.give()
         the_box.down()
 
 
 def tidy():
     """However the run ended (killed too): no container, no copy of the code."""
-    if (CODE / "config/sandbox/sandbox").exists():
-        subprocess.run([str(CODE / "config/sandbox/sandbox"), "--name", box.ID, "down"], stdin=subprocess.DEVNULL)
-    if box.podman("container", "exists", box.NAME).returncode == 0:
-        box.podman("rm", "-f", "-t", "0", box.NAME)
+    box.remove(CODE)
     shutil.rmtree(CODE, ignore_errors=True)
 
 
@@ -200,14 +233,17 @@ def last():
 
 
 def start(a):
-    hours = 1 if a.once else a.hours
+    hours = BATTERY_HOURS if a.once else a.hours
     if not 0 < hours <= MOST_HOURS:
         sys.exit(f"nightdrive sandbox soak: --hours is over 0 and at most {MOST_HOURS}")
-    if a.on_battery and not a.once and hours > BATTERY_HOURS:
+    if a.on_battery and hours > BATTERY_HOURS:
         sys.exit(f"nightdrive sandbox soak: --on-battery is for a short one: --once or --hours {BATTERY_HOURS} at most")
-    if running():
-        sys.exit("nightdrive sandbox soak: one runs already (nightdrive sandbox soak status)")
     CACHE.mkdir(parents=True, exist_ok=True)
+    # From here until the unit runs: a second start, or a stop, would take this one's copy of the code away. Not passed on
+    # to what is started
+    starting = open(CACHE / "soak.lock", "w")
+    if not lock(starting) or running():
+        sys.exit("nightdrive sandbox soak: one runs already (nightdrive sandbox soak status)")
     if why := guard.why_not(CACHE, a.on_battery):
         sys.exit(f"nightdrive sandbox soak: not started: {why}")
     folder, text = report.FOLDER / time.strftime("%Y-%m-%d_%H%M%S"), about(a.once, hours)
@@ -222,18 +258,34 @@ def start(a):
     r = subprocess.run(
         ["systemd-run", "--user", "--quiet", "--collect", f"--unit={UNIT}", "--description=Nightdrive: sandbox soak",
          "--expand-environment=no", f"--setenv=PATH={os.environ.get('PATH', '/usr/bin')}",
-         "-p", f"ExecStopPost={' '.join(me)} _tidy", "-p", "TimeoutStopSec=120", "-p", f"RuntimeMaxSec={int(hours * 3600 + 1800)}",
+         # mixed: only this program is asked to end; what carries the container's network and its output is in the unit too
+         "-p", "KillMode=mixed", "-p", f"ExecStopPost={' '.join(me)} _tidy", "-p", "TimeoutStopSec=90", "-p", "TimeoutStopFailureMode=kill", "-p", f"RuntimeMaxSec={int(hours * 3600 + 1800)}",
          "--", *me, "_run", str(folder), str(hours), text, *(["--once"] if a.once else []),
          *(["--on-battery"] if a.on_battery else [])], text=True, capture_output=True)
     if r.returncode:
         tidy()
         sys.exit(f"nightdrive sandbox soak: {r.stderr.strip()}")
+    starting.close()
     print(f"Started: {text}\nIts report, as it goes: {folder}/report.md\nTo end it: nightdrive sandbox soak stop", flush=True)
     if a.wait:
         while running():
             time.sleep(1)
         print((folder / "report.md").read_text())
-        sys.exit(1 if '"event": "found"' in (folder / "events.jsonl").read_text() else 0)
+        sys.exit(outcome(folder))
+
+
+def outcome(folder):
+    """The exit code of a run that has ended: 0 whole and nothing broke, 1 something did, 2 ended early or cut off."""
+    last_line = json.loads((folder / "events.jsonl").read_text().splitlines()[-1])
+    return 1 if last_line.get("found") else 0 if last_line.get("whole") else 2
+
+
+def lock(f):
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
 
 
 def status(as_json=False):
@@ -253,8 +305,14 @@ def stop():
     if running():
         subprocess.run(["systemctl", "--user", "stop", UNIT])
         status()
-    elif CODE.exists() or box.podman("container", "exists", box.NAME).returncode == 0:
+        return
+    CACHE.mkdir(parents=True, exist_ok=True)
+    with open(CACHE / "soak.lock", "w") as f:
+        if not lock(f):
+            sys.exit("nightdrive sandbox soak: one is just being started: stop it once it runs")
+        left = CODE.exists() or box.mounted() == str(CODE)
         tidy()
+    if left:
         print("None was running; what one had left is gone.")
     else:
         print("No soak is running.")

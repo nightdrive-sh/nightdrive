@@ -41,8 +41,8 @@ case ${1:-} in
         route) read -ra words <<<"$more"; ip "$a" route replace "${words[@]}" 2>/dev/null || true ;;   # as ip printed them
       esac
     done < <(grep -v ' default ' "$KEPT"; grep ' default ' "$KEPT")
-    rm "$KEPT"
-    ip -4 route show default | grep -q . || { echo "no default route after the network came back" >&2; exit 1; } ;;
+    had=$(grep -c '^route -4 default ' "$KEPT" || true); rm "$KEPT"      # none when the computer itself is offline
+    (( had == 0 )) || ip -4 route show default | grep -q . || { echo "no default route after the network came back" >&2; exit 1; } ;;
   sleep) exec systemctl suspend ;;
   *) sed -n '4,6p' "$0" >&2; exit 2 ;;
 esac

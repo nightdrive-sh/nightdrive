@@ -18,8 +18,8 @@ LOG_LINES = 12          # of a service's log with a finding
 # What the container hasn't got, and says so whenever it is asked for
 LACKS = ("bluez", "obex", "xdg-desktop-portal")
 # A line that tells of trouble. Python's own go to the journal at the priority of anything printed, so by their words
-TROUBLE = re.compile(r"Traceback|\b\w*(Error|Exception)\b|error:|segfault|core dumped|CRITICAL|Failed with result|Failed to start|"
-                     r"Main process exited|timed out", re.I)
+TROUBLE = re.compile(r"Traceback|\b\w*(Error|Exception)\b|\b(error|ERROR|critical|CRITICAL): |segfault|core dumped|Failed with result|"
+                     r"Failed to start|Main process exited|timed out")
 
 
 def run(*cmd, timeout=10):

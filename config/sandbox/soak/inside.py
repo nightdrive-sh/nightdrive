@@ -27,6 +27,10 @@ import units  # noqa: E402
 
 REPO = HERE.parents[2]
 LOG_GAP_S = 62      # Logs tells of errors in one log once a minute at most (alert.py's GAP): not tried sooner again
+HUB_S = 75          # s for the Hub client after a cut: its waiting request ends at 65 (hub/lib/live.py's WAIT + SLACK)
+
+
+HUB = "nightdrive-hub-live.service"
 
 
 class Hub(probes.HubLive):
@@ -37,7 +41,7 @@ class Hub(probes.HubLive):
         pass            # `root hub` has started it
 
     def cycle(self, n):
-        self.names = (f"Before cycle {n}", f"During cycle {n}")
+        self.names = (f"Before cycle {n}.", f"During cycle {n}.")
 
     def got_it(self):
         return self.there(self.names[1])
@@ -51,19 +55,24 @@ class LogsAlert(probes.LogsAlert):
         self.due = time.monotonic() - self.tried > LOG_GAP_S
 
     def after(self):
-        text = super().after() if self.due else ""
-        if self.due:
+        """One error a try: a second one would be held for a minute, and the next cycle's after it."""
+        if not self.due:
+            return ""
+        if not self.since:
             self.tried = time.monotonic()
-        return text
+            return super().after()
+        return "" if probes.bus.came(["log.error"], self.since) else "runs, but sends no log.error"
 
 
 class Soak:
     def __init__(self, tell, answer):
         self.tell, self.answer = tell, answer
-        self.usual, self.tests, self.us = set(), {}, []
+        self.usual, self.tests, self.us, self.hub, self.was_cut = set(), {}, [], HUB, False
+        self.count = 0          # of all cycles: n is of the kind's own, and a task by that name may be on the Hub already
 
     def ask(self, what, **more):
         """The host does it: cut, mend, or sleep for so many seconds, frozen."""
+        self.was_cut = self.was_cut or what == "cut" or more.get("cut", False)
         self.tell(say="ask", what=what, **more)
         got = self.answer()
         if got.get("error"):
@@ -78,7 +87,7 @@ class Soak:
         # The ones that run `sleep` in the crash test have nothing to break here
         self.us = [u for u in units.services(REPO) if not u.stand_in]
         self.tests = {n: p for n, p in probes.probes().items() if n in {u.name for u in self.us}}
-        self.tests |= {"nightdrive-hub-live.service": Hub(), "nightdrive-logs-alert.service": LogsAlert()}
+        self.tests |= {HUB: Hub(), "nightdrive-logs-alert.service": LogsAlert()}
         for p in self.tests.values():
             if isinstance(p, probes.File):
                 p.again = False         # its service isn't killed here: the file has only to be whole and as it was
@@ -90,7 +99,10 @@ class Soak:
         self.us = [u for u in self.us if u.name in up]
         time.sleep(session.SETTLED_S)
         self.us += session.supervised()
-        cycles.time_oneshots(REPO)
+        for name in cycles.time_oneshots(REPO, lambda: self.tell(say="alive")):
+            self.tell(say="note", text=f"{name} isn't tested: it does nothing here (no account, or it fails from the start)")
+        if not cycles.usual_s:
+            self.found("the soak itself", "no timer's program runs here: the oneshot cycles test nothing")
         self.usual = set(health.troubles(0))
         for what, s in health.answers().items():
             if s is None:
@@ -101,9 +113,16 @@ class Soak:
         """Known from before the first cycle, or of what the cycle itself ended."""
         return p in self.usual or any(k in line for k in health.LACKS) or any(name in line for name in touched)
 
-    def settle(self, n):
+    def settle(self):
         """The probes of what runs, after a cycle: does each still do its work."""
         by_name = {u.name: u for u in self.us}
+        hub = self.tests.get(HUB) if HUB in by_name else None
+        if hub and self.was_cut:
+            t0 = time.monotonic()
+            while hub.after() and time.monotonic() - t0 < HUB_S:
+                time.sleep(0.5)
+            if (took := time.monotonic() - t0) > main.PROBE_S:
+                self.tell(say="note", text=f"after a cut the Hub client took {took:.0f} s to send what waited")
         for name, text in main.settle({k: p for k, p in self.tests.items() if k in by_name}).items():
             if text:
                 self.found(by_name[name].short, text, self.began, name)
@@ -112,11 +131,13 @@ class Soak:
         self.began = time.time()
         cycles.open_lock()              # an idle hour locks it, as on the desktop
         before = health.Look(self.us)
-        self.tests["nightdrive-hub-live.service"].cycle(n)
+        self.count += 1
+        self.was_cut = False
+        self.tests[HUB].cycle(self.count)
         for p in self.tests.values():
             p.before()
         touched = cycles.KINDS[kind](self, n, seconds) or set()
-        self.settle(n)
+        self.settle()
         now = health.Look(self.us)
         for what, text in health.compare(before, now, touched):
             unit = next((u.name for u in self.us if u.short == what), None)
@@ -163,6 +184,8 @@ def serve():
                 soak.cycle(want["do"], want["n"], want["seconds"])
         except Exception as e:          # the test's own trouble: told, and the next cycle has its try
             tell(say="found", what="the soak itself", text=f"{type(e).__name__}: {e}", log=traceback.format_exc().splitlines()[-8:])
+            if want["do"] == "prepare":
+                sys.exit(1)             # no cycle means anything without it: the host takes a new container
             tell(say="done", seconds=0)
 
 

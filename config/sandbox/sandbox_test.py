@@ -20,6 +20,8 @@ import sys
 a = sys.argv[1:]
 containers, images, used = {containers!r}, {images!r}, {used!r}
 if a[0] == "ps" and "StartedAt" in a[-1]:
+    if "status=paused" not in a:      # a soak's is frozen between its cycles, and counts (#5927)
+        sys.exit("ps without the frozen ones")
     print("\\n".join(f"{{n}}\\t{{1000 + i}}\\t{{r}}\\t{{n[19:] or 'main'}}" for i, (n, r) in enumerate(containers.items())))
 elif "ExecIDs" in " ".join(a):
     print(1 if a[-1].endswith("-shell") else 0)

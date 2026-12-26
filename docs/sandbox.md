@@ -62,7 +62,7 @@ Nightdrive's has to be whole. What broke is a finding, and the cycles go on.
 - The report is `~/.local/state/nightdrive/soak/<start>/report.md`, written anew as it goes, so one cut off still says what broke, when, in which cycle, with the log's lines; also which program grew. `events.jsonl` beside it has everything.
 - It runs a copy of the checkout as it was at the start, uncommitted changes too: what lands meanwhile doesn't get in.
 - Each cycle takes its own light [turn on the GPU](#the-gpus-turn), and waits for the load. Between them, asleep, and while it waits, the container is frozen and has no turn.
-- It ends by itself on a GPU timeout, on battery power (`--on-battery` allows half an hour), under 20 GB of free disk or 2.5 GB of memory, and when its container is removed. `soak --wait` stays until the end: exit 1 when something broke.
+- It ends by itself on a GPU timeout, on battery power (`--on-battery` allows half an hour), under 20 GB of free disk or 2.5 GB of memory, and when its container is removed. `soak --wait` stays until the end: exit 1 when something broke, 2 when it ended early.
 - A frozen container's clocks run on, as a sleeping computer's monotonic one doesn't, so a timeout may end sooner here than after a real sleep. Drivers and Wi-Fi's own reconnecting aren't tested.
 
 ### The repo inside

@@ -28,6 +28,29 @@ def podman(*args, timeout=30):
     return r
 
 
+def mounted():
+    """The checkout the container of this name runs; "" without one. Another session's may have the name (a worktree
+    dotfiles-soak): that one is never touched."""
+    r = podman("container", "inspect", "-f", '{{range .Mounts}}{{if eq .Destination "/home/nd/nightdrive"}}{{.Source}}{{end}}{{end}}', NAME)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def remove(code):
+    """Removes the soak's container, and only that; whatever it takes, as this is the last there is to do."""
+    try:
+        if mounted() != str(code):
+            return
+        subprocess.run([str(Path(code) / "config/sandbox/sandbox"), "--name", ID, "down"], capture_output=True, timeout=60,
+                       stdin=subprocess.DEVNULL)
+    except (Broken, OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        if mounted() == str(code):
+            podman("rm", "-f", "-t", "0", NAME)
+    except Broken:
+        pass
+
+
 class Box:
     def __init__(self, code, state, turns):
         """code: the checkout it runs; state: its folder (sandbox's $state); turns: the GPU's (soak.Turns)."""
@@ -48,7 +71,10 @@ class Box:
             raise Broken("the container didn't start: " + "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:]))
         self.id = podman("container", "inspect", "-f", "{{.Id}}", NAME).stdout.strip()
         self.frozen = False
-        self.root("hub")
+        try:
+            self.root("hub")
+        except RuntimeError as e:
+            raise Broken(str(e)) from None
         self.p = subprocess.Popen(
             ["podman", "exec", "-i", "-u", "nd", "-e", "HOME=/home/nd", NAME, "/home/nd/nightdrive/config/sandbox/inside", "exec",
              "python3", "-I", "/home/nd/nightdrive/config/sandbox/soak/inside.py"],
@@ -66,12 +92,22 @@ class Box:
         if self.p:
             self.p.kill()
             self.p.wait()
+            try:
+                self.p.stdin.close()
+            except OSError:         # what it didn't get to read
+                pass
             self.p = None
-        subprocess.run(self.sandbox("down"), capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+        remove(self.code)
 
     def there(self):
-        """Not removed by somebody (`sandbox down`): then the soak ends, rather than start another behind their back."""
-        return podman("container", "exists", NAME).returncode == 0
+        """Not removed by somebody (`sandbox down`, which leaves its mark before it begins): then the soak ends, rather than
+        start another behind their back."""
+        if (self.state / "down").exists():
+            return False
+        try:
+            return podman("container", "exists", NAME).returncode == 0
+        except Broken:
+            return True             # Podman is slow, which says nothing of it
 
     def freeze(self):
         if not self.frozen:
@@ -113,7 +149,7 @@ class Box:
                 self.say(**self.do(msg))
                 continue
             yield msg
-            if msg["say"] in ("done", "ready"):
+            if msg["say"] == ("ready" if want["do"] == "prepare" else "done"):
                 return
 
     def do(self, msg):
@@ -137,6 +173,13 @@ class Box:
         asleep.unlink(missing_ok=True)
         if cut:
             self.root("cut")
+        # Not a finally: a run that is stopped here ends with the container as it is, frozen, and mends nothing first
+        def wake():
+            asleep.unlink(missing_ok=True)
+            self.thaw()
+            if cut:
+                time.sleep(BACK_S)
+                self.root("mend")
         try:
             self.root("sleep")
             end = time.monotonic() + SLEEP_S
@@ -144,17 +187,15 @@ class Box:
                 if time.monotonic() > end:
                     raise RuntimeError(f"it didn't get to sleep in {SLEEP_S} s")
                 time.sleep(0.02)
-            self.freeze()
-            # Others may use the GPU while this one sleeps
-            self.turns.give()
-            time.sleep(seconds)
-            self.turns.take(load=False)
-        finally:
-            asleep.unlink(missing_ok=True)
-            self.thaw()
-            if cut:
-                time.sleep(BACK_S)
-                self.root("mend")
+        except RuntimeError:
+            wake()
+            raise
+        self.freeze()
+        # Others may use the GPU while this one sleeps
+        self.turns.give()
+        time.sleep(seconds)
+        self.turns.take(load=False)
+        wake()
 
 
 def copy_code(repo, to):

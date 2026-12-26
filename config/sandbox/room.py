@@ -57,7 +57,9 @@ def full(name):
     """Why NAME can't start, or ""."""
     boxes = []
     form = '{{.Names}}\t{{.StartedAt}}\t{{index .Labels "nightdrive.repo"}}\t{{index .Labels "nightdrive.sandbox"}}'
-    for line in podman("ps", "--filter", f"name=^{IMAGE}", "--format", form).splitlines():
+    # A frozen one too (a soak's, between its cycles), which `ps` alone leaves out: it is back on the GPU in a moment
+    up = ("-a", "--filter", "status=running", "--filter", "status=paused")
+    for line in podman("ps", *up, "--filter", f"name=^{IMAGE}", "--format", form).splitlines():
         n, started, repo, box = (line.split("\t") + ["", "", ""])[:4]
         if n and n != name:
             boxes.append((used(n, float(started) if started.isdigit() else 0), n, repo, box))

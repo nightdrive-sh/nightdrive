@@ -72,7 +72,7 @@ def why_not(folder, battery_ok=False):
 class Guard:
     def __init__(self, folder, until, battery_ok=False):
         self.folder, self.until, self.battery_ok = folder, until, battery_ok
-        self.reason = ""
+        self.reason, self.stopped = "", False
         self.over = threading.Event()
 
     def start(self):
@@ -85,7 +85,14 @@ class Guard:
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             signal.signal(sig, signal.SIG_IGN)
         self.over.set()
-        raise Stopped(self.reason or "asked to stop")
+        self.stopped = True
+        self.check()
+
+    def check(self):
+        """Again before each cycle: an exception on the way out may have taken the first one's place, and no signal comes
+        after it."""
+        if self.stopped:
+            raise Stopped(self.reason or "asked to stop")
 
     def watch(self):
         before = ""

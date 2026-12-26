@@ -27,6 +27,7 @@ class Report:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.t0, self.ended, self.doing = now(), "", "starting"
         self.found, self.logs, self.cycles, self.sizes, self.notes = {}, {}, [], {}, []
+        self.open = False       # in a cycle now
         self.events = open(self.folder / "events.jsonl", "a", encoding="utf-8")
         self.add("start", about=about)
         self.write()
@@ -41,6 +42,7 @@ class Report:
 
     def begin(self, kind, n, seconds):
         self.cycles.append({"kind": kind, "n": n, "for": seconds, "t": self.now(), "broke": 0, "took": None})
+        self.open = True
         self.doing = f"cycle {len(self.cycles)}: {kind}" + (f", {seconds} s" if seconds else "")
         self.add("cycle", kind=kind, n=n, seconds=seconds)
         self.write()
@@ -48,7 +50,7 @@ class Report:
     def end_cycle(self):
         if self.cycles and self.cycles[-1]["took"] is None:
             self.cycles[-1]["took"] = self.now() - self.cycles[-1]["t"]
-        self.doing = "between cycles"
+        self.doing, self.open = "between cycles", False
         self.write()
 
     def note(self, text):
@@ -62,6 +64,8 @@ class Report:
         at = len(self.cycles)
         one = self.found.setdefault((what, text), {"t": self.now(), "cycles": [], "kinds": [], "times": 0, "log": list(log)})
         one["times"] += 1
+        if not self.open:           # as a container starts: no cycle's doing
+            return
         if at not in one["cycles"]:
             one["cycles"].append(at)
         if self.cycles:
@@ -80,9 +84,10 @@ class Report:
             # Of one process: a restarted one starts over
             self.sizes.setdefault(name, {}).setdefault(pid, []).append((len(self.cycles), mb, files))
 
-    def end(self, why):
+    def end(self, why, whole=False):
+        """whole: it went as far as it was asked to."""
         self.ended, self.doing = why, ""
-        self.add("end", why=why)
+        self.add("end", why=why, whole=whole and any(c["took"] is not None for c in self.cycles), found=len(self.found))
         self.write()
 
     def close(self):
@@ -118,8 +123,8 @@ class Report:
         out = []
         for (what, text), f in sorted(self.found.items(), key=lambda kv: kv[1]["t"]):
             cycles = ", ".join(map(str, f["cycles"][:12])) + (" …" if len(f["cycles"]) > 12 else "")
-            out.append(f"- **{what}**: {text}  \n  first {clock(f['t'])}, {f['times']} ×, cycle {cycles} "
-                       f"({', '.join(f['kinds']) or 'before the first'})")
+            out.append(f"- **{what}**: {text}  \n  first {clock(f['t'])}, {f['times']} ×, "
+                       + (f"cycle {cycles} ({', '.join(f['kinds'])})" if cycles else "outside the cycles, as a container started"))
             if f["log"]:
                 out += ["", "  ```", *("  " + line[:300] for line in f["log"]), "  ```", ""]
         return out or ["Nothing."]

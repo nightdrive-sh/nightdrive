@@ -106,10 +106,14 @@ class FakeBox:
     """A container that answers each cycle with `told`, or breaks at the asked ones."""
     id = "cafe"
 
-    def __init__(self, breaks=(), there=True):
-        self.breaks, self.is_there, self.did, self.n = set(breaks), there, [], 0
+    def __init__(self, breaks=(), there=True, no_start=()):
+        self.breaks, self.is_there, self.did, self.n, self.no_start = set(breaks), there, [], 0, set(no_start)
 
-    def up(self): self.did.append("up")
+    def up(self):
+        self.did.append("up")
+        if self.did.count("up") in self.no_start:
+            raise box.Broken("three sandboxes are up")
+
     def down(self): self.did.append("down")
     def freeze(self): self.did.append("freeze")
     def thaw(self): self.did.append("thaw")
@@ -121,6 +125,7 @@ class FakeBox:
             return
         self.n += 1
         yield {"say": "found", "what": "bus", "text": "stays down", "log": ["line"]}
+        yield {"say": "alive"}
         if self.n in self.breaks:
             raise box.Broken("no word")
         yield {"say": "done", "seconds": 1}
@@ -133,9 +138,10 @@ class FakeTurns:
 
 
 class RunTest(Folder):
-    def go(self, the_box, cycles_, crashes=lambda *_: []):
+    def go(self, the_box, cycles_, crashes=lambda *_: [], check=lambda: None):
         self.rep = self.report()
-        return soak.Run(the_box, self.rep, FakeTurns(the_box.did), crashes).go(cycles_)
+        with mock.patch.object(soak, "AGAIN_S", 0):
+            return soak.Run(the_box, self.rep, FakeTurns(the_box.did), check, crashes).go(cycles_)
 
     def test_the_gpu_is_given_back_frozen(self):
         b = FakeBox()
@@ -169,8 +175,79 @@ class RunTest(Folder):
         self.assertEqual(b.did[-1], "give")
 
     def test_crashes_are_told(self):
-        self.go(FakeBox(), [("sleep", 0, 5)], lambda *_: [("qs", "SIGSEGV", ["#0 x"])])
-        self.assertEqual(self.rep.found[("qs", "crashed (SIGSEGV)")]["log"], ["#0 x"])
+        """Each look goes back over the last one, for a dump written late: the same one is told once."""
+        self.go(FakeBox(), [("sleep", 0, 5), ("restart", 0, 0)], lambda *_: [("17", "qs", "SIGSEGV", ["#0 x"])])
+        one = self.rep.found[("qs", "crashed (SIGSEGV)")]
+        self.assertEqual((one["log"], one["times"]), (["#0 x"], 1))
+
+    def test_a_first_start_that_fails_ends_it(self):
+        b = FakeBox(no_start=[1])
+        with self.assertRaisesRegex(guard.Stopped, "three sandboxes"):
+            self.go(b, soak.plan(once=True))
+        self.assertEqual(b.did.count("up"), 1)
+
+    def test_a_later_one_is_tried_again(self):
+        """... and takes no cycle with it."""
+        b = FakeBox(breaks=[1], no_start=[2, 3])
+        self.assertEqual(self.go(b, [("sleep", 0, 5), ("restart", 0, 0)]), soak.DONE)
+        self.assertEqual((b.did.count("up"), b.did[-3]), (4, "restart"))
+
+    def test_a_lost_stop_ends_it_at_the_next_word(self):
+        """Its exception was swallowed on the way (a cleanup that failed), and no signal comes after the first."""
+        b, asked = FakeBox(), []
+
+        def check():
+            asked.append(1)
+            if len(asked) > 3:
+                raise guard.Stopped("asked to stop")
+        with self.assertRaises(guard.Stopped):
+            self.go(b, soak.plan(), check=check)
+        self.assertLessEqual(b.n, 2)
+
+    def test_a_stop_in_a_sleep(self):
+        """It goes straight out: no thaw and no mend first, whose own failure would take its place."""
+        did = []
+        b = box.Box(self.dir, self.dir, FakeTurns(did))
+        (self.dir / "power").mkdir()
+
+        def root(what):
+            did.append(what)
+            if what == "sleep":
+                (self.dir / "power/asleep").touch()
+            if what == "mend":
+                raise RuntimeError("no default route")
+        with mock.patch.object(b, "root", root), mock.patch.object(b, "freeze"), \
+                mock.patch.object(b, "thaw", lambda: did.append("thaw")), \
+                mock.patch.object(box.time, "sleep", side_effect=guard.Stopped("asked to stop")), self.assertRaises(guard.Stopped):
+            b.do({"what": "sleep", "seconds": 5, "cut": True})
+        self.assertEqual(did, ["cut", "sleep", "give"])
+
+    def test_only_its_own_container(self):
+        ran = []
+        with mock.patch.object(box, "mounted", return_value="/home/x/dotfiles-soak"), \
+                mock.patch.object(box.subprocess, "run", side_effect=lambda *a, **k: ran.append(a)):
+            box.remove(self.dir)
+        self.assertEqual(ran, [])
+
+    def test_removed_on_purpose(self):
+        b = box.Box(self.dir, self.dir, None)
+        with mock.patch.object(box, "podman", return_value=mock.Mock(returncode=0)):
+            self.assertTrue(b.there())
+            (self.dir / "down").touch()     # `sandbox down` has begun, its container still there
+            self.assertFalse(b.there())
+
+    def test_outcome(self):
+        for found, why_whole, code in ((0, True, 0), (1, True, 1), (0, False, 2)):
+            r = self.report()
+            r.begin("sleep", 0, 0)
+            if found:
+                r.broke("a", "b")
+            r.end_cycle()
+            r.end("x", why_whole)
+            self.assertEqual(soak.outcome(self.dir / "r"), code)
+        r = self.report()
+        r.end("the time is up", True)
+        self.assertEqual(soak.outcome(self.dir / "r"), 2, "no cycle, so nothing was tested")
 
     def test_plan(self):
         once = list(soak.plan(once=True))

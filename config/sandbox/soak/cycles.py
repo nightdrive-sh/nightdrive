@@ -18,7 +18,7 @@ import session
 import units
 
 LOCK = "qs -p .*/greeter/lock\\.qml"
-STALL_S = 4             # s each service is stopped in a stall: longer than health.ANSWER_S
+STALL_S = 5             # s each service is stopped in a stall: longer than its clients wait for an answer (3 s)
 STALLS = 5              # services a stall cycle takes, the next ones the next time
 UNLOCK_S = 12
 ONESHOT_S = 60
@@ -86,7 +86,7 @@ def network(soak, n, seconds):
             if s is None:
                 soak.found(what, f"no answer in {health.ANSWER_S} s without a network", soak.began)
         time.sleep(seconds)
-        if soak.tests["nightdrive-hub-live.service"].got_it():
+        if soak.tests[soak.hub].got_it():
             raise RuntimeError("the Hub got a task with the network cut: the cut didn't cut, so nothing was tested")
     finally:
         soak.ask("mend")
@@ -134,14 +134,17 @@ def stall(soak, n, seconds):
         pids = tree(u)
         for pid in pids:
             send(pid, signal.SIGSTOP)
-        time.sleep(STALL_S - health.ANSWER_S)
+        until = time.monotonic() + STALL_S
+        time.sleep(1)
         # Itself aside: a stopped shell doesn't answer, nor a stopped bus
         aside = {"desktop-shell": "Quickshell", "signals": "the signal bus"}.get(u.short)
         for what, s in health.answers().items():
             if s is None and what != aside:
                 soak.found(what, f"no answer in {health.ANSWER_S} s while {u.short} hangs", soak.began, u.name)
+        time.sleep(max(0, until - time.monotonic()))
         for pid in pids:
             send(pid, signal.SIGCONT)
+        soak.tell(say="alive")
     time.sleep(1)
 
 
@@ -176,22 +179,44 @@ def run_oneshot(u):
     return (result(u) if r else f"not done in {ONESHOT_S} s"), time.monotonic() - t0
 
 
-def time_oneshots(repo):
+def time_oneshots(repo, alive):
+    """Learns how long each takes: the names of those that do nothing here. One that its Condition skips is a success too
+    to systemd."""
+    idle = []
     for u in oneshots(repo):
         res, s = run_oneshot(u)
-        if res == "success":            # one that fails here from the start (no account) has nothing to tell later
+        if res == "success" and units.systemctl("show", "-P", "ConditionResult", u.name).stdout.strip() == "yes":
             usual_s[u] = s
+        else:
+            idle.append(u.short)
+        alive()
+    return idle
+
+
+def kill_midway(u, part):
+    """Starts it and kills it that far into its usual time, sooner when it had ended by then: whether it was hit."""
+    for at in (part, part / 2, part / 4, 0):
+        units.systemctl("start", "--no-block", u.name)
+        time.sleep(usual_s[u] * at)
+        units.systemctl("kill", "--signal=KILL", u.name)
+        end = time.monotonic() + 5
+        while units.systemctl("is-active", u.name).stdout.strip() == "activating" and time.monotonic() < end:
+            time.sleep(0.02)
+        hit = result(u) == "signal"
+        units.systemctl("reset-failed", u.name)
+        if hit:
+            return True
+    return False
 
 
 def oneshot(soak, n, seconds):
     down(soak)
     part = KILL_AT[n % len(KILL_AT)]
-    for u, s in usual_s.items():
-        units.systemctl("start", "--no-block", u.name)
-        time.sleep(s * part)
-        units.systemctl("kill", "--signal=KILL", u.name)
-        units.systemctl("reset-failed", u.name)
+    for u in usual_s:
+        if not kill_midway(u, part):
+            soak.tell(say="note", text=f"{u.short} ended each time before it could be killed")
         res, _ = run_oneshot(u)
+        soak.tell(say="alive")
         if res != "success":
             soak.found(u.short, f"killed {part:.0%} into its run, the next one ends with: {res}", soak.began, u.name)
     return {u.name for u in usual_s}
