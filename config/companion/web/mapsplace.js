@@ -133,3 +133,13 @@ export function fromNominatim(d, zones, now = new Date()) {
                     { level: ["place", "boundary", "highway"].includes(key) ? d.addresstype || "" : "", tags, box: [w, s, e, n] });
   return { ...one, details: details(tags, one.cc, one.lat, one.lng, zones, now) };
 }
+// Of several places only what the services' list tells (#6021): { id: { hours (as written), cc, street, access } }
+export function fromMany(found) {
+  const out = {};
+  for (const d of found) {
+    const a = d.address || {}, tags = d.extratags || {}, cc = a.country_code || "";
+    out[(d.osm_type || " ").slice(0, 1).toUpperCase() + d.osm_id] = { hours: tags.opening_hours || "", cc, access: tags.access || "",
+      street: street({ street: first(a, "road", "pedestrian", "footway", "square", "place"), number: a.house_number, cc }) };
+  }
+  return out;
+}

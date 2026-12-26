@@ -17,6 +17,7 @@
              color: var(--text); background: color-mix(in srgb, var(--bg) 75%, transparent); }
 .mv-body.light .mv-credit { color: #3a3540; background: #ffffffcc; }
 .mv-credit a { color: inherit; }
+.mv-credit > .mv-ev-credit { display: block; }
 
 /* What the search finds, over the field */
 .mv-found { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: 80px; max-height: calc(100% - 92px); overflow-y: auto; padding: 6px 0;
@@ -29,8 +30,8 @@
 .mv-card { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; overscroll-behavior: contain;
            padding: 8px 18px max(16px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-top: 1px solid var(--border);
            background: var(--card); box-shadow: 0 -8px 30px rgb(0 0 0 / .45); }
-.mv-card[hidden], .mv-found[hidden], .mv-say[hidden] { display: none; }
-.mv-body.carded :is(.af-find, .mv-found) { display: none; }
+:is(.mv-card, .mv-list, .mv-area, .mv-found, .mv-say, .mv-ev-credit)[hidden] { display: none; }
+.mv-body:is(.carded, .listed) :is(.af-find, .mv-found) { display: none; }
 .mv-grip { width: 38px; height: 5px; margin: 0 auto 8px; border-radius: 3px; background: var(--border); }
 .mv-top { display: flex; align-items: flex-start; gap: 12px; }
 .mv-top > div { flex: 1; min-width: 0; }
@@ -64,6 +65,47 @@ a.mv-fact > span { color: var(--accent); }
 .sheet .mv-edit textarea { min-height: 90px; }
 .mv-edit .pill.main { flex: none; }
 
+/* Services nearby and the charging points (mapsnear.js, #6021): their buttons in the empty search, and their list, a sheet as the place's */
+.mv-kinds { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+.mv-kinds .pill { height: 40px; padding: 0 14px; gap: 8px; }
+.mv-kinds .g { color: var(--dim); font-size: 17px; }
+.mv-list { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; max-height: 46%; overflow-y: auto; overscroll-behavior: contain;
+           padding-bottom: max(12px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-top: 1px solid var(--border);
+           background: var(--card); box-shadow: 0 -8px 30px rgb(0 0 0 / .45); }
+.mv-list.folded { overflow: hidden; }
+.mv-list.folded :is(.mn-rows, .mn-opts) { display: none; }
+.mn-top { position: sticky; top: 0; z-index: 1; padding: 8px 14px 6px 18px; background: var(--card); }
+.mn-head { display: flex; align-items: center; gap: 8px; }
+.mn-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--title); font-size: 18px; text-align: left; }
+.mn-title .g { color: var(--accent); font-size: 20px; }
+.mn-title b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mn-title span { color: var(--dim); font-size: var(--fs-text); font-variant-numeric: tabular-nums; }
+.mn-head .af-tool { background: var(--hover); }
+.mn-opts { display: flex; gap: 8px; padding: 6px 0 4px; }
+.mn-opt { flex: none; gap: 8px; padding: 0 14px; }
+.mn-opt.on { background: var(--sel); color: var(--accent); }
+.maps .mv-list .mn-rows .af-item { margin: 0; width: 100%; padding: 10px 18px; }
+.mn-rows .af-item > .g { font-size: 20px; width: 24px; text-align: center; color: var(--dim); }
+.mn-far { flex: none; align-self: flex-start; margin-top: 2px; font-style: normal; color: var(--dim); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.mn-said { margin: 0; padding: 2px 18px 8px; color: var(--dim); font-size: var(--fs-body); }
+.mn-said.bad { color: var(--danger); }
+.maps .mn-free { color: var(--ok); }
+.maps .mn-none { color: var(--caution); }
+.maps .mn-unknown { color: var(--dim); }
+.mv-area { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--list, 0px) + 12px); transform: translateX(-50%); gap: 8px; white-space: nowrap;
+           background: var(--card); color: var(--accent); border: 1px solid var(--border); box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
+.maps .mv-ev[aria-pressed="true"] { background: var(--sel); }
+
+/* A charging point's part of the card (mapscharging.js) */
+.mc-op { padding: 6px 0 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.mc-op h4 { margin: 4px 0 6px; font-size: var(--fs-text); font-weight: 600; color: var(--title); }
+.mc-plug { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: var(--fs-text); color: var(--text); }
+.mc-plug b { font-weight: 500; text-align: right; }
+.mc-small, .mc-credit { margin: 2px 0; color: var(--dim); font-size: var(--fs-body); line-height: 1.45; }
+.mc-cost { color: var(--text); }
+.mc-credit { padding: 10px 0 4px; font-size: var(--fs-caption); }
+.mc-credit a { color: inherit; }
+
 /* The sidebar: a recent place's × at its end */
 .mv-row { display: flex; align-items: center; }
 .mv-row .af-row { flex: 1; min-width: 0; }
@@ -72,11 +114,14 @@ a.mv-fact > span { color: var(--accent); }
 
 .mv-body.wide .af-find { left: 16px; right: auto; top: 16px; bottom: auto; width: 380px; }
 .mv-body.wide .mv-found { left: 16px; right: auto; width: 380px; top: 76px; bottom: auto; max-height: calc(100% - 92px); }
-.mv-body.wide.carded .af-find { display: block; }
+.mv-body.wide:is(.carded, .listed) .af-find { display: block; }
 .mv-body.wide .mv-card { left: 16px; right: auto; top: 76px; bottom: auto; width: 380px; max-height: calc(100% - 92px); border: 1px solid var(--border);
                          border-radius: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / .5); padding: 16px 18px 12px; }
 .mv-body.wide .mv-grip { display: none; }
-.mv-body.wide .mv-credit { top: auto; bottom: 8px; }
+.mv-body.wide .mv-list { left: 16px; right: auto; top: 76px; bottom: auto; width: 380px; max-height: calc(100% - 92px); border: 1px solid var(--border);
+                         border-radius: 16px; box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+.mv-body.wide .mv-area { left: calc(50% + 198px); bottom: auto; top: 16px; }
+.mv-body.wide .mv-credit { top: auto; bottom: 8px; text-align: right; }
 /* On a phone the map goes to the screen's edges under the head */
 @media (max-width: 600px) {
   .maps .mv-body { border-radius: 0; margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) calc(-1 * max(16px, calc(env(safe-area-inset-bottom) - 8px)))

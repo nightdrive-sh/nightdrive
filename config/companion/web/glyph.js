@@ -10,3 +10,5 @@ export function glyph(name, cls = "", style = "") {
   const code = glyphs[name];
   return code ? `<i class="g${cls ? " " + cls : ""}"${style ? ` style="${style}"` : ""} aria-hidden="true">${String.fromCodePoint(code)}</i>` : "";
 }
+// The icon as a character of the font, for what draws it itself (the map's marks)
+export const glyphText = name => glyphs[name] ? String.fromCodePoint(glyphs[name]) : "";

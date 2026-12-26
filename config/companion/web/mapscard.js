@@ -11,7 +11,7 @@ function dayWords(spans) {
   if (!spans.length) return "Closed";
   return spans.map(s => s[0] === "00:00" && s[1] === "24:00" ? "Open 24 hours" : s.map(time).join(" – ")).join(", ");
 }
-function hoursHtml(h, open) {
+export function hoursHtml(h, open) {
   if (!h) return "";
   const cls = h.now ? h.now.open ? " ok" : " shut" : "", words = `<b class="mv-now${cls}">${esc(H.words(h, time))}</b>`;
   if (!h.week) return `<div class="mv-fact">${glyph("clock")}<span>${words}</span></div>`;
@@ -30,8 +30,8 @@ const WHEEL = { yes: "Wheelchair accessible", limited: "Partly wheelchair access
 export const titled = (p, mine) => !mine || mine.name === p.name ? p : { ...p, name: mine.name, address: p.full?.length ? p.full : p.address };
 export const addressOf = p => (p.full?.length ? p.full : p.address || []).join(", ") || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
 
-// mine: the saved one or the Location it is, or null; state: { busy, trouble, hours (the week shows) }
-export function cardHtml(found, mine, { busy, trouble, hours }) {
+// mine: the saved one or the Location it is, or null; state: { busy, trouble, hours (the week shows) }; extra: more of its facts, as HTML
+export function cardHtml(found, mine, { busy, trouble, hours }, extra = "") {
   const p = titled(found, mine), d = found.details || {}, saved = !!mine?.saved, home = !saved && !!mine?.which;
   const kind = [saved && "Favourite", p.kind || (busy ? "Loading…" : ""), d.cuisine].filter(Boolean).join(" · ");
   const site = d.website || "";
@@ -46,7 +46,7 @@ export function cardHtml(found, mine, { busy, trouble, hours }) {
     <div class="mv-facts">
       ${trouble ? `<p class="mv-trouble">${esc(trouble)}</p>` : ""}
       ${fact("pencil-line", saved ? mine.note : "")}
-      ${hoursHtml(d.hours, hours)}
+      ${extra}${hoursHtml(d.hours, hours)}
       <button class="mv-fact" data-do="copy" aria-label="Copy the address">${glyph("map-pin")}<span>${esc((p.address || []).join(", ") || addressOf(p))}</span>${glyph("copy", "mv-fold")}</button>
       ${(d.phones || []).map(n => link("phone", n, "tel:" + n.replace(/[^\d+*#]/g, ""))).join("")}
       ${link("globe", site.replace(/^https?:\/\/(www\.)?/i, "").replace(/[/?#].*$/, ""), site, OUT)}

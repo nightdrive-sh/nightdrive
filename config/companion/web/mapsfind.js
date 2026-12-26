@@ -4,7 +4,7 @@
 // and every answer is kept (mapscache.js), an old one being better than none without a connection.
 import { request } from "./mapsnet.js";
 import { keep, kept } from "./mapscache.js";
-import { coordinates, fromNominatim, fromPhoton, setWords, spot } from "./mapsplace.js";
+import { coordinates, fromMany, fromNominatim, fromPhoton, setWords, spot } from "./mapsplace.js";
 
 const PHOTON = "https://photon.komoot.io/api", NOMINATIM = "https://nominatim.openstreetmap.org/";
 const AGENT = "NightdriveCompanion/0.1 (+https://nightdrive.sh)";      // the app, never who uses it
@@ -23,12 +23,12 @@ export const words = () => ready ??= (async () => {
   return z;
 })().catch(e => { ready = null; throw e; });
 
-async function get(url, age, { signal, agent = "", service = "search service", turn } = {}) {
+async function get(url, age, { signal, headers, service = "search service", turn } = {}) {
   const old = await kept("answers", url);
   if (old && Date.now() - old.at < age) return old.data;
   if (turn) await turn();
   if (signal?.aborted) throw new DOMException("", "AbortError");
-  const r = await request(url, { signal, agent });
+  const r = await request(url, { signal, headers });
   if (signal?.aborted) throw new DOMException("", "AbortError");
   if (r.status === 200) {
     let data;
@@ -66,7 +66,7 @@ const turn = () => line = line.then(async () => {
 });
 function nominatim(path, more, signal) {
   const q = new URLSearchParams({ format: "jsonv2", addressdetails: 1, extratags: 1, ...more, "accept-language": lang });
-  return get(`${NOMINATIM}${path}?${q}`, 7 * DAY_MS, { signal, agent: AGENT, turn });
+  return get(`${NOMINATIM}${path}?${q}`, 7 * DAY_MS, { signal, headers: { "User-Agent": AGENT }, turn });
 }
 // The place of an id ("N1378007268"), or null when it is gone from the map
 export async function lookup(id, signal) {
@@ -81,3 +81,24 @@ export async function here(lat, lng, zoom, signal) {
   const d = await nominatim("reverse", { lat: lat.toFixed(6), lon: lng.toFixed(6), zoom: level }, signal);
   return d.lat ? { ...fromNominatim(d, zones), lat, lng } : spot(lat, lng);
 }
+// What the tags of places tell (mapsplace.js fromMany), by their ids: asked in one request for those not kept, and with
+// keptOnly for none (#6021). → { known: { id: … }, trouble }
+const KNOWN = id => `known ${lang} ${id}`;
+export async function many(ids, { keptOnly = false, signal } = {}) {
+  await words();
+  const rows = await Promise.all(ids.map(id => kept("answers", KNOWN(id)))), known = {}, ask = [];
+  rows.forEach((r, i) => {
+    if (r) known[ids[i]] = r.data;
+    if (!r || Date.now() - r.at > 7 * DAY_MS) ask.push(ids[i]);
+  });
+  if (!ask.length || keptOnly) return { known, trouble: "" };
+  try {
+    const found = fromMany(await nominatim("lookup", { osm_ids: ask.sort().join(",") }, signal));
+    for (const id of ask) keep("answers", KNOWN(id), known[id] = found[id] || { hours: "", cc: "", street: "", access: "" });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    return { known, trouble: e.message };
+  }
+  return { known, trouble: "" };
+}
+export const zonesNow = () => zones;

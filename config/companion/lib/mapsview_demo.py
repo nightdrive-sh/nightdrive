@@ -44,6 +44,9 @@ class Demo(mapsview.Computer):
     def places(self):
         return sorted(self.list, key=lambda p: (["home", "work", ""].index(p["which"]), p["name"].casefold()))
 
+    def settings(self):
+        return {"power": 0, "plug": "", "car": "ccs", "imperial": False}
+
     def stamp(self):
         return str(self.count)
 

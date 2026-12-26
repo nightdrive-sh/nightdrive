@@ -22,7 +22,7 @@ name the device for the signal bus, `companion.connected` / `.disconnected` afte
 
 The demo (`companion demo`) is on `127.0.0.1:8746`, answers only that Host, and does nothing on the desktop.
 
-Pages carry a Content-Security-Policy of their own files only (and the three map services of [Maps](#maps)), and can't be framed.
+Pages carry a Content-Security-Policy of their own files only (and the four map services of [Maps](#maps)), and can't be framed.
 
 Every `POST` needs the header `X-Companion: 1`: a web page elsewhere can't send one without asking first (CORS), and the
 server never says yes, so a page open in a browser here can't press the buttons.
@@ -557,7 +557,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/maps` | `{ host, places }`: Home, Work, then Favourites, as the window's sidebar has them (`favourites.py list --json`) |
+| `GET /api/maps` | `{ host, places, settings }`: Home, Work, then Favourites, as the window's sidebar has them (`favourites.py list --json`); `settings` `{ power, plug, car, imperial }`: the charging points' filter, the car's plug, miles (`prefs.py`) |
 | `POST /api/maps/save` | a place as the search gives it, with `name` and `note`; or `{ key, name, note, address, was, whole }` changes one: `was` what the page had, so what changed elsewhere stays, `whole` the place, for one removed since |
 | `POST /api/maps/remove` | `{ key }` |
 | `POST /api/maps/address`, `noaddress` | `{ which: home \| work, lat, lng, address, move }`: Home's or Work's; `{ which }` takes it away |
@@ -566,22 +566,30 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 - A change answers `{ ok, places, saved \| removed \| undo }`. `400` (and the recorded demo's `409`) is a refusal, which the page tells and drops; `502` or no
   answer is tried again, five times at most for a `502`. Each has `op`, the change's id: one sent again after its answer
   was lost gets the same answer and isn't done twice (`lib/mapsview.py` remembers the last 200).
-- The state's `maps` is a stamp of the places' files: when it changes, the page asks for them again.
+- The state's `maps` is a stamp of the places' and the settings' files: when it changes, the page asks for them again.
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
-  OpenStreetMap's tags are called) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
+  OpenStreetMap's tags are called), `maps/kinds.json` (the kinds of service) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
   the page loads them (1.5 MB) as the view opens. A new module of the map's goes in `mapsfiles.FILES`.
 - **The services** are asked by the device itself, computer on or off: OpenFreeMap the tiles, Photon the search, Nominatim a
-  place's details. A page's fetch would tell them its address, the computer's name in the tailnet, so a sandboxed frame does
+  place's details, Fintraffic the charging points. A page's fetch would tell them its address, the computer's name in the tailnet, so a sandboxed frame does
   it (`web/mapsnet.js`, `mapsframe.js`, allowed by its hash): they see `Origin: null` and no referrer. Nominatim gets the app's name as
   the `User-Agent` from WebKit (the iOS app, Safari); Chromium sends its own.
 - Their policies: the search waits for a pause of 300 ms and drops the one before; Nominatim is asked only for a place opened
   or tapped, one a second at most. Tiles (80 MB) and answers (4 MB; a search for a day, details for a week) are kept in
   IndexedDB (`web/mapscache.js`), an older one used when there is no connection.
+- **Services nearby** (`web/mapsnear.js`, `mapsservices.js`, #6021) are read from the map's own tiles, at most 40 a search (the
+  window's 100 would be some 20 MB in a big city), when a kind is picked or the area searched again; the 50 nearest ones'
+  hours come in one request to Nominatim and are kept for a week.
+- **Charging points** (`web/mapscharging.js`, `mapsafirnet.js`): the whole country at once, so Fintraffic doesn't learn where the
+  user looks, and nothing before they are turned on or one's card opens. Places and prices (1.7 MB on the way) are kept for a
+  day, read in a worker as they are 41 MB of JSON; the states come whole (0.6 MB) once an hour, and each minute they
+  show only what has changed. Its `/all` files refuse a request with a header of its own, so only the changes carry the
+  `Digitraffic-User` it asks for. The filter is the computer's until another is chosen on the device, which keeps it.
 - **With the computer off** the page has the last list and a queue of changes in `localStorage` (`web/mapsdata.js`), sent in
   order when it answers. The key of a place is worked out here as `favstore.key_of` does. The Hub isn't asked: the app
   syncs only the collections it knows, so a change made away reaches the other computers once this one is on.
-- `web/mapsplace.js` and `mapshours.js` make places of the services' answers as `plugins/maps/lib` does; `maps_same_test.py`
-  holds the two together: change both.
+- `web/mapsplace.js`, `mapshours.js`, `mapsservices.js`, `mapsafir.js`, `mapstariff.js` and `mapschargers.js` make of the services'
+  answers what `plugins/maps/lib` does; `maps_same_test.py` and `maps_near_same_test.py` hold the two together: change both.
 - Claude, the snapshot and the logs never get the places. The demo has made-up ones (`lib/mapsview_demo.py`).
 
 ## Forge

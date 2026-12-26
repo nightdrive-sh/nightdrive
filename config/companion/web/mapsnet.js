@@ -1,5 +1,5 @@
-// The Maps view's requests to the map services (#6020): the tiles (OpenFreeMap), the search (Photon) and a place's details
-// (Nominatim), straight from the device, so the map works with the computer off.
+// The Maps view's requests to the map services (#6020): the tiles (OpenFreeMap), the search (Photon), a place's details
+// (Nominatim) and the charging points (Fintraffic, #6021), straight from the device, so the map works with the computer off.
 // They are made in a sandboxed frame. A fetch says in its Origin header which page asks, and this page's address is the
 // computer's name in the user's tailnet (nightdrive://laptop.tail1234.ts.net-8443 in the app), which is nobody else's to
 // know; a sandboxed frame's origin is "null". There is no referrer either. The frame can read nothing of the page's.
@@ -30,15 +30,15 @@ function open() {
   })().catch(e => { frame = null; throw e; });
 }
 
-// → { status, body (an ArrayBuffer) }; status 0 when it couldn't be reached. agent: the app's name, for the service that asks for one
-export async function request(url, { agent = "", signal } = {}) {
+// → { status, body (an ArrayBuffer) }; status 0 when it couldn't be reached. headers: the app's name, for a service that asks for one
+export async function request(url, { headers = {}, signal, ms = TIMEOUT_MS } = {}) {
   let to;
   try { to = await open(); } catch { return { status: 0 }; }
   if (signal?.aborted) return { status: 0 };
   const id = ++last;
   return new Promise(done => {
     const stop = () => { to.postMessage({ id, stop: true }, "*"); end({ status: 0 }); };
-    const late = setTimeout(stop, TIMEOUT_MS);
+    const late = setTimeout(stop, ms);
     const end = answer => {
       clearTimeout(late);
       signal?.removeEventListener("abort", stop);
@@ -46,6 +46,6 @@ export async function request(url, { agent = "", signal } = {}) {
     };
     waiting.set(id, end);
     signal?.addEventListener("abort", stop);
-    to.postMessage({ id, url, agent }, "*");
+    to.postMessage({ id, url, headers }, "*");
   });
 }

@@ -1,5 +1,6 @@
 """Maps' settings (the window's ⌘,) for the terminal: the shared settings' area maps (ndsettings.py, docs/sync.md), the way of
 travel and the units. The window reads the same (app/Units.qml, shell.qml)."""
+import json
 import sys
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
@@ -7,6 +8,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[3] / "config/hypr/scripts"
 MODES = ("car", "bike", "foot")
+PLUGS, POWERS = ("", "ccs", "type2", "chademo"), (0, 50, 150)      # as app/Prefs.qml has them
 IMPERIAL = ("us", "uk")         # the regions whose roads are in miles, as app/Units.qml has them
 
 
@@ -50,3 +52,15 @@ def imperial():
         return region.current(region.regions()) in IMPERIAL
     except Exception:
         return False
+
+
+def shown():
+    """What Companion's Maps shows by too (config/companion/lib/mapsview.py): which charging points, the car's plug, and miles"""
+    now, own = _read(), car()
+    plug, power = now.get("chargerPlug"), now.get("chargerPower")
+    return {"power": power if power in POWERS and not isinstance(power, bool) else 0, "plug": plug if plug in PLUGS else "",
+            "car": own["plug"] if own else "", "imperial": imperial()}
+
+
+if __name__ == "__main__":
+    print(json.dumps(shown()))

@@ -19,6 +19,8 @@ import { choose } from "./mapsdirections.js";
 import { openEdit } from "./mapsedit.js";
 import * as find from "./mapsfind.js";
 import * as M from "./mapsmap.js";
+import { creditHtml, factsHtml, isOne, need } from "./mapscharging.js";
+import * as near from "./mapsnear.js";
 
 const TYPING_MS = 300;         // a pause in the typing before the service is asked, a little over the desktop's
 const NARROW_PX = 1000;        // the frame narrower than this: the sidebar a drawer
@@ -26,7 +28,7 @@ const WIDE_PX = 700;           // the map this wide has its search and card at t
 const CARD_PX = 380;
 const HINT = "Search for a place or address";
 let closing = 0;
-let view = null;               // { el, body, place, busy, trouble, hours, words, found, wrong, giving, stop, drawer }
+let view = null;               // { el, body, place, busy, trouble, hours, words, found, wrong, giving, stop, drawer, listTop }
 
 export function openMaps(place) {
   if (view) return;
@@ -37,11 +39,13 @@ export function openMaps(place) {
   el.setAttribute("role", "dialog");
   el.innerHTML = frameHtml({
     title: "Maps", label: "Your places", back: backButton(),
-    actions: `<button class="af-tool mv-light"></button>`,
+    actions: `<button class="af-tool mv-ev" aria-label="Charging points">${glyph("ev-charger")}</button><button class="af-tool mv-light"></button>`,
     body: `<div class="mv-body af-float"><div class="mv-map"></div><div class="mv-edge"></div><div class="mv-say" hidden></div>
       <div class="mv-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> ·
         <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> ·
-        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a></div>
+        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a><span class="mv-ev-credit" hidden>${creditHtml}</span></div>
+      <button class="pill mv-area" data-near="area" hidden></button>
+      <section class="mv-list" aria-label="Nearby" hidden></section>
       <div class="mv-found" hidden></div>${searchHtml({ placeholder: HINT, label: HINT })}
       <div class="mv-shade"></div><section class="mv-card" aria-label="Place" hidden></section></div>`,
   });
@@ -64,6 +68,8 @@ export function openMaps(place) {
     e.stopPropagation();
     blur();
     const words = tidy(field.value);
+    const kind = !view.giving && near.named(words)[0];
+    if (kind) return pickKind(kind);
     if (words === view.words && view.found.length) return result(0);
     if (words !== view.words || view.answered || view.wrong || view.asked?.signal.aborted) search(words);
     view.first = true;
@@ -77,19 +83,38 @@ export function openMaps(place) {
   // Its head always, the rest only from its top: a long card scrolls
   const heads = [{ contains: at => !!at.closest?.(".mv-grip, .mv-top") }];
   pullDown(card, el.querySelector(".mv-shade"), { heads, log: card, close: () => { card.style.transform = ""; shut(); } });
+  const list = el.querySelector(".mv-list");
+  pullDown(list, el.querySelector(".mv-shade"), { heads: [{ contains: at => !!at.closest?.(".mv-grip, .mn-head") }], log: { contains: () => false },
+    close: () => { list.style.transform = ""; near.fold(true); } });
+  // What stands on the sheet: the button to search the area
+  new ResizeObserver(() => body.style.setProperty("--list", `${list.offsetHeight}px`)).observe(list);
   render();
   load();
   start(place);
+}
+const nearHost = { render: () => render(), size: () => size(), cover: () => cover(), pick: p => pick(p, { still: true }) };
+// A kind of service, or the charging points: the sheet with its list
+function pickKind(kind) {
+  if (!kind) return;           // kinds.json hasn't come yet
+  blur();
+  endSearch();
+  if (view.giving) giveDone();
+  view.body.querySelector(".af-find input").value = view.words = "";
+  view.found = [];
+  set(null);
+  view.listTop = 0;
+  near.begin(kind, nearHost);
 }
 
 async function start(place) {
   const mine = view;
   try {
-    const zones = await find.words();
+    const [zones] = await Promise.all([find.words(), near.load()]);
     if (view !== mine) return;
     const shown = await M.show(mine.body.querySelector(".mv-map"), M.keptView() || M.firstView(own("home"), zones), heard);
     if (!shown || view !== mine) return;
     marks = "";
+    near.forget();
     render();
     if (place) pick(place);
   } catch (e) {
@@ -100,6 +125,8 @@ async function start(place) {
 
 function heard(said) {
   if (!view) return;
+  if (near.heard(said)) return;
+  if (said.still && near.on()) render();
   if (said.broken) { view.broken = said.broken; render(); }
   if (said.mark) { const p = data.places.find(f => f.key === said.mark); if (p) pick(p, { still: true }); }
   if (said.asked) tapped(said.asked);
@@ -113,18 +140,20 @@ function end() {
   if (!view) return;
   const { el, stop } = view;
   stop?.abort();
+  near.close();
+  need(false);
   view = null;
   leave(el);
   closing = setTimeout(() => { closing = 0; M.close(); }, 600);       // once it has slid off with its picture
 }
-addEventListener("online", () => { if (view && M.map.failed) { M.again(); marks = ""; render(); } });
+addEventListener("online", () => { if (view && M.map.failed) { M.again(); marks = ""; near.forget(); render(); } });
 
 // MARK: A place
 
 const size = () => ({ wide: view.body.clientWidth, high: view.body.clientHeight });
 function cover() {
-  const card = view.body.querySelector(".mv-card");
-  return card.hidden ? { left: 0, foot: 0 } : view.body.classList.contains("wide") ? { left: CARD_PX + 16, foot: 0 } : { left: 0, foot: card.offsetHeight };
+  const over = [".mv-card", ".mv-list"].map(s => view.body.querySelector(s)), card = over.find(e => !e.hidden);
+  return !card ? { left: 0, foot: 0 } : view.body.classList.contains("wide") ? { left: CARD_PX + 16, foot: 0 } : { left: 0, foot: card.offsetHeight };
 }
 
 // A place found, or one of the lists': its card, and the map goes there. still: tapped on the map, which stays
@@ -257,9 +286,11 @@ function giveDone() {
 
 const rowHtml = (p, at) => `<button class="af-item" ${at}>${glyph(p.glyph || "map-pin")}<span class="af-t"><b>${esc(p.name)}</b>${
   [p.kind, p.brief].some(Boolean) ? `<span>${esc([p.kind, p.brief].filter(Boolean).join(" · "))}</span>` : ""}</span></button>`;
+const chipsHtml = () => `<div class="mv-kinds">${near.kinds.map(k => `<button class="pill" data-kind="${k.id}">${glyph(k.glyph)}<span>${esc(k.label)}</span></button>`).join("")}</div>`;
+const kindRow = k => `<button class="af-item" data-kind="${k.id}">${glyph(k.glyph)}<span class="af-t"><b>${esc(k.label)}</b><span>Show on the map</span></span></button>`;
 function foundHtml() {
-  if (!view.words) return view.giving ? "" : data.places.map((p, i) => rowHtml(p, `data-own="${i}"`)).join("") + recents().map(p => rowHtml(p, `data-recent="${data.recents.indexOf(p)}"`)).join("");
-  return view.found.map((p, i) => rowHtml(p, `data-found="${i}"`)).join("") +
+  if (!view.words) return view.giving ? "" : chipsHtml() + data.places.map((p, i) => rowHtml(p, `data-own="${i}"`)).join("") + recents().map(p => rowHtml(p, `data-recent="${data.recents.indexOf(p)}"`)).join("");
+  return (view.giving ? [] : near.named(view.words)).map(kindRow).join("") + view.found.map((p, i) => rowHtml(p, `data-found="${i}"`)).join("") +
     (view.wrong ? `<p class="mv-none">${esc(view.wrong)}</p>` : view.answered && !view.found.length ? '<p class="mv-none">Nothing found.</p>' : "");
 }
 const recents = () => data.recents.filter(r => !data.places.some(f => same(f, r)));
@@ -303,13 +334,28 @@ function render() {
   const card = body.querySelector(".mv-card");
   card.hidden = !place || !!view.searching;
   body.classList.toggle("carded", !card.hidden);
-  if (place) put(card, "card", cardHtml(place, mine, view));
+  if (place) put(card, "card", cardHtml(place, mine, view, factsHtml(place, view.hours)));
+  const list = body.querySelector(".mv-list"), area = body.querySelector(".mv-area"), ev = near.kindOf() === "charging";
+  const hide = !near.on() || !!place || !!view.searching, back = list.hidden && !hide;
+  if (hide && !list.hidden) view.listTop = list.scrollTop;         // out of sight it forgets where it was scrolled
+  list.hidden = hide;
+  body.classList.toggle("listed", !list.hidden);
+  list.classList.toggle("folded", near.folded());
+  if (!list.hidden) put(list, "list", near.html());
+  if (back) list.scrollTop = view.listTop || 0;
+  const again = list.hidden ? "" : near.areaHtml();
+  area.hidden = !again;
+  put(area, "area", again);
+  el.querySelector(".mv-ev").setAttribute("aria-pressed", ev);
+  body.querySelector(".mv-ev-credit").hidden = !ev;
+  need(ev || isOne(place), render);
   say();
   // The map's: a mark for each, the picked one's lit, and a pin where there is none
-  const now = JSON.stringify(data.places.map(p => [p.key, p.name, p.glyph, p.lng, p.lat]));
-  if (now !== marks) { marks = now; M.marks(data.places); }
+  const marked = near.draw(place), shown = marked && mine ? data.places.filter(p => p !== mine) : data.places;       // one mark for a saved charging point
+  const now = JSON.stringify(shown.map(p => [p.key, p.name, p.glyph, p.lng, p.lat]));
+  if (now !== marks) { marks = now; M.marks(shown); }
   M.picked(mine?.key || "");
-  M.pin(place && !mine ? place : null);
+  M.pin(place && !mine && !marked ? place : null);
 }
 onMaps(render);
 
@@ -318,6 +364,13 @@ function click(e) {
   const at = name => e.target.closest(`[data-${name}]`)?.dataset[name];
   if (e.target.closest(".af-head [data-back]")) return back();
   if (e.target.closest(".mv-light")) { M.setLight(!M.map.light); return render(); }
+  if (e.target.closest(".mv-ev")) {
+    if (near.kindOf() !== "charging") return pickKind(near.kinds.find(k => k.id === "charging"));
+    near.close();
+    return render();
+  }
+  if (at("kind")) return pickKind(near.kinds.find(k => k.id === at("kind")));
+  if (near.on() && near.click(e.target)) return;
   if (at("forget")) {
     const p = data.recents[at("forget")], undo = forget(p);
     return toast(`${p.name} removed from Recents`, false, { label: "Undo", run: undo });

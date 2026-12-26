@@ -8,9 +8,9 @@ WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
 # The page's own files and nothing else: a text that got into the page as markup can't load or send anywhere, and no
 # other page can frame it to catch a tap. blob: images are the page's own (a new task's pictures before they are sent,
 # taskpics.js, #4416): only its own script makes one.
-# But the Maps view's (#6020): the three map services, which its sandboxed frame asks (web/mapsnet.js; a frame made in the page
+# But the Maps view's (#6020): the map services, which its sandboxed frame asks (web/mapsnet.js; a frame made in the page
 # is under the page's policy), the one script that frame runs, by its hash, and MapLibre's worker, a blob: of the page's own
-MAP_SERVICES = "https://tiles.openfreemap.org https://photon.komoot.io https://nominatim.openstreetmap.org"
+MAP_SERVICES = "https://tiles.openfreemap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://afir.digitraffic.fi"
 
 
 def _script_hash(name):

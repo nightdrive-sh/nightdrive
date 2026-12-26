@@ -28,23 +28,33 @@ function once(url, signal) {
   signal.addEventListener("abort", () => { if (!--g.wanted) { going.delete(url); g.end.abort(); } }, { once: true });
   return g.answer;
 }
-async function fetched({ url, type }, end) {
+async function fetched({ url, type, fresh = false }, end) {
   const from = url.replace(/^kept:/, "https:"), m = TILE.exec(from), key = m ? m[2] : from;
   const old = await kept("tiles", key);
-  if (old && (m ? old.version === m[1] : Date.now() - old.at < VERSION_MS)) return given(old.data, type);
+  if (old && !fresh && (m ? old.version === m[1] : Date.now() - old.at < VERSION_MS)) return given(old.data, type);
   const r = await once(from, end.signal);
   if (r.status === 200 || r.status === 204) {
     keep("tiles", key, r.body, m ? { version: m[1] } : {});
     return given(r.body.slice(0), type);         // a copy: the map hands it on to its worker, which empties it here
   }
   if (old) return given(old.data, type);
-  throw new Error(r.status ? `The map service returned an error (${r.status})` : "Can't connect to the map service");
+  throw Object.assign(new Error(r.status ? `The map service returned an error (${r.status}).` : "Can't connect to the map service."), { status: r.status });
+}
+// A tile's bytes, for the services in it (mapsservices.js, #6021): the map's own, kept with them. end: an AbortController
+const PLANET = "https://tiles.openfreemap.org/planet";
+export async function tile(z, x, y, end) {
+  const at = async fresh => {
+    const { data } = await fetched({ url: PLANET, type: "json", fresh }, end);
+    return (await fetched({ url: data.tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y) }, end)).data;
+  };
+  // The list kept may be of a week whose tiles are gone
+  try { return await at(false); } catch (e) { if (e.status !== 404) throw e; return at(true); }
 }
 const given = (data, type) => ({ data: type === "json" ? JSON.parse(new TextDecoder().decode(data)) : data });
 
 const look = () => {
   const t = getComputedStyle(document.documentElement), of = name => t.getPropertyValue(name).trim();
-  // go, goDark and stop: the free and the taken charging points', which the next piece shows
+  // go, goDark and stop: the free and the taken charging points'
   return { light: map.light, ground: of("--bg"), primary: of("--primary"), text: of("--text"), go: of("--ok"), goDark: "#5d793e", stop: of("--caution"),
            font: "Inter", icons: "lucide", lang };
 };
@@ -119,6 +129,9 @@ store.listeners.push(() => queueMicrotask(() => {
 
 export const pin = at => maps?.pin(at && { lng: at.lng, lat: at.lat });
 export const marks = list => maps?.marks(list.map(p => ({ key: p.key, name: p.name, glyph: p.glyph || "star", lng: p.lng, lat: p.lat })));
+// The services searched for and the charging points (mapsnear.js), as the map's `maps` takes them: services, service, chargers, charger
+export const layer = (name, given) => maps?.[name](given);
+export const go = view => maps?.go(view, 400, 1);
 export const picked = key => maps?.picked(key || "");
 // To a place, its middle where the card isn't: `cover` is what lies over the map, px { left, foot }
 export function toPlace(p, { wide, high }, cover, ms = 1200) {

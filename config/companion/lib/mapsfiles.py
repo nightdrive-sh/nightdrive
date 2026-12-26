@@ -1,5 +1,5 @@
 """The files of Maps' own the page's Maps view uses as they are (#6020), served under maps/: the map (plugins/maps/app/web:
-MapLibre, the style and colours, the marks), OpenStreetMap's words (lib/osmwords.json) and the time zones' cities, which
+MapLibre, the style and colours, the marks), OpenStreetMap's words (lib/osmwords.json), the kinds of service (lib/kinds.json) and the time zones' cities, which
 the desktop reads from the system (lib/zone.py), as JSON. They are ES modules already, so unlike shared/'s (sharedjs.py)
 nothing is changed in them.
 
@@ -22,6 +22,7 @@ FILES = {
         "map.js", "map.css", "chargers.js", "gather.js", "here.js", "ink.js", "marks.js", "palette.js", "route.js", "services.js",
         "style.js", "vendor/maplibre-gl.mjs", "vendor/maplibre-gl-worker.mjs", "vendor/LICENSE.txt")},
     "maps/osmwords.json": os.path.join(MAPS, "lib/osmwords.json"),
+    "maps/kinds.json": os.path.join(MAPS, "lib/kinds.json"),
     "maps/zones.json": ZONES,
 }
 

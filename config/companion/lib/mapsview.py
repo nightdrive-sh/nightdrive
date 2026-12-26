@@ -2,7 +2,8 @@
 (plugins/maps/lib/favourites.py), so the desktop's window, its rules and the Hub's sync see a change from the phone as
 one made at the desk.
 
-    GET  /api/maps                   {host, places}: the list as the window's sidebar has it, Home and Work first
+    GET  /api/maps                   {host, places, settings}: the list as the window's sidebar has it, Home and Work first, and those
+                                     of Maps' settings that hold on the page too (plugins/maps/lib/prefs.py)
     POST /api/maps/save {place}      a new one, or {key, name …, was, whole} changes one
     POST /api/maps/remove {key}
     POST /api/maps/address {which, lat, lng, address, move}      Home's or Work's
@@ -27,6 +28,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 COMMAND = REPO / "plugins/maps/lib/favourites.py"
+SETTINGS = REPO / "plugins/maps/lib/prefs.py"
 KEPT = 200              # changes whose answers are remembered
 TIMEOUT = 40            # s: `places` alone has 30 there
 WHICH = ("home", "work")
@@ -40,9 +42,9 @@ class Failed(Exception):
     """Didn't work this time: the page keeps the change and tries again"""
 
 
-def run(*args, given=None):
+def run(*args, given=None, command=COMMAND):
     try:
-        done = subprocess.run(["python3", str(COMMAND), *args], capture_output=True, text=True, timeout=TIMEOUT,
+        done = subprocess.run(["python3", str(command), *args], capture_output=True, text=True, timeout=TIMEOUT,
                               input=None if given is None else json.dumps(given), stdin=subprocess.DEVNULL if given is None else None)
     except (OSError, subprocess.SubprocessError) as e:
         raise Failed("Maps didn't answer") from e
@@ -80,14 +82,21 @@ class Computer:
     def places(self):
         return run("list", "--json")
 
+    def settings(self):
+        """{power, plug, car, imperial}, or None when they can't be read: the page then has those it had"""
+        try:
+            return run(command=SETTINGS)
+        except (Refused, Failed):
+            return None
+
     def change(self, args, given):
         return run(*args, given=given)
 
     def stamp(self):
-        """Changes when the places may have: the page then asks for them again. Two stats, as a look at the state is often"""
+        """Changes when the places or settings may have: the page then asks for them again. Three stats, as a look at the state is often"""
         data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
         out = []
-        for path in (os.path.join(data, "nightdrive/maps"), os.path.expanduser("~/.config/nightdrive/places.json")):
+        for path in (os.path.join(data, "nightdrive/maps"), *map(os.path.expanduser, ("~/.config/nightdrive/places.json", "~/.config/nightdrive/settings/maps.json"))):
             try:
                 out.append(str(os.stat(path).st_mtime_ns))
             except OSError:
@@ -101,7 +110,7 @@ class Computer:
         if not COMMAND.is_file():
             return 404, {"error": "This computer has no Maps"}
         try:
-            return 200, {"host": host(), "places": self.places()}
+            return 200, {"host": host(), "places": self.places(), "settings": self.settings()}
         except (Refused, Failed) as e:
             return 502, {"error": str(e)}
 

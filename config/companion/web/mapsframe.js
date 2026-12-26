@@ -4,12 +4,12 @@
 const going = new Map();
 addEventListener("message", async e => {
   if (e.source !== parent) return;
-  const { id, url, agent, stop } = e.data;
+  const { id, url, headers, stop } = e.data;
   if (stop) return going.get(id)?.abort();
   const end = new AbortController();
   going.set(id, end);
   try {
-    const r = await fetch(url, { headers: agent ? { "User-Agent": agent } : {}, credentials: "omit",
+    const r = await fetch(url, { headers, credentials: "omit",
                                  referrerPolicy: "no-referrer", signal: end.signal });
     const body = await r.arrayBuffer();
     parent.postMessage({ id, status: r.status, body }, "*", [body]);
