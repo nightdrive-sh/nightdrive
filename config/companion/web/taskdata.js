@@ -92,7 +92,7 @@ export async function edit(uid, change) {
     for (const u of moved) edited.set(u, Date.now());
     put(task);
     if (moved.length > 1) load();
-    return { ...task, undo };          // undo: what undoEdit takes; the app's own copy gives none
+    return { ...task, undo };          // undo: what undoEdit takes; an app from before #6034 gives none
   } catch (e) {
     for (const [u, at] of was) if (at === undefined) edited.delete(u); else edited.set(u, at);
     if (t) { Object.assign(t, before); changed(); }

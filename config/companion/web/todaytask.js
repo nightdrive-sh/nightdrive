@@ -22,8 +22,8 @@ async function change(uid, what) {
     return null;
   }
 }
-// Back by the change's own undo where the computer answered: a repeat, what it waited for and the tasks inside come back
-// with it. The app's own copy has none: then as well as the page can (other)
+// Back by the change's own undo: a repeat, what it waited for and the tasks inside come back with it. An app from before
+// #6034 gives none: then as well as the page can (other)
 async function takeBack(undo, uids, other) {
   if (!undo?.length) return other();
   try { await undoEdit(undo, uids); } catch (e) { toast(e.message || "It didn't work", true); }
