@@ -23,6 +23,7 @@ export const esc = String, toast = () => {}, sheet = () => {}, subscribe = () =>
     "icons.js": "export const icon = () => '';",
     "compose.js": "export const compose = () => {};",
     "namedpics.js": "export const namedHTML = () => '';",
+    "taskrefs.js": "export const linked = String;",
     "markdown.js": "export const markdown = String, liftCommands = String;",
     "package.json": '{"type": "module"}',
 }
