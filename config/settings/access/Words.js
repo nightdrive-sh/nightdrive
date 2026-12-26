@@ -44,6 +44,9 @@ function state(right, r) {
     return right === "read" ? "Allowed" : r.tools.some(t => t.undo) ? "Allowed, with Undo" : "Allowed"
 }
 
+// Folders the area's tools use without asking, though the right asks or says No (Notes', #6069)
+function freely(r) { return r.free && r.free.length ? ", but without asking in " + r.free.join(", ") : "" }
+
 // One line per right for the picked row: "Read · Asks you each time: Claude searches and reads your mail…"
 // plus which tools ask whatever the choice ("Send a draft always asks")
 function lines(area) {
@@ -51,11 +54,11 @@ function lines(area) {
     for (const right of RIGHTS) {
         const r = area.rights[right]
         if (!r) continue
-        let text = RIGHT_NAMES[right] + " · " + state(right, r) + (r.words ? ": Claude " + r.words + "." : ".")
+        let text = RIGHT_NAMES[right] + " · " + state(right, r) + freely(r) + (r.words ? ": Claude " + r.words + "." : ".")
         const asks = r.tools.filter(t => t.asks)
         if (r.value === "allow" && asks.length && asks.length < r.tools.length)
             text += " Always asks: " + asks.map(t => t.title.toLowerCase()).join(", ") + "."
-        if (right === "read" && r.value !== "no") text += " What Claude reads goes to Anthropic."
+        if (right === "read" && (r.value !== "no" || freely(r))) text += " What Claude reads goes to Anthropic."
         out.push(text)
     }
     // The area's own choices (Home Assistant's locks), on or off: what they mean is in its details (›)

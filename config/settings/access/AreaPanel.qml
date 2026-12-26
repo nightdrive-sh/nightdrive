@@ -24,17 +24,22 @@ AppPanel {
         for (const o of options) {
             if (!o.list) { out.push({ option: o, row: o }); continue }
             const label = v => o.offer === "windows" ? openApps.name(v) : o.offer === "folders" ? homeFolders.label(v) : v
-            const on = o.value.map(v => ({ option: o, item: v, row: { name: label(v), value: true, on: o.on } }))
-            const listed = o.value.map(v => v.toLowerCase())
+            const on = o.value.map(v => ({ option: o, item: v, row: { name: label(v), value: true, on: (o.stale || []).indexOf(v) < 0 ? o.on
+                : "Not in use: the folder was renamed or removed, or is another one now. Take it off, and tick it again for the one there." } }))
+            // Notes' folders are told apart by case, as the disk does; the rest aren't
+            const same = v => o.bound ? v : v.toLowerCase()
+            const listed = o.value.map(same)
             const offered = o.offer === "windows" ? openApps.classes : o.offer === "notifications" ? notifApps.names
-                          : o.offer === "folders" ? homeFolders.items : []
-            const off = offered.filter(v => listed.indexOf(v.toLowerCase()) < 0)
+                          : o.offer === "folders" ? homeFolders.items : o.offer === "notes" ? noteFolders.items : []
+            const off = offered.filter(v => listed.indexOf(same(v)) < 0)
                 .map(v => ({ option: o, item: v, row: { name: label(v), value: false, off: o.off } }))
             // Folders stay as `files folders` gives them: home's own, then its top, then home whole
-            if (o.offer !== "folders") off.sort((a, b) => a.row.name.localeCompare(b.row.name))
+            if (o.offer !== "folders" && o.offer !== "notes") off.sort((a, b) => a.row.name.localeCompare(b.row.name))
             const rows = on.concat(off)
             if (o.offer === "typed" || o.offer === "folders") rows.push({ option: o, add: true })
-            if (!rows.length) rows.push({ option: o, note: o.offer === "notifications"
+            if (!rows.length) rows.push({ option: o, note: o.offer === "notes"
+                ? "No folders in Notes yet: make one there (⌘⇧N) and it shows here to tick."
+                : o.offer === "notifications"
                 ? "None listed: an app shows here to add once it has sent a notification."
                 : "None listed: open an app and it shows here to add." })
             rows[0].heading = o
@@ -63,10 +68,12 @@ AppPanel {
         // The area's own: `options` may not have followed it yet here
         if (area && (area.options || []).some(o => o.offer === "notifications")) notifApps.refresh()
         if (area && (area.options || []).some(o => o.offer === "folders")) homeFolders.refresh()
+        if (area && (area.options || []).some(o => o.offer === "notes")) noteFolders.refresh()
     }
 
     OpenApps { id: openApps }
     NotifApps { id: notifApps; nd: root.access ? root.access.nd : "" }
+    NoteFolders { id: noteFolders }
     HomeFolders { id: homeFolders; nd: root.access ? root.access.nd : "" }
 
     function toggle(i) {
@@ -139,6 +146,7 @@ AppPanel {
                               + (right.info.own ? "  (your own; the level's is " + Words.VALUE_NAMES[right.info.preset] + ")" : "")
                               // Always on Claude's card turned it on (config/mcp/grants.py, #5554): set it here to take it back
                               + (right.info.granted ? "  · allowed on Claude's card" : "")
+                              + Words.freely(right.info)
                         color: right.info.value === "ask" ? Theme.warning : root.c.text
                         font { family: root.c.font; pixelSize: Theme.size.text; weight: Theme.weight.demibold }
                     }
@@ -241,7 +249,7 @@ AppPanel {
             }
 
             Text {
-                visible: !!root.area && !!root.area.rights.read && root.area.rights.read.value !== "no"
+                visible: !!root.area && !!root.area.rights.read && (root.area.rights.read.value !== "no" || (root.area.rights.read.free || []).length > 0)
                 width: parent.width
                 text: "What these read goes to Anthropic with Claude's answer."
                 wrapMode: Text.Wrap

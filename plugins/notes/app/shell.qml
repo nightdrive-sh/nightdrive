@@ -281,6 +281,8 @@ ShellRoot {
                 c: win.look
                 store: store
                 active: activeFocus
+                claude: claude.can || freeFolders.paths.length ? freeFolders : null
+                onFolderMenu: (row, at, path) => folderMenu.openAt(row, at, path)
                 onNewFolder: win.newFolder()
                 onRemoveFolder: path => win.removeFolder(path)
                 onChosen: if (win.onePane) win.navOpen = false
@@ -367,6 +369,18 @@ ShellRoot {
             c: win.look
             store: store
             cardWidth: Math.min(440, win.width - 32)
+            onClosed: if (!view.editing) view.forceActiveFocus()
+        }
+
+        // Which folders Claude uses without asking, and the sidebar's menu that says and sets it (#6069)
+        ClaudeFolders { id: freeFolders; onFailed: why => toast.show(why, { danger: true }) }
+        Connections { target: store; function onFoldersChanged() { freeFolders.refresh() } }    // one may have been renamed
+        FolderMenu {
+            id: folderMenu
+            c: win.look
+            claude: freeFolders
+            behind: content
+            onMessage: text => toast.show(text)
             onClosed: if (!view.editing) view.forceActiveFocus()
         }
 

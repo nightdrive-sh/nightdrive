@@ -103,7 +103,8 @@ QtObject {
         const a = copy.areas.find(x => x.id === areaId)
         const o = a && (a.options || []).find(x => x.id === option)
         if (o) {
-            o.value = o.value.filter(v => v.toLowerCase() !== item.toLowerCase()).concat(add ? [item] : [])
+            o.value = o.value.filter(v => o.bound ? v !== item : v.toLowerCase() !== item.toLowerCase()).concat(add ? [item] : [])
+            if (o.stale) o.stale = o.stale.filter(v => v !== item)
             now = copy
         }
         run(["option", areaId, option, add ? "add" : "remove", item])

@@ -5,7 +5,8 @@ import qs.kit
 // The folders and tags, left of the notes (#2016): All notes, then the folders as they are in ~/Notes (a subfolder under
 // its parent, each with how many notes are in it and under it), then the #tags read from the notes' text. A click picks
 // one and the list beside shows only its notes (Store.scope*). + by Folders makes one in the folder picked; an empty
-// folder has a trash button under the pointer. A note dragged from the list is dropped on a folder here (NoteDrag.qml).
+// folder has a trash button under the pointer. One Claude uses without asking has a mark, and a right click gives or takes
+// that (FolderMenu.qml). A note dragged from the list is dropped on a folder here (NoteDrag.qml).
 //
 // Its keys are NoteKeys.qml's: ↑ ↓ j k pick as they move, l → ⏎ h Esc or Tab go back to the notes, d takes an empty folder away.
 AppSidebar {
@@ -13,6 +14,8 @@ AppSidebar {
     required property QtObject store
     property bool active: false          // the keyboard is here: the picked row has the kit's frame
     property string dropPath: "\u0000"   // the folder under a note being dragged ("" the top), "\0" for none
+    property var claude: null            // ClaudeFolders; null where there is no Claude
+    signal folderMenu(Item row, point at, string path)
     signal newFolder()
     signal removeFolder(string path)
     signal chosen()                      // a click picked a row: a narrow window shows the list again
@@ -67,9 +70,21 @@ AppSidebar {
             glyph: selected ? "folder-open" : "folder"
             label: modelData.name
             count: trashButton.visible ? "" : modelData.count || ""
+            readonly property bool free: !!root.claude && root.claude.paths.indexOf(modelData.path) >= 0
+            countInset: free ? 20 : 0
             selected: root.current === 1 + index
             active: root.active
             dropTarget: root.dropPath === modelData.path
+            AppRightTap { enabled: !!root.claude; onTapped: point => root.folderMenu(row, point.position, row.modelData.path) }
+            // Claude uses it without asking
+            Text {
+                visible: row.free && !trashButton.visible
+                anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                text: Icons.g("bot"); color: root.c.accent
+                font { family: Icons.familyLight; pixelSize: 14 }
+                HoverHandler { id: markHover }
+                Tip { c: root.c; x: parent.width + 8; y: (parent.height - height) / 2; text: "Claude uses it without asking"; hovered: markHover.hovered }
+            }
             onClicked: { root.store.pickFolder(modelData.path); root.chosen() }
             // An empty folder: under the pointer, its count gives way to taking it away
             AppIconButton {

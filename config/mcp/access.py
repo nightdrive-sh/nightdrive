@@ -31,6 +31,7 @@ the private areas); change → the level's; act is gone, the card's Ask is built
     access.py level strict|normal|open         a level: your own values go back to it
     access.py set AREA read|modify|delete allow|ask|no
     access.py value AREA read|modify|delete    what applies to one right: allow, ask or no (ask-claude: the web)
+    access.py free AREA                        the folders its tools use without asking, as a JSON list (Notes' window)
     access.py option AREA OPTION on|off
     access.py option AREA OPTION add|remove VALUE      a list choice
     access.py allowed                          what the user allowed once for good, a tool and its key a line (#1929)
@@ -506,7 +507,7 @@ WRITES = {("level", 2): set_level, ("set", 4): set_value, ("option", 4): set_opt
 
 def main(argv):
     usage = ("usage: access.py [level strict|normal|open | set AREA read|modify|delete allow|ask|no | "
-             "value AREA read|modify|delete | option AREA OPTION on|off | option AREA LIST add|remove VALUE | "
+             "value AREA read|modify|delete | free AREA | option AREA OPTION on|off | option AREA LIST add|remove VALUE | "
              "allowed | forget TOOL [KEY]]")
     try:
         if not argv:
@@ -518,6 +519,8 @@ def main(argv):
                 print(f"access: the file couldn't be read as written; it is kept as {kept}", file=sys.stderr)
         elif argv[0] == "value" and len(argv) == 3 and argv[2] in RIGHTS:
             print(load().value(*argv[1:]))
+        elif argv[0] == "free" and len(argv) == 2:
+            print(json.dumps(load().free(argv[1]), ensure_ascii=False))
         elif argv[0] == "allowed" and len(argv) == 1:
             print("\n".join(allowed.lines()) or "Nothing allowed for good: every first-time call asks.")
         elif argv[0] == "forget" and len(argv) in (2, 3):

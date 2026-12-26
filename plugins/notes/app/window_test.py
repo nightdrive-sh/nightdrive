@@ -69,6 +69,7 @@ class Window(unittest.TestCase):
                 "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n")
             for d in ("bin", "lib"):
                 (app.parent / d).symlink_to(HERE.parent / d)
+            (tmp / "bin").symlink_to(HERE.parents[2] / "bin")       # Access is written with the desktop's own command
             shell = (HERE / "shell.qml").read_text()
             head, rest = shell.split(END)
             (app / "shell.qml").write_text("import QtTest\n" + head.rstrip().removesuffix("}") + STEPS % steps + END + rest)
@@ -83,6 +84,8 @@ class Window(unittest.TestCase):
             env.update(QT_QPA_PLATFORM="offscreen", NO_COLOR="1", NOTES_DIR=str(notes), HOME=str(tmp / "home"),
                        XDG_RUNTIME_DIR=str(tmp / "run"))
             run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=60)
+            chosen = tmp / "home/.config/nightdrive/claude-access.json"
+            self.access = json.loads(chosen.read_text()) if chosen.exists() else {}
             after = {p.relative_to(notes).as_posix(): p.read_text() for p in notes.rglob("*.md")}
         found = re.search(r"RESULT (\{.*\})", run.stdout + run.stderr)
         self.assertTrue(found, run.stdout + run.stderr)
