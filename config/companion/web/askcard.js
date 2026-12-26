@@ -6,13 +6,14 @@ import { esc } from "./api.js";
 import { icon } from "./icons.js";
 import { act, kindLine, sessionButton } from "./act.js";
 import { keepScroll, questionClick, questionHTML } from "./question.js";
+import { isRun } from "./taskrefs.js";
 
 // Whether it waits on something answered here; not a question only its terminal shows (act.js ASKS)
 export const asksHere = s => !!s && (s.state === "permission" && !!s.permission || !!s.question);
 
 // s: the session in the state
 export function askHTML(s) {
-  if (s.state !== "permission") return questionHTML(s);
+  if (s.state !== "permission") return questionHTML(s, isRun(s.id));
   const p = s.permission;
   // Review: the request whole before its Allow (permission.js); none: too long to show here
   return `<div class="code">${esc(p.tool)}${p.what ? ": " + esc(p.what) : ""}</div>

@@ -12,11 +12,12 @@ import { glyph } from "./glyph.js";
 import { threadView, PM } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { asksHere } from "./askcard.js";
+import { refAt } from "./taskrefs.js";
 import { linkMark } from "./viewhead.js";
 import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
 
-// box: the page's element; on: { back(), leave(), step() } from tasks.js, as taskpage.js's
+// box: the page's element; on: { back(), leave(), step(), openNumber(n) } from tasks.js, as taskpage.js's
 export function pmPage(box, on) {
   box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>${linkMark()}
       <span class="spacer"></span><div class="tp-btns"></div></div>
@@ -45,7 +46,9 @@ export function pmPage(box, on) {
     };
   } });
 
-  const fit = keyboardPage(box, { open: () => !!pm, pin: thread.pin });
+  // A task's page over it, opened from a #N in the conversation: this one waits as it was, not drawn
+  const covered = () => box.closest(".tk-app").classList.contains("paged");
+  const fit = keyboardPage(box, { open: () => !!pm && !covered(), pin: thread.pin });
 
   // Its run in the sessions' state, while it is there: what it does, for the status, Stop and Answer
   function run() {
@@ -62,7 +65,7 @@ export function pmPage(box, on) {
   }
 
   function render() {
-    if (!pm) return;
+    if (!pm || covered()) return;
     const s = run(), st = state(s);
     backLabel.textContent = pm.project;
     // Not Working: the conversation's last line says it. Answer only where the card over the field can't
@@ -102,16 +105,24 @@ export function pmPage(box, on) {
     document.body.classList.remove("tk-paged");
   }
 
+  // Its conversation's place now; call what it returns once the page shows again (WebKit forgets a hidden scroll)
+  function hold() {
+    const was = thread.place(), of = pm;
+    return () => { if (pm && pm === of) { render(); thread.back(was); } };
+  }
+
   box.addEventListener("click", e => {
     if (!pm) return;
+    const n = refAt(e);
+    if (n) return on.openNumber(n);
     if (e.target.closest(".tp-back")) return on.leave();
     const s = run();
     if (e.target.closest(".tp-answer") && s) return openDetail(s.id);
     if (e.target.closest(".tp-stop") && s) return post(`/api/sessions/${encodeURIComponent(s.id)}/stop`, {});
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && pm && !document.querySelector(".scrim") && !thread.typing()) on.leave();
+    if (e.key === "Escape" && pm && !covered() && !document.querySelector(".scrim") && !thread.typing()) on.leave();
   });
 
-  return { open, close, render, isOpen: () => !!pm, list: () => pm?.list || "" };
+  return { open, close, render, hold, isOpen: () => !!pm, name: () => pm?.name || "", list: () => pm?.list || "" };
 }

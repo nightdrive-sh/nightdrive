@@ -18,6 +18,7 @@ import { noteSide } from "./tasknote.js";
 import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { asksHere } from "./askcard.js";
+import { refAt } from "./taskrefs.js";
 import { linkMark } from "./viewhead.js";
 import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
@@ -32,9 +33,9 @@ const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks",
 const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger", uncommitted: "caution", waits: "dim" };
 const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
 
-// box: the page's element; on: { back(), tick(task), open(task), leave(): the page's step back in the history, step():
-// a page came or went, the history to follow (taskstep.js), away(): out to the view it was opened from (Today), true
-// when it was } from tasks.js
+// box: the page's element; on: { back(), tick(task), openNumber(n): a #N tapped, leave(): the page's step back in the
+// history, step(): a page came or went, the history to follow (taskstep.js), away(): out to the view it was opened from
+// (Today), true when it was } from tasks.js
 export function taskPage(box, on) {
   box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>${linkMark()}
       <span class="spacer"></span><div class="tp-btns"></div></div>
@@ -54,6 +55,9 @@ export function taskPage(box, on) {
   const scrollTo = (tops = [0, 0]) => scrollers.forEach((s, i) => { s.scrollTop = tops[i]; });
   const thread = threadView(box.querySelector(".tp-right"));
   let uid = "", stack = [], backTo = "", pane = 0, row = null, shown = { head: "", side: "", btns: "" };
+  // What waits for this page to go back: under(), the page it lies over (a project manager's) in its place again however
+  // this one closes; again(), after a step back alone (the session's view a #N was tapped in, tasks.js)
+  let under = null, again = null;
   let drawn = "";        // the note as the page shows it: older than the task's while its words are selected
 
   const fit = keyboardPage(box, { open: () => !!uid, pin: thread.pin });
@@ -156,10 +160,12 @@ export function taskPage(box, on) {
   // slide them off again (pageslide.js, #5480)
   const main = () => box.closest(".af-main");
 
-  function open(id, from, m) {
+  function open(id, from, m, { over = null, then = null } = {}) {
     const go = () => {
-      if (uid && id !== uid) stack.push({ uid, number: row?.number, place: place() });
-      else if (!uid) stack = [];
+      // back to it the note or the conversation shows where it was read (#6058)
+      if (uid && id !== uid) stack.push({ uid, number: row?.number, place: place(), pane, thread: thread.place(), again });
+      else if (!uid) { stack = []; under = over; }
+      if (id !== uid) again = then;
       if (!uid) backTo = from;
       uid = id;
       shown = { head: "", side: "", btns: "" };
@@ -178,19 +184,28 @@ export function taskPage(box, on) {
     dropPages(main(), box);     // its own alone: the list may be a page over Tasks' first, and the PM's isn't its
     uid = ""; stack = []; row = null;
     fit();
-    box.closest(".tk-app").classList.remove("paged");
-    document.body.classList.remove("tk-paged");
+    const app = box.closest(".tk-app"), was = under;
+    app.classList.remove("paged");
+    document.body.classList.toggle("tk-paged", app.classList.contains("pmed"));
+    under = again = null;
+    was?.();
   }
 
   function back(m) {
     const prev = stack.pop();
     if (!prev && on.away?.()) return;
+    const then = again;
+    // once the step back is through: what it opens is a step of its own
+    if (then) setTimeout(then, 0);
     if (!prev) return popPage(main(), () => { close(); on.back(); });
     popPage(main(), () => {
       uid = prev.uid;
+      again = prev.again;
       shown = { head: "", side: "", btns: "" };
+      setPane(prev.pane);
       render(m);
       scrollTo(prev.place);
+      thread.back(prev.thread);
     });
   }
 
@@ -218,8 +233,9 @@ export function taskPage(box, on) {
     }
     const n = e.target.closest("[data-number]");
     if (n) {
-      const to = data.tasks.find(x => Number(x.number) === Number(n.dataset.number));
-      return to ? open(to.uid, backTo, m) : null;
+      if (n.matches(".tp-ref") && !refAt(e)) return;       // selected over, not tapped
+      const to = Number(n.dataset.number);
+      return to === Number(t.number) ? null : on.openNumber(to);     // its own page is open already
     }
     const r = e.target.closest(".tk-row");
     const kid = r && data.tasks.find(x => x.uid === r.dataset.uid);
@@ -231,5 +247,5 @@ export function taskPage(box, on) {
     if (e.key === "Escape" && uid && !document.querySelector(".scrim") && !thread.typing()) on.leave();
   });
 
-  return { open, close, render, isOpen: () => !!uid };
+  return { open, close, render, isOpen: () => !!uid, uid: () => uid };
 }

@@ -13,6 +13,6 @@
 .mv-top h3, .mv-top p, div.mv-fact > span, .mv-week,
 /* a question of the page's own (api.js ask) */
 .ask-text { -webkit-user-select: text; user-select: text; }
-/* In them, what a tap acts on: the folded lines, the cards' heads and rows, every button but a word of the text (a #N,
-   a #tag), which a copied sentence keeps */
-button:not(.tp-ref, .ntag), .msg.from:not(.open), .msg .from-head, .ad-row { -webkit-user-select: none; user-select: none; }
+/* In them, what a tap acts on: the folded lines, the cards' heads and rows, every button but a word of the text (a
+   #tag), which a copied sentence keeps */
+button:not(.ntag), .msg.from:not(.open), .msg .from-head, .ad-row { -webkit-user-select: none; user-select: none; }

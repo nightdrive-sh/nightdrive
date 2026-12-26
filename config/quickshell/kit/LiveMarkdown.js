@@ -2,6 +2,7 @@
 .import "ListEdit.js" as ListEdit
 .import "MarkdownTable.js" as Table
 .import "MarkdownSyntax.js" as Syntax
+.import "TaskNumber.js" as TaskNumber
 
 // The Markdown editor's page (MarkdownEditor.qml, #4092): a note's Markdown as the rich text a TextEdit shows, formatted
 // as it reads (headings, bold, lists, links) with every character of the file still in it, each at its own place. The
@@ -52,7 +53,7 @@ const ITALIC = /(^|[^\w*_\u0001])([*_])(\S(?:.*?\S)?)\2(?![\w*_])/g
 const STRIKE = /(~~)(\S(?:.*?\S)?)~~/g
 const L = Syntax.L
 const TAG = new RegExp(`(^|[\\s(\\[])(#[${L}][${L}0-9_/-]*[${L}0-9_]|#[${L}])`, "g")
-const NUMBER = /(^|[\s(\[])(#\d{1,6})(?![\w#])/g       // opts.numbers: a task's number, as Tasks' reading linked it
+const NUMBER = TaskNumber.PATTERN       // opts.numbers: a task's number, as Tasks' conversation links it
 
 const HEADING = Syntax.HEADING
 const QUOTE = Syntax.QUOTE
@@ -109,7 +110,7 @@ function inline(line, base, from, st, out, pending, image) {
         set(b, c, "link", m[4])
     }
     for (URL.lastIndex = 0; (m = URL.exec(mask));) {
-        const a = m.index + m[1].length, d = a + m[2].length
+        const a = m.index, d = a + m[1].length
         set(a, d, "link", m[2]); take(a, d)
     }
     const emphasis = (re, flag, at) => {
@@ -174,7 +175,7 @@ function numbers(line, from, st) {
         const a = m.index + m[1].length, d = a + m[2].length
         let free = a >= from
         for (let q = a; free && q < d; q++) free = !(st[q] && (st[q].code || st[q].link || st[q].hide || st[q].img))
-        if (free) for (let q = a; q < d; q++) st[q] = Object.assign({}, st[q], { tag: m[2], tagLink: true })
+        if (free) for (let q = a; q < d; q++) st[q] = Object.assign({}, st[q], { tag: m[1], tagLink: true })
     }
 }
 function same(x, y) {

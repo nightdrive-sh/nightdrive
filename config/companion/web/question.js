@@ -10,6 +10,7 @@ import { icon } from "./icons.js";
 import { compose } from "./compose.js";
 import { liftCommands, markdown } from "./markdown.js";
 import { namedHTML } from "./namedpics.js";
+import { linked } from "./taskrefs.js";
 
 // What was picked, per request (so a redraw of the view keeps it): question index → { labels: Set, own: "" }
 const picks = new Map();
@@ -44,7 +45,8 @@ function answerOf(q, i) {
   return [...labels, p.own].filter(Boolean).join(", ") || (q.questions[i].multiSelect ? NONE : "");
 }
 
-export function questionHTML(s) {
+// refs: the tasks' #N in it are links, over a task's or a project manager's conversation (askcard.js)
+export function questionHTML(s, refs = false) {
   const q = s.question;
   const p = picked(q);
   const busy = pending.get(q.request);
@@ -61,7 +63,7 @@ export function questionHTML(s) {
     return `<section class="q">
       <div class="qhead">${x.header ? `<span class="sec">${esc(x.header)}</span>` : ""}
         <span class="qmode">${x.multiSelect ? "Pick any" : "Pick one"}</span></div>
-      <div class="qtext md">${markdown(liftCommands(x.question))}${namedHTML(x.pics)}</div>
+      <div class="qtext md">${refs ? linked(markdown(liftCommands(x.question))) : markdown(liftCommands(x.question))}${namedHTML(x.pics)}</div>
       <div class="opts">${opts}
         <button class="opt own${own ? " on" : ""}${busy === `own:${i}` ? " busy" : ""}" data-q="${i}" data-own="1"${off}>
           <b>${icon("mic", 15)}Own answer</b><span>${own ? `“${esc(own)}”` : "Dictate or write it"}</span>
@@ -69,7 +71,7 @@ export function questionHTML(s) {
       </div></section>`;
   }).join("");
   const ready = q.questions.every((_, i) => answerOf(q, i));
-  return `<div class="qs${busy ? " sending" : ""}" data-id="${esc(s.id)}" data-request="${esc(q.request)}">${blocks}
+  return `<div class="qs${busy ? " sending" : ""}" data-id="${esc(s.id)}" data-request="${esc(q.request)}"${refs ? " data-refs" : ""}>${blocks}
     ${atOnce(q) ? "" : `<div class="qsend"><span class="spacer"></span>
       <button class="pill main" data-send="1"${ready && !busy ? "" : " disabled"}>${busy === "send" ? SPIN : icon("send", 16)}${
         busy === "send" ? "Sending…" : "Send answers"}</button></div>`}</div>`;
@@ -110,7 +112,7 @@ function redraw(box) {
   const s = session(box.dataset.id);
   if (s?.question?.request !== box.dataset.request) return;
   const top = box.scrollTop, around = box.parentElement;
-  box.outerHTML = questionHTML(s);
+  box.outerHTML = questionHTML(s, "refs" in box.dataset);
   keepScroll(top, box.dataset.request, around);
 }
 

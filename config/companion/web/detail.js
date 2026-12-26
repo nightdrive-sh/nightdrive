@@ -15,7 +15,8 @@ import { icon } from "./icons.js";
 import { act, ASKS } from "./act.js";
 import { askHTML, drawAsk } from "./askcard.js";
 import { send } from "./compose.js";
-import { line } from "./threadline.js";
+import { line, taskLine } from "./threadline.js";
+import { isRun, refAt } from "./taskrefs.js";
 import { toEnd } from "./toend.js";
 import { logHTML } from "./steps.js";
 import { questionClick } from "./question.js";
@@ -34,7 +35,8 @@ import { workingLine } from "./working.js";
 const REFRESH_MS = 2000;
 let view = null;           // { id, el, timer, log, logSig, headSig, footSig, open: runs of steps opened, bar }
 
-export function openDetail(id) {
+// was: opened again after a task's page, where it was read (openRef)
+export function openDetail(id, was = null) {
   // one step in the history however many views open one after another (a tile's Show over another's)
   if (history.state?.detail) history.replaceState({ detail: id }, ""); else history.pushState({ detail: id }, "");
   shut({ now: true });      // the one it takes the place of goes at once, the new one slides in over the page
@@ -43,9 +45,9 @@ export function openDetail(id) {
   el.setAttribute("role", "dialog");
   el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><div class="dbottom"><footer class="dfoot"></footer></div>';
   document.body.append(el);
-  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
+  if (!was) enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "",
-           open: new Set() };
+           open: new Set(was?.open), at: was?.top ?? null };
   const box = el.querySelector(".log");
   // the round ↓ while you read back (#4952), and the following: at the end, the log stays there through lines,
   // pictures, folds and a keyboard, and lets go only when scrolled up (#4992)
@@ -54,6 +56,8 @@ export function openDetail(id) {
   view.bar = writeBar(el.querySelector(".dbottom"), id, { atEnd: te.following, toEnd: te.pin });
   el.addEventListener("click", e => {
     if (e.target.closest(".dhead [data-back]")) return close();
+    const n = refAt(e);
+    if (n) return openRef(n);
     if (questionClick(e)) return;
     if (taskDoneClick(e, () => frame(store.state))) return;
     if (pendingClick(e, view.id, send)) return;
@@ -66,11 +70,20 @@ export function openDetail(id) {
   });
   edgeSwipe(el, close);
   el.addEventListener("leave", close);     // the top bar's ← (viewbar.js, #4984)
+  if (was?.log.length) { view.log = was.log; view.logSig = JSON.stringify(was.log); draw(true); }
   frame(store.state);
   load();
   // a Tasks run's task: Done in its head, once the computer says whether it is done already (#3975)
   const s = store.state?.sessions?.find(x => x.id === id);
   if (s?.run && s.task) fetchTask(s.task, () => frame(store.state));
+}
+
+// A #N tapped in a run's conversation: its task in Tasks (tasks.js), whose Back opens this view again where it was (#6058)
+function openRef(n) {
+  const { id, log, open, el } = view, s = store.state?.sessions?.find(x => x.id === id);
+  const was = { log, open: [...open], top: el.querySelector(".log").scrollTop };
+  dispatchEvent(new CustomEvent("nightdrive:open-task", { cancelable: true, detail: {
+    number: n, from: s?.task ? "#" + s.task : s?.name || "Session", again: () => openDetail(id, was) } }));
 }
 
 // ←, Esc, End and the swipe go back in the history; popstate then shuts the view, as it does for the browser's Back
@@ -117,9 +130,10 @@ function draw(first) {
   const box = view.el.querySelector(".log");
   view.live = live();
   const sent = pendingHTML(view.id);       // your words on their way, after all the log has
-  rewrite(box, (logHTML(view.log, { live: view.live, open: view.open, text: line }) + sent)
+  rewrite(box, (logHTML(view.log, { live: view.live, open: view.open, text: isRun(view.id) ? taskLine : line }) + sent)
     || '<div class="msg tool">Nothing said yet</div>');
-  if (first) view.te.follow(); else view.te.pin();
+  if (first && view.at !== null) { box.scrollTop = view.at; view.at = null; view.te.moved(); }
+  else if (first) view.te.follow(); else view.te.pin();
 }
 
 // A tap on a run's line opens its steps, another closes them; the log stays where it was scrolled

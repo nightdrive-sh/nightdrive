@@ -25,6 +25,7 @@ RUNNER = """
 import QtQuick
 import Quickshell
 import "%s" as Markdown
+import "%s" as TaskNumber
 ShellRoot {
     TextEdit { id: edit; textFormat: TextEdit.RichText }
     Timer {
@@ -35,7 +36,7 @@ ShellRoot {
             for (const [name, md] of Object.entries(%s)) {
                 // The numbers case first gets Tasks' #N as ref: links (refLinks, #4148), lift its commands as blocks
                 // (liftCommands, #4153)
-                const src = name === "numbers" ? Markdown.refLinks(md, /\\B(#\\d{1,6})\\b/g)
+                const src = name === "numbers" ? Markdown.refLinks(md, TaskNumber.PATTERN)
                           : name === "lift" ? Markdown.liftCommands(md) : name === "lines" ? Markdown.liftLines(md) : md
                 const html = Markdown.html(src, c)
                 edit.textFormat = TextEdit.RichText
@@ -52,7 +53,7 @@ ShellRoot {
 
 CASES = {
     # A task's #N is a link in a reply, but not in code, a link or an address, nor inside a word or a colour (#4148)
-    "numbers": "See #4118:n and (#3295), **#4147**. Not `#12`, [#13](https://a.b/#14), https://a.b/c#15, page#16, #1234567.",
+    "numbers": "See #4118:n and (#3295), **#4147**. Not `#12`, [#13](https://a.b/#14), https://a.b/c#15, page#16, #1234567, #719800.",
     # The bug: "3." after a nested list was drawn as 1.
     "nested": "1. First\n2. Second\n   - a\n   - b\n3. Third",
     "levels": ("1. One\n   - bullet\n     1. deep\n     2. deeper\n        - deepest\n   - bullet two\n"
@@ -143,7 +144,7 @@ class Lists(unittest.TestCase):
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
             shell = Path(tmp) / "shell.qml"
-            shell.write_text(RUNNER % ((HERE / "Markdown.js").as_uri(), json.dumps(CASES)))
+            shell.write_text(RUNNER % ((HERE / "Markdown.js").as_uri(), (HERE / "TaskNumber.js").as_uri(), json.dumps(CASES)))
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
             run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=30)
         log = run.stdout + run.stderr
@@ -288,6 +289,7 @@ class Lists(unittest.TestCase):
         self.assertIn('<a href="https://a.b/c#15"', html)
         self.assertIn("page#16", html)
         self.assertIn("#1234567", html)
+        self.assertIn("#719800", html)       # a colour, not a number (#6058)
 
     def test_tags_balance(self):
         for name, result in self.out.items():

@@ -5,23 +5,11 @@ import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { codeBlock, markdown } from "./markdown.js";
 import { boxed } from "./notebox.js";
+import { linked } from "./taskrefs.js";
 import { taskRow } from "./taskrow.js";
 
-// The note with its boxes as buttons (notebox.js) and its #N as
-// links (data-number), outside tags, code and links
-function noteHtml(note) {
-  let html = boxed(markdown(note, 0));
-  let skip = 0;
-  html = html.split(/(<[^>]+>)/).map(part => {
-    if (part.startsWith("<")) {
-      if (/^<(a|code|pre)\b/.test(part)) skip++;
-      else if (/^<\/(a|code|pre)>/.test(part)) skip = Math.max(0, skip - 1);
-      return part;
-    }
-    return skip ? part : part.replace(/(^|[^\w&#])#(\d{1,6})\b/g, '$1<button class="tp-ref" data-number="$2">#$2</button>');
-  }).join("");
-  return html;
-}
+// The note with its boxes as buttons (notebox.js) and its #N as links (taskrefs.js)
+const noteHtml = note => linked(boxed(markdown(note, 0)));
 
 // The steps the user does themselves (tasks_edit step), at the note's top as the desktop's UserSteps: each with its
 // command to copy (#6031). Shown only: they are ticked on the computer, or with the task's Done, which asks about them

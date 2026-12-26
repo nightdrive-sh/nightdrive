@@ -12,10 +12,10 @@ import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
 import { clock } from "./region.js";
 import { logHTML } from "./steps.js";
-import { messageHTML, withPictures } from "./msgpics.js";
+import { withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
 import { messageHint } from "./messagehint.js";
-import { line } from "./threadline.js";
+import { taskLine, taskWords } from "./threadline.js";
 import { toEnd } from "./toend.js";
 import { workingLine } from "./working.js";
 import { askCard, asksHere } from "./askcard.js";
@@ -97,8 +97,8 @@ export function threadView(el, src = TASK) {
   function draw(force = false) {
     if (!t) return;
     const live = st.kind === "working" || st.kind === "permission";
-    const mine = sent.map(w => `<div class="msg you sending">${messageHTML(w)}</div>`).join("");
-    let html = lines?.length ? logHTML(lines, { live, open, text: line }) : "";
+    const mine = sent.map(w => `<div class="msg you sending">${taskWords(w)}</div>`).join("");
+    let html = lines?.length ? logHTML(lines, { live, open, text: taskLine }) : "";
     if (!html) {
       const [a, b] = empty();
       html = `<div class="tt-empty">${a ? `<b>${esc(a)}</b>` : ""}${b ? `<span>${esc(b)}</span>` : ""}</div>`;
@@ -212,6 +212,18 @@ export function threadView(el, src = TASK) {
       draw();
       const every = ["working", "asking", "permission"].includes(st.kind) ? LIVE_MS : IDLE_MS;
       if (Date.now() - lastLook >= every) look();
+    },
+    // Where it is read, for a task opened from it (a #N): the lines themselves, the steps opened, the scroll and the
+    // words half written. back(), once the page shows the same thread again, puts them there (#6058)
+    place: () => ({ uid: t?.uid, lines, readAt, from, open: [...open], top: log.scrollTop, words: row.area.value }),
+    back(was) {
+      if (!was || !t || was.uid !== t.uid) return;
+      if (was.lines) { lines = was.lines; readAt = was.readAt; from = was.from; opening = false; }
+      for (const k of was.open) open.add(k);
+      if (was.words && !row.area.value) { row.area.value = was.words; row.fit(); }
+      draw(true);
+      log.scrollTop = was.top;
+      te.moved();
     },
     on: () => computerOn(),       // the page's buttons that are the computer's dim while it is off
     typing: row.typing,

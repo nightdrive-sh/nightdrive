@@ -8,6 +8,7 @@ import { icon } from "./icons.js";
 import { markdown } from "./markdown.js";
 import { messageHTML } from "./msgpics.js";
 import { namedHTML } from "./namedpics.js";
+import { linked } from "./taskrefs.js";
 
 // Another session's message (transcript.said_line's "from", #3938) came in your turn but isn't yours: a card with who
 // sent it, written by a Claude so Markdown too. Its #N is a chip as in Tasks, which isn't here to open it.
@@ -19,14 +20,22 @@ import { namedHTML } from "./namedpics.js";
 // Create plan, the task's #N and title, and its note's first lines folded; the instructions every run gets only opened.
 const opened = new Set();
 
-export function line(e) {
+const plain = html => html;
+
+export const line = e => lineHTML(e, plain);
+// A task's or a project manager's: the tasks' #N in it are links (taskrefs.js, #6058), as in the desktop's Thread
+export const taskLine = e => lineHTML(e, linked);
+// Your words in one, also those still on their way (taskthread.js, pendingview.js): they look the same once there
+export const taskWords = text => messageHTML(text, words => linked(esc(words)));
+
+function lineHTML(e, refs) {
   if (e.kind === "added" && e.from?.kind === "added") return addedHTML(e);
-  if (e.role === "user" && e.from) return fromHTML(e);
-  if (e.role === "user") return `<div class="msg you">${messageHTML(e.text)}</div>`;
-  return `<div class="msg claude md">${markdown(e.text)}${namedHTML(e.pics)}</div>`;
+  if (e.role === "user" && e.from) return fromHTML(e, refs);
+  if (e.role === "user") return `<div class="msg you">${refs === linked ? taskWords(e.text) : messageHTML(e.text)}</div>`;
+  return `<div class="msg claude md">${refs(markdown(e.text))}${namedHTML(e.pics)}</div>`;
 }
 
-function fromHTML(e) {
+function fromHTML(e, refs) {
   const f = e.from;
   const prompt = f.kind === "prompt";
   const who = prompt ? (f.verb === "Plan" ? "Create plan" : "Do task")
@@ -40,7 +49,7 @@ function fromHTML(e) {
     + `<div class="from-head">${icon(prompt ? (f.verb === "Plan" ? "lightbulb" : "play") : "bot", 15)}<b>${esc(who)}</b>${chip}${title}`
     + `<span class="fold">${icon("chevron-down", 14)}</span></div>`
     + (prompt && f.note ? `<div class="note">${esc(f.note.replace(/\n\s*\n/g, "\n"))}</div>` : "")
-    + `<div class="md">${markdown(e.text)}</div></div>`;
+    + `<div class="md">${refs(markdown(e.text))}</div></div>`;
 }
 
 // A short hash of who sent it and how it begins: an attribute's value, whatever the text holds

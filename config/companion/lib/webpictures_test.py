@@ -29,7 +29,7 @@ export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     "off.js": "export const inApp = false;",
     "region.js": "export const clock = () => '';",
     "steps.js": "export const logHTML = () => '';",
-    "threadline.js": "export const line = () => '';",
+    "threadline.js": "export const taskLine = () => '', taskWords = String;",
     "toend.js": "export const toEnd = () => ({ check() {}, follow() {}, pin() {}, moved() {}, following: () => true });",
     "working.js": "export const workingLine = () => () => {};",
     "askcard.js": "export const asksHere = () => false; export const askCard = () => () => {};",

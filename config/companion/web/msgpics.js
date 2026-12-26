@@ -22,13 +22,14 @@ export function withPictures(words, files) {
 // A message of yours as the threads show it: its words, and its pictures as chips by their names. On their own lines
 // as sent here and on the desktop, or inside the words where a terminal's session took them as one line
 const MARK = /\[(Image|File): (\/[^\]\n]+)\]/g;
-export function messageHTML(text) {
+// say: how the words become HTML (threadline.js: with the tasks' numbers as links)
+export function messageHTML(text, say = esc) {
   const names = [];
   const words = String(text || "").replace(MARK, (_, kind, path) => {
     names.push({ name: path.slice(path.lastIndexOf("/") + 1), image: kind === "Image" });
     return "";
   }).replace(/\n{3,}/g, "\n\n").trim();
-  return esc(words) + filesHTML(names);
+  return say(words) + filesHTML(names);
 }
 
 // Chips for a message's files ({name, image}): Ask Claude's request has them apart from its words (AskClaudeEvents)

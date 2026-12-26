@@ -111,8 +111,12 @@ button.tp-pick:active { background: var(--hover); }
 .tp-note li.tp-boxed.on { color: var(--dim); }
 .tp-box { position: absolute; left: -28px; top: -1px; width: 26px; height: 26px; display: inline-flex; align-items: center;
           justify-content: center; font-size: 17px; color: var(--primary); }
-.tp-ref { display: inline; font: inherit; color: var(--accent); padding: 0; margin: 0; border: 0; background: none; height: auto; min-width: 0; text-decoration: underline; text-underline-offset: 3px;
-          text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+/* A task's #N as a link (taskrefs.js), in a note and a conversation: the desktop's look, its colour alone. Its reach for a
+   finger is past the word on every side, up to the next line's words and no further, or a link there would lose its
+   own; laid over the text, so it moves no line */
+.tp-ref { position: relative; color: var(--primary); text-decoration: none; cursor: pointer; }
+.tp-ref::after { content: ""; position: absolute; inset: -6px -8px; }
+@media (hover: hover) { .tp-ref:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .tp-nonote { text-align: left; color: var(--dim); font-size: var(--fs-text); padding: 6px 0; border-radius: 8px; }
 .tp-inner .tk-row { margin: 2px 0 2px -8px; }
 .tp-addin { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; height: 40px; padding: 0 12px; margin-left: -4px;

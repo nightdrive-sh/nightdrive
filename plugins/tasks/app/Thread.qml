@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "kit/TaskNumber.js" as TaskNumber
 
 // A task's or the project manager's conversation: the kit's ClaudeThread (#4117, shared with Story) with what is
 // Tasks' own. Claude's replies end in a done card (MessageText, #4091), another session's message has its heading
@@ -21,8 +22,8 @@ ClaudeThread {
     readonly property bool inTerminal: !hasSession && !askedIn && !!outside
     property bool reopens: false       // a done task's: a message opens it again and is its session's turn (#4015)
     // A task's #N in the conversation, Claude's or yours, is a link (ClaudeReply.refs, #4148): a click opens the task,
-    // a right click copies #N. Not inside a word (a page's #12), nor past six digits (a colour's #123456)
-    refs: /\B(#\d{1,6})\b/g
+    // a right click copies #N. What is one: TaskNumber.js
+    refs: TaskNumber.PATTERN
     // and the pointer resting on one shows the task's title (#4170), in your lines; the replies' MessageText its own
     refTip: id => (thread.tasks.find(t => t.number === +id.slice(1)) || {}).title || ""
     onOpenRef: id => openNumber(parseInt(id.slice(1)))

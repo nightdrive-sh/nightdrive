@@ -37,6 +37,8 @@ FILES = {
     "shared/AskClaudeCards.js": os.path.join(QUICKSHELL, "AskClaudeCards.js"),
     # Which paths in a text of Claude's are pictures (Ask Claude's thumbnails, namedpics.py, #6024)
     "shared/NamedPictures.js": os.path.join(QUICKSHELL, "kit/NamedPictures.js"),
+    # What a task's number in words is, a link to it (web/taskrefs.js, #6058)
+    "shared/TaskNumber.js": os.path.join(QUICKSHELL, "kit/TaskNumber.js"),
     # Reader's feeds' order and its read marks (the Reader view, #5420)
     "shared/FeedOrder.js": os.path.join(READER_APP, "FeedOrder.js"),
     "shared/ReadMarks.js": os.path.join(READER_APP, "ReadMarks.js"),
