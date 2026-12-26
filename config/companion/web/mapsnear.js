@@ -9,6 +9,7 @@ import { data } from "./mapsdata.js";
 import * as find from "./mapsfind.js";
 import * as M from "./mapsmap.js";
 import * as C from "./mapscharging.js";
+import { here } from "./mapshere.js";
 import { area, LEVEL, LISTED, more, MOST, namedKinds } from "./mapsservices.js";
 import * as G from "./shared/MapMath.js";
 import * as H from "./shared/Hours.js";
@@ -43,7 +44,13 @@ export function close() {
 
 const tooWide = () => { const { wide, high } = host.size(); return G.tiles(M.map.view, wide, high, LEVEL) > MOST; };
 const moved = () => { const { wide, high } = host.size(); return !charging() && !!M.map.view && !n.busy && (!n.searched || G.beyond(M.map.view, n.searched, wide, high)); };
-// The middle of what the sheet leaves of the map at its highest (maps.css): what "near" is counted from. Not by its height now,
+// What "near" is counted from: the device, once it has been found and while the map shows it, as the desktop
+function from(view) {
+  const at = here(), { wide, high } = host.size(), o = at && !at.rough ? G.offset(view, at.lng, at.lat) : null;
+  return o && Math.abs(o.x) < wide / 2 && Math.abs(o.y) < high / 2 ? { lat: at.lat, lng: at.lng, you: true } : middle(view);
+}
+const byDistance = you => `by distance from ${you ? "you" : "the map's middle"}`;
+// Else the middle of what the sheet leaves of the map at its highest (maps.css). Not by its height now,
 // which its rows change: they would come in another order as one falls away
 const SHEET = 0.46;
 function middle(view) { const { left } = host.cover(); return G.pan(view, left / 2, left ? 0 : -host.size().high * SHEET / 2); }
@@ -53,15 +60,15 @@ async function search(there) {
   mine.stop?.abort();
   Object.assign(mine, { trouble: "", moreTrouble: "", found: null, searched: null, busy: false });
   if (!view || G.tiles(view, wide, high, LEVEL) > MOST) return host.render();
-  const stop = mine.stop = new AbortController(), gone = () => stop.signal.aborted || n !== mine;
+  const start = from(view), stop = mine.stop = new AbortController(), gone = () => stop.signal.aborted || n !== mine;
   mine.busy = true;
   mine.searched = { ...view, wide, high };
   host.render();
   try {
     await find.words();
-    const found = await area(mine.kind, kinds, G.box(view, wide, high), middle(view), find.lang, (z, x, y) => M.tile(z, x, y, stop));
+    const found = await area(mine.kind, kinds, G.box(view, wide, high), start, find.lang, (z, x, y) => M.tile(z, x, y, stop));
     if (gone()) return;
-    Object.assign(mine, { found, known: {}, more: {}, busy: false });
+    Object.assign(mine, { found, you: !!start.you, known: {}, more: {}, busy: false });
     host.render();
     await hours(mine, stop);
   } catch (e) {
@@ -96,6 +103,9 @@ function searchHere() {
   if (far) M.go(v);
   search(v);
 }
+
+// The device was found, and the map is on its way to it (view): a list open looks there, as its button was pressed for it
+export function located(view) { if (n && !charging() && view && !here()?.rough) search(view); }
 
 // Each with what is known of it. near: one of the nearest, whose hours were asked for: another isn't let in as one falls away
 function places() {
@@ -147,16 +157,16 @@ function servicesHtml() {
   const words = n.trouble || (n.busy ? "Searching…" : !n.found ? "The area is too large. Zoom in to search."
     : !count ? (n.openOnly && n.found.length ? "All of them are closed now." : "None here. Move the map or zoom out, and search again.")
     : !list.length ? `The nearest ${LISTED} are closed now. The map has ${count} more, whose hours weren't looked up.`
-    : `${count > list.length ? `The nearest ${list.length} of ${count}` : `${count} found`}, by distance from the map's middle`);
+    : `${count > list.length ? `The nearest ${list.length} of ${count}` : `${count} found`}, ${byDistance(n.you)}`);
   return { count: n.found ? count : -1, words, bad: !!n.trouble, more: n.moreTrouble && `Opening hours didn't load. ${n.moreTrouble}`,
     rows: list.map(p => row(`data-service="${p.id}"`, p.glyph, "", p.name + (p.name === p.kind && p.street ? `, ${p.street}` : ""), p.metres,
       `<span class="${p.open === true ? "mn-free" : p.open === false ? "mn-none" : ""}">${esc(hoursWords(p))}</span>`)).join("") };
 }
 function chargingHtml() {
-  const { wide, high } = host.size(), view = M.map.view, { net, trouble, slow } = C.points, got = view && C.inView(view, wide, high, middle(view), LISTED);
+  const { wide, high } = host.size(), view = M.map.view, { net, trouble, slow } = C.points, start = view && from(view), got = view && C.inView(view, wide, high, start, LISTED);
   const count = got ? got.count : -1;
   const words = !net ? trouble || (slow ? "Loading charging points…" : "") : !got ? "" : !count ? C.abroad(view, wide, high) || "None here. Move the map or zoom out."
-    : `${count > got.sites.length ? `The nearest ${got.sites.length} of ${count}` : `${count} here`}, by distance from the map's middle`;
+    : `${count > got.sites.length ? `The nearest ${got.sites.length} of ${count}` : `${count} here`}, ${byDistance(start.you)}`;
   return { count, words, bad: !net && !!trouble, more: net ? trouble : "",
     rows: (got?.sites || []).map(p => row(`data-charger="${p.lat},${p.lng}"`, p.glyph, `mn-${p.state}`, p.name, p.metres, C.rowWords(p))).join("") };
 }

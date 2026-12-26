@@ -18,6 +18,7 @@ import { bare, data, forget, giveAddress, load, named, onMaps, own, remember, sa
 import { choose } from "./mapsdirections.js";
 import { openEdit } from "./mapsedit.js";
 import * as find from "./mapsfind.js";
+import * as H from "./mapshere.js";
 import * as M from "./mapsmap.js";
 import { creditHtml, factsHtml, isOne, need } from "./mapscharging.js";
 import * as near from "./mapsnear.js";
@@ -39,8 +40,8 @@ export function openMaps(place) {
   el.setAttribute("role", "dialog");
   el.innerHTML = frameHtml({
     title: "Maps", label: "Your places", back: backButton(),
-    actions: `<button class="af-tool mv-ev" aria-label="Charging points">${glyph("ev-charger")}</button><button class="af-tool mv-light"></button>`,
-    body: `<div class="mv-body af-float"><div class="mv-map"></div><div class="mv-edge"></div><div class="mv-say" hidden></div>
+    actions: `${H.can ? '<button class="af-tool mv-here"></button>' : ""}<button class="af-tool mv-ev" aria-label="Charging points">${glyph("ev-charger")}</button><button class="af-tool mv-light"></button>`,
+    body: `<div class="mv-body af-float"><div class="mv-map"></div><div class="mv-edge"></div><div class="mv-say" hidden></div><div class="mv-where" role="status" hidden></div>
       <div class="mv-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> ·
         <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> ·
         <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a><span class="mv-ev-credit" hidden>${creditHtml}</span></div>
@@ -115,8 +116,9 @@ async function start(place) {
     if (!shown || view !== mine) return;
     marks = "";
     near.forget();
+    H.forget();
     render();
-    if (place) pick(place);
+    if (place) pick(place); else if (H.here()) toHere(H.here());         // found before the map was there
   } catch (e) {
     console.warn("Maps:", e);
     if (view === mine) { mine.broken = "The map couldn't be loaded."; render(); }
@@ -141,6 +143,7 @@ function end() {
   const { el, stop } = view;
   stop?.abort();
   near.close();
+  H.clear();
   need(false);
   view = null;
   leave(el);
@@ -148,9 +151,20 @@ function end() {
 }
 addEventListener("online", () => {
   if (!view) return;
-  if (M.map.failed) { M.again(); marks = ""; near.forget(); render(); }
+  if (M.map.failed) { M.again(); marks = ""; near.forget(); H.forget(); render(); }
   near.again();
 });
+
+// Where the device is: the map goes there, and what is open over it makes room. Pressed again while it looks, it stops
+function locate() {
+  if (H.looking()) { H.clear(); return render(); }
+  blur();
+  endSearch();
+  shut();
+  H.find({ render, found: toHere });
+}
+// With services on the map from further off, or a phone would show those of a few streets only
+const toHere = at => near.located(M.toHere(at, size(), cover(), near.on() ? 14.5 : 16));
 
 // MARK: A place
 
@@ -173,6 +187,7 @@ function pick(p, { still = false, kept = false } = {}) {
 }
 function set(p) {
   view.stop?.abort();
+  if (p && H.looking()) H.clear();           // the user went elsewhere: the map isn't taken from there
   Object.assign(view, { place: p, trouble: "", busy: false, hours: view.body.classList.contains("wide") });
   view.body.querySelector(".mv-card").scrollTop = 0;
   render();
@@ -332,6 +347,15 @@ function render() {
   light.innerHTML = glyph(M.map.light ? "moon" : "sun");
   light.setAttribute("aria-label", M.map.light ? "Dark map" : "Light map");
   body.classList.toggle("light", M.map.light);
+  const spot = el.querySelector(".mv-here"), where = body.querySelector(".mv-where"), words = place || view.searching ? "" : H.html();
+  if (spot) {
+    put(spot, "spot", H.looking() ? glyph("loader-circle", "turn") : glyph("locate-fixed"));
+    spot.setAttribute("aria-label", H.looking() ? "Stop looking for my location" : "My location");
+    spot.setAttribute("aria-pressed", !!H.here());
+  }
+  where.hidden = !words;
+  put(where, "where", words);
+  H.draw();
   const found = body.querySelector(".mv-found"), html = view.searching ? foundHtml() : "";
   found.hidden = !html;
   put(found, "found", html);
@@ -368,6 +392,8 @@ function click(e) {
   const at = name => e.target.closest(`[data-${name}]`)?.dataset[name];
   if (e.target.closest(".af-head [data-back]")) return back();
   if (e.target.closest(".mv-light")) { M.setLight(!M.map.light); return render(); }
+  if (e.target.closest(".mv-here")) return locate();
+  if (at("here")) return H.click(at("here"));
   if (e.target.closest(".mv-ev")) {
     if (near.kindOf() !== "charging") return pickKind(near.kinds.find(k => k.id === "charging"));
     near.close();

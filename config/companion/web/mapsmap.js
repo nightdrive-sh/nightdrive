@@ -83,18 +83,34 @@ export function firstView(home, zones) {
   return at ? { lat: at[1], lng: at[2], zoom: 10 } : { lng: 15, lat: 52, zoom: 3.5 };
 }
 
+// Where the device was found (mapshere.js), until the map rests elsewhere: the view that shows it isn't kept, so Maps opens next
+// where it was before, as the desktop's does
+let went = null, size = null, unkept = 0;
+function keepView() {
+  clearTimeout(unkept);
+  unkept = 0;
+  if (!went) try { localStorage.setItem(VIEW, JSON.stringify(map.view)); } catch { /* full */ }
+}
+function moved(still) {
+  if (went && still) {
+    const o = M.offset(map.view, went.lng, went.lat);
+    if (Math.abs(o.x) > size.wide / 2 || Math.abs(o.y) > size.high / 2) went = null;
+  }
+  clearTimeout(unkept);
+  unkept = setTimeout(keepView, 500);
+}
+
 let shown = 0;           // which opening of the map this is: one closed while it loaded isn't started
 export async function show(el, view, hear) {
   const mine = ++shown;
   map.failed = map.some = false;
   map.view = view;
-  let still = 0;
+  went = null;
   await load(el, said => {
     if (mine !== shown) return;
     if (said.view) {
       map.view = said.view;
-      clearTimeout(still);
-      still = setTimeout(() => { try { localStorage.setItem(VIEW, JSON.stringify(map.view)); } catch { /* full */ } }, 500);
+      moved(said.still);
     }
     if (said.tiles) { map.some = true; map.failed = false; }
     if (said.error) map.failed = true;
@@ -129,7 +145,8 @@ store.listeners.push(() => queueMicrotask(() => {
 
 export const pin = at => maps?.pin(at && { lng: at.lng, lat: at.lat });
 export const marks = list => maps?.marks(list.map(p => ({ key: p.key, name: p.name, glyph: p.glyph || "star", lng: p.lng, lat: p.lat })));
-// The services searched for and the charging points (mapsnear.js), as the map's `maps` takes them: services, service, chargers, charger
+// The services searched for and the charging points (mapsnear.js), as the map's `maps` takes them: services, service, chargers, charger;
+// and where the device is (mapshere.js): here
 export const layer = (name, given) => maps?.[name](given);
 export const go = view => maps?.go(view, 400, 1);
 export const picked = key => maps?.picked(key || "");
@@ -137,6 +154,19 @@ export const picked = key => maps?.picked(key || "");
 export function toPlace(p, { wide, high }, cover, ms = 1200) {
   const v = M.placeView(p, Math.max(120, wide - cover.left - 60), Math.max(120, high - cover.foot - 120), map.view);
   if (v) maps?.go(beside(v, cover), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms, 1);
+}
+// To where the device is, the whole of what it is sure of in sight, as the desktop's MapView.toHere; → the view there.
+// most: no closer than this
+export function toHere(at, { wide, high }, cover, most) {
+  const up = Math.max(at.accuracy, 100) / 111320, side = up / Math.max(0.01, Math.cos(at.lat * Math.PI / 180));
+  const v = M.boxView([at.lng - side, at.lat - up, at.lng + side, at.lat + up], Math.max(120, wide - cover.left - 60), Math.max(120, high - cover.foot - 120));
+  if (!v) return null;
+  if (unkept) keepView();          // the user's own view, whose moment hadn't come
+  const to = beside({ ...v, zoom: Math.min(v.zoom, most) }, cover);
+  maps?.go(to, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1600, 1);
+  went = at;                       // after: the move first ends the one before, which rests somewhere else
+  size = { wide, high };
+  return to;
 }
 const beside = (v, cover) => M.pan(v, -cover.left / 2, cover.foot / 2);
 // A point tapped stays where it is, unless the card comes over it, or it is a list's and the map has been moved off it

@@ -608,6 +608,10 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   day, read in a worker as they are 41 MB of JSON; the states come whole (0.6 MB) once an hour, and each minute they
   show only what has changed. Its `/all` files refuse a request with a header of its own, so only the changes carry the
   `Digitraffic-User` it asks for. The filter is the computer's until another is chosen on the device, which keeps it.
+- **Where the device is** (`web/mapshere.js`, #6022): only the iOS app tells it (`here`, The app), once for each press of the
+  button, which isn't there without it. The dot and its circle are the map's own (`maps.here`), off after 10 minutes or as the
+  view closes; the distances are from it while the map shows it. It goes to no request and isn't kept, nor is the view that shows it:
+  the services learn only the tiles and the search's middle (to a kilometre), as anywhere else on the map.
 - **With the computer off** the page has the last list and a queue of changes in `localStorage` (`web/mapsdata.js`), sent in
   order when it answers. The key of a place is worked out here as `favstore.key_of` does. The Hub isn't asked: the app
   syncs only the collections it knows, so a change made away reaches the other computers once this one is on.
@@ -783,11 +787,11 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
 
 Nightdrive's iOS app (iPhone and iPad; its own repo,
 [nightdrive-companion](https://github.com/nightdrive-sh/nightdrive-companion)) shows this page in a web view and adds,
-before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 8, device: "iPad", SpeechRecognition,
-microphone, settings, desktop, awake, recorder, podcasts }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 9, device: "iPad", SpeechRecognition,
+microphone, settings, desktop, awake, recorder, podcasts, here }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
 app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no
 `desktop`, version 5 no `recorder`, version 6 no
-`awake`, version 7 no `podcasts`.
+`awake`, version 7 no `podcasts`, version 8 no `here`.
 
 `recorder` (bridge 6, #5511) is the app's own recorder: `start()`, `pause()`, `resume()`, `save()` and `look()` post
 `{ op }` to `webkit.messageHandlers.nightdriveRecorder`, and the app answers each, and four times a second while it
@@ -800,6 +804,13 @@ records, by firing `nightdrive-recorder` on `window` with `{ state: "idle" | "re
 `nightdrive-podcasts` on `window` with `{ id, playing, loading, at, length }` (s) at each change and twice a second while
 it plays, `changed: true` when the lists did (a sync, a download: ask `/api/podcasts` again), `error` once, in words. It
 goes on with the screen locked, with iOS's controls there. Started on another device, it stops (*It plays on laptop*).
+
+`here` (bridge 9, #6022) tells where the device is, for the Maps view's button: `ask()` posts `{ id, op: "ask" }` to
+`webkit.messageHandlers.nightdriveHere` and is a promise of `{ lat, lon, accuracy (m), precise }` (`precise` false: iOS gives
+only an approximate one, Precise Location being off) or `{ error }`: `denied`, `off` (Location Services, for the whole device) or
+`failed`. The app answers by `window.nightdrive._here({ id, … })`, only to this page's own origin in the main frame. iOS asks
+the user at the first one, for While Using. `settings()` opens the app's page in iOS's Settings. `navigator.geolocation` is
+always refused in the app. Whoever calls it keeps the answer in the page: it isn't sent to the computer, the Hub or Claude, nor kept.
 
 `settings()` posts `{ id: 0, op: "settings" }`: the app opens its own screen of computers and the Hub over the page.
 The page calls it when the computer's name in its top bar is tapped.
