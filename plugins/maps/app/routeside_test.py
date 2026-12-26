@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""What is open under a route's ways in Maps' sidebar (#6077): its steps or its chargers, both closed at first; and that the chargers
+"""What is under a route's ways in Maps' sidebar, a row a matter that opens one at a time (#6075): its charging with all the chargers on the
+way, and its steps, closed at first (#6077); the keys, which pass over the ways and pick with ⏎; and that the chargers
 of the whole country never come on the map by it, however the list is closed. Offscreen and without QtWebEngine, against stand-ins
 (lib/charge_service.py, route_service.py)."""
 import json
@@ -18,6 +19,8 @@ CAR = {"name": "Test", "usable": 60, "use": 18, "plug": "ccs", "dc": 100, "ac": 
 SMALL = {**CAR, "usable": 2, "use": 20, "dc": 50}       # chargeplan_test.py's: the way needs a stop
 ALONG = ["Stockmann Helsinki", "Alvar Aallon katu", "Kuortaneenkatu"]
 STEPS, WAYS, ALL = 12, 2, 6
+CLOSED = WAYS + 2           # with the rows Charging and Steps
+OPEN = CLOSED + 1           # and in Charging, All chargers on the way
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
@@ -76,27 +79,53 @@ class RouteSide(unittest.TestCase):
     def rows(self, app):
         return len(app.state()["nav"])
 
+    def row(self, app):
+        return self.where(app)["route"]["row"]
+
     def test_both_closed_and_one_open_at_a_time(self):
         app = self.open()
-        self.assertEqual((self.side(app), self.rows(app)), ("", WAYS))
+        self.assertEqual((self.side(app), self.rows(app)), ("", CLOSED))
         self.none(app)
-        self.assertTrue({"Steps", "Chargers"} <= set(app.state()["texts"]))
-        app.press("Tab", "G")
-        self.assertEqual((self.where(app)["route"]["index"], self.where(app)["route"]["step"]), (1, -1), "the last row is a way")
-        app.press("1")
+        self.assertTrue({"Steps", "Charging"} <= set(app.state()["texts"]))
+        self.assertFalse({"All chargers on the way", "At the start"} & set(app.state()["texts"]))
         app.press("S")
-        self.assertEqual((self.side(app), self.rows(app)), ("steps", WAYS + STEPS))
-        app.press("G")
+        self.assertEqual((self.side(app), self.rows(app)), ("steps", CLOSED + STEPS))
+        app.press("Tab", "G")
         self.assertEqual(self.where(app)["route"]["step"], STEPS - 1)
         app.press("e")
         self.along(app)
-        self.assertEqual((self.side(app), self.rows(app), self.where(app)["route"]["step"]), ("chargers", WAYS + len(ALONG), -1))
+        self.assertEqual((self.side(app), self.rows(app), self.where(app)["route"]["step"]), ("chargers", OPEN + len(ALONG), -1))
         texts = app.state()["texts"]
         self.assertIn("180 kW · 1/2 free · 0.35 €/kWh", texts)
         self.assertIn("3  ·  50 kW or more, CCS, within 2.0 km of the route", texts)
         app.press("e")
-        self.assertEqual((self.side(app), self.rows(app)), ("", WAYS))
+        self.assertEqual((self.side(app), self.rows(app)), ("charging", OPEN), "only the list in it closes")
         self.none(app)
+
+    def test_the_keys_pass_over_the_ways(self):
+        app = self.open()
+        app.press("Tab", "j")
+        self.assertEqual((self.row(app), self.where(app)["route"]["index"]), (["way", 1], 0), "not picked by it")
+        app.press("j")
+        self.assertEqual((self.row(app), self.where(app)["route"]["index"]), (["fold", "charging"], 0))
+        app.press("Return")
+        self.assertEqual((self.side(app), self.row(app)), ("charging", ["fold", "charging"]))
+        app.press("j", "Return")
+        self.along(app)
+        self.assertEqual((self.side(app), self.row(app)), ("chargers", ["fold", "chargers"]))
+        app.press("G", "Return")
+        self.assertEqual((self.side(app), self.row(app)), ("steps", ["fold", "steps"]), "in Charging's place")
+        app.press("Return")
+        self.assertEqual((self.side(app), self.rows(app)), ("", CLOSED))
+        app.press("k", "k", "Return")
+        self.assertEqual((self.row(app), self.where(app)["route"]["index"]), (["way", 1], 1), "⏎ picks it")
+        app.press("k")
+        self.assertEqual((self.row(app), self.where(app)["route"]["index"]), (["way", 0], 1))
+        app.press("1")
+        self.assertEqual((self.row(app), self.where(app)["route"]["index"]), (["way", 0], 0), "and so does its number")
+        app.press("j", "b")
+        self.found(app)
+        self.assertEqual(self.row(app), ["way", 0], "a route found anew begins at the one picked")
 
     def test_steps_take_the_chargers_off_the_map(self):
         app = self.open()
@@ -136,7 +165,7 @@ class RouteSide(unittest.TestCase):
         self.none(app, "by bike")
         self.found(app)
         self.assertEqual(self.side(app), "")
-        self.assertNotIn("Chargers", app.state()["texts"])
+        self.assertNotIn("Charging", app.state()["texts"])
         self.assertIn("Steps", app.state()["texts"])
         app.press("m", "m")
         self.found(app)
@@ -156,13 +185,13 @@ class RouteSide(unittest.TestCase):
         self.assertEqual(self.side(app), "steps")
         app.press("m")
         self.found(app)
-        self.assertEqual((self.side(app), self.rows(app)), ("steps", WAYS + STEPS))
+        self.assertEqual((self.side(app), self.rows(app)), ("steps", WAYS + 1 + STEPS), "by bike there is no Charging")
         app.press("S")
-        self.assertEqual((self.side(app), self.rows(app)), ("", WAYS))
+        self.assertEqual((self.side(app), self.rows(app)), ("", WAYS + 1))
 
     def test_without_an_electric_car_only_steps(self):
         app = self.open(car=None)
-        self.assertNotIn("Chargers", app.state()["texts"])
+        self.assertNotIn("Charging", app.state()["texts"])
         self.assertIn("Steps", app.state()["texts"])
         app.press("e")
         app.until(lambda s: self.points(app)["count"] == ALL)
@@ -192,7 +221,7 @@ class RouteSide(unittest.TestCase):
         self.none(app)
         self.assertNotIn("Finding charging points…", app.state()["texts"])
         app.press("S")
-        self.assertEqual((self.side(app), self.rows(app)), ("steps", WAYS + STEPS))
+        self.assertEqual((self.side(app), self.rows(app)), ("steps", WAYS + 1 + STEPS))
 
     def test_no_way_found(self):
         app = self.open(route=False)
@@ -220,7 +249,8 @@ class RouteSide(unittest.TestCase):
         app = self.open(car=SMALL, carStart=35, carLeastStop=5)
         app.until(lambda s: (self.where(app)["route"]["plan"] or {}).get("stops") and self.points(app)["marks"])
         self.assertEqual((self.side(app), len(self.points(app)["marks"])), ("", 1))
-        self.assertTrue(any(t.startswith("Needs charging: 1 stop") for t in app.state()["texts"]))
+        texts = app.state()["texts"]
+        self.assertTrue(any(t.startswith("1 stop, ") for t in texts) and any(t.endswith(" with charging") for t in texts) and "Add stop" in texts, texts)
         app.press("e")
         app.until(lambda s: self.points(app)["beside"])
         app.press("e")
@@ -233,11 +263,11 @@ class RouteSide(unittest.TestCase):
         app = self.open()
         app.press("e")
         self.along(app)
-        app.press("Tab", "j")
+        app.press("Tab", *"jjj")
         self.along(app)
         app.press("j", "j")
         app.until(lambda s: self.where(app)["place"])
-        self.assertEqual(self.where(app)["place"]["name"], ALONG[1], "past the two ways, the second charger")
+        self.assertEqual(self.where(app)["place"]["name"], ALONG[1], "past the two ways, Charging and All chargers, the second")
 
 
 if __name__ == "__main__":

@@ -63,15 +63,15 @@ class Route(unittest.TestCase):
         app.press("S")                  # the steps, closed at first
         self.assertEqual(r["ways"], [[2653, STEPS], [3100, STEPS]])
         texts = app.state()["texts"]
-        for t in ("10 min  ·  2.7 km", "Via Mannerheimintie", "Turn right onto Kaivokatu", "67 m"):
+        for t in ("10 min", "2.7 km · Mannerheimintie", " · toll", "10 min  ·  2.7 km", "Turn right onto Kaivokatu", "67 m"):
             self.assertIn(t, texts)
         self.assertTrue(any("Valhalla" in t for t in texts), "FOSSGIS's terms")
 
-        # Its rows: the ways, then the steps, each shown on the map
+        # Its rows: the ways, then Steps and the steps, each shown on the map
         app.press("2")
         self.assertEqual((self.route(app)["index"], self.route(app)["step"]), (1, -1))
-        app.press("1", "Tab", "j", "j", "j")
-        self.assertEqual((self.route(app)["index"], self.route(app)["step"]), (1, 1), "on from the second way to its steps")
+        app.press("1", "Tab", *"jjjj")
+        self.assertEqual((self.route(app)["index"], self.route(app)["step"]), (0, 1), "past the second way, which isn't picked by it")
         at = self.where(app)
         self.assertGreaterEqual(at["zoom"], 16)
         self.assertAlmostEqual(at["lat"], 60.1705, 3)
@@ -175,9 +175,9 @@ class Route(unittest.TestCase):
         self.assertIn("10 min  ·  2.7 km", s["texts"])
         self.assertEqual(s["nav"], [], "the ways are a Tab away")
         app.press("Tab")
-        self.assertEqual(len(app.state()["nav"]), 2)
+        self.assertEqual(len(app.state()["nav"]), 2 + 1)
         app.press("S")
-        self.assertEqual(len(app.state()["nav"]), 2 + STEPS)
+        self.assertEqual(len(app.state()["nav"]), 2 + 1 + STEPS)
 
     def test_kept_over_a_restart(self):
         app = self.open()

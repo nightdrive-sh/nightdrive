@@ -21,6 +21,7 @@ import qs
 // gives way to its neighbours instead of lying under them. Unset, it is as wide as its label. compact shows the glyph
 // alone, its label left to the tip; fullWidth is its width with the label all the same, so a bar can tell whether its
 // buttons' labels fit and make them compact without the measure looping back (Tasks' page bar, #4438).
+// opens puts a small chevron after the label: a click opens a menu under the button (Maps' Add stop, #6075).
 // A large one that is its glyph alone is as wide as high, its glyph 18 as AppHeaderButton's: at the 15 it has beside a
 // label it read small in its round ground (#5682).
 Rectangle {
@@ -51,17 +52,18 @@ Rectangle {
     // true: a panel's answer (Print, Cancel), which AppPanel keeps in sight under its scrolling column, as it does
     // AppPanelButton's: a panel in today's style (Files' Print, #4927) answers with these, their keys as caps
     property bool panelAnswer: false
+    property bool opens: false
     readonly property bool labelShown: label !== "" && !compact
     // From wordGlyph (Lucide's glyphs are as wide as their size), not the glyph drawn, which compact changes
     readonly property real fullWidth: large && label === "" && cap === "" ? implicitHeight : (glyph !== "" ? wordGlyph : 0)
         + (label !== "" ? labelText.implicitWidth + (glyph !== "" ? row.spacing : 0) + (large ? 30 : 24) : (large ? 18 : 14))
-        + (cap !== "" ? capKey.implicitWidth + row.spacing : 0)
+        + (cap !== "" ? capKey.implicitWidth + row.spacing : 0) + (opens ? opener.implicitWidth + row.spacing : 0)
     readonly property alias hovered: hover.hovered
     signal clicked()
     readonly property real pad: labelShown ? (large ? 30 : 24) : (large ? 18 : 14)
     // From maxWidth, not width, so the label's width doesn't loop back through implicitWidth
     readonly property real labelRoom: maxWidth - pad - (glyph !== "" ? glyphText.implicitWidth + row.spacing : 0)
-                                      - (cap !== "" ? capKey.implicitWidth + row.spacing : 0)
+                                      - (cap !== "" ? capKey.implicitWidth + row.spacing : 0) - (opens ? opener.implicitWidth + row.spacing : 0)
     implicitWidth: large && !labelShown && cap === "" ? implicitHeight : Math.min(maxWidth, row.implicitWidth + pad)
     implicitHeight: large ? 36 : 28
     radius: height / 2
@@ -117,6 +119,14 @@ Rectangle {
             text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small
             font.weight: root.strong ? Theme.weight.demibold : Theme.weight.medium
             color: root.strong ? root.c.solid : root.c.text
+        }
+        Text {
+            id: opener
+            visible: root.opens
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: Icons.g("chevron-down"); font.family: Icons.familyLight; font.pixelSize: root.wordGlyph - 1
+            color: root.strong ? root.c.solid : root.c.dim
         }
         // In the label's colour, so it reads on strong's fill as on plain's ground; smaller than a hint's, to fit the pill
         KeyCap {

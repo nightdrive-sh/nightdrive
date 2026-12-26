@@ -5,8 +5,8 @@ import qs.kit
 import "MapMath.js" as M
 import "TrafficInfo.js" as Info
 
-// Under a route's ways in the sidebar: the disturbances of the traffic on the one picked (Traffic), those that matter most first. A click opens
-// one on the map; of many the first ones show, and the last row brings the rest. Nothing on the way says nothing.
+// Under a route's ways in the sidebar, once opened (RouteFolds): the disturbances of the traffic on the one picked (Traffic), those that matter
+// most first. A click opens one on the map; of many the first ones show, and the last row brings the rest.
 ColumnLayout {
     id: root
     required property QtObject c
@@ -61,14 +61,5 @@ ColumnLayout {
         selected: root.at === root.traffic.shown.length
         active: root.active
         onClicked: { root.shown(root.traffic.shown.length); root.traffic.unfold() }
-    }
-    Text {
-        visible: text !== ""
-        Layout.fillWidth: true
-        Layout.leftMargin: root.c.inset + 12; Layout.rightMargin: root.c.inset; Layout.topMargin: 4
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        text: root.traffic.words
-        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
     }
 }

@@ -69,8 +69,13 @@ class Stops(unittest.TestCase):
         self.assertEqual((r["stops"], len(r["ways"])), (["Near the end"], 1), "no other ways with a stop")
         s = app.state()
         self.assertIsNone(json.loads(app.call("maps", "where"))["place"], "the card gives way")
-        for t in ("A → B", "B → C", "19 min  ·  5.3 km", "10 min  ·  2.7 km", "Added as stop B"):
+        for t in ("19 min", "5.3 km · Mannerheimintie", "Added as stop B"):
             self.assertIn(t, s["texts"])
+        app.press("S")
+        s = app.state()
+        for t in ("A → B", "B → C", "10 min  ·  2.7 km"):
+            self.assertIn(t, s["texts"])
+        app.press("S")
         self.by_more(app)
 
     def by_more(self, app):

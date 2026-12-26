@@ -2,6 +2,7 @@
 """The user's electric car in Maps' window (#6016): picked from the list, its numbers changed, the charge on a route by the keys,
 and taken away again. Offscreen and without QtWebEngine, against a stand-in for the services (lib/route_service.py)."""
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(ROOT / "plugins/maps/li
 import appkeys  # noqa: E402
 import route_service  # noqa: E402
 
+BATTERY = chr(int(re.search(r'"battery-warning": (\d+)', (ROOT / "config/quickshell/Icons.qml").read_text())[1]))
 SMALL = {"name": "Small", "usable": 2, "use": 20, "plug": "ccs", "dc": 50, "ac": 11}     # the route takes some 27 % of it
 
 
@@ -41,6 +43,10 @@ class Car(unittest.TestCase):
 
     def texts(self, app):
         return app.state()["texts"]
+
+    def reds(self, app):
+        """How many red batteries (NeedsCharge.qml) show"""
+        return self.texts(app).count(BATTERY)
 
     def test_picked_from_the_list_and_changed(self):
         app = self.open()
@@ -87,22 +93,30 @@ class Car(unittest.TestCase):
         app.call("maps", "way", *route_service.FROM, *route_service.TO, "car")
         app.until(lambda s: (json.loads(app.call("maps", "where"))["route"] or {}).get("charge"))
         self.assertEqual(self.charge(app), {"at": [80, 53], "out": None})
-        for t in ("Charge at start", "80 %", "About 53 % on arrival", "~53 %"):
+        for t in ("Charging", "About 53 % on arrival", "~53 %"):
             self.assertIn(t, self.texts(app))
+        self.assertNotIn("At the start", self.texts(app))
+        self.assertEqual(self.reds(app), 0)
+        app.press("Tab", *"jjj", "Return", "Tab")       # past the two ways: Charging opened
+        self.assertIn("At the start", self.texts(app))
+        self.assertIn("80 %", self.texts(app))
         app.press("<")
         app.until(lambda s: self.charge(app)["at"][0] == 75)
         app.press("W")
         app.until(lambda s: self.charge(app)["at"] == [75, 42])
-        self.assertIn("About 42 % on arrival · winter +25 %", self.texts(app))
+        self.assertIn("About 42 % on arrival", self.texts(app))
         app.press("Tab", *["<"] * 10)
         app.until(lambda s: self.charge(app)["at"] == [25, None])
         shown = self.texts(app)
-        self.assertTrue(any(t.startswith("Not enough charge: about 2.0 km") for t in shown), shown)
-        self.assertTrue(any(t.startswith("The charge runs out on this stretch") for t in shown))
+        self.assertEqual(self.reds(app), 3, "at the destination and on both ways, a red battery in place of words")
+        self.assertFalse(any("harge: about" in t or "No charge" in t or "winter" in t for t in shown), shown)
+        app.press("S")
+        self.assertTrue(any(t.startswith("The charge runs out on this stretch, about 2.0 km") for t in self.texts(app)))
         self.assertEqual((self.kept(app)["carStart"], self.kept(app)["carWinterOn"]), (25, True), "kept for the next drive")
         app.press("m")
         app.until(lambda s: json.loads(app.call("maps", "where"))["route"]["mode"] == "bike")
-        self.assertNotIn("Charge at start", self.texts(app))
+        self.assertNotIn("Charging", self.texts(app))
+        self.assertEqual(self.reds(app), 0)
 
 
 if __name__ == "__main__":

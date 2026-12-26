@@ -61,8 +61,6 @@ class Suggest(unittest.TestCase):
 
     def test_suggested_changed_accepted_and_undone(self):
         app = self.open()
-        for label in ("Charge", "Food", "Cafe"):
-            self.has(app, label)
         self.assertEqual([a for a in self.tiles if a[0].startswith("/new")], [], "nothing is looked for before a press")
         app.press("K")
         d = self.told(app)
@@ -113,8 +111,8 @@ class Suggest(unittest.TestCase):
         self.tiles.refuse = ()
         app.press("m", "m")
         app.until(lambda s: self.route(app)["mode"] == "foot" and self.route(app)["ways"])
-        self.assertNotIn("Charge", app.state()["texts"])
-        self.assertEqual(self.route(app)["suggested"]["trouble"], "")
+        app.press("E")
+        self.assertEqual((self.route(app)["suggested"]["kind"], self.route(app)["suggested"]["trouble"]), ("", ""))
 
     def test_a_fast_charger_without_a_car(self):
         app = self.open()

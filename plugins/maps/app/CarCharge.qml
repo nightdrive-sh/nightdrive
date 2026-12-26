@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// A route by car's line of the user's electric car, under how it is gone: the charge it starts with, counted by fives, and whether
+// In a route's Charging (RouteFolds), the user's electric car: the charge it starts with, counted by fives, and whether
 // the winter's extra is on. Both are kept (Prefs), as the next drive starts much the same.
 RowLayout {
     id: root
@@ -16,7 +16,7 @@ RowLayout {
         Layout.leftMargin: 12
         elide: Text.ElideRight
         textFormat: Text.PlainText
-        text: "Charge at start"
+        text: "At the start"
         color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
         HoverHandler { id: over }
         Tip { y: parent.height + 4; c: root.c; text: Prefs.car ? Prefs.car.name + ", " + Prefs.car.usable + " kWh, " + Prefs.car.use + " kWh/100 km" : ""; hovered: over.hovered }

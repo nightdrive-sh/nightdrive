@@ -91,14 +91,14 @@ class Traffic(unittest.TestCase):
         self.assertEqual(self.kinds(told), ["accident", "roadwork", "roadwork"], "accidents first, then as one drives; not the one crossed")
         self.assertEqual(sorted(told["marks"]), sorted(i["id"] for i in told["route"]["items"]), "marked with the layer hidden too")
         self.assertEqual(told["route"]["words"], "")
-        # The keys: the start, the end, two ways, then these
-        app.press("Tab", "g", "g")
-        app.press(*["j"] * 4)
+        self.texts(app, "Accident and 2 more")
+        # The keys: the start, the end, two ways, then their row, and these once it is opened
+        app.press("Tab", "g", "g", *"jjjj", "Return", "j")
         told = self.until(app, lambda t: t["open"])
         self.assertEqual(told["open"]["kind"], "accident")
         app.press("j")
         self.until(app, lambda t: t["open"] and t["open"]["kind"] == "roadwork")
-        app.press("S", "j", "j")
+        app.press("S", "j")
         told = self.until(app, lambda t: not t["open"])
         self.assertEqual(self.where(app)["route"]["step"], 0, "and on to the steps")
         # By bike they don't matter
@@ -109,9 +109,9 @@ class Traffic(unittest.TestCase):
         more = [traffic_service.message("roadwork", traffic_service.lines(traffic_service.WAY[20:35]), end=9e5, situationId=f"MORE-{n}") for n in range(5)]
         app = self.open(route=True, traffic=False, more=more)
         self.assertEqual((len(self.traffic(app)["route"]["items"]), self.traffic(app)["route"]["more"]), (8, 4))
+        app.press("Tab", "g", "g", *"jjjj", "Return")
         self.texts(app, "4 more on the route")
-        app.press("Tab", "g", "g")
-        app.press(*["j"] * 8)
+        app.press(*["j"] * 5)
         self.until(app, lambda t: not t["open"])
         self.assertEqual(self.where(app)["route"]["step"], -1, "on the row that tells of the rest")
         app.press("Return")

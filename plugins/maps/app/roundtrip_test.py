@@ -19,19 +19,18 @@ class RoundTrip(unittest.TestCase):
         return [p["lat"] for p in self.asked[-1][1]["locations"]]
 
     def back(self, app, parts=2):
-        """Return to start, as its button does"""
+        """Return to start, as its row in Add stop's menu does (addstop_test.py)"""
         app.call("maps", "back")
         return self.found(app, parts)
 
     def test_return_to_start(self):
         app = self.open()
-        self.assertIn("Return to start", app.state()["texts"])
         self.back(app)
         self.assertEqual(self.lats(), [HERE[0], THERE[0], HERE[0]])
         self.assertEqual(self.route(app)["marks"], ["A, C", "B"])
-        s = app.state()["texts"]
-        self.assertNotIn("Return to start", s, "it ends there already")
-        self.assertIn("Returns to Testikatu 1", s)
+        self.assertIn("Returns to Testikatu 1", app.state()["texts"])
+        app.call("maps", "back")
+        self.assertEqual(self.route(app)["marks"], ["A, C", "B"], "it ends there already")
         app.press("ctrl+z")
         self.found(app)
         self.assertEqual(self.route(app)["marks"], ["A", "B"])

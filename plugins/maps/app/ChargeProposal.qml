@@ -5,8 +5,8 @@ import qs.kit
 import "Charge.js" as Charge
 import "MapMath.js" as M
 
-// Under a route's ways in the sidebar, when the car's charge doesn't last it: where to charge on the way (ChargePlan), how long at
-// each and the trip with it. A click on a charger opens its tile on the map (ChargeTile), the button adds them all to the route.
+// In a route's Charging (RouteFolds), when the car's charge doesn't last it: where to charge on the way (ChargePlan) and how long at
+// each. A click on a charger opens its tile on the map (ChargeTile); Charging's own row tells how many there are and adds them all.
 ColumnLayout {
     id: root
     required property QtObject c
@@ -14,7 +14,6 @@ ColumnLayout {
     property int at: -1                 // the row the keys are on
     property bool active: false
     signal shown(int index)
-    signal added()
     spacing: 2
 
     component Words: Text {
@@ -25,14 +24,10 @@ ColumnLayout {
         color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
     }
     Words {
-        readonly property int many: root.plan.stops.length
-        Layout.topMargin: 8; Layout.bottomMargin: 2
-        text: root.plan.trouble ? "No charging stops to propose. " + root.plan.trouble : !root.plan.found ? "Finding charging stops…"
-            : !many ? "No need to charge on the way"
-            : "Needs charging: " + many + (many === 1 ? " stop" : " stops") + ", " + M.duration(root.plan.found.charging)
-        color: root.plan.trouble ? root.c.warning : root.plan.found ? root.c.title : root.c.dim
-        font.pixelSize: root.plan.found ? Theme.size.body : Theme.size.small
-        font.weight: root.plan.found ? Theme.weight.demibold : Theme.weight.normal
+        visible: root.plan.trouble !== ""
+        Layout.topMargin: 2; Layout.bottomMargin: 4
+        text: root.plan.trouble
+        color: root.c.warning
     }
     Repeater {
         model: root.plan.stops
@@ -73,16 +68,8 @@ ColumnLayout {
     }
     Words {
         visible: root.plan.found !== null
-        Layout.topMargin: 2
-        text: !root.plan.found ? "" : M.duration(root.plan.found.seconds) + " in all, about " + root.plan.found.end + " % on arrival. Times are estimates"
+        Layout.topMargin: 2; Layout.bottomMargin: 6
+        text: !root.plan.found ? "" : "About " + root.plan.found.end + " % on arrival. Times are estimates"
             + (root.plan.found.guessed ? "; your car's charging power isn't set, so it is guessed from the battery." : ".")
-    }
-    AppButton {
-        visible: root.plan.found !== null
-        Layout.leftMargin: root.c.inset + 12; Layout.topMargin: 6; Layout.bottomMargin: 6
-        c: root.c; strong: true
-        glyph: root.plan.fresh ? "plus" : "check"; cap: "⇧N"
-        label: !root.plan.fresh ? "Update charging" : root.plan.stops.length === 1 ? "Add stop" : "Add stops"
-        onClicked: root.added()
     }
 }

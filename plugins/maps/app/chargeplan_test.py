@@ -58,21 +58,24 @@ class ChargePlan(unittest.TestCase):
         plan = self.plan(app)
         (name, arrive, leave), = plan["stops"]
         self.assertEqual((self.route(app)["stops"], arrive, plan["trouble"]), ([], 8, ""), "the route is as it was")
-        self.has(app, "Needs charging: 1 stop, 6 min")
+        self.has(app, "1 stop, 6 min")
+        self.has(app, "25 min with charging")
+        self.assertNotIn(name, app.state()["texts"], "Charging is closed at first")
+        # Opened by the keys: past the start, the end and the two ways
+        app.press("Tab", *"jjj", "Return")
         self.has(app, name)
         self.assertTrue(any(f"8 → {leave} % · 6 min" in t for t in app.state()["texts"]), app.state()["texts"])
-        self.has(app, "25 min in all, about ")
+        self.has(app, "About ")
         self.assertFalse(self.where(app)["chargers"]["on"], "only its own chargers are on the map")
 
-        # Its row, by the keys: past the start, the end and the two ways
-        app.press("Tab", "j")
-        app.until(lambda s: self.route(app)["index"] == 1 and self.route(app)["plan"]["stops"])      # the other way has a proposal of its own
         app.press("j")
         app.until(lambda s: self.route(app)["tile"])
         self.assertEqual((self.route(app)["tile"]["name"], self.where(app)["place"]), (name, None), "its tile on the map, not the card")
         self.assertTrue(self.where(app)["chargers"]["mark"], "picked on the map, with the layer off")
         app.press("j")
-        self.assertTrue(self.route(app)["tile"], "the last row, with the steps closed")
+        self.assertEqual((self.route(app)["tile"], self.route(app)["row"]), (None, ["fold", "chargers"]))
+        app.press("k")
+        self.assertTrue(self.route(app)["tile"])
         app.press("S", "j")
         self.assertEqual((self.route(app)["tile"], self.route(app)["step"]), (None, 0), "on to the steps")
 
@@ -84,7 +87,8 @@ class ChargePlan(unittest.TestCase):
         self.has(app, "Charging stop added")
         self.has(app, f"8 → {leave} %")
         self.has(app, f"Charge to {leave} %, about 6 min")
-        self.has(app, "25 min  ·  5.3 km")
+        self.has(app, "25 min")
+        self.has(app, "5.3 km")
         app.press("ctrl+z")
         app.until(lambda s: self.route(app)["plan"])
         self.assertEqual(self.route(app)["stops"], [])
@@ -103,7 +107,7 @@ class ChargePlan(unittest.TestCase):
         app.press("W")              # in winter that isn't enough: the same stop, charged fuller there
         stop, = self.plan(app)["stops"]
         self.assertEqual((stop[0], stop[2] > leave), (name, True))
-        self.has(app, "Update charging")
+        self.has(app, "Update")
         app.press("N")
         app.until(lambda s: not self.route(app)["plan"] and self.route(app)["charge"])
         self.assertEqual((self.route(app)["stops"], self.route(app)["charge"]["there"][1]["to"]), ([name], stop[2]))
@@ -130,7 +134,7 @@ class ChargePlan(unittest.TestCase):
         app.call("maps", "openCar")
         app.press(*["Tab"] * 5, "ctrl+a", *"50", "Return")
         app.until(lambda s: "No need to charge on the way" in s["texts"])
-        self.assertIn("Update charging", app.state()["texts"])
+        self.assertIn("Update", app.state()["texts"])
         app.press("N")
         app.until(lambda s: not self.route(app)["plan"] and self.route(app)["charge"])
         self.assertNotIn("there", self.route(app)["charge"])
@@ -139,10 +143,12 @@ class ChargePlan(unittest.TestCase):
     def test_nothing_when_it_lasts_and_why_when_there_is_none(self):
         app = self.open(carStart=80)
         self.assertEqual((self.route(app)["plan"], self.asked), (None, []), "nothing is asked of the chargers' service")
-        self.assertFalse(any("harging stop" in t or "Needs charging" in t for t in app.state()["texts"]))
+        self.assertFalse(any("harging stop" in t or "with charging" in t or "Add stops" in t for t in app.state()["texts"]))
         app.press(*["<"] * 14)      # 10 %: no charger can be reached
         app.until(lambda s: (self.route(app)["plan"] or {}).get("trouble"))
-        self.has(app, "No charging stops to propose. No charging points on the way")
+        self.has(app, "No stops to propose")
+        app.press("Tab", *"jjj", "Return")
+        self.has(app, "No charging points on the way")
         app.press("N")
         self.assertEqual(self.route(app)["stops"], [])
 

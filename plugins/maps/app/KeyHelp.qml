@@ -32,7 +32,7 @@ QtObject {
             ["⇧H", "Directions home, from the open place or one you choose"],
             ["m", "Switch between Car, Bike and Walk"],
             ["b", "Reverse the route"],
-            ["⇧S", "Show or hide the steps (e: the chargers)"],
+            ["⇧S", "Show or hide the steps (e: all the chargers on the way)"],
             ["<  >", "Less, more charge at the start (with your electric car in Settings)"],
             ["⇧N", "Add all the charging stops proposed (when the car's charge isn't enough)"],
             ["⇧X", "Change the open charging stop to another charger (n accepts it, d removes one on the route)"],
@@ -43,7 +43,7 @@ QtObject {
             ["⌥↑  ⌥↓", "Move a stop, the start or the destination up, down (or drag it)"],
             Shared.like("delete", "d", "Remove a stop (in the sidebar)"),
             Shared.line("views", "Alternative routes and directions"),
-            Shared.like("move", "↑ ↓  j k", "Previous, next place, route or step (in the sidebar)"),
+            Shared.like("move", "↑ ↓  j k", "Previous, next row (in the sidebar; ⏎ picks the route or opens the row)"),
             Shared.line("close", "Close the route")] },
         { title: "Sidebar", keys: [
             Shared.line("views"),

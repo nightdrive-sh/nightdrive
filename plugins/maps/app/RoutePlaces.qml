@@ -15,8 +15,6 @@ ColumnLayout {
     property int index: -1              // the row the keys are on
     property bool active: false
     signal removed(int index)
-    signal addAsked()
-    signal returnAsked()
     spacing: 6
 
     readonly property bool adding: route.picking === "stop" && route.slot === route.stops.length
@@ -68,40 +66,55 @@ ColumnLayout {
                 }
             }
             Text {
-                anchors { left: badge.right; leftMargin: 10; right: parent.right; rightMargin: (gone.visible ? 34 : there.text ? there.width + 18 : 10) + (also.visible ? 20 : 0); verticalCenter: parent.verticalCenter }
+                anchors { left: badge.right; leftMargin: 10; right: tail.left; rightMargin: tail.width > 0 ? 8 : 0; verticalCenter: parent.verticalCenter }
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: row.modelData ? row.modelData.name : row.picked ? "Search or click the map" : row.first ? "Choose a start" : "Choose a destination"
                 color: row.modelData ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
             }
-            // What was taken with the stop (SuggestStops): a restaurant beside the charger
-            Text {
-                id: also
-                visible: !!row.modelData && !!row.modelData.near
-                anchors { right: parent.right; rightMargin: gone.visible ? 34 : there.text ? there.width + 18 : 10; verticalCenter: parent.verticalCenter }
-                textFormat: Text.PlainText
-                text: visible ? Icons.g(row.modelData.near.glyph || "map-pin") : ""
-                color: root.c.accent; font.family: Icons.familyLight; font.pixelSize: 13
-                HoverHandler { id: alsoOver }
-                Tip { y: parent.height + 8; c: root.c; text: also.visible ? row.modelData.near.name : ""; hovered: alsoOver.hovered }
-            }
-            // The charge there, in the user's electric car; the start's is under the places, where it is set
-            Text {
-                id: there
-                readonly property var percent: root.route.charge && !root.still && row.index > 0 ? root.route.charge.at[row.index] : undefined
-                readonly property var stop: percent !== undefined && root.route.charge.there ? root.route.charge.there[row.index] : null     // to charge at
-                readonly property int least: row.last ? Prefs.carLeastEnd : stop ? Prefs.carLeastStop : Math.min(Prefs.carLeastEnd, Prefs.carLeastStop)
-                visible: text !== "" && !gone.visible
-                anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                textFormat: Text.PlainText
-                text: percent === undefined ? "" : percent === null ? "No charge" : stop ? percent + " → " + stop.to + " %" : "~" + percent + " %"
-                color: percent === null ? root.c.danger : Charge.low(percent, least) ? root.c.warning : root.c.dim
-                font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
+            // At its right: the place taken with the stop, the charge there, and under the pointer its ✕ in the charge's place
+            Row {
+                id: tail
+                anchors { right: parent.right; rightMargin: gone.visible ? 4 : 10; verticalCenter: parent.verticalCenter }
+                spacing: 6
+                // What was taken with the stop (SuggestStops): a restaurant beside the charger
+                Text {
+                    id: also
+                    visible: !!row.modelData && !!row.modelData.near
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: visible ? Icons.g(row.modelData.near.glyph || "map-pin") : ""
+                    color: root.c.accent; font.family: Icons.familyLight; font.pixelSize: 13
+                    HoverHandler { id: alsoOver }
+                    Tip { y: parent.height + 8; c: root.c; text: also.visible ? row.modelData.near.name : ""; hovered: alsoOver.hovered }
+                }
+                // The charge there, in the user's electric car; the start's is in the route's Charging, where it is set
+                Text {
+                    id: there
+                    readonly property var percent: root.route.charge && !root.still && row.index > 0 ? root.route.charge.at[row.index] : undefined
+                    readonly property var stop: percent !== undefined && root.route.charge.there ? root.route.charge.there[row.index] : null     // to charge at
+                    readonly property int least: row.last ? Prefs.carLeastEnd : stop ? Prefs.carLeastStop : Math.min(Prefs.carLeastEnd, Prefs.carLeastStop)
+                    visible: text !== "" && !gone.visible
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: percent === undefined || percent === null ? "" : stop ? percent + " → " + stop.to + " %" : "~" + percent + " %"
+                    color: Charge.low(percent, least) ? root.c.warning : root.c.dim
+                    font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
+                }
+                // Beside the ✕ too: its tip shows only under the pointer
+                NeedsCharge { visible: there.percent === null; anchors.verticalCenter: parent.verticalCenter; c: root.c; there: true; out: root.route.charge ? root.route.charge.out : null }
+                AppIconButton {
+                    id: gone
+                    visible: !!row.modelData && root.route.stops.length > 0 && !root.still && !root.c.pointerAway && over.hovered && root.lifted < 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    c: root.c; glyph: "x"; glyphSize: 14; tip: "Remove from route"; keys: "d"; tipAlign: "right"
+                    onClicked: root.removed(row.index)
+                }
             }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             AppRightTap { id: menuTap; enabled: !!row.modelData && !root.still; onTapped: point => root.menuFor(row, point.position) }
             // The row being added is the one asked for already; ✕ is no click on its row, which stays when the removal is refused
-            TapHandler { onTapped: point => { if (!(gone.visible && point.position.x >= gone.x) && (row.modelData || !root.adding)) root.route.choosePlace(row.last ? root.route.places.length - 1 : row.index) } }
+            TapHandler { onTapped: point => { if (!(gone.visible && point.position.x >= tail.x + gone.x) && (row.modelData || !root.adding)) root.route.choosePlace(row.last ? root.route.places.length - 1 : row.index) } }
             DragHandler {
                 id: drag
                 target: null
@@ -117,13 +130,6 @@ ColumnLayout {
                     if (from >= 0 && from !== to) Qt.callLater(root.dropped, from, to)
                 }
                 onActiveTranslationChanged: if (active) root.target = Math.max(0, Math.min(root.rows.length - 1, row.index + Math.round(activeTranslation.y / root.step)))
-            }
-            AppIconButton {
-                id: gone
-                visible: !!row.modelData && root.route.stops.length > 0 && !root.still && !root.c.pointerAway && over.hovered && root.lifted < 0
-                anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                c: root.c; glyph: "x"; glyphSize: 14; tip: "Remove from route"; keys: "d"; tipAlign: "right"
-                onClicked: root.removed(row.index)
             }
         }
     }
@@ -147,40 +153,5 @@ ColumnLayout {
         menu.at = row.index; menu.of = row.modelData
         menu.openAt(row, point, [{ text: "Choose another place", glyph: "search", keys: "⏎", act: "choose" }]
             .concat(route.places.length > 2 ? [{ text: "Remove from route", glyph: "x", keys: "d", act: "remove" }] : []))
-    }
-
-    component More: Rectangle {
-        id: more
-        property string glyph: ""
-        property string label: ""
-        property string tip: ""
-        property string keys: ""
-        signal clicked()
-        implicitWidth: words.x + words.implicitWidth + 10; implicitHeight: 30
-        radius: 8
-        color: near.hovered ? root.c.hover : "transparent"
-        Text {
-            id: plus
-            x: 9; width: 20; anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignHCenter
-            textFormat: Text.PlainText
-            text: Icons.g(more.glyph); font.family: Icons.familyLight; font.pixelSize: 15; color: root.c.dim
-        }
-        Text {
-            id: words
-            anchors { left: plus.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
-            textFormat: Text.PlainText
-            text: more.label
-            color: near.hovered ? root.c.text : root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.body
-        }
-        HoverHandler { id: near; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: more.clicked() }
-        Tip { x: plus.x; y: parent.height + 4; c: root.c; text: more.tip; keys: more.keys; hovered: near.hovered }
-    }
-    Row {
-        visible: !root.still && !root.route.full
-        spacing: 2
-        More { glyph: "plus"; label: "Add stop"; tip: "Add a stop before the destination"; keys: "n"; onClicked: root.addAsked() }
-        More { visible: root.route.returnable; glyph: "undo-2"; label: "Return to start"; tip: "Make the start the destination too"; onClicked: root.returnAsked() }
     }
 }

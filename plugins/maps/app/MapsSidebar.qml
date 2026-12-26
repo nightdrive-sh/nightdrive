@@ -5,7 +5,8 @@ import qs.kit
 
 // Beside the map: Favourites (the places saved, and your Places), and under them the places looked up last that aren't among
 // them. Each row goes there. The rows are one list to the keys: Favourites first, then Recents. With a route open its places are
-// on top (RoutePane), and while services are searched for they have the sidebar (ServiceList); its places, ways and steps are the rows then (RouteHands), but while a place is picked, when these give one.
+// on top (RoutePane), and while services are searched for they have the sidebar (ServiceList); its places, ways and what is under them are the rows then (RouteRows),
+// but while a place is picked, when these give one.
 AppSidebar {
     id: root
     required property QtObject favourites
@@ -14,9 +15,9 @@ AppSidebar {
     required property QtObject services
     property QtObject ideas: null       // SuggestStops
     required property QtObject traffic
-    property string side: ""           // what of a route's is open under its ways: "steps", "chargers" or "" (RouteHands)
+    required property QtObject routeRows        // RouteRows
     property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
-    signal sideAsked(string which)      // a click on one of them: opened, or the open one closed
+    signal routePicked(string kind, int index)      // one of a route's, by a click
     readonly property bool serving: services.on
     readonly property bool steps: route.open && !route.picking && !serving
     readonly property bool own: !steps && !serving      // Favourites and Recents show
@@ -27,11 +28,12 @@ AppSidebar {
     signal stopAsked()                  // another is wanted
     signal chargingAsked()              // the charging stops proposed are wanted
     signal returnAsked()                // the way back to its start too
-    readonly property int under: route.places.length + route.routes.length + traffic.count + route.planned.length     // where the steps begin among the rows
-    signal picked(int index)            // by a click; the keys' pick comes through AppKeys
+    signal picked(int index)            // one of the others, by a click; the keys' pick comes through AppKeys
     signal menuAsked(var place, bool recent, point at)      // a right click: PlaceMenu, at a point of the window's
     title: "Maps"
     headed: !route.open || serving                 // a route's ends are no heading
+    titleRightMargin: 1 + c.inset
+    titleItems: AppIconButton { visible: root.route.open && !root.serving; c: root.c; glyph: "x"; tip: "Close route"; keys: "Esc"; tipAlign: "right"; onClicked: root.route.close() }
 
     component Row: AppNavRow {
         id: row
@@ -69,40 +71,14 @@ AppSidebar {
     Part {
         shows: root.route.open && !root.serving
         sourceComponent: RoutePane {
-            c: root.c; route: root.route; ideas: root.ideas; traffic: root.traffic
-            index: root.steps ? root.index : -1; active: root.activeFocus
-            onShown: i => root.picked(i)
+            c: root.c; route: root.route; ideas: root.ideas; traffic: root.traffic; chargers: root.chargers; rows: root.routeRows
+            active: root.activeFocus; wide: root.width > 400
+            onShown: (kind, i) => root.routePicked(kind, i)
+            onTurned: which => root.routeRows.turn(which)
             onRemoved: i => root.stopRemoved(i)
             onAddAsked: root.stopAsked()
             onReturnAsked: root.returnAsked()
             onChargingAsked: root.chargingAsked()
-        }
-    }
-    Part {
-        shows: root.steps && !!root.route.way
-        Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset; Layout.topMargin: 10; Layout.bottomMargin: 2
-        sourceComponent: AppSegments {
-            c: root.c; glyphs: true; fills: true        // as RoutePane's switch above it, so the two line up
-            options: [{ label: "Steps", glyph: "list", tip: "Step-by-step directions", keys: "⇧S" }, { label: "Chargers", glyph: "ev-charger", tip: "Charging points along the route", keys: "e" }].slice(0, root.route.charged ? 2 : 1)
-            current: ["steps", "chargers"].indexOf(root.side)
-            onPicked: i => root.sideAsked(["steps", "chargers"][i])
-        }
-    }
-    Loader {                            // made only when asked for: a long way has a hundred of them
-        Layout.fillWidth: true
-        active: root.steps && root.side === "chargers" && root.route.charged && !!root.route.way; visible: active
-        sourceComponent: RouteChargers {
-            c: root.c; chargers: root.chargers
-            at: root.index - root.under; active: root.activeFocus
-            onShown: i => root.picked(root.under + i)
-        }
-    }
-    Part {
-        shows: root.steps && root.side === "steps"
-        sourceComponent: RouteSteps {
-            c: root.c; route: root.route
-            active: root.activeFocus
-            onShown: i => root.picked(root.under + i)
         }
     }
     AppNavSection { visible: root.own; c: root.c; text: "Favourites" }

@@ -4,8 +4,7 @@ import qs.kit
 import "Stops.js" as Stops
 
 // What the window's keys, clicks and buttons do to an open route: its places given, moved and taken away, its ways and steps gone
-// to. In the sidebar its rows are one list to the keys: the places (Route.places), then the ways, the traffic's disturbances on the one picked,
-// the charging stops proposed, then the steps or chargers, whichever is open (side).
+// to. Its rows in the sidebar, and the keys among them, are RouteRows'.
 Item {
     id: root
     required property QtObject win
@@ -40,65 +39,8 @@ Item {
     readonly property var nears: route.open && !route.picking && close ? route.places.filter(p => p && p.near).map(p => ({ key: "near:" + p.near.id, name: p.near.name, glyph: Icons.g(p.near.glyph || "map-pin"), lng: p.near.lng, lat: p.near.lat })) : []
     function openNear(key) { const p = route.places.find(p => p && p.near && "near:" + p.near.id === key); if (p) lookup.pick(p.near, true) }
 
-    // What is open under the ways in the sidebar: "" (a new route's), "steps" or "chargers", one at a time
-    property string side: ""
-    // Not where no way was found: there is nothing to list, and the user's own layer shows. While one is being found it holds
-    readonly property bool charging: side === "chargers" && route.charged && !route.trouble
-    function turn(which) {
-        side = side === which ? "" : which
-        route.step = -1                 // the one looked at is no row any more, nor a mark on the map
-    }
-    // Chargers are only for an electric car's way: by bike and back they are closed
-    Connections {
-        target: root.route
-        function onTripChanged() { root.side = "" }
-        function onChargedChanged() { if (!root.route.charged && root.side === "chargers") root.side = "" }
-    }
-    function turnSteps() { if (!open || !route.way || services.on) return false; turn("steps"); return true }
-    // The key: the route's chargers where it has them, else the layer of them all
-    function turnChargers() { if (charging || open && route.charged && !route.trouble) turn("chargers"); else chargers.everywhere = !chargers.everywhere }
-    // The map's button, lit while any show: then it takes them all away
-    function pressChargers() {
-        if (!chargers.on) { turnChargers(); return }
-        if (charging) turn("chargers")
-        chargers.everywhere = false
-    }
-
-    readonly property int ways: route.places.length         // where the ways begin among the rows, and what comes under them
-    readonly property int jams: ways + route.routes.length          // the traffic's disturbances, if any
-    readonly property int planned: jams + traffic.count             // the chargers proposed
-    readonly property int under: planned + route.planned.length
-    property int near: -1               // the one of `places` the keys went to: a charger may be among those along the route too
-    readonly property var places: route.planned.concat(chargers.listed || [])
-    readonly property int count: under + (charging ? chargers.listed.length : side === "steps" && route.way ? route.way.steps.length : 0)
-    readonly property int index: route.spot >= 0 ? route.spot : traffic.row >= 0 ? jams + traffic.row
-        : places[near] && isOpen(places[near]) ? planned + near : places.some(isOpen) ? planned + places.findIndex(isOpen)
-        : !route.way ? -1 : side !== "steps" || route.step < 0 ? ways + route.index : under + route.step
-    function isOpen(p) { return charge.at ? route.same(p, charge.at) : win.isPlace(p) }
-    function go(i) {
-        if (i < ways) { goPlace(i); return }
-        route.spot = -1
-        if (ideas) ideas.drop()
-        if (i >= jams && i < planned) { traffic.go(i - jams); return }
-        traffic.close()
-        near = i - planned
-        if (near >= 0 && (near < places.length || charging)) { if (near < route.planned.length) charge.show(places[near], near); else if (places[near]) lookup.pick(chargers.bare(places[near]), true); return }
-        charge.close()
-        if (route.planned.some(win.isPlace)) lookup.close()         // its row would keep the keys
-        if (i < jams) { route.show(i - ways); return }
-        const n = i - under
-        const s = route.way && route.way.steps[n]
-        if (!s) return
-        route.step = n
-        map.goTo(map.beside({ lng: s.lng, lat: s.lat, zoom: Math.max(16, map.view.zoom) }), 900)
-    }
-    function goPlace(i) {
-        const p = route.places[i]
-        if (!p) return
-        closeTile()
-        route.spot = i
-        map.toSee(p)
-    }
+    // Its rows in the sidebar, and what of them is open
+    readonly property QtObject rows: RouteRows { hands: root }
 
     function start(p) { search.field.text = ""; lookup.close(); services.close(); route.begin(p) }
     // Home, from the place on the card, or one asked for
@@ -148,7 +90,7 @@ Item {
     }
     // The route for the IPC's where()
     function told() {
-        return { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode, side: side,
+        return { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode, side: rows.side, row: [rows.row.kind, rows.row.i],
                  busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge,
                  plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, wish: route.plan.wish, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) },
                  tile: !charge.stop ? null : { name: charge.stop.name, kw: charge.stop.kw, state: charge.stop.state, arrive: charge.stop.arrive, leave: charge.stop.leave, place: charge.place, ready: charge.ready },

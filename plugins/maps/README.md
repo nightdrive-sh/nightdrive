@@ -93,11 +93,11 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 ## Routes
 
-*Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map, and in the sidebar its ways and under them *Steps* (`⇧S`) and, with [your electric car](#your-electric-car), *Chargers* (`e`), both closed: a click opens one in place of the other, and another closes it. A click on a step shows its place. Alternative routes, when there are any, are grey: click one, or its row.
+*Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map, and in the sidebar its ways, a line each. Under them is a row for each matter of the way picked, closed at first; a click opens one in place of the other: *Charging* with [your electric car](#your-electric-car), [accidents and road works](#accidents-and-road-works) when there are any, and *Steps* (`⇧S`), where a click shows a step's place. Alternative routes, when there are any, are grey: click one, or its row.
 
-**Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar asks for a place and puts it last, before the destination. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops, and with stops there are no alternative routes. Time spent at a stop isn't counted, except at the [charging stops](#charging-stops) Maps proposed.
+**Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar is a menu: *A place…* asks for one and puts it last, before the destination, and under it are the [suggested stops](#suggested-stops) and *Return to start*. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops, and with stops there are no alternative routes. Time spent at a stop isn't counted, except at the [charging stops](#charging-stops) Maps proposed.
 
-**There and back:** *Return to start* beside *Add stop* makes the start the destination too, and the former destination a stop. A place can be on a route again, only not twice in a row; its letters then share one mark on the map (*A, C*).
+**There and back:** *Return to start* in *Add stop*'s menu makes the start the destination too, and the former destination a stop. A place can be on a route again, only not twice in a row; its letters then share one mark on the map (*A, C*).
 
 | Keys | |
 | --- | --- |
@@ -108,7 +108,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `d` or a right click in the sidebar | Remove a stop (`⌘Z` brings it back) |
 | `⏎` in the sidebar | Choose another place in a stop's stead |
 | `1`–`3` | Alternative routes, the best first |
-| `j` `k` in the sidebar | Next, previous place, route or step |
+| `j` `k` in the sidebar | Next, previous row; `⏎` picks the route, opens or closes the row, or changes the place |
 | `<` `>` | With [your electric car](#your-electric-car): less, more charge at the start |
 | `⇧N` | Add all the [charging stops](#charging-stops) proposed |
 | `n` `⇧X` `d` | With a charging stop open on the map: accept it, change it to another charger, or remove one on the route. With a [suggested stop](#suggested-stops): accept, change |
@@ -118,18 +118,18 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `Esc` | Close the route |
 
 - `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions (`--charge PERCENT`: [your car's](#your-electric-car) charge at the start; `--no-plan`: without [charging stops](#charging-stops) proposed), by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. There and back: `maps route home home --via cottage`. `--json` for scripts (`parts`: from each place to the next).
-- Times know nothing of the traffic, and there is no guidance as you go. [Accidents and road works](#accidents-and-road-works) on the way are listed under the routes.
+- Times know nothing of the traffic, and there is no guidance as you go. [Accidents and road works](#accidents-and-road-works) on the way have a row under the routes.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
 
 ### Suggested stops
 
-*Charge*, *Food* and *Cafe* under an open route (`⇧E`, `⇧F`, `⇧K`) suggest one good place on the way, not a list to search: it opens on the map with how far along it is, what the trip takes more, and whether it is open when you get there. Nothing goes on the route before **Accept** (`n`).
+*Charging*, *Food* and *Cafe on the way* in an open route's *Add stop* (`⇧E`, `⇧F`, `⇧K`) suggest one good place on the way, not a list to search: it opens on the map with how far along it is, what the trip takes more, and whether it is open when you get there. Nothing goes on the route before **Accept** (`n`).
 
 - Good is little extra time, not known to be closed when you'd arrive if you left now, and a sensible part of the way: about two hours on (a cafe an hour and a half) or halfway, never right at the start or the end.
 - **Change** (`⇧X`) lists up to five others. Their times are estimates until you pick one. **Earlier** and **Later** (`,` `.`) look elsewhere on the route.
 - **While the car charges:** when [your electric car](#your-electric-car) stops to charge on the way, a place within a short walk of the charger comes first ("Charging 25 min at …, restaurant 200 m away"). It goes on the route with that stop: no stop more, and no extra time.
-- *Charge* opens the [charging stops](#charging-stops) proposed when the charge isn't enough. Otherwise, or without a car, it suggests a fast charger (Finland only), where your car is charged to 80 %.
+- *Charging* opens the [charging stops](#charging-stops) proposed when the charge isn't enough. Otherwise, or without a car, it suggests a fast charger (Finland only), where your car is charged to 80 %.
 - Many places have no opening hours in OpenStreetMap: those are suggested too, as *Opening hours unknown*. On a holiday the hours may differ.
 - It looks only around a few towns and junctions near the right part of the route, not the whole way, so a good place in between can be missed.
 - `maps suggest food FROM TO` (`cafe`, `charge`) does the same in the terminal: `--around MINUTES` from the start, `--via STOP`, `--mode`, `--charge PERCENT`, `--json`.
@@ -138,7 +138,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 ⌘, then `y`: search the make and model, pick the version, and its numbers fill in: usable battery, consumption, plug, and the greatest DC and AC power. Each can be changed, and a car not in the list is written by hand. It is the same on all your computers.
 
-A route by car then tells the charge left at each stop and at the end, from the charge at the start set under the travel mode (80 % at first, then as you left it). Below the least you want left (10 % at first) it is orange; when there isn't enough, the route says how far it lasts and the steps where it runs out.
+A route by car then tells the charge left at each stop and at the end, from the charge at the start set in *Charging* (80 % at first, then as you left it). Below the least you want left (10 % at first) it is orange; when there isn't enough, the route says how far it lasts and the steps where it runs out.
 
 - **It is an estimate.** In it are the distance, your car's consumption, and speed: over 90 km/h the drag of the air adds to it, by a typical car (100 km/h a tenth more, 120 a third). Not in it: the weather, hills, wind or load. A ferry takes nothing.
 - **Winter** adds a percentage you choose (25 % at first) while the snowflake, `⇧W`, is on. It doesn't follow the temperature.
