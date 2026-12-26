@@ -47,7 +47,7 @@ look at each one after it.
 | `ask-claude-robot` | Ask Claude's robot: a small motion for each thinking line (moods), and lines of the running tool's area | #5556 |
 | `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), tried and not taken: the split stays (the page says why) | #5503 |
 | `controllers` | Controllers, an app to come: a Launchkey and an Xbox controller drawn, an action picked for each control, the pads lit as they would be; it opens with what was picked (the actions in a pane at the side), the bottom bar has the ways not taken | #5754 |
-| `maps-route` | Maps' sidebar with a route open, made clearer: three ways to put it together and the one there is now, on a long route that needs charging, a short one, one with four places and one with long names | #6079 |
+| `maps-route` | Maps' sidebar with a route open, made clearer; it opens with what was picked (a row a matter, opened by a click), the bottom bar has the ways not taken and the sidebar as it was, on a long route that needs charging, a short one, one with four places and one with long names | #6079 |
 | `photos` | Photos, a photo library to come: the timeline, zooming out, going years back, a photo open; it opens with what was picked, the bottom bar has the ways not taken | #5720 |
 | `podcasts` | Podcasts, an app to come: the same app in the window and on the phone, kept in step; it opens with what was picked, the strip over the bottom bar has the ways not taken | #5738 |
 | `studio-ipad` | Studio's controls on an iPad: the synth a row at a time with its curve, effects, the mixer, by several fingers; it opens with the size and grip picked, the bottom strip has the others | #5725 |
