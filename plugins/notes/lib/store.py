@@ -19,6 +19,7 @@ from tags import tags_of
 
 ROOT = Path(os.environ.get("NOTES_DIR") or Path.home() / "Notes")
 SUFFIX = ".md"
+TOP_MAX = 4000        # characters a listing's title and first line are looked for in
 EXCERPT_MAX = 120     # characters of a note's first line of text in a listing
 NAME_MAX = 80         # characters of a new note's file name, from its title
 
@@ -168,13 +169,23 @@ def modified(path):
     return datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds")
 
 
+def as_read(text):
+    """The text as whoever runs this may read it: with its codes hidden for Claude (hidden.py), told by all of it, as the
+    line alone doesn't say that 4821 is a PIN"""
+    if not os.environ.get("NIGHTDRIVE_MCP"):
+        return text
+    from hidden import read_as      # here: it needs config/mcp's mask, which the window's and a terminal's calls don't
+    return read_as(text)
+
+
 def brief(path, text=None):
     """A row of a listing: what tells notes apart, and where it is found: its folder ("" at the top) and its tags
     (tags.py)."""
     text = read_text(path) if text is None else text
     nid = note_id(path)
-    return {"id": nid, "title": title_of(path, text), "modified": modified(path),
-            "excerpt": excerpt(text), "size": path.stat().st_size,
+    top = as_read(text[:TOP_MAX])
+    return {"id": nid, "title": title_of(path, top), "modified": modified(path),
+            "excerpt": excerpt(top), "size": path.stat().st_size,
             "folder": nid.rpartition("/")[0], "tags": tags_of(text)}
 
 

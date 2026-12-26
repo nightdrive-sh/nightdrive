@@ -511,6 +511,23 @@ def mask(text):
     """text with its secrets hidden; anything else as it was."""
     if not isinstance(text, str) or not text:
         return text
+    found, text = marked(text)
+    return found.restore(text)
+
+
+def pieces(text):
+    """(what mask leaves of visible(text) as it is, before, between and after the marks; the marks between them)"""
+    found, text = marked(text)
+    words, at, marks = [], 0, []
+    for m in MARK.finditer(text):
+        words.append(text[at:m.start()])
+        marks.append(found.of(m)[0])
+        at = m.end()
+    return words + [text[at:]], marks
+
+
+def marked(text):
+    """(the marks, the text with them in it)"""
     found = Found()
     text = visible(text)
     text = re.sub("[\ue000\ue001]+", lambda m: found.mark(m.group(0)), text)   # the text's own, kept as they are
@@ -523,8 +540,7 @@ def mask(text):
     text = ibans(text, found)
     text = identity_codes(text, found)
     text = one_time_codes(text, found)
-    text = lone_passwords(text, found)
-    return found.restore(text)
+    return found, lone_passwords(text, found)
 
 
 def apply(data, paths):

@@ -47,7 +47,8 @@ def weigh(tool, rules, right, argv, stdin, always=False):
         return decision, None, None
     at = where(tool, argv, stdin)
     if at == "inside":
-        return "allow", free, None
+        # Held to the folders only when they are why it runs: with the area's own Allow it may tell of the others too
+        return "allow", None if decision == "allow" and not always else free, None
     if at == "outside":
         return decision, None, None
     return (min([decision, *values], key=STRICT.index), None,

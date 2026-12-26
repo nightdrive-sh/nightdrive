@@ -89,7 +89,7 @@ Only changes made through Notes count, not saves in Apostrophe or another editor
 | `echo TEXT \| notes create TITLE` | A new note, named after its title (`--folder F`: in that folder) |
 | `echo TEXT \| notes append NOTE` | The text added to the end of a note |
 | `echo TEXT \| notes write NOTE` | The note's whole text replaced, as the window saves (`--expect MD5`: only while it is still that text) |
-| `echo JSON \| notes correct NOTE` | Places in a note changed: `{"rev": …, "edits": [{"old": …, "new": …}]}`, `rev` from `notes read NOTE --json`; refused when the note has changed since |
+| `echo JSON \| notes correct` | Places in a note changed: `{"note": …, "rev": …, "edits": [{"old": …, "new": …}]}`, `rev` from `notes read NOTE --json`; refused when the note has changed since |
 | `notes rename NOTE TITLE` | A new title: the note's heading (`# …`, added when it has none) and its file name, in the same folder |
 | `notes trash NOTE` | The note to the trash, where Files puts it back |
 

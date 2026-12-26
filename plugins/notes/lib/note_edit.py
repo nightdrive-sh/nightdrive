@@ -7,12 +7,12 @@ notes_edit, which no other session has (mcp.json's env); and notes_correct, ever
                                                 its id), text} on stdin: the note changed, in one write
     notes correct [--json]                      {note, rev, edits} on stdin: places of any note changed, rev being
                                                 notes read --json's (#6069)
-    notes unchange [--json] --expect MD5 ID BACK   a change's undo, while the note is still as it left it
+    notes unchange [--json] --expect REV ID BACK   a change's undo, while the note is still as it left it
 
 Nothing of the user's is written over: only a note that was on show as they wrote may be changed, only while its file is
 the text the rev is of, and what they type meanwhile in the window is its own to settle (Keep mine, Keep theirs). Its
-title stays: a new one is notes_rename's, which names the file too. Claude reads the text with its codes hidden
-(config/mcp/mask.py), so a change that would write such a mark over what it hides is refused.
+title stays: a new one is notes_rename's, which names the file too. Claude reads the text with its codes hidden, and no
+change of its reaches those places (hidden.py).
 """
 
 import json
@@ -20,20 +20,15 @@ import os
 import re
 import secrets
 import sys
-from collections import Counter
-from pathlib import Path
 
 import note_chat
 import rename
 import store
+from hidden import OWN, Hidden, mask, rev, shows_secrets
 from store import NoteError
-
-sys.path.append(str(Path(__file__).resolve().parents[3] / "config/mcp"))
-import mask  # noqa: E402  (after the path above)
 
 BACKS = 100           # as many as the log of changes keeps (config/mcp/changes.py): the texts before the last changes, kept for their undo
 AROUND = 80           # characters on each side that tell where the cursor is
-HIDDEN = re.compile(r"\[[^\[\]\n]{0,40}hidden\]|•••• ?\d*")      # mask.py's marks
 BACK = re.compile(r"[0-9a-f]{16}")
 
 
@@ -85,7 +80,7 @@ def current():
     at = under_title(text)
     # A piece given apart must be in the whole as hidden: "4821" alone isn't known for a PIN
     body = hidden_body(text)
-    out = {"note": nid, "title": store.title_of(p, text), "rev": store.digest(text), "text": body, "selection": None}
+    out = {"note": nid, "title": store.title_of(p, text), "rev": rev(text), "text": body, "selection": None}
     span = selected(state, text)
     if state.get("lost") or state.get("selection") and not span:
         out["selection_lost"] = True
@@ -102,39 +97,25 @@ def current():
     return out
 
 
-def edited(body, edits, seen=None):
-    """The body with each edit's old text, found exactly once, replaced by its new. seen: the body as Claude may see it;
-    an old with a hidden place's own characters is not found, so trying numbers doesn't tell a code"""
+def edited(body, edits, place):
+    """The body, its hidden places held (hidden.py), with each edit's old text, found exactly once, replaced by its new"""
     if not isinstance(edits, list) or not edits:
         raise NoteError("edits is a list of {old, new}.")
     for i, e in enumerate(edits, 1):
         if not isinstance(e, dict) or not isinstance(e.get("old"), str) or not isinstance(e.get("new"), str) or not e["old"]:
             raise NoteError(f"Edit {i} needs old (text that is in the note) and new.")
-        found = body.count(e["old"])
-        if found and seen and e["old"] not in seen(body):
-            found = 0
+        found = 0 if place.places and OWN.search(e["old"]) else body.count(e["old"])
         if found != 1:
             raise NoteError(f"Nothing was changed: edit {i}'s old is in the note {found} times, and it must be there once, "
                             "word for word" + (". Give more of the text around it." if found else ", not a hidden place in it."))
-        body = body.replace(e["old"], e["new"])
+        body = body.replace(e["old"], own_words(e["new"], place))
     return body
 
 
-def marks(text):
-    return Counter(HIDDEN.findall(mask.mask(text)))
-
-
-def guarded(old, new, head):
-    """Refuses a text that has more of the marks that hide something than the note itself has written in it, and one
-    without a place they hide: Claude can't know what it took out. Also when only the word that tells it is a code went"""
-    for m in set(HIDDEN.findall(new)):
-        if new.count(m) > old.count(m):
-            raise NoteError(f"Nothing was changed: {m} would be written over what it hides from you. Change the text around "
-                            "that place with edits, and leave it as it is.")
-    gone = marks(head + old) - marks(head + new)
-    if gone:
-        raise NoteError(f"Nothing was changed: that takes out {', '.join(gone)}, a place hidden from you, or the words that "
-                        "tell what it is. Change the text around it with edits; the user can take it out themselves.")
+def own_words(text, place):
+    if place.places and OWN.search(text):
+        raise NoteError("Nothing was changed: the new text has characters that stand for what is hidden from you here.")
+    return text
 
 
 def change(asked):
@@ -148,14 +129,13 @@ def change(asked):
     if state.get("conflict") and nid == state.get("note"):
         raise NoteError("The user hasn't settled two versions of this note (Keep mine, Keep theirs): ask them to first.")
     _, text = read(nid)
-    if store.digest(text) != asked.get("rev"):
+    if not asked.get("rev") or rev(text) != asked["rev"]:
         raise NoteError(f"{nid} has changed since you read it, so nothing was changed: notes_open gives it as it is now.")
     at = under_title(text)
-    head, body = text[:at], text[at:]
-    crlf = windows_ends(body)
-    plain = (lambda s: s.replace("\r\n", "\n")) if crlf else (lambda s: s)
+    plain = (lambda s: s.replace("\r\n", "\n")) if windows_ends(text[at:]) else (lambda s: s)
+    head, body, place = held(plain(text[:at]), plain(text[at:]))
     if ways == ["edits"]:
-        new = edited(plain(body), asked["edits"], lambda b: hidden_body(plain(head) + b))
+        new = edited(body, asked["edits"], place)
     elif ways == ["selected"]:
         span = selected(state, text) if nid == state.get("note") else None
         if not span or span[0] < at:
@@ -163,13 +143,17 @@ def change(asked):
         if asked.get("selection") != selection_id(state):
             raise NoteError("Nothing was changed: the user has something else selected now than what you read (selection is "
                             "its id). notes_open gives it; for the earlier place, use edits.")
-        new = plain(text[at:span[0]]) + asked["selected"] + plain(text[span[1]:])
+        start, end = (place.at(len(plain(text[:p]))) for p in span)
+        if start is None or end is None:
+            raise NoteError("Nothing was changed: the selection cuts a place hidden from you. The user can change it.")
+        whole = head + body
+        new = whole[len(head):start] + own_words(asked["selected"], place) + whole[end:]
     else:
-        new = untitled(asked["text"], head)
-    done = finish(nid, text, at, new, asked["rev"])
+        new = untitled(own_words(asked["text"], place), head)
+    done = finish(nid, text, head, body, new, place)
     if ways == ["selected"]:
-        note_chat.select(state["selection"], span[0], len(done.pop("body")) - len(body) + span[1], done.pop("whole"))
-    return {k: v for k, v in done.items() if k not in ("body", "whole")}
+        note_chat.select(state["selection"], span[0], len(done["whole"]) - len(text) + span[1], done["whole"])
+    return {k: v for k, v in done.items() if k != "whole"}
 
 
 def correct(asked):
@@ -179,16 +163,39 @@ def correct(asked):
         raise NoteError("correct takes {note, rev, edits}.")
     nid = store.note_id(store.find(asked.get("note", "")))
     _, text = read(nid)
-    if store.digest(text) != asked.get("rev"):
+    if not asked.get("rev") or rev(text) != asked["rev"]:
         raise NoteError(f"{nid} has changed since you read it, so nothing was changed: notes_read gives it as it is now.")
     at = under_title(text)
     head, body = text[:at], text[at:]
     if windows_ends(body):
         head, body = head.replace("\r\n", "\n"), body.replace("\r\n", "\n")
-    hides = not shows_secrets()
-    new = edited(body, asked["edits"], (lambda b: hidden_body(head + b)) if hides else None)
-    done = finish(nid, text, at, new, asked["rev"], hides)
-    return {k: v for k, v in done.items() if k not in ("body", "whole")}
+    head, body, place = held(head, body, not shows_secrets())
+    done = finish(nid, text, head, body, edited(body, asked["edits"], place), place)
+    return {k: v for k, v in done.items() if k != "whole"}
+
+
+def title_kept(who, title):
+    """Refuses a new title of Claude's that takes out a hidden place, or the word that told one in the text ("Bank PIN")"""
+    kept(who, lambda text, place: rename.titled(text, own_words(" ".join(title.split()), place))[0])
+
+
+def end_kept(who, text):
+    """The same of text added at the note's end"""
+    kept(who, lambda was, place: was + ("" if not was or was.endswith("\n") else "\n") + own_words(text, place))
+
+
+def kept(who, done):
+    place = Hidden(store.find(who).read_bytes().decode("utf-8", "replace"), not shows_secrets())
+    place.written(done(place.held, place))
+
+
+def held(head, body, hides=True):
+    """The title and the text under it with the hidden places held, and what tells them (Hidden)"""
+    place = Hidden(head + body, hides)
+    at = place.at(len(head))
+    if at is None:
+        raise NoteError("Nothing was changed: a place hidden from you goes over the note's title. The user can change it.")
+    return place.held[:at], place.held[at:], place
 
 
 def windows_ends(body):
@@ -196,40 +203,23 @@ def windows_ends(body):
     return "\r\n" in body and "\n" not in body.replace("\r\n", "")
 
 
-def shows_secrets():
-    """Whether Access gives Claude codes and passwords as they are (run.environment's choices)"""
-    try:
-        return json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS") or "{}").get("secrets") is True
-    except (ValueError, AttributeError):
-        return False
-
-
-def title_kept(who, title):
-    """Refuses a new title of Claude's with a mark in it that stands for something in the old one"""
-    p = store.find(who)
-    old = rename.split_head(store.read_text(p))[1]
-    if not shows_secrets() and any(title.count(m) > old.count(m) for m in set(HIDDEN.findall(title))):
-        raise NoteError("Nothing was renamed: the title has a mark for what is hidden from you, which would be written over it. "
-                        "Leave the title as it is; the user can change it.")
-
-
-def finish(nid, text, at, new, rev, hides=True):
-    """A note's new text under its title written, once nothing is lost by it: the answer, with the body and the whole text"""
-    head, body = text[:at], text[at:]
+def finish(nid, text, head, body, new, place):
+    """A note's new text (held, as head and body are) under its title written, once nothing is lost by it: the answer, with
+    the whole text. text: the file's, which windows_ends() may tell to be otherwise than body"""
     if body.strip() and not new.strip():
         raise NoteError("That would empty the note, which isn't done from here: the user can move it to the trash.")
     if body.endswith("\n") and not new.endswith("\n"):
         new += "\n"
-    if hides:
-        guarded(body, new, head)
-    if windows_ends(body):
-        new = new.replace("\n", "\r\n")
     if head and not body:                       # its heading was all there was
         new = "\n" * (2 - min(2, len(head) - len(head.rstrip("\n")))) + new
-    if head + new == text:
+    whole = place.written(head + new)
+    at = under_title(text)
+    if windows_ends(text[at:]):                 # as the note has them, the title's own as they were
+        whole = text[:at] + whole[len(text[:at].replace("\r\n", "\n")):].replace("\n", "\r\n")
+    if whole == text:
         raise NoteError("That leaves the note as it is.")
     back = put_aside(text)
-    return dict(written(nid, head + new, rev), back=back, body=new, whole=head + new)
+    return dict(written(nid, whole, text), back=back, whole=whole)
 
 
 def untitled(text, head):
@@ -239,10 +229,10 @@ def untitled(text, head):
     return rest.lstrip("\n") if own and first.strip() == own else text
 
 
-def written(nid, text, expect):
+def written(nid, text, was):
     import notes        # here: notes.py runs this module
-    return dict({k: v for k, v in notes.write(nid, text, expect=expect).items() if k in ("id", "title", "folder")},
-                rev=store.digest(text))
+    return dict({k: v for k, v in notes.write(nid, text, expect=store.digest(was)).items() if k in ("id", "title", "folder")},
+                rev=rev(text))
 
 
 def backs():
@@ -264,9 +254,9 @@ def unchange(nid, back, expect):
     if not BACK.fullmatch(back) or not (backs() / back).is_file():
         raise NoteError("The text before that change isn't kept any more.")
     _, text = read(nid)
-    if store.digest(text) != expect:
+    if expect not in (rev(text), store.digest(text)):       # the MD5: a change's from before #6069
         raise NoteError(f"{nid} has changed since, so it's left as it is (⌘Z in the note takes back its last changes).")
-    return written(nid, (backs() / back).read_bytes().decode("utf-8"), expect)
+    return written(nid, (backs() / back).read_bytes().decode("utf-8"), text)
 
 
 def main(command, rest, out):
@@ -283,5 +273,5 @@ def main(command, rest, out):
             raise NoteError("change takes {note, rev, and one of edits, selected, text} as JSON on stdin, correct {note, rev, edits}.")
         return out((change if command == "change" else correct)(asked), as_json, lambda r: f"Changed {r['id']}")
     if len(words) != 4 or words[0] != "--expect":
-        raise NoteError("Usage: notes unchange --expect MD5 ID BACK (as change --json gives them)")
+        raise NoteError("Usage: notes unchange --expect REV ID BACK (as change --json gives them)")
     return out(unchange(words[2], words[3], words[1]), as_json, lambda r: f"Took back the change in {r['id']}")

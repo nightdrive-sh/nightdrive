@@ -17,6 +17,7 @@ import os
 import re
 from pathlib import Path
 
+import limit
 import store
 
 # As the editor reads a picture (kit/LiveMarkdown.js IMAGE): ![alt](path "title"), the path without spaces
@@ -105,7 +106,8 @@ def carry(old, new, text):
 
     def relink(m):
         p = local(m.group(2), old.parent)
-        if p is None or not (p in where or os.path.lexists(p)):
+        # Under a limit every link is written anew: one left as it was would tell Claude there's no such file outside
+        if p is None or not (p in where or limit.current() is not None or os.path.lexists(p)):
             return m.group(0)
         return f"![{m.group(1)}]({link(where.get(p, p), new.parent)}{m.group(3)})"
 

@@ -382,8 +382,38 @@ class Masked(Case):
 
     def test_a_title(self):
         self.put("Shared/Pin.md", "# PIN 4829\n\nx\n")
-        self.refused("notes_rename", "hidden from you", note="Shared/Pin.md", title="Bank PIN [code hidden]")
+        self.refused("notes_rename", "hides from you", note="Shared/Pin.md", title="Bank PIN [code hidden]")
         self.assertIn("4829", (self.notes / "Shared/Pin.md").read_text())
+
+
+    def test_answers_and_guesses(self):
+        """The review's: no change's answer gives the code, nor does a search or a title tell it"""
+        self.put("Shared/Gate.md", "# Gate PIN\n\n4821\n")
+        answers = [self.free("notes_append", note="Shared/Gate.md", text="x"),
+                   self.free("notes_move", note="Shared/Gate.md", folder="Shared/Topics"),
+                   self.free("notes_rename", note="Shared/Topics/Gate.md", title="My Gate PIN"),
+                   self.free("notes_search", query="gate", folder="Shared"), self.free("notes_list", folder="Shared")]
+        self.assertNotIn("4821", json.dumps(answers))
+        self.assertNotIn("md5", json.dumps(answers))
+        found = [self.free("notes_search", query=q, folder="Shared")["count"] for q in ("4821", "4822")]
+        self.assertEqual(found, [0, 0])
+        self.refused("notes_rename", "hidden from you", note=answers[2]["id"], title="Gate")
+
+
+class Reach(Case):
+    def test_a_moved_notes_links_tell_nothing(self):
+        self.put("Private/Divorce.md", "x\n")
+        self.put("Shared/Links.md", "# Links\n\n![a](../Private/Divorce.md) ![b](../Private/Nope.md)\n")
+        self.free("notes_move", note="Shared/Links.md", folder="Shared/Topics")
+        self.assertIn("![a](../../Private/Divorce.md) ![b](../../Private/Nope.md)",
+                      (self.notes / "Shared/Topics/Links.md").read_text())
+
+    def test_with_reads_allowed_a_folder_tells_of_the_rest(self):
+        self.put("Private/Diary.md", "x\n")
+        self.level("allow", "ask", "ask")
+        both = [json.dumps(self.free("notes_list", **k)["folders"]) for k in ({}, {"folder": "Shared"})]
+        self.assertEqual(*both)
+        self.assertIn("Private", both[0])
 
 
 class Bound(unittest.TestCase):

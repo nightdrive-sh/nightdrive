@@ -95,19 +95,28 @@ def search(query, limit, folder=""):
     for p, text, row in store.each_note():
         if not folders.under(folder, row["folder"]):
             continue
-        hay = (row["title"] + "\n" + text).lower()
-        if all(w in hay for w in words):
+        if not has_words(row["title"] + "\n" + text, words):
+            continue
+        shown = store.as_read(text)      # Claude finds nothing by a code it doesn't get: the count would tell a guess right
+        if shown is text or has_words(row["title"] + "\n" + shown, words):
+            text = shown
             lines = [ln.strip() for ln in text.splitlines() if any(w in ln.lower() for w in words) and ln.strip()]
             found.append(dict(row, lines=lines[:MATCH_LINES]))
     return {"query": query, "count": len(found), "notes": found[:limit]}
 
 
+def has_words(text, words):
+    text = text.lower()
+    return all(w in text for w in words)
+
+
 def read(who):
-    """rev: the text's MD5 as the file has it (\\r\\n and all), read in the same look as the text."""
+    """rev: names the text as the file has it (its line ends too), read in the same look as the text, for notes correct"""
+    from hidden import rev      # here: it needs config/mcp's mask, which the other commands don't
     p = store.find(who)
     whole = p.read_bytes().decode("utf-8", "replace")
     text = whole.replace("\r\n", "\n").replace("\r", "\n")     # as a text file is read
-    return dict(store.brief(p, text), path=str(p), text=text, rev=digest(whole))
+    return dict(store.brief(p, text), path=str(p), text=text, rev=rev(whole))
 
 
 def create(title, text, untitled=False, folder="", once=False):
@@ -415,7 +424,11 @@ def main(argv):
         if not md5:     # Claude's notes_create in Notes' own conversation: its card there (#5471); the window's has md5
             note_chat.claude_chat.added_here(note_chat.KEY, [(made["id"], made["title"])])
     elif command == "append":
-        out(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")
+        text = stdin_text()
+        if os.environ.get("NIGHTDRIVE_MCP"):
+            import note_edit    # here: it needs config/mcp's mask, which the other commands don't
+            note_edit.end_kept(arg, text)
+        out(append(arg, text), as_json, lambda n: f"Added to {n['id']}")
     elif command == "unappend":
         # Positional, not joined as hashed() does: NOTE may have spaces, and BEFORE and AFTER come after it
         plain = [a for a in rest if a != "--json"]

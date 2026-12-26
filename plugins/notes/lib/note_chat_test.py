@@ -26,6 +26,7 @@ TMP = tempfile.TemporaryDirectory()
 NOTES = Path(TMP.name) / "Notes"
 os.environ.update(HOME=TMP.name, NOTES_DIR=str(NOTES), XDG_STATE_HOME=f"{TMP.name}/state")
 sys.path.insert(0, str(HERE))
+import hidden  # noqa: E402
 import note_chat  # noqa: E402
 import note_edit  # noqa: E402
 import notes  # noqa: E402
@@ -135,7 +136,7 @@ class Reads(Case):
 
     def test_the_note(self):
         now = self.show()
-        self.assertEqual((now["note"], now["title"], now["rev"]), ("Plan.md", "Plan", md5(PLAN)))
+        self.assertEqual((now["note"], now["title"], now["rev"]), ("Plan.md", "Plan", hidden.rev(PLAN)))
         self.assertEqual(now["text"], PLAN.removeprefix("# Plan\n\n"))
         self.assertIsNone(now["selection"])
 
@@ -173,7 +174,7 @@ class Changes(Case):
         self.show()
         r = self.change(edits=[{"old": "before Friday", "new": "by Thursday"}, {"old": "The summer trip is open.\n", "new": ""}])
         self.assertEqual(self.plan.read_text(), "# Plan\n\nBook the room 🎉 by Thursday.\n\n")
-        self.assertEqual(r["rev"], md5(self.plan.read_text()))
+        self.assertEqual(r["rev"], hidden.rev(self.plan.read_text()))
         note_edit.unchange(r["id"], r["back"], r["rev"])
         self.assertEqual(self.plan.read_text(), PLAN)
 
@@ -240,9 +241,9 @@ class Changes(Case):
     def test_only_what_was_on_show(self):
         self.show()
         other = NOTES / "Other.md"
-        self.refused("hasn't been open", path=other, note="Other.md", rev=md5(other.read_text()), text="x")
+        self.refused("hasn't been open", path=other, note="Other.md", rev=hidden.rev(other.read_text()), text="x")
         note_chat.show_note("Other.md")          # the user goes on to another: the first may still be finished
-        self.change(rev=md5(PLAN), text="Short.")
+        self.change(rev=hidden.rev(PLAN), text="Short.")
         self.assertEqual(self.plan.read_text(), "# Plan\n\nShort.\n")
 
     def test_after_a_rename(self):
@@ -307,7 +308,7 @@ class Changes(Case):
         self.show()
         found, _ = registry.read_file(HERE.parent / "mcp.json", HERE.parent, "notes")
         tool = next(t for t in found if t.name == "notes_edit")
-        args = {"note": "Plan.md", "rev": md5(PLAN), "text": "Short."}
+        args = {"note": "Plan.md", "rev": hidden.rev(PLAN), "text": "Short."}
         registry.run.check(tool, args)
         answer = registry.run.run(tool, args)
         self.assertEqual(self.plan.read_text(), "# Plan\n\nShort.\n")
