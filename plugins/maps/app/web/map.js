@@ -8,6 +8,7 @@ import { redrawHere, setHere } from './here.js'
 import { OTHER, redraw, setRoute, setStep } from './route.js'
 import { answerCounts, redrawCounts } from './gather.js'
 import { drawServices, redrawServices, serviceAt, setService, setServices } from './services.js'
+import { drawTraffic, redrawTraffic, setIncident, setTraffic, trafficAt } from './traffic.js'
 
 let tell = () => {}, box = null, more = {}
 let map = null, look = null, pinned = null, marks = [], ends = null
@@ -41,6 +42,8 @@ function asked({ x, y }, at, mark, right = false) {
     if (service) return service.group || tell({ service: service.id, menu })
     const charger = chargerAt(map, { x, y })
     if (charger) return charger.group || tell({ charger, menu })
+    const incident = trafficAt(map, { x, y })
+    if (incident) return tell({ traffic: incident, menu })
     // Another way there than the one picked
     const way = map.getLayer(OTHER) && map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: [OTHER] })[0]
     if (way) return tell({ way: way.properties.i })
@@ -77,7 +80,7 @@ function open(view) {
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
     map.on('click', clicked)
     map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat, markOf(e.originalEvent.target), true) })
-    map.on('style.load', () => { drawPills(map, look); drawServices(map, look); redraw(map); redrawHere(map); redrawChargers(map); redrawServices(map) })
+    map.on('style.load', () => { drawPills(map, look); drawServices(map, look); drawTraffic(map, look); redraw(map); redrawHere(map); redrawChargers(map); redrawServices(map); redrawTraffic(map) })
     map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand
     map.on('zoom', () => zoomMarks(map))
@@ -98,7 +101,7 @@ export const maps = {
     },
     restyle(given) {
         look = given
-        if (map) { map.setStyle(style(look, look.font, look.lang)); drawPills(map, look); drawServices(map, look); redrawCounts(map, look); lookMarks(map, look) }
+        if (map) { map.setStyle(style(look, look.font, look.lang)); drawPills(map, look); drawServices(map, look); drawTraffic(map, look); redrawCounts(map, look); lookMarks(map, look) }
         drawPin(pinned)
         drawEnds(map, ends, look)
     },
@@ -128,6 +131,9 @@ export const maps = {
     // The services searched for, and the picked one of them, as services.js takes them, or null
     services(given) { setServices(map, given, look) },
     service(given) { setService(map, given) },
+    // The disturbances of the traffic, and the picked one of them, as traffic.js takes them, or null
+    traffic(given) { setTraffic(map, given, look) },
+    incident(given) { setIncident(map, given) },
     // Where this computer is (here.js), or null. At a Place, its dot is that one's mark: picked too
     here(given) { setHere(map, given); pickMark(map) },
     // Gone, with its graphics memory: the view it was in has closed, and start() makes another

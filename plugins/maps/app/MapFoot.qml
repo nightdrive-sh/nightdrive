@@ -5,7 +5,8 @@ import "MapMath.js" as M
 
 // The map's foot: the scale at the left, and at the right whose map it is. The credit is OpenStreetMap's licence's and
 // OpenFreeMap's terms' own condition: always in sight, with its links. So is the route's over it, with the link to
-// fix the map, and the charging points' (Fintraffic's CC BY 4.0).
+// fix the map, and the charging points' (Fintraffic's CC BY 4.0). Over them those of the disturbances of the traffic, as their sources give
+// them (lib/traffic.py: { text, url, licence, licence_url }).
 Item {
     id: root
     required property QtObject c
@@ -13,12 +14,20 @@ Item {
     property var view: null
     property bool routed: false         // a route is on the map
     property bool charging: false       // the charging points are
+    property var traffic: []            // the credits of the traffic's sources in view
     readonly property color ink: light ? "#3a3540" : c.text
     readonly property color ground: light ? "#ccffffff" : Qt.rgba(c.solid.r, c.solid.g, c.solid.b, 0.75)
     readonly property var scale: view ? M.scale(view, 110, Prefs.imperial) : null
     height: 38
     // The credits have to be readable while what they are of shows: how far up they go, with a gap
-    readonly property real creditRoom: height + 8 + (routed && charging ? 38 : routed || charging ? 15 : 0)
+    readonly property real creditRoom: height + 8 + (over.length ? 23 * over.length - 8 : 0)
+    function link(url, text) { const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); return '<a href="' + esc(url) + '">' + esc(text) + "</a>" }
+    // Those over the map's own, from the lowest up
+    readonly property var over: [
+        routed ? "Route: " + link("https://github.com/valhalla/valhalla", "Valhalla") + ", " + link("https://www.fossgis.de", "FOSSGIS") + " · " + link("https://www.openstreetmap.org/fixthemap", "Fix the map") : "",
+        charging ? "Charging points: " + link("https://www.digitraffic.fi/en/road-traffic/afir/", "Fintraffic / digitraffic.fi") + ", " + link("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0") : "",
+        traffic.length ? "Traffic: " + traffic.map(t => link(t.url, t.text) + ", " + link(t.licence_url, t.licence)).join(" · ") : ""
+    ].filter(t => t)
 
     Rectangle {
         visible: !!root.scale
@@ -56,16 +65,14 @@ Item {
             HoverHandler { cursorShape: words.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
         }
     }
-    Credit {
-        visible: root.charging
-        y: root.routed ? -38 : -15
-        text: 'Charging points: <a href="https://www.digitraffic.fi/en/road-traffic/afir/">Fintraffic / digitraffic.fi</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
-    }
-    Credit {
-        visible: root.routed
-        y: -15
-        text: 'Route: <a href="https://github.com/valhalla/valhalla">Valhalla</a>, <a href="https://www.fossgis.de">FOSSGIS</a>'
-            + ' · <a href="https://www.openstreetmap.org/fixthemap">Fix the map</a>'
+    Repeater {
+        model: root.over
+        delegate: Credit {
+            required property string modelData
+            required property int index
+            y: -15 - 23 * index
+            text: modelData
+        }
     }
     Credit {
         y: 8

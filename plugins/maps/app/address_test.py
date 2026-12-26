@@ -35,7 +35,7 @@ class Address(unittest.TestCase):
                 at = {"view": {"lat": 65.0, "lng": 25.5, "zoom": 12}, "shade": ""}
                 (home / ".local/state/maps").mkdir(parents=True, exist_ok=True)
                 (home / ".local/state/maps/place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "TZ": "Asia/Kolkata", "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9",
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "TZ": "Asia/Kolkata", "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9",
                                                          "MAPS_NOMINATIM": base, "MAPS_TESTS": "1" if tests else ""}, stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
         app.until(lambda s: len(s["nav"]) == 3 and self.where(app).get("zoom"))

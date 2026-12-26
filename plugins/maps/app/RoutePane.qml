@@ -12,9 +12,12 @@ ColumnLayout {
     required property QtObject c
     required property QtObject route
     property QtObject ideas: null       // SuggestStops
+    required property QtObject traffic
     property int index: -1              // the row of the sidebar's the keys are on
     property bool active: false
     readonly property int ways: route.places.length      // the rows before the ways
+    readonly property int jams: ways + route.routes.length      // and before the traffic's, then the charging stops
+    readonly property int planned: jams + traffic.count
     signal shown(int index)
     signal removed(int index)           // one of the places
     signal addAsked()
@@ -114,6 +117,15 @@ ColumnLayout {
     }
     Loader {
         Layout.fillWidth: true
+        active: !root.route.picking && !!root.route.way && (root.traffic.count > 0 || root.traffic.words !== ""); visible: active
+        sourceComponent: RouteTraffic {
+            c: root.c; traffic: root.traffic
+            at: root.index - root.jams; active: root.active
+            onShown: i => root.shown(root.jams + i)
+        }
+    }
+    Loader {
+        Layout.fillWidth: true
         Layout.leftMargin: root.c.inset + 12; Layout.rightMargin: root.c.inset; Layout.topMargin: 8; Layout.bottomMargin: 4
         active: !!root.ideas && !root.route.picking && !!root.route.way; visible: active
         sourceComponent: SuggestBar { c: root.c; ideas: root.ideas }
@@ -124,8 +136,8 @@ ColumnLayout {
         active: !!root.route.plan && root.route.plan.needed; visible: active
         sourceComponent: ChargeProposal {
             c: root.c; plan: root.route.plan
-            at: root.index - root.ways - root.route.routes.length; active: root.active
-            onShown: i => root.shown(root.ways + root.route.routes.length + i)
+            at: root.index - root.planned; active: root.active
+            onShown: i => root.shown(root.planned + i)
             onAdded: root.chargingAsked()
         }
     }

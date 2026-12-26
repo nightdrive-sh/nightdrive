@@ -20,7 +20,7 @@ PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
 FILES = {
     **{f"maps/{n}": os.path.join(WEB, n) for n in (
         "map.js", "map.css", "chargers.js", "gather.js", "here.js", "ink.js", "marks.js", "palette.js", "route.js", "services.js",
-        "style.js", "vendor/maplibre-gl.mjs", "vendor/maplibre-gl-worker.mjs", "vendor/LICENSE.txt")},
+        "style.js", "traffic.js", "vendor/maplibre-gl.mjs", "vendor/maplibre-gl-worker.mjs", "vendor/LICENSE.txt")},
     "maps/osmwords.json": os.path.join(MAPS, "lib/osmwords.json"),
     "maps/kinds.json": os.path.join(MAPS, "lib/kinds.json"),
     "maps/zones.json": ZONES,

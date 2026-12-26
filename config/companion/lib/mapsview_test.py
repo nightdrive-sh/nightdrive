@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../plugins/maps/lib")]
 import mapsfiles  # noqa: E402
 import mapsview  # noqa: E402
 import mapsview_demo  # noqa: E402
@@ -49,6 +49,23 @@ class Requests(unittest.TestCase):
                 self.assertEqual(400, c.post(["save", "more"], PLACE)[0])
                 self.assertEqual(400, c.post(["save"], ["x"])[0])
                 self.assertEqual(404, c.get(["x"])[0])
+
+    def test_the_traffic(self):
+        """The layer of plugins/maps/lib/traffic.py's sources, and only that it is the same when it is"""
+        import traffic_service
+        env, asked = traffic_service.start(self)
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home, "XDG_CACHE_HOME": f"{home}/cache", **env}):
+            c = mapsview.Computer()
+            code, got = c.get(["traffic", "24.9,60.1,25,60.2"])
+            self.assertEqual((200, {"accident", "closed", "roadwork", "other"}), (code, {i["kind"] for i in got["items"]}))
+            self.assertEqual((200, {"same": True}), c.get(["traffic", "24.9,60.1,25,60.2", got["stamp"]]))
+            self.assertEqual(got["stamp"], c.get(["traffic", "24.9,60.1,25,60.2", "older"])[1]["stamp"])
+            many = len(asked)
+            for bad in (["traffic"], ["traffic", "--help"], ["traffic", "1,2,3"], ["traffic", "1,2,3,4", "x", "y"], ["route", "1,2,3,4"]):
+                self.assertEqual(404, c.get(bad)[0], bad)
+            self.assertEqual(many, len(asked))
+            theirs = mapsview_demo.Demo().get(["traffic", "24.9,60.1,25,60.2"])[1]
+            self.assertEqual((set(got), set(got["items"][0]), set(got["sources"][0])), (set(theirs), set(theirs["items"][0]), set(theirs["sources"][0])))
 
     def test_one_sent_again_is_done_once(self):
         with tempfile.TemporaryDirectory() as home:

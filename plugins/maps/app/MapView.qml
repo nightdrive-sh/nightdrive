@@ -14,7 +14,7 @@ Item {
     required property QtObject c
     property bool light: false
     readonly property var look: ({ light: light, ground: String(c.solid), primary: String(c.primary), text: String(c.text),
-                                   go: String(c.ok), goDark: String(Qt.darker(c.ok, 1.7)), busy: Charge.TAKEN, stop: String(c.danger), stopDark: String(Qt.darker(c.danger, 1.45)), faint: String(c.dim),
+                                   go: String(c.ok), goDark: String(Qt.darker(c.ok, 1.7)), warn: String(c.warning), warnDark: String(Qt.darker(c.warning, 1.6)), busy: Charge.TAKEN, stop: String(c.danger), stopDark: String(Qt.darker(c.danger, 1.45)), faint: String(c.dim),
                                    font: Theme.font.replace(/ Variable$/, ""), icons: Icons.familyMedium, lang: Qt.locale().name.split("_")[0] })
     // Quickshell's part of a WebEngineView (shell.qml's pragma) sets this once it has made one possible
     readonly property bool canDraw: Quickshell.env("QS_WEBENGINE") === "1"
@@ -49,6 +49,10 @@ Item {
     property var charger: null          // the picked one of them
     property var services: null         // those searched for, as web/services.js takes them, null for none
     property var service: null          // the picked one of them
+    property var traffic: null          // the disturbances of the traffic as web/traffic.js takes them, null for none (Traffic.qml's, as the rest of these)
+    property var incident: null         // the picked one of them
+    property bool trafficked: false     // they are on
+    property var trafficCredits: []
     // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
     property real coverLeft: 0
     property real coverFoot: 0
@@ -82,6 +86,8 @@ Item {
     signal chargersAsked()              // their button
     signal chargerAsked(var at, var menu)      // a click on one: { lng, lat }; menu as above
     signal serviceAsked(string id, var menu)   // a click on one searched for
+    signal trafficToggled()             // the disturbances' button
+    signal trafficAsked(string id)      // a click on one
     signal wayAsked(int index)          // a click on another way of the route's
 
     // Where it was last (AppPlace), or null on a first start: then Home, or the time zone's city
@@ -91,7 +97,7 @@ Item {
         if (!view && !homeKnown) return
         if (!view) view = home ? { lng: home.lng, lat: home.lat, zoom: 13 } : M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers(); showCharger(); showServices(); showService(); showHere(); showPicked() }
+        if (canDraw) { web.item.run("start", look, view); showPin(); showMarks(); showWay(); showEnds(); showStep(); showChargers(); showCharger(); showServices(); showService(); showTraffic(); showIncident(); showHere(); showPicked() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -158,6 +164,10 @@ Item {
     onServicesChanged: showServices()
     function showService() { if (canDraw && ready) web.item.run("service", service) }
     onServiceChanged: showService()
+    function showTraffic() { if (canDraw && ready) web.item.run("traffic", traffic) }
+    onTrafficChanged: showTraffic()
+    function showIncident() { if (canDraw && ready) web.item.run("incident", incident) }
+    onIncidentChanged: showIncident()
     function showHere() { if (canDraw && ready) web.item.run("here", here) }
     onHereChanged: showHere()
     // A route whole, under the search and beside the zoom buttons
@@ -200,6 +210,7 @@ Item {
         if (m.mark) markAsked(m.mark, m.menu || null)
         if (m.charger) chargerAsked(m.charger, m.menu || null)
         if (m.service) serviceAsked(m.service, m.menu || null)
+        if (m.traffic) trafficAsked(m.traffic)
         if (m.way !== undefined) wayAsked(m.way)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }
@@ -269,8 +280,9 @@ Item {
             Tool { glyph: "minus"; tip: "Zoom out"; keys: "−"; onClicked: root.zoomBy(-1) }
             Tool { glyph: root.seeking ? "loader-circle" : "locate-fixed"; spinning: root.seeking; tip: "My location"; keys: "⇧L"; picked: !!root.here; onClicked: root.hereAsked() }
             Tool { glyph: "ev-charger"; tip: "Charging points"; keys: "e"; picked: root.layered; onClicked: root.chargersAsked() }
+            Tool { glyph: "traffic-cone"; tip: "Accidents and road works"; keys: "⇧T"; picked: root.trafficked; onClicked: root.trafficToggled() }
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }
-    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: !!root.chargers; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: !!root.chargers; traffic: root.trafficCredits; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
 }

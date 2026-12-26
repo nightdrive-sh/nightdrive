@@ -180,7 +180,7 @@ class MapsPage(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        env = {"HOME": tmp.name, "XDG_DATA_HOME": str(self.home / "data"), "XDG_CACHE_HOME": str(self.home / "cache"), "NIGHTDRIVE_PLACES_WIFI": ""}
+        env = {"HOME": tmp.name, "XDG_DATA_HOME": str(self.home / "data"), "XDG_CACHE_HOME": str(self.home / "cache"), "NIGHTDRIVE_PLACES_WIFI": "", "MAPS_TRAFFIC": ""}
         patch = mock.patch.dict(os.environ, env)
         patch.start()
         self.addCleanup(patch.stop)

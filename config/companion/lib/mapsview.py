@@ -4,6 +4,8 @@ one made at the desk.
 
     GET  /api/maps                   {host, places, settings}: the list as the window's sidebar has it, Home and Work first, and those
                                      of Maps' settings that hold on the page too (plugins/maps/lib/prefs.py)
+    GET  /api/maps/traffic/W,S,E,N[/SEEN]      the traffic's disturbances for the map (plugins/maps/lib/traffic.py's layer, #6064) and their `stamp`;
+                                     only {same: true} when that is SEEN, as the page asks every other minute
     POST /api/maps/save {place}      a new one, or {key, name …, was, whole} changes one
     POST /api/maps/remove {key}
     POST /api/maps/address {which, lat, lng, address, move}      Home's or Work's
@@ -15,11 +17,14 @@ Each POST has op, an id of the page's own for the change. The phone may lose the
 before it hears so: the same op again gets the same answer, and isn't done twice.
 
 The map, the search and a place's details aren't the computer's: the page gets those from the map services itself
-(web/mapsnet.js), so they work with the computer off. The places go to nobody else: not to the Hub's copies
+(web/mapsnet.js), so they work with the computer off. The disturbances are, as each country's come from a source of its own, in a shape of its own:
+the computer knows them, and the page only what lib/traffic.py makes of them. The places go to nobody else: not to the Hub's copies
 (snapshot.py), a log or Claude.
 """
+import hashlib
 import json
 import os
+import re
 import socket
 import subprocess
 import threading
@@ -29,6 +34,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]
 COMMAND = REPO / "plugins/maps/lib/favourites.py"
 SETTINGS = REPO / "plugins/maps/lib/prefs.py"
+TRAFFIC = REPO / "plugins/maps/lib/traffic.py"
+BOX = re.compile(r"-?\d{1,3}(\.\d{1,6})?(,-?\d{1,3}(\.\d{1,6})?){3}")
 KEPT = 200              # changes whose answers are remembered
 TIMEOUT = 40            # s: `places` alone has 30 there
 WHICH = ("home", "work")
@@ -89,6 +96,10 @@ class Computer:
         except (Refused, Failed):
             return None
 
+    def traffic(self, box):
+        """{items, sources, kinds, covers}"""
+        return run("layer", box, command=TRAFFIC)
+
     def change(self, args, given):
         return run(*args, given=given)
 
@@ -105,11 +116,18 @@ class Computer:
 
     def get(self, parts):
         """(code, body)"""
-        if parts:
+        on_traffic = len(parts) in (2, 3) and parts[0] == "traffic" and BOX.fullmatch(parts[1])
+        if parts and not on_traffic:
             return 404, {"error": "No such page"}
         if not COMMAND.is_file():
             return 404, {"error": "This computer has no Maps"}
         try:
+            if on_traffic:
+                got = self.traffic(parts[1])
+                # When it was read isn't in it, which each turn changes
+                told = [got["items"], [{k: v for k, v in s.items() if k != "read"} for s in got["sources"]], got["kinds"]]
+                stamp = hashlib.sha256(json.dumps(told).encode()).hexdigest()[:16]
+                return 200, {"same": True} if parts[2:] == [stamp] else {**got, "stamp": stamp}
             return 200, {"host": host(), "places": self.places(), "settings": self.settings()}
         except (Refused, Failed) as e:
             return 502, {"error": str(e)}

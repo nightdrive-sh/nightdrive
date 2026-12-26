@@ -13,6 +13,7 @@ AppSidebar {
     required property QtObject chargers
     required property QtObject services
     property QtObject ideas: null       // SuggestStops
+    required property QtObject traffic
     property bool charging: false       // a route's chargers show in its steps' place
     property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
     signal sideAsked(bool charging)
@@ -26,7 +27,7 @@ AppSidebar {
     signal stopAsked()                  // another is wanted
     signal chargingAsked()              // the charging stops proposed are wanted
     signal returnAsked()                // the way back to its start too
-    readonly property int under: route.places.length + route.routes.length + route.planned.length     // where the steps begin among the rows
+    readonly property int under: route.places.length + route.routes.length + traffic.count + route.planned.length     // where the steps begin among the rows
     signal picked(int index)            // by a click; the keys' pick comes through AppKeys
     signal menuAsked(var place, bool recent, point at)      // a right click: PlaceMenu, at a point of the window's
     title: "Maps"
@@ -68,7 +69,7 @@ AppSidebar {
     Part {
         shows: root.route.open && !root.serving
         sourceComponent: RoutePane {
-            c: root.c; route: root.route; ideas: root.ideas
+            c: root.c; route: root.route; ideas: root.ideas; traffic: root.traffic
             index: root.steps ? root.index : -1; active: root.activeFocus
             onShown: i => root.picked(i)
             onRemoved: i => root.stopRemoved(i)

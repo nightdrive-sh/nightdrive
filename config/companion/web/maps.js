@@ -23,6 +23,7 @@ import * as H from "./mapshere.js";
 import * as M from "./mapsmap.js";
 import { creditHtml, factsHtml, isOne, need } from "./mapscharging.js";
 import * as near from "./mapsnear.js";
+import * as T from "./mapstraffic.js";
 import * as kinds from "./mapskinds.js";
 
 const TYPING_MS = 300;         // a pause in the typing before the service is asked, a little over the desktop's
@@ -34,7 +35,7 @@ const LOW_PX = 240, BESIDE_PX = 560;    // lower than this (a phone on its side,
 const STREET = 16, AROUND = 13;         // how close the map goes to where the device is: alone, and with services or charging points (a phone: 2 km across; the widest iPad still within a search's tiles)
 const HINT = "Search for a place or address";
 let closing = 0;
-let view = null;               // { el, body, place, busy, trouble, hours, words, found, wrong, giving, stop, drawer, listTop }
+let view = null;               // { el, body, place, incident (one of the traffic's), busy, trouble, hours, words, found, wrong, giving, stop, drawer, listTop }
 
 export function openMaps(place) {
   if (view) return;
@@ -45,11 +46,11 @@ export function openMaps(place) {
   el.setAttribute("role", "dialog");
   el.innerHTML = frameHtml({
     title: "Maps", label: "Your places", back: backButton(),
-    actions: `${H.can ? '<button class="af-tool mv-here"></button>' : ""}<button class="af-tool mv-ev" aria-label="Charging points">${glyph("ev-charger")}</button><button class="af-tool mv-light"></button>`,
+    actions: `${H.can ? '<button class="af-tool mv-here"></button>' : ""}<button class="af-tool mv-ev" aria-label="Charging points">${glyph("ev-charger")}</button><button class="af-tool mv-jams" aria-label="Accidents and road works">${glyph("traffic-cone")}</button><button class="af-tool mv-light"></button>`,
     body: `<div class="mv-body af-float"><div class="mv-map"></div><div class="mv-edge"></div><div class="mv-say" hidden></div><div class="mv-where" role="status" hidden></div>
       <div class="mv-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> ·
         <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> ·
-        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a><span class="mv-ev-credit" hidden>${creditHtml}</span></div>
+        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a><span class="mv-ev-credit" hidden>${creditHtml}</span><span class="mv-jams-credit" hidden></span></div>
       <button class="pill mv-area" data-near="area" hidden></button>
       <section class="mv-list" aria-label="Nearby" hidden></section>
       <div class="mv-found" hidden></div>${searchHtml({ placeholder: HINT, label: HINT })}
@@ -133,6 +134,7 @@ async function start(place) {
     marks = "";
     near.forget();
     H.forget();
+    T.begin({ render, size, trouble: words => toast(words) });
     render();
     if (place) pick(place); else if (H.here()) toHere(H.here());         // found before the map was there
   } catch (e) {
@@ -144,7 +146,9 @@ async function start(place) {
 function heard(said) {
   if (!view) return;
   if (near.heard(said)) return;
-  if (said.still && near.on()) render();
+  if (said.still) T.looked();
+  if (said.still && (near.on() || T.on())) render();
+  if (said.traffic) return incident(T.find(said.traffic));
   if (said.broken) { view.broken = said.broken; render(); }
   if (said.mark) { const p = data.places.find(f => f.key === said.mark); if (p) pick(p, { still: true }); }
   if (said.asked) tapped(said.asked);
@@ -160,6 +164,7 @@ function end() {
   const { el, stop } = view;
   stop?.abort();
   near.close();
+  T.close();
   kinds.close();
   H.clear();
   need(false);
@@ -169,8 +174,9 @@ function end() {
 }
 addEventListener("online", () => {
   if (!view) return;
-  if (M.map.failed) { M.again(); marks = ""; near.forget(); H.forget(); render(); }
+  if (M.map.failed) { M.again(); marks = ""; near.forget(); T.forget(); H.forget(); render(); }
   near.again();
+  T.again();
 });
 
 // Where the device is: the map goes there, and what is open over it makes room. Pressed again while it looks, it stops
@@ -205,9 +211,19 @@ function pick(p, { still = false, kept = false } = {}) {
 function set(p) {
   view.stop?.abort();
   if (p && H.looking()) H.clear();           // the user went elsewhere: the map isn't taken from there
-  Object.assign(view, { place: p, trouble: "", busy: false, hours: view.body.classList.contains("wide") });
+  Object.assign(view, { place: p, incident: null, trouble: "", busy: false, hours: view.body.classList.contains("wide") });
   view.body.querySelector(".mv-card").scrollTop = 0;
   render();
+}
+// One of the traffic's disturbances, tapped on the map: its card, in the place's stead
+function incident(i) {
+  if (view.searching) { blur(); endSearch(); return render(); }
+  if (!i) return;
+  if (view.giving) giveDone();
+  set(null);
+  view.incident = i;
+  render();
+  M.clear({ lng: i.at[0], lat: i.at[1] }, size(), cover());
 }
 async function ask(work) {
   const mine = view, stop = mine.stop = new AbortController();
@@ -234,7 +250,7 @@ async function details(p) {
 // A tap on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
 async function tapped(at) {
   if (view.searching) { blur(); endSearch(); return render(); }        // beside the results: only puts them away
-  if (view.place && !at.id) return shut();
+  if ((view.place || view.incident) && !at.id) return shut();
   if (!at.id && H.under(at)) return;           // the dot itself: looked up, where the user is would go out and be kept
   if (view.giving) giveDone();
   const near = { id: at.id || "", name: at.name || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng,
@@ -357,7 +373,7 @@ let marks = "", drawn = {};
 const put = (el, name, html) => { if (drawn[name] === html && el.childNodes.length) return; drawn[name] = html; rewrite(el, html); };
 function render() {
   if (!view) return;
-  const { el, body, place } = view, mine = savedAs(place);
+  const { el, body, place } = view, mine = savedAs(place), jam = view.incident = T.draw(view.incident), open = !!(place || jam);
   setHead(el, "Maps", data.waiting ? `${data.waiting} waiting for the computer` : "");
   linkTrouble(el, data.waiting ? `${data.waiting} change${data.waiting === 1 ? "" : "s"} to your places waiting for the computer` : "");
   put(el.querySelector(".af-rows"), "side", sideHtml());
@@ -365,7 +381,7 @@ function render() {
   light.innerHTML = glyph(M.map.light ? "moon" : "sun");
   light.setAttribute("aria-label", M.map.light ? "Dark map" : "Light map");
   body.classList.toggle("light", M.map.light);
-  const spot = el.querySelector(".mv-here"), where = body.querySelector(".mv-where"), words = place || view.searching ? "" : H.html();
+  const spot = el.querySelector(".mv-here"), where = body.querySelector(".mv-where"), words = open || view.searching ? "" : H.html();
   if (spot) {
     put(spot, "spot", H.looking() ? glyph("loader-circle", "turn") : glyph("locate-fixed"));
     spot.setAttribute("aria-label", H.looking() ? "Stop looking for my location" : "My location");
@@ -379,11 +395,12 @@ function render() {
   put(found, "found", html);
   kinds.lay(found);
   const card = body.querySelector(".mv-card");
-  card.hidden = !place || !!view.searching;
+  card.hidden = !open || !!view.searching;
   body.classList.toggle("carded", !card.hidden);
   if (place) put(card, "card", cardHtml(place, mine, view, factsHtml(place, view.hours)));
+  if (jam) put(card, "card", T.cardHtml(jam));
   const list = body.querySelector(".mv-list"), area = body.querySelector(".mv-area"), ev = near.kindOf() === "charging";
-  const hide = !near.on() || !!place || !!view.searching, back = list.hidden && !hide;
+  const hide = !near.on() || open || !!view.searching, back = list.hidden && !hide;
   if (hide && !list.hidden) view.listTop = list.scrollTop;         // out of sight it forgets where it was scrolled
   list.hidden = hide;
   body.classList.toggle("listed", !list.hidden);
@@ -395,6 +412,10 @@ function render() {
   put(area, "area", again);
   el.querySelector(".mv-ev").setAttribute("aria-pressed", ev);
   body.querySelector(".mv-ev-credit").hidden = !ev;
+  el.querySelector(".mv-jams").setAttribute("aria-pressed", T.on());
+  const credit = body.querySelector(".mv-jams-credit"), whose = T.creditHtml();
+  credit.hidden = !whose;
+  put(credit, "credit", whose);
   need(ev || isOne(place), render);
   say();
   // The map's: a mark for each, the picked one's lit, and a pin where there is none
@@ -412,6 +433,7 @@ function click(e) {
   if (e.target.closest(".af-head [data-back]")) return back();
   if (e.target.closest(".mv-light")) { M.setLight(!M.map.light); return render(); }
   if (e.target.closest(".mv-here")) return locate();
+  if (e.target.closest(".mv-jams")) return T.toggle();
   if (at("here")) return H.click(at("here"));
   if (e.target.closest(".mv-ev")) {
     if (near.kindOf() !== "charging") return pickKind(near.kinds.find(k => k.id === "charging"));
@@ -433,10 +455,10 @@ function click(e) {
   if (at("recent")) return pick(data.recents[at("recent")], { kept: true });
   if (at("found")) return result(+at("found"));
   if (at("give")) return askAddress(at("give"));
-  const p = view.place, what = p && at("do");
-  if (!what) return;
+  const p = view.place, what = at("do");
+  if (what === "close") return shut();
+  if (!p || !what) return;
   const mine = savedAs(p);
-  if (what === "close") shut();
   if (what === "hours") { view.hours = !view.hours; render(); }
   if (what === "copy") copyText(addressOf(p)).then(ok => toast(ok ? "Address copied" : "Couldn't copy", !ok));
   if (what === "directions") choose(p, () => { drawn.card = ""; render(); });

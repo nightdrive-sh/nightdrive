@@ -34,7 +34,7 @@ class PlaceJump(unittest.TestCase):
             (state / "recents.json").write_text(json.dumps([
                 {"id": "", "name": n, "kind": "City", "glyph": "map", "lat": 61 + i / 10, "lng": 24, "address": ["Finland"], "brief": "Finland", "zoom": 11}
                 for i, n in enumerate(RECENTS)]))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TILES": base, "MAPS_NOMINATIM": base, "MAPS_PHOTON": "http://127.0.0.1:9",
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_TILES": base, "MAPS_NOMINATIM": base, "MAPS_PHOTON": "http://127.0.0.1:9",
                                                          "MAPS_VALHALLA": "http://127.0.0.1:9", "MAPS_AFIR": "http://127.0.0.1:9"},
                           stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)

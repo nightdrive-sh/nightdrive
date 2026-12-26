@@ -4,7 +4,8 @@ import qs.kit
 import "Stops.js" as Stops
 
 // What the window's keys, clicks and buttons do to an open route: its places given, moved and taken away, its ways and steps gone
-// to. In the sidebar its rows are one list to the keys: the places (Route.places), then the ways, then the steps or chargers.
+// to. In the sidebar its rows are one list to the keys: the places (Route.places), then the ways, the traffic's disturbances on the one picked,
+// the charging stops proposed, then the steps or chargers.
 Item {
     id: root
     required property QtObject win
@@ -14,6 +15,7 @@ Item {
     required property QtObject chargers
     required property QtObject charge   // ChargeStops
     required property QtObject here
+    required property QtObject traffic
     required property Item map
     required property Item toast
     required property Item keys
@@ -28,8 +30,8 @@ Item {
         for (const k of ideas ? ideas.kinds : []) if (k.key) out[k.key] = () => { if (!ideas.ready) return keys.pass; ideas.press(k) }
         return out
     }
-    // The tile open on the map, a charging stop's or a suggestion's: closed, and whether there was one
-    function closeTile() { if (ideas && ideas.close()) return true; const was = !!charge.at; charge.close(); return was }
+    // The tile open on the map, a charging stop's, a suggestion's or a disturbance's: closed, and whether there was one
+    function closeTile() { if (traffic.close()) return true; if (ideas && ideas.close()) return true; const was = !!charge.at; charge.close(); return was }
     function change() { return !!ideas && ideas.change() || charge.change() }
     // A click on a charger that is the route's: proposed, suggested or accepted
     function opens(at) { if (ideas && ideas.pickAt(at)) return true; const its = charge.has(at); if (its) charge.show(at); return its }
@@ -39,12 +41,13 @@ Item {
     function openNear(key) { const p = route.places.find(p => p && p.near && "near:" + p.near.id === key); if (p) lookup.pick(p.near, true) }
 
     readonly property int ways: route.places.length         // where the ways begin among the rows, and what comes under them
-    readonly property int planned: ways + route.routes.length       // the chargers proposed, if any
+    readonly property int jams: ways + route.routes.length          // the traffic's disturbances, if any
+    readonly property int planned: jams + traffic.count             // the chargers proposed
     readonly property int under: planned + route.planned.length
     property int near: -1               // the one of `places` the keys went to: a charger may be among those along the route too
     readonly property var places: route.planned.concat(win.charging ? win.beside : [])
     readonly property int count: under + (win.charging ? win.beside.length : route.way ? route.way.steps.length : 0)
-    readonly property int index: route.spot >= 0 ? route.spot
+    readonly property int index: route.spot >= 0 ? route.spot : traffic.row >= 0 ? jams + traffic.row
         : places[near] && isOpen(places[near]) ? planned + near : places.some(isOpen) ? planned + places.findIndex(isOpen)
         : !route.way ? -1 : win.charging || route.step < 0 ? ways + route.index : under + route.step
     function isOpen(p) { return charge.at ? route.same(p, charge.at) : win.isPlace(p) }
@@ -52,11 +55,13 @@ Item {
         if (i < ways) { goPlace(i); return }
         route.spot = -1
         if (ideas) ideas.drop()
+        if (i >= jams && i < planned) { traffic.go(i - jams); return }
+        traffic.close()
         near = i - planned
         if (near >= 0 && (near < places.length || win.charging)) { if (near < route.planned.length) charge.show(places[near], near); else if (places[near]) lookup.pick(chargers.bare(places[near]), true); return }
         charge.close()
         if (route.planned.some(win.isPlace)) lookup.close()         // its row would keep the keys
-        if (i < planned) { route.show(i - ways); return }
+        if (i < jams) { route.show(i - ways); return }
         const n = i - under
         const s = route.way && route.way.steps[n]
         if (!s) return

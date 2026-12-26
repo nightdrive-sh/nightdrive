@@ -27,7 +27,7 @@ class Services(unittest.TestCase):
             (settings / "maps.json").write_text('{"homeAsked": true}')      # address_test.py's
             at = {"view": {"lat": LAT, "lng": LNG, "zoom": zoom}, "shade": ""}
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TILES": base, "MAPS_NOMINATIM": base, "MAPS_PHOTON": "http://127.0.0.1:9"},
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_TILES": base, "MAPS_NOMINATIM": base, "MAPS_PHOTON": "http://127.0.0.1:9"},
                           stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
         app.until(lambda s: self.where(app).get("zoom"))

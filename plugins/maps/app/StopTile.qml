@@ -4,13 +4,13 @@ import qs.kit
 import "MapMath.js" as M
 
 // A stop of a route opened on the map (#6060): its mark grown in its place into a card. What a charging stop's tells is ChargeTile, a
-// suggested one's SuggestTile (#6062): both are this with their own rows.
+// suggested one's SuggestTile (#6062), a disturbance of the traffic's TrafficTile (#6064): each is this with its own rows.
 AppFloatCard {
     id: root
     required property Item map
     property var now: null              // the stop open now, { lat, lng … }, null for none
     property bool hidden: false         // the search is over the map
-    property string about: ""           // what the ⓘ tells
+    property string about: ""           // what the ⓘ tells, "": there is none
     property var stop: null             // as it was while the tile goes away
     readonly property bool shown: !!now && !hidden
     readonly property real wide: body.width
@@ -101,6 +101,7 @@ AppFloatCard {
                 AppIconButton {
                     anchors { right: parent.right; rightMargin: 24 }
                     y: -2
+                    visible: root.about !== ""
                     c: root.c; glyph: "info"; tip: root.about; tipAlign: "right"
                     onClicked: root.asked()
                 }

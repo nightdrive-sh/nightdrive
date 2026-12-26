@@ -127,6 +127,8 @@ class Traffic(unittest.TestCase):
         far = [i["metres"] for i in d["items"]]
         self.assertTrue(0 < far[1] < far[0] < far[2] < d["way"]["metres"], far)
         self.assertEqual((d["here"], d["all"], d["trouble"]), (True, True, ""))
+        each = self.ask("cli.py", "traffic", "--json", "--ways", "--route", FROM, TO)["ways"]
+        self.assertEqual([[i["id"] for i in w["items"]] for w in each], [[i["id"] for i in d["items"]]] * 2, "the window's: of both ways, which are alike here")
         text = self.run_it("cli.py", "traffic", "--route", FROM, TO).stdout
         for words in ("Accident: Tie 13, Mikkeli", "Road work: North Road", "Source: Fintraffic / digitraffic.fi, CC BY 4.0", "Source: Testland Roads, Open Test Licence"):
             self.assertIn(words, text)
@@ -184,7 +186,7 @@ class Way(unittest.TestCase):
         self.assertEqual(self.on([(25.05, 60.99), (25.05, 61.01)]), [], "a crossing")
         self.assertEqual(self.on([(25.05, 60.9999), (25.05, 61.0001)]), [], "a short one across it")
         self.assertEqual(self.on([(25.02, 61.001), (25.06, 61.001)]), [], "a road 110 m beside it")
-        self.assertAlmostEqual(self.on([(25.09, 61), (25.13, 61)])[0], 4870, delta=60, msg= "it turns off after half a kilometre")
+        self.assertAlmostEqual(self.on([(25.09, 61), (25.13, 61)])[0], 4870, delta=60, msg="it turns off after half a kilometre")
         self.assertEqual(self.on([(25.097, 61), (25.14, 61)]), [], "160 m of two kilometres")
 
     def test_a_point(self):

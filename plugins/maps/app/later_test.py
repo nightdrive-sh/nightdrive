@@ -30,7 +30,7 @@ class Later(unittest.TestCase):
             if seen is not None:
                 (state / "favourites.json").write_text(seen)
         app = appkeys.App("plugins/maps/app", fill, stubs={"python3": SLOW} if slow else None, stays=("sleep 600", "favourites.py watch", "--lang=en-POSIX"),
-                          env={"QS_WEBENGINE": "", "MAPS_TESTS": "1", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"})
+                          env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_TESTS": "1", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"})
         self.addCleanup(app.close)
         app.until(lambda s: json.loads(app.call("maps", "where")).get("zoom"))
         return app

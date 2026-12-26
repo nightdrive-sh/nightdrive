@@ -6,6 +6,7 @@ import { chargerLayers, chargerSource, pickedSource } from './chargers.js'
 import { hereLayers, hereSource } from './here.js'
 import { routeLayers, routeSource } from './route.js'
 import { serviceLayers, serviceSources } from './services.js'
+import { trafficLayers, trafficRoads, trafficSources } from './traffic.js'
 
 const WIDE = ['motorway', 'trunk'], MAIN = ['primary', 'secondary'], STREET = ['tertiary', 'minor'],
       SMALL = ['service', 'track'], FOOT = ['path']
@@ -81,7 +82,7 @@ export function style(look, font, lang) {
     line('country', 'boundary', { 'line-color': p.border, 'line-width': byZoom(2, 0.8, 10, 2.2), 'line-opacity': 0.8 },
          { filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]] })
 
-    layers.push(...hereLayers(), ...routeLayers(look, p))
+    layers.push(...hereLayers(), ...routeLayers(look, p), ...trafficRoads(look))
 
     // Names. The later a layer, the earlier it gets its room: the small ones first
     const along = { 'symbol-placement': 'line', 'text-rotation-alignment': 'map', 'text-max-angle': 30, 'text-padding': 2 }
@@ -119,11 +120,11 @@ export function style(look, font, lang) {
     text('country-name', 'place', byZoom(1, 10, 6, 17), p.label, { maxzoom: 7, weight: 700, filter: isClass(['country']),
          layout: { ...order, 'text-letter-spacing': 0.04 } })
 
-    layers.push(...chargerLayers(look, font), ...serviceLayers(look, font))
+    layers.push(...trafficLayers(), ...chargerLayers(look, font), ...serviceLayers(look, font))
 
     return {
         version: 8,
-        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), here: hereSource(), chargers: chargerSource(), charger: pickedSource(), ...serviceSources() },
+        sources: { osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' }, route: routeSource(), here: hereSource(), chargers: chargerSource(), charger: pickedSource(), ...serviceSources(), ...trafficSources() },
         // No glyphs: MapLibre then draws the letters from the machine's own fonts, the desk's
         layers
     }

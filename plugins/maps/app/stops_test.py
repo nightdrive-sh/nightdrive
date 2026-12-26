@@ -34,7 +34,7 @@ class Stops(unittest.TestCase):
             (settings / "maps.json").write_text('{"homeAsked": true}')      # address_test.py's
             at = {"view": {"lat": 60.17, "lng": 24.94, "zoom": 12}, "shade": ""}
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_VALHALLA": base, "MAPS_PHOTON": none, "MAPS_NOMINATIM": base},
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_VALHALLA": base, "MAPS_PHOTON": none, "MAPS_NOMINATIM": base},
                           stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
         app.until(lambda s: len(s["nav"]) == 2)

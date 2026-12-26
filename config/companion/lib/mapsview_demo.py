@@ -1,6 +1,8 @@
 """The demo's places in the Maps view (#6020): made up, in memory, changed as plugins/maps/lib/favourites.py would, as far as the
 page shows. Nothing of the computer's own is read or written."""
 import hashlib
+import json
+import time
 
 import mapsview
 
@@ -35,6 +37,23 @@ PLACES = (
 )
 
 
+AREA = [[24.5, 60.05], [25.5, 60.05], [25.5, 60.4], [24.5, 60.4]]
+CREDIT = {"text": "Example Roads", "url": "https://example.com/", "licence": "Example Licence", "licence_url": "https://example.com/licence"}
+
+
+def _jam(n, kind, title, details, *line, severity=""):
+    """One in force now"""
+    hour = int(time.time() // 3600 * 3600)
+    return {"id": f"example:{n}", "source": "example", "kind": kind, "title": title, "details": details, "language": "en", "start": hour - 3600 if kind == "accident" else hour // 86400 * 86400 - 9 * 86400,
+            "end": 0 if kind == "accident" else hour // 86400 * 86400 + 20 * 86400, "severity": severity, "link": "", "lines": [[list(p) for p in line]], "at": list(line[len(line) // 2])}
+
+
+def _jams():
+    return [
+        _jam(1, "accident", "Mannerheimintie, by the Opera", "One lane is closed.", (24.9295, 60.1795), (24.9268, 60.1822), (24.9235, 60.1850), severity="medium"),
+        _jam(2, "roadwork", "Mechelininkatu", "Resurfacing between 9 and 15.", (24.9195, 60.1680), (24.9178, 60.1722), (24.9160, 60.1760))]
+
+
 class Demo(mapsview.Computer):
     def __init__(self):
         super().__init__()
@@ -46,6 +65,12 @@ class Demo(mapsview.Computer):
 
     def settings(self):
         return {"power": 0, "plug": "", "car": "ccs", "imperial": False}
+
+    def traffic(self, box):
+        kinds = json.loads(mapsview.TRAFFIC.with_name("traffic.json").read_text())
+        return {"items": _jams(), "kinds": kinds, "covers": "Example", "sources": [
+            {"id": "example", "name": "Example Roads", "area": {"name": "Example", "outline": AREA, "box": [24.5, 60.05, 25.5, 60.4]}, "credit": CREDIT, "asked": True,
+             "whole": True, "trouble": "", "read": 0}]}
 
     def stamp(self):
         return str(self.count)

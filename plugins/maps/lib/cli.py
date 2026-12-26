@@ -210,9 +210,9 @@ def traffic(a):
     if a.route:
         all_of = places(a.route[0], a.via, a.route[1], a.lang)
         ways = valhalla.route([(p["lat"], p["lng"]) for p in all_of], "car")
-        if a.way >= len(ways):
-            raise fetch.Error("That route is no longer available.")
-        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], "way": {k: ways[a.way][k] for k in ("metres", "seconds")}, **known.along(ways[a.way])}
+        if a.ways:
+            return {"ways": known.along(ways)}
+        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], "way": {k: ways[0][k] for k in ("metres", "seconds")}, **known.along(ways[:1])[0]}
     if a.via:
         raise fetch.Error("--via needs --route FROM TO.")
     at = a.near or last()[0]
@@ -368,7 +368,7 @@ def main():
     where.add_argument("--route", nargs=2, metavar=("FROM", "TO"), help="on a route; FROM and TO as in maps route")
     via(s)
     s.add_argument("--limit", type=limit, default=10, help="how many to list near a place")
-    s.add_argument("--way", type=int, choices=(0, 1, 2), default=0, help=argparse.SUPPRESS)      # as chargers'
+    s.add_argument("--ways", action="store_true", help=argparse.SUPPRESS)      # the window's: those on each of the route's
     s = command("where", "this computer's location")
     s.add_argument("--window", action="store_true", help=argparse.SUPPRESS)     # what is missing as an answer, for its question
     s.add_argument("--lookup", choices=("yes", "no"), help=argparse.SUPPRESS)

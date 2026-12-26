@@ -35,7 +35,7 @@ class Here(unittest.TestCase):
             (conf / "places.json").write_text(json.dumps({"places": [HOME]}))
             (conf / "settings/maps.json").write_text(json.dumps({"homeAsked": True, **settings}))
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": AT, "place": AT, "at": 1}))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TESTS": "1", "CLAUDECODE": "1", **(env or {}), "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": base,
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_TESTS": "1", "CLAUDECODE": "1", **(env or {}), "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": base,
                                                          "NIGHTDRIVE_PLACES_WIFI": wifi, **self.geoclue.env}, stays=("favourites.py watch", "--lang=en-POSIX", *(["cli.py where"] if hold else [])))
         self.addCleanup(app.close)
         app.until(lambda s: len(s["nav"]) == 2 and self.where(app).get("zoom"))

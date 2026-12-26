@@ -25,7 +25,7 @@
              color: var(--text); background: color-mix(in srgb, var(--bg) 75%, transparent); }
 .mv-body.light .mv-credit { color: #3a3540; background: #ffffffcc; }
 .mv-credit a { color: inherit; }
-.mv-credit > .mv-ev-credit { display: block; }
+.mv-credit > :is(.mv-ev-credit, .mv-jams-credit) { display: block; }
 
 /* What the search finds, over the field: from its top (--foot: how high the field stands, .af-find's 50 px) up to the map's credit, a
    gap at both, and scrolled inside itself */
@@ -42,7 +42,7 @@
 .mv-card { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; overscroll-behavior: contain;
            padding: 8px 18px max(16px, env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; border-top: 1px solid var(--border);
            background: var(--card); box-shadow: 0 -8px 30px rgb(0 0 0 / .45); }
-:is(.mv-card, .mv-list, .mv-area, .mv-found, .mv-say, .mv-where, .mv-ev-credit)[hidden] { display: none; }
+:is(.mv-card, .mv-list, .mv-area, .mv-found, .mv-say, .mv-where, .mv-ev-credit, .mv-jams-credit)[hidden] { display: none; }
 .mv-body:is(.carded, .listed) :is(.af-find, .mv-found) { display: none; }
 .mv-grip { width: 38px; height: 5px; margin: 0 auto 8px; border-radius: 3px; background: var(--border); }
 .mv-top { display: flex; align-items: flex-start; gap: 12px; }
@@ -50,6 +50,11 @@
 .mv-top h3 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 600; color: var(--title); overflow-wrap: anywhere; }
 .mv-top p { margin: 3px 0 0; color: var(--dim); font-size: var(--fs-body); min-height: 1.45em; }
 .mv-top p .g { color: var(--primary); margin-right: 6px; font-size: 14px; vertical-align: -1px; }
+/* What a disturbance of the traffic is (mapstraffic.js), in its mark's colour */
+.mv-top .mv-kind.danger, .mv-top .mv-kind.danger .g { color: var(--danger); }
+.mv-top .mv-kind.warning, .mv-top .mv-kind.warning .g { color: var(--caution); }
+.mv-source { margin: 8px 0 4px; font-size: var(--fs-small, 13px); color: var(--dim); }
+.mv-source a { color: inherit; }
 .mv-top .af-tool { background: var(--hover); }
 .mv-acts { display: flex; gap: 8px; margin: 14px 0 8px; }
 .mv-acts .pill { gap: 8px; text-decoration: none; }
@@ -111,7 +116,7 @@ a.mv-fact > span { color: var(--accent); }
 .maps .mn-unknown { color: var(--dim); }
 .mv-area { position: absolute; z-index: 2; left: 50%; bottom: calc(var(--list, 0px) + 12px); transform: translateX(-50%); gap: 8px; white-space: nowrap;
            background: var(--card); color: var(--accent); border: 1px solid var(--border); box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
-.maps .mv-ev[aria-pressed="true"] { background: var(--sel); }
+.maps :is(.mv-ev, .mv-jams)[aria-pressed="true"] { background: var(--sel); }
 
 /* A charging point's part of the card (mapscharging.js) */
 .mc-op { padding: 6px 0 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }

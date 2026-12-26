@@ -7,7 +7,15 @@ import qs.kit
 AppFloatCard {
     id: root
     required property QtObject chargers
+    required property Item map
+    property bool listed: false         // a route's are listed: nothing is said of the view
+    // Worked out once the map rests, as there are thousands to go through
     property bool abroad: false
+    function look() { abroad = chargers.on && !listed && !!chargers.sites && !!map.view && map.width > 0 && chargers.abroad(map.view, map.width, map.height) }
+    Timer { id: around; interval: 400; onTriggered: root.look() }
+    Connections { target: root.map; function onViewChanged() { around.restart() } }
+    Connections { target: root.chargers; function onSitesChanged() { around.restart() } }
+    onListedChanged: around.restart()
     property real room: 300             // px it may take
     readonly property string words: !chargers.on ? "" : chargers.trouble ? chargers.trouble
         : !chargers.sites ? (chargers.slow ? "Loading charging points…" : "")

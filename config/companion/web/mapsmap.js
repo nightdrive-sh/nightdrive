@@ -55,8 +55,9 @@ const given = (data, type) => ({ data: type === "json" ? JSON.parse(new TextDeco
 
 const look = () => {
   const t = getComputedStyle(document.documentElement), of = name => t.getPropertyValue(name).trim();
+  // warn: the traffic's disturbances' second colour, as the desktop's.
   // The free, taken, broken and unknown charging points': go, busy, stop and faint; the Dark ones on the light map
-  return { light: map.light, ground: of("--bg"), primary: of("--primary"), text: of("--text"), go: of("--ok"), goDark: "#5d793e", busy: "#ebd05b", stop: of("--danger"), stopDark: "#aa5162", faint: of("--dim"),
+  return { light: map.light, ground: of("--bg"), primary: of("--primary"), text: of("--text"), go: of("--ok"), goDark: "#5d793e", busy: "#ebd05b", stop: of("--danger"), stopDark: "#aa5162", faint: of("--dim"), warn: of("--caution"), warnDark: "#8c6d41",
            font: "Inter", icons: "lucide", lang };
 };
 
@@ -147,7 +148,7 @@ store.listeners.push(() => queueMicrotask(() => {
 export const pin = at => maps?.pin(at && { lng: at.lng, lat: at.lat });
 export const marks = list => maps?.marks(list.map(p => ({ key: p.key, name: p.name, glyph: glyphText(p.glyph) || glyphText("star"), lng: p.lng, lat: p.lat })));
 // The services searched for and the charging points (mapsnear.js), as the map's `maps` takes them: services, service, chargers, charger;
-// and where the device is (mapshere.js): here
+// where the device is (mapshere.js): here; and the traffic's disturbances (mapstraffic.js): traffic, incident
 export const layer = (name, given) => maps?.[name](given);
 export const go = view => maps?.go(view, 400, 1);
 export const picked = key => maps?.picked(key || "");

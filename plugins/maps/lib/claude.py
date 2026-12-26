@@ -237,7 +237,7 @@ def traffic_of(a):
     if a.route:
         a.start, a.end = a.route
         by = places(a)
-        d = traffic.along(valhalla.route([(p["lat"], p["lng"]) for p in by], "car")[0])
+        d = traffic.along(valhalla.route([(p["lat"], p["lng"]) for p in by], "car")[:1])[0]
         ends = {"from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]]} if a.via else {})}
     elif a.via:
         raise fetch.Error("Stops need from and to.")

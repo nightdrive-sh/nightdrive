@@ -197,7 +197,7 @@ def _asked(source, box):
 
 def gather(box):
     """Those that hold now, from every source whose area comes into the box [west, south, east, north]:
-    {items, sources: [{id, name, area {name, outline}, credit, asked, whole, trouble, read}]}"""
+    {items, sources: [{id, name, area {name, outline, box}, credit, asked, whole, trouble, read}]}"""
     now, all_of, items, told = time.time(), sources(), [], []
     jobs = [(s, feed, every) for s in all_of if meet(box, bounds(s.AREA["outline"])) for feed, every in s.FEEDS.items()]
     with ThreadPoolExecutor(max(1, len(jobs))) as pool:
@@ -206,7 +206,7 @@ def gather(box):
         mine = [d for (of, _, _), d in zip(jobs, got) if of is s]
         for d in mine:
             items += [i for i in d["items"] if i["start"] <= now and (not i["end"] or i["end"] > now)]
-        told.append({"id": s.ID, "name": s.NAME, "area": {k: s.AREA[k] for k in ("name", "outline")}, "credit": s.CREDIT, "asked": bool(mine), "whole": s.WHOLE,
+        told.append({"id": s.ID, "name": s.NAME, "area": {"name": s.AREA["name"], "outline": s.AREA["outline"], "box": bounds(s.AREA["outline"])}, "credit": s.CREDIT, "asked": bool(mine), "whole": s.WHOLE,
                      "trouble": next((d["trouble"] for d in mine if d["trouble"]), ""), "read": min((d["read"] for d in mine), default=0)})
     return {"items": items, "sources": told}
 
@@ -240,12 +240,16 @@ def near(lat, lng, limit=10):
             "here": any(inside(lng, lat, s["area"]["outline"]) for s in d["sources"])}
 
 
-def along(way):
-    """Those on a way of valhalla.py's, accidents first and each kind in driving order: metres, from the start. here: whether any of
-    the way is in an area known, all: whether the whole of it is"""
+def along(ways):
+    """For each way of valhalla.py's those on it, accidents first and each kind in driving order: metres, from the start. here: whether
+    any of the way is in an area known, all: whether the whole of it is"""
+    d = gather(bounds([p for way in ways for p in way["line"]]))
+    return [_on(way, d) for way in ways]
+
+
+def _on(way, d):
     import trafficway
     line = way["line"]
-    d = gather(bounds(line))
     items = [{**i, "metres": m} for i, m in trafficway.on(d["items"], line, way["metres"])]
     items.sort(key=lambda i: (ORDER.index(i["kind"]), i["metres"]))
     outlines = [s["area"]["outline"] for s in d["sources"]]
