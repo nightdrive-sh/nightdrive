@@ -44,7 +44,15 @@ Item {
     function insertText(text) { thread.insertText(text) }
     function takeFiles(paths) { return thread.takeFiles(paths) }
     // m: its question card when one waits (#3947), else the field (↓ from the card goes there too)
-    function focusForward() { thread.focusForward() }
+    function focusForward() { thread.focusForward(); if (readFor !== listId) asked = "forward" }
+    // A key pressed before the first read has come (the pane is made by it, #6050): done again once it has
+    property string asked: ""
+    onReadForChanged: if (asked && readFor === listId) Qt.callLater(() => {
+        const what = asked
+        asked = ""
+        if (what === "start") startKey()
+        else if (what && typing && draft === "") thread.focusForward()
+    })
     function threadToEnd() { thread.toEnd() }      // ⌘End (#4948)
     function letGo(scenePoint) { thread.letGo(scenePoint) }
     function read() {
@@ -63,7 +71,7 @@ Item {
     // The project whose first read has come: until then the turning mark (#5060), not "No Project Manager yet." and
     // Start over a manager that has a session
     property string readFor: ""
-    onListIdChanged: { info = {}; readFor = ""; picked = ""; read() }
+    onListIdChanged: { info = {}; readFor = ""; asked = ""; picked = ""; read() }
     // The project's account changed in its menu (#4912): a pane with no session yet starts on the new one, not on one
     // picked here before, and shows it now
     function accountSet() { picked = ""; read() }
@@ -147,7 +155,9 @@ Item {
     }
     // ⇧S in the project's list (#4039): Start while the pane is empty, as its button; with a session, where to write
     function startKey() {
-        if (busy || pane.info.session === undefined) return     // still reading what it has
+        if (busy) return
+        if (readFor !== listId) { asked = "start"; return }     // still reading what it has
+        if (pane.info.session === undefined) return
         if (pane.info.session) toast.show((view.name || "The project") + "'s Project Manager has a session: m writes to it")
         else begin()
     }

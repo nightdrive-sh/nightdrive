@@ -99,8 +99,7 @@ import when
 import work
 import work_cli
 
-# scheduled: upcoming's name until #2023. start: the window's first read, the open tasks and those inside them (#6050)
-VIEWS = ("open", "today", "upcoming", "scheduled", "done", "all", "start")
+VIEWS = ("open", "today", "upcoming", "scheduled", "done", "all", "start")   # scheduled: upcoming's until #2023; start: store.load_open()
 DONE_MAX = 50   # the done view's newest: a list someone keeps for years would be long
 PRIORITY = {"high": "1", "normal": "", "low": "9"}
 

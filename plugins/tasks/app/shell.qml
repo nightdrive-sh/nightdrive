@@ -540,7 +540,7 @@ ShellRoot {
                 // Its rows are read the first time it shows
                 onShownChanged: if (shown && !groups.length) groups = Qt.createComponent("KeyHelp.qml").createObject(sheet).groups
             }
-            AppToast { id: toast; z: 0.3; c: win.look }
+            AppToast { id: toast; c: win.look }
             TaskWindows { id: taskWindows; anchors.fill: parent; z: 101; app: win; shell: shell }
         }
     }

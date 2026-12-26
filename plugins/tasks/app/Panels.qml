@@ -4,7 +4,7 @@ import qs.kit
 // The main window's panels and questions, each made when first opened (#6050): at the window's start they only held up its
 // first frame. Out of shell.qml, which has the menus: those are light. What is made comes over what is in the window's
 // key root (under) without a z; what must stay over it has one there, in the order they had when all were made at the
-// start: the key sheet, the questions, the toast (an action's result has 1, over them all).
+// start: the key sheet, the questions, an action's result (1), the toast (its own, over them all).
 Item {
     id: root
     required property var app           // shell.qml's window

@@ -71,9 +71,19 @@ Item {
             app.today = d.now.slice(0, 10)
             app.now = d.now
             open()
+            startedOn = app.viewKey
         })
     }
     Cli { id: startCli }
+    property string startedOn: ""       // the view the first rows opened on
+    // All read: a done task whose session asks is in Needs you too (#3904), and wasn't among the first rows. Then the
+    // window opens there after all, unless the user has moved
+    function openAgain() {
+        const first = app.sources[0]
+        if (startedOn === "today:" && app.viewKey === startedOn && !app.openId && !app.keys && app.places.at <= 0
+            && first && first.kind === "needs" && first.count > 0) app.pickSource(0)
+        startedOn = ""
+    }
     // The window opens on Needs you when something waits there, else Today (Jari, #3885); only the first read, and after
     // a reload on save the view it was on instead (ViewKeep, #4011)
     function open() {
@@ -133,6 +143,7 @@ Item {
             }
             if (was && was.kind) app.refind(was)
             app.repick(pick, at)
+            if (startedOn) openAgain()
         })
     }
     // Whether a due or a quick task's time passed between two minutes: only then does the later one change what shows

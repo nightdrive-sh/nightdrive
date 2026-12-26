@@ -25,11 +25,28 @@ if args[0] == "list" and args[-1] == "all":
     end = time.time() + 60
     while not os.path.exists(os.environ["GO"]) and time.time() < end:
         time.sleep(0.05)
+if args[:3] == ["pm", "--json", "show"]:       # slow, so ⇧S comes before its answer
+    time.sleep(0.4)
+    print('{"session": "", "thread": []}')
+    sys.exit()
+if args[0] == "runs" and os.environ.get("ASKS"):
+    print('{"%s": {"running": true, "at": 1, "ask": {"tool": "AskUserQuestion", "input": {}, "id": "q"}}}' % os.environ["ASKS"])
+    sys.exit()
+if args[:3] == ["pm", "--json", "--"] and args[3] == "start":
+    open(os.environ["GO"] + ".started", "a").write(args[4])
+    print("{}")
+    sys.exit()
 sys.exit(subprocess.run([sys.executable, os.environ["REAL_CLI"]] + args).returncode)
 """
 
 DRIVER = r"""
     Process { id: letGo; command: ["touch", Quickshell.env("GO")] }
+    Process {
+        id: started
+        property bool found: false
+        command: ["sh", "-c", 'while [ ! -s "$GO.started" ]; do sleep 0.05; done']
+        onExited: found = true
+    }
     Timer { running: true; interval: 100; onTriggered: tc.go() }
     TestCase {
         id: tc; when: false; name: "start"; parent: keyRoot
@@ -61,6 +78,7 @@ DRIVER = r"""
             until(() => win.whole && win.openTask)
             out.then = [win.tasks.length, win.openTask ? win.openTask.title : "", win.view.name]
             out.page = [taskPage.item !== null, has("Its own note"), pmPane.item !== null]
+            win.pmChoice = false             // the list comes back without the manager: ⇧S below makes its pane
             taskPage.focusMessage()
             until(() => taskPage.messaging)
             out.field = taskPage.messaging
@@ -68,6 +86,10 @@ DRIVER = r"""
             keyClick(Qt.Key_Escape)
             until(() => !win.openTask)
             out.back = win.openTask === null && !taskPage.visible
+            win.startPm()
+            started.running = true
+            out.startKey = until(() => started.found)
+            out.toast = toast.z > 1
             out.pm = [pmPane.visible, pmPane.item !== null, has("Project Manager")]
             win.openSettings()
             out.settings = [has("Edit the Ask menu"), win.panelled]
@@ -92,6 +114,23 @@ DRIVER = r"""
             sheet.shown = true
             out.sheet = has("Previous, next task")
             sheet.shown = false
+        }
+    }
+}
+"""
+
+# A done task whose session asks is in Needs you (#3904), but not among the first rows
+ASKS = "5c1f0f0e-1111-4222-8333-444455556666"
+ASKING = DRIVER[:DRIVER.index("        function steps()")] + r"""
+        function steps() {
+            until(() => win.opened && Object.keys(win.runs).length > 0)
+            out.first = [win.whole, win.view.kind]
+            if (Quickshell.env("MOVES")) win.pickSource(win.sources.findIndex(s => s.kind === "upcoming"))
+            wait(50)
+            letGo.running = true
+            until(() => win.whole)
+            wait(100)
+            out.then = [win.view.kind, win.shown.map(t => t.title)]
         }
     }
 }
@@ -138,9 +177,31 @@ class WindowStart(unittest.TestCase):
         self.same(page=[True, True, False], field=True, back=True, pm=[True, True, True], settings=[True, True],
                   settingsShut=[False, True], due=[True, True], rename=True, add=[True, True], typed="abc", keysBack=True, sheet=True)
 
+    def test_the_first_start_key_starts_the_manager(self):
+        self.same(startKey=True, toast=True)
+
     def test_no_errors(self):
         self.assertIsNone(self.r.get("error"))
         self.assertNotRegex(self.log, r"TypeError|ReferenceError|Binding loop|Unable to assign|is not a function|AppLater:")
+
+    def asking(self, **more):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", NIGHTDRIVE_TASKS_DIR=str(tmp / "tasks"),
+                       XDG_STATE_HOME=str(tmp / "state"), REAL_CLI=str(HERE / "cli.py"), GO=str(tmp / "go"), ASKS=ASKS, **more)
+            for args in (("add", "--", "Asks"), ("done", "1")):
+                subprocess.run([sys.executable, str(HERE / "cli.py"), *args], env=env, capture_output=True, check=True)
+            file = next((tmp / "tasks").glob("*/*.ics"))
+            file.write_text(file.read_text().replace("END:VTODO", f"X-NIGHTDRIVE-SESSION:{ASKS}\nEND:VTODO"))
+            app = window(tmp, ASKING, CLI, "import QtTest\n")
+            run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=90)
+        return json.loads(re.search(r"RESULT (\{.*\})", run.stdout + run.stderr).group(1))
+
+    def test_a_done_task_that_asks_opens_needs_you(self):
+        self.assertEqual(self.asking(), {"first": [False, "today"], "then": ["needs", ["Asks"]]})
+
+    def test_but_not_once_the_user_has_moved(self):
+        self.assertEqual(self.asking(MOVES="1")["then"], ["upcoming", []])
 
 
 if __name__ == "__main__":
