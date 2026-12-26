@@ -231,16 +231,17 @@ class RulesSetupTest(unittest.TestCase):
     def test_a_failure_in_updates_step_is_one_line(self):
         self.assertEqual(0, self.on())
 
-        def step(what):
+        def step(what, fails="ha_pending"):
             out, err = io.StringIO(), io.StringIO()
-            with mock.patch.object(rules_setup, "ha_pending", side_effect=ImportError("No module\nnamed 'x'")), \
+            with mock.patch.object(rules_setup, fails, side_effect=ImportError("No module\nnamed 'x'")), \
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = rules_setup.step(what)
             self.assertEqual(1, err.getvalue().count("\n"), err.getvalue())
             self.assertIn("ImportError", err.getvalue())
             return code, out.getvalue()
         self.assertEqual((0, ""), step("pending"), "the update goes on without it")
-        self.assertEqual((1, "nightdrive hub setup jari@hub rules update\n"), step("run"))
+        self.assertEqual((0, ""), step("run"), "the service itself is up to date")
+        self.assertEqual((1, "nightdrive hub setup jari@hub rules update\n"), step("run", "update_service"))
 
 
 if __name__ == "__main__":

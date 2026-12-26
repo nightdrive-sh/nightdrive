@@ -370,7 +370,10 @@ def update(where, ssh=None, batch=False):
 def run():
     if update_service():
         return 1
-    s = ha_pending()
+    try:
+        s = ha_pending()
+    except Exception as e:          # the service itself is up to date by now: only a check that failed
+        return failed("check Home Assistant's part", e)
     if s is None:
         return 0
     # Its code is root's there: a password to answer, so the person runs it
@@ -398,6 +401,13 @@ def update_service():
     return 1
 
 
+def failed(what, e):
+    """One line on stderr of what couldn't be done; 0, the exit code of a check that failed."""
+    print("    The Hub's reminders and rules: couldn't %s (%s: %s)" % (what, type(e).__name__, remote.clean(e)),
+          file=sys.stderr)
+    return 0
+
+
 def step(what):
     """nightdrive update's step: pending or run, → the exit code. What goes wrong in it is one line, never a traceback:
     a check that fails leaves the step out (0), a run that fails is a missed step with its command."""
@@ -406,8 +416,7 @@ def step(what):
             return run()
         return 1 if pending() or ha_pending() else 0
     except Exception as e:
-        print("    The Hub's reminders and rules: couldn't %s (%s: %s)" % (
-            "update them" if what == "run" else "check for newer code", type(e).__name__, remote.clean(e)), file=sys.stderr)
+        failed("update them" if what == "run" else "check for newer code", e)
     if what != "run":
         return 0
     try:
