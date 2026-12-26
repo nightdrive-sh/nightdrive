@@ -1,6 +1,6 @@
-"""Studio on the page (#5328): the home's Studio card, among the last of the low ones, and the home's grid with more than six
-of them (the app's Desktop card and Recorder's too) three in a row on an iPad, with as many rows as six and all of it on one screen;
-the Studio view lists the songs newest first with their length, a tap plays one (its button turns to pause, a position
+"""Studio on the page (#5328): the home's Studio card among the low ones, and the home's grid with more than six of them:
+up to three in a row on an iPad, the rows full and even and all of it on one screen, two in a row on a phone. What the grid
+does with however many cards there are, not how many: every new app brings one (#6033). The Studio view lists the songs newest first with their length, a tap plays one (its button turns to pause, a position
 bar under it) and a second tap pauses it. The demo's server serves a made-up Hub folder of two songs (one a real
 AAC made with ffmpeg) in a headless Chromium driven through DevTools; STUDIO_SHOTS=DIR keeps its pictures.
 
@@ -52,7 +52,7 @@ const shot = async name => {
 };
 const out = {};
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: true });
-// The app's Desktop card: a seventh low one (tilecards.js desktopCard)
+// The app's Desktop card too, as in the app (tilecards.js desktopCard)
 await cmd("Page.addScriptToEvaluateOnNewDocument", { source: "window.nightdrive = { desktop() {} };" });
 await cmd("Page.enable");
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
@@ -62,7 +62,7 @@ await sleep(400);
 out.home = await ev(`JSON.stringify((() => {
   const box = document.querySelector('section.home');
   const low = [...box.querySelectorAll('.tile.low')].map(t => { const r = t.getBoundingClientRect();
-    return { id: t.dataset.tile, top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) }; });
+    return { id: t.dataset.tile, top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) }; });
   return { low, state: document.querySelector('[data-tile="studio"] .tile-state').textContent,
            scrolls: box.scrollHeight > box.clientHeight + 1, height: innerHeight };
 })())`);
@@ -168,15 +168,29 @@ class StudioPageTest(unittest.TestCase):
             self.assertGreater(s["position"], 0)
             self.assertTrue(s["paused"])
 
+    def rows(self, low):
+        """The low cards by row, top down, each row checked to reach from edge to edge with its cards equally wide"""
+        rows = [[t for t in low if t["top"] == top] for top in sorted({t["top"] for t in low})]
+        left, right = min(t["left"] for t in low), max(t["right"] for t in low)
+        for row in rows:
+            ids = [t["id"] for t in row]
+            self.assertAlmostEqual(left, min(t["left"] for t in row), delta=2, msg=ids)
+            self.assertAlmostEqual(right, max(t["right"] for t in row), delta=2, msg=ids)
+            self.assertLessEqual(max(t["width"] for t in row) - min(t["width"] for t in row), 2, ids)
+        return rows
+
     def test_ipad_landscape(self):
         s = self.drive(1180, 820)
         home = json.loads(s["home"])
         low = home["low"]
-        self.assertEqual(["studio", "reader"], [t["id"] for t in low[-2:]])     # the last cards (Reader's: #5420)
+        self.assertIn("studio", [t["id"] for t in low])
         self.assertEqual("2 songs", home["state"])
-        self.assertEqual(9, len(low))                               # Now playing … Recorder, Podcasts, Desktop, Studio, Reader
-        # Three rows of three, Now playing one of them
-        self.assertEqual([3, 3, 3], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
+        self.assertGreater(len(low), 6)                             # past six they go three in a row (homelayout.js lowSpans)
+        # As few rows as threes make, as even as they go and the shorter ones first, where Now playing is
+        counts = [len(row) for row in self.rows(low)]
+        self.assertEqual(-(-len(low) // 3), len(counts))
+        self.assertEqual(sorted(counts), counts)
+        self.assertLessEqual(counts[-1] - counts[0], 1)
         self.assertFalse(home["scrolls"])                           # all of it on one screen
         self.assertLessEqual(max(t["bottom"] for t in low), home["height"])
         self.check_view(s)
@@ -184,9 +198,12 @@ class StudioPageTest(unittest.TestCase):
     def test_phone(self):
         s = self.drive(390, 844)
         low = json.loads(s["home"])["low"]
-        self.assertEqual(["studio", "reader"], [t["id"] for t in low[-2:]])
-        # A phone keeps two in a row: Now playing across, the eight others in twos
-        self.assertEqual([1, 2, 2, 2, 2], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
+        self.assertIn("studio", [t["id"] for t in low])
+        # Now playing across, the others in twos, a lone last one across
+        first, *others = self.rows(low)
+        self.assertEqual(["deck"], [t["id"] for t in first])
+        n = len(low) - 1
+        self.assertEqual([2] * (n // 2) + [1] * (n % 2), [len(row) for row in others])
         self.check_view(s)
 
 
