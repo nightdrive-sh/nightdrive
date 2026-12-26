@@ -10,7 +10,9 @@ the *Known issue* form.
 - **[Wi-Fi takes about a minute to connect after opening the lid or moving to another access point (6 GHz)](https://github.com/nightdrive-sh/nightdrive/issues/2)**:
   keep that network on 5 GHz with `nmcli connection modify "<network>" 802-11-wireless.band a`. The Wi-Fi chip's own
   roaming ignores that and can still move to 6 GHz: turn it off with `options brcmfmac roamoff=1` in
-  `/etc/modprobe.d/brcmfmac-roamoff.conf` (then restart), and the move between access points takes under a second.
+  `/etc/modprobe.d/brcmfmac-roamoff.conf` (then restart). With it the driver mishandles the move itself: seen on a
+  BCM4388, about half of the moves cut Wi-Fi for 45 seconds or until **Reset Wi-Fi** in the Wi-Fi menu. If yours does
+  that, remove the file again, or take 6 GHz off that network in the access points instead.
 - **[AirPlay audio to an Apple TV or HomePod plays nothing (OS 27)](https://github.com/nightdrive-sh/nightdrive/issues/3)**:
   an Apple bug; use Screen Mirroring (Settings › Other displays), which carries the sound too.
 - **[The Space preview in Files flashes a zoomed picture as it opens (Sushi 50)](https://github.com/nightdrive-sh/nightdrive/issues/4)**:
