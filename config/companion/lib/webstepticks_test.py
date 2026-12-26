@@ -17,15 +17,15 @@ import webnewtask_test as base  # noqa: E402  (a module, so its own tests aren't
 DRIVE = base.DRIVE[:base.DRIVE.index("const out = {};")] + r"""
 import { writeFileSync } from "node:fs";
 const out = {};
+// The page looks again when it comes to the front: asked for here, or the test would mostly wait for its every few seconds
+const looked = async (e, ms = 15000) => { for (let t = 0; t < ms; t += 300) {
+  await ev(`document.dispatchEvent(new Event('visibilitychange'))`); await sleep(300); if (await ev(e)) return true; } return false; };
 const shot = async name => {
   if (TITLE === "-") return;
   const r = await cmd("Page.captureScreenshot", { format: "png" });
   writeFileSync(`${TITLE}/${name}-${W}.png`, Buffer.from(r.result.data, "base64"));
 };
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 2, mobile: true });
-// The page's looks every few seconds come every 0.7 s, or the test would mostly wait for them
-await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `{ const every = setInterval;
-  window.setInterval = (f, ms, ...a) => every(f, ms >= 1000 ? 700 : ms, ...a); }` });
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
 await until(`!!document.querySelector('[data-app="tasks"]')`);
 // What the page asks of the server, and the server's own word on the step
@@ -54,9 +54,9 @@ const uid = await ev(`real('/api/tasks').then(r => r.json()).then(j => j.tasks.f
 const elsewhere = on => ev(`real('/api/tasks/step', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Companion': '1' },
   body: JSON.stringify({ uid: ${JSON.stringify(uid)}, step: { text: 'Rebuild the website', cmd: 'tools/build.sh', at: 0 }, on: ${on} }) }).then(r => r.status)`);
 await elsewhere(true);
-out.fromDesk = await until(page, 15000);
+out.fromDesk = await looked(page);
 await elsewhere(false);
-out.fromDeskBack = await until(`!(${page})`, 15000);
+out.fromDeskBack = await looked(`!(${page})`);
 // The iOS app: its copy (source app) hasn't the tick yet, whatever version it is asked with
 await ev(`(async () => { window.copy = await (await real('/api/tasks')).json(); window.looks = 0;
   window.stand = async (u, o) => {
@@ -64,13 +64,13 @@ await ev(`(async () => { window.copy = await (await real('/api/tasks')).json(); 
     window.looks++;
     return new Response(JSON.stringify({ ...window.copy, source: 'app', version: 'c' + window.looks }), { headers: { 'Content-Type': 'application/json' } }); }; })()`);
 await click(".tp-tick");
-await until(`window.looks > 2`, 25000); await sleep(300);
+await looked(`window.looks > 2`); await sleep(300);
 out.copyLate = await both();
 // The Hub brings it, then an untick from the desktop: the copy is right again
 await ev(`(() => { window.copy = structuredClone(window.copy); window.copy.tasks.find(t => t.number === 4111).steps[0].done = '20261226T220000Z'; window.looks = 0; })()`);
-await until(`window.looks > 1`, 25000);
+await looked(`window.looks > 1`);
 await ev(`(() => { window.copy = structuredClone(window.copy); window.copy.tasks.find(t => t.number === 4111).steps[0].done = ''; window.looks = 0; })()`);
-out.copyBack = await until(`!(${page})`, 15000);
+out.copyBack = await looked(`!(${page})`);
 // Refused: shown at once, then taken back with why
 await ev(`(() => { const was = window.stand; window.stand = (u, o) => String(u).endsWith('/api/tasks/step')
   ? new Promise(r => setTimeout(() => r(new Response(JSON.stringify({ error: "desk isn't on" }), { status: 503 })), 500)) : was(u, o); })()`);
