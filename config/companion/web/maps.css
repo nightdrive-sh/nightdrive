@@ -89,6 +89,7 @@ a.mv-fact > span { color: var(--accent); }
 .mn-far { flex: none; align-self: flex-start; margin-top: 2px; font-style: normal; color: var(--dim); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
 .mn-said { margin: 0; padding: 2px 18px 8px; color: var(--dim); font-size: var(--fs-body); }
 .mn-said.bad { color: var(--danger); }
+.mn-again { gap: 8px; margin: 0 18px 10px; }
 .maps .mn-free { color: var(--ok); }
 .maps .mn-none { color: var(--caution); }
 .maps .mn-unknown { color: var(--dim); }

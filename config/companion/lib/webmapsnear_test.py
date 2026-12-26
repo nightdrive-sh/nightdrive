@@ -60,6 +60,25 @@ await near("fold");
 out.folded = await ev(`document.querySelector(".mv-list").offsetHeight < 90`);
 await near("fold");
 
+// Off the map by now: a row takes the map to it, a tap where it is wouldn't have to
+await go(24.90, 60.15, 14);
+await click('.mn-rows [data-service="N1"]');
+await sleep(900);
+out.seen = JSON.parse(await ev(`import("/mapsmap.js").then(m => JSON.stringify([m.map.view.lng, m.map.view.lat]))`));
+await click('.mv-card [data-do="close"]');
+
+// The service away: said, and tried again
+await told("refuse");
+await go(24.80, 60.17, 14);
+await near("area");
+out.refused = await until(`/returned an error/.test(document.querySelector(".mv-list").innerText)`);
+await told("allow");
+await near("again");
+out.retried = await until(`/None here/.test(document.querySelector(".mv-list").innerText)`);
+await go(24.94, 60.17, 13);
+await near("area");
+await count(4);
+
 // Another area: nothing is searched before it is asked for
 await go(24.99, 60.17, 14);
 out.moved = await until(`!document.querySelector(".mv-area").hidden`) && await text(".mv-area");
@@ -127,6 +146,14 @@ await click(".mv-ev");
 out.off = !await shown(".mv-list");
 await ev(`document.querySelector(".maps .af-find input").focus()`);
 await click('.mv-found [data-kind="restaurant"]');
+await until(`document.querySelectorAll(".mn-rows .af-item").length === 4`);
+await ev(`document.querySelector(".mv-list").scrollTop = 60`);
+await click(".mv-ev");
+await count(3);
+out.top = await ev(`document.querySelector(".mv-list").scrollTop`);
+await click(".mv-ev");
+await ev(`document.querySelector(".maps .af-find input").focus()`);
+await click('.mv-found [data-kind="restaurant"]');
 out.awayRows = await count(4) && await until(`/Hours unknown/.test(document.querySelector(".mv-list").innerText)`);
 """
 
@@ -142,6 +169,10 @@ def fetched(url):
 
 class NearPageTest(MapsPage):
     steps = DRIVE
+    refuse = False
+
+    def at(self, step):
+        self.refuse = step == "refuse"
 
     def setUp(self):
         super().setUp()
@@ -152,6 +183,8 @@ class NearPageTest(MapsPage):
             if host == CHARGING:
                 return fetched(charge + path.removeprefix("/api/charging-network/v1"))
             at = re.fullmatch(r"/planet/\w+/14/(\d+)/(\d+)\.pbf", path)
+            if host == TILES and at and self.refuse:
+                return 503, b""
             if host == TILES and at:
                 return 200, tile_service.tile(14, int(at[1]), int(at[2]))
             if host == PLACES and "%2C" in path:            # the many; one alone is webmaps_drive.py's
@@ -174,6 +207,9 @@ class NearPageTest(MapsPage):
         self.assertTrue(s["card"])
         self.assertFalse(s["under"], "the list and a card at once")
         self.assertTrue(s["back"] and s["folded"])
+        self.assertLess(max(abs(s["seen"][0] - 24.94), abs(s["seen"][1] - 60.17)), 0.03, "a row's place is off the map")
+        self.assertTrue(s["refused"] and s["retried"])
+        self.assertEqual(0, s["top"], "scrolled as the kind before was")
         self.assertIn("Search this area", s["moved"])
         self.assertEqual(4, s["kept"], "searched as the map moved")
         self.assertTrue(s["none"])

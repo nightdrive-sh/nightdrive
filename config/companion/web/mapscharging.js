@@ -4,7 +4,7 @@
 import { esc, sheet } from "./api.js";
 import { glyph } from "./glyph.js";
 import { COUNTRY, OUTLINE } from "./mapsafir.js";
-import { charging } from "./mapsafirnet.js";
+import { charging, keptPoints } from "./mapsafirnet.js";
 import { hoursHtml } from "./mapscard.js";
 import { card, fit, KIND, layer, mark, named, PLUGS, POWERS, siteAt, within } from "./mapschargers.js";
 import { data } from "./mapsdata.js";
@@ -19,12 +19,14 @@ let tell = () => {}, wanted = false, asked = 0, timer = 0;
 // A function's last answer, for the same things given
 const last = fn => { let key = [], out; return (...now) => { if (now.length !== key.length || now.some((k, i) => k !== key[i])) { out = fn(...now); key = now; } return out; }; };
 
-async function read() {
+async function read(force = false) {
   asked = Date.now();
-  const slow = setTimeout(() => { points.slow = true; tell(); }, points.net ? 1e9 : SLOW_MS);
+  const slow = setTimeout(() => { points.slow = true; tell(); }, SLOW_MS);
   try {
     await words();
-    points.net = await charging();
+    // Those on the device at once: the service may take its time
+    if (!points.net && (points.net = await keptPoints())) tell();
+    points.net = await charging(force);
     points.trouble = points.net.trouble;
   } catch (e) { points.trouble = e.message; }
   clearTimeout(slow);
@@ -33,7 +35,6 @@ async function read() {
 }
 const due = () => { if (wanted && document.visibilityState === "visible" && Date.now() - asked > EVERY_MS - 1000) read(); };
 document.addEventListener("visibilitychange", due);
-addEventListener("online", () => { asked = 0; due(); });
 // Whether something on the page shows them now. then(): they have come, or changed
 export function need(yes, then = tell) {
   tell = then;
@@ -42,7 +43,8 @@ export function need(yes, then = tell) {
   clearInterval(timer);
   if (yes) { timer = setInterval(due, EVERY_MS); due(); }
 }
-export const again = () => { asked = 0; due(); };
+// Asked for by the user, or the connection is back: also what failed just now
+export const again = () => { if (wanted) read(true); };
 
 // MARK: Which of them show: as on the computer, until another is chosen here, which is then the device's own
 

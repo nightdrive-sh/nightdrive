@@ -63,12 +63,7 @@ async function search(there) {
     if (gone()) return;
     Object.assign(mine, { found, known: {}, more: {}, busy: false });
     host.render();
-    if (!found.length) return;
-    const got = await find.many(found.slice(0, LISTED).map(p => p.id), { signal: stop.signal });
-    if (gone()) return;
-    mine.known = got.known;
-    mine.moreTrouble = got.trouble;
-    tellMore();
+    await hours(mine, stop);
   } catch (e) {
     if (gone()) return;
     if (mine.found) mine.moreTrouble = e.message; else mine.trouble = e.message;
@@ -76,6 +71,22 @@ async function search(there) {
     mine.busy = false;
   }
   host.render();
+}
+// What is known of the nearest besides
+async function hours(mine, stop) {
+  if (!mine.found.length) return;
+  const got = await find.many(mine.found.slice(0, LISTED).map(p => p.id), { signal: stop.signal });
+  if (stop.signal.aborted || n !== mine) return;
+  mine.known = got.known;
+  mine.moreTrouble = got.trouble;
+  tellMore();
+  host.render();
+}
+// What failed, once more: by its button, and as the connection comes back
+export function again() {
+  if (charging() || !n) return C.again();
+  if (n.trouble) return search(n.searched);
+  if (n.moreTrouble) hours(n, n.stop.signal.aborted ? n.stop = new AbortController() : n.stop).catch(() => {});
 }
 const tellMore = () => { n.more = more(n.found.slice(0, LISTED), n.known, find.zonesNow()); };
 // The area shown, from as near as a search takes
@@ -155,7 +166,7 @@ export function html() {
     <div class="mn-head"><button class="mn-title" data-near="fold" aria-expanded="${!n.folded}">${glyph(n.kind.glyph)}<b>${esc(n.kind.label)}</b>${s.count >= 0 ? `<span>${s.count}</span>` : ""}</button>
       <button class="af-tool" data-near="close" aria-label="Close ${esc(n.kind.label)}">${glyph("x")}</button></div>
     ${ev ? C.filterHtml() : `<div class="mn-opts"><button class="pill mn-opt${n.openOnly ? " on" : ""}" data-near="open" aria-pressed="${n.openOnly}">${glyph(n.openOnly ? "check" : "clock")}<span>Open now</span></button></div>`}</div>
-    <div class="mn-rows">${s.words ? `<p class="mn-said${s.bad ? " bad" : ""}">${esc(s.words)}</p>` : ""}${s.more ? `<p class="mn-said bad">${esc(s.more)}</p>` : ""}${s.rows}</div>`;
+    <div class="mn-rows">${s.words ? `<p class="mn-said${s.bad ? " bad" : ""}">${esc(s.words)}</p>` : ""}${s.more ? `<p class="mn-said bad">${esc(s.more)}</p>` : ""}${s.bad || s.more ? `<button class="pill mn-again" data-near="again">${glyph("rotate-cw")}<span>Try again</span></button>` : ""}${s.rows}</div>`;
 }
 export const folded = () => !!n?.folded;
 export function fold(yes) { if (n) { n.folded = yes; host.render(); } }
@@ -170,6 +181,7 @@ export function click(target) {
   if (what === "fold") fold(!n.folded);
   if (what === "open") { n.openOnly = !n.openOnly; host.render(); }
   if (what === "area") searchHere();
+  if (what === "again") again();
   if (what === "power" || what === "plug") C.choose(what);
   if (what === "close") { close(); host.render(); }
   return !!what;

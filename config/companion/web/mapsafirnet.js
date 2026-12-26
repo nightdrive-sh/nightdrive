@@ -16,6 +16,7 @@ const WRITE = 5 * 60 * 1000;          // the states are written down this often:
 const LONG_MS = 60000;                // the country's places are 1.5 MB on the way
 const FORMAT = 1;                     // of the kept copy: one of another is read again
 let places = null, failed = 0;        // { read, sites, tariffs }; when a renewal last failed
+let why = null, prices = null;        // its error, for when there are no places; the prices that came before the places failed
 let states = null, written = 0;       // { at (the service's), read, whole, states }
 
 const wrong = "The charging data service sent an unexpected answer.";
@@ -27,19 +28,28 @@ async function ask(path, more) {
 }
 const fresh = (when, age) => { const old = Date.now() - when; return old >= 0 && old < age; };
 
-async function readPlaces() {
-  places ??= await kept("charging", "places").then(r => r?.format === FORMAT ? r.data : null);
-  if (places && (fresh(places.read, DAY) || fresh(failed, AGAIN))) return;
+const keptPlaces = async () => places ??= await kept("charging", "places").then(r => r?.format === FORMAT ? r.data : null);
+const keptStates = async () => states ??= (await kept("charging", "states"))?.data || null;
+
+async function readPlaces(force) {
+  await keptPlaces();
+  if (places && fresh(places.read, DAY)) return;
+  // Not again each minute: 1.5 MB over a phone's connection
+  if (!force && fresh(failed, AGAIN)) { if (places) return; throw why; }
   try {
-    const [locations, tariffs] = await Promise.all([ask("locations/all"), ask("tariffs/all")]);
+    prices ??= await ask("tariffs/all");          // the small one first: without it the other would be for nothing
+    const locations = await ask("locations/all"), tariffs = prices.slice(0);        // a copy: the worker takes it
+    prices = null;
     const got = await distilled({ locations, tariffs });
     if (!got) throw new Error(wrong);
     places = { read: Date.now(), ...got };
     failed = 0;
+    why = null;
     keep("charging", "places", places, { format: FORMAT });
   } catch (e) {
-    if (!places) throw e;
-    failed = Date.now();               // the ones there are do, rather than a try each minute
+    failed = Date.now();
+    why = e;
+    if (!places) throw e;              // else the ones there are do
   }
 }
 // The states with what has changed since; null when that is more than a few pages, for the whole to be read
@@ -55,7 +65,7 @@ async function changes(d) {
   return null;
 }
 async function readStates() {
-  states ??= (await kept("charging", "states"))?.data || null;
+  await keptStates();
   if (states && fresh(states.read, MINUTE)) return "";
   try {
     let next = states && fresh(states.whole, WHOLE) ? await changes(states) : null;
@@ -72,12 +82,21 @@ async function readStates() {
   }
 }
 
+const now = trouble => ({
+  sites: places.sites, tariffs: places.tariffs, pricesRead: places.read / 1000, read: (states?.read || 0) / 1000, trouble,
+  // An old "free" is a drive for nothing: past ten minutes none is known
+  states: states && (!trouble || fresh(states.read, AGAIN)) ? heard(states.states, Date.now() / 1000) : {},
+});
+// The ones on the device, as charging() gives them, or null: nothing is asked
+export async function keptPoints() {
+  await Promise.all([keptPlaces(), keptStates()]);
+  return places && { ...now("old"), trouble: "" };
+}
 let going = null;
 // → { sites, tariffs, pricesRead, states, read (s), trouble }; throws when there are no places at all. One at a time: the
 // layer's and a card's are the same
-export const charging = () => going ??= (async () => {
-  const [, trouble] = await Promise.all([readPlaces(), readStates()]);
-  // An old "free" is a drive for nothing: past ten minutes none is known
-  const known = states && (!trouble || fresh(states.read, AGAIN)) ? heard(states.states, Date.now() / 1000) : {};
-  return { sites: places.sites, tariffs: places.tariffs, pricesRead: places.read / 1000, states: known, read: (states?.read || 0) / 1000, trouble };
+// force: also what failed a moment ago
+export const charging = force => going ??= (async () => {
+  const [, trouble] = await Promise.all([readPlaces(force), readStates()]);
+  return now(trouble);
 })().finally(() => { going = null; });

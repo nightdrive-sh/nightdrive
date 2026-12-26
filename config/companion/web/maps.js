@@ -102,8 +102,8 @@ function pickKind(kind) {
   view.body.querySelector(".af-find input").value = view.words = "";
   view.found = [];
   set(null);
-  view.listTop = 0;
   near.begin(kind, nearHost);
+  view.body.querySelector(".mv-list").scrollTop = view.listTop = 0;           // not where the kind before was scrolled
 }
 
 async function start(place) {
@@ -146,7 +146,11 @@ function end() {
   leave(el);
   closing = setTimeout(() => { closing = 0; M.close(); }, 600);       // once it has slid off with its picture
 }
-addEventListener("online", () => { if (view && M.map.failed) { M.again(); marks = ""; near.forget(); render(); } });
+addEventListener("online", () => {
+  if (!view) return;
+  if (M.map.failed) { M.again(); marks = ""; near.forget(); render(); }
+  near.again();
+});
 
 // MARK: A place
 

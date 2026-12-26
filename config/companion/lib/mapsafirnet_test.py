@@ -22,7 +22,7 @@ export const distilled = async d => { try { if (!d.states) return distil(json(d.
 JS = r"""
 import { pathToFileURL } from "node:url";
 const dir = pathToFileURL(process.argv[1]), out = {};
-let clock = Date.parse("2026-12-26T10:00:00Z"), asked = [], status = 200, changes = [], pages = 1, junk = false;
+let clock = Date.parse("2026-12-26T10:00:00Z"), asked = [], status = 200, changes = [], pages = 1, junk = false, noPlaces = false;
 Date.now = () => clock;
 globalThis.kept = new Map();
 const at = () => new Date(clock).toISOString(), P = "FI*AAA*1";
@@ -32,6 +32,7 @@ globalThis.service = async (url, o) => {
   const u = new URL(url), path = u.pathname.split("/v1/")[1];
   asked.push(path + (o.headers ? " named" : "") + (u.searchParams.get("cursor") ? " cursor" : ""));
   if (status !== 200) return { status };
+  if (noPlaces && path === "locations/all") return { status: 500 };
   const evses = [P, "FI*AAA*2"].map(id => ({ id, connectors: [{ standard: "IEC_62196_T2_COMBO", powerType: "DC", maxElectricPower: 150000, tariffIds: [] }] }));
   const body = path === "locations/all" ? { features: [{ geometry: { coordinates: [25, 60] }, properties: { name: "Yard", evses } }] } : path === "tariffs/all" ? { tariffs: [] }
     : path === "locations/statuses/all" ? { modifiedAt: at(), statuses: rows(now) }
@@ -40,10 +41,16 @@ globalThis.service = async (url, o) => {
 };
 let n = 0;
 const page = () => import(`${dir}/${++n}/mapsafirnet.js`);
-const look = async m => { asked = []; try { const d = await m.charging(); return [asked.sort(), d.states[P]?.[0] || "", d.sites.length, d.trouble]; } catch (e) { return [asked.sort(), e.message]; } };
+const look = async (m, force) => { asked = []; try { const d = await m.charging(force); return [asked.sort(), d.states[P]?.[0] || "", d.sites.length, d.trouble]; } catch (e) { return [asked.sort(), e.message]; } };
 const later = s => { clock += s * 1000; };
 
-status = 0; out.none = await look(await page());
+const none = await page();
+status = 0; out.none = await look(none);
+out.soon = await look(none);
+out.forced = await look(none, true);
+noPlaces = true; status = 200; out.half = await look(none, true);
+out.rest = await look(none, true);
+noPlaces = false; kept.clear(); asked = [];
 status = 429; out.busy = await look(await page());
 status = 200; junk = true; out.junk = await look(await page());
 junk = false; asked = [];
@@ -54,7 +61,9 @@ out.minute = await look(m);
 later(60); changes = [{ [P]: "CHARGING" }]; out.changed = await look(m);
 later(60); pages = 2; changes = [{ [P]: "AVAILABLE" }]; out.paged = await look(m);
 later(60); pages = 9; now = { [P]: "CHARGING" }; out.many = await look(m);
-later(60); pages = 1; out.anew = await look(await page());          // opened again: from the store, and only the changes
+later(60); pages = 1; const next = await page();
+asked = []; const had = await next.keptPoints(); out.had = [asked, had.sites.length, had.states[P]?.[0] || ""];
+out.anew = await look(next);          // opened again: from the store, and only the changes
 later(60); status = 503; out.failed = await look(m);
 later(700); out.old = await look(m);
 status = 200; later(3600); out.whole = await look(m);
@@ -72,7 +81,7 @@ class Asks(unittest.TestCase):
 
     def test_how_it_is_asked(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for n in range(1, 7):         # a page each: a module is loaded once for its address
+            for n in range(1, 8):         # a page each: a module is loaded once for its address
                 to = Path(tmp, str(n))
                 to.mkdir()
                 for name in ("mapsafirnet.js", "mapsafir.js"):
@@ -83,9 +92,15 @@ class Asks(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         s = json.loads(done.stdout)
         places, whole, changed = ["locations/all", "tariffs/all"], "locations/statuses/all", "locations/statuses named"
-        first = [places[0], whole, places[1]]
-        self.assertEqual(s["none"], [first, "Can't connect to the charging data service."])
-        self.assertEqual(s["busy"], [first, "The charging data service is busy. Try again in a moment."])
+        first, small = [places[0], whole, places[1]], [whole, places[1]]
+        no = "Can't connect to the charging data service."
+        self.assertEqual(s["none"], [small, no], "the big one isn't fetched when the small one fails")
+        self.assertEqual(s["soon"], [[whole], no], "not the places again each minute")
+        self.assertEqual(s["forced"], [small, no])
+        self.assertEqual((s["half"][0], s["rest"][0]), (first, [places[0]]), "the prices that came are kept for the next try")
+        self.assertEqual(s["had"], [[], 1, "f"], "what is on the device (written down every five minutes), with nothing asked")
+        self.assertEqual(s["none"], [small, "Can't connect to the charging data service."])
+        self.assertEqual(s["busy"], [small, "The charging data service is busy. Try again in a moment."])
         self.assertEqual(s["junk"], [first, "The charging data service sent an unexpected answer."])
         self.assertTrue(s["once"], "two that ask at once are answered by one")
         self.assertEqual(s["minute"], [[], "f", 1, ""])
@@ -96,8 +111,8 @@ class Asks(unittest.TestCase):
         self.assertEqual(s["failed"], [[changed], "t", 1, "The charging data service returned an error (503)."])
         self.assertEqual(s["old"][1:], ["", 1, "The charging data service returned an error (503)."], "older than ten minutes isn't known")
         self.assertEqual(s["whole"][0], [whole], "an hour old: whole again")
-        self.assertEqual((s["day"][0][0], s["day"][2]), (places[0], 1), "yesterday's places do")
-        self.assertNotIn(places[0], s["again"][0], "not tried each minute")
+        self.assertEqual((s["day"][0][-1], s["day"][2]), (places[1], 1), "yesterday's places do")
+        self.assertNotIn(places[1], s["again"][0], "not tried each minute")
         self.assertIn(places[0], s["renewed"][0])
         self.assertEqual(s["silent"], "", "none told in a day")
 

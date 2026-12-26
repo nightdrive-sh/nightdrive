@@ -139,10 +139,11 @@ export function toPlace(p, { wide, high }, cover, ms = 1200) {
   if (v) maps?.go(beside(v, cover), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms, 1);
 }
 const beside = (v, cover) => M.pan(v, -cover.left / 2, cover.foot / 2);
-// A point tapped stays where it is, unless the card comes over it
+// A point tapped stays where it is, unless the card comes over it, or it is a list's and the map has been moved off it
 export function clear(at, { wide, high }, cover) {
   const o = M.offset(map.view, at.lng, at.lat);
-  if (o.x + wide / 2 < cover.left + 24 || o.y + high / 2 > high - cover.foot - 24) {
+  const x = o.x + wide / 2, y = o.y + high / 2;
+  if (x < cover.left + 24 || x > wide - 24 || y < 24 || y > high - cover.foot - 24) {
     maps?.go(beside({ lng: at.lng, lat: at.lat, zoom: map.view.zoom }, cover), 400, 1);
   }
 }
