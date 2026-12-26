@@ -55,7 +55,7 @@ const events = n => `${n} event${n === 1 ? "" : "s"}`;
 const read = (d, p) => d.off && d.at[p.key] ? `<div class="tv-at">${icon("clock", 14)}As it was at ${esc(seenAt(d.at[p.key]))}</div>` : "";
 
 function card(d, p) {
-  const cut = p.rows.length > FEW, rows = p.rows.slice(0, FEW), later = p.key === "events" ? d.day.tomorrow.length : 0;
+  const cut = p.rows.length > FEW, rows = p.rows.slice(0, FEW), later = p.key === "events" ? d.day?.tomorrow.length : 0;
   return `<section class="tv-card${d.off ? " old" : ""}" data-card="${p.key}">
     <button class="tv-head" data-show="${p.key}">${glyph(p.glyph)}<h3>${p.name}</h3>${count(p.count)}</button>
     <div class="tv-rows">${rows.map((r, i) => p.key === "events" ? event(r, i) : ROW[p.key](r, i)).join("")}</div>
@@ -66,7 +66,7 @@ function card(d, p) {
 
 // Every part with something in it, and what isn't there. Nothing at all is said in a line
 export function overviewHtml(d) {
-  const cards = d.list.filter(p => p.rows.length || p.total || p.error || p.key === "events" && d.day.tomorrow.length);
+  const cards = d.list.filter(p => p.rows.length || p.total || p.error || p.key === "events" && d.day?.tomorrow.length);
   const some = cards.some(p => p.rows.length || p.total || p.error);
   const lines = [];
   if (!some && d.waiting) lines.push(note("Reading the day…"));
@@ -81,7 +81,7 @@ export function overviewHtml(d) {
 export function partHtml(d, key) {
   const p = d.list.find(x => x.key === key);
   const rows = p.key === "events" ? p.rows.map((e, i) => event(e, i)) : p.rows.map(ROW[key]);
-  const tomorrow = p.key === "events" ? d.day.tomorrow : [];
+  const tomorrow = p.key === "events" && d.day ? d.day.tomorrow : [];
   return `<section class="tv-card whole${d.off ? " old" : ""}"><div class="tv-rows">${rows.join("")}</div>
     ${p.error ? note(`Couldn't read it: ${p.error}`, " bad") : rows.length ? rest(p) : note(p.none)}
     ${tomorrow.length ? `<div class="td-sec">Tomorrow</div><div class="tv-rows">${tomorrow.map((e, i) => event(e, p.rows.length + i, true)).join("")}</div>` : ""}${read(d, p)}</section>`;

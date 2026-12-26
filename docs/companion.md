@@ -144,7 +144,7 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
 
 - **The view** is the computer's [Today](../plugins/today/README.md): *Calendar*, *Tasks*, *Needs you*, *Quick tasks*, *Claude suggests*, *Mail*, *Inbox* and *Sessions*, each a card of its first five, side by side on an iPad. *Show all*, a card's name or the sidebar (on a phone a menu: tap the title) shows one whole. An empty one isn't there.
 - **A tap on a row** opens it here: a task in Tasks, a message in Inbox, a session; Back returns to the same place. Mail only shows who wrote and what about: read it on the computer.
-- **A task's row:** the ring marks it done, the calendar button moves it (today, tomorrow, next Monday, in a week, no due), a suggestion's *Today* puts it on today. Each has *Undo*.
+- **A task's row:** the ring marks it done, the calendar button moves it (today, tomorrow, next Monday, in a week, no due), a suggestion's *Today* puts it on today. Each has *Undo*, which puts back what went with it too (a repeat, what it waited for, the tasks inside); in the iOS app a task done and undone comes back without what it waited for.
 - **Without the Today plugin** on the computer the parts Companion has itself are there: no mail, no suggestions.
 - **Computer off:** events, tasks, *Needs you* and Inbox as last read, dimmed, with their time. Tasks can still be done and moved. A line says what comes back with the computer. Mail's senders and subjects never go through the Hub, and aren't kept on the device.
 

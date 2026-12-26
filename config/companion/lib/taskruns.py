@@ -329,7 +329,9 @@ class Demo:
     def undo_added(self, sids):
         # The demo's undos are the tasks' numbers (DEMO_THREADS' added cards): each such task goes from the demo's view
         for s in sids or []:
-            if self.view and re.fullmatch(r"[0-9]{1,9}", str(s)):
+            if self.view and s in self.view.befores:
+                self.view.restore(s)                    # an edit's (the Today view, #6026)
+            elif self.view and re.fullmatch(r"[0-9]{1,9}", str(s)):
                 self.view.forget(int(s))
         return {"undone": len(sids or [])}
 

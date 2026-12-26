@@ -10,7 +10,7 @@ import { data as inbox, onInbox, seenHere, senderShort } from "./inboxdata.js";
 import { hostName, onOff } from "./off.js";
 import { data as tasks, edited, isoDay, onTasks } from "./taskdata.js";
 import { model, onLive, quickRows, Status } from "./taskstatus.js";
-import { onEvents, source as events } from "./todayevents.js";
+import { onEvents, source as events, trouble } from "./todayevents.js";
 import { day as dayOf } from "./todaydata.js";
 import * as P from "./todayparts.js";
 
@@ -48,7 +48,10 @@ function askSoon() {
 
 // The tasks changed here that an answer asked for after the change has as they are here: the computer's word counts again
 function settle(came) {
-  const own = answer.installed && ownTasks();
+  if (!answer.installed) return;
+  // a message read here is out of its unread ones: unread there again, it is news
+  if (!answer.errors.inbox) for (const [id, at] of seenHere) if (at < came && !answer.inbox.messages.some(m => m.id === id)) seenHere.delete(id);
+  const own = ownTasks();
   if (own) for (const [uid, at] of edited) if (at && at < came && P.has(answer, own, uid)) edited.delete(uid);
 }
 
@@ -92,10 +95,11 @@ export function today() {
     const t = tasks.tasks.find(x => Number(x.number) === Number(n));
     return !!t && (t.done || !!t.due && t.due.slice(0, 10) <= isoDay(new Date()));
   };
-  const list = P.parts(day, review, taken);
+  const calendar = has("events"), noEvents = !off && calendar && !src ? trouble() : "";
+  const list = P.parts(day, review, taken, noEvents);
   const at = off ? { events: src?.at, tasks: tasks.sync?.last || store.heardAt, needs: tasks.sync?.last || store.heardAt,
                      inbox: inbox.sync?.last || store.heardAt } : {};
-  return { list, day, off, desk, at, host: hostName(), error: off ? "" : error, waiting: !off && !answer && !error,
+  return { list, day, off, desk, at, host: hostName(), error: off ? "" : error, waiting: !off && (!answer && !error || calendar && !src && !noEvents),
            missing: off ? P.PARTS.filter(p => p.key !== "suggest" && !list.some(x => x.key === p.key) && has(p.key)).map(p => p.name) : [] };
 }
 // What the computer would have shown, by the plugins of its last state: without Today only its own parts

@@ -43,7 +43,8 @@ EMPTY = {"tasks": [], "needs": [], "quick": [], "suggestions": [], "sessions": [
 
 class App(server.Handler):
     """The page as the iOS app serves it (protocol.md): its files always, the tasks and Inbox from the app's own copies, the
-    rest of /api/ only while the computer is on. /test/<case> makes the day: full, light, empty, bare (no Today plugin), off"""
+    rest of /api/ only while the computer is on. /test/<case> makes the day: full, light, empty, bare (no Today
+    plugin), broken (Calendar's trouble), off"""
     case = "full"
     streams = []
 
@@ -66,10 +67,12 @@ class App(server.Handler):
 
     def _send(self, code, body, *rest):
         path = self.path.partition("?")[0]
+        if path == "/api/calendar/today" and App.case == "broken":
+            code, body = 500, {"error": "no calendars"}
         if code == 200 and path == "/api/today":
             if App.case == "bare":
                 body = {"installed": False}
-            elif App.case == "empty":
+            elif App.case in ("empty", "broken"):
                 body = body | EMPTY
             elif App.case == "light":
                 body = body | EMPTY | {"tasks": body["tasks"][:2], "mail": body["mail"] | {"total": 1, "threads": body["mail"]["threads"][:1]}}
@@ -204,6 +207,11 @@ await shot("message");
 await back();
 await until(`!document.querySelector(".detail.inbox:not(.leaving)")`);
 out.inboxBack = await ev(open);
+out.read = await until(`document.querySelector('${card("inbox")} .tv-count').textContent === "1"`);
+// … and unread again elsewhere: news
+await ev(`fetch("/api/inbox").then(r => r.json()).then(a => fetch("/api/inbox/" + a.messages.find(m => /have a look/.test(m.title)).id + "/unread",
+  { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: "{}" }))`);
+out.news = await until(`document.querySelector('${card("inbox")} .tv-count').textContent === "2"`, 12000);
 const named = await text(card("sessions") + " .tv-open b");
 await tap(card("sessions") + " .tv-open");
 out.session = await until(`(document.querySelector(".detail:not(.today):not(.inbox)")?.textContent || "").includes(${JSON.stringify(named)})`);
@@ -217,6 +225,15 @@ await until(`/Tomorrow/.test(document.querySelector("${V} .tv-card.whole")?.text
 out.tomorrow = await ev(`document.querySelectorAll("${V} .tv-card.whole .td-sec + .tv-rows .td-row").length`);
 await back();
 out.overview = await until(`!!document.querySelector('${card("tasks")}')`);
+// … also from a task opened in a part: the part as it was, Overview under it
+await tap(card("tasks") + " .tv-more");
+await until(`document.querySelectorAll("${V} .tv-card.whole .tv-row").length === 7`);
+await tap(V + ' .tv-card.whole .tv-open[data-i="6"]');
+await until(`!document.querySelector(".detail.today")`);
+await back();
+out.partBack = await until(`!!document.querySelector("${V} .af-app.deep") && document.querySelectorAll("${V} .tv-card.whole .tv-row").length === 7`);
+await back();
+out.partOver = await until(`!!document.querySelector('${card("tasks")}') && !document.querySelector("${V} .af-app.deep")`);
 
 // Done, undone; moved, moved back; a suggestion put on today
 const has = (part, w) => `[...document.querySelectorAll('${card(part)} .tv-row')].some(r => r.textContent.includes(${JSON.stringify(w)}))`;
@@ -262,6 +279,9 @@ for (const kind of ["light", "empty", "bare"]) {
   if (kind === "light") await shot("light-home");
   out[kind] = await seen(kind, `document.querySelectorAll("${V} .tv-card, ${V} .tv-clear").length > 0 && !/Reading/.test(document.querySelector("${V}").textContent)`);
 }
+// Calendar doesn't answer: said, not taken for a day with nothing
+await day("broken");
+out.broken = await seen("broken", `/no calendars/.test(document.querySelector('${V}').textContent)`);
 // The computer goes off with the view open, and comes back
 await day("full");
 out.on = await seen("on", `!!document.querySelector('${card("mail")}')`);
@@ -280,21 +300,24 @@ out.again = await until(`!!document.querySelector('${card("mail")}') && !documen
 DESK = LIB + r"""
 await day("full");
 await tap('[data-tile="today"] .tile-title');
-await until(`document.querySelectorAll('${card("tasks")} .tv-row').length === 3`);
+await until(`document.querySelectorAll('${card("tasks")} .tv-row').length === 2 && !!document.querySelector('${card("needs")} .tv-row')`);
 await tap(await row("tasks", "Paint", ".tk-tick"));
 await until(`!/Paint/.test(document.querySelector('${card("tasks")}').textContent)`);
 await told("is done");
 await tap(await row("tasks", "Water", ".tv-act"));
 await until(`!!document.querySelector(".tv-days")`);
 await ev(`document.querySelector('.tv-days [data-day="0"]').click()`);
-await until(`!/Water/.test(document.querySelector('${card("tasks")}').textContent)`);
+await until(`!/Water/.test(document.querySelector('${card("tasks")}')?.textContent || "")`);
 await told("moved to tomorrow");
-await tap(await row("tasks", "Post", ".tk-tick"));
+await tap(await row("needs", "Post", ".tk-tick"));
+await until(`document.querySelector(".sheet .yes")?.textContent === "Done anyway"`);
+await ev(`document.querySelector(".sheet .yes").click()`);
+await until(`!document.querySelector('${card("needs")}')`);
 await told("is done");
 await ev(`document.querySelector(".toast .toast-act").click()`);
-await until(`/Post/.test(document.querySelector('${card("tasks")}')?.textContent || "")`);
+await until(`/Post/.test(document.querySelector('${card("needs")}')?.textContent || "")`);
 await sleep(2500);
-out.rows = await ev(`document.querySelectorAll('${card("tasks")} .tv-row').length`);
+out.rows = await ev(`document.querySelectorAll('${card("needs")} .tv-row').length`);
 """ + END
 
 NAMES = ["Calendar", "Tasks", "Needs you", "Quick tasks", "Claude suggests", "Mail", "Inbox", "Sessions"]
@@ -358,7 +381,7 @@ class TodayPageTest(unittest.TestCase):
         for k in ("task", "needs", "step", "suggest"):
             self.assertTrue(out[k] and out[k + "Back"], k)
         self.assertIn("have a look", out["message"])
-        for k in ("session", "sessionBack", "inboxBack", "overview", "undone", "unmoved", "put", "unput", "left", "tileEvent"):
+        for k in ("read", "news", "partBack", "partOver", "session", "sessionBack", "inboxBack", "overview", "undone", "unmoved", "put", "unput", "left", "tileEvent"):
             self.assertTrue(out[k], k)
         self.assertEqual((out["tomorrow"], out["done"], out["undone"]), (2, "6", "7"))
         self.assertEqual(out["days"], ["Tomorrow", "Next Monday", "In a week", "No due"])
@@ -383,6 +406,8 @@ class TodayPageTest(unittest.TestCase):
         self.assertIn("Nothing today", out["empty"]["tile"])
         self.assertEqual(keys["empty"], [])
         self.assertIn("A clear day", out["empty"]["words"])
+        self.assertEqual(out["broken"]["cards"][0]["more"], ["Couldn't read it: no calendars"])
+        self.assertNotIn("clear day", out["broken"]["words"])
         # Without the Today plugin: what the page has itself, by the same rules
         own = ["events", "tasks", "needs", "quick", "inbox", "sessions"]
         self.assertEqual(keys["bare"], own)
@@ -413,12 +438,15 @@ class TodayPageTest(unittest.TestCase):
             self.addCleanup(patch.stop)
         for title in ("Paint the fence", "Water the plants", "Post the letter"):
             subprocess.run([tasks, "add", title, "--due", "today"], check=True, capture_output=True, stdin=subprocess.DEVNULL)
+        # Its Done adds the next one and takes away what it waits for: Undo is to put both back
+        subprocess.run([tasks, "edit", "3", "--waiting", "Which stamp?", "--repeat", "weekly"], check=True, capture_output=True, stdin=subprocess.DEVNULL)
         state = server.State(True)
         state.taskview, state.todayview = taskview.Computer(), todayview.Computer(plugins)
         self.serve(state)
         self.assertEqual(self.drive(DESK, 440, 956)["rows"], 1)
         review = json.loads(subprocess.run([todayview.TODAY, "show", "--json"], check=True, capture_output=True, text=True).stdout)
-        self.assertEqual([t["title"] for t in review["tasks"]], ["Post the letter"])
+        self.assertEqual((review["tasks"], [(t["title"], t["why"]) for t in review["needs"]]), ([], [("Post the letter", "Which stamp?")]))
+        self.assertEqual(len(state.taskview.read()["tasks"]), 3, "the repeat's next one went with the Undo")
         kept = {t["title"]: t for t in state.taskview.read()["tasks"]}
         tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
         self.assertTrue(kept["Paint the fence"]["done"])

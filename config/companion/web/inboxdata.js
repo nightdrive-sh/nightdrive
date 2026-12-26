@@ -28,8 +28,9 @@ async function call(path, body) {
   return answer;
 }
 
-// Read or archived here: out of the Today view at once, though the computer may hear of it later (todaydesk.js, #6026)
-export const seenHere = new Set();
+// Read or archived here: out of the Today view at once, though the computer may hear of it later: its id → when
+// (todaydesk.js, #6026)
+export const seenHere = new Map();
 
 let asked = 0;      // the newest look: an older one's answer, for a scope left meanwhile, is dropped
 const held = holder();   // the app's copy half way through its sync isn't drawn (synchold.js, #5239)
@@ -42,7 +43,7 @@ export async function load(scope) {
     if (query !== data.scope.query || archived !== data.scope.archived) data.version = "";
     data.scope = { archived, query };
   }
-  const mine = ++asked, { archived, query } = data.scope;
+  const mine = ++asked, came = Date.now(), { archived, query } = data.scope;
   const params = new URLSearchParams();
   if (data.version) params.set("since", data.version);
   if (archived) params.set("archived", "1");
@@ -57,6 +58,8 @@ export async function load(scope) {
     if (!got.same) {
       Object.assign(data, { messages: got.messages || [], total: got.total || 0, unread: got.unread || 0,
                             archived: got.archived === true, query: typeof got.query === "string" ? got.query : "" });
+      // unread again since: updated, or marked so elsewhere
+      if (!data.archived) for (const m of data.messages) if (!m.read && seenHere.get(m.id) < came) seenHere.delete(m.id);
       data.noArchive = archived && !data.archived;
       if (data.noArchive) data.messages = [];
     }
@@ -91,7 +94,7 @@ export const readMessage = id => call(`/api/inbox/${encodeURIComponent(id)}`);
 // count follows by what changed, as the rows shown may be the archive's or a search's
 export async function mark(id, what) {
   await call(`/api/inbox/${encodeURIComponent(id)}/${what}`, {});
-  if (what === "read" || what === "archive") seenHere.add(id); else if (what === "unread") seenHere.delete(id);
+  if (what === "read" || what === "archive") seenHere.set(id, Date.now()); else if (what === "unread") seenHere.delete(id);
   stale();
   const row = data.messages.find(m => m.id === id);
   const unreadRow = row && !row.read, inbox = !data.scope.archived;

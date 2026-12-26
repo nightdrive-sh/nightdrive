@@ -75,8 +75,10 @@ let turn = Promise.resolve();
 export async function edit(uid, change) {
   const t = data.tasks.find(x => x.uid === uid);
   const before = t && { ...t };
-  const moved = "done" in change || "due" in change, was = edited.get(uid);
-  if (moved) edited.set(uid, 0);
+  // (a Done closes the tasks inside it too)
+  const moved = "done" in change || "due" in change ? [uid, ...(change.done ? openInside(uid) : [])] : [];
+  const was = moved.map(u => [u, edited.get(u)]);
+  for (const u of moved) edited.set(u, 0);
   if (t) {
     const { note_base: _, ...shown } = change;
     Object.assign(t, shown);
@@ -86,15 +88,30 @@ export async function edit(uid, change) {
   const sent = "note" in change ? turn.then(send) : send();
   if ("note" in change) turn = sent.catch(() => {});
   try {
-    const { task } = await sent;
-    if (moved) edited.set(uid, Date.now());
+    const { task, undo } = await sent;
+    for (const u of moved) edited.set(u, Date.now());
     put(task);
-    return task;
+    if (moved.length > 1) load();
+    return { ...task, undo };          // undo: what undoEdit takes; the app's own copy gives none
   } catch (e) {
-    if (moved) { if (was === undefined) edited.delete(uid); else edited.set(uid, was); }
+    for (const [u, at] of was) if (at === undefined) edited.delete(u); else edited.set(u, at);
     if (t) { Object.assign(t, before); changed(); }
     throw e;
   }
+}
+
+// The open tasks inside a task, and inside those
+export function openInside(uid, seen = new Set([uid])) {
+  return inside(uid).filter(k => !k.done && !seen.has(k.uid)).flatMap(k => { seen.add(k.uid); return [k.uid, ...openInside(k.uid, seen)]; });
+}
+
+// A change taken back by its own undo: all it did is as before it, a repeat's next one, what waited, the tasks inside.
+// uids: the tasks it changed
+export async function undoEdit(undo, uids) {
+  await call("/api/tasks/undo", { sids: undo });
+  for (const u of uids) edited.set(u, Date.now());
+  data.version = "";
+  await load();
 }
 
 // MARK: Days

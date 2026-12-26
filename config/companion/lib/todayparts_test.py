@@ -107,6 +107,13 @@ class TodayParts(unittest.TestCase):
         self.assertEqual(got["inbox"], {"unread": 8, "messages": [{"id": "m2"}]})
         self.assertEqual(got["has"], [[False, True], [False, True]])
 
+    def test_a_move_within_today_waits_for_its_own_due(self):
+        """A late task put on today is among the day's tasks before and after: the review has it only with the new due"""
+        own = {"tasks": [{"id": "a", "due": "2026-12-04"}, {"id": "b", "due": "2026-12-03"}], "needs": []}
+        self.assertEqual(self.node(do="changed", review=self.REVIEW, own=own, edited=["a", "b"])["has"], [[False, True], [True, True]])
+        failed = {**self.REVIEW, "tasks": [], "errors": {"tasks": "no answer"}}
+        self.assertEqual(self.node(do="changed", review=failed, own={"tasks": [], "needs": []}, edited=["a"])["has"], [[False, False]])
+
     def test_parts_only_what_the_computer_reads(self):
         review = {**self.REVIEW, "sources": ["tasks", "needs", "sessions"], "errors": {"needs": "no answer"}, "quick": [],
                   "mail": {"total": 3, "threads": []}, "sessions": [{"status": "done"}], "suggestions": [{"task": 1}, {"task": 2}]}

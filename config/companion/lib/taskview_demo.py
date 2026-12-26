@@ -89,6 +89,8 @@ class Demo(Files):
             lines += ["END:VTODO", "END:VCALENDAR"]
             store.write(self.root / lid / f"{uid}.ics", "\r\n".join(lines) + "\r\n")
 
+        self.befores = {}       # an edit's undo: the files as they were before it
+
     def path(self, uid):
         for f in self.root.glob("*/*.ics"):
             if ics.Task(f.read_text(encoding="utf-8")).get("UID") == uid:
@@ -120,6 +122,7 @@ class Demo(Files):
     def edit(self, body):
         uid = uid_of(body)
         f = self.path(uid)
+        before, undo = {p: p.read_text(encoding="utf-8") for p in self.root.glob("*/*.ics")}, f"u{len(self.befores)}{uid}"
         task = ics.Task(f.read_text(encoding="utf-8"))
         note = text(body, "note", taskview.NOTE_MAX)
         if note is not None and (base := text(body, "note_base", taskview.NOTE_MAX)) is not None:
@@ -139,8 +142,13 @@ class Demo(Files):
                 self.close_inside(uid)
         task.touch()
         store.write(f, str(task))
-        return {"task": self.one(uid)}
+        self.befores[undo] = before
+        return {"task": self.one(uid), "undo": [undo]}
 
+    def restore(self, undo):
+        """An edit's Undo, as `tasks restore`: every file as it was before it"""
+        for f, words in self.befores.pop(undo, {}).items():
+            store.write(f, words)
 
     def attach(self, body):
         """The picture into the task's attachments' folder, as the app writes it into its copy (attach.py's names)"""

@@ -5,7 +5,7 @@ import { esc, sheet, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { icon } from "./icons.js";
 import { askDone } from "./taskask.js";
-import { addDays, data, edit, inside, isoDay } from "./taskdata.js";
+import { addDays, data, edit, isoDay, openInside, undoEdit } from "./taskdata.js";
 import { days } from "./todayparts.js";
 
 const named = t => t.number ? `#${t.number}` : `“${t.title}”`;
@@ -13,32 +13,38 @@ const named = t => t.number ? `#${t.number}` : `“${t.title}”`;
 const whole = row => data.tasks.find(t => t.uid === row.id) || { ...row, uid: row.id };
 export const suggested = n => data.tasks.find(t => Number(t.number) === Number(n));
 
+// The change's answer, or null with its trouble said
 async function change(uid, what) {
   try {
-    await edit(uid, what);
-    return true;
+    return await edit(uid, what);
   } catch (e) {
     toast(e.message || "It didn't work", true);
-    return false;
+    return null;
   }
+}
+// Back by the change's own undo where the computer answered: a repeat, what it waited for and the tasks inside come back
+// with it. The app's own copy has none: then as well as the page can (other)
+async function takeBack(undo, uids, other) {
+  if (!undo?.length) return other();
+  try { await undoEdit(undo, uids); } catch (e) { toast(e.message || "It didn't work", true); }
 }
 
 export async function done(row) {
   const t = whole(row), how = await askDone(t);
   if (!how) return;
-  // Its open tasks inside went with it, so Undo brings them back too
-  const kids = [], under = uid => { for (const k of inside(uid)) if (!k.done && !kids.includes(k.uid)) { kids.push(k.uid); under(k.uid); } };
-  under(t.uid);
-  if (!await change(t.uid, how)) return;
-  toast(`${named(t)} is done`, false, { label: "Undo", run: async () => {
-    if (await change(t.uid, { done: false })) for (const uid of kids) await change(uid, { done: false });
-  } });
+  const kids = openInside(t.uid), needed = !!(t.waiting || t.ready_at || t.plan_at), got = await change(t.uid, how);
+  if (!got) return;
+  toast(`${named(t)} is done`, false, { label: "Undo", run: () => takeBack(got.undo, [t.uid, ...kids], async () => {
+    if (!await change(t.uid, { done: false })) return;
+    for (const uid of kids) await change(uid, { done: false });
+    if (needed) toast(`${named(t)} is open again, but no longer in Needs you`);
+  }) });
 }
 
 async function move(row, { day, said }) {
   const t = whole(row), was = t.due || null;
-  if (await change(t.uid, { due: day || null }))
-    toast(`${named(t)} ${said}`, false, { label: "Undo", run: () => change(t.uid, { due: was }) });
+  const got = await change(t.uid, { due: day || null });
+  if (got) toast(`${named(t)} ${said}`, false, { label: "Undo", run: () => takeBack(got.undo, [t.uid], () => change(t.uid, { due: was })) });
 }
 
 const today = () => isoDay(new Date());

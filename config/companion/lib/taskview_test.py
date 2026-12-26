@@ -250,6 +250,9 @@ class Computer(unittest.TestCase):
         self.assertTrue(got["done"])
         self.assertTrue(view.one(inner["uid"])["done"])             # with the tasks inside, as the page asked
         self.assertFalse(view.edit({"uid": got["uid"], "done": False})["task"]["done"])
+        moved = view.edit({"uid": got["uid"], "due": "2026-12-26"})
+        taskruns.undo_added(moved["undo"])          # the Today view's Undo (#6026)
+        self.assertEqual((moved["task"]["due"], view.one(got["uid"])["due"]), ("2026-12-26", None))
         with self.assertRaises(ValueError):
             view.edit({"uid": got["uid"], "title": ""})
 

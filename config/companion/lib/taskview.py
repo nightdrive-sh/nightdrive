@@ -306,10 +306,12 @@ class Computer(Files):
             change["note_base"] = base
         if "due" in body:
             change.update(due_fields(body["due"]))
+        undo = []        # the changes' own undos (`tasks restore`), newest first: they put back what else a change took along
         if len(change) > 1:
             got = call(["edit", "--json", "--stdin"], json.dumps(change))
             if got.get("clash"):
                 raise Conflict(got["note"], got["merged"])
+            undo = [got["undo"]] if got.get("undo") else []
         if "done" in body:
             now = self.one(uid)
             if bool(body["done"]) != now["done"]:
@@ -318,8 +320,9 @@ class Computer(Files):
                 ticks = ["--steps-done"] if body.get("steps_done") is True else []
                 # anyway: its run's files uncommitted or its waiting, which the page asked about too (#4303)
                 ticks += ["--anyway"] if body.get("anyway") is True else []
-                call(["done", "--json", "--with-inner", *ticks, "--", uid] if body["done"] else ["undone", "--json", "--", uid])
-        return {"task": self.one(uid)}
+                got = call(["done", "--json", "--with-inner", *ticks, "--", uid] if body["done"] else ["undone", "--json", "--", uid])
+                undo = ([got["undo"]] if got.get("undo") else []) + undo
+        return {"task": self.one(uid), "undo": undo}
 
     def attach(self, body):
         """POST /api/tasks/attach (#4416): `tasks attach`, from a file of the picture's name in a folder of its own, so

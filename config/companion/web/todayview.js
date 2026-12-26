@@ -24,13 +24,13 @@ const NARROW_PX = 900;          // the frame narrower than this: the sidebar a d
 const FADE_MS = 180;
 const ALL = "all";
 let view = null;                // { el, part, drawer, html, side, day: what is drawn }
-let place = { top: 0 };         // the scroll it was left at for a task
+let place = { top: 0, all: 0 }; // the scroll it was left at for a task, and Overview's under a part
 
 // still: at once, without its slide, as Back uncovers it
 export function openToday({ still = false, part = ALL } = {}) {
   if (view) return;
   hear();
-  if (!still) { history.pushState({ today: true }, ""); place = { top: 0 }; }
+  if (!still) { history.pushState({ today: true }, ""); place = { top: 0, all: 0 }; }
   const el = document.createElement("div");
   el.className = "detail today";
   el.setAttribute("role", "dialog");
@@ -50,6 +50,11 @@ export function openToday({ still = false, part = ALL } = {}) {
   el.addEventListener("leave", () => history.state?.part ? history.go(-2) : back());      // the top bar's ← (viewbar.js)
   watch(true);
   render();
+  // A part whole opened as Back left it: a page over Overview, as show() makes it
+  if (part !== ALL) {
+    el.querySelector(".af-app").classList.add("deep");
+    pageTo(el.querySelector(".af-main"), true, () => {}, { was: true, back });
+  }
   if (still) list().scrollTop = place.top;
 }
 
@@ -78,7 +83,8 @@ function hear() {
 function away(id) {
   if (id === "home" || !view) return;
   const { el } = view;
-  place = { top: list().scrollTop };
+  place.top = list().scrollTop;
+  if (view.part === ALL) place.all = place.top;
   view = null;
   watch(false);
   el.classList.add("leaving");
@@ -98,12 +104,12 @@ function pick(part) {
 function show(part) {
   if (!view || part === view.part) return;
   const was = view.part !== ALL;
-  if (!was) place = { top: list().scrollTop };
+  if (!was) place.all = list().scrollTop;
   pageTo(view.el.querySelector(".af-main"), part !== ALL, () => {
     view.part = part;
     view.el.querySelector(".af-app").classList.toggle("deep", part !== ALL);
     render();
-    list().scrollTop = part === ALL ? place.top : 0;
+    list().scrollTop = part === ALL ? place.all : 0;
   }, { was, back });
 }
 

@@ -65,9 +65,11 @@ export function changed(review, own, edited, gone) {
            inbox: { unread: Math.max(0, review.inbox.unread - (review.inbox.messages.length - messages.length)), messages } };
 }
 
-// Whether the review has a change made here already: the task is in it, or not, as the page's own copy has it
+// Whether the review has a change made here already: the task is in it as the page's own copy has it (the same part, due
+// and state), or in neither. One that couldn't read the tasks says nothing of them
 export function has(review, own, uid) {
-  const among = r => ["tasks", "needs"].map(k => r[k].some(t => t.id === uid)).join();
+  if (review.errors?.tasks || review.errors?.needs) return false;
+  const among = r => JSON.stringify(["tasks", "needs"].map(k => r[k].filter(t => t.id === uid).map(t => [t.due || "", t.state || ""])));
   return among(review) === among(own);
 }
 
@@ -75,10 +77,11 @@ export function has(review, own, uid) {
 
 // Every part there is: { key, name, glyph, none, rows, count, total, error }. count: gather.py's counts; total: with those its
 // rows leave out. day: todaydata.js's; review: any of the parts, one left out isn't there. A task suggested that was done
-// or put on today since isn't suggested any more (taken: its number → whether so)
-export function parts(day, review, taken = () => false) {
+// or put on today since isn't suggested any more (taken: its number → whether so).
+// noEvents: why the events couldn't be read
+export function parts(day, review, taken = () => false, noEvents = "") {
   const from = {
-    events: day && { rows: day.today },
+    events: day ? { rows: day.today } : noEvents && { rows: [] },
     tasks: review.tasks && { rows: review.tasks },
     needs: review.needs && { rows: review.needs },
     quick: review.quick && { rows: review.quick },
@@ -90,14 +93,14 @@ export function parts(day, review, taken = () => false) {
   const sources = review.sources, errors = review.errors || {};
   return PARTS.filter(p => from[p.key] && (p.key === "events" || p.key === "suggest" || !sources || sources.includes(p.key))).map(p => {
     const { rows, total = rows.length, count = total } = from[p.key];
-    return { ...p, rows, total, count, error: p.key === "events" ? "" : errors[p.key] || "" };
+    return { ...p, rows, total, count, error: p.key === "events" ? noEvents : errors[p.key] || "" };
   });
 }
 
 // "5 tasks · 2 unread": gather.py's summary, "" for a day with nothing
 const WORDS = { events: ["event", "events"], tasks: ["task", "tasks"], needs: ["needs you", "need you"], quick: ["quick task", "quick tasks"],
                 mail: ["unread", "unread"], inbox: ["in Inbox", "in Inbox"], sessions: ["session waiting", "sessions waiting"] };
-const UNREAD = { needs: "tasks", quick: "tasks", inbox: "Inbox" };
+const UNREAD = { events: "calendar", needs: "tasks", quick: "tasks", inbox: "Inbox" };
 export function words(list) {
   const out = list.filter(p => WORDS[p.key] && p.count).map(p => `${p.count} ${WORDS[p.key][p.count === 1 ? 0 : 1]}`);
   const failed = [...new Set(list.filter(p => p.error).map(p => UNREAD[p.key] || p.key))];
