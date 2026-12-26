@@ -17,17 +17,22 @@ Item {
     required property Item search
 
     readonly property int ways: route.places.length         // where the ways begin among the rows, and what comes under them
-    readonly property int under: ways + route.routes.length
+    readonly property int planned: ways + route.routes.length       // the chargers proposed, if any
+    readonly property int under: planned + route.planned.length
+    property int near: -1               // the one of `places` the keys went to: a charger may be among those along the route too
+    readonly property var places: route.planned.concat(win.charging ? win.beside : [])
     readonly property int count: under + (win.charging ? win.beside.length : route.way ? route.way.steps.length : 0)
     readonly property int index: route.spot >= 0 ? route.spot
-        : win.charging && win.beside.some(win.isPlace) ? under + win.beside.findIndex(win.isPlace)
+        : places[near] && win.isPlace(places[near]) ? planned + near : places.some(win.isPlace) ? planned + places.findIndex(win.isPlace)
         : !route.way ? -1 : win.charging || route.step < 0 ? ways + route.index : under + route.step
     function go(i) {
         if (i < ways) { goPlace(i); return }
         route.spot = -1
-        if (i < under) { route.show(i - ways); return }
+        near = i - planned
+        if (near >= 0 && (near < places.length || win.charging)) { if (places[near]) lookup.pick(chargers.bare(places[near]), true); return }
+        if (route.planned.some(win.isPlace)) lookup.close()         // its row would keep the keys
+        if (i < planned) { route.show(i - ways); return }
         const n = i - under
-        if (win.charging) { if (win.beside[n]) lookup.pick(chargers.bare(win.beside[n]), true); return }
         const s = route.way && route.way.steps[n]
         if (!s) return
         route.step = n
@@ -73,6 +78,22 @@ Item {
         const p = route.from, trip = route.trip, before = route.places
         route.goBack()
         toast.show("Returns to " + p.name, { action: "Undo", run: back(trip, before, () => dropNear(p, before.length, before)) })
+    }
+    // The charging stops proposed (ChargePlan), all at once
+    function addPlanned() {
+        if (!open || !route.planned.length) return
+        const trip = route.trip, before = route.places, fresh = route.planned.filter(s => !s.old)
+        const list = route.planned.map(s => ({ at: s.place, old: s.old, place: chargers.bare(s), charge: { to: s.leave, kw: s.kw } }))
+        lookup.close()
+        route.chargeAt(list)
+        toast.show(!fresh.length ? "Charging updated" : fresh.length === 1 ? "Charging stop added" : fresh.length + " charging stops added",
+                   { action: "Undo", run: back(trip, before, () => fresh.slice().reverse().forEach(s => dropNear(s, s.place, before))) })
+    }
+    // The route for the IPC's where()
+    function told() {
+        return { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode,
+                 busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge,
+                 plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) } }
     }
     // An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`
     function back(trip, before, otherwise) {

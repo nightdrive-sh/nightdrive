@@ -32,6 +32,9 @@ def route(*parts):
 # (route, start, winter): 50 kWh at 20 kWh/100 km is 0.4 % a kilometre
 CASES = [(route([50000, 50000]), 80, 0), (route([50000], [50000, 25000]), 80, 25), (route([100000], [150000, 0], [10000]), 80, 0),
          (route([200000]), 80, 0), (route([199999]), 80, 0), (route([0]), 10, 0), (route([0], [300000]), 100, 50)]
+# The same with a stop to charge at: (route, start, winter, charging by place)
+CHARGED = [(route([150000], [150000]), 80, 0, [None, {"to": 80, "kw": 150}, None]), (route([50000], [50000]), 80, 25, [None, {"to": 40, "kw": 50}]),
+           (route([250000], [50000]), 80, 0, [None, {"to": 80, "kw": 50}]), (route([50000], [50000]), 80, 0, [{"to": 90, "kw": 50}, None, {"to": 80, "kw": 50}])]
 
 
 class Sum(unittest.TestCase):
@@ -46,6 +49,29 @@ class Sum(unittest.TestCase):
         self.assertEqual(got, [{"at": [80, 40], "out": None}, {"at": [80, 55, 18], "out": None}, {"at": [80, 40, None, None], "out": 200000},
                                {"at": [80, 0], "out": None}, {"at": [80, 0], "out": None}, {"at": [10, 10], "out": None}, {"at": [100, 100, None], "out": 166667}])
 
+    def test_with_a_stop_to_charge_at(self):
+        a, b, c, d = [car.arrive(r, {**MINE, "start": start, "winter": winter}, charging) for r, start, winter, charging in CHARGED]
+        self.assertEqual((a["at"], a["out"], a["there"][1]["to"], a["there"][0], a["there"][2]), ([80, 20, 20], None, 80, None, None))
+        self.assertEqual(a["charging"], a["there"][1]["seconds"])
+        # 15 kWh at 100 kW to a half, and 15 more slowing down to 50 kW
+        self.assertAlmostEqual(a["charging"], car.SETTLE + 540 + 540 * 1.386, delta=5)
+        self.assertEqual((b["at"], b["there"][1]), ([80, 55, 30], {"to": 55, "seconds": 0}), "there is more than that already")
+        self.assertEqual((c["at"], c["out"], c["charging"]), ([80, None, None], 200000, 0), "it never got there")
+        self.assertEqual(d, {"at": [80, 60, 40], "out": None}, "one made the start or the end is no stop on the way")
+        wants = {"least_stop": 10, "least_end": 20}
+        self.assertEqual([car.lasts(x, w) for x, w in ((a, wants), (a, {**wants, "least_stop": 21}), (a, {**wants, "least_end": 21}), (c, wants))], [True, False, False, False])
+
+    def test_the_curve(self):
+        self.assertEqual([round(car.power(MINE, 300, p), 6) for p in (10, 50, 65, 80, 100)], [100, 100, 75, 50, 5])
+        self.assertEqual(car.power(MINE, 50, 60), 50, "the charger's own is the limit")
+        self.assertEqual(car.power({**MINE, "dc": 0}, 300, 20), 75, "by its battery")
+        self.assertEqual([car.power({**MINE, "plug": "type2", "ac": ac}, 22, 90) for ac in (7.4, 0)], [7.4, 11])
+        self.assertAlmostEqual(car.between(car.filling({**MINE, "usable": 96, "dc": 210}, 350), 10, 80) / 60, 23, delta=2)      # Kia EV9's own 24 min
+
+    def test_the_least_charges(self):
+        least = lambda **v: [car.read({"car": MINE, **v})[k] for k in ("least_stop", "least_end")]      # noqa: E731
+        self.assertEqual([least(), least(carLeastStop=0, carLeastEnd=30), least(carLeastStop=51, carLeastEnd="x")], [[10, 10], [0, 30], [10, 10]])
+
     def test_the_chargers_it_can_use(self):
         fit = lambda plug, connector, power: car.fitting({"plug": plug}, connector, power, 50)      # noqa: E731
         self.assertEqual([fit("ccs", "", None), fit("ccs", "", 150), fit("ccs", "", 11), fit("ccs", "type2", 11), fit("type2", "", None)],
@@ -56,18 +82,20 @@ class Sum(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
     def test_the_windows_sum_is_the_same(self):
-        asked = json.dumps([[r, start, winter] for r, start, winter in CASES])
+        asked = json.dumps([*CASES, *CHARGED])
+        wants = {"least_stop": 10, "least_end": 20}
         shell = """
 import QtQuick
 import Quickshell
 import "Charge.js" as C
 ShellRoot { Timer { running: true; interval: 1; onTriggered: {
     const cars = JSON.parse(%s)
-    console.warn("RESULT " + JSON.stringify({ left: JSON.parse(%s).map(c => C.arrive(c[0], { usable: 50, use: 20 }, c[1], c[2])),
+    console.warn("RESULT " + JSON.stringify({ left: JSON.parse(%s).map(c => C.arrive(c[0], %s, c[1], c[2], c[3])),
+        lasts: JSON.parse(%s).map(c => C.lasts(C.arrive(c[0], %s, c[1], c[2], c[3]), 10, 20)),
         found: ["kia ev9", "EV9 gt", "skoda enyaq 85x", "zz", ""].map(t => C.find(cars, t).length),
         numbers: ["96", "18,8", "18.8 ", "", "x", "-1", "501"].map(t => C.number(t, 1, 500)).map(n => isNaN(n) ? null : n) }))
     Qt.quit()
-} } }""" % (json.dumps(json.dumps(CARS)), json.dumps(asked))
+} } }""" % (json.dumps(json.dumps(CARS)), json.dumps(asked), json.dumps(MINE), json.dumps(asked), json.dumps(MINE))
         with tempfile.TemporaryDirectory() as d:
             shutil.copy(HERE.parent / "app/Charge.js", d)
             (Path(d) / "shell.qml").write_text(shell)
@@ -76,7 +104,9 @@ ShellRoot { Timer { running: true; interval: 1; onTriggered: {
         told = re.search(r"RESULT (\{.*\})", r.stdout + r.stderr)
         self.assertTrue(told, r.stdout + r.stderr)
         told = json.loads(told[1])
-        self.assertEqual(told["left"], [car.arrive(r, {**MINE, "start": start, "winter": winter}) for r, start, winter in CASES])
+        own = [car.arrive(r, {**MINE, "start": start, "winter": winter}, *charging) for r, start, winter, *charging in (*CASES, *CHARGED)]
+        self.assertEqual(told["left"], own)
+        self.assertEqual(told["lasts"], [car.lasts(c, wants) for c in own])
         ev9, gt, enyaq, none, every = told["found"]
         self.assertTrue(ev9 >= 4 and ev9 > gt >= 1 and enyaq and not none and every == len(CARS), told["found"])
         self.assertEqual(told["numbers"], [96, 18.8, 18.8, None, None, None, None])
@@ -111,7 +141,7 @@ class Told(unittest.TestCase):
         none = "http://127.0.0.1:9"
         self.env = {**os.environ, "HOME": home.name, "XDG_CACHE_HOME": home.name + "/cache", "XDG_STATE_HOME": home.name + "/state",
                     "XDG_DATA_HOME": home.name + "/data", "XDG_CONFIG_HOME": home.name + "/config", "MAPS_VALHALLA": base,
-                    "MAPS_PHOTON": none, "MAPS_NOMINATIM": base, "LANG": "C.UTF-8", "LC_ALL": "", "no_proxy": "*"}
+                    "MAPS_PHOTON": none, "MAPS_AFIR": none, "MAPS_NOMINATIM": base, "LANG": "C.UTF-8", "LC_ALL": "", "no_proxy": "*"}
 
     def run_it(self, script, *args):
         return subprocess.run([sys.executable, HERE / script, "route", *args], env=self.env, capture_output=True, text=True, timeout=30)

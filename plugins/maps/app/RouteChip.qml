@@ -29,7 +29,7 @@ AppFloatCard {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: root.route.picking ? (root.route.picking === "stop" ? "Add a stop" : root.route.to ? "To " + root.route.to.name : root.route.from ? "From " + root.route.from.name : "New route")
-                : root.way ? M.duration(root.way.seconds) + "  ·  " + M.distance(root.way.metres, Prefs.imperial)
+                : root.way ? M.duration(root.way.seconds + (root.route.charge && root.route.charge.charging || 0)) + "  ·  " + M.distance(root.way.metres, Prefs.imperial)
                     + (root.route.charge ? "  ·  " + (root.route.charge.out === null ? "~" + root.route.charge.at[root.route.places.length - 1] + " %" : "no charge") : "")
                     + (root.route.stops.length ? "  ·  " + root.route.stops.length + (root.route.stops.length > 1 ? " stops" : " stop") : "") : root.route.trouble || "Finding a route…"
             color: root.route.trouble ? root.c.danger : root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold

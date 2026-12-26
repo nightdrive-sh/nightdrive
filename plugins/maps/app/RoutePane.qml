@@ -18,6 +18,7 @@ ColumnLayout {
     signal removed(int index)           // one of the places
     signal addAsked()
     signal returnAsked()
+    signal chargingAsked()
     spacing: 2
 
     RowLayout {
@@ -77,6 +78,7 @@ ColumnLayout {
             glyph: ({ car: "car", bike: "bike", foot: "footprints" })[root.route.mode]
             glyphColor: taken ? root.c.accent : root.c.dim
             readonly property var charge: root.route.charges[index] || null
+            readonly property int atStops: charge && charge.charging || 0       // seconds of charging on the way
             implicitHeight: charge ? words.height + 16 : 50
             selected: root.index === root.ways + index
             active: root.active
@@ -87,7 +89,7 @@ ColumnLayout {
                 spacing: 1
                 component Line: Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; font.family: root.c.font }
                 Line {
-                    text: M.duration(way.modelData.seconds) + "  ·  " + M.distance(way.modelData.metres, Prefs.imperial)
+                    text: M.duration(way.modelData.seconds + way.atStops) + "  ·  " + M.distance(way.modelData.metres, Prefs.imperial)
                     color: way.taken ? root.c.title : root.c.text; font.pixelSize: Theme.size.text; font.weight: way.taken ? Theme.weight.demibold : Theme.weight.normal
                     font.features: { "tnum": 1 }
                 }
@@ -102,10 +104,22 @@ ColumnLayout {
                     wrapMode: Text.Wrap; elide: Text.ElideNone
                     readonly property var percent: way.charge ? way.charge.at[way.charge.at.length - 1] : 0
                     text: !way.charge ? "" : (percent === null ? "Not enough charge: about " + M.distance(Charge.rough(way.charge.out), Prefs.imperial) : "About " + percent + " % on arrival")
+                        + (way.atStops ? " · " + M.duration(way.atStops) + " charging" : "")
                         + (Prefs.winter ? " · winter +" + Prefs.carWinter + " %" : "")
-                    color: percent === null ? root.c.danger : Charge.low(percent) ? root.c.warning : root.c.dim; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
+                    color: percent === null ? root.c.danger : Charge.low(percent, Prefs.carLeastEnd) ? root.c.warning : root.c.dim; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
                 }
             }
+        }
+    }
+    // Made only when the charge doesn't last
+    Loader {
+        Layout.fillWidth: true
+        active: !!root.route.plan && root.route.plan.needed; visible: active
+        sourceComponent: ChargeProposal {
+            c: root.c; plan: root.route.plan
+            at: root.index - root.ways - root.route.routes.length; active: root.active
+            onShown: i => root.shown(root.ways + root.route.routes.length + i)
+            onAdded: root.chargingAsked()
         }
     }
 }

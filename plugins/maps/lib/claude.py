@@ -154,17 +154,28 @@ def charge(r):
     return {"charge_at_end": r["charge"]["at"][-1], "runs_out_after_km": None if out is None else round(out / 1000, 1)}
 
 
+def charging_stops(d):
+    """chargeplan.py's proposal: where to charge, for how long, and the trip with it"""
+    if d["trouble"]:
+        return {"trouble": d["trouble"]}
+    return {"stops": [{**{k: v for k, v in charging(p).items() if k != "km_aside"}, "charge_on_coming": p["arrive"], "charge_on_leaving": p["leave"], "minutes": round(p["seconds"] / 60)}
+                      for p in d["stops"]],
+            "minutes_at_stops": round(d["charging"] / 60), "minutes_in_all": round(d["seconds"] / 60), "km": round(d["metres"] / 1000, 1), "charge_at_end": d["end"],
+            "power_guessed": d["guessed"]}
+
+
 def route(a):
     by, mode = places(a), a.mode or prefs.mode()
-    d = cli.charged({"mode": mode, "routes": valhalla.route([(p["lat"], p["lng"]) for p in by], mode)}, a.charge)
+    d = cli.planned(cli.charged({"mode": mode, "routes": valhalla.route([(p["lat"], p["lng"]) for p in by], mode)}, a.charge), by)
     ways, mine = d["routes"], d.get("car")
     steps = [{"text": s["text"], "metres": s["metres"]} for s in ways[0]["steps"]]
     parts = [{"from": by[i]["name"], "to": by[i + 1]["name"], "minutes": round(p["seconds"] / 60), "km": round(p["metres"] / 1000, 1), "first_step": p["step"] + 1,
               **({"charge_at_end": ways[0]["charge"]["at"][i + 1]} if mine else {})}
              for i, p in enumerate(ways[0]["parts"])]
     return {"mode": mode, "from": short(by[0]), "to": short(by[-1]), **({"stops": [short(p) for p in by[1:-1]], "parts": parts} if len(by) > 2 else {}),
-            **({"car": {"name": mine["name"], "charge_at_start": mine["start"], "kwh": mine["usable"], "kwh_100km": mine["use"], "winter_extra_percent": mine["winter"]}} if mine else {}),
-            **way(ways[0]), "steps": steps[:STEPS],
+            **({"car": {"name": mine["name"], "charge_at_start": mine["start"], "kwh": mine["usable"], "kwh_100km": mine["use"], "winter_extra_percent": mine["winter"],
+                         "least_at_charger": mine["least_stop"], "least_on_arrival": mine["least_end"]}} if mine else {}),
+            **way(ways[0]), **({"charging": charging_stops(d["plan"])} if "plan" in d else {}), "steps": steps[:STEPS],
             "steps_left_out": max(0, len(steps) - STEPS), "other_ways": [way(r) for r in ways[1:]]}
 
 

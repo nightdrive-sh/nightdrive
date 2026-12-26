@@ -44,6 +44,7 @@ Item {
     property var here: null             // where this computer is, as web/here.js takes it, or null
     property bool seeking: false        // it is being looked up
     property var chargers: null         // the charging points as lib/chargers.py's layer gives them, null while they are off
+    property bool layered: false        // they are on; else those there are a route's proposed stops
     property var charger: null          // the picked one of them
     property var services: null         // those searched for, as web/services.js takes them, null for none
     property var service: null          // the picked one of them
@@ -266,7 +267,7 @@ Item {
             Tool { glyph: "plus"; tip: "Zoom in"; keys: "+"; onClicked: root.zoomBy(1) }
             Tool { glyph: "minus"; tip: "Zoom out"; keys: "−"; onClicked: root.zoomBy(-1) }
             Tool { glyph: root.seeking ? "loader-circle" : "locate-fixed"; spinning: root.seeking; tip: "My location"; keys: "⇧L"; picked: !!root.here; onClicked: root.hereAsked() }
-            Tool { glyph: "ev-charger"; tip: "Charging points"; keys: "e"; picked: !!root.chargers; onClicked: root.chargersAsked() }
+            Tool { glyph: "ev-charger"; tip: "Charging points"; keys: "e"; picked: root.layered; onClicked: root.chargersAsked() }
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }

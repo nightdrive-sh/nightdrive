@@ -32,7 +32,11 @@ Item {
     readonly property var way: routes[index] || null
     // The charge left in the user's electric car at each of places, by way: Charge.arrive's, [] without a car
     readonly property bool charged: open && mode === "car" && Prefs.car !== null
-    readonly property var charges: charged ? routes.map(r => Charge.arrive(r, Prefs.car, Prefs.carStart, Prefs.winter ? Prefs.carWinter : 0)) : []
+    readonly property var charges: charged ? routes.map(r => Charge.arrive(r, Prefs.car, Prefs.carStart, Prefs.winter ? Prefs.carWinter : 0, charging)) : []
+    // The stops to charge at, by place: null or { to: the charge it is left with, kw: the charger's }, as ChargePlan proposed them
+    readonly property var charging: places.map(p => p && p.charge || null)
+    readonly property var plan: planner.item                             // null without an electric car
+    readonly property var planned: plan ? plan.stops : []                // the stops it proposes
     readonly property var charge: charges[index] || null
     readonly property int outStep: charge && way ? Charge.outStep(way, charge.out) : -1      // where it runs out
     property bool still: false          // found again after a restart: the map stays where it was
@@ -105,6 +109,12 @@ Item {
         order(left)
         return true
     }
+    // The stops ChargePlan proposed, each a place with its charge and `at`, where among places it goes (old: it is there already)
+    function chargeAt(list) {
+        const all = places.map(p => p.charge ? Object.assign({}, p, { charge: undefined }) : p)
+        for (const s of list) all.splice(s.at, s.old ? 1 : 0, Object.assign({}, s.old ? all[s.at] : s.place, { charge: s.charge }))
+        order(all)
+    }
     function move(i, j) {
         if (i === j || !from || !to || !places[i] || !places[j]) return
         const list = Stops.moved(places, i, j)
@@ -163,7 +173,7 @@ Item {
     Timer {
         id: wait
         interval: 300
-        onTriggered: asker.ask(root.lookup.args("route", "--mode=" + root.mode, ...root.via, "--", root.at(root.from), root.at(root.to)), (d, error) => {
+        onTriggered: asker.ask(root.lookup.args("route", "--no-plan", "--mode=" + root.mode, ...root.via, "--", root.at(root.from), root.at(root.to)), (d, error) => {
             root.trouble = error
             if (!d) return
             root.routes = d.routes
@@ -176,13 +186,16 @@ Item {
     // Over a restart (AppPlace): the places and the mode; the way is read again, from the disk mostly. Not one from Current
     // location (now): it would be on the disk, and no longer true
     readonly property var kept: open && from && to && !places.some(p => p.now) ? { from: bare(from), to: bare(to), stops: stops.map(bare) } : null
-    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, kind: p.kind || "", lat: p.lat, lng: p.lng } }
+    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, kind: p.kind || "", lat: p.lat, lng: p.lng, charge: p.charge } }
     function restore(k) {
         const whole = p => p && typeof p.name === "string" && typeof p.lat === "number" && typeof p.lng === "number"
         if (!k || !whole(k.from) || !whole(k.to)) return
-        from = k.from; to = k.to; stops = Array.isArray(k.stops) ? k.stops.filter(whole).slice(0, most) : []; open = true
+        const sound = v => v && v.to >= 0 && v.to <= 100 && v.kw > 0
+        const bare = p => sound(p.charge) ? p : Object.assign({}, p, { charge: undefined })
+        from = bare(k.from); to = bare(k.to); stops = Array.isArray(k.stops) ? k.stops.filter(whole).slice(0, most).map(bare) : []; open = true
         ask(true)
     }
     Ask { id: asker; command: root.lookup.command }
+    Loader { id: planner; active: root.charged; sourceComponent: ChargePlan { lookup: root.lookup; route: root } }
     AppCli { id: namer; command: root.lookup.command }
 }

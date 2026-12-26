@@ -37,13 +37,22 @@ Singleton {
     readonly property int carStart: within(file.values.carStart, 1, 100) ? file.values.carStart : 80
     readonly property int carWinter: within(file.values.carWinter, 0, 200) ? file.values.carWinter : 25
     readonly property bool winter: file.values.carWinterOn === true
+    // The least charge the user wants left, at a charger on the way and on arrival: a route that leaves less gets charging stops proposed
+    readonly property int carLeastStop: within(file.values.carLeastStop, 0, 50) ? Math.round(file.values.carLeastStop) : 10
+    readonly property int carLeastEnd: within(file.values.carLeastEnd, 0, 90) ? Math.round(file.values.carLeastEnd) : 10
+    // All of it as the settings have it, for lib/car.py's read
+    readonly property var carValues: ({ car: car, carStart: carStart, carWinter: carWinter, carWinterOn: winter, carLeastStop: carLeastStop, carLeastEnd: carLeastEnd })
     function within(v, least, most) { return typeof v === "number" && isFinite(v) && v >= least && v <= most }
     function setCar(car) { file.set({ car: car }) }         // null: none
     // What CarPanel changes, as it is now, and back to it (Undo)
-    function carKept() { return { car: file.values.car || null, carWinter: file.values.carWinter === undefined ? null : file.values.carWinter, carWinterOn: file.values.carWinterOn || null } }
+    function carKept() {
+        const own = k => file.values[k] === undefined ? null : file.values[k]
+        return { car: file.values.car || null, carWinter: own("carWinter"), carWinterOn: file.values.carWinterOn || null, carLeastStop: own("carLeastStop"), carLeastEnd: own("carLeastEnd") }
+    }
     function putCar(kept) { file.set(kept) }
     function setCarStart(percent) { file.set({ carStart: Math.max(5, Math.min(100, percent)) }) }
     function setWinter(on, percent) { file.set(Object.assign({ carWinterOn: on || null }, percent === undefined ? {} : { carWinter: percent })) }
+    function setLeast(atStop, atEnd) { file.set({ carLeastStop: atStop, carLeastEnd: atEnd }) }
     function setLocate(yes) { file.set({ locate: yes }) }
     function setHomeAsked() { if (!homeAsked) file.set({ homeAsked: true }) }
     function setPlug(p) { file.set({ chargerPlug: p || null }) }

@@ -78,11 +78,13 @@ ColumnLayout {
             Text {
                 id: there
                 readonly property var percent: root.route.charge && !root.still && row.index > 0 ? root.route.charge.at[row.index] : undefined
+                readonly property var stop: percent !== undefined && root.route.charge.there ? root.route.charge.there[row.index] : null     // to charge at
+                readonly property int least: row.last ? Prefs.carLeastEnd : stop ? Prefs.carLeastStop : Math.min(Prefs.carLeastEnd, Prefs.carLeastStop)
                 visible: text !== "" && !gone.visible
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 textFormat: Text.PlainText
-                text: percent === undefined ? "" : percent === null ? "No charge" : "~" + percent + " %"
-                color: percent === null ? root.c.danger : Charge.low(percent) ? root.c.warning : root.c.dim
+                text: percent === undefined ? "" : percent === null ? "No charge" : stop ? percent + " → " + stop.to + " %" : "~" + percent + " %"
+                color: percent === null ? root.c.danger : Charge.low(percent, least) ? root.c.warning : root.c.dim
                 font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
             }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }

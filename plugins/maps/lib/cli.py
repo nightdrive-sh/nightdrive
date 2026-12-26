@@ -116,6 +116,15 @@ def charged(found, charge):
     return {**found, "car": mine}
 
 
+def planned(found, by):
+    """That with the best way's charging stops (chargeplan.py), when the charge doesn't last it"""
+    mine = found.get("car")
+    if not mine or cars.lasts(found["routes"][0]["charge"], mine):
+        return found
+    import chargeplan
+    return {**found, "plan": chargeplan.plan(found["routes"][0], by, mine)}
+
+
 def left(percent):
     return "not enough charge" if percent is None else f"about {percent} %"
 
@@ -126,6 +135,17 @@ def tell_charge(d, r):
     return left(r["charge"]["at"][-1]) + (f": it runs out after {far(out, prefs.imperial())}" if out is not None else " on arrival")
 
 
+def tell_plan(d):
+    imperial = prefs.imperial()
+    if d["trouble"]:
+        print(f"  Charging: {d['trouble']}")
+        return
+    many = len(d["stops"])
+    print(f"  Charging: {many} {'stop' if many == 1 else 'stops'}, about {long(d['charging'])}; {long(d['seconds'])} in all, about {d['end']} % on arrival")
+    for s in d["stops"]:
+        print(f"  {far(s['metres'], imperial):>8}  {s['name']}, {s['brief']}  {s['kw']:g} kW  {s['arrive']} → {s['leave']} %, {long(s['seconds'])}  {s['lat']:.5f},{s['lng']:.5f}")
+
+
 def tell_route(d):
     imperial = prefs.imperial()
     print(f"{through(d)}, {valhalla.WORDS[d['mode']]}")
@@ -134,6 +154,8 @@ def tell_route(d):
         print(f"{'' if i == 0 else 'or '}{long(r['seconds'])}, {far(r['metres'], imperial)}{'  (' + ', '.join(more) + ')' if more else ''}")
         if "car" in d:
             print(f"  {d['car']['name']}, {d['car']['start']} % at the start{', winter +%g %%' % d['car']['winter'] if d['car']['winter'] else ''}: {tell_charge(d, r)}")
+        if i == 0 and "plan" in d:
+            tell_plan(d["plan"])
         heads = {p["step"]: (n, p) for n, p in enumerate(r["parts"])} if d["stops"] else {}
         for at, s in enumerate(r["steps"] if i == 0 else []):
             if at in heads:
@@ -247,6 +269,7 @@ def main():
     via(s)
     s.add_argument("--mode", choices=valhalla.MODES, help="default: the one in Maps' settings, or car")
     s.add_argument("--charge", type=percent, metavar="PERCENT", help="your electric car's charge at the start (default: the one last used in Maps)")
+    s.add_argument("--no-plan", action="store_true", help="don't propose charging stops when your electric car's charge isn't enough")
     s = command("chargers", "charging points near a place or along a driving route (Finland)")
     where = s.add_mutually_exclusive_group()
     where.add_argument("--near", type=point, help="LAT,LNG (default: the last map view)")
@@ -278,6 +301,7 @@ def main():
             all_of, mode = places(a.start, a.via, a.end, a.lang), a.mode or prefs.mode()
             found = charged({"mode": mode, "from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1],
                              "routes": valhalla.route([(p["lat"], p["lng"]) for p in all_of], mode)}, a.charge)
+            found = found if a.no_plan else planned(found, all_of)
         elif a.do == "chargers":
             found = chargers(a)
         elif a.do == "where":

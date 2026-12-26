@@ -55,13 +55,18 @@ Item {
 
     // The marks on the map: with a route's listed (`listed`, else null), those alone
     property var listed: null
-    readonly property var marks: !on ? null : listed ? listed.map(p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total]) : sites || []
+    // The stops proposed for the route (ChargePlan) always, with the layer off too
+    readonly property var marks: {
+        const mark = p => [p.lng, p.lat, p.kw_free || p.kw, p.state, p.free, p.total], own = route.planned
+        const all = !on ? [] : listed ? listed.map(mark) : sites || []
+        return !on && !own.length ? null : own.length ? all.concat(own.filter(p => !all.some(s => s[0] === p.lng && s[1] === p.lat)).map(mark)) : all
+    }
     // Whether a place has a mark of the layer's now
-    function marked(p) { return on && (isOne(p) || p.kind === osmKind) && marks.some(s => M.metres(p.lng, p.lat, s[0], s[1]) < 60) }
+    function marked(p) { return !!marks && (isOne(p) || p.kind === osmKind) && marks.some(s => M.metres(p.lng, p.lat, s[0], s[1]) < 60) }
     // The picked one's, or null. A saved place may be a little off its site (lib/chargers.py's NEAR) until its card has told
     // which it is; one the filter leaves out has its mark from the card
     readonly property var mark: {
-        if (!on || !isOne(lookup.place) && !(lookup.place && lookup.place.kind === osmKind)) return null
+        if (!marks || !isOne(lookup.place) && !(lookup.place && lookup.place.kind === osmKind)) return null
         const own = card ? card.mark : null, at = own || [lookup.place.lng, lookup.place.lat]
         let best = null, least = own ? 1 : 60
         for (const s of marks) {
@@ -74,7 +79,7 @@ Item {
     // A row of the route's as a place, without what is only a row's
     function bare(p) {
         const q = Object.assign({}, p)
-        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside"]) delete q[k]
+        for (const k of ["operators", "kw", "state", "total", "free", "taken", "broken", "unknown", "last", "price", "price_notes", "kw_free", "metres", "aside", "place", "old", "arrive", "leave", "seconds"]) delete q[k]
         return q
     }
     // One clicked: its place comes with its card. The picked one again is as it was: its

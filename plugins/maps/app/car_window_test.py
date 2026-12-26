@@ -27,7 +27,7 @@ class Car(unittest.TestCase):
             (folder / "maps.json").write_text(json.dumps({"homeAsked": True, **settings}))
             at = {"view": {"lat": 60.17, "lng": 24.94, "zoom": 12}, "shade": ""}
             (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
-        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TESTS": "1", "MAPS_VALHALLA": base, "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": base},
+        app = appkeys.App("plugins/maps/app", fill, env={"QS_WEBENGINE": "", "MAPS_TESTS": "1", "MAPS_VALHALLA": base, "MAPS_AFIR": "http://127.0.0.1:9", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": base},
                           stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
         app.until(lambda s: json.loads(app.call("maps", "where")).get("zoom"))

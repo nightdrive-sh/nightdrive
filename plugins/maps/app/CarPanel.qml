@@ -19,7 +19,7 @@ AppPanel {
     readonly property var shown: visible && choosing ? Charge.find(cars, search.text) : []
     readonly property var plugWords: ({ ccs: "CCS", chademo: "CHAdeMO", type2: "Type 2 only" })
     // The numbers have been changed: a click beside the panel doesn't lose them
-    readonly property string said: JSON.stringify([name.text, usable.text, use.text, dc.text, ac.text, plug, winter.text, cold.on])
+    readonly property string said: JSON.stringify([name.text, usable.text, use.text, dc.text, ac.text, plug, winter.text, cold.on, atStop.text, atEnd.text])
     property string opened: ""
 
     signal saved(var was)               // was: Prefs.carKept() before
@@ -35,6 +35,7 @@ AppPanel {
         const car = Prefs.car
         from = null; wrong = ""
         winter.text = String(Prefs.carWinter); cold.on = Prefs.winter
+        atStop.text = String(Prefs.carLeastStop); atEnd.text = String(Prefs.carLeastEnd)
         put(car || { name: "", usable: 0, use: 0, plug: "ccs", dc: 0, ac: 0 })
         visible = true
         if (car) edit(); else choose()
@@ -60,13 +61,15 @@ AppPanel {
     }
     function answer() {
         const numbers = [[usable, 1, 500, "Give the usable battery in kWh"], [use, 1, 200, "Give the consumption in kWh/100 km"], [dc, 0, 5000, "Give the DC power in kW, or leave it empty"],
-                         [ac, 0, 5000, "Give the AC power in kW, or leave it empty"], [winter, 0, 200, "Give the winter's extra as 0 to 200 %"]]
+                         [ac, 0, 5000, "Give the AC power in kW, or leave it empty"], [winter, 0, 200, "Give the winter's extra as 0 to 200 %"],
+                         [atStop, 0, 50, "Give the least charge at a charger as 0 to 50 %"], [atEnd, 0, 90, "Give the least charge on arrival as 0 to 90 %"]]
         const read = numbers.map(n => !n[0].text.trim() && (n[0] === dc || n[0] === ac) ? 0 : Charge.number(n[0].text, n[1], n[2]))
         const bad = read.findIndex(isNaN)
         if (bad >= 0) { wrong = numbers[bad][3]; numbers[bad][0].input.forceActiveFocus(); return }
         const was = Prefs.carKept()
         Prefs.setCar({ name: name.text.trim() || "Your car", usable: read[0], use: read[1], plug: plug, dc: read[2], ac: read[3] })
         Prefs.setWinter(cold.on, Math.round(read[4]))
+        Prefs.setLeast(Math.round(read[5]), Math.round(read[6]))
         cancel()
         saved(was)
     }
@@ -192,6 +195,13 @@ AppPanel {
         spacing: 14
         Field { id: winter; label: "Extra in winter"; hint: "% more consumption" }
         AppCheck { id: cold; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; c: root.c; label: "Add it now"; onAccepted: root.answer() }
+    }
+    Row {
+        visible: !root.choosing
+        width: parent.width
+        spacing: 14
+        Field { id: atStop; label: "Least charge at a charger"; hint: "%" }
+        Field { id: atEnd; label: "Least charge on arrival"; hint: "%" }
     }
     Words { visible: !root.choosing && root.wrong !== ""; text: root.wrong; color: root.c.danger }
 

@@ -10,7 +10,7 @@ import "Stops.js" as Stops
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, changed by RouteHands);
-// the electric car CarPanel, what is left in it on a route Charge.js;
+// the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal);
 // where this computer is Here (asked for by HereAsk, its words HereCard);
 // services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
@@ -288,6 +288,7 @@ ShellRoot {
                     b: () => { if (!route.open) return keys.pass; route.swap() },
                     "<": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart - 5) },
                     ">": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart + 5) },
+                    "⇧N": () => { if (!route.planned.length) return keys.pass; stops.addPlanned() },
                     "⇧W": () => { if (!route.charged) return keys.pass; Prefs.setWinter(!Prefs.winter) },
                     w: () => card.item ? card.item.openWebsite() : keys.pass,
                     "←": () => map.pan(-1, 0), "→": () => map.pan(1, 0),
@@ -302,7 +303,7 @@ ShellRoot {
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 })
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: ({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
+                navOwn: ({ "⌥↑": () => stops.move(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], e: own.e, "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] })
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -317,7 +318,7 @@ ShellRoot {
                 chargers: chargers; charging: win.charging; services: services
                 onSideAsked: yes => win.showBeside(yes)
                 onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
-                onStopRemoved: i => stops.remove(i); onStopAsked: { lookup.close(); stops.add() } onReturnAsked: stops.goBack()
+                onStopRemoved: i => stops.remove(i); onStopAsked: { lookup.close(); stops.add() } onReturnAsked: stops.goBack(); onChargingAsked: stops.addPlanned()
                 onMenuAsked: (p, recent, at) => menu.made().openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
             }
             MapView {
@@ -350,7 +351,7 @@ ShellRoot {
                 readonly property real under: 68 + (sieve.visible && sieve.under ? 52 : 0) + (bar.visible && bar.under ? 52 : 0)
                 coverLeft: lookup.place && !slim ? card.x + card.width : 0
                 coverFoot: lookup.place && slim ? height * 0.45 + creditRoom : chip.visible ? height - chip.y - 30 : 0
-                chargers: chargers.marks; charger: chargers.mark
+                chargers: chargers.marks; layered: chargers.on; charger: chargers.mark
                 services: services.marks; service: services.mark
                 onServiceAsked: (id, spot) => win.goService((services.found || []).find(p => p.id === id), true)
                 onLightAsked: win.turnLight()
@@ -639,8 +640,7 @@ ShellRoot {
                                                   services: services.told(tests),
                                                   // Where the user is never comes out here, only what is said of it; nor the view that shows it (map.told)
                                                   here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
-                                                  route: route.open ? { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode,
-                                                      busy: route.busy, trouble: route.trouble, index: route.index, step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge } : null }, tests ? map.view : map.told))
+                                                  route: route.open ? stops.told() : null }, tests ? map.view : map.told))
         }
     }
     AppReload {}

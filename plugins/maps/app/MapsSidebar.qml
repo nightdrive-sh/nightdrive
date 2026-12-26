@@ -23,8 +23,9 @@ AppSidebar {
     readonly property int saved: rows.length
     signal stopRemoved(int index)       // one of the route's places
     signal stopAsked()                  // another is wanted
+    signal chargingAsked()              // the charging stops proposed are wanted
     signal returnAsked()                // the way back to its start too
-    readonly property int under: route.places.length + route.routes.length     // where the steps begin among the rows
+    readonly property int under: route.places.length + route.routes.length + route.planned.length     // where the steps begin among the rows
     signal picked(int index)            // by a click; the keys' pick comes through AppKeys
     signal menuAsked(var place, bool recent, point at)      // a right click: PlaceMenu, at a point of the window's
     title: "Maps"
@@ -72,6 +73,7 @@ AppSidebar {
             onRemoved: i => root.stopRemoved(i)
             onAddAsked: root.stopAsked()
             onReturnAsked: root.returnAsked()
+            onChargingAsked: root.chargingAsked()
         }
     }
     Part {

@@ -70,6 +70,15 @@ ColumnLayout {
                             color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
                         }
                         Text {
+                            readonly property var stop: row.at === part.end - 1 && root.route.charge && root.route.charge.there ? root.route.charge.there[part.index + 1] : null
+                            visible: !!stop
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            text: !stop ? "" : stop.seconds ? "Charge to " + stop.to + " %, about " + M.duration(stop.seconds) : "No need to charge here"
+                            color: root.c.accent; font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
+                        }
+                        Text {
                             visible: root.route.outStep === row.at
                             width: parent.width
                             wrapMode: Text.Wrap

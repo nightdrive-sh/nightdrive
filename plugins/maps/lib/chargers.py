@@ -153,10 +153,9 @@ def near(lat, lng, connector="", power=0, limit=10):
     """The sites nearest a point as the crow flies, with their distance"""
     at, here, now, costs, out = {"lat": lat, "lng": lng}, source.sites(), source.states(), source.tariffs()["tariffs"], []
     for site in sorted((s for s in here["sites"] if source.metres(at, s) <= FAR), key=lambda s: source.metres(at, s)):
-        row = fit(site, now["states"], connector, power)
+        row = told(site, now["states"], costs, connector, power)
         if row:
-            out.append({**named(site), "operators": operators(site), **_priced(site, row, costs, connector),
-                        "metres": round(source.metres(at, site))})
+            out.append({**row, "metres": round(source.metres(at, site))})
             if len(out) == limit:
                 break
     return {"sites": out, "read": now["read"], "trouble": now["trouble"], "country": source.COUNTRY}
@@ -185,21 +184,18 @@ def _beside(site, a, b):
     return math.hypot(ax + t * dx, ay + t * dy), a[2] + t * (b[2] - a[2])
 
 
-def along(way, connector="", power=0, aside=ASIDE):
-    """The sites within `aside` metres of a way of valhalla.py's, in driving order: metres from the start, aside from the way"""
-    line, cells = _thin(way["line"]), {}
+def passed(sites, line, aside=ASIDE):
+    """[(site, metres from the line's start, metres aside)] of those within `aside` metres of a line [[lng, lat] …]"""
+    line, cells, out = _thin(line), {}, []
     for i in range(len(line) - 1):
         # The cells the piece goes through, with one more round them: long pieces are rare but there (a ferry)
         (x1, y1), (x2, y2) = ((math.floor(p[0] / CELL / 2), math.floor(p[1] / CELL)) for p in line[i:i + 2])
         for x in range(min(x1, x2) - 1, max(x1, x2) + 2):
             for y in range(min(y1, y2) - 1, max(y1, y2) + 2):
                 cells.setdefault((x, y), []).append(i)
-    here, now, costs, out = source.sites(), source.states(), source.tariffs()["tariffs"], []
-    scale = way["metres"] / line[-1][2] if line[-1][2] else 1       # the way's own length, which its corners' sum is a little under
-    for site in here["sites"]:
+    for site in sites:
         pieces = cells.get((math.floor(site["lng"] / CELL / 2), math.floor(site["lat"] / CELL)))
-        row = pieces and fit(site, now["states"], connector, power)
-        if not row:
+        if not pieces:
             continue
         # Where the car first comes by, there and back: the nearest spot of the first pass that is about as near as any
         spots = [_beside(site, line[i], line[i + 1]) for i in pieces]
@@ -207,8 +203,25 @@ def along(way, connector="", power=0, aside=ASIDE):
         first = min(gone for off, gone in spots if off <= least + AGAIN)
         off, gone = min(s for s in spots if first <= s[1] <= first + ASIDE / 2)
         if off <= aside:
-            out.append({**named(site), "operators": operators(site), **_priced(site, row, costs, connector),
-                        "metres": round(gone * scale), "aside": round(off)})
+            out.append((site, gone, off))
+    return out
+
+
+def told(site, states, prices, connector="", power=0):
+    """A site as a list has it: a place with its state and price, or None when nothing there fits"""
+    row = fit(site, states, connector, power)
+    return row and {**named(site), "operators": operators(site), **_priced(site, row, prices, connector)}
+
+
+def along(way, connector="", power=0, aside=ASIDE):
+    """The sites within `aside` metres of a way of valhalla.py's, in driving order: metres from the start, aside from the way"""
+    here, now, costs, out = source.sites(), source.states(), source.tariffs()["tariffs"], []
+    long = _thin(way["line"])[-1][2]
+    scale = way["metres"] / long if long else 1       # the way's own length, which its corners' sum is a little under
+    for site, gone, off in passed(here["sites"], way["line"], aside):
+        row = told(site, now["states"], costs, connector, power)
+        if row:
+            out.append({**row, "metres": round(gone * scale), "aside": round(off)})
     out.sort(key=lambda r: r["metres"])
     return {"sites": out, "read": now["read"], "trouble": now["trouble"], "country": source.COUNTRY}
 

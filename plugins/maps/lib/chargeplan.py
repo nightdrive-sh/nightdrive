@@ -1,0 +1,290 @@
+"""Where to charge on a route the car's charge doesn't last (#6035): the stops with which the whole trip, driving and charging
+together, is the fastest, how long at each and what is left. Only a proposal: app/ChargePlan.qml, `maps route` and Claude's tool
+tell it, and the route changes when the user says so.
+
+The chargers beside the way are weighed first without asking anyone: what each costs in time and charge comes from the way itself
+and how far aside it is. Only the chain that wins is routed, as the service is a free public one, and what that tells (a motorway's
+charger on the other side) is weighed again, CALLS times at most.
+
+Finland only, by its data (fintraffic.py); a way that leaves it gets words, not half a plan."""
+import bisect
+import json
+import math
+import sys
+
+import car as cars
+import chargers
+import fetch
+import valhalla
+
+source = chargers.source
+CALLS = 4                   # ways asked of the route service for a plan, at most
+GAIN = 120                  # seconds: a chain that may be this much quicker than the one routed isn't worth asking about
+DC, AC = 20, 11             # kW: a slower charger is no stop on the way, for a car that takes DC and one that doesn't
+WIDE, BEST = 3, 2           # of each so many per cent of the battery along the way, the best chargers weighed
+ROUND, SLOW = 1.4, 40 / 3.6         # a road to one aside is that much longer than as the crow flies, at so many m/s
+NEAR = chargers.NEAR
+
+
+def _inside(lng, lat, ring):
+    hit = False
+    for (x1, y1), (x2, y2) in zip(ring, (*ring[1:], ring[0])):
+        if (y1 > lat) != (y2 > lat) and lng < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+            hit = not hit
+    return hit
+
+
+def leaves(way):
+    """Whether a way goes where the chargers aren't known"""
+    return any(not _inside(lng, lat, source.OUTLINE) for lng, lat, _ in chargers._thin(way["line"], 1000))
+
+
+class Gone:
+    """What has gone by at each metre of a way: per cent of the battery, and seconds"""
+    def __init__(self, way, mine):
+        each = mine["use"] * (1 + mine["winter"] / 100) / mine["usable"] / 1000
+        self.metres, self.charge, self.seconds = [0], [0], [0]
+        for s in way["steps"]:
+            self.metres.append(self.metres[-1] + s["metres"])
+            self.charge.append(self.charge[-1] + s["drive"] * each)
+            self.seconds.append(self.seconds[-1] + s["seconds"])
+        self.starts = [*(p["step"] for p in way["parts"]), len(way["steps"])]       # each place's, among those
+
+    def at(self, metres):
+        i = min(max(1, bisect.bisect_left(self.metres, metres)), len(self.metres) - 1)
+        long = self.metres[i] - self.metres[i - 1]
+        share = min(1, max(0, (metres - self.metres[i - 1]) / long)) if long else 0
+        return tuple(v[i - 1] + (v[i] - v[i - 1]) * share for v in (self.charge, self.seconds))
+
+    def place(self, n):
+        return self.charge[self.starts[n]], self.seconds[self.starts[n]]
+
+
+def _working(site, states):
+    """A site without its points known to be out of order"""
+    return {**site, "stations": [{**s, "points": [p for p in s["points"] if states.get(p[0], "?")[0] != "x"]} for s in site["stations"]]}
+
+
+def candidates(way, places, gone, mine, states):
+    """The chargers a stop could be at, in driving order: { site, kw, leg: which part of the way, place: which of the places it is
+    already or None, charge, seconds: gone by there, come, away: what coming to it and going on add, (per cent, seconds) }"""
+    plug, least = ("type2", AC) if mine["plug"] == "type2" else (mine["plug"], DC)
+    here, out = source.sites()["sites"], []
+
+    def kw(site):
+        row = chargers.fit(_working(site, states), states, plug, least)
+        return row["kw"] if row else 0
+    # A stop of the route that is at a charger is one to charge at too, and no other beside it
+    own = {}
+    for n, p in enumerate(places[1:-1], 1):
+        site = min(here, key=lambda s: source.metres(p, s), default=None)
+        if site and source.metres(p, site) <= NEAR and kw(site):
+            charge, seconds = gone.place(n)
+            own[id(site)] = site
+            out.append({"site": site, "kw": kw(site), "leg": n, "place": n, "charge": charge, "seconds": seconds, "come": (0, 0), "away": (0, 0)})
+    each = mine["use"] * (1 + mine["winter"] / 100) / mine["usable"] / 1000
+    ends = [*(p["point"] for p in way["parts"]), len(way["line"])]
+    for n, part in enumerate(way["parts"]):         # by its parts: on the way there and back one is passed twice
+        line = way["line"][ends[n]:ends[n + 1]]
+        long = chargers._thin(line)[-1][2]
+        first, last = (gone.metres[gone.starts[i]] for i in (n, n + 1))
+        for site, metres, aside in chargers.passed(here, line):
+            strong = 0 if id(site) in own or any(source.metres(p, site) <= NEAR for p in (places[0], places[-1])) else kw(site)
+            if strong:
+                charge, seconds = gone.at(first + (metres / long * (last - first) if long else 0))
+                off = (aside * ROUND * each, aside * ROUND / SLOW)
+                out.append({"site": site, "kw": strong, "leg": n, "place": None, "charge": charge, "seconds": seconds, "come": off, "away": off})
+    return _few(out, mine)
+
+
+def _few(stops, mine):
+    """Of each stretch the best: a chain of a hundred towns' chargers is weighed in a blink, of a thousand not"""
+    tables, stretches = {}, {}
+
+    def cost(s):
+        table = tables.setdefault(s["kw"], cars.filling(mine, s["kw"]))
+        return s["come"][1] + s["away"][1] + cars.between(table, mine["least_stop"], 70)
+    for s in stops:
+        if s["place"] is None:
+            stretches.setdefault((s["leg"], int(s["charge"] / WIDE)), []).append(s)
+    few = [s for of in stretches.values() for s in sorted(of, key=cost)[:BEST]] + [s for s in stops if s["place"] is not None]
+    return sorted(few, key=lambda s: (s["leg"], s["seconds"], s["charge"]))
+
+
+def fastest(stops, whole, mine, room=None):
+    """The quickest chain: (seconds in all, [(which of stops, the charge it is left with) …]), or None when there is none. In whole
+    per cents, what a stretch takes rounded up. whole: (per cent, seconds) of the way. room: how many new stops there may be, None
+    for any; only then are chains told apart by how many they have, as it takes longer."""
+    never, layers = float("inf"), 1 if room is None else room + 1
+    ends = [*stops, {"charge": whole[0], "seconds": whole[1], "come": (0, 0), "place": 0}]       # the last is where the route ends
+    came = [[{} for _ in range(layers)] for _ in ends]      # by layer {charge on coming: (seconds, from: (stop, layer, charge left with, charge it came with))}
+    best = never
+
+    def go(i, k, leaving, charge, seconds, away):
+        nonlocal best
+        # leaving: {charge: (seconds, the charge it came with)}
+        for j in range(i + 1, len(ends)):
+            to = ends[j]
+            if to["charge"] - charge > 100:
+                break
+            last = j == len(stops)
+            takes = math.ceil(to["charge"] - charge + away[0] + to["come"][0] - 1e-9)
+            least = takes + mine["least_end" if last else "least_stop"]
+            time = to["seconds"] - seconds + away[1] + to["come"][1]
+            layer = k if room is None or last or to["place"] is not None else k + 1
+            if least > 100 or layer >= layers:
+                continue
+            there, rest = came[j][layer], whole[1] - to["seconds"]
+            for left, (spent, had) in leaving.items():
+                if left < least or spent + time + rest >= best:
+                    continue
+                old = there.get(left - takes)
+                if old is None or spent + time < old[0]:
+                    there[left - takes] = (spent + time, (i, k, left, had))
+                    if last:
+                        best = spent + time
+    start = math.floor(mine["start"])
+    go(-1, 0, {start: (0, None)}, 0, 0, (0, 0))
+    tables = {}
+    for i, s in enumerate(stops):
+        table = tables.setdefault(s["kw"], cars.filling(mine, s["kw"]))
+        for k in range(layers):
+            leaving, low = {}, (never, 0)
+            for charge in range(mine["least_stop"], 101):
+                if low[0] + table[charge] < never:
+                    leaving[charge] = (low[0] + table[charge], low[1])
+                spent = came[i][k].get(charge)
+                if spent:
+                    low = min(low, (spent[0] + cars.SETTLE - table[charge], charge))
+            if leaving:
+                go(i, k, leaving, s["charge"], s["seconds"], s["away"])
+    found = min(((spent, k, had) for k in range(layers) for had, (spent, _) in came[-1][k].items()), default=None)
+    if not found:
+        return None
+    seconds, k, had = found
+    chain, at = [], (len(stops), k, had)
+    while True:
+        i, k, left, had = came[at[0]][at[1]][at[2]][1]
+        if i < 0:
+            return seconds, chain[::-1]
+        chain.append((i, left))
+        at = (i, k, had)
+
+
+def _through(places, chain):
+    """The route's places with a chain's new stops among them, each { lat, lng, stop: the chain's or None }"""
+    out = []
+    for n, p in enumerate(places):
+        out.append({"lat": p["lat"], "lng": p["lng"], "stop": next((s for s in chain if s["place"] == n), None), "old": n})
+        out += [{"lat": s["site"]["lat"], "lng": s["site"]["lng"], "stop": s, "old": None} for s in chain if s["place"] is None and s["leg"] == n]
+    return out
+
+
+def _measure(by, real, base, mine):
+    """What a routed chain's stops really add, in their come and away. What a stretch between two new ones adds can't be told
+    apart: half to each"""
+    gone, new = Gone(real, mine), lambda p: p["old"] is None
+    spot = lambda p: (p["stop"]["charge"], p["stop"]["seconds"]) if new(p) else base.place(p["old"])        # noqa: E731
+    for n, (a, b) in enumerate(zip(by, by[1:])):
+        more = [(gone.place(n + 1)[i] - gone.place(n)[i]) - (spot(b)[i] - spot(a)[i]) for i in (0, 1)]
+        share = tuple(m / (new(a) + new(b) or 1) for m in more)
+        if new(a):
+            a["stop"]["away"] = share
+        if new(b):
+            b["stop"]["come"] = share
+
+
+def _plan(way, places, mine, now):
+    """(the routed way, its places as _through has them, { place: charge left with }), or None"""
+    base = Gone(way, mine)
+    stops, whole, room = candidates(way, places, base, mine, now["states"]), base.place(len(places) - 1), valhalla.STOPS - (len(places) - 2)
+
+    def weigh(of):
+        found = fastest(of, whole, mine)
+        if found and sum(of[i]["place"] is None for i, _ in found[1]) > room:
+            found = fastest(of, whole, mine, room)
+            if not found:
+                raise Unable(f"Charging on the way would take more stops than a route can have ({valhalla.STOPS}).")
+        return found
+    for n, s in enumerate(stops):
+        s["key"] = n
+    routed = {}         # by the chain's keys: what the service gave, the places, and the stops as they were measured on it
+
+    def ready():
+        """The quickest of those routed, (seconds, key, chain), or None: one may have turned out not to get there"""
+        out = []
+        for key, (_, _, measured) in routed.items():
+            found = fastest(measured, whole, mine)
+            if found and len(found[1]) == len(measured):
+                out.append((found[0], key, [(measured[i], to) for i, to in found[1]]))
+        return min(out, key=lambda r: r[0], default=None)
+    for _ in range(CALLS):
+        found, had = weigh(stops), ready()
+        if not found or had and had[0] - found[0] < GAIN:
+            break
+        chain = [stops[i] for i, _ in found[1]]
+        key = tuple(s["key"] for s in chain)
+        if key in routed:
+            break
+        by = _through(places, chain)
+        real = valhalla.route([(p["lat"], p["lng"]) for p in by])[0]
+        _measure(by, real, base, mine)
+        routed[key] = (real, by, [dict(s) for s in chain])
+    had = ready()
+    if not had:
+        return None
+    real, by, _ = routed[had[1]]
+    left = {s["key"]: to for s, to in had[2]}
+    return real, by, {n: left[p["stop"]["key"]] for n, p in enumerate(by) if p["stop"]}
+
+
+class Unable(Exception):
+    """Why there is no plan, in words for the user"""
+
+
+def plan(way, places, mine):
+    """The stops for a way of valhalla.py's through places, by the car with its start, winter and least charges: { stops: [{ a charger
+    as chargers.along gives it, metres, place: which of the new places it is, old: it is on the route already, arrive, leave,
+    seconds: there }], seconds: the trip in all, charging: of it at the stops, metres, end: the charge on arrival, guessed: the car's
+    power isn't known, trouble: "" or why there are none }"""
+    none = {"stops": [], "seconds": 0, "charging": 0, "metres": 0, "end": None, "guessed": False}
+    try:
+        if leaves(way):
+            raise Unable(f"The route leaves {source.COUNTRY}, and charging points are known only there.")
+        now = source.states()
+        found = _plan(way, places, mine, now)
+        if not found:
+            raise Unable("No charging points on the way get you there with the charge you want left.")
+    except (Unable, fetch.Error) as e:
+        return {**none, "trouble": str(e)}
+    real, by, levels = found
+    charge = cars.arrive(real, mine, [{"to": levels[n], "kw": p["stop"]["kw"]} if n in levels else None for n, p in enumerate(by)])
+    costs, gone, out = source.tariffs()["tariffs"], Gone(real, mine), []
+    for n in sorted(levels):
+        s = by[n]["stop"]
+        row = chargers.told(s["site"], now["states"], costs, mine["plug"], AC if mine["plug"] == "type2" else DC)
+        out.append({**row, "kw": s["kw"], "metres": gone.metres[gone.starts[n]], "place": n, "old": by[n]["old"] is not None,
+                    "arrive": charge["at"][n], "leave": levels[n], "seconds": charge["there"][n]["seconds"]})
+    return {"stops": out, "seconds": real["seconds"] + charge.get("charging", 0), "charging": charge.get("charging", 0), "metres": real["metres"], "end": charge["at"][-1],
+            "guessed": not mine["ac" if mine["plug"] == "type2" else "dc"], "trouble": ""}
+
+
+def main():
+    """The window's (app/ChargePlan.qml): one argument, { places: [{ lat, lng }], way: which of the route's, values: the settings'
+    car and its numbers, as the window has them now }"""
+    try:
+        asked = json.loads(sys.argv[1])
+        mine, places = cars.read(asked["values"]), asked["places"]
+        ways = valhalla.route([(p["lat"], p["lng"]) for p in places])
+        if not mine or asked["way"] >= len(ways):
+            raise fetch.Error("That route is no longer available.")
+        found = plan(ways[asked["way"]], places, mine)
+    except fetch.Error as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(json.dumps(found, ensure_ascii=False, separators=(",", ":")))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

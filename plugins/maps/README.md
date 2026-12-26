@@ -10,7 +10,7 @@ It is on your phone and iPad too, in [Companion](../../docs/companion.md#more-vi
 
 It gives directions from one place to another by car, by bike or on foot, step by step.
 
-For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route. Tell it [your car](#your-electric-car), and a route tells how much charge is left on arrival.
+For an electric car it shows Finland's [charging points](#charging-points): their power, which are free now and what they cost, also along a route. Tell it [your car](#your-electric-car), and a route tells how much charge is left on arrival, and [where to charge](#charging-stops) when it isn't enough.
 
 ## Home and Work
 
@@ -58,7 +58,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
-- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's ends and stops to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card or ask for them in the terminal. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. In Companion the phone asks OpenFreeMap, Photon, Nominatim and Fintraffic itself, without telling them your computer's name. Their answers are kept in `~/.cache/nightdrive/maps`, Recents and the favourites as last seen in `~/.local/state/maps`.
+- **What it sends:** the part of the map you look at is fetched from [OpenFreeMap](https://openfreemap.org), which so sees your address and what you look at, as any map's server does. It needs no account or key, and no cookies are kept. What you have looked at stays on the disk (at most 256 MB), so it opens at once the next time. What you type in the search, and roughly where you look (to a kilometre), goes to [Photon](https://photon.komoot.io), also the address you type for Home or Work, though not whose it is; the services are read from the map's own parts, so only the area goes to OpenFreeMap as with the map, and the ids of the 50 nearest to Nominatim for their hours; a place you open or click goes to [Nominatim](https://nominatim.openstreetmap.org), and a route's ends and stops to [FOSSGIS's Valhalla](https://routing.openstreetmap.de/about.html). The charging points come from [Fintraffic](https://www.digitraffic.fi/en/road-traffic/afir/), the whole country at once, so it doesn't learn where you look; nothing is asked of it until you turn them on, open a charging point's card, ask for them in the terminal or open a route your car's charge isn't enough for. The names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, go to [BeaconDB](https://beacondb.net/privacy) when you ask [where you are](#where-you-are), if you have allowed it. None of them gets anything about you beyond your address on the net. In Companion the phone asks OpenFreeMap, Photon, Nominatim and Fintraffic itself, without telling them your computer's name. Their answers are kept in `~/.cache/nightdrive/maps`, Recents and the favourites as last seen in `~/.local/state/maps`.
 
 ## Services nearby
 
@@ -82,7 +82,7 @@ The empty search (`/`) has a button for each kind: restaurants, cafes, petrol st
 
 ## With Claude
 
-Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?"), and saves a place in Favourites, with Undo.
+Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?", "where should I charge on the way to Rovaniemi?"), and saves a place in Favourites, with Undo.
 
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Locations are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
@@ -91,7 +91,7 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 *Directions* on a place's card (`⇧R`), or the route button in the search. The end that is missing is asked for: search it, click it on the map, or pick a favourite in the sidebar. The route is then on the map and its steps in the sidebar, where a click on one shows its place. Alternative routes, when there are any, are grey: click one, or its row.
 
-**Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar asks for a place and puts it last, before the destination. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops, and with stops there are no alternative routes. Time spent at a stop isn't counted.
+**Stops:** *Add stop* on a place's card (a charging point's too) puts it where it lengthens the way least; the one in the sidebar asks for a place and puts it last, before the destination. Drag the rows to order them. The start is A, the stops B, C … and the destination the last letter, the same on the map and over each part of the steps, which tells its own time and distance. A route has at most eight stops, and with stops there are no alternative routes. Time spent at a stop isn't counted, except at the [charging stops](#charging-stops) Maps proposed.
 
 **There and back:** *Return to start* beside *Add stop* makes the start the destination too, and the former destination a stop. A place can be on a route again, only not twice in a row; its letters then share one mark on the map (*A, C*).
 
@@ -106,10 +106,11 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 | `1`–`3` | Alternative routes, the best first |
 | `j` `k` in the sidebar | Next, previous place, route or step |
 | `<` `>` | With [your electric car](#your-electric-car): less, more charge at the start |
+| `⇧N` | Add the [charging stops](#charging-stops) proposed |
 | `⇧W` | The car's extra consumption in winter on or off |
 | `Esc` | Close the route |
 
-- `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions (`--charge PERCENT`: [your car's](#your-electric-car) charge at the start), by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. There and back: `maps route home home --via cottage`. `--json` for scripts (`parts`: from each place to the next).
+- `maps route FROM TO [--via STOP]… [--mode car|bike|foot]` gives the directions (`--charge PERCENT`: [your car's](#your-electric-car) charge at the start; `--no-plan`: without [charging stops](#charging-stops) proposed), by car unless Settings says otherwise, through the stops in the order given; each place is coordinates, `home`, `work`, a favourite's name, or an address or a place. There and back: `maps route home home --via cottage`. `--json` for scripts (`parts`: from each place to the next).
 - Times know nothing of the traffic, and there is no guidance as you go.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
@@ -118,12 +119,23 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 
 ⌘, then `y`: search the make and model, pick the version, and its numbers fill in: usable battery, consumption, plug, and the greatest DC and AC power. Each can be changed, and a car not in the list is written by hand. It is the same on all your computers.
 
-A route by car then tells the charge left at each stop and at the end, from the charge at the start set under the travel mode (80 % at first, then as you left it). Below 10 % it is orange; when there isn't enough, the route says how far it lasts and the steps where it runs out.
+A route by car then tells the charge left at each stop and at the end, from the charge at the start set under the travel mode (80 % at first, then as you left it). Below the least you want left (10 % at first) it is orange; when there isn't enough, the route says how far it lasts and the steps where it runs out.
 
-- **It is an estimate.** In it are the distance, your car's consumption, and speed: over 90 km/h the drag of the air adds to it, by a typical car (100 km/h a tenth more, 120 a third). Not in it: the weather, hills, wind, load, or charging at a stop. A ferry takes nothing.
+- **It is an estimate.** In it are the distance, your car's consumption, and speed: over 90 km/h the drag of the air adds to it, by a typical car (100 km/h a tenth more, 120 a third). Not in it: the weather, hills, wind or load. A ferry takes nothing.
 - **Winter** adds a percentage you choose (25 % at first) while the snowflake, `⇧W`, is on. It doesn't follow the temperature.
 - **Consumption** from the list is the usable battery over WLTP's range. WLTP's own kWh/100 km is higher, as it counts charging losses. On the road most cars take more than either: your car's own average is the best number to put there.
 - The list has cars sold in Finland and comes with Maps ([`lib/cars.json`](lib/cars.json)), so nobody learns which one you pick. The figures are the makers' own published ones where we found them, else Wikipedia's; each car has its source. Few makers tell the usable battery, so it often has a source of its own, and where none said which it was, the panel tells. There is no open database with a licence that would do: a car that is missing or wrong is a line in that file.
+
+### Charging stops
+
+When the charge isn't enough, Maps proposes where to charge: under the route each charger with its power, the charge on coming and leaving and the minutes there, and the whole trip with them. The chargers are on the map, a click shows one's card. `⇧N` or *Add stops* adds them all, with Undo; the route never changes by itself. Finland only.
+
+- They are the stops with which driving and charging together take the least time. Each keeps at least 10 % left on coming to a charger and on arrival; both are set with your car's numbers.
+- **The times are estimates.** Charging is counted at the charger's or your car's greatest power, whichever is less: the car's in full up to 50 % of charge, falling to half of it by 80 % and to a quarter and less after that. Each stop has 5 minutes more to leave the road and plug in. Without your car's power it is guessed from the battery (1.5 kW for each kWh).
+- Only chargers with your car's plug, within 2 km of the route: at least 20 kW, or 11 kW for a car that only takes AC. One known to be out of order is left out. One in use now may be proposed, as that says little about when you get there: its icon and card tell.
+- When no chargers get you there, a route would need more than eight stops, or it leaves Finland, Maps says so and proposes none.
+- An added stop keeps the charge it is left with. If the route changes so that it isn't enough any more, *Update charging* gives the new ones.
+- `maps route` tells them too (`plan` in `--json`).
 
 ## Charging points
 
@@ -134,7 +146,7 @@ A route by car then tells the charge left at each stop and at the end, from the 
 - `⇧P` changes the minimum power (any, 50, 150 kW) and `⇧C` the plug type (any, CCS, Type 2, CHAdeMO). The marks then count only what fits.
 - A mark's card has each operator's plugs, how many are free and when that last changed, the price now, and the opening times. `⇧R` goes there, `f` saves it.
 - On a route by car, *Chargers* in the sidebar (`e` too) lists those within 2 km of the route in driving order, with how far on they are: those of 50 kW or more, unless you picked a power. The map then shows those alone.
-- With [your car](#your-electric-car) given, those it can't plug into are left out along a route, and its plug is marked among the choices. Where to stop and for how long it doesn't tell yet.
+- With [your car](#your-electric-car) given, those it can't plug into are left out along a route, and its plug is marked among the choices. Where to stop, and for how long, is in [Charging stops](#charging-stops).
 - What isn't told is shown as unknown. About a quarter of the plugs come without a price, and an operator that has sent nothing for a day counts as unknown. Prices have VAT in them unless the card says otherwise, and may differ in the operator's own app; a list's *+ fees* means the card has more to pay from the start.
 - `maps chargers` lists those near where Maps was left, or `--near LAT,LNG`; `--route FROM TO [--via STOP]…` those along the route. `--power KW`, `--connector ccs|type2|chademo`, `--limit N`, and `--json` for scripts.
 
