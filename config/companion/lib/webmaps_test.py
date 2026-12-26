@@ -119,12 +119,12 @@ await ev(`[...document.querySelectorAll(".maps .af-row[data-own]")].find(r => /E
 await click('.mv-card [data-do="edit"]');
 await until(`!!document.querySelector(".mv-edit [data-remove]")`);
 await click(".mv-edit [data-remove]");
-out.unsure = await until(`JSON.parse(localStorage.getItem("nightdrive.maps")).queue[0]?.unsure`) && await until(`fetch("/test/lost").then(r => r.json()).then(r => r.lost)`);
+out.unsure = await until(`JSON.parse(localStorage.getItem("nightdrive.maps")).queue[0]?.unsure`) && await until(`fetch("/test/lost").then(r => r.json()).then(r => r.lost)`, 20000);
 await told("lost");
 await ev(`[...document.querySelectorAll(".toast button")].at(-1).click()`);
 out.shown = await until(`document.querySelectorAll(".mv-map .mark").length === 4`);
 await ev(`import("/mapsdata.js").then(m => m.load())`);
-out.settled = await until(`!JSON.parse(localStorage.getItem("nightdrive.maps")).queue.length`);
+out.settled = await until(`!JSON.parse(localStorage.getItem("nightdrive.maps")).queue.length`, 20000);       // its next try is in 10 s at most
 
 // Closed, and opened again before the old map is put away
 await ev(`history.back()`);

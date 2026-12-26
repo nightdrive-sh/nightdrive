@@ -1,6 +1,7 @@
 """What the tests of Maps on the page share (webmaps_test.py, webmapsnear_test.py): the demo's server with Maps' own command in a
 throwaway home, made-up map services on this machine in the real ones' place (Chromium is told where their names are), and a
 headless Chromium driven through DevTools; MAPS_SHOTS=DIR keeps its pictures.
+MAPS_SLOW=N slows it down, to find what goes by the clock: the page N times, and each change N/4 s on the computer.
 """
 import io
 import json
@@ -22,6 +23,7 @@ import server
 
 CHROMIUM = next((shutil.which(b) for b in ("chromium-browser", "chromium", "google-chrome") if shutil.which(b)), None)
 NODE, OPENSSL = shutil.which("node"), shutil.which("openssl")
+SLOW = float(os.environ.get("MAPS_SLOW") or 0)
 TILES, SEARCH, PLACES, CHARGING = HOSTS = ("tiles.openfreemap.org", "photon.komoot.io", "nominatim.openstreetmap.org", "afir.digitraffic.fi")
 
 FOUND = {"features": [{"geometry": {"coordinates": [24.94, 60.17]}, "properties": {
@@ -85,6 +87,7 @@ class App(server.Handler):
         if App.off:
             self.rfile.read(int(self.headers.get("Content-Length") or 0))
             return self._send(503, {"error": "testbox isn't on"})
+        time.sleep(SLOW / 4)
         if App.lose and self.path.startswith("/api/maps/"):
             App.lose, self.wfile, self.close_connection = False, io.BytesIO(), True
             super().do_POST()
@@ -97,7 +100,7 @@ class App(server.Handler):
 # argv: the page's port, DevTools' port, width, height, shots folder or ""
 PRELUDE = r"""
 import { writeFileSync } from "node:fs";
-const [, , PORT, CDP, W, H, SHOTS] = process.argv;
+const [, , PORT, CDP, W, H, SHOTS, SLOW] = process.argv;
 let list = [];
 for (let i = 0; i < 100 && !list.some(t => t.type === "page"); i++) {
   try { const j = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json(); if (Array.isArray(j)) list = j; } catch { }
@@ -143,6 +146,7 @@ const open = async () => {
 
 for (const d of ["Runtime", "Log", "Page"]) await cmd(d + ".enable");
 await cmd("Emulation.setFocusEmulationEnabled", { enabled: true });
+if (+SLOW > 1) await cmd("Emulation.setCPUThrottlingRate", { rate: +SLOW });
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: true });
 await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("companion.side.here", "hidden");
@@ -222,9 +226,9 @@ class MapsPage(unittest.TestCase):
                  f"--user-data-dir={prof}", f"--remote-debugging-port={cdp}", "--ignore-certificate-errors",
                  "--host-resolver-rules=" + ", ".join(f"MAP {h}:443 127.0.0.1:{port}" for h in HOSTS), "about:blank"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            driver = subprocess.Popen([NODE, "--input-type=module", "-e", PRELUDE + self.steps + END, "drive", str(App.port), str(cdp), str(width), str(height), shots],
+            driver = subprocess.Popen([NODE, "--input-type=module", "-e", PRELUDE + self.steps + END, "drive", str(App.port), str(cdp), str(width), str(height), shots, str(SLOW)],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
-            stop = threading.Timer(90, driver.terminate)
+            stop = threading.Timer(90 + 15 * SLOW, driver.terminate)
             stop.start()
             last = {}
             try:
