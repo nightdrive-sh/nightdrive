@@ -1,6 +1,8 @@
 """Before sleep or shutdown, a moment for the sessions' snapshot (snapshot.py, #4073): logind's PrepareForSleep(true)
 and PrepareForShutdown(true) call before() while a delay inhibitor holds the machine up (at most logind's
-InhibitDelayMaxSec, 5 s by default), and the inhibitor goes when it returns. After a wake it is taken again.
+InhibitDelayMaxSec, 5 s by default), and the inhibitor goes when it returns. After a wake it is taken again: logind
+tells of the wake a moment before its own sleep job is over and refuses until then, so it is asked again every
+AGAIN_EVERY seconds, as a new sleep before the next look would not wait for the snapshot (#6080).
 
 The inhibitor is held only while wanted() says so (a Hub joined), looked at every LOOK_EVERY seconds, so a computer
 without a Hub sleeps exactly as before. Its own thread runs a GLib loop; without PyGObject or the system bus (a
@@ -12,6 +14,9 @@ import threading
 LOGIN1 = "org.freedesktop.login1"
 MANAGER = "/org/freedesktop/login1"
 LOOK_EVERY = 60     # seconds between looks at whether the inhibitor is wanted
+AGAIN_EVERY = 1     # seconds before asking again when logind is still at the last sleep
+AGAIN_TIMES = 20    # then it is told of in the log and left to the next look
+BUSY = LOGIN1 + ".OperationInProgress"
 
 
 def start(before, wanted):
@@ -30,10 +35,16 @@ def _run(before, wanted):
         return
     ctx = GLib.MainContext.new()
     ctx.push_thread_default()
-    held = {"fd": None, "going": False}
+    held = {"fd": None, "going": False, "again": None}     # again: the source that asks again
 
-    def take():
-        if held["fd"] is not None or held["going"]:
+    def after(seconds, call):
+        source = GLib.timeout_source_new_seconds(seconds)
+        source.set_callback(lambda *_: call())
+        source.attach(ctx)
+        return source
+
+    def take(times=AGAIN_TIMES):
+        if held["fd"] is not None or held["going"] or held["again"]:
             return
         try:
             res, fds = bus.call_with_unix_fd_list_sync(
@@ -43,19 +54,30 @@ def _run(before, wanted):
                 GLib.VariantType("(h)"), Gio.DBusCallFlags.NONE, -1, None, None)
             held["fd"] = fds.get(res.unpack()[0])
         except GLib.Error as e:
+            if times and Gio.DBusError.get_remote_error(e) == BUSY:
+                held["again"] = after(AGAIN_EVERY, lambda: again(times - 1))
+                return
             print(f"companion: no sleep inhibitor: {e.message}", flush=True)
+
+    def again(times):
+        held["again"] = None
+        look(times)
+        return False
 
     def release():
         if held["fd"] is not None:
             os.close(held["fd"])
             held["fd"] = None
 
-    def look():
+    def look(times=AGAIN_TIMES):
         try:
             want = bool(wanted())
         except Exception:
             want = False
-        (take if want else release)()
+        if want:
+            take(times)
+        else:
+            release()
         return True
 
     def on_signal(_conn, _sender, _path, _iface, name, params):
@@ -75,7 +97,5 @@ def _run(before, wanted):
     for signal in ("PrepareForSleep", "PrepareForShutdown"):
         bus.signal_subscribe(LOGIN1, LOGIN1 + ".Manager", signal, MANAGER, None, Gio.DBusSignalFlags.NONE, on_signal)
     look()
-    source = GLib.timeout_source_new_seconds(LOOK_EVERY)
-    source.set_callback(lambda *_: look())
-    source.attach(ctx)
+    after(LOOK_EVERY, look)
     GLib.MainLoop.new(ctx, False).run()
