@@ -118,6 +118,44 @@ class Suggest(unittest.TestCase):
         self.assertEqual((p["name"], p["more"], p["charge"]["name"], p["charge"]["seconds"], p["charge"]["place"], p["charge"]["metres"]), ("By the charger", 0, "Charger", 1500, 3, 190))
         self.assertEqual((self.names(d)[1], self.routed), ("Good", []), "nothing to route")
 
+    def test_beside_a_charger_that_is_on_the_route(self):
+        self.places(("In its yard", 100, 40, OPEN))
+        trip = self.trip(200, [{"lat": north(100000), "lng": LNG, "name": "Charger", "at": 4000, "metres": 100000, "seconds": 1500, "place": 1}])
+        trip.places.insert(1, {"lat": north(100000), "lng": LNG})
+        self.assertEqual(suggest.suggest(trip, "food")["place"]["name"], "In its yard")
+
+    def test_the_rest_of_the_chargers_town(self):
+        self.places(("In town", 10.7, 100, OPEN), ("Too", 10.9, 100, OPEN))
+        d = suggest.suggest(self.trip(20, [{"lat": north(10000), "lng": LNG, "name": "Charger", "at": 400, "metres": 10000, "seconds": 1500, "place": None}]), "food")
+        self.assertEqual((d["place"]["name"], d["place"]["charge"]), ("In town", None))
+
+    def test_the_charger_far_on_before_a_long_way_round(self):
+        self.places(("Over the river", 180, 100, OPEN), ("By the charger", 400, 300, {}))
+        self.detours = {180000: 1500}
+        d = suggest.suggest(self.trip(500, [{"lat": north(400000), "lng": LNG, "name": "Charger", "at": 16000, "metres": 400000, "seconds": 1500, "place": None}]), "food")
+        self.assertEqual(self.names(d), ["By the charger", "Over the river"])
+
+    def test_one_far_from_the_time_wanted_among_many_junctions(self):
+        self.places(("Lonely", 245, 100, OPEN), towns=[("village", f"V{k}", k * 111320 / 110.574, 0) for k in range(100, 260, 4)] + [("town", "T", 245 * 111320 / 110.574, 0)])
+        self.assertEqual(self.names(suggest.suggest(self.trip(500), "food")), ["Lonely"])
+        self.assertLessEqual(len(self.paths("/new/14/")), 160)
+
+    def test_the_open_ones_behind_many_closed(self):
+        shut = {"opening_hours": "Mo-Su off"}
+        self.places(*[(f"Shut {i}", 6, 20 + i, shut) for i in range(30)], *[(f"Open {i}", 6, 400 + 40 * i, OPEN) for i in range(3)])
+        self.assertEqual(suggest.suggest(self.trip(12), "food")["place"]["name"], "Open 0")
+
+    def test_the_clock_over_a_change_of_it(self):
+        late = datetime(2026, 10, 24, 23, tzinfo=ZoneInfo("Europe/Helsinki")).timestamp()
+        self.assertEqual(self.trip(500, now=late).clock({"lat": LAT, "lng": LNG}, "fi", 8 * 3600).hour, 6)
+
+    def test_a_charger_not_routed_yet_tells_its_charge_too(self):
+        trip = self.trip(200)
+        mine = suggest.cars.read({"car": {"usable": 60, "use": 18, "plug": "ccs", "dc": 150, "ac": 11}, "carStart": 80})
+        row = {"kw": 150, "leg": 0, "metres": 100000, "at": 4000}
+        self.assertEqual([suggest._thought(trip, row, mine)[k] for k in ("had", "to")], [50, 80])
+        self.assertIsNone(suggest._thought(trip, {**row, "metres": 200000}, {**mine, "start": 20}))
+
     def test_a_long_way_round_gives_way(self):
         self.places(("Over the river", 180, 100, OPEN), ("Beside it", 180.3, 100, OPEN), ("Next", 188, 150, OPEN))
         self.detours = {180000: 1500, 180300: 1500}

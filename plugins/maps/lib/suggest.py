@@ -9,7 +9,7 @@ import json
 import math
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 import car as cars
@@ -32,7 +32,7 @@ WIDE = 1800             # seconds each way of the time wanted that are looked th
 WALK = 500              # metres from a charger as the crow flies; the walk is ROUND longer
 ROUND = 1.25
 ENOUGH, GOOD = 4, 420   # so many that take at most so many seconds more, and no more spots are looked round
-LOOKED, ASKED = 12, 3   # groups of spots, and requests for hours, at most
+TILES, ASKED = 60, 3    # detailed tiles after which no more spots are looked round, near and further off, and requests for hours, at most
 OTHERS = 5
 CALLS = 4               # ways asked of the route service for one proposal, at most
 BESIDE = 800            # metres: two places as near each other take as long to go to
@@ -66,7 +66,7 @@ class Trip:
         if spot not in self.zones:
             self.zones[spot] = zone.of(*spot)
         there = self.zones[spot]
-        return there and datetime.fromtimestamp(self.now, there) + timedelta(seconds=self.there(at))
+        return there and datetime.fromtimestamp(self.now + self.there(at), there)
 
 
 def _opening(raw, when, stay):
@@ -90,8 +90,8 @@ def _cost(row, target):
 
 
 class Finder:
-    def __init__(self, trip, kind, lang="", mine=None, connector="", power=0):
-        self.trip, self.kind, self.lang, self.mine, self.connector, self.power = trip, kind, lang, mine, connector, power
+    def __init__(self, trip, kind, lang="", mine=None, connector=""):
+        self.trip, self.kind, self.lang, self.mine, self.connector = trip, kind, lang, mine, connector
         self.aside, self.speed, self.off = ASIDE[trip.mode]
         self.closed, self.trouble, self.asked = 0, "", 0
 
@@ -100,18 +100,20 @@ class Finder:
                 "more": 0 if charge else round(self.off + 2 * off * chargeplan.ROUND / self.speed), "rough": not charge,
                 "open": None, "until": "", "always": False, "holiday": False}
 
-    def _taken(self, p):
-        return any(services.metres((p["lat"], p["lng"]), (o["lat"], o["lng"])) <= chargers.NEAR for o in self.trip.places)
+    def _taken(self, p, places, near):
+        return any(services.metres((p["lat"], p["lng"]), (o["lat"], o["lng"])) <= near for o in places)
 
     def _places(self, rows):
-        """The tiles' rows of this kind as places, those with a name of their own unless the kind does without"""
+        """The tiles' rows of this kind as places, those with a name of their own unless the kind does without. Not one of the
+        route's own; a charger isn't one: the restaurant may be on the same spot"""
+        own = [p for n, p in enumerate(self.trip.places) if all(c.get("place") != n for c in self.trip.charges)]
         tags = services._kind(self.kind["kind"])["tags"]
         seen, out = set(), []
         for r in rows:
             if r[1] in tags and r[0] not in seen and (r[2] or self.kind.get("unnamed")):
                 seen.add(r[0])
                 p = services._place(r, (r[3], r[4]))
-                if not self._taken(p):
+                if not self._taken(p, own, SAME):
                     out.append(p)
         return out
 
@@ -151,35 +153,43 @@ class Finder:
 
     def along(self, around, start, end, target):
         """Those along the way, the most promising spots first"""
-        by, out, looked = self.trip.by, [], 0
-        # First near the time wanted, and then the rest of the way there is a choice in
-        near = (max(start, target - WIDE), min(end, target + WIDE))
-        for a, b in (near, (max(start, target - 3 * WIDE), min(end, target + 3 * WIDE))):
-            for tiles in waytiles.groups(around, by, a, b, target, self.aside):
+        by, out, done = self.trip.by, [], set()
+        good = lambda: sum(r["more"] <= GOOD for r in out)      # noqa: E731
+        # First near the time wanted, and then further off
+        for wide in (WIDE, 3 * WIDE):
+            a, b, most = max(start, target - wide), min(end, target + wide), around.looked + TILES
+            for tiles in waytiles.groups(around, by, a, b, target, self.aside, wide > WIDE):
                 rows = [self._row(*f) for f in by.passed(self._places(around.services(tiles)), self.aside)]
-                fresh = sorted((r for r in rows if a <= r["at"] <= b), key=lambda r: _cost(r, target))[:services.LISTED // 2]
-                out += self.opened(fresh) if fresh else []
-                looked += 1
-                if sum(r["more"] <= GOOD for r in out) >= ENOUGH or looked >= LOOKED or self.asked >= ASKED + (not out):
+                rows = sorted((r for r in rows if a <= r["at"] <= b and (r["id"], r["at"]) not in done), key=lambda r: _cost(r, target))
+                # The next ones only where the best are closed
+                while rows and self.asked < ASKED + (not out):
+                    batch, rows = rows[:services.LISTED // 2], rows[services.LISTED // 2:]
+                    done |= {(r["id"], r["at"]) for r in batch}
+                    out += self.opened(batch)
+                    if good():
+                        break
+                if good() >= ENOUGH or self.asked >= ASKED + (not out):
                     return out
-            if any(r["more"] <= GOOD for r in out) or (a, b) == (start, end):
+                if around.looked >= most:
+                    break
+            if good() or (a, b) == (start, end):
                 break
         return out
 
     def strong(self, start, end):
         """The fast chargers along the way, for a car whose charge lasts or that isn't known"""
-        connector, power = cars.fitting(self.mine, self.connector, self.power or None, chargers.FAST)
+        connector, power = cars.fitting(self.mine, self.connector, None, chargers.FAST)
         found = chargers.along(self.trip.way, connector, chargers.FAST if power is None else power, self.aside)
         self.trouble = found["trouble"]
-        rows, sites = [], [s for s in found["sites"] if s["state"] != "broken" and not self._taken(s)]
-        by = {id(s): s for s in sites}
+        rows, sites = [], [s for s in found["sites"] if s["state"] != "broken" and not self._taken(s, self.trip.places, chargers.NEAR)]
         for s, seconds, metres, off, leg in self.trip.by.passed(sites, self.aside):
             if start <= seconds <= end:
-                rows.append({**by[id(s)], **{k: v for k, v in self._row({}, seconds, metres, off, leg).items() if k != "charge"}, "charge": None})
-        return rows
+                row = {**s, **self._row({}, seconds, metres, off, leg)}
+                rows.append(_thought(self.trip, row, self.mine) if self.mine else row)
+        return [r for r in rows if r]
 
     def none(self, bounded):
-        many = self.kind["many"]
+        many = self.kind["many"] + (f" with {chargers.words(self.connector)}" if self.kind["id"] == "charge" and self.connector and not self.mine else "")
         if self.closed:
             return f"The {many} found near the route are closed when you would get there."
         where = {-1: " earlier on the route", 1: " later on the route"}.get(bounded, " near the route")
@@ -194,15 +204,35 @@ def _through(trip, row):
     return real, max(0, real["seconds"] - round(trip.seconds))
 
 
-def _charged(trip, row, real, mine):
-    """With the user's car: the charge it comes with, what it is charged to and how long that takes"""
-    stops, n = [None] * (len(trip.places) + 1), row["leg"] + 1
+def _stops(trip, new=None):
+    """The route's own stops to charge at, as cars.arrive takes them; new: where among the places another is put"""
+    stops = [None] * (len(trip.places) + (new is not None))
     for c in trip.charges:
         if c.get("place") is not None and c.get("to"):
-            stops[c["place"] + (c["place"] >= n)] = {"to": c["to"], "kw": c["kw"]}
-    had = cars.arrive(real, mine, stops)["at"][n]
-    if had is None:
-        return row
+            stops[c["place"] + (new is not None and c["place"] >= new)] = {"to": c["to"], "kw": c["kw"]}
+    return stops
+
+
+def _thought(trip, row, mine):
+    """The same as _charged before it is routed, by the way there is; None when the charge isn't enough to get there"""
+    gone, n = chargeplan.Gone(trip.way, mine), row["leg"]
+    came = cars.arrive(trip.way, mine, _stops(trip))
+    left = came["at"][n]
+    if left is None:
+        return None
+    stop = (came.get("there") or [None] * len(trip.places))[n]
+    had = max(left, stop["to"] if stop else 0) - (gone.at(row["metres"])[0] - gone.place(n)[0])
+    return _filled(row, math.floor(had + 0.5), mine) if had >= 0 else None
+
+
+def _charged(trip, row, real, mine):
+    """With the user's car: the charge it comes with, what it is charged to and how long that takes"""
+    n = row["leg"] + 1
+    had = cars.arrive(real, mine, _stops(trip, n))["at"][n]
+    return row if had is None else _filled(row, had, mine)
+
+
+def _filled(row, had, mine):
     to = max(FULL, min(100, had + 10))
     return {**row, "had": had, "to": to, "seconds": round(cars.between(cars.filling(mine, row["kw"]), had, to) + cars.SETTLE)}
 
@@ -226,8 +256,9 @@ def weighed(trip, rows, target, mine, calls=CALLS):
         # Those beside it are as far off the way: another spot is tried next
         rows = sorted(({**r, "more": max(r["more"], more)} if r["rough"] and services.metres((r["lat"], r["lng"]), (row["lat"], row["lng"])) <= BESIDE else r for r in rows), key=cost)
         tried.append(_charged(trip, row, real, mine) if mine and "kw" in row else row)
-    first = min(tried, key=cost, default=None)
-    return ([first] if first else []) + sorted([*(t for t in tried if t is not first), *rows], key=cost)
+    # What is beside a charger is known as well as what was routed
+    first = min([*tried, *(r for r in rows if r["charge"])], key=cost, default=None)
+    return ([first] if first else []) + sorted((r for r in (*tried, *rows) if r is not first), key=cost)
 
 
 def apart(rows):
@@ -241,7 +272,7 @@ def apart(rows):
     return out
 
 
-def suggest(trip, kind, lang="", mine=None, connector="", power=0, at=None, before=None, after=None):
+def suggest(trip, kind, lang="", mine=None, connector="", at=None, before=None, after=None):
     """{ place: a place as the search gives one, with metres and at (seconds of driving) from the start, arrive (seconds with the
     charging before it), leg (it goes after that one of the route's places), more (seconds the trip takes more; rough: only as
     thought), open when one gets there (None: not known), until, holiday, charge: None or the charging stop it is a walk from
@@ -254,7 +285,7 @@ def suggest(trip, kind, lang="", mine=None, connector="", power=0, at=None, befo
     target = at if at is not None else min(kind["after"] * 60, trip.seconds / 2)
     start, end = max(trip.start, after or 0), min(trip.end, before if before is not None else trip.end)
     target = max(start, min(end, target))
-    find = Finder(trip, kind, lang, mine, connector, power)
+    find = Finder(trip, kind, lang, mine, connector)
     if start >= end:
         rows = []
     elif kind["id"] == "charge":
@@ -280,10 +311,11 @@ def trip_of(places, mode, number=0, charges=()):
     return Trip(ways[number], places, mode, list(charges))
 
 
-def charging(places, plan):
+def charging(plan):
     """The stops of a plan of chargeplan.py's as a Trip's charges"""
     at = lambda s: s["by"]["at"]        # noqa: E731
-    old = lambda s: min(range(len(places)), key=lambda n: chargers.source.metres(places[n], s)) if s["old"] else None       # noqa: E731
+    # Its place among the new ones, less those put before it: there and back a charger may be two of the places
+    old = lambda s: s["place"] - sum(not o["old"] and o["place"] < s["place"] for o in plan["stops"]) if s["old"] else None      # noqa: E731
     return [{"lat": s["lat"], "lng": s["lng"], "name": s["name"], "at": at(s), "metres": s["metres"], "seconds": s["seconds"], "place": old(s)} for s in plan["stops"]]
 
 
@@ -297,13 +329,13 @@ def asked_for(kind, places, mode, lang="", charge=None, around=None):
     plan, mine = found.get("plan"), found.get("car")
     if plan and kind == "charge" and (plan["stops"] or plan["trouble"]):
         return {**head, "kind": kind, "plan": plan}
-    trip = Trip(ways[0], places, mode, charging(places, plan) if plan else [])
+    trip = Trip(ways[0], places, mode, charging(plan) if plan else [])
     return {**head, **suggest(trip, kind, lang, mine, at=around and around * 60)}
 
 
 def main():
     """The window's (app/SuggestStops.qml), one argument: { kind, places: [{ lat, lng }], way: which of the route's, mode, charges, lang, values: the
-    settings' car, connector, power, at, before, after, want: one of the others, to be weighed alone }"""
+    settings' car, connector, at, before, after, want: one of the others, to be weighed alone }"""
     asked = json.loads(sys.argv[1])
     try:
         mine = cars.read(asked["values"]) if asked["mode"] == "car" and asked.get("values") else None
@@ -312,7 +344,7 @@ def main():
             row, = weighed(trip, [asked["want"]], 0, mine, 1) or [None]
             found = {"kind": asked["kind"], "place": row, "others": [], "trouble": "" if row else "There is no road there."}
         else:
-            found = suggest(trip, asked["kind"], asked.get("lang") or "", mine, asked.get("connector") or "", asked.get("power") or 0,
+            found = suggest(trip, asked["kind"], asked.get("lang") or "", mine, asked.get("connector") or "",
                             asked.get("at"), asked.get("before"), asked.get("after"))
     except fetch.Error as e:
         print(e, file=sys.stderr)

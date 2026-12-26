@@ -108,7 +108,7 @@ class Suggest(unittest.TestCase):
         self.tiles.refuse = ("/new",)
         app.press("K")
         app.until(lambda s: "503" in self.route(app)["suggested"]["trouble"])
-        self.assertTrue(any("503" in t for t in app.state()["texts"]), "not that there are none")
+        app.until(lambda s: any("503" in t for t in s["texts"]))        # not that there are none
         # On foot there is nothing to charge
         self.tiles.refuse = ()
         app.press("m", "m")
@@ -133,9 +133,26 @@ class Suggest(unittest.TestCase):
         app.press("E")
         d = self.told(app)
         self.has(app, "Charging ")
+        # Another, accepted before the route service has told of it: charged at as well
+        self.routes.refuse = (429, {})
+        app.press("X")
+        app.until(lambda s: any(t.startswith("Instead of ") for t in s["texts"]))
+        app.press("Return")
+        app.until(lambda s: self.route(app)["suggested"]["place"]["name"] != d["place"]["name"])
+        d = self.route(app)["suggested"]
+        self.has(app, "Charging ")
+        self.routes.refuse = None
         app.press("n")
         app.until(lambda s: (self.route(app)["charge"] or {}).get("charging"))
         self.assertEqual((self.route(app)["stops"], self.route(app)["charge"]["there"][1]["to"]), ([d["place"]["name"]], 80))
+
+    def test_the_charge_lasts_after_all_while_it_waits(self):
+        app = self.open(car=SMALL, carStart=35, carLeastStop=5)
+        app.until(lambda s: self.route(app)["plan"]["stops"])
+        app.press("<", "K")         # a plan by another charge is on its way
+        app.press(*[">"] * 9)
+        d = self.told(app)
+        self.assertEqual((self.route(app)["plan"], d["kind"], d["place"]["charge"]), (None, "cafe", None))
 
     def test_beside_the_charger(self):
         app = self.open(car=SMALL, carStart=35, carLeastStop=5)

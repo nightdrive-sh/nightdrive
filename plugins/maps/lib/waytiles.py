@@ -69,9 +69,9 @@ def _towns(data, x, y):
 
 
 class Around:
-    """Reads the tiles, each once; trouble: why one didn't come. The rest do without it"""
+    """Reads the tiles, each once; trouble: why one didn't come. The rest do without it. looked: how many of the detailed ones"""
     def __init__(self, lang):
-        self.lang, self.trouble, self.seen, self.template = lang, "", set(), services._template()
+        self.lang, self.trouble, self.kept, self.looked, self.template = lang, "", {}, 0, services._template()
 
     def _read(self, at, how):
         def one(t):
@@ -90,28 +90,34 @@ class Around:
         return [(p["lat"], p["lng"], p["what"], seconds) for p, seconds, *_ in found if start <= seconds <= end]
 
     def services(self, tiles):
-        """The rows of services.py's _tile of those not read yet"""
-        new = tiles - self.seen
-        self.seen |= new
-        return self._read(new, lambda t: services._tile(t, self.template, self.lang))
+        """The rows of services.py's _tile of them all, those read before too: beside a charger only a few of a town's were of use"""
+        def read(t):
+            self.kept[t] = services._tile(t, self.template, self.lang)
+            return ()
+        new = tiles - set(self.kept)
+        self.looked += len(new)
+        self._read(new, read)
+        return [r for t in sorted(tiles) for r in self.kept.get(t, ())]
 
 
-def best(spots, target):
-    """The spots by how near the time wanted they are, a town before a village; one for those beside each other"""
+def best(spots, target, worth=1):
+    """The spots by how near the time wanted they are, a town before a village (by `worth` times the minutes); one for those beside
+    each other"""
     out = []
-    for s in sorted(spots, key=lambda s: abs(s[3] - target) / 60 - TOWNS[s[2]]):
+    for s in sorted(spots, key=lambda s: abs(s[3] - target) / 60 - worth * TOWNS[s[2]]):
         if all(services.metres(s, o) > APART for o in out):
             out.append(s)
     return out
 
 
-def groups(around, way, start, end, target, aside, size=4):
-    """The tiles to look in, a group at a time and the most promising first: the caller stops at the first that has enough"""
+def groups(around, way, start, end, target, aside, far=False, size=4):
+    """The tiles to look in, a group at a time and the most promising first: the caller stops at the first that has enough. far: a long
+    stretch, of which only a few spots can be looked at, so the towns come well before the rest"""
     points = way.between(start, end)
     whole = _round(points, services.ZOOM, ROUND)
     if len(whole) <= ALL:
         yield whole
         return
-    spots = best(around.spots(way, start, end, aside), target)
+    spots = best(around.spots(way, start, end, aside), target, 10 if far else 1)
     for i in range(0, len(spots), size):
         yield _round([(lat, lng) for lat, lng, *_ in spots[i:i + size]], services.ZOOM, ROUND)

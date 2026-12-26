@@ -31,8 +31,12 @@ Item {
     // The route it is asked for: another one has no use of it
     readonly property string around: hands.open && route.from && route.to ? JSON.stringify([route.places.map(route.at), route.mode, route.index]) : ""
     onAroundChanged: { drop(); trouble = "" }
-    readonly property string charged: plan && plan.needed ? plan.asked : ""     // beside a charger it is by the plan
-    onChargedChanged: if (place && place.charge && place.charge.place === null) drop()
+    // What the charging goes by: with another charge at the start or another plan, what was found by it or is being asked isn't so
+    readonly property string charged: plan ? plan.asked + plan.valued : ""
+    onChargedChanged: {
+        if (place && (place.charge || place.had !== undefined)) drop()
+        else if (finder.busy) { finder.drop(); turn = 0; if (!place) go() }
+    }
     function drop() { finder.drop(); weigher.drop(); found = null; kind = null; waits = false; turn = 0 }
     // Whether there was something to close
     function close() { const was = place !== null || busy; drop(); return was }
@@ -64,13 +68,16 @@ Item {
         target: root.plan
         function onFoundChanged() { if (root.waits) root.go() }
         function onTroubleChanged() { if (root.waits) root.go() }
+        function onNeededChanged() { if (root.waits) root.go() }        // the charge lasts after all
     }
     onPlanChanged: if (waits) go()
 
+    // Where among the route's places a stop of the plan is that is on it already
+    function placeOf(s) { return s.place - plan.stops.filter(o => !o.old && o.place < s.place).length }
     // The stops to charge at, as suggest.py's Trip takes them: the plan's, or those on the route
     function charges() {
         if (!plan || !route.charge) return []
-        if (plan.found) return plan.stops.map(s => ({ lat: s.lat, lng: s.lng, name: s.name, at: s.by.at, metres: s.metres, seconds: s.seconds, place: s.old ? charge.accepted(s) : null, to: s.leave, kw: s.kw }))
+        if (plan.found) return plan.stops.map(s => ({ lat: s.lat, lng: s.lng, name: s.name, at: s.by.at, metres: s.metres, seconds: s.seconds, place: s.old ? placeOf(s) : null, to: s.leave, kw: s.kw }))
         const there = route.charge.there || [], out = []
         let at = 0, metres = 0
         route.places.forEach((p, i) => {
@@ -81,7 +88,7 @@ Item {
     }
     function asked(more) {
         return [JSON.stringify(Object.assign({ kind: kind.id, places: route.places.map(p => ({ lat: p.lat, lng: p.lng })), way: route.index, mode: route.mode, charges: charges(), lang: hands.lookup.lang,
-                                               values: route.charged ? Prefs.carValues : undefined, connector: Prefs.plug, power: Prefs.power > 50 ? Prefs.power : 0 }, more))]
+                                               values: route.charged ? Prefs.carValues : undefined, connector: Prefs.car ? "" : Prefs.plug }, more))]
     }
     function ask(more) {
         weigher.drop()
@@ -135,11 +142,11 @@ Item {
     // With the charging stop it is beside: proposed yet, that is what goes on the route
     function along(p) {
         const near = Object.assign(bare(p), { glyph: kind.glyph, what: kind.one, metres: p.charge.metres }), at = p.charge
-        const s = plan && plan.found ? plan.stops.find(s => route.same(s, at) && (at.place === null) === !s.old) : null
+        const s = plan && plan.found ? plan.stops.find(s => route.same(s, at) && (s.old ? placeOf(s) === at.place : at.place === null && s.by.at === p.at)) : null
         drop()
         if (s) { charge.take(s, near); return }
         const trip = route.trip, before = route.places
-        if (!before[at.place]) return
+        if (!before[at.place]) { hands.toast.show("The charging stops changed meanwhile. Try again"); return }
         route.order(before.map((q, i) => i === at.place ? Object.assign({}, q, { near: near }) : q), true)
         hands.toast.show(before[at.place].name + " now has " + charge.words(near, before[at.place]), { action: "Undo", run: hands.back(trip, before, () => forget(near)) })
     }
