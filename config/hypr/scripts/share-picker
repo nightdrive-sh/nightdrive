@@ -10,7 +10,13 @@ mkfifo "$fifo"
 printf '%s' "${XDPH_WINDOW_SHARING_LIST:-}" > "$list"
 # Quickshell not running: fall back to Hyprland's own share window
 # --any-display: xdph starts this without DISPLAY, and qs would then not count the running shell as its own
-qs ipc --any-display call sharepicker open "$fifo" "$list" >/dev/null 2>&1 || exec hyprland-share-picker "$@"
+# One just starting says it has no such target (with exit 0) until its bar is drawn (#6051): asked again for a moment
+for try in {1..10}; do
+  said=$(qs ipc --any-display call sharepicker open "$fifo" "$list" 2>&1) || exec hyprland-share-picker "$@"
+  [[ $said == *"Target not found"* ]] || break
+  (( try < 10 )) || exec hyprland-share-picker "$@"
+  sleep 0.1
+done
 exec 3<>"$fifo"                       # read-write: opening doesn't wait for the writer
 read -r -t 300 -u 3 sel || exit 0     # 5 min, then cancelled
 [[ -n $sel ]] && echo "[SELECTION]/$sel"

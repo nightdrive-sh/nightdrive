@@ -73,13 +73,18 @@ def record(rid, message, note, now=None, again=False, signal=None, row=None):
 
 def banner(rid, message, note, tries=1):
     """The reminder as Quickshell's banner (quickshell/RemindToast.qml); False when it isn't there to show it. At login
-    Quickshell may still be starting: restore gives it a few tries."""
+    Quickshell may still be starting: restore gives it a few tries. One that answers but has no banner yet is making it
+    (#6051): asked again for a moment, or the banner would come beside the notification that stood in for it."""
     for i in range(tries):
         try:
-            p = subprocess.run(["qs", "ipc", "call", "remind", "ring", rid, message, note],
-                               capture_output=True, text=True, timeout=10)
-            if p.stdout.strip() == "ok":
-                return True
+            for _ in range(10):
+                p = subprocess.run(["qs", "ipc", "call", "remind", "ring", rid, message, note],
+                                   capture_output=True, text=True, timeout=10)
+                if p.stdout.strip() == "ok":
+                    return True
+                if "Target not found" not in p.stdout:
+                    break
+                time.sleep(0.1)
         except (OSError, subprocess.TimeoutExpired):
             pass
         if i + 1 < tries:

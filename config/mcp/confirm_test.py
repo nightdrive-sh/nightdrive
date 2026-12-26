@@ -127,7 +127,24 @@ class Show(unittest.TestCase):
             with self.subTest(said=said):
                 self.assertIn("couldn't be shown", self.show(said))
                 # None too: the open may have timed out on a card that did show (#4734)
-                self.assertEqual(self.calls, ["open", "close"])
+                self.assertEqual(sorted(set(self.calls)), ["close", "open"])
+                self.assertEqual(self.calls[-1], "close")
+                # Only one just starting is asked again (#6051)
+                self.assertEqual(self.calls.count("open") > 1, said == "Target not found.")
+
+    def test_a_card_that_comes_as_the_shell_starts(self):
+        answers = ["Target not found.", None]
+
+        def qs(what, path=""):
+            if what != "open" or answers.pop(0):
+                return "Target not found."
+            with open(path, "rb") as f:
+                return "shown " + hashlib.md5(f.read()).hexdigest()
+        real, confirm.qs = confirm.qs, qs
+        try:
+            self.assertEqual(confirm.show({"tool": "test_tool", "id": "c1"}), "c1")
+        finally:
+            confirm.qs = real
 
     def test_wrong_digest(self):
         self.assertIn("didn't show the request", self.show("shown 0123"))

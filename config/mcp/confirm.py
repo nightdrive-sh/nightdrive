@@ -51,6 +51,7 @@ from run import ToolError  # noqa: E402
 TIMEOUT = 60         # seconds the card waits for an answer; then it is a refusal
 AWAY_TIMEOUT = 300   # seconds while you are away and the card is on the phone too (phone.py): time to take it out
 QUEUE_WAIT = 60      # seconds to wait while another card (another Claude session's) is on screen
+STARTING = 1.2       # seconds a Quickshell without the card may still be starting
 POLL = 0.4           # seconds between asking the card for its answer
 IPC_TIMEOUT = 5      # seconds for one `qs ipc call`
 TARGET = "claudeConfirm"
@@ -231,8 +232,13 @@ def show(request, queue=True):
             f.write(data)
         want = hashlib.md5(data.encode()).hexdigest()
         waited = time.monotonic() + QUEUE_WAIT
+        starting = time.monotonic() + STARTING
         while True:
             said = qs("open", str(path))
+            # A Quickshell just starting has no card until its bar is drawn (#6051): asked again for a moment
+            if said == "Target not found." and time.monotonic() < starting:
+                time.sleep(POLL)
+                continue
             # qs answers a Quickshell without the card "Target not found." with exit 0 (#1877): anything but the
             # card's own replies means no card, not a card that showed the request wrong
             if said is None or not (said == "busy" or said.startswith("shown ")):

@@ -12,6 +12,7 @@ Variants {
     property var menus: []              // menus that exist (<Name>Menu.qml)
     property bool launcherOpen: false   // the logo is highlighted while it's open
     signal menuClicked(string menu, real x, var screen)
+    signal drawn()                      // a screen's bar has its first frame on it
     signal moveStarted()                // ⌘+drag moves a module: its menu closes
 
     function menuOf(def) {
@@ -53,6 +54,11 @@ Variants {
         color: TopBar.windowBg   // never quite opaque: TopBar.windowBg says why
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "nightdrive-bar"
+        property bool seen: false
+        Connections {
+            target: win.seen ? null : leftSide.Window.window
+            function onFrameSwapped() { win.seen = true; bar.drawn() }
+        }
         readonly property real dpr: modelData.devicePixelRatio || 1
         readonly property int laptopWorkspace: 10   // hypr/display.lua: LAPTOP_WORKSPACE
         // The laptop's screen in use: under a closed lid 10 is an ordinary workspace of the display, a number (#5394)

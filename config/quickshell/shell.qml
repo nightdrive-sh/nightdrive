@@ -227,7 +227,8 @@ ShellRoot {
         id: bar
         current: root.current
         menus: root.menus
-        launcherOpen: launcher.open
+        launcherOpen: root.launcherOpen
+        onDrawn: root.drawn = true
         onMenuClicked: (name, x, screen) => root.clickMenu(name, x, screen)
         onMoveStarted: root.current = ""
     }
@@ -236,90 +237,53 @@ ShellRoot {
     // The "…" menu lists the modules that didn't fit on its screen's bar
     Binding { target: TopBar; property: "overflow"; value: bar.tuckedOf(root.menuScreen) }
 
-    // Ask Claude at the bottom centre of the focused screen, on a surface of its own (AskClaudeStack.qml, #5486)
-    AskClaudeStack {
-        AskClaudeToast {
-            id: askToast
-            // a password prompt or Claude's long card goes over it and takes the keys (a short card comes into it)
-            stepAside: polkit.asking || (confirm.open && !confirm.inlined)
-            // Both would want the keyboard, so the launcher closes, but only once the toast is on screen (drawn): closing
-            // it first left a frame or two with neither, a flash (#1895).
-            // handOff closes it anyway if that frame doesn't come (the toast stepped aside for a password prompt).
-            onAskingChanged: if (asking && launcher.open) handOff.restart()
-            onDrawn: if (handOff.running) { handOff.stop(); launcher.open = false }
-        }
-    }
-    // Toasts below the bar (ToastStack.qml), stacked in this order. These on the main screen (#3741), as the
-    // notifications; the dictation's card and cleaning mode's countdown below on the focused one, where you type or clean
-    ToastStack {
-        id: toasts
-        onMain: true
-        AlarmCard {}    // an alarm on the signal bus, until acknowledged (config/signals/alarms.py)
-        Osd {}
-        RemindToast {}  // a quick reminder that came due (hypr/scripts/remind, launcher › Tools › Remind)
-        HoldCard {}     // Sleep, Lock, Shut down… held by a rule on the signal bus (config/signals/holds.py)
-    }
-    ToastStack {
-        DictationToast { ask: askToast }   // the dictation's card (or the sessions bar's button, for Claude)
-        CleanToast {}   // cleaning mode's countdown (hypr/scripts/clean-input)
-    }
-
-    Timer { id: handOff; interval: 250; onTriggered: launcher.open = false }
-
     NotificationPopups {}
 
     BatteryWatch {}
     GameWatch {}
     DeviceSounds {}
 
-    Picker {}
-
-    PowerDialog {}
-
-    CodeDialog {}
-
-    // The installed plugins' windows of their own (their <Name>Dialog.qml, TopBar.plugin.dialogs: Tasks' New task),
-    // each opened over its own IPC target. A LazyLoader, as a plain Loader takes only Items and these are windows
-    Instantiator {
-        model: TopBar.plugin.dialogs
-        delegate: LazyLoader { active: true; source: "file://" + modelData }
-    }
-
-    AirPodsSettings {}
-
-    ThemeEditor {}
-
-    SharePicker {}
-
-    ClaudeWrite {}
-
-    ClaudeConfirm { id: confirm }
-
     Drawer {}
 
     PolkitWatch { id: polkit }
 
-    Launcher {
-        id: launcher
-        // a password prompt or Claude's card goes over it
-        stepAside: polkit.asking || (confirm.open && !confirm.inlined)
-        extSource: root.localLauncher ? "local/LauncherExtension.qml" : ""
-        onOpenMenu: name => { root.menuScreen = root.focusedScreen(); root.anchorX = bar.xOf(name, root.menuScreen); root.navMode = name !== "wifi"; root.current = name }   // below its bar icon (-1 = none: right edge)
+    // --- After the bar's first frame (#6051) ---
+    // The launcher, the cards and the dialogs show nothing before they are asked for, and took over a third of the time to
+    // the bar. Made then, not when first opened, so their first opening is as quick as ever. Notifications aren't among
+    // them: the service (Notifs) is up as soon as it can be. The timer is for a start with no screen to draw a bar on (a
+    // laptop's lid closed).
+    // All in one go, not in the background: a `qs ipc call` that comes meanwhile then waits for its target, where between
+    // frames it would be told there is none (and exit 0). Their files are given only then too, as a loader compiles its
+    // file as soon as it has one.
+    property bool drawn: false
+    onDrawnChanged: Qt.callLater(root.makeRest)
+    Timer { running: !root.drawn; interval: 1000; onTriggered: root.drawn = true }
+    LazyLoader { id: launcherPart }
+    LazyLoader { id: cardsPart }
+    LazyLoader { id: dialogsPart }
+    function makeRest() {
+        makePart(launcherPart, "ShellLauncher.qml", "The launcher")
+        makePart(cardsPart, "ShellCards.qml", "Ask Claude and the toasts")
+        makePart(dialogsPart, "ShellDialogs.qml", "The dialogs")
     }
-    // An open bar menu (the core's or a plugin's) and Ask Claude's toast close when the launcher opens: their keyboard
-    // focus would otherwise keep the keys from the launcher. A Connections: an
-    // onOpenChanged on the Launcher instance above didn't run (Launcher has its own).
-    Connections {
-        target: launcher
-        function onOpenChanged() { if (launcher.open) { root.launcherScreen = root.focusedScreen().name; root.current = ""; askToast.close() } }
+    // An error in one leaves the others, and says so: it doesn't fail the reload, as one in the bar does (ShellNotices)
+    function makePart(part, file, name) {
+        const url = Qt.resolvedUrl(file)
+        part.source = url
+        part.active = true
+        if (part.item) { if (part.item.shell === null) part.item.shell = root; return }
+        const why = Qt.createComponent(url).errorString().trim()
+        console.error(file + " didn't load:", why)
+        Quickshell.execDetached(["notify-send", "-e", "-a", "Quickshell", name + " didn't load", why.split("\n").pop()])
     }
-    // A click on another screen closes the launcher too. It has no screen of its own: Hyprland puts it on the focused one.
-    property string launcherScreen: ""
-    OutsideClick {
-        active: launcher.visible
-        exceptScreen: root.launcherScreen
-        onClicked: launcher.open = false
-    }
+    // `item` is null until then, and stays so after an error
+    readonly property bool launcherOpen: launcherPart.item !== null && launcherPart.item.open
+    function closeLauncher() { if (launcherPart.item) launcherPart.item.close() }
+    function launcherOpened() { current = ""; if (cardsPart.item) cardsPart.item.closeAsk() }
+    // Below its bar icon (-1 = none: right edge)
+    function openMenuFromLauncher(name) { menuScreen = focusedScreen(); anchorX = bar.xOf(name, menuScreen); navMode = name !== "wifi"; current = name }
+    // A password prompt or Claude's long card, which the launcher and Ask Claude's toast make way for
+    readonly property bool covered: polkit.asking || (dialogsPart.item !== null && dialogsPart.item.claudeAsks)
 
     // A click on another screen closes the menu too; their bars stay clickable (a module there opens its menu at once)
     OutsideClick {
