@@ -610,8 +610,9 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   `Digitraffic-User` it asks for. The filter is the computer's until another is chosen on the device, which keeps it.
 - **Where the device is** (`web/mapshere.js`, #6022): only the iOS app tells it (`here`, The app), once for each press of the
   button, which isn't there without it. The dot and its circle are the map's own (`maps.here`), off after 10 minutes or as the
-  view closes; the distances are from it while the map shows it. It goes to no request and isn't kept, nor is the view that shows it:
-  the services learn only the tiles and the search's middle (to a kilometre), as anywhere else on the map.
+  view closes; the distances are from it while the map shows it. It goes to no request and isn't kept, nor is the view that shows it, and a tap on the dot looks nothing up.
+  The services learn what they do anywhere else on the map: the tiles, the search's middle (to a kilometre), the ids of the 50 services
+  nearest whose hours are asked, and a point the user taps beside the dot.
 - **With the computer off** the page has the last list and a queue of changes in `localStorage` (`web/mapsdata.js`), sent in
   order when it answers. The key of a place is worked out here as `favstore.key_of` does. The Hub isn't asked: the app
   syncs only the collections it knows, so a change made away reaches the other computers once this one is on.

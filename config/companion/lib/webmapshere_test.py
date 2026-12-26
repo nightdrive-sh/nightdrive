@@ -103,9 +103,27 @@ await click(".mv-ev");
 out.charging = await said(/by distance from you/);
 await click(".mv-ev");
 
+// Found first and a kind picked then: not only those of a few streets. The dot itself isn't looked up
+await press();
+await answer({ lat: LAT, lon: LON, accuracy: 20, precise: true });
+await sleep(1200);
+out.street = (await seen()).zoom;
+{
+  const v = await seen(), at = JSON.parse(await ev(`import("/shared/MapMath.js").then(m => JSON.stringify(m.offset(${JSON.stringify(v)}, LON_, LAT_)))`.replace("LON_", LON).replace("LAT_", LAT)));
+  await tapMap(at.x, at.y);
+}
+await sleep(700);
+out.untapped = await ev(`document.querySelector(".mv-card").hidden`);
+await ev(`document.querySelector(".maps .af-find input").focus()`);
+await click('.mv-found [data-kind="restaurant"]');
+out.around = await said(/4 found, by distance from you/);
+
 // Off the map after ten minutes
 await ev(`(() => { const now = Date.now; Date.now = () => now() + 11 * 60000; document.dispatchEvent(new Event("visibilitychange")); Date.now = now; })()`);
 out.expired = await dot() === 0 && await ev(`document.querySelector(".mv-here").getAttribute("aria-pressed") === "false"`);
+
+out.were = await said(/by distance from where you were/);
+await click('[data-near="close"]');
 
 // Known only roughly
 await press();
@@ -182,7 +200,10 @@ class HerePageTest(MapsPage):
         self.assertLess(abs(s["view"]["lng"] - LON), 0.02)
         for view in (s["kept"], s["reopened"][1]):
             self.assertLess(abs(view["lng"] - s["before"]["lng"]) + abs(view["lat"] - s["before"]["lat"]), 0.001, "the view that shows it was kept")
-        self.assertTrue(s["expired"])
+        self.assertGreater(s["street"], 15)
+        self.assertTrue(s["untapped"], "a tap on the dot looked up where the user is")
+        self.assertTrue(s["around"], "only the services of a few streets")
+        self.assertTrue(s["expired"] and s["were"])
         self.assertTrue(s["rough"] and s["roughFrom"])
         self.assertEqual(0, s["reopened"][0])
         self.assertTrue(Counted.asked and Service.asked)

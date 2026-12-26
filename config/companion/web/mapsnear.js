@@ -47,9 +47,11 @@ const moved = () => { const { wide, high } = host.size(); return !charging() && 
 // What "near" is counted from: the device, once it has been found and while the map shows it, as the desktop
 function from(view) {
   const at = here(), { wide, high } = host.size(), o = at && !at.rough ? G.offset(view, at.lng, at.lat) : null;
-  return o && Math.abs(o.x) < wide / 2 && Math.abs(o.y) < high / 2 ? { lat: at.lat, lng: at.lng, you: true } : middle(view);
+  return o && Math.abs(o.x) < wide / 2 && Math.abs(o.y) < high / 2 ? { lat: at.lat, lng: at.lng, you: at } : middle(view);
 }
-const byDistance = you => `by distance from ${you ? "you" : "the map's middle"}`;
+// A list found before stays as it was once the device's place has gone from the map
+const byDistance = you => `by distance from ${!you ? "the map's middle" : you === here() ? "you" : "where you were"}`;
+export const mine = () => !!M.map.view && !!from(M.map.view).you;
 // Else the middle of what the sheet leaves of the map at its highest (maps.css). Not by its height now,
 // which its rows change: they would come in another order as one falls away
 const SHEET = 0.46;
@@ -68,7 +70,7 @@ async function search(there) {
     await find.words();
     const found = await area(mine.kind, kinds, G.box(view, wide, high), start, find.lang, (z, x, y) => M.tile(z, x, y, stop));
     if (gone()) return;
-    Object.assign(mine, { found, you: !!start.you, known: {}, more: {}, busy: false });
+    Object.assign(mine, { found, you: start.you, known: {}, more: {}, busy: false });
     host.render();
     await hours(mine, stop);
   } catch (e) {

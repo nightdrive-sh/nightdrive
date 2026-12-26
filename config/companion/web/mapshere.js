@@ -7,9 +7,11 @@ import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data } from "./mapsdata.js";
 import * as M from "./mapsmap.js";
+import { offset } from "./shared/MapMath.js";
 
 const app = window.nightdrive?.version >= 9 ? window.nightdrive.here || null : null;
 const STAYS_MS = 10 * 60000;
+const DOT_PX = 24;              // a finger on the dot
 const ROUGH = 1000;             // m, the desktop's (lib/here.py): past it an area, without a dot, and nothing is near from it
 const DENIED = "Nightdrive isn't allowed to see your location. In iOS's Settings, choose Location › While Using the App.";
 const OFF = `Location Services are off on this ${window.nightdrive?.device || "device"}. Turn them on in iOS's Settings › Privacy & Security › Location Services.`;
@@ -22,6 +24,12 @@ let busy = false, turn = 0, readAt = 0, timer = 0, drawn, render = () => {};
 export const can = !!app;
 export const here = () => spot;
 export const looking = () => busy;
+// Whether a tap on the map, { lng, lat, zoom }, is on the dot
+export function under(at) {
+  if (!spot || spot.rough) return false;
+  const o = offset(at, spot.lng, spot.lat);
+  return Math.hypot(o.x, o.y) < DOT_PX;
+}
 
 const about = metres => data.settings?.imperial ? Math.ceil(metres / 1609.344) + " miles" : Math.ceil(metres / 1000) + " km";
 

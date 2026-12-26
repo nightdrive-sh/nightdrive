@@ -27,6 +27,7 @@ const TYPING_MS = 300;         // a pause in the typing before the service is as
 const NARROW_PX = 1000;        // the frame narrower than this: the sidebar a drawer
 const WIDE_PX = 700;           // the map this wide has its search and card at the left, over it
 const CARD_PX = 380;
+const STREET = 16, AROUND = 13;         // how close the map goes to where the device is: alone, and with services or charging points (a phone: 2 km across; the widest iPad still within a search's tiles)
 const HINT = "Search for a place or address";
 let closing = 0;
 let view = null;               // { el, body, place, busy, trouble, hours, words, found, wrong, giving, stop, drawer, listTop }
@@ -104,6 +105,7 @@ function pickKind(kind) {
   view.found = [];
   set(null);
   near.begin(kind, nearHost);
+  if (near.mine() && M.map.view.zoom > AROUND) toHere(H.here());        // from the streets around the device to what is near it
   view.body.querySelector(".mv-list").scrollTop = view.listTop = 0;           // not where the kind before was scrolled
 }
 
@@ -163,8 +165,7 @@ function locate() {
   shut();
   H.find({ render, found: toHere });
 }
-// With services on the map from further off, or a phone would show those of a few streets only
-const toHere = at => near.located(M.toHere(at, size(), cover(), near.on() ? 14.5 : 16));
+const toHere = at => near.located(M.toHere(at, size(), cover(), near.on() ? AROUND : STREET));
 
 // MARK: A place
 
@@ -218,6 +219,7 @@ async function details(p) {
 async function tapped(at) {
   if (view.searching) { blur(); endSearch(); return render(); }        // beside the results: only puts them away
   if (view.place && !at.id) return shut();
+  if (!at.id && H.under(at)) return;           // the dot itself: looked up, where the user is would go out and be kept
   if (view.giving) giveDone();
   const near = { id: at.id || "", name: at.name || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng,
                  address: [], brief: "", cc: "", zoom: at.zoom, box: null };
