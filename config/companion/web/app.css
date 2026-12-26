@@ -34,6 +34,8 @@
 /* A phone's threads a step larger (#5888); an iPad's stay the desktop's. The width is where .log drops its panel */
 @media (max-width: 719px) { :root { --msg-size: var(--fs-text); --msg-small: var(--fs-body); } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* text-size-adjust: iOS made a conversation's words larger with the phone on its side, and left them so once turned back (#6041) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-text)/1.45 var(--font); }
 /* At the bottom (--foot) only what the home indicator needs beyond the sides' 16 px: it takes a swipe, not a tap */
 body { --foot: max(16px, calc(env(safe-area-inset-bottom) - 8px));

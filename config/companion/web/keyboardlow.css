@@ -1,0 +1,23 @@
+/* A phone on its side with its keyboard up (#6041): iOS leaves some 110 px over the keyboard and its bar (html.kb-low,
+   keyboard.js). A view's head took them all and the field you write in was out of sight, so the head, the top bar and
+   the side panel make way, and the field is one row, its words beside its buttons. Maps has its own (maps.css .tight) */
+html.kb-low .top { visibility: hidden; }
+html.kb-low .detail { z-index: 10; top: var(--vtop, 0px); height: var(--vh, 100%); padding-top: 4px; padding-bottom: 4px; gap: 6px; }
+html.kb-low body.side-beside .detail { right: 0; padding-right: max(16px, env(safe-area-inset-right)); }
+html.kb-low :is(.detail, .askview) > .dhead, html.kb-low .detail .af-head, html.kb-low .ask-grab, html.kb-low .dbottom .dfoot { display: none; }
+html.kb-low .af-find { bottom: 6px; }
+html.kb-low .askview { --gap: 0px; padding-top: 4px; padding-bottom: 4px; gap: 6px; border-radius: 0; }
+/* a task's page and a project manager's: across the screen, not where the page was (keyboardpage.js) */
+html.kb-low .tk-app:is(.pmed, .paged) :is(.tk-pm, .tk-page).pm-kb {
+  left: 0 !important; width: 100% !important; z-index: 10; top: var(--vtop, 0px); height: var(--vh, 100%); gap: 0;
+  padding: 4px max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left)); }
+html.kb-low .pm-kb :is(.tp-bar, .tp-head, .tp-left, .tt-ask) { display: none; }
+html.kb-low .pm-kb .tp-right { padding-bottom: 0; gap: 6px; }
+/* The conversation gets what the field leaves: a line or two, or nothing. Not display: none, which would lose its place */
+html.kb-low :is(.detail, .askview, .pm-kb) :is(.log, .tt-log) { padding-block: 0; border: 0; border-radius: 0; background: none; }
+html.kb-low :is(.detail, .askview, .pm-kb) :is(.cworking, .te-go) { display: none; }
+/* three lines at most; Picture first, as in a field untouched (writerow.css .rest) */
+html.kb-low .wr-field { flex-wrap: nowrap; }
+html.kb-low .wr-field .mp-pics { display: none; }
+html.kb-low .wr-field .wr-pic { order: -1; margin-right: 0; }
+html.kb-low .wr-field textarea { flex: 1 1 0; min-height: 0; max-height: calc(4.2em + 12px); padding: 6px 4px; }
