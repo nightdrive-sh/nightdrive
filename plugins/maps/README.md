@@ -26,6 +26,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | Keys | |
 | --- | --- |
 | `/` ⌘F | Search: `↑` `↓` to choose, `⏎` to open; coordinates (`60.17, 24.94`) work too |
+| ⌘K | Go to Home, Work, a favourite, a recent place or a kind of [service](#services-nearby): type a few letters of its name, `Enter`. What nothing there matches is looked up in the search |
 | Click | Show what's there |
 | Right click on a favourite, Home or Work, on the map or in the sidebar | Its menu: edit, change the address, use for reminders, remove. Elsewhere on the map as a click |
 | `c` | Copy the address |

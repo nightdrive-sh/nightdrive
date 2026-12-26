@@ -22,6 +22,8 @@ AppFloatCard {
     signal kindPicked(var kind)
     signal routeAsked()
     function find(text, near) { finder.find(text, near) }
+    // Words from elsewhere (⌘K), looked up as if typed here, the cursor after them
+    function look(text) { field.forceActiveFocus(); field.text = text; Qt.callLater(() => field.cursorPosition = text.length) }
     height: finder.height
     PlaceFinder {
         id: finder

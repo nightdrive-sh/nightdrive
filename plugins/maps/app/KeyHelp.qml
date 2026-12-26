@@ -19,6 +19,7 @@ QtObject {
             Shared.line("reload", "Reload the map")] },
         { title: "Search and places", keys: [
             Shared.line("search", "Search, or pick a kind of service (↑ ↓ to choose, ⏎ to open)"),
+            Shared.line("goto", "Go to a favourite, a recent place or a kind of service: a few letters, ⏎"),
             Shared.line("copy", "Copy the address"),
             ["w", "Open the website"],
             ["a", "Search this area again for the same services"],

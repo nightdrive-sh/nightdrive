@@ -11,8 +11,7 @@ import "Stops.js" as Stops
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (Favourites, saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, changed by RouteHands);
 // the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal, its stops taken by ChargeStops, one opened on the map ChargeTile); a stop suggested SuggestStops, made by RouteHands;
-// where this computer is Here (asked for by HereAsk, its words HereCard);
-// services of a kind in view Services (their list ServiceList, over the map ServiceBar);
+// where this computer is Here (asked for by HereAsk, its words HereCard); ⌘K's menu PlaceJump; services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
@@ -241,7 +240,7 @@ ShellRoot {
                 id: keys
                 app: "maps"
                 c: win.look
-                sheet: sheet; sidebar: nav; list: map; view: null; search: search.field
+                sheet: sheet; sidebar: nav; list: map; view: null; search: search.field; goTo: jump
                 marks: false
                 navCount: win.navCount; navIndex: win.navIndex
                 onNavPicked: i => { if (route.picking) win.pointed = i; else win.goNav(i) }
@@ -481,6 +480,7 @@ ShellRoot {
                 }
             }
         }
+        PlaceJump { id: jump; c: win.look; win: win; keys: keys; search: search; favourites: favourites; services: services; kindUse: kindUse; route: route }
         // Made when first opened: hidden at the start, they would only hold up the first frame
         AppLater {
             id: menu
