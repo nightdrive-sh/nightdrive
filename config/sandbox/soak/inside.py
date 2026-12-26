@@ -27,7 +27,7 @@ import units  # noqa: E402
 
 REPO = HERE.parents[2]
 LOG_GAP_S = 62      # Logs tells of errors in one log once a minute at most (alert.py's GAP): not tried sooner again
-HUB_S = 75          # s for the Hub client after a cut: its waiting request ends at 65 (hub/lib/live.py's WAIT + SLACK)
+HUB_S = 75          # s for the Hub client after a cut: past its waiting request's own end (hub/lib/live.py's WAIT + SLACK)
 
 
 HUB = "nightdrive-hub-live.service"

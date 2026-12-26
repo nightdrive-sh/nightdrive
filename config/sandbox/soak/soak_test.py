@@ -105,7 +105,7 @@ class GuardTest(Folder):
 
 class FakeBox:
     """A container that answers each cycle with `told`, or breaks at the asked ones."""
-    id = "cafe"
+    ids = {"cafe": None}
 
     def __init__(self, breaks=(), there=True, no_start=()):
         self.breaks, self.is_there, self.did, self.n, self.no_start = set(breaks), there, [], 0, set(no_start)
@@ -119,6 +119,7 @@ class FakeBox:
     def freeze(self): self.did.append("freeze")
     def thaw(self): self.did.append("thaw")
     def there(self): return self.is_there
+    def removed(self): return not self.is_there
 
     def run(self, limit, **want):
         self.did.append(want["do"])
@@ -164,10 +165,39 @@ class RunTest(Folder):
         self.assertEqual(b.did.count("up"), soak.NEW_BOXES + 1)
 
     def test_a_removed_one_isnt(self):
-        b = FakeBox(breaks=[1], there=False)
-        with self.assertRaisesRegex(guard.Stopped, "removed"):
-            self.go(b, soak.plan())
-        self.assertEqual(b.did.count("up"), 1)
+        """Neither one in a cycle nor one that was just starting, and it isn't a finding."""
+        for kw in ({"breaks": [1]}, {"no_start": [1]}):
+            b = FakeBox(**kw)
+            up = b.up
+
+            def removed_meanwhile():
+                b.is_there = False
+                up()
+            with mock.patch.object(b, "up", removed_meanwhile), self.assertRaisesRegex(guard.Stopped, "removed"):
+                self.go(b, soak.plan())
+            self.assertEqual(b.did.count("up"), 1)
+            self.assertNotIn("the container", [what for what, _ in self.rep.found])
+
+    def test_whose_crash_it_is(self):
+        """Of this run's containers, a broken one before too; not one of another's, nor what crashed as its own ended."""
+        def dump(cid, at, comm):
+            return json.dumps({"COREDUMP_CGROUP": f"/user.slice/libpod-{cid}.scope/x", "COREDUMP_TIMESTAMP": str(at * 1000000),
+                               "COREDUMP_COMM": comm, "COREDUMP_SIGNAL_NAME": "SIGSEGV", "__REALTIME_TIMESTAMP": "9"})
+        lines = [dump("old", 50, "Hyprland"), dump("old", 101, "easyeffects"), dump("new", 200, "qs"), dump("else", 50, "x")]
+        with mock.patch.object(soak.subprocess, "run", return_value=mock.Mock(stdout="\n".join(lines))):
+            got = [comm for _, comm, _, _ in soak.crashes(0, {"old": 100, "new": None})]
+        self.assertEqual(got, ["Hyprland", "qs"])
+
+    def test_a_stop_as_it_starts_ends_all_of_the_start(self):
+        """What makes the container ends too, or it would come after everything is tidied up."""
+        b = box.Box(self.dir, self.dir, None)
+        sign = self.dir / "made"
+        with mock.patch.object(b, "sandbox", lambda *_: ["sh", "-c", f"sh -c 'sleep 0.6; touch {sign}' & wait"]), \
+                mock.patch.object(box.subprocess.Popen, "communicate", side_effect=guard.Stopped("asked to stop")), \
+                self.assertRaises(guard.Stopped):
+            b.up()
+        time.sleep(0.9)
+        self.assertFalse(sign.exists())
 
     def test_a_stop_in_a_cycle_gives_the_turn_back(self):
         b = FakeBox()
@@ -225,10 +255,16 @@ class RunTest(Folder):
 
     def test_only_its_own_container(self):
         ran = []
-        with mock.patch.object(box, "mounted", return_value="/home/x/dotfiles-soak"), \
-                mock.patch.object(box.subprocess, "run", side_effect=lambda *a, **k: ran.append(a)):
-            box.remove(self.dir)
-        self.assertEqual(ran, [])
+        with mock.patch.object(box.subprocess, "run", side_effect=lambda *a, **k: ran.append(a)):
+            with mock.patch.object(box, "mounted", return_value="/home/x/dotfiles-soak"):
+                box.remove(self.dir)
+            self.assertEqual(ran, [])
+            # Through a link (~/.cache may be one) it is still its own
+            (self.dir / "real").mkdir()
+            (self.dir / "link").symlink_to("real")
+            with mock.patch.object(box, "mounted", side_effect=[str((self.dir / "real").resolve()), ""]):
+                box.remove(self.dir / "link")
+            self.assertEqual(len(ran), 1)
 
     def test_removed_on_purpose(self):
         b = box.Box(self.dir, self.dir, None)
@@ -236,6 +272,9 @@ class RunTest(Folder):
             self.assertTrue(b.there())
             (self.dir / "down").touch()     # `sandbox down` has begun, its container still there
             self.assertFalse(b.there())
+            with mock.patch.object(box, "remove"):
+                b.down()
+            self.assertTrue(b.there(), "its own down is nobody's wish to end it")
 
     def test_outcome(self):
         for found, why_whole, code in ((0, True, 0), (1, True, 1), (0, False, 2)):

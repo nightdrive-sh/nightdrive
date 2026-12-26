@@ -31,7 +31,7 @@ import report  # noqa: E402
 
 REPO = HERE.parents[2]
 UNIT = "nightdrive-sandbox-soak.service"
-CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive"
+CACHE = (Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive").resolve()
 STATE = CACHE / f"sandbox-{box.ID}"         # config/sandbox/sandbox's own folder for the container
 CODE = CACHE / "soak-code"
 HOURS, MOST_HOURS, BATTERY_HOURS = 6, 72, 0.5
@@ -42,7 +42,7 @@ QUIET_S = 240           # s without a word from a cycle before it counts as hung
 NEW_BOXES = 5           # containers started again after one broke, before the run gives up
 AGAIN_S = 20            # s before one that didn't start is tried again
 DUMP_S = 60             # s a crash's core dump may take to be written, and so to be in the journal
-DONE, TIME = "every cycle is done", "the time is up"
+DONE, TIME, REMOVED = "every cycle is done", "the time is up", "its container was removed"
 COREDUMP = "MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1"      # systemd-coredump's, which on the host has the container's too
 
 
@@ -82,15 +82,16 @@ class Turns:
             turn.release()
 
 
-def crashes(since, cid):
-    """[(when, program, signal, log lines)] of the core dumps in the container: the kernel gives them to the host's
-    systemd."""
-    fields = "--output-fields=COREDUMP_COMM,COREDUMP_SIGNAL_NAME,COREDUMP_CGROUP,MESSAGE"
-    r = subprocess.run(["journalctl", "-q", COREDUMP, f"--since=@{since:.0f}", "-o", "json", fields], capture_output=True, text=True)
+def crashes(since, boxes):
+    """[(when, program, signal, log lines)] of the core dumps in this run's containers {id: when it was told to end}: the
+    kernel gives them to the host's systemd. Not of what crashed as its container ended."""
+    fields = "--output-fields=COREDUMP_TIMESTAMP,COREDUMP_COMM,COREDUMP_SIGNAL_NAME,COREDUMP_CGROUP,MESSAGE"
+    r = subprocess.run(["journalctl", "-q", COREDUMP, f"--since=@{since:.0f}", "-o", "json", fields], capture_output=True, text=True, timeout=20)
     out = []
     for line in r.stdout.splitlines():
         got = json.loads(line)
-        if cid and f"libpod-{cid}" in str(got.get("COREDUMP_CGROUP")):
+        at = int(got.get("COREDUMP_TIMESTAMP") or got.get("__REALTIME_TIMESTAMP") or 0) / 1e6
+        if any(f"libpod-{cid}" in str(got.get("COREDUMP_CGROUP")) and (ended is None or at < ended) for cid, ended in boxes.items()):
             stack = str(got.get("MESSAGE", "")).splitlines()[:25]
             out.append((got.get("__REALTIME_TIMESTAMP"), got.get("COREDUMP_COMM", "?"), got.get("COREDUMP_SIGNAL_NAME", "?"), stack))
     return out
@@ -104,7 +105,7 @@ class Run:
 
     def crashed(self):
         """The core dumps since the last look, which may be of a while before it."""
-        for when, comm, sig, lines in self.find_crashes(max(self.began, self.last - DUMP_S), self.box.id):
+        for when, comm, sig, lines in self.find_crashes(max(self.began, self.last - DUMP_S), self.box.ids):
             if when not in self.seen:
                 self.seen.add(when)
                 self.report.broke(comm, f"crashed ({sig})", lines)
@@ -146,11 +147,16 @@ class Run:
         room for a sandbox, no image) is still there the next time."""
         for left in range(0 if first else NEW_BOXES, -1, -1):
             self.check()
+            if self.box.removed():
+                raise guard.Stopped(REMOVED)
             try:
                 self.start_box()
                 self.crashed()
                 return
             except box.Broken as e:
+                if self.box.removed():
+                    raise guard.Stopped(REMOVED) from None
+                self.crashed()
                 self.report.broke("the container", str(e))
                 self.box.down()
                 if not left:
@@ -171,7 +177,7 @@ class Run:
                 self.one(kind, n, seconds)
             except box.Broken as e:
                 if not self.box.there():
-                    raise guard.Stopped("its container was removed") from None
+                    raise guard.Stopped(REMOVED) from None
                 self.report.broke("the container", str(e))
                 self.report.end_cycle()
                 self.box.down()
@@ -200,10 +206,10 @@ def run(folder, once, hours, battery_ok, text):
     watch = guard.Guard(CACHE, time.time() + hours * 3600, battery_ok)
     turns = Turns(rep.note)
     the_box = box.Box(CODE, STATE, turns)
-    why = "the soak itself failed"
+    why, runs = "the soak itself failed", Run(the_box, rep, turns, watch.check)
     try:
         watch.start()
-        why = Run(the_box, rep, turns, watch.check).go(plan(once))
+        why = runs.go(plan(once))
     except guard.Stopped as e:
         why = str(e)
     except Exception as e:
@@ -211,13 +217,20 @@ def run(folder, once, hours, battery_ok, text):
         raise
     finally:
         watch.over.set()
-        rep.end(why, why in (DONE, TIME))       # before the container goes: that may be what hangs
+        try:
+            runs.crashed()      # one that was still being written when the last cycle was looked at
+        except Exception as e:
+            rep.note(f"the last look for crashes failed: {e}")
+        rep.end(why, why == DONE or (why == TIME and not once))       # before the container goes: that may be what hangs
         turns.give()
         the_box.down()
 
 
 def tidy():
     """However the run ended (killed too): no container, no copy of the code."""
+    # Twice: a container that was just being made when the run was killed shows a moment later
+    box.remove(CODE)
+    time.sleep(1)
     box.remove(CODE)
     shutil.rmtree(CODE, ignore_errors=True)
 
@@ -310,6 +323,8 @@ def stop():
     with open(CACHE / "soak.lock", "w") as f:
         if not lock(f):
             sys.exit("nightdrive sandbox soak: one is just being started: stop it once it runs")
+        if running():           # its start ended just before the lock was had
+            return stop()
         left = CODE.exists() or box.mounted() == str(CODE)
         tidy()
     if left:

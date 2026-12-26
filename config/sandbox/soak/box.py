@@ -4,6 +4,7 @@ import json
 import os
 import queue
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -37,6 +38,7 @@ def mounted():
 
 def remove(code):
     """Removes the soak's container, and only that; whatever it takes, as this is the last there is to do."""
+    code = Path(code).resolve()         # as the sandbox script mounts it: ~/.cache may be a link
     try:
         if mounted() != str(code):
             return
@@ -55,7 +57,10 @@ class Box:
     def __init__(self, code, state, turns):
         """code: the checkout it runs; state: its folder (sandbox's $state); turns: the GPU's (soak.Turns)."""
         self.code, self.state, self.turns = Path(code), Path(state), turns
-        self.p, self.lines, self.frozen, self.id = None, None, False, ""
+        self.p, self.lines, self.frozen = None, None, False
+        self.ids = {}           # every container of this run: when it was told to end (None: not yet), for its core dumps
+        self.mark = self.state / "down"
+        self.mark.unlink(missing_ok=True)
 
     # Its life
 
@@ -63,13 +68,23 @@ class Box:
         return [str(self.code / "config/sandbox/sandbox"), "--name", ID, *args]
 
     def up(self):
+        # A group of its own, which ends whole when the run is stopped here: a `podman run` left on its own would still make
+        # the container after everything has been tidied up
+        p = subprocess.Popen(self.sandbox("_soak_up"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             stdin=subprocess.DEVNULL, start_new_session=True)
         try:
-            r = subprocess.run(self.sandbox("_soak_up"), capture_output=True, text=True, timeout=START_S, stdin=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired:
-            raise Broken(f"the container didn't start in {START_S} s") from None
-        if r.returncode:
-            raise Broken("the container didn't start: " + "\n".join((r.stdout + r.stderr).strip().splitlines()[-15:]))
-        self.id = podman("container", "inspect", "-f", "{{.Id}}", NAME).stdout.strip()
+            said = p.communicate(timeout=START_S)[0]
+        except BaseException as e:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+            if isinstance(e, subprocess.TimeoutExpired):
+                raise Broken(f"the container didn't start in {START_S} s") from None
+            raise
+        r = podman("container", "inspect", "-f", "{{.Id}}", NAME)
+        if r.returncode == 0 and r.stdout.strip():      # one that didn't start whole too: it may have crashed
+            self.ids[r.stdout.strip()] = None
+        if p.returncode:
+            raise Broken("the container didn't start: " + "\n".join(said.strip().splitlines()[-15:]))
         self.frozen = False
         try:
             self.root("hub")
@@ -97,12 +112,18 @@ class Box:
             except OSError:         # what it didn't get to read
                 pass
             self.p = None
+        for cid, ended in self.ids.items():
+            self.ids[cid] = ended or time.time()
         remove(self.code)
+        self.mark.unlink(missing_ok=True)       # this run's own, not somebody's
+
+    def removed(self):
+        """Somebody's `sandbox down` has begun or is done: it leaves its mark before it begins. Then the soak ends, rather
+        than start another container behind their back."""
+        return self.mark.exists()
 
     def there(self):
-        """Not removed by somebody (`sandbox down`, which leaves its mark before it begins): then the soak ends, rather than
-        start another behind their back."""
-        if (self.state / "down").exists():
+        if self.removed():
             return False
         try:
             return podman("container", "exists", NAME).returncode == 0

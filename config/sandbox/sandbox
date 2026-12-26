@@ -280,7 +280,6 @@ soak_up() {
     -v "$state/lock.pam":/etc/pam.d/nightdrive-lock:ro
     -v "$here/soak/no-watchdog.conf":/etc/systemd/system/service.d/soak.conf:ro
     -v "$here/soak/no-watchdog.conf":/etc/systemd/user/service.d/soak.conf:ro)
-  rm -f "$state/down"
   up && fit_out
 }
 need_up() { running || { echo "(sandbox not up, starting it)" >&2; ( up_in_turn ) >&2 || exit; }; }
