@@ -14,7 +14,8 @@ import "kit/FilePath.js" as FilePath
 // Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens first, and Library, every game you
 // own in Steam too, the uninstalled ones dimmed; A on one of those, twice, opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
-// A game's page (#5940; GamePage.qml), what is known of the picked one and what can be done with it: I, or the controller's X.
+// A game's page (#5940; GamePage.qml), what is known of the picked one and what can be done with it, its settings in Steam too
+// (#6044; GameSettings.qml): I, or the controller's X.
 // Beside the name, Steam's Big Picture (#5946; BigPictureButton.qml): B, or the Xbox button held (the core's gamepad-home).
 // At the top right the switch of Game Mode while playing (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
 // controller's Y. On a machine without the performance profile it isn't there.
@@ -39,6 +40,15 @@ ShellRoot {
             }
             onOpened: name => { toast.show("Opening " + name + "'s settings in Steam…"); closeTimer.restart() }
             onErrorChanged: if (error !== "") toast.show(error, { danger: true })
+        }
+        GameSettings {
+            id: gameSettings
+            cmd: store.cmd
+            // A moment late: a new list goes by its first game before the picked one is back
+            readonly property string of: win.onPage && win.picked.source === "steam" && win.picked.state === "installed" ? win.picked.id : ""
+            onOfChanged: settle.restart()
+            Timer { id: settle; interval: 60; onTriggered: gameSettings.look(gameSettings.of) }
+            onFailed: why => toast.show(why, { danger: true })
         }
         GameMode {
             id: gameMode
@@ -73,14 +83,15 @@ ShellRoot {
         // The picked game's page over the covers. It is the picked game's still when the list is read again
         property bool paged: false
         readonly property bool onPage: paged && picked !== null
-        function openPage() { if (picked) { gamePage.row = 0; paged = true } }
-        // Back: from the page to the covers, from them out
-        function back() { if (onPage) paged = false; else win.quit() }
+        function openPage() { if (picked) { gamePage.first(); paged = true } }
+        function turnPage() { if (onPage) paged = false; else openPage() }
+        // Back: from a setting's choices to the page, from it to the covers, from them out
+        function back() { if (!onPage) win.quit(); else if (!gamePage.leave()) paged = false }
         function beside(step) {
             const i = grid.currentIndex + step
             if (i < 0 || i >= shown.length) return
             grid.currentIndex = i
-            gamePage.row = 0
+            gamePage.first()
             keep()
         }
         function properties() {
@@ -144,11 +155,12 @@ ShellRoot {
             function tv(on: bool): void { win.tv = on; grid.forceActiveFocus() }
             // The controller (gamepad-home): up, down, left, right, a, b, lb, rb (the views), x (a game's page), y (Game Mode). "ok"
             function pad(button: string): string {
-                if (button === "a") win.enter()
+                if (win.onPage && gamePage.typing) gamePage.pad(button)
+                else if (button === "a") win.enter()
                 else if (button === "b") win.back()
                 else if (button === "lb") win.setView(win.view - 1)
                 else if (button === "rb") win.setView(win.view + 1)
-                else if (button === "x") { if (win.onPage) win.back(); else win.openPage() }
+                else if (button === "x") win.turnPage()
                 else if (button === "y") gameMode.toggle()
                 else win.move(button)
                 return "ok"
@@ -271,7 +283,7 @@ ShellRoot {
                 if (e.modifiers & ~Qt.ShiftModifier || e.isAutoRepeat) return
                 if (e.key === Qt.Key_M) gameMode.toggle()
                 else if (e.key === Qt.Key_B) store.openBigPicture()
-                else if (e.key === Qt.Key_I) { if (win.onPage) win.back(); else win.openPage() }
+                else if (e.key === Qt.Key_I) win.turnPage()
                 else return
                 e.accepted = true
             }
@@ -290,6 +302,9 @@ ShellRoot {
             tv: win.tv
             game: win.onPage ? win.picked : null
             busy: closeTimer.running || store.launching
+            settings: gameSettings
+            onSaid: (text, danger) => toast.show(text, { danger: danger })
+            onWritten: grid.forceActiveFocus()
             onPlay: win.play()
             onProperties: win.properties()
             onBack: win.back()

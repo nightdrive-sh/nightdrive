@@ -7,6 +7,9 @@
                                brought forward instead (--json says running: true then); one not installed opens
                                Steam's install dialog (installing: true)
   games properties ID          a Steam game's own settings (launch options, Proton), in Steam's window
+  games settings GAME [--json] [KEY=VALUE … | reset]
+                               its Proton version, FPS cap, MangoHud and launch options (games_settings.py): proton=NAME,
+                               fps=N, mangohud=on|off, options=TEXT; default and off take one away, reset all
   games check [--json]         what the last check found of each installed game: plays, opens (a still window) or fails
   games check --all | GAME…    start each of Steam's games (or those named, by id or name) for a moment, see whether its
                                window draws, close it, and keep the result (games_check.py); takes the screen meanwhile
@@ -26,6 +29,7 @@ import games_big_picture  # noqa: E402
 import games_check  # noqa: E402
 import games_library  # noqa: E402
 import games_running  # noqa: E402
+import games_settings  # noqa: E402
 
 # Brings a window forward, from the background too (Settings › windows, as windows_focus does)
 WINDOWS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "windows")
@@ -74,13 +78,21 @@ def launch(game):
     steam = shutil.which("steam")
     if not steam:
         raise RuntimeError("Steam isn't installed")
+    if game["installed"] and games_settings.before_launch(game):
+        # Apart from this command, which may be Games' window, closed a moment later, or Claude's tool with its time limit
+        detach([os.path.realpath(__file__), "restart-steam-and-launch", game["id"]])
+        return False
+    start_in_steam(game, steam)
+    return False
+
+
+def start_in_steam(game, steam):
     # Steam takes the address whether it is running or not (then it starts first). On an ARM Mac Steam and the game run
     # under FEX, and the window may take a minute: the notification says it is on its way, so a wait isn't taken for an
     # error. A game still downloading opens in Steam, which goes on with the download.
     detach([steam, "steam://rungameid/" + game["id"].split(":", 1)[1]])
     notify("Starting " + game["name"], "Steam starts it; it may take a moment" if game["installed"]
            else "It is still downloading: Steam shows how far")
-    return False
 
 
 def usage():
@@ -146,6 +158,15 @@ def main(argv):
             return 1
         detach([steam, "steam://gameproperties/" + game["id"].split(":", 1)[1]])
         return 0
+    if cmd == "restart-steam-and-launch" and len(args) == 2:        # launch()'s own
+        game, steam = games_library.find(args[1]), shutil.which("steam")
+        if not game or not steam:
+            return 1
+        games_settings.restart_and(game, steam, lambda: start_in_steam(game, steam))
+        return 0
+    if cmd == "settings":
+        status = games_settings.main(args[1:], as_json, games_library.all_games())
+        return usage() if status == 2 else status
     if cmd == "check":
         # --all is the check's own here: every installed game of Steam's
         status = games_check.main(args[1:] + ["--all"] * show_all, as_json, games_library.all_games())

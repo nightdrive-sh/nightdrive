@@ -16,6 +16,7 @@ import time
 
 import games_check_steam as steamlog
 import games_library
+import steam_config
 from games_big_picture import NAME as BIG_PICTURE
 from testwin_shot import locked
 
@@ -53,6 +54,13 @@ def with_choice(text):
     return new if games_library.parse_vdf(new) == was else None
 
 
+def choose(text):
+    new = with_choice(text)
+    if new is None:
+        raise steam_config.Unknown("no WebStorage")
+    return new
+
+
 def skip_recommended(runs=steamlog.steam_runs, root=None):
     """Turns "Grab a controller" off for the user of Steam. True once it is off; False to be asked again: Steam runs,
     isn't here or hasn't been logged in to yet, or its file couldn't be read or written."""
@@ -60,32 +68,12 @@ def skip_recommended(runs=steamlog.steam_runs, root=None):
     folders = games_library.steam_users(root) if root else []
     done = bool(folders)
     for folder in folders:
-        path = os.path.realpath(os.path.join(folder, "config", "localconfig.vdf"))
         try:
-            with open(path, encoding="utf-8", errors="surrogateescape", newline="") as f:
-                stat, text = os.fstat(f.fileno()), f.read()
-            new = with_choice(text)
-            if new is None or new == text:
-                done = done and new is not None
-                continue
-            if runs():
-                return False
-            tmp = f"{path}.{os.getpid()}.tmp"
-            try:
-                with open(tmp, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
-                    os.fchmod(f.fileno(), stat.st_mode & 0o777)
-                    f.write(new)
-                    f.flush()
-                    os.fsync(f.fileno())
-                now = os.stat(path)
-                if (now.st_mtime_ns, now.st_size) != (stat.st_mtime_ns, stat.st_size) or runs():
-                    return False            # Steam has just been there
-                os.replace(tmp, path)
-            finally:
-                if os.path.exists(tmp):
-                    os.unlink(tmp)
-        except OSError as e:
-            if not isinstance(e, FileNotFoundError):
+            steam_config.write(os.path.join(folder, "config", "localconfig.vdf"), choose, runs)
+        except steam_config.Busy:
+            return False
+        except (steam_config.Unknown, OSError) as e:
+            if isinstance(e, OSError) and not isinstance(e, FileNotFoundError):
                 print(f"games: Steam's settings: {e}", file=sys.stderr, flush=True)
             done = False
     return done

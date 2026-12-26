@@ -42,7 +42,9 @@ class Choice(unittest.TestCase):
         self.assertTrue(notices.skip_recommended(lambda: False, self.root))
         self.assertEqual(self.read(), (HEAD + WEB + SEEN + END).replace('Recommended"\t\t"0"', 'Recommended"\t\t"1"'))
         self.assertEqual(os.stat(self.file).st_mode & 0o777, 0o640)
-        self.assertEqual(os.listdir(os.path.dirname(self.file)), ["localconfig.vdf"])
+        # The file before it, twice as this was the first write (steam_config.py), and nothing half-made
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.file))),
+                         ["localconfig.vdf", "localconfig.vdf.before-nightdrive", "localconfig.vdf.nightdrive-last"])
 
     def test_never_shown_yet(self):
         for eol in ("\n", "\r\n"):

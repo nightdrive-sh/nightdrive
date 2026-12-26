@@ -21,12 +21,26 @@ screen and the controller.
 
 - **Your games:** Steam's and every app whose category is Game, a Flatpak game too.
 - **Installed · Library:** Library adds every game you own in Steam; A twice on one not installed starts its download.
-- **A game's page:** its size, when you last played it and whether it works here. Play it there, or open its settings in Steam (launch options, Proton; Steam's window needs a mouse). ← → go to the game beside.
+- **A game's page:** its size, when you last played it and whether it works here. Play it there, or change [its settings](#a-games-settings). ← → go to the game beside.
 - **A game already running:** A switches to its window instead of starting it again.
 - **Steam's games open full screen** on a workspace of their own. ⌘Tab goes to the desktop and back, ⌘⇧F takes one out of full screen, ⌘Q pressed twice quits it, and you return to where you started it.
 - **Game Mode while playing** turns CPU power saving off while a game runs, so it stutters less.
 - **The Xbox button** opens Games from any controller that has one (Xbox, PlayStation), over Bluetooth or a cable. Held, it opens Big Picture. Settings › System › Game controller changes either: Games, Big Picture or nothing (with [Controllers](../controllers/README.md), the Launcher too).
 - **Rules:** "when a game starts, turn Do Not Disturb on".
+
+## A game's settings
+
+On the page of a Steam game (`I`, or X), with the controller alone. They are Steam's own settings, so its window shows the
+same, and what you had set there stays.
+
+- **Proton:** Steam's choice, or one installed here (GE-Proton in `compatibilitytools.d` too). Steam installs more: Library › Tools. A game made for Linux downloads its Windows version once a Proton is picked. FEX, on an ARM Mac, has one version for every game.
+- **FPS cap:** works in Windows games as such; a Linux game needs MangoHud for it.
+- **MangoHud:** the frame rate and the load over the game. Not installed: `sudo dnf install mangohud`. Not on an ARM Mac, where it can't show in a game under FEX.
+- **Launch options:** as you would write them in Steam. The controller gets a keyboard on the screen. The cap and MangoHud are words in the same line.
+- **Back to Steam's defaults:** clears all four, your own launch options too. It asks for a second press.
+- **While Steam runs,** a change waits, as Steam would write it over: Play restarts Steam first, or it goes in once you quit Steam. If you changed the same thing in Steam meanwhile, Steam's stays.
+- **Copies:** beside Steam's files (`localconfig.vdf`, `config.vdf`), `.before-nightdrive` is from before the first change and `.nightdrive-last` from before the latest.
+- **From a terminal:** `nightdrive games settings GAME` shows them; `fps=60 mangohud=on` after it changes them. Claude can change all but the launch options.
 
 ## Big Picture
 

@@ -172,6 +172,7 @@ gets](claude.md#what-claude-never-gets)).
 | `photos cloud` | [Photos Cloud](../plugins/photos/README.md#photos-cloud): the photo library's copy in an rclone remote; `storage-box USER`, `setup REMOTE`, `auto on\|off`, `upload` (`--changed` once you have looked at the many that changed at once), `verify`, `rebuild`, `show`, `forget` a photo that is lost; `refresh` and `leave` where another computer writes it; `free on --limit 200GB` leaves the oldest originals only there, and `fetch` and `keep` bring them back; all with `--json` |
 | `nightdrive games` | Your games, Steam's too (`--all` adds those you own but haven't installed); `games launch ID` starts one, or switches to it when it runs, `games properties ID` opens its settings in Steam |
 | `nightdrive games big-picture` | Steam's [Big Picture](../plugins/games/README.md#big-picture) on a workspace of its own; `off` closes it, `toggle`, `status` (`--json`) |
+| `nightdrive games settings GAME` | A Steam game's [settings](../plugins/games/README.md#a-games-settings): `proton=NAME`, `fps=60`, `mangohud=on`, `options=TEXT` change them, `default` or `off` takes one away, `reset` all of them (`--json`) |
 | `nightdrive games check` | Which of your Steam games work on this computer ([Games](../plugins/games/README.md#does-it-work-here)): the last results (`--json`). `--all` checks every installed one, `check GAME` those you name: each opens for a moment and closes |
 
 ## Claude

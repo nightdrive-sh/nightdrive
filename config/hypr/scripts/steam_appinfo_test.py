@@ -145,9 +145,11 @@ class Split(unittest.TestCase):
                 f.write(bad)
             self.assertEqual(sa.read(sa.files(self.cache)), {}, bad[:4])
 
-    def test_a_missing_file_fails_the_whole(self):
-        os.remove(self.part(1))   # one without apps: still, what it had isn't known
-        self.assertEqual(sa.read(sa.files(self.cache)), {})
+    def test_the_ones_without_apps_may_be_missing(self):
+        """As Steam leaves them out where it had no older file to split (#6044)"""
+        for n in {*range(256)} - {int(a) % 256 for a in APPS}:
+            os.remove(self.part(n))
+        self.assertEqual(sa.read(sa.files(self.cache)), WANT)
 
     def test_the_ones_written_last(self):
         one = os.path.join(self.cache, "appinfo.vdf")

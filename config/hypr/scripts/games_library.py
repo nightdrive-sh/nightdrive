@@ -213,7 +213,7 @@ def cache_path():
 
 
 def steam_apps(root):
-    """{appid: {"name", "type"}} from Steam's appinfo, kept in cache_path() for as long as its files' mtimes and sizes
+    """{appid: {"name", "type", "os"?, "tools"?}} from Steam's appinfo, kept in cache_path() for as long as its files' mtimes and sizes
     stay the same: the Games window asks every 5 s, and Steam rewrites them only when it learns of a change. {} when it
     can't be read, which isn't kept."""
     paths = steam_appinfo.files(os.path.join(root, "appcache"))
@@ -223,7 +223,7 @@ def steam_apps(root):
         return {}
     if not paths:
         return {}
-    key = {"files": [[p, st.st_mtime_ns, st.st_size] for p, st in zip(paths, stats)]}
+    key = {"version": 2, "files": [[p, st.st_mtime_ns, st.st_size] for p, st in zip(paths, stats)]}     # version 2: with os and tools
     cache = cache_path()
     try:
         with open(cache, encoding="utf-8") as f:

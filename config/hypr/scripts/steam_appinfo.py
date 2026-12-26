@@ -1,9 +1,11 @@
 """Steam's appinfo (appcache/appinfo.vdf, or since 12/2026 the files of appcache/appinfo/), read for the name and type
 of every app it knows (#4452).
 
+Two things more for a game's settings (games_settings.py, #6044): the systems a game is made for (common.oslist), and
+the Proton versions Steam knows, each with the name it is chosen by, from the entry that lists them (TOOLS_APP).
+
 Games uses it to tell the games in the library (appcache/librarycache/<appid>/) from tools, demos and soundtracks, and
-to name the ones that aren't installed, which have no appmanifest. Only what is needed is read: common.name and
-common.type. A file it can't read, or of a version it doesn't know, gives {}: Games then says it can't read the library.
+to name the ones that aren't installed, which have no appmanifest. Only what is needed is read. A file it can't read, or of a version it doesn't know, gives {}: Games then says it can't read the library.
 
 The one file's format (binary, little-endian), as Steam wrote it from 2023 (v29, magic 0x07564429; v28, 0x07564428, is
 the same without the string table):
@@ -16,7 +18,9 @@ the same without the string table):
   strings  (v29, at the offset) count u32, then that many NUL-terminated strings
 
 Steam's update of 12/2026 split it into appcache/appinfo/appinfo_00.vdf … appinfo_ff.vdf (v2a, magic 0x0756442A;
-#5685), each with its own share of the apps and a string table of its own; one without apps is only its header:
+#5685), each with its own share of the apps and a string table of its own. One without apps is only its header, or isn't there at all: Steam wrote all 256 where it split an
+old file, but only those it needed where it began afresh (35 of them missing on one computer, the same that were empty on
+another; #6044), so a missing one tells nothing:
   header   11 u32: magic, universe, this file's number, how many files, apps, the index's size, strings, their size,
            the data's size, CRC-32 of the index and strings, CRC-32 of the header before it
   index    per app 80 bytes: appid u32, its place in the data u32, its size u32, then what isn't needed here
@@ -39,6 +43,7 @@ SHA1 = 20
 # Fixed-size values by type byte
 FIXED = {2: 4, 3: 4, 4: 4, 6: 4, 7: 8, 10: 8}
 ENDS = (8, 11)
+TOOLS_APP = "891390"    # "SteamPlay 2.0 Manifests": extended.compat_tools
 
 
 class _Bad(Exception):
@@ -95,18 +100,31 @@ def _kv(data, pos, end, table):
     raise _Bad("block without an end")
 
 
+def _tools(extended):
+    """{the name it is chosen by: {"appid", "name", "aliases"}} of the tools that run Windows games."""
+    tools = extended.get("compat_tools") if isinstance(extended, dict) else None
+    return {key: {"appid": str(t.get("appid", "")), "name": t.get("display_name") or key,
+                  "aliases": [a for a in str(t.get("aliases", "")).split(",") if a]}
+            for key, t in (tools.items() if isinstance(tools, dict) else ())
+            if isinstance(t, dict) and t.get("from_oslist") == "windows"}
+
+
 def _app(out, appid, kv):
-    """Adds the app's name and type to out, when it has both."""
+    """Adds the app's name and type to out, when it has both, with what a game's settings need."""
     info = kv.get("appinfo")
     common = info.get("common") if isinstance(info, dict) else None
     if isinstance(common, dict):
         name, kind = common.get("name"), common.get("type")
         if isinstance(name, str) and isinstance(kind, str):
-            out[str(appid)] = {"name": name, "type": kind.lower()}
+            app = out[str(appid)] = {"name": name, "type": kind.lower()}
+            if isinstance(common.get("oslist"), str):
+                app["os"] = common["oslist"]
+            if str(appid) == TOOLS_APP:
+                app["tools"] = _tools(info.get("extended"))
 
 
 def parse(data):
-    """appinfo.vdf's bytes as {appid (str): {"name", "type"}}, type lower-cased ("game", "tool", "dlc" …); {} for a
+    """appinfo.vdf's bytes as {appid (str): {"name", "type", "os"?, "tools"?}}, type lower-cased ("game", "tool", "dlc" …); {} for a
     file that isn't v28/v29 or is cut short."""
     try:
         if len(data) < 8:
@@ -178,8 +196,8 @@ def files(cache):
 
 
 def read(paths):
-    """The apps of files()' paths together, as parse() gives them; {} when any of them can't be read or is missing (a
-    split file's header says how many there are), as a library with some games missing would look whole."""
+    """The apps of files()' paths together, as parse() gives them; {} when any of them can't be read, as a
+    library with some games missing would look whole."""
     out = {}
     for path in paths:
         try:
@@ -190,8 +208,6 @@ def read(paths):
         part = data[:4] == struct.pack("<I", V2A)
         apps = parse_part(data) if part else parse(data)
         if apps is None or not (apps or part):   # a split file may have no apps, the one file always has some
-            return {}
-        if part and PART.unpack_from(data, 0)[3] != len(paths):
             return {}
         out.update(apps)
     return out

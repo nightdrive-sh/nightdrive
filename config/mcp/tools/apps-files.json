@@ -51,6 +51,42 @@
       "area": "apps-files"
     },
     {
+      "name": "games_settings",
+      "title": "A game's settings",
+      "description": "One installed Steam game's settings, as Games' page of it and Steam's own window have them: proton (value: the Proton forced on it, empty for Steam's choice; choices: those installed here; linux: the game has a Linux version), fps (value: its frame rate cap, 0 for none; available: whether one can be set), mangohud (value: whether MangoHud's overlay shows; available: yes, missing with the command to install it, or no on this computer), options (its launch options in Steam, the cap and MangoHud among them), default (all as Steam has them by itself) and waiting (changed while Steam runs: used once Steam has been restarted, which starting the game does).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"id": {"type": "string", "pattern": "^steam:[0-9]+$", "description": "The game's id from games_list"}},
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "games", "settings", "{id}", "--json"],
+      "class": "read",
+      "area": "apps-files"
+    },
+    {
+      "name": "games_settings_set",
+      "title": "Change a game's settings",
+      "description": "Changes an installed Steam game's Proton version, frame rate cap or MangoHud overlay: give only what changes. They are Steam's own settings of the game (its launch options, its forced Proton), and what the user has written there stays. Read games_settings first for what can be chosen here. The other launch options are a command line, which the user writes themselves: on the game's page in Games, or in Steam. With waiting true Steam is running, and the change is used once it has been restarted: starting the game does that, so say it. A problem in the answer is what to tell the user of a change that was made all the same. The user can undo it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "pattern": "^steam:[0-9]+$", "title": "Game", "description": "The game's id from games_list"},
+          "proton": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._+()-]*$", "maxLength": 100, "title": "Proton", "description": "An id from games_settings' proton choices, or default for Steam's choice"},
+          "fps": {"type": "integer", "minimum": 0, "maximum": 1000, "title": "FPS cap", "description": "Frames a second, 10 or more; 0 takes the cap away"},
+          "mangohud": {"type": "string", "enum": ["on", "off"], "title": "MangoHud", "description": "Its overlay in the game: the frame rate, the load"}
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "games", "settings", "{id}", ["proton={proton}"], ["fps={fps}"], ["mangohud={mangohud}"], "--json"],
+      "before": ["nightdrive", "games", "settings", "{id}", "--json"],
+      "undo": ["nightdrive", "games", "settings", "{id}", "restore", "tool={tool}", "options={options}", "set_tool={set_tool}", "set_options={set_options}"],
+      "notice": "Changed {name}'s settings",
+      "class": "change",
+      "area": "apps-files"
+    },
+    {
       "name": "windows_list",
       "title": "Open windows",
       "description": "The windows open on this desktop, the most recently used first: address, app, title, workspace (\"background\" for an app hidden in the background), whether it has the focus and whether it is on screen now, its size in logical pixels, whether it floats and whether it is an X11 (Xwayland) app. A window Claude never sees (a password manager, a private browser window, an app the user listed) is there as private, without its title. Use the address to name the window to the other window tools.",

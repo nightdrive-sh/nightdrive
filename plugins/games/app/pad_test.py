@@ -15,17 +15,19 @@ import draftapp  # noqa: E402
 from draftapp import until  # noqa: E402
 from gamepad_home_test import CODES, XBOX, load  # noqa: E402
 
-NAMES = {"a": "BTN_SOUTH", "b": "BTN_EAST", "x": "BTN_NORTH", "lb": "BTN_TL", "rb": "BTN_TR"}
+NAMES = {"a": "BTN_SOUTH", "b": "BTN_EAST", "x": "BTN_NORTH", "y": "BTN_WEST", "lb": "BTN_TL", "rb": "BTN_TR"}
 WAYS = {"left": ("ABS_HAT0X", -1), "right": ("ABS_HAT0X", 1), "up": ("ABS_HAT0Y", -1), "down": ("ABS_HAT0Y", 1)}
 
 
-class Pad(draftapp.Base):
+class Window(draftapp.Base):
+    """The window and the controller; settings_test.py has its own tests on it"""
     name = "games"
     fields = """
             function bigPicture(): void { store.openBigPicture() }
             function read(): string {
                 return JSON.stringify({ ready: store.loaded, view: win.view, game: (win.picked || {}).name || "", page: win.onPage,
-                                        row: win.onPage ? gamePage.rows[gamePage.at].id : "", facts: gamePage.facts, error: store.error })
+                                        row: win.onPage ? gamePage.rows[gamePage.at].id : "", facts: gamePage.facts, error: store.error,
+                                        rows: win.onPage ? gamePage.rows.map(r => [r.id, r.value || ""]) : [], typing: gamePage.typing, toast: toast.text || "" })
             }"""
 
     def make(self):
@@ -37,7 +39,7 @@ class Pad(draftapp.Base):
         (home / "games.json").write_text(json.dumps({"games": games}))
         script = home / ".config/hypr/scripts/games"
         script.parent.mkdir(parents=True)
-        script.write_text('#!/bin/sh\nif [ "$1" = list ]; then exec cat "$HOME/games.json"; fi\n[ "$1 $2" = "big-picture status" ] && { echo "{\\"available\\": true}"; exit; }\necho "$*" >> "$HOME/asked"\n[ -e "$HOME/broken" ] && { echo "Steam is away" >&2; exit 1; }\necho "{}"\n')
+        script.write_text('#!/bin/sh\nif [ "$1" = list ]; then exec cat "$HOME/games.json"; fi\n[ "$1 $2" = "big-picture status" ] && { echo "{\\"available\\": true}"; exit; }\n[ "$1 $3" = "settings --json" ] || echo "$*" >> "$HOME/asked"\nif [ "$1" = settings ]; then [ -e "$HOME/settings.json" ] || exit 1; case "$3" in options=refused*) echo "changed in Steam" >&2; exit 1;; esac; exec cat "$HOME/settings.json"; fi\n[ -e "$HOME/broken" ] && { echo "Steam is away" >&2; exit 1; }\necho "{}"\n')
         script.chmod(0o755)
 
     def setUp(self):
@@ -65,6 +67,8 @@ class Pad(draftapp.Base):
         self.proc.wait(10)
         self.no_errors()
 
+
+class Pad(Window):
     def test_choose_and_start(self):
         self.assertEqual(self.press("right", "right")["game"], "Game 2")
         self.press("a")
