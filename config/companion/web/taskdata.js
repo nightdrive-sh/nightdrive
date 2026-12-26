@@ -7,7 +7,7 @@
 
 import { hhmm } from "./region.js";
 import { holder } from "./synchold.js";
-import { find, forget, keep, keyOf, lay, stale } from "./stepticks.js";
+import { expired, find, forget, keep, keyOf, lay, saved } from "./stepticks.js";
 export const data = { tasks: [], lists: [], today: "", version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
 export function onTasks(fn) { listeners.push(fn); }
@@ -33,7 +33,7 @@ async function call(path, body) {
 const held = holder();
 
 export async function load() {
-  if (stale()) data.version = "";
+  if (expired()) data.version = "";
   const started = Date.now();
   try {
     const got = await call(`/api/tasks${data.version ? `?since=${encodeURIComponent(data.version)}` : ""}`);
@@ -132,26 +132,27 @@ export async function edit(uid, change) {
   }
 }
 
-// The task's K-th step (from 0) of the user's own ticked, or opened again (#6032): shown at once, taken back when the
+// A step of the user's own ticked, or opened again (#6032): drawn, it as the page shows it, at its place there, which
+// may be older than the task's (a redraw waits while words are selected). Shown at once, taken back when the
 // answer says no. The computer's alone, as the app's copy can't change one; one at a time, so the last tap is what stays.
 // Its command is never run from here
 let ticking = Promise.resolve();
-export async function tickStep(uid, k, on) {
+export async function tickStep(uid, drawn, at, on) {
   const all = () => [data.tasks, old].map(l => l.find(t => t.uid === uid)).filter(Boolean);
-  const step = all()[0]?.steps?.[k];
-  if (!step) return;
-  const key = keyOf(step, k), entry = keep(uid, key, on), was = step.done;
+  const key = keyOf(drawn, at), step = find(all()[0]?.steps || [], key);
+  if (!step) throw new Error("That step isn't on the task any more");
+  const entry = keep(uid, key, on, step.done);
   lay(all());
   changed();
   const sent = ticking.then(() => call("/api/tasks/step", { uid, step: key, on }));
   ticking = sent.catch(() => {});
   try {
     const { task } = await sent;
-    entry.saved = Date.now();
+    saved(uid, entry);
     put(task);
   } catch (e) {
     forget(uid, entry);
-    for (const t of all()) { const s = find(t.steps || [], key); if (s) s.done = was; }
+    for (const t of all()) { const s = find(t.steps || [], key); if (s) s.done = entry.was; }
     lay(all());                  // a later tap on it still stands
     data.version = "";
     changed();

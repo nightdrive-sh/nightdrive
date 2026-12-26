@@ -58,7 +58,7 @@ export function taskPage(box, on) {
   // What waits for this page to go back: under(), the page it lies over (a project manager's) in its place again however
   // this one closes; again(), after a step back alone (the session's view a #N was tapped in, tasks.js)
   let under = null, again = null;
-  let drawn = "";        // the note as the page shows it: older than the task's while its words are selected
+  let drawn = "", drawnSteps = [];      // the note and the steps as the page shows them: older than the task's while words are selected
 
   const fit = keyboardPage(box, { open: () => !!uid, pin: thread.pin });
 
@@ -149,7 +149,7 @@ export function taskPage(box, on) {
     const h = headHtml(row, st, m), s = noteSide(row, m, !thread.on()), b = btnsHtml(row, st);
     if (h !== shown.head) rewrite(head, h);
     const wait = s !== shown.side && holds(side, () => render(on.model()));
-    if (s !== shown.side && !wait) { rewrite(side, s); drawn = row.note || ""; }
+    if (s !== shown.side && !wait) { rewrite(side, s); drawn = row.note || ""; drawnSteps = row.steps || []; }
     if (b !== shown.btns) rewrite(btns, b);
     shown = { head: h, side: wait ? shown.side : s, btns: b };
     box.classList.toggle("working", st.kind === "working");
@@ -235,7 +235,7 @@ export function taskPage(box, on) {
     const s = e.target.closest(".tp-tick, .tp-words")?.closest(".tp-step:not(.off)");
     if (s) {
       if (selecting(s)) return;           // its words held or dragged over: to copy
-      return tickStep(t.uid, +s.dataset.step, !s.classList.contains("on")).catch(err => toast(err.message, true));
+      return tickStep(t.uid, drawnSteps[+s.dataset.step], +s.dataset.step, !s.classList.contains("on")).catch(err => toast(err.message, true));
     }
     const n = e.target.closest("[data-number]");
     if (n) {
