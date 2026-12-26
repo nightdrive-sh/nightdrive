@@ -81,7 +81,7 @@ Item {
     }
     // The charging stops proposed (ChargePlan), all at once
     function addPlanned() {
-        if (!open || !route.planned.length) return
+        if (!open || !route.plan || !route.plan.found) return     // with no stops, those there were to charge at aren't needed
         const trip = route.trip, before = route.places, fresh = route.planned.filter(s => !s.old)
         const list = route.planned.map(s => ({ at: s.place, old: s.old, place: chargers.bare(s), charge: { to: s.leave, kw: s.kw } }))
         lookup.close()

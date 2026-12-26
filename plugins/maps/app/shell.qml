@@ -271,7 +271,7 @@ ShellRoot {
                     "new": () => { if (route.open) stops.add(); else stops.start(lookup.place) },
                     // With a route the numbers are its ways, not the places over them in the sidebar
                     views: i => { if (!nav.steps) return keys.pass; if (i < route.routes.length) stops.go(stops.ways + i) },
-                    reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask(); if (services.trouble) services.search(); else if (services.moreTrouble) services.tell() },
+                    reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask(); else if (route.plan) route.plan.again(); if (services.trouble) services.search(); else if (services.moreTrouble) services.tell() },
                     settings: () => settings.made().open(),
                     quit: () => win.quit()
                 })
@@ -288,7 +288,7 @@ ShellRoot {
                     b: () => { if (!route.open) return keys.pass; route.swap() },
                     "<": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart - 5) },
                     ">": () => { if (!route.charged) return keys.pass; Prefs.setCarStart(Prefs.carStart + 5) },
-                    "⇧N": () => { if (!route.planned.length) return keys.pass; stops.addPlanned() },
+                    "⇧N": () => { if (!route.plan || !route.plan.found) return keys.pass; stops.addPlanned() },
                     "⇧W": () => { if (!route.charged) return keys.pass; Prefs.setWinter(!Prefs.winter) },
                     w: () => card.item ? card.item.openWebsite() : keys.pass,
                     "←": () => map.pan(-1, 0), "→": () => map.pan(1, 0),

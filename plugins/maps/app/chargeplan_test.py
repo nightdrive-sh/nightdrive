@@ -119,6 +119,21 @@ class ChargePlan(unittest.TestCase):
         kept = json.loads((app.home / ".config/nightdrive/settings/maps.json").read_text())
         self.assertEqual((kept["carLeastStop"], kept["carLeastEnd"]), (5, 60))
 
+    def test_charging_that_isnt_needed_any_more(self):
+        app = self.open(carLeastStop=5)
+        self.plan(app)
+        app.press("N")
+        app.until(lambda s: (self.route(app)["charge"] or {}).get("charging"))
+        app.press(*[">"] * 8)           # 75 %: both parts of the way on that, but the charger is come to with 48 %
+        app.call("maps", "openCar")
+        app.press(*["Tab"] * 5, "ctrl+a", *"50", "Return")
+        app.until(lambda s: "No need to charge on the way" in s["texts"])
+        self.assertIn("Update charging", app.state()["texts"])
+        app.press("N")
+        app.until(lambda s: not self.route(app)["plan"] and self.route(app)["charge"])
+        self.assertNotIn("there", self.route(app)["charge"])
+        self.assertEqual(len(self.route(app)["stops"]), 1, "the stop is the user's to take away")
+
     def test_nothing_when_it_lasts_and_why_when_there_is_none(self):
         app = self.open(carStart=80)
         self.assertEqual((self.route(app)["plan"], self.asked), (None, []), "nothing is asked of the chargers' service")

@@ -27,6 +27,7 @@ ColumnLayout {
         readonly property int many: root.plan.stops.length
         Layout.topMargin: 8; Layout.bottomMargin: 2
         text: root.plan.trouble ? "No charging stops to propose. " + root.plan.trouble : !root.plan.found ? "Finding charging stops…"
+            : !many ? "No need to charge on the way"
             : "Needs charging: " + many + (many === 1 ? " stop" : " stops") + ", " + M.duration(root.plan.found.charging)
         color: root.plan.trouble ? root.c.warning : root.plan.found ? root.c.title : root.c.dim
         font.pixelSize: root.plan.found ? Theme.size.body : Theme.size.small
@@ -76,7 +77,7 @@ ColumnLayout {
             + (root.plan.found.guessed ? "; your car's charging power isn't set, so it is guessed from the battery." : ".")
     }
     AppButton {
-        visible: root.plan.stops.length > 0
+        visible: root.plan.found !== null
         Layout.leftMargin: root.c.inset + 12; Layout.topMargin: 6; Layout.bottomMargin: 6
         c: root.c; strong: true
         glyph: root.plan.fresh ? "plus" : "check"; cap: "⇧N"

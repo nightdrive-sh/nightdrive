@@ -44,7 +44,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | `e` | Show or hide [charging points](#charging-points) |
 | Drag, the wheel or two fingers, a pinch, a double click | Move the map; zoom at the pointer |
 | `Tab` or `h` | To the sidebar and back: Favourites, and Recents, the last 20 places (`d` takes one out, ⌘Z puts it back) |
-| ⌘R | Reload the map, and a route that failed |
+| ⌘R | Reload the map, and a route or its charging stops that failed |
 | ⌘, | Settings: Home's and Work's address, [your electric car](#your-electric-car), the default travel mode, kilometres or miles, the charging points' minimum power and plug, whether Maps may find your location |
 | `?` | Maps' keys |
 

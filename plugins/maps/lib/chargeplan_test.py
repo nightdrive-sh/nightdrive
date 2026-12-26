@@ -56,11 +56,14 @@ def way(places, slow=()):
 
 
 class Plan(unittest.TestCase):
-    def plan(self, places, sites, car=None, states=None, slow=None):
+    def plan(self, places, sites, car=None, states=None, slow=None, fails=None):
+        """fails: by which call of the route service, what it raises"""
         self.routed = []
 
         def route(points, *_):
             self.routed.append(points)
+            if len(self.routed) in (fails or {}):
+                raise fails[len(self.routed)]
             return [way(points, [(s["lat"], (slow or {})[s["stations"][0]["name"]]) for s in sites if s["stations"][0]["name"] in (slow or {})])]
         every = {p[0]: ["f", 1] for s in sites for p in s["stations"][0]["points"]}
         with mock.patch.multiple(chargeplan.source, sites=lambda: {"sites": sites}, tariffs=lambda: {"tariffs": {}},
@@ -118,6 +121,31 @@ class Plan(unittest.TestCase):
         d = self.plan(places, [site("Halfway", 150, 200)], mine(carStart=50))
         self.assertEqual([(s["name"], s["place"]) for s in d["stops"]], [("Halfway", 1), ("Halfway", 3)], "by it both ways")
         self.assertEqual(len(self.routed[-1]), 5)
+
+    def test_a_stop_again_on_the_way_back(self):
+        charger = {**spot(150), "lng": 26.0002}
+        d = self.plan([spot(0), charger, spot(350), spot(0)], [site("Only", 150, 200)], mine(carStart=50))
+        self.assertEqual([(s["name"], s["place"], s["old"]) for s in d["stops"]], [("Only", 1, True), ("Only", 3, False)])
+        d = self.plan([charger, spot(350), charger], [site("Only", 150, 200)], mine(carStart=50))
+        self.assertEqual((d["stops"], bool(d["trouble"])), ([], True), "not beside itself where the route begins and ends")
+
+    def test_when_the_route_service_says_no(self):
+        sites, slow = [site("Wrong side", 320, 200), site("Right side", 318, 190)], {"Wrong side": 12}
+        busy, refused = chargeplan.fetch.Error("Busy."), chargeplan.fetch.Refused("There is no road.")
+        d = self.plan([spot(0), spot(440)], sites, slow=slow, fails={2: busy})
+        self.assertEqual((self.names(d), d["trouble"]), (["Wrong side"], ""), "the one routed already")
+        self.assertEqual(self.plan([spot(0), spot(440)], sites, fails={1: busy})["trouble"], "Busy.")
+        self.assertEqual(self.names(self.plan([spot(0), spot(440)], sites, fails={1: refused})), ["Right side"], "without the one no road leads to")
+
+    def test_it_doesnt_say_there_are_none_when_it_gave_up(self):
+        far = {f"Far {km}": 160 for km in range(300, 335, 5)}
+        d = self.plan([spot(0), spot(440)], [site(n, int(n[4:]), 200) for n in far], slow=far)
+        self.assertEqual((d["stops"], len(self.routed)), ([], chargeplan.CALLS))
+        self.assertIn("too far by road", d["trouble"])
+
+    def test_a_stop_that_isnt_needed(self):
+        d = self.plan([spot(0), {**spot(150), "lng": 26.0002}, spot(300)], [site("Mine", 150, 200)], mine(carStart=79, carLeastStop=50))
+        self.assertEqual((d["stops"], d["trouble"], d["end"]), ([], "", 19), "it would be come to with less than wanted, for nothing")
 
     def test_a_stop_at_a_charger_already(self):
         places = [spot(0), {**spot(320), "lng": 26.0002}, spot(440)]

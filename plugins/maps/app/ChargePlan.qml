@@ -14,6 +14,8 @@ Item {
     readonly property var stops: found ? found.stops : []
     readonly property bool fresh: stops.some(s => !s.old)       // else only how much to charge changes
 
+    // Asked anew after a trouble (⌘R)
+    function again() { if (trouble && asked) { trouble = ""; wait.restart() } }
     // The settings go along: their file may not have the charge just changed yet
     readonly property string asked: needed ? JSON.stringify({ places: route.places.map(p => ({ lat: p.lat, lng: p.lng })), way: route.index, values: Prefs.carValues }) : ""
     onAskedChanged: { found = null; trouble = ""; asker.drop(); if (asked) wait.restart(); else wait.stop() }

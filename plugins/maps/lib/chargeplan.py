@@ -74,13 +74,14 @@ def candidates(way, places, gone, mine, states):
     def kw(site):
         row = chargers.fit(_working(site, states), states, plug, least)
         return row["kw"] if row else 0
-    # A stop of the route that is at a charger is one to charge at too, and no other beside it
-    own = {}
+    # A stop of the route that is at a charger is one to charge at too, and not another beside itself: on the parts that touch it.
+    # Further on, on the way back, it may be stopped at again. The same goes for the route's ends
+    beside = {(n, id(s)) for n, p in ((0, places[0]), (len(places) - 2, places[-1])) for s in here if source.metres(p, s) <= NEAR}
     for n, p in enumerate(places[1:-1], 1):
         site = min(here, key=lambda s: source.metres(p, s), default=None)
         if site and source.metres(p, site) <= NEAR and kw(site):
             charge, seconds = gone.place(n)
-            own[id(site)] = site
+            beside |= {(n - 1, id(site)), (n, id(site))}
             out.append({"site": site, "kw": kw(site), "leg": n, "place": n, "charge": charge, "seconds": seconds, "come": (0, 0), "away": (0, 0)})
     each = mine["use"] * (1 + mine["winter"] / 100) / mine["usable"] / 1000
     ends = [*(p["point"] for p in way["parts"]), len(way["line"])]
@@ -89,7 +90,7 @@ def candidates(way, places, gone, mine, states):
         long = chargers._thin(line)[-1][2]
         first, last = (gone.metres[gone.starts[i]] for i in (n, n + 1))
         for site, metres, aside in chargers.passed(here, line):
-            strong = 0 if id(site) in own or any(source.metres(p, site) <= NEAR for p in (places[0], places[-1])) else kw(site)
+            strong = 0 if (n, id(site)) in beside else kw(site)
             if strong:
                 charge, seconds = gone.at(first + (metres / long * (last - first) if long else 0))
                 off = (aside * ROUND * each, aside * ROUND / SLOW)
@@ -227,11 +228,22 @@ def _plan(way, places, mine, now):
         if key in routed:
             break
         by = _through(places, chain)
-        real = valhalla.route([(p["lat"], p["lng"]) for p in by])[0]
+        try:
+            real = valhalla.route([(p["lat"], p["lng"]) for p in by])[0]
+        except fetch.Refused:       # no road to one of them: without those not on a way yet
+            fine = {k for keys in routed for k in keys}
+            stops = [s for s in stops if s["key"] not in key or s["key"] in fine or s["place"] is not None]
+            continue
+        except fetch.Error:
+            if had:                 # the service is busy: the one routed does
+                break
+            raise
         _measure(by, real, base, mine)
         routed[key] = (real, by, [dict(s) for s in chain])
     had = ready()
     if not had:
+        if found:
+            raise Unable("Those nearest the route turned out to be too far by road. Pick one yourself among the route's chargers (e).")
         return None
     real, by, _ = routed[had[1]]
     left = {s["key"]: to for s, to in had[2]}
@@ -246,7 +258,7 @@ def plan(way, places, mine):
     """The stops for a way of valhalla.py's through places, by the car with its start, winter and least charges: { stops: [{ a charger
     as chargers.along gives it, metres, place: which of the new places it is, old: it is on the route already, arrive, leave,
     seconds: there }], seconds: the trip in all, charging: of it at the stops, metres, end: the charge on arrival, guessed: the car's
-    power isn't known, trouble: "" or why there are none }"""
+    power isn't known, trouble: "" or why there are none }. No stops and no trouble: the route's own charging stops aren't needed"""
     none = {"stops": [], "seconds": 0, "charging": 0, "metres": 0, "end": None, "guessed": False}
     try:
         if leaves(way):

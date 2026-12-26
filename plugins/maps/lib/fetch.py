@@ -23,6 +23,10 @@ class Error(Exception):
     """What went wrong, in words for the window."""
 
 
+class Refused(Error):
+    """The service answered, and said no to what was asked: asking again gives the same."""
+
+
 def folder():
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive/maps"
 
@@ -107,7 +111,8 @@ def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOU
     except urllib.error.HTTPError as e:
         if e.code == 429:
             raise Error(f"The {service} is busy. Try again in a moment.") from e
-        raise Error(_words(refused, e) or f"The {service} returned an error ({e.code}).") from e
+        words = _words(refused, e)
+        raise Refused(words) if words else Error(f"The {service} returned an error ({e.code}).") from e
     except (OSError, ValueError) as e:
         old = _read(kept, float("inf"))
         if old is not None:
