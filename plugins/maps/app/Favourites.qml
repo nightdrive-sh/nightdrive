@@ -4,7 +4,8 @@ import Quickshell.Io
 import qs.kit
 
 // The places you saved and your Places with a centre, from lib/favourites.py (its fields there), kept as the disk has them:
-// also what the Hub's sync brings. `list` is by name.
+// also what the Hub's sync brings. `list` is in the user's own
+// order (move), by name until there is one.
 Item {
     id: root
     required property QtObject lookup
@@ -39,10 +40,29 @@ Item {
     // A favourite as a place for the card, without what is only a favourite's
     function bare(f) {
         const p = Object.assign({}, f)
-        for (const k of ["key", "saved", "place", "note", "radius", "created", "updated", "which", "words"]) delete p[k]
+        for (const k of ["key", "saved", "place", "note", "radius", "created", "updated", "which", "words", "order"]) delete p[k]
         return p
     }
+    // Moved at once here, and then on the disk: until the last move is there, what is read is from before it
+    property int moves: 0               // on their way
+    property var told: null             // the list as last read
+    function move(key, after) {
+        const own = list.filter(f => !f.which), f = own.find(f => f.key === key)
+        if (!f || key === after) return
+        own.splice(own.indexOf(f), 1)
+        own.splice(after ? own.findIndex(f => f.key === after) + 1 : 0, 0, f)
+        if (!moves) told = list
+        moves++
+        list = list.filter(f => f.which).concat(own.map((f, i) => Object.assign({}, f, { order: i })))
+        cli.run(["move", key].concat(after ? [after] : []), (d, error) => {
+            moves--
+            take(d ? d.all : told)
+            if (!d) failed(error || "Something went wrong.")
+        })
+    }
     function take(all) {
+        told = all
+        if (moves) return
         const text = JSON.stringify(all)
         if (!seen || text !== JSON.stringify(list)) list = all
         seen = loaded = true

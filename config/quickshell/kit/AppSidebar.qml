@@ -144,6 +144,9 @@ Rectangle {
         return flick.mapToItem(null, p.x, Math.max(flick.rise, Math.min(flick.height, p.y)))
     }
 
+    // A row dragged to the edge of what shows brings the rest (Maps' favourites)
+    function scrollBy(d) { if (flick.interactive) flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + d)) }
+
     // The picked row into sight. fresh: the row was made picked, as when the app's model was read again: that is no new
     // pick, and doesn't take the sidebar back from where the user scrolled it.
     property string pickedLabel

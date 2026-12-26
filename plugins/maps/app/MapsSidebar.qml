@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // Beside the map: Favourites (the places saved, and your Places), and under them the places looked up last that aren't among
-// them. Each row goes there. The rows are one list to the keys: Favourites first, then Recents. With a route open its places are
+// them. Each row goes there; a long list folds, and a favourite is dragged to its place. What the rows are is SideRows'. With a route open its places are
 // on top (RoutePane), and while services are searched for they have the sidebar (ServiceList); its places, ways and what is under them are the rows then (RouteRows),
 // but while a place is picked, when these give one.
 AppSidebar {
@@ -16,19 +16,18 @@ AppSidebar {
     property QtObject ideas: null       // SuggestStops
     required property QtObject traffic
     required property QtObject routeRows        // RouteRows
-    property var rows: favourites.list      // with Home and Work without an address, { which, name, glyph, empty }
+    required property QtObject rows             // SideRows
     signal routePicked(string kind, int index)      // one of a route's, by a click
     readonly property bool serving: services.on
     readonly property bool steps: route.open && !route.picking && !serving
     readonly property bool own: !steps && !serving      // Favourites and Recents show
-    property var recents: []            // [{ place, at }], at: its place in Lookup's
     property int index: -1              // the row picked, in both
-    readonly property int saved: rows.length
     signal stopRemoved(int index)       // one of the route's places
     signal stopAsked()                  // another is wanted
     signal chargingAsked()              // the charging stops proposed are wanted
     signal returnAsked()                // the way back to its start too
     signal picked(int index)            // one of the others, by a click; the keys' pick comes through AppKeys
+    signal turned(QtObject list)        // a click on its More…
     signal menuAsked(var place, bool recent, point at)      // a right click: PlaceMenu, at a point of the window's
     title: "Maps"
     headed: !route.open || serving                 // a route's ends are no heading
@@ -37,8 +36,12 @@ AppSidebar {
 
     component Row: AppNavRow {
         id: row
-        property int at: -1
-        property var place: ({})
+        required property var modelData
+        required property int index
+        property QtObject list          // FoldList
+        readonly property int at: root.rows.from(list) + index
+        readonly property var place: modelData
+        readonly property bool held: list === root.lifting && root.lifted === index
         c: root.c
         glyph: place.glyph || "map-pin"; label: place.empty ? "Add " + place.which + " address" : place.name
         quiet: place.empty === true
@@ -46,7 +49,78 @@ AppSidebar {
         active: root.activeFocus
         onClicked: root.picked(at)
         // While an end of a route is picked, a row is only that
-        AppRightTap { onTapped: point => { if (!root.route.open) root.menuAsked(row.place, row.at >= root.saved, point.scenePosition) } }
+        AppRightTap { onTapped: point => { if (!root.route.open) root.menuAsked(row.place, row.list === root.rows.late, point.scenePosition) } }
+        // Dragged to its place; the others make room
+        dropTarget: held
+        z: held ? 1 : 0
+        transform: Translate {
+            y: row.held ? root.pulled : row.list !== root.lifting ? 0
+                : row.index > root.lifted && row.index <= root.target ? -root.rowStep : row.index < root.lifted && row.index >= root.target ? root.rowStep : 0
+        }
+        Rectangle { visible: row.held; z: -1; anchors.fill: parent; radius: row.radius; color: Qt.lighter(root.c.solid, 1.2) }
+        DragHandler {
+            target: null
+            enabled: row.list.moves && !row.place.which
+            xAxis.enabled: false
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            cursorShape: Qt.ClosedHandCursor
+            onActiveChanged: if (active) root.lift(row); else if (row.held) root.letGo()
+            onActiveTranslationChanged: if (active && row.held) { root.moved = activeTranslation.y; root.pointer = centroid.scenePosition }
+        }
+    }
+    // The drag. Its rows made anew under it (a sync), it ends with nothing moved
+    property QtObject lifting: null     // the list
+    property int lifted: -1             // the row dragged, and where it would go
+    property int target: -1
+    property real moved: 0              // by the pointer, and with the rows scrolled under it
+    property real scrolledFrom: 0
+    property point pointer
+    readonly property real pulled: moved + scrolledTo - scrolledFrom
+    readonly property int rowStep: (c.compact ? 32 : 36) + spacing       // AppNavRow's
+    onPulledChanged: aim()
+    function lift(row) {
+        scrolledFrom = scrolledTo; moved = 0
+        pointer = row.mapToItem(null, 0, row.height / 2)
+        lifted = target = row.index
+        lifting = row.list
+    }
+    function aim() {
+        if (!lifting) return
+        const first = lifting.rows.findIndex(p => !p.which)
+        // In a folded list not past the picked one's row, which isn't in its own place there
+        const last = lifting.extra >= 0 && lifted < lifting.most ? lifting.most - 1 : lifting.rows.length - 1
+        target = Math.max(first, Math.min(last, lifted + Math.round(pulled / rowStep)))
+    }
+    function letGo() {
+        const from = lifted, to = target
+        lifting = null; lifted = target = -1
+        if (from !== to) Qt.callLater(rows.drop, from, to)       // the rows are made anew by it, the dragged one too
+    }
+    Connections { target: root.rows.saved; function onRowsChanged() { root.lifting = null; root.lifted = root.target = -1; Qt.callLater(slide.play) } }
+    // At the edge of what shows, the rest of the list comes
+    Timer {
+        running: root.lifting !== null; repeat: true; interval: 16
+        onTriggered: {
+            const y = root.mapFromItem(null, root.pointer.x, root.pointer.y).y, edge = 36
+            const over = y < root.contentTop + edge ? y - root.contentTop - edge : y > root.height - edge ? y - root.height + edge : 0
+            if (over) root.scrollBy(Math.max(-10, Math.min(10, over / 4)))
+        }
+    }
+    // Moved by the keys, it slides there
+    ListSlide { id: slide; rows: savedRows.parent; key: item => item.place && item.list === root.rows.saved ? item.place.key || item.place.which : undefined }
+    Connections { target: root.rows; function onMoving(key) { slide.remember(key) } }
+
+    // The row under a list that has more than it shows
+    component More: AppNavRow {
+        property QtObject list
+        visible: root.own && list.more
+        c: root.c
+        glyph: list.open ? "chevron-up" : "chevron-down"; label: list.open ? "Show fewer" : "More…"
+        count: list.open ? "" : list.rest
+        quiet: true
+        selected: root.index === root.rows.from(list) + list.count - 1
+        active: root.activeFocus
+        onClicked: root.turned(list)
     }
     component Hint: AppEmpty {
         c: root.c
@@ -83,14 +157,11 @@ AppSidebar {
     }
     AppNavSection { visible: root.own; c: root.c; text: "Favourites" }
     Repeater {
-        model: root.own ? root.rows : []
-        delegate: Row {
-            required property var modelData
-            required property int index
-            at: index
-            place: modelData
-        }
+        id: savedRows
+        model: root.own ? root.rows.saved.rows : []
+        delegate: Row { list: root.rows.saved }
     }
+    More { list: root.rows.saved }
     Hint {
         visible: root.own && root.favourites.seen && !root.favourites.list.length       // Home or Work is one too
         title: "No favourites yet."
@@ -98,16 +169,12 @@ AppSidebar {
     }
     AppNavSection { visible: root.own; c: root.c; text: "Recents" }
     Repeater {
-        model: root.own ? root.recents : []
-        delegate: Row {
-            required property var modelData
-            required property int index
-            at: root.saved + index
-            place: modelData.place
-        }
+        model: root.own ? root.rows.late.rows : []
+        delegate: Row { list: root.rows.late }
     }
+    More { list: root.rows.late }
     Hint {
-        visible: root.own && !root.recents.length
+        visible: root.own && !root.rows.late.all.length
         title: "No recent places."
         text: "Search with / or click the map."
     }

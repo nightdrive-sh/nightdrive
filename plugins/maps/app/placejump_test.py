@@ -38,7 +38,7 @@ class PlaceJump(unittest.TestCase):
                                                          "MAPS_VALHALLA": "http://127.0.0.1:9", "MAPS_AFIR": "http://127.0.0.1:9"},
                           stays=("favourites.py watch", "--lang=en-POSIX"))
         self.addCleanup(app.close)
-        app.until(lambda s: self.where(app).get("zoom") and len(s["nav"]) == 12)
+        app.until(lambda s: self.where(app).get("zoom") and len(s["nav"]) == 8)       # Home, Work, five of Recents and its More…
         return app
 
     def where(self, app):

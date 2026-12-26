@@ -25,7 +25,7 @@ AppGoTo {
     function kindRow(k) { return { text: k.label, glyph: k.glyph, section: "Services", kind: k } }
     // As the search has them: no kinds, nor an address to be given, while a route's end is picked
     places: () => favourites.rows.filter(f => !f.empty || !route.open).map(f => placeRow(f, "Favourites"))
-        .concat(win.recents.map((r, i) => Object.assign(placeRow(r.place, "Recents"), { whenTyped: i >= recentMax })),
+        .concat(win.rows.late.all.map((r, i) => Object.assign(placeRow(r, "Recents"), { whenTyped: i >= recentMax })),
                 route.picking ? [] : kindUse.order(services.kinds).map(kindRow))
     // By their other names, in Finnish too (koti, bensa), and with nothing by its own name the search
     typed: q => {
