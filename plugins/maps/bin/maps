@@ -25,6 +25,8 @@ Usage: maps [command]
   here LAT,LNG     what is at these coordinates [--json]
   route FROM TO    directions: [--via STOP]… [--mode car|bike|foot] [--json]; FROM, TO and STOP can be
                    LAT,LNG, home, work, a favourite's name or an address
+  suggest KIND FROM TO  a stop on the way: charge, food or cafe [--via STOP]… [--mode car|bike|foot]
+                   [--around MINUTES from the start] [--json]
   chargers         charging points (Finland) near the last map view or [--near LAT,LNG], or along a route
                    [--route FROM TO [--via STOP]…]; [--power KW] [--connector ccs|type2|chademo] [--limit N] [--json]
   where            this computer's location, once you have allowed it in Maps [--json]
@@ -62,7 +64,7 @@ find_or_link() { case $1 in geo:*) open_ipc link "$1" ;; *) open_ipc find "$1" ;
 
 case ${1:-open} in
   at)             at "${2:-}" ;;
-  search|place|here|route|chargers|where) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
+  search|place|here|route|suggest|chargers|where) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
   favourites)     exec python3 "$APP_DIR/lib/favourites.py" "${@:2}" ;;
   claude)         exec python3 "$APP_DIR/lib/claude.py" "${@:2}" ;;     # Claude's tools (mcp.json)
   address)        [[ ${2:-} == home || ${2:-} == work ]] || { usage >&2; exit 2; }; open_ipc address "$2" ;;

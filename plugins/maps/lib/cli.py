@@ -103,6 +103,12 @@ def percent(text):
     return int(text)
 
 
+def minutes(text):
+    if not text.isdecimal() or not 1 <= int(text) <= 6000:
+        raise argparse.ArgumentTypeError("must be whole minutes, such as 90")
+    return int(text)
+
+
 def charged(found, charge):
     """The answer of a route by car with what is left in the user's electric car: car, and each way's charge (car.py's arrive)"""
     mine = prefs.car()
@@ -198,6 +204,27 @@ def tell_chargers(d):
         print(d["trouble"], file=sys.stderr)
 
 
+def suggested(a):
+    """A stop on the way there (suggest.py), with the user's electric car as a route has it. A plan's chargers are the answer to charge"""
+    import suggest
+    all_of, mode = places(a.start, a.via, a.end, a.lang), a.mode or prefs.mode()
+    return suggest.asked_for(a.kind, all_of, mode, a.lang, a.charge, a.around)
+
+
+def tell_suggested(d):
+    imperial = prefs.imperial()
+    print(f"{through(d)}, {valhalla.WORDS[d['mode']]}")
+    if "plan" in d:
+        tell_plan(d["plan"])
+        return
+    for i, p in enumerate([d["place"]] * bool(d["place"]) + d["others"]):
+        more = f"{p['charge']['name']} (charging {long(p['charge']['seconds'])}) is {far(p['charge']['metres'], imperial)} away" if p["charge"] else f"+{long(p['more'])}" if p["more"] >= 30 else "no extra time"
+        state = f"{p['kw']:g} kW, {p['free']}/{p['total']} free" if "kw" in p else "hours unknown" if p["open"] is None else "open 24 hours" if p["always"] else "open on arrival" + (f", until {p['until']}" if p["until"] else "")
+        print(f"{'  ' if i == 0 else '  or '}{p['name']}{', ' + p['brief'] if p['brief'] else ''}  {long(p['arrive'])}, {far(p['metres'], imperial)} from the start  {'about ' * (p['rough'] and p['more'] >= 30)}{more}  {state}  {p['lat']:.5f},{p['lng']:.5f}")
+    if d["trouble"]:
+        print(d["trouble"], file=sys.stderr)
+
+
 def services_of(a):
     import services
     if a.words:
@@ -270,6 +297,14 @@ def main():
     s.add_argument("--mode", choices=valhalla.MODES, help="default: the one in Maps' settings, or car")
     s.add_argument("--charge", type=percent, metavar="PERCENT", help="your electric car's charge at the start (default: the one last used in Maps)")
     s.add_argument("--no-plan", action="store_true", help="don't propose charging stops when your electric car's charge isn't enough")
+    s = command("suggest", "suggest a stop on the way: charging, food or a cafe")
+    s.add_argument("kind", choices=[k["id"] for k in json.loads(Path(__file__).with_name("suggest.json").read_text())])
+    s.add_argument("start", metavar="FROM", help="as in maps route")
+    s.add_argument("end", metavar="TO")
+    via(s)
+    s.add_argument("--mode", choices=valhalla.MODES)
+    s.add_argument("--charge", type=percent, metavar="PERCENT", help="your electric car's charge at the start")
+    s.add_argument("--around", type=minutes, metavar="MINUTES", help="how far from the start (default: about 2 hours, or halfway)")
     s = command("chargers", "charging points near a place or along a driving route (Finland)")
     where = s.add_mutually_exclusive_group()
     where.add_argument("--near", type=point, help="LAT,LNG (default: the last map view)")
@@ -304,6 +339,8 @@ def main():
             found = found if a.no_plan else planned(found, all_of)
         elif a.do == "chargers":
             found = chargers(a)
+        elif a.do == "suggest":
+            found = suggested(a)
         elif a.do == "where":
             found = locate(a)
         else:
@@ -319,6 +356,8 @@ def main():
         tell_route(found)
     elif a.do == "chargers":
         tell_chargers(found)
+    elif a.do == "suggest":
+        tell_suggested(found)
     elif a.do == "where":
         tell_where(found)
     elif not found:

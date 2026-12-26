@@ -6,6 +6,7 @@ map needs (a route's line has thousands of points) and without what the user kee
   search --kind KIND --near LAT,LNG [--open]     the nearest restaurants, petrol stations … (services.py)
   place PLACE                                    all of one
   route [--mode MODE] [--charge PERCENT] -- FROM TO [STOP …]        the way there, by the stops in their order
+  suggest [--mode MODE] [--charge PERCENT] [--around MINUTES] -- KIND FROM TO [STOP …]   a stop on the way (suggest.py)
   chargers --near LAT,LNG | --route FROM TO [--via STOP …]   charging points (Finland) [--power N] [--connector C]
   favourites                                     those saved in Maps
   save [--name NAME] [--note TEXT] -- PLACE      puts one in Favourites
@@ -179,6 +180,23 @@ def route(a):
             "steps_left_out": max(0, len(steps) - STEPS), "other_ways": [way(r) for r in ways[1:]]}
 
 
+def suggested(a):
+    """A stop on the way (suggest.py), or for charge the plan's own when the car's charge doesn't last"""
+    import suggest
+    by, mode = places(a), a.mode or prefs.mode()
+    d = suggest.asked_for(a.kind, by, mode, a.lang, a.charge, a.around)
+
+    def row(p):
+        c = p["charge"]
+        return {**(charging(p) if "kw" in p else {**short(p), "km": round(p["metres"] / 1000, 1), "open_on_arrival": p["open"], "until": p["until"], "holiday": p["holiday"]}),
+                "minutes_from_start": round(p["arrive"] / 60), "minutes_more": round(p["more"] / 60), "minutes_more_estimated": p["rough"],
+                "beside_charger": c and {"name": c["name"], "at": at(c), "metres": c["metres"], "minutes_charging": round(c["seconds"] / 60)}}
+    ends = {"mode": mode, "from": short(by[0]), "to": short(by[-1])}
+    if "plan" in d:
+        return {**ends, "charging": charging_stops(d["plan"])}
+    return {**ends, "suggestion": d["place"] and row(d["place"]), "others": [row(p) for p in d["others"]], "trouble": d["trouble"]}
+
+
 def charging(p):
     """A charging point in short; what isn't known is null, never 0 free"""
     known = p["state"] != "unknown"
@@ -258,6 +276,14 @@ def main():
     s.add_argument("via", nargs="*")
     s.add_argument("--charge", type=cli.percent)
     s.add_argument("--mode", choices=valhalla.MODES)
+    s = command("suggest")
+    s.add_argument("kind")
+    s.add_argument("start")
+    s.add_argument("end")
+    s.add_argument("via", nargs="*")
+    s.add_argument("--charge", type=cli.percent)
+    s.add_argument("--around", type=cli.minutes)
+    s.add_argument("--mode", choices=valhalla.MODES)
     s = command("chargers")
     where = s.add_mutually_exclusive_group(required=True)
     where.add_argument("--near", type=cli.point)
@@ -287,6 +313,8 @@ def main():
             out = whole(find(a.place.strip(), a.lang))
         elif a.do == "route":
             out = route(a)
+        elif a.do == "suggest":
+            out = suggested(a)
         elif a.do == "chargers":
             out = chargers_of(a)
         elif a.do == "favourites":

@@ -1,0 +1,5 @@
+[
+  {"id": "charge", "label": "Charge", "glyph": "zap", "key": "⇧E", "after": 120, "one": "fast charger", "many": "fast chargers", "modes": ["car"]},
+  {"id": "food", "label": "Food", "glyph": "utensils", "key": "⇧F", "after": 120, "one": "restaurant", "many": "restaurants", "kind": "restaurant", "stay": 30},
+  {"id": "cafe", "label": "Cafe", "glyph": "coffee", "key": "⇧K", "after": 90, "one": "cafe", "many": "cafes", "kind": "cafe", "stay": 20}
+]

@@ -57,27 +57,21 @@ def _template(fresh=False):
     return fetch.get(TILES, "planet", {}, 0 if fresh else 24 * 3600, service="map service")["tiles"][0]
 
 
-def _tile(at, template, lang):
-    """The services of all kinds in a tile, [[id, tag, name, lat, lng]], from the disk while it is fresh"""
-    import mvt
+def kept_tile(name, zoom, at, template, read):
+    """What read(data, x, y) makes of a tile, from the disk while it is fresh"""
     x, y = at
     # Named as fetch.py's: a list of files isn't to tell where one has looked
-    kept = fetch.folder() / "services" / (hashlib.sha1(f"{lang} {x} {y}".encode()).hexdigest() + ".json")
+    kept = fetch.folder() / "services" / (hashlib.sha1(f"{name} {x} {y}".encode()).hexdigest() + ".json")
     rows = fetch._read(kept, AGE)
     if rows is not None:
         return rows
     try:
-        data = fetch.raw(template.format(z=ZOOM, x=x, y=y))
+        data = fetch.raw(template.format(z=zoom, x=x, y=y))
         if data is None:        # a week's tiles gone, whose address was still on the disk
-            data = fetch.raw(_template(fresh=True).format(z=ZOOM, x=x, y=y))
+            data = fetch.raw(_template(fresh=True).format(z=zoom, x=x, y=y))
         if data is None:
             raise fetch.Error("Part of the map didn't load. Try again.")
-        tags = {t.split("=")[1]: t for k in KINDS for t in k["tags"]}
-        rows = []
-        for number, p, lat, lng in mvt.points(data, "poi", ZOOM, x, y):
-            tag, what = tags.get(p.get("subclass")), " NWR"[number % 10] if number % 10 < 4 else " "      # as web/map.js reads them
-            if tag and what != " ":
-                rows.append([what + str(number // 10), tag, str(p.get("name:" + lang) or p.get("name") or ""), round(lat, 6), round(lng, 6)])
+        rows = read(data, x, y)
     except (fetch.Error, ValueError) as e:
         old = fetch._read(kept, float("inf"))
         if old is not None:
@@ -85,6 +79,20 @@ def _tile(at, template, lang):
         raise e if isinstance(e, fetch.Error) else fetch.Error("The map service sent an unexpected answer.") from e
     fetch._write(kept, rows)
     return rows
+
+
+def _tile(at, template, lang):
+    """The services of all kinds in a tile, [[id, tag, name, lat, lng]]"""
+    def read(data, x, y):
+        import mvt
+        tags = {t.split("=")[1]: t for k in KINDS for t in k["tags"]}
+        rows = []
+        for number, p, lat, lng in mvt.points(data, "poi", ZOOM, x, y):
+            tag, what = tags.get(p.get("subclass")), " NWR"[number % 10] if number % 10 < 4 else " "      # as web/map.js reads them
+            if tag and what != " ":
+                rows.append([what + str(number // 10), tag, str(p.get("name:" + lang) or p.get("name") or ""), round(lat, 6), round(lng, 6)])
+        return rows
+    return kept_tile(lang, ZOOM, at, template, read)
 
 
 def _rows(box, lang, most):
