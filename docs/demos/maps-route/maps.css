@@ -1,0 +1,32 @@
+/* The window, the map and the demo's own things around the sidebar (sidebar.css), over desk.css */
+:root { --solid: #171822; --raised: #1f202e; --line: #252636; --divider: rgba(37, 38, 54, .9); --rowhover: rgba(53, 37, 61, .45); --faint: #6a6074; --title: #fff; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; outline: none; }
+p, h2, h3, h4, dl, dd { margin: 0; } em, i, s, u { font-style: normal; text-decoration: none; }
+#stage { position: fixed; top: calc(var(--top-h) + 10px); bottom: calc(var(--bar-h) + 10px); left: 10px; right: 10px; display: flex; gap: 12px; justify-content: center; }
+#window { position: relative; flex: 1; min-width: 0; display: flex; overflow: hidden; background: var(--solid); border: 2px solid var(--primary); border-radius: 6px; --inset: 14px; }
+#window.compact { --inset: 8px; }
+#map { position: relative; flex: 1; min-width: 0; background: #20212e; overflow: hidden; }
+#window.one #side { width: 100%; } #window.one:not(.nonav) #map, #window.nonav #side { display: none; }
+#map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lake { fill: #181a29; } .road { fill: none; stroke: #2f3043; stroke-width: 4; } .land text { fill: #6a6980; font-size: 13px; text-anchor: middle; }
+.curve { fill: none; stroke: none; stroke-width: 6; stroke-linecap: round; pointer-events: none; } .curve.other { stroke: #56566e; pointer-events: stroke; cursor: pointer; } .curve.on { stroke: var(--primary); }
+.mark svg.icon { overflow: visible; } .mark[data-act] { cursor: pointer; }
+.mark.end rect { fill: var(--primary); stroke: var(--solid); stroke-width: 2; } .mark.end text { fill: var(--solid); font-size: 13px; font-weight: 600; text-anchor: middle; } .mark.end .name { fill: var(--title); text-anchor: start; paint-order: stroke; stroke: #20212e; stroke-width: 4px; }
+.charger circle { fill: var(--solid); stroke: var(--ok); stroke-width: 2; } .charger { color: var(--ok); } .charger.taken { color: #ebd05b; } .charger.taken circle { stroke: #ebd05b; } .charger.maybe circle { stroke-dasharray: 5 3; }
+.traffic circle { fill: var(--solid); stroke: currentColor; stroke-width: 1.5; } .traffic.warning { color: var(--warning); } .traffic.danger { color: var(--danger); }
+.ring circle { fill: none; stroke: var(--title); stroke-width: 2; } .idea { color: var(--solid); } .idea circle { fill: var(--accent); }
+
+#chip, #tile { position: absolute; border-radius: 12px; background: var(--solid); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(0, 0, 0, .4); }
+#chip { display: none; left: 12px; bottom: 40px; max-width: calc(100% - 24px); padding: 0 6px 0 14px; } .nonav #chip { display: block; }
+.crow { min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; } .crow b { flex: 1; font-weight: 600; color: var(--title); white-space: pre; overflow: hidden; text-overflow: ellipsis; } .crow > svg { color: var(--accent); flex: none; } .crow.under { min-height: 40px; padding-bottom: 12px; gap: 6px; cursor: default; }
+#chip .menu { top: auto; bottom: 34px; }
+#tile { display: none; right: 16px; top: 16px; width: 280px; max-width: calc(100% - 32px); padding: 14px 16px; } #tile.on { display: block; } #tile h3 { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; color: var(--title); } #tile h3 svg { color: var(--accent); flex: none; } #tile p { margin-top: 4px; font-size: 12px; color: var(--dim); } #tile div { margin-top: 12px; display: flex; gap: 8px; align-items: center; }
+#toast { position: absolute; left: 50%; bottom: 18px; translate: -50% 12px; z-index: 20; display: flex; gap: 14px; max-width: 90%; padding: 10px 16px; border-radius: 10px; background: var(--raised); border: 1px solid var(--border); font-size: 13px; color: var(--title); opacity: 0; pointer-events: none; transition: .18s; } #toast.on { opacity: 1; translate: -50% 0; pointer-events: auto; } #toast button { color: var(--accent); font-weight: 600; }
+#tip { position: fixed; z-index: 60; max-width: 280px; padding: 6px 10px; border-radius: 8px; background: var(--raised); border: 1px solid var(--border); font-size: 12px; line-height: 17px; color: var(--text); opacity: 0; pointer-events: none; } #tip.on { opacity: 1; transition: opacity .12s .35s; } #tip kbd { margin-left: 8px; }
+kbd { font: 11px var(--font); padding: 1px 5px; border-radius: 5px; background: rgba(148, 134, 163, .18); color: inherit; white-space: nowrap; }
+
+/* What isn't the app's: the notes beside it, the bottom bar's choices, the keys */
+#notes { width: 310px; flex: none; overflow-y: auto; scrollbar-width: none; padding: 22px 24px; border-radius: 6px; background: rgba(11, 11, 13, .88); font-size: 13px; line-height: 19px; color: var(--muted); } #notes[hidden] { display: none; }
+#notes h2 { margin-bottom: 8px; font-size: 17px; font-weight: 600; color: var(--title); } #notes h3 { margin: 20px 0 8px; font-size: 13px; font-weight: 600; color: var(--accent); } #notes dt { color: var(--text); font-weight: 500; } #notes dd { margin: 1px 0 9px; color: var(--dim); }
+.choice { display: flex; align-items: center; gap: 2px; margin-right: 14px; font-size: 12.5px; white-space: nowrap; } .choice span { margin: 0 6px; color: var(--dim); } .choice button { height: 26px; padding: 0 9px; border-radius: 8px; } .choice button:hover { background: var(--hover); } .choice .on { background: var(--bar-ws-bg); color: #fff; } #bottombar .right .choice { margin: 0; }
+#keys { position: fixed; inset: 0; z-index: 70; display: none; place-items: center; background: rgba(11, 11, 13, .6); } #keys.on { display: grid; } #keys .card { width: 440px; padding: 24px 28px; border-radius: 14px; background: var(--solid); border: 1px solid var(--border); } #keys h2 { margin: 0 0 12px; font-size: 16px; color: var(--title); } #keys dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; font-size: 13px; margin-bottom: 18px; } #keys dt { color: var(--accent); } 

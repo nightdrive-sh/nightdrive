@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Maps – a clearer sidebar for a route (#6079)</title>
+<!--
+  A design demo for the sidebar Maps has while a route is open (plugins/maps/app/RoutePane.qml and what is under it): too much
+  at once, all of one weight, the charging told in four places. #6075 builds the way picked here. The sidebar has its real
+  width (300 px); the map beside it is only a stage. Places, roads, chargers and road works are made up.
+  The ways differ in how they are put together, not in colours (the bottom bar, or V):
+    rows    the ways a line each, then one row a matter (charging, road works, steps) that a click opens; recommended
+    line    the places, charging stops and road works on one line, in the order they come
+    pages   the route and its time on top, under them one page at a time: Route, Charging, Steps
+    now     as it was on 26.12.2026, to compare with
+  In all of the new ones (agreed 26.12.2026): a red icon, "Requires charging", in place of "No charge" and "Not enough
+  charge: …" (#6075); Steps and Chargers closed at first (#6077). Where each thing of today's sidebar went is told in the
+  notes beside the window (I hides them; views.js, `where`).
+  Jari picked: not yet.
+  The bottom bar also has the routes (long, short, four places, long names) and the window's width.
+  For pictures: ?view= &route=long|short|four|names &mode=car|bike|foot &width=860|420 &start=80 &winter=off &added (the
+  charging stops on the route) &open=charging|charging/all|chargers|steps|traffic &page=charging|steps &ends &more &idea=food
+  &cur=way:1 (the keys' row) &nav=off (narrow: the map) &notes=off.
+  Keys: ? shows them. Files: data.js the routes, trip.js the state and what follows from it (charge, stops, steps), parts.js
+  rows and buttons, views.js the sidebars, map.js the map, app.js the window and keys; sidebar.css and maps.css.
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="maps.css">
+<link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="stage"><div id="window"><div id="side"></div><div id="map"></div><div id="toast"></div></div><div id="notes"></div></div>
+<div id="tip"></div>
+<div id="keys"><div class="card"><h2>Keys</h2><dl>
+  <dt>j k ↑ ↓</dt><dd>Through what shows</dd><dt>⏎ &nbsp;l h</dt><dd>Pick the way; open, close the row</dd><dt>1–3</dt><dd>The ways</dd><dt>m</dt><dd>Car, Bike, Walk</dd><dt>b</dt><dd>Reverse the route</dd><dt>n</dt><dd>Add a stop, or accept the one suggested</dd><dt>⇧E ⇧F ⇧K</dt><dd>Suggest charging, food, a cafe</dd><dt>⇧X</dt><dd>Another suggestion</dd><dt>⇧N</dt><dd>Add the charging stops</dd><dt>&lt; &gt;</dt><dd>Less, more charge at start</dd><dt>⇧W</dt><dd>Winter on or off</dd><dt>e &nbsp;⇧S</dt><dd>Chargers, Steps (⇧S is new)</dd><dt>d</dt><dd>Remove the stop</dd><dt>⌥↑ ⌥↓</dt><dd>Move it</dd><dt>⌘Z</dt><dd>Undo</dd><dt>Tab</dt><dd>Sidebar or map</dd><dt>Esc</dt><dd>Close what is open</dd></dl>
+  <h2>The demo’s own</h2><dl><dt>v</dt><dd>The next sidebar</dd><dt>i</dt><dd>The notes</dd></dl></div></div>
+<script src="data.js"></script>
+<script src="trip.js"></script>
+<script src="parts.js"></script>
+<script src="views.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
