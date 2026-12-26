@@ -19,7 +19,8 @@ Item {
     property var offers: []             // the places an empty field shows: Home and Work for a route's end
     property var kinds: []              // the services it offers (Services), as buttons while the field is empty
     property var kindsOf: null          // function(text): those a text names, offered over what is found
-    property int chip: -1               // the button the arrows are on
+    property var kindUse: null          // their order, by use (KindUse)
+    property var ordered: []            // … as it was when they came into sight: it holds until they go
     property bool given: false          // the words are an address given to the app, not a kind
     readonly property var named: words && kindsOf && !given ? kindsOf(words).map(k => ({ name: k.label, kind: "Show on the map", brief: "", glyph: k.glyph, service: k })) : []
     readonly property var shown: words ? named.concat(found) : offers
@@ -32,7 +33,7 @@ Item {
     readonly property bool answered: foundFor === words && foundFor !== ""
     readonly property bool open: field.activeFocus && (chips || words ? !words || words.length > 1 && (shown.length > 0 || trouble !== "" || answered) : offers.length > 0)
     onWordsChanged: { given = false; if (!words) index = 0 }
-    onChipsChanged: chip = -1
+    onChipsChanged: { if (chips) ordered = kindUse ? kindUse.order(kinds) : kinds; buttons.index = -1; buttons.all = false }
     onOffersChanged: if (!words) index = 0
 
     property string hint: "Search for a place or address"
@@ -66,7 +67,7 @@ Item {
         index = i
         if (shown[i].service) kindPicked(shown[i].service); else picked(shown[i])
     }
-    function enter() { if (chips) { if (chip >= 0) kindPicked(kinds[chip]) } else if (answered || !words || index < named.length) go(index); else { first = true; ask() } }
+    function enter() { if (chips) { if (buttons.index >= 0) buttons.press(buttons.index) } else if (answered || !words || index < named.length) go(index); else { first = true; ask() } }
 
     height: field.height + 14 + (chips ? buttons.height + 14 : open ? list.height + 9 : 0)
     clip: false
@@ -93,7 +94,7 @@ Item {
             const side = e.key === Qt.Key_Right ? 1 : e.key === Qt.Key_Left ? -1 : d
             if (root.chips && side && plain) {
                 e.accepted = true
-                root.chip = Math.max(0, Math.min(root.kinds.length - 1, root.chip + side))
+                buttons.index = Math.max(0, Math.min(buttons.count - 1, buttons.index + side))
             } else if (d && plain) {
                 e.accepted = true
                 if (root.open && root.shown.length) root.index = Math.max(0, Math.min(root.shown.length - 1, root.index + d))
@@ -124,7 +125,7 @@ Item {
     KindChips {
         id: buttons
         visible: root.chips
-        c: root.c; kinds: root.chips ? root.kinds : []; index: root.chip
+        c: root.c; kinds: root.chips ? root.ordered : []
         x: 14; y: field.y + field.height + 11
         width: parent.width - 28
         onPicked: kind => root.kindPicked(kind)

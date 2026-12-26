@@ -18,15 +18,17 @@ export const drawn = (wide, high, draw) => {
 export const family = name => `"${name.replace(/["\\]/g, '')}"`
 
 // The middle of a text's ink from where it is written, for a font of 1 px. From its own pixels, big: measureText's box goes by
-// the points its curves are drawn from, which on an icon (a house's roof) are outside its ink
+// the points its curves are drawn from, which on an icon (a house's roof) are outside its ink. Nor is the canvas as big
+// as that box: WebKit gives an icon written by its name (the font's ligature "house") no height at all, so no ink was found and
+// the icon went to its disc's upper right (#6036)
 const BIG = 200, middles = new Map()
 function middleOf(text, { weight = 400, family }) {
     const font = `${weight} ${BIG}px ${family}`, key = font + text
     if (middles.has(key)) return middles.get(key)
     const canvas = document.createElement('canvas'), g = canvas.getContext('2d', { willReadFrequently: true })
     g.font = font
-    const box = g.measureText(text), left = Math.ceil(box.actualBoundingBoxLeft) + 2, up = Math.ceil(box.actualBoundingBoxAscent) + 2
-    const wide = canvas.width = Math.max(1, left + Math.ceil(box.actualBoundingBoxRight) + 2), high = canvas.height = Math.max(1, up + Math.ceil(box.actualBoundingBoxDescent) + 2)
+    const left = BIG / 2, up = BIG * 1.5
+    const wide = canvas.width = Math.ceil(g.measureText(text).width) + BIG, high = canvas.height = BIG * 2
     g.font = font           // the new size cleared it
     g.fillText(text, left, up)
     const { data } = g.getImageData(0, 0, wide, high)

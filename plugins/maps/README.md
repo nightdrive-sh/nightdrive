@@ -62,7 +62,7 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 
 ## Services nearby
 
-The empty search (`/`) has a button for each kind: restaurants, cafes, petrol stations, groceries, pharmacies, parking, hotels, cash machines and toilets, and the [charging points](#charging-points). `↓` and `→` choose, `⏎` picks. Typing a kind's name does too, in English or Finnish (*petrol station*, *huoltoasema*, *bensa*).
+The empty search (`/`) has a button for each kind: restaurants, cafes, petrol stations, groceries, pharmacies, parking, hotels, cash machines and toilets, and the [charging points](#charging-points). `↓` and `→` choose, `⏎` picks. Those you pick most on this computer come first, *More…* opens the rest, and with [your electric car](#your-electric-car) chosen the charging points are always among the first. Typing a kind's name does too, in English or Finnish (*petrol station*, *huoltoasema*, *bensa*).
 
 - All in the map's view are on the map, those closed now faint, and the 50 nearest in the sidebar. The distance is from you when [your location](#where-you-are) is on the map, else from its middle.
 - Once the map shows somewhere else, *Search this area* (`a`) looks there. Too large an area has to be zoomed in first, which the same button does.

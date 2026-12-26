@@ -2,6 +2,7 @@
 // nothing else needs. Its tiles come through mapsnet.js and are kept (mapscache.js): one of the map's present version is
 // shown from here, one of an older version only when there is no connection.
 import { store } from "./api.js";
+import { glyphText } from "./glyph.js";
 import { request } from "./mapsnet.js";
 import { keep, kept } from "./mapscache.js";
 import { lang } from "./mapsfind.js";
@@ -144,7 +145,7 @@ store.listeners.push(() => queueMicrotask(() => {
 }));
 
 export const pin = at => maps?.pin(at && { lng: at.lng, lat: at.lat });
-export const marks = list => maps?.marks(list.map(p => ({ key: p.key, name: p.name, glyph: p.glyph || "star", lng: p.lng, lat: p.lat })));
+export const marks = list => maps?.marks(list.map(p => ({ key: p.key, name: p.name, glyph: glyphText(p.glyph) || glyphText("star"), lng: p.lng, lat: p.lat })));
 // The services searched for and the charging points (mapsnear.js), as the map's `maps` takes them: services, service, chargers, charger;
 // and where the device is (mapshere.js): here
 export const layer = (name, given) => maps?.[name](given);

@@ -22,11 +22,13 @@ import * as H from "./mapshere.js";
 import * as M from "./mapsmap.js";
 import { creditHtml, factsHtml, isOne, need } from "./mapscharging.js";
 import * as near from "./mapsnear.js";
+import * as kinds from "./mapskinds.js";
 
 const TYPING_MS = 300;         // a pause in the typing before the service is asked, a little over the desktop's
 const NARROW_PX = 1000;        // the frame narrower than this: the sidebar a drawer
 const WIDE_PX = 700;           // the map this wide has its search and card at the left, over it
 const CARD_PX = 380;
+const LOW_PX = 240, BESIDE_PX = 560;    // lower than this (a phone on its side, its keyboard up) and at least so wide: what is found is beside the field
 const STREET = 16, AROUND = 13;         // how close the map goes to where the device is: alone, and with services or charging points (a phone: 2 km across; the widest iPad still within a search's tiles)
 const HINT = "Search for a place or address";
 let closing = 0;
@@ -56,8 +58,17 @@ export function openMaps(place) {
   const body = el.querySelector(".mv-body"), card = el.querySelector(".mv-card");
   // The drawer isn't dragged out over the map, whose drags are its own: .mv-edge is only the swipe back's
   view = { el, body, place: null, words: "", found: [], drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX, list: el.querySelector(".mv-edge") }) };
-  new ResizeObserver(() => body.classList.toggle("wide", body.clientWidth >= WIDE_PX)).observe(body);
-  body.classList.toggle("wide", body.clientWidth >= WIDE_PX);
+  const shape = () => {
+    body.classList.toggle("wide", body.clientWidth >= WIDE_PX);
+    body.classList.toggle("low", body.clientHeight < LOW_PX && body.clientWidth >= BESIDE_PX);
+  };
+  new ResizeObserver(shape).observe(body);
+  shape();
+  // The panel over the field ends under the map's credit, however many lines that has
+  const credit = body.querySelector(".mv-credit"), found = body.querySelector(".mv-found");
+  new ResizeObserver(() => body.style.setProperty("--credit", `${credit.offsetHeight}px`)).observe(credit);
+  let foundWide = 0;
+  new ResizeObserver(() => { if (found.clientWidth !== foundWide) { foundWide = found.clientWidth; kinds.lay(found); } }).observe(found);
   el.addEventListener("click", click);
   edgeSwipe(el, back);
   el.addEventListener("leave", back);         // the top bar's ← (viewbar.js)
@@ -71,7 +82,7 @@ export function openMaps(place) {
     blur();
     const words = tidy(field.value);
     const kind = !view.giving && near.named(words)[0];
-    if (kind) return pickKind(kind);
+    if (kind) { kinds.count(kind); return pickKind(kind); }
     if (words === view.words && view.found.length) return result(0);
     if (words !== view.words || view.answered || view.wrong || view.asked?.signal.aborted) search(words);
     view.first = true;
@@ -248,6 +259,7 @@ const tidy = text => text.trim().replace(/\s+/g, " ");
 // The search is over: no pause's search nor an answer on its way opens or covers anything any more
 function endSearch() {
   view.searching = view.typed = view.first = false;
+  kinds.close();
   view.asked?.abort();
 }
 async function search(text) {
@@ -307,10 +319,9 @@ function giveDone() {
 
 const rowHtml = (p, at) => `<button class="af-item" ${at}>${glyph(p.glyph || "map-pin")}<span class="af-t"><b>${esc(p.name)}</b>${
   [p.kind, p.brief].some(Boolean) ? `<span>${esc([p.kind, p.brief].filter(Boolean).join(" · "))}</span>` : ""}</span></button>`;
-const chipsHtml = () => `<div class="mv-kinds">${near.kinds.map(k => `<button class="pill" data-kind="${k.id}">${glyph(k.glyph)}<span>${esc(k.label)}</span></button>`).join("")}</div>`;
 const kindRow = k => `<button class="af-item" data-kind="${k.id}">${glyph(k.glyph)}<span class="af-t"><b>${esc(k.label)}</b><span>Show on the map</span></span></button>`;
 function foundHtml() {
-  if (!view.words) return view.giving ? "" : chipsHtml() + data.places.map((p, i) => rowHtml(p, `data-own="${i}"`)).join("") + recents().map(p => rowHtml(p, `data-recent="${data.recents.indexOf(p)}"`)).join("");
+  if (!view.words) return view.giving ? "" : kinds.html(near.kinds) + data.places.map((p, i) => rowHtml(p, `data-own="${i}"`)).join("") + recents().map(p => rowHtml(p, `data-recent="${data.recents.indexOf(p)}"`)).join("");
   return (view.giving ? [] : near.named(view.words)).map(kindRow).join("") + view.found.map((p, i) => rowHtml(p, `data-found="${i}"`)).join("") +
     (view.wrong ? `<p class="mv-none">${esc(view.wrong)}</p>` : view.answered && !view.found.length ? '<p class="mv-none">Nothing found.</p>' : "");
 }
@@ -361,6 +372,7 @@ function render() {
   const found = body.querySelector(".mv-found"), html = view.searching ? foundHtml() : "";
   found.hidden = !html;
   put(found, "found", html);
+  kinds.lay(found);
   const card = body.querySelector(".mv-card");
   card.hidden = !place || !!view.searching;
   body.classList.toggle("carded", !card.hidden);
@@ -401,7 +413,12 @@ function click(e) {
     near.close();
     return render();
   }
-  if (at("kind")) return pickKind(near.kinds.find(k => k.id === at("kind")));
+  if (at("kinds")) { kinds.toggle(); return render(); }
+  if (at("kind")) {
+    const kind = near.kinds.find(k => k.id === at("kind"));
+    kinds.count(kind);
+    return pickKind(kind);
+  }
   if (near.on() && near.click(e.target)) return;
   if (at("forget")) {
     const p = data.recents[at("forget")], undo = forget(p);

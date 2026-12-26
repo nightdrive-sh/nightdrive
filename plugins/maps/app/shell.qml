@@ -128,6 +128,7 @@ ShellRoot {
             if (clicked) map.clear(q); else map.toSee(q)
         }
         Services { id: services; lookup: lookup; view: map.view; wide: map.width; high: map.height; here: here.spot; secret: map.went !== null; watched: content.Window.active }
+        KindUse { id: kindUse }
         // Charging points --------------------------------------------------------------------------------------------
         property bool besides: false        // a route's chargers were asked for in its steps' place
         readonly property bool charging: besides && chargers.on && chargers.byCar && !!route.way
@@ -468,8 +469,8 @@ ShellRoot {
                     hint: route.picking ? (route.picking === "stop" ? "Where to stop? Or click the map" : route.picking === "from" ? "Where from? Or click the map" : "Where to? Or click the map") : "Search for a place or address"
                     routes: !route.open
                     offers: route.picking ? (route.picking === "from" ? [{ name: "My location", kind: "", brief: "", glyph: "locate-fixed", here: true, lat: 0, lng: 0 }] : []).concat(favourites.list.filter(f => f.which && !route.unfit(f))) : []
-                    kinds: route.picking ? [] : services.kinds; kindsOf: route.picking ? null : services.named
-                    onKindPicked: kind => win.startServices(kind)
+                    kinds: route.picking ? [] : services.kinds; kindsOf: route.picking ? null : services.named; kindUse: kindUse
+                    onKindPicked: kind => { kindUse.count(kind); win.startServices(kind) }
                     onRouteAsked: stops.start(null)
                     onPicked: place => { if (route.picking) { stops.give(place); return } keys.toList(); if (place.key) win.goFavourite(place); else lookup.pick(place) }
                 }

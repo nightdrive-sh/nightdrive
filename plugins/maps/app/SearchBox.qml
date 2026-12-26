@@ -14,6 +14,7 @@ AppFloatCard {
     property alias routes: finder.routes
     property alias kinds: finder.kinds
     property alias kindsOf: finder.kindsOf
+    property alias kindUse: finder.kindUse
     readonly property alias shown: finder.shown
     readonly property alias index: finder.index
     readonly property alias open: finder.open

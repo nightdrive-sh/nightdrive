@@ -46,14 +46,34 @@ class Services(unittest.TestCase):
     def test_a_kind_from_the_empty_search(self):
         app = self.open()
         app.press("/")
-        self.assertIn("Petrol stations", app.state()["texts"])
+        texts = app.state()["texts"]
+        self.assertIn("Restaurants", texts)
+        self.assertIn("More…", texts)
+        self.assertNotIn("Toilets", texts, "about two rows of them")
         self.assertEqual(self.asked, [], "nothing is asked before a kind is picked")
         app.press("Return")
         self.assertEqual(self.services(app), {}, "no button is picked by itself")
-        app.press("Right", "Right", "Down", "Return")
+        # To More… at the end, and ⏎ leaves the arrows on the first one it brings
+        app.press(*["Right"] * 9, "Return")
+        texts = app.until(lambda s: "Toilets" in s["texts"])["texts"]
+        self.assertIn("Less", texts)
+        self.assertEqual(self.asked, [])
+        app.press(*["Left"] * 9, "Right", "Right", "Down", "Down", "Return")       # restaurant, cafe, grocery, parking, fuel
         self.found(app, "Pump")
         texts = app.until(lambda s: "Open 24 hours" in s["texts"])["texts"]
         self.assertIn("1 found, by distance from the map's middle", texts)
+
+    def test_the_most_used_come_first(self):
+        app = self.open()
+        app.press("/")
+        app.press(*["Right"] * 5, "Return")
+        self.found(app, "Pump")
+        self.assertEqual(json.loads((app.home / ".local/state/maps/kinds.json").read_text()), {"fuel": 1})
+        app.press("Escape", "/")
+        app.until(lambda s: "More…" in s["texts"])
+        self.assertNotIn("Toilets", app.state()["texts"], "short again")
+        app.press("Right", "Return")
+        self.found(app, "Pump")
 
     def test_the_list_its_card_and_open_now(self):
         app = self.open()

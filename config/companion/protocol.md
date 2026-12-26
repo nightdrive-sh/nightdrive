@@ -602,7 +602,8 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   IndexedDB (`web/mapscache.js`), an older one used when there is no connection.
 - **Services nearby** (`web/mapsnear.js`, `mapsservices.js`, #6021) are read from the map's own tiles, at most 40 a search (the
   window's 100 would be some 20 MB in a big city), when a kind is picked or the area searched again; the 50 nearest ones'
-  hours come in one request to Nominatim and are kept for a week.
+  hours come in one request to Nominatim and are kept for a week. The buttons' order (`web/mapskinds.js`) is by how often each has been
+  picked on the device, in `localStorage`, by the window's own rule (`plugins/maps/app/ServiceKinds.js`, shared).
 - **Charging points** (`web/mapscharging.js`, `mapsafirnet.js`): the whole country at once, so Fintraffic doesn't learn where the
   user looks, and nothing before they are turned on or one's card opens. Places and prices (1.7 MB on the way) are kept for a
   day, read in a worker as they are 41 MB of JSON; the states come whole (0.6 MB) once an hour, and each minute they
