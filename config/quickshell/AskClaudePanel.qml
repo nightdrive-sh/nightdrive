@@ -271,7 +271,7 @@ Item {
                 // What Hyper Space gathered (askClaude offer, #5156): offered, not attached
                 offerText: capture.offered !== "" && !p.needs && !p.windowed ? capture.offerText : ""
                 offerGlyph: capture.offerGlyph
-                offerMenu: capture.offered !== "" && capture.others().length > 0
+                offerMenu: capture.offered !== "" && capture.others(-1).length > 0
                 onOfferTaken: { capture.takeOffer(); field.edit.forceActiveFocus() }
                 onOfferMenuRequested: anchor => capture.openMenu(-1, anchor)
             }
@@ -363,8 +363,8 @@ Item {
         }
         else p.refuse()
     }
-    // What hypr/scripts/send-capture gathered in dir (askClaude attach, About this window, #4441): the part that goes by default as a
-    // piece, the rest in its menu (AskClaudeCapture). "nothing" when it gathered nothing at all
+    // What hypr/scripts/send-capture gathered in dir (askClaude attach, About this window, #4441): the window's picture as
+    // a piece, the rest in its menu (AskClaudeCapture). "nothing" when it gathered nothing at all
     AskClaudeCapture {
         id: capture
         pieces: p.pieces

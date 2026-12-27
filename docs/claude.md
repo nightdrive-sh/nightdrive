@@ -117,8 +117,10 @@ until you do. Write your question, and Enter sends both.
 
 - **The offer's ▾**, and the attached piece's (or a right click), offer the rest instead: a screenshot of the window, an
   older selection, the clipboard's text.
-- **Launcher › Tools › Ask Claude about this window** attaches at once, and with nothing selected opens that list by
-  itself. It also takes the files selected in Nautilus or another file manager, whose copy the offer doesn't use. A new conversation's **About this window** attaches the window's screenshot.
+- **Launcher › Tools › Ask Claude about this window** attaches a picture of the window under the launcher, named by its
+  title. Nothing selected or copied goes by itself: that is in the piece's ▾, with the files selected in Nautilus or
+  another file manager too, whose copy the offer doesn't use. Run again over the same window, the new picture replaces
+  the earlier one; another window's is added beside it, and only the latest window's piece has the ▾.
 - **A picture pasted** into the field (⌘V) and **files dropped** on it go with the next request too, each with its ×.
   Files dropped on the bottom bar's **Ask Claude** open it with them attached, ready for your question.
 - **Claude reads only those**, through its `ask_attachment` tool. For a Claude Code session, copy the piece and paste it

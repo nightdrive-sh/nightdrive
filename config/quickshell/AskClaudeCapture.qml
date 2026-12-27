@@ -3,17 +3,16 @@ import Quickshell
 import Quickshell.Io
 import qs.kit as Kit
 
-// What hypr/scripts/send-capture gathered from the window, as a piece above Ask Claude's field (AskClaudePanel: askClaude
-// attach DIR, #4441: About this window; it was the launcher's Send to Claude level till then), or offered there first
-// (askClaude offer DIR: Hyper Space, #5156; ⌘⌃C attached it at once till then). An offer is the files selected in a
-// file manager, else text selected in the last minute, else the clipboard's picture (AskClaudeOffer shows it); it goes
-// only when taken (Tab or a click), and its ▾ has the other parts instead. Clipboard text isn't offered: ⌘V pastes it.
-// The part that goes by default: the files selected in a file manager, else text selected in the last minute in that
-// window (PrimaryWatch.qml), else the clipboard's picture, else its text. Never on its own: a selection older than
-// that, a screenshot, or clipboard text that looks like a password, a code or a card number (send-capture marks it); a
-// password manager's copy isn't read at all. With meta's prefer "screenshot" (send-capture --shot: the start's About
-// this window, #4945) the screenshot goes instead; without one, nothing goes by default. The rest is in the piece's menu (its ▾, or a right click: Instead), and
-// when nothing goes by default that menu opens by itself over the field, Esc leaving the card without a piece.
+// What hypr/scripts/send-capture gathered from a window, as a piece above Ask Claude's field (AskClaudePanel), two ways:
+// - askClaude attach DIR (Launcher › Tools › Ask Claude about this window): the window's picture, under its title, and
+//   nothing else by itself (#6104). Run again over the same window, the new picture takes the earlier piece's place;
+//   another window's gets a piece of its own. With no picture nothing is attached: a notification says so, and the
+//   menu of the other parts opens over the field, Esc leaving it without a piece.
+// - askClaude offer DIR (Hyper Space, #5156): offered first (AskClaudeOffer shows it), attached only when taken (Tab or
+//   a click): the files selected in a file manager, else text selected in the last minute in that window
+//   (PrimaryWatch.qml), else the clipboard's picture. Clipboard text isn't offered: ⌘V pastes it.
+// The other parts are in the ▾ of the offer or the piece (or a right click: Instead). Text on the clipboard that looks
+// like a password, a code or a card number says so there (send-capture marks it); a password manager's copy isn't read.
 // A part's kind is draft.py capture's: files | selection | clipboard | image | screenshot.
 Item {
     id: cap
@@ -26,12 +25,11 @@ Item {
     property string dir: ""
     property var meta: ({})
     property var sources: []            // what there is: ids from info, in their order
-    property string source: ""          // the one the piece is; "" = none
     property bool offering: false       // an offer waits above the field (offer())
     property bool taking: false         // its part is on the way (draft.py): a second Tab or click mustn't take it twice
     // What the offer takes: one of the parts Hyper Space offers. With none of them there is no offer: a chip on every
-    // open for the clipboard's text or the window's screenshot was noise; those stay in About this window (the start's
-    // suggestion, Launcher › Tools)
+    // open for the clipboard's text or the window's screenshot was noise; those are in the ▾, and the
+    // screenshot is what About this window attaches (Launcher › Tools)
     readonly property string offered: offering ? sources.find(x => x === "files" || x === "selection" || x === "image") || "" : ""
     readonly property string windowName: meta.title || meta.class || "the window"
     readonly property string offerText: offered === "files" ? (fileCount === 1 ? "Attach " + firstFile.replace(/^.*\//, "") : "Attach " + fileCount + " files")
@@ -57,7 +55,10 @@ Item {
 
     function load() {
         metaFile.path = ""; metaFile.path = dir + "/meta.json"
-        try { meta = JSON.parse(metaFile.text()) } catch (e) { meta = {}; sources = []; source = ""; return }
+        try { meta = JSON.parse(metaFile.text()) } catch (e) { meta = {} }
+        // The folder has one window's parts at a time: a piece from an earlier one has nothing left to change to
+        if (pieces.files.some(f => f.menu && f.addr !== meta.addr))
+            pieces.files = pieces.files.map(f => f.menu && f.addr !== meta.addr ? Object.assign({}, f, { menu: false }) : f)
         const files = meta.files > 0 ? read("files").split("\n").filter(f => f !== "") : []
         fileCount = files.length
         firstFile = files.length ? files[0] : ""
@@ -67,26 +68,25 @@ Item {
         sources = [files.length ? "files" : "", fresh ? "selection" : "", meta.clip === "image" ? "image" : "",
                    clipText ? "clipboard" : "", !fresh && primary ? "oldselection" : "",
                    meta.clip === "secret" ? "secret" : "", meta.shot ? "screenshot" : ""].filter(x => x !== "")
-        // Asked for the screenshot and there is none (grim failed): nothing goes on its own, the menu opens instead of
-        // the clipboard slipping in under the window's name (review)
-        source = meta.prefer === "screenshot" ? (meta.shot ? "screenshot" : "")
-               : sources.find(x => x !== "oldselection" && x !== "secret" && x !== "screenshot") || ""
     }
 
-    // The capture in dir as a piece: "ok", or "nothing" when it gathered nothing at all
+    // The window's picture in dir as a piece: "ok", or "nothing" when it gathered nothing at all
     function attach(d) {
         dir = d
         offering = false
         load()
-        if (source !== "") take(source, -1)
-        else if (sources.length) menuLater.restart()
+        menuLater.stop()
+        if (meta.shot) take("screenshot", -1, true)
+        else {
+            notice.show("There is no picture of " + windowName + ".")
+            if (sources.length) menuLater.restart()
+        }
         return sources.length ? "ok" : "nothing"
     }
     // The capture in dir offered above the field, nothing taken yet: "ok", or "nothing" (no offer) when it gathered nothing
     function offer(d) {
         dir = d
         load()
-        source = ""
         offering = sources.length > 0
         return offered !== "" ? "ok" : "nothing"
     }
@@ -99,28 +99,36 @@ Item {
     }
     // Gone unused: the card closed, and the next Hyper Space gathers again
     function dropOffer() { offering = false; taking = false }
-    // The part id as a piece: in place of piece i (Instead), or added (i < 0)
-    function take(id, i) {
+    // The part id as a piece: in place of piece i (Instead), or added (i < 0). about: it is About this window's, and
+    // takes the place of that window's earlier one; a piece keeps the mark when another part is chosen instead of it.
+    // What you attached yourself (⌘V, a drop, +, Hyper Space's offer) has no mark, so it stays
+    function take(id, i, about) {
+        const addr = meta.addr
+        const old = i >= 0 ? pieces.files[i] : null
+        const mark = about === true || (old && old.about === true)
         cli.run(["capture", "--json", "--", dir, info[id].kind], (d, err) => {
             taking = false
             if (!d) { notice.show(err); return }
-            const got = d.pasted.map(f => Object.assign({}, f, { menu: true }))
-            source = id
+            const got = d.pasted.map(f => Object.assign({}, f, { menu: addr === meta.addr, addr: addr, part: id, about: mark }))
             offering = false            // taken: the piece is there now, with its own ▾
-            const at = i >= 0 && pieces.files[i] && pieces.files[i].menu ? i : -1
-            if (at >= 0) { pieces.remove(at); pieces.files = pieces.files.slice(0, at).concat(got, pieces.files.slice(at)) }
+            // By path, as the row may have changed meanwhile
+            const gone = pieces.files.filter(f => about === true ? f.about && f.addr === addr : old && f.path === old.path)
+            const at = gone.length ? pieces.files.indexOf(gone[0]) : -1
+            for (const g of gone) pieces.remove(pieces.files.findIndex(f => f.path === g.path))
+            if (at >= 0) { pieces.files = pieces.files.slice(0, at).concat(got, pieces.files.slice(at)); pieces.pasted() }
             else pieces.take(got)
         })
     }
-    // The other parts, as the menu's rows
-    function others() {
-        return sources.filter(x => x !== source && x !== offered).map(x => ({ id: x, text: info[x].name, glyph: info[x].glyph, section: "Instead" }))
+    // The other parts than piece i's (or the offer's), as the menu's rows
+    function others(i) {
+        const own = i >= 0 && pieces.files[i] ? pieces.files[i].part : offered
+        return sources.filter(x => x !== own).map(x => ({ id: x, text: info[x].name, glyph: info[x].glyph, section: "Instead" }))
     }
     // The menu over piece i (its ▾ or a right click: ClaudePaste.menuRequested), or over anchor with no piece yet (i < 0)
     function openMenu(i, anchor) {
-        const rows = others()
+        const rows = others(i)
         if (!rows.length) return
-        menu.title = i < 0 && !offering ? "Nothing selected in " + windowName + ": attach" : ""
+        menu.title = i < 0 && !offering ? "No picture of " + windowName + ": attach instead" : ""
         menu.replacing = i
         menu.open(anchor, i < 0 ? rows.map(r => Object.assign({}, r, { section: "" })) : rows)
     }

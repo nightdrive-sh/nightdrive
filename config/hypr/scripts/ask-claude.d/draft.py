@@ -139,7 +139,10 @@ def cmd_capture(d, kind):
     if kind == "image":
         return [piece(keep(f"clipboard-{stamp()}.png", read("clipboard.png")))]
     if kind == "screenshot":
-        return [piece(keep(f"{title_name(title or 'Window')}.png", read("window.png")))]
+        # The window's title names it for Claude and in the field. The time keeps a newer picture of the same window
+        # apart from the one it replaces (#6104), which is still there while this one is kept
+        where = title_name(title or "Window")
+        return [piece(keep(f"{where} {stamp()}.png", read("window.png")), label=where)]
     die(f"capture: unknown kind {kind!r}", 2)
 
 

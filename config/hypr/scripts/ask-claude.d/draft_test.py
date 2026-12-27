@@ -100,7 +100,9 @@ class Draft(unittest.TestCase):
         [img] = self.draft_cmd("capture", "--", str(d), "image")["pasted"]
         self.assertTrue(img["image"] and img["name"].startswith("clipboard-"))
         [shot] = self.draft_cmd("capture", "--", str(d), "screenshot")["pasted"]
-        self.assertEqual(shot["name"], "Files.png")
+        # The window's title names it, in the field and for Claude (#6104)
+        self.assertEqual(shot["label"], "Files")
+        self.assertRegex(shot["name"], r"^Files \d{4}-\d\d-\d\d-\d{6}\.png$")
         # Kept apart from the capture, which the next one empties
         subprocess.run(["rm", "-rf", str(d)])
         self.assertTrue(Path(shot["path"]).is_file())

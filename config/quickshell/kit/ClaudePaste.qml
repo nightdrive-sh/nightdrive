@@ -17,13 +17,15 @@ Flow {
     property var toast: null
     property var where: []              // paste.py's --task ID, --list LIST, or nothing: New task's
     // [{name, path, image, label?, glyph?, menu?}]: label and glyph name a piece by what it is rather than its file (Ask
-    // Claude's selected text: the window's title and its length, #4440); menu gives it a ▾ beside its ×, and a right
+    // Claude's selected text: the window's title and its length, #4440; a window's picture has its title beside it, #6104);
+    // menu gives it a ▾ beside its ×, and a right
     // click on it does the same: menuRequested, the app's menu (Ask Claude's capture: another part instead, #4441)
     property var files: []
     // Small pills (Ask Claude's field, its demo's 26 px chips, #5488): a file's chip, its × and ▾, and a lower thumbnail
     property bool compact: false
     readonly property int buttonSize: compact ? 16 : 20
     readonly property int thumbHeight: compact ? 40 : 72
+    readonly property int labelMax: 180     // px of a picture's label
     signal pasted()                     // a file came in: a task's page reads its attachments again
     signal menuRequested(int index, Item anchor)
     visible: files.length > 0
@@ -76,7 +78,11 @@ Flow {
             required property var modelData
             required property int index
             readonly property bool image: Pasted.isPicture(modelData)
-            width: !image ? chip.width : thumb.status === Image.Ready ? thumb.paintedWidth + 8 : box.thumbHeight
+            readonly property bool labelled: image && !!modelData.label
+            // The room its × and ▾ take at the right
+            readonly property int buttons: (modelData.menu === true ? 2 : 1) * (box.buttonSize + 4) + 2
+            readonly property real thumbW: thumb.status === Image.Ready ? thumb.paintedWidth + 8 : box.thumbHeight
+            width: !image ? chip.width : thumbW + (labelled ? caption.width + 6 + buttons : 0)
             height: !image ? chip.height : thumb.status === Image.Ready ? thumb.paintedHeight + 8 : box.thumbHeight
             // Another file: its name, a click opens it (room at its right for the ×)
             AppFileChip {
@@ -87,7 +93,7 @@ Flow {
                 glyph: pic.modelData.glyph || "file"
                 path: pic.modelData.path
                 compact: box.compact
-                room: (pic.modelData.menu === true ? 2 : 1) * (box.buttonSize + 4) + 2
+                room: pic.buttons
             }
             Rectangle {
                 visible: pic.image
@@ -105,6 +111,18 @@ Flow {
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop
+                }
+                Text {
+                    id: caption
+                    visible: pic.labelled
+                    textFormat: Text.PlainText      // a window's title is anyone's text
+                    x: pic.thumbW + 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, box.labelMax)
+                    text: pic.modelData.label || ""
+                    elide: Text.ElideRight
+                    font.family: box.c.font; font.pixelSize: box.compact ? 12 : Theme.size.body
+                    color: box.c.text
                 }
             }
             AppRightTap {
@@ -131,7 +149,7 @@ Flow {
             Rectangle {
                 id: xButton
                 anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: pic.image ? 6 : (pic.height - height) / 2
+                anchors.margins: pic.image && !pic.labelled ? 6 : (pic.height - height) / 2
                 width: box.buttonSize; height: width; radius: width / 2
                 color: xHover.hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.6)
                 Text {
