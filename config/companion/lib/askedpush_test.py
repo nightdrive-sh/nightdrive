@@ -63,6 +63,10 @@ class Asked(unittest.TestCase):
         self.assertTrue(self.got[-1]["body"].startswith(askedpush.LAST))
         self.assertLessEqual(len(self.got[-1]["body"]), phones.BODY)
         self.assertEqual(self.send(by="rule", rule="other"), 1)      # each rule has its own
+        for _ in range(askedpush.CLAUDES + 5):
+            self.send(by="claude")
+        self.assertEqual(sum(p["app"] == "claude" for p in self.got), askedpush.CLAUDES)
+        self.assertEqual(self.send(by="claude", rule="followup-0a1b2c3d"), 1)
         self.t = askedpush.SPAN + 1
         self.assertEqual(self.send(by="rule", rule="busy"), 1)
 

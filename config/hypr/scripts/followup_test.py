@@ -314,7 +314,7 @@ class Notice(unittest.TestCase):
 
 
     def test_phone_only_when_asked(self):
-        for notify, sent in (("phone", [mock.call("T", "B", "claude", src="followup")]), ("notification", [])):
+        for notify, sent in (("phone", [mock.call("T", "B", "claude", "followup-0a1b2c3d", src="followup")]), ("notification", [])):
             with mock.patch.object(followup_round.subprocess, "run") as run, \
                     mock.patch.object(followup_round.phone_notify, "send", return_value=True) as send:
                 followup_round.tell({"id": "0a1b2c3d", "notify": notify}, None, "T", "B")

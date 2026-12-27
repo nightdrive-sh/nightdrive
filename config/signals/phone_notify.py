@@ -2,7 +2,7 @@
 notifications_send and follow-ups, `nightdrive notifications send --phone`. Its sender shows it on this computer as any
 other; here it also passes the bus as
 
-  phone.notify  {title, body, by: rule | claude | command, rule?: its id}
+  phone.notify  {title, body, by: rule | claude | command, rule?: its id, or followup-ID}
 
 which Companion takes to the phone (config/companion/lib/askedpush.py), also with you at the computer. Not a reminder:
 nothing stays open and it has no Done.

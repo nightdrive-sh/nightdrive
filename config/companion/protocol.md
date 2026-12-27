@@ -929,7 +929,7 @@ Nothing else (Mail, Calendar, the browser's: the phone has its own apps for thos
 nobody is at the computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). A
 reminder (`remind`) goes to every subscribed device always, also with you at the computer (#4497), and so does a stopped
 desktop (`desktop`), which can't say whether anyone is there, and one asked for on the phone (`phone.notify`; at most
-10 an hour from each rule, and from Claude, lib/askedpush.py). Nothing in Do not disturb (the bus's `dnd`), these included; a stopped
+10 an hour from each rule and follow-up, 30 from Claude's sessions, lib/askedpush.py). Nothing in Do not disturb (the bus's `dnd`), these included; a stopped
 desktop's is the one that is tried again, every minute until it has gone to every phone (lib/stuckpush.py). Forge's come from the computer that follows the print, whose bus has
 its signals: one per print (#4578). A print the printer's computer began at its time is the exception: when the computer it
 was set on hasn't told its end within 90 s, the printer's computer pushes it itself, as its own server would

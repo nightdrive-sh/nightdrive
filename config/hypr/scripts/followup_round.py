@@ -117,7 +117,7 @@ def tell(r, conv, title, body):
         subprocess.run([INBOX, "inbox", "post", title, "--body", body + "\n\n(Ask Claude › its history)",
                         "--app", "Ask Claude"], capture_output=True, stdin=subprocess.DEVNULL)
         return
-    if r.get("notify") == "phone" and not phone_notify.send(title, body, "claude", src="followup"):
+    if r.get("notify") == "phone" and not phone_notify.send(title, body, "claude", "followup-" + r["id"], src="followup"):
         print("not on the phone: the signal bus didn't take it")
     if len(body) > SHOWN:
         body = body[:SHOWN] + "…"

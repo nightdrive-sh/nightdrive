@@ -331,7 +331,9 @@ def perform(a, rule, msg, cause={}):   # noqa: B006 (only read)
     t = a["type"]
     if t == "notify":
         # Before the card: with buttons it is waited on. Without a bus it goes nowhere, which is told once the card is up
-        lost = a.get("phone") and not phone_notify.send(a["title"], a.get("body", ""), "rule", rule["id"])
+        # A wait's id is its own each time: the rule it waits for is what the phone's limit counts by (askedpush.py)
+        rid = rule["row"]["rule"] if rule.get("app") == "wait" else rule["id"]
+        lost = a.get("phone") and not phone_notify.send(a["title"], a.get("body", ""), "rule", rid)
         p = subprocess.run(notify_of(a, cause), capture_output=True, text=True)
         key = p.stdout.strip()
         pressed = [b for i, b in enumerate(a.get("actions", ())) if button_key(i, b) == key]

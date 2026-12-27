@@ -6,10 +6,10 @@
       "area": "signals",
       "summary": "A notification asked for on the phone: a rule's, Claude's or a command's. Companion takes it there. It fires no rule.",
       "data": {
-        "title": {"desc": "its title (a rule's isn't shown to Claude)", "area": "notifications"},
+        "title": {"desc": "its title (only Claude's own is shown to Claude)", "area": "notifications"},
         "body": {"desc": "its text, \"\" for none", "area": "notifications"},
         "by": "rule, claude or command",
-        "rule": "the rule's id, when a rule sent it"
+        "rule": "the rule's id, or followup-ID, when one sent it"
       },
       "source": "Rules and nightdrive notifications send --phone (config/signals/phone_notify.py, #6165)"
     },

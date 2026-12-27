@@ -72,6 +72,14 @@ class OnTheBus(unittest.TestCase):
 
 
 class Runner(unittest.TestCase):
+    def test_a_waits_is_its_rules(self):
+        """Each wait has an id of its own, by which the phone's hourly limit would never hold (review)."""
+        rule = {"id": "wait-1f", "app": "wait", "row": {"id": "1f", "rule": "r1", "signal": {}}}
+        with mock.patch.object(phone_notify, "send", return_value=True) as send, \
+                mock.patch.object(actions.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")):
+            actions.perform({"type": "notify", "title": "No reply", "phone": True}, rule, {})
+        self.assertEqual(send.call_args[0], ("No reply", "", "rule", "r1"))
+
     def test_no_bus_is_told(self):
         """The card shows here, then the rule's failure: not in silence."""
         run = []
@@ -202,6 +210,8 @@ class Claude(unittest.TestCase):
         view = claude_view.View.__new__(claude_view.View)
         seen = view.unlabelled({"t": "phone.notify", "data": phone_notify.data("Matti", "Lunch?", "rule", "p")})
         self.assertEqual(seen["data"], {"by": "rule", "rule": "p"})
+        cmd = view.unlabelled({"t": "phone.notify", "data": phone_notify.data("Secret", "x")})
+        self.assertEqual(cmd["data"], {"by": "command"})
         own = {"t": "phone.notify", "data": phone_notify.data("Built", "", "claude")}
         self.assertEqual(view.unlabelled(own), own)
 
