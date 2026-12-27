@@ -6,8 +6,10 @@
 -- pointer into the picture, and it is seen.
 --
 -- The setting is for all screens at once, and a hardware cursor saves power (moving it draws no new frame), so it is
--- set only while an external display is connected. Hyprland asks for it at each move of the pointer and clears the
--- hardware's layer when it changes, so going from one to the other leaves neither two pointers nor none.
+-- set only while an external display is connected. Hyprland clears the hardware's layer when it goes over to its own, so
+-- there are never two pointers. It goes over once the screens are arranged anew (display.lua's reload does that as one
+-- comes), the pointer changes shape or it comes from another screen, not at a mere move: at the login screen, whose
+-- rules stay the same, a pointer already on a display just plugged in may be unseen until then.
 --
 -- Run at each load: a screen that comes or goes reloads the config (display.lua, the login screen's
 -- hyprland-greeter.lua, which has a copy of this in /etc/greetd), and a value set with hyprctl eval would be gone at

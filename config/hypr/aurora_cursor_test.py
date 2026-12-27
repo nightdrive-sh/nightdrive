@@ -77,6 +77,9 @@ class AuroraCursor(unittest.TestCase):
             with open(os.path.join(HERE, "..", "..", *path)) as f:
                 return f.read()
         self.assertIn("/etc/greetd/aurora-cursor.lua", read("config/greeter/hyprland-greeter.lua"))
+        # In place before the config that reads it, which has no login screen without it
+        install = read("config/greeter/install.sh")
+        self.assertLess(install.index("hypr/aurora-cursor.lua\" /etc/greetd/"), install.index("/etc/greetd/hyprland-greeter.lua"))
         # update compares what install.sh wrote: another list there would install it again at every update
         listed = [next(line.split("rev-parse ")[1].split(" 2>")[0] for line in read(*path).splitlines()
                        if "HEAD:../hypr/vm-display.lua" in line)

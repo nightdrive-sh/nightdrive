@@ -27,14 +27,15 @@ edits=()
 [[ $machine == pc ]] && edits+=(-e 's/scale = 2\.0 })/scale = "auto" })/')
 [[ $machine == pc || $kb_layout != fi ]] && \
   edits+=(-e "s/kb_layout = \"fi\", kb_variant = \"mac\"/kb_layout = \"$kb_layout\", kb_variant = \"${kb_variant:-}\"/")
-sed "${edits[@]}" -e '' "$here/hyprland-greeter.lua" | sudo install -m 0644 /dev/stdin /etc/greetd/hyprland-greeter.lua
-# The text login it falls back to names switch.sh where this repo is
-sed "s|@SWITCH@|${here/#$HOME/\~}/switch.sh|" "$here/greeter.sh" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter.sh
-sed "s/@USER@/${SUDO_USER:-$USER}/" "$here/shell.qml" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter/shell.qml
+# Before hyprland-greeter.lua, which reads the two .lua files: without one it stops there, and no login screen starts.
 # A VM's screen follows its window at the login screen too (hyprland-greeter.lua)
 sudo install -m 0644 "$here/../hypr/vm-display.lua" "$here/../hypr/scripts/vm-display" /etc/greetd/
 # And the pointer is seen on an external display on Aurora
 sudo install -m 0644 "$here/../hypr/aurora-cursor.lua" /etc/greetd/
+sed "${edits[@]}" -e '' "$here/hyprland-greeter.lua" | sudo install -m 0644 /dev/stdin /etc/greetd/hyprland-greeter.lua
+# The text login it falls back to names switch.sh where this repo is
+sed "s|@SWITCH@|${here/#$HOME/\~}/switch.sh|" "$here/greeter.sh" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter.sh
+sed "s/@USER@/${SUDO_USER:-$USER}/" "$here/shell.qml" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter/shell.qml
 sudo install -m 0644 "$here/LoginView.qml" "$here/NightdriveLogo.qml" "$here/FocusedScreen.qml" "$here/background.jpg" /etc/greetd/greeter/
 sudo install -m 0644 -D -t /etc/greetd/greeter/sounds "$here"/sounds/*.wav
 # greetd waits at boot for the graphics driver (NVIDIA's may load after it starts: wait-gpu.sh)
