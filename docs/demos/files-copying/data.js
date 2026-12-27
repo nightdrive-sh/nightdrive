@@ -9,9 +9,14 @@ const SHORT = ["IMG_7.jpg", "20190810_175835.jpg", "a.txt", "20190810_175902-edi
 const LONG = ["Summer trip 2019 – the whole day at the lighthouse and the walk back along the shore (final, edited, for printing).jpg", "b.jpg",
   "PANORAMA_20190810_175835_stitched_from_14_frames_full_resolution_do_not_delete.tiff", "20190810_175835.jpg", "Interview with grandmother about the old house, part 3 of 7, sound cleaned up.wav"];
 const COPIES = () => [
-  { id: 0, verb: "Copying", past: "Copied", to: "Storage", from: "~/Pictures/Camera 2019", into: "/run/media/Storage/Photos", total: 214 * GB, done: 75 * GB, count: 3480, speed: 193e6, n: 1 },
+  { id: 0, verb: "Copying", past: "Copied", to: "Storage", from: "~/Pictures/Camera 2019", into: "/run/media/Storage/Photos", total: 214 * GB, done: 75 * GB, count: 3480, speed: 193e6, n: 1, net: true },
   { id: 1, verb: "Moving", past: "Moved", to: "Backup of the old computer", from: "~/Videos", into: "/mnt/nas/Backup of the old computer/Videos", total: 38 * GB, done: 3 * GB, count: 212, speed: 88e6, n: 4 },
 ];
+// A network drive's second stage: what was copied is on this disk first and goes up in the background. The number is the
+// whole drive's queue, not this copy's, so it has no Stop and no time left
+const UPLOAD = c => ({ id: 9, up: true, to: c.to, total: c.count + 420, done: 0 });
+const title = c => `${c.up ? "Uploading" : c.verb} to ${c.to}`;
+const status = c => c.up ? `${Math.ceil(c.total - c.done).toLocaleString("en").replace(",", " ")} files left` : `${pct(c)} % · ${left(c)}`;
 const size = b => b >= 100 * GB ? Math.round(b / GB) + " GB" : b >= GB ? (b / GB).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB";
 const pct = c => Math.floor(100 * c.done / c.total);
 // In steps a glance can use: whole minutes, and under one only that

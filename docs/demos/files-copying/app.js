@@ -9,7 +9,8 @@ let said = "", gone = 0;
 function tell(text) { said = `<span>${text}</span><button class="stop" data-act="undo">Undo</button>`; clearTimeout(gone); gone = setTimeout(() => { said = ""; draw(); }, 7000); }
 function over(c, stopped) {
   S.list = S.list.filter(x => x !== c); if (S.open === c.id || !S.list.length) S.open = null;
-  const n = stopped ? Math.round(c.count * c.done / c.total) : c.count; tell(`${stopped ? "Stopped: " : ""}${c.past} ${n} items`);
+  const n = stopped ? Math.round(c.count * c.done / c.total) : c.count; if (c.net && !S.list.some(x => x.up)) S.list.push(UPLOAD(c));
+  tell(`${stopped ? "Stopped: " : ""}${c.past} ${n} items`);
 }
 const ACTS = {
   view: v => { S.view = v; S.open = null; }, copies: n => { S.copies = +n; start(); }, width: w => { S.width = w; S.open = null; }, long: v => { S.long = v === "1"; files(); }, notes: () => { S.notes = !S.notes; },
@@ -32,7 +33,7 @@ function draw() {
   // A's details stand beside the row, over the list, their foot level with it
   const beside = document.querySelector(".beside"); if (beside) { const r = beside.parentElement.getBoundingClientRect(); beside.style.left = r.right + 20 + "px"; beside.style.bottom = innerHeight - r.bottom + "px"; }
   $("notes").hidden = !S.notes;
-  $("notes").innerHTML = `<h2>${v.name}</h2><p>${v.about}</p>${v.good ? `<h4>For</h4><p>${v.good}</p><h4>Against</h4><p>${v.bad}</p><h4>In all three</h4><p>Nothing for a copy of under two seconds. The time left comes once it is steady. When done: the usual toast with Undo.</p>` : ""}<h4>The demo</h4><p>The clock runs ten times too fast. Finish takes the first copy near its end.</p>`;
+  $("notes").innerHTML = `<h2>${v.name}</h2><p>${v.about}</p>${v.good ? `<h4>For</h4><p>${v.good}</p><h4>Against</h4><p>${v.bad}</p><h4>In all three</h4><p>Nothing for a copy of under two seconds. The time left comes once it is steady. When done: the usual toast with Undo.</p>` : ""}<h4>The demo</h4><p>The clock runs ten times too fast. Finish takes the first copy near its end; Storage is a network drive, so its upload follows.</p>`;
   const part = (name, id, options, on) => `<div class="choice"><span>${name}</span>${options.map(([k, t]) => `<button class="${k === on ? "on" : ""}" data-act="${id}:${k}">${t}</button>`).join("")}</div>`;
   const bottom = part("", "view", Object.entries(VIEWS).map(([k, x]) => [k, x.name]), S.view) + part("Copies", "copies", [[1, "1"], [2, "2"]], S.copies) + part("Names", "long", [["0", "Short"], ["1", "Long"]], S.long ? "1" : "0") + part("Window", "width", [["full", "Full"], ["860", "860"], ["560", "560"], ["420", "420"]], S.width)
     + `<div class="choice"><button data-act="finish">Finish</button><button data-act="again">Again</button><button class="${S.notes ? "on" : ""}" data-act="notes">Notes</button></div>`;
@@ -54,10 +55,11 @@ if (VIEWS[params.get("view")]) S.view = params.get("view");
 if (params.has("copies")) S.copies = +params.get("copies");
 if (params.has("width")) S.width = params.get("width");
 S.long = params.has("long"); if (params.get("notes") === "off") S.notes = false;
-start(); if (params.has("open")) S.open = +params.get("open");
+start(); if (params.has("up")) over(S.list[0]);
+if (params.has("open")) S.open = +params.get("open");
 draw(); addEventListener("resize", draw);
 if (!params.has("still")) setInterval(() => {
   S.tick++; files();
-  for (const c of S.list.slice()) { c.done = Math.min(c.total, c.done + c.speed * 4); if (c.done >= c.total) over(c); }
+  for (const c of S.list.slice()) { c.done = Math.min(c.total, c.done + (c.up ? 37 : c.speed * 4)); if (c.done >= c.total) { if (c.up) { S.list = S.list.filter(x => x !== c); S.open = null; said = "<span style=\"padding-right:12px\">All uploaded to " + c.to + "</span>"; clearTimeout(gone); gone = setTimeout(() => { said = ""; draw(); }, 4000); } else over(c); } }
   draw();
 }, 400);

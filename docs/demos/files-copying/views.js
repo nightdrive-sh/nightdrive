@@ -3,15 +3,15 @@
 "use strict";
 const esc = t => String(t).replace(/[&<>"]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[m]);
 const bar = c => `<div class="bar"><i style="width:${100 * c.done / c.total}%"></i></div>`;
-const stop = c => `<button class="stop" data-act="stop:${c.id}">Stop</button>`;
+const stop = c => c.up ? "" : `<button class="stop" data-act="stop:${c.id}">Stop</button>`;
 // What a click on a copy opens. Fixed in size: only the words in it change
-const details = c => `<dl><dt>File</dt><dd class="file">${esc(c.file)}</dd><dt>Done</dt><dd>${size(c.done)} of ${size(c.total)}</dd><dt>Speed</dt><dd>${Math.round(c.speed / 1e6)} MB/s</dd>
+const details = c => c.up ? `<p class="more">Copied to this disk, and going up to the drive in the background, also with Files closed. The number is all that waits for the drive, not only this copy.</p>` : `<dl><dt>File</dt><dd class="file">${esc(c.file)}</dd><dt>Done</dt><dd>${size(c.done)} of ${size(c.total)}</dd><dt>Speed</dt><dd>${Math.round(c.speed / 1e6)} MB/s</dd>
   <dt>From</dt><dd>${esc(c.from)}</dd><dt>To</dt><dd>${esc(c.into)}</dd></dl>`;
-const card = (c, cls) => `<div class="card ${cls}" data-card><h3>${c.verb} to ${esc(c.to)}</h3>${bar(c)}<p>${pct(c)} % · ${left(c)}</p>${details(c)}</div>`;
+const card = (c, cls) => `<div class="card ${cls}" data-card><h3>${esc(title(c))}</h3>${bar(c)}<p>${status(c)}</p>${details(c)}</div>`;
 
-const sideRow = c => `<div class="copy" data-act="open:${c.id}"><div class="top"><b>${c.verb} to ${esc(c.to)}</b><button class="x" title="Stop" data-act="stop:${c.id}">${Desk.icon("x", 13)}</button></div>
-  ${bar(c)}<p>${pct(c)} % · ${left(c)}</p>${S.open === c.id ? card(c, "beside") : ""}</div>`;
-const lineRow = c => `<div class="line" data-act="open:${c.id}"><span class="words"><b>${c.verb} to ${esc(c.to)}</b><em>&nbsp;· ${pct(c)} % · ${left(c)}</em></span>${bar(c)}${stop(c)}${S.open === c.id ? card(c, "above") : ""}</div>`;
+const sideRow = c => `<div class="copy" data-act="open:${c.id}"><div class="top"><b>${esc(title(c))}</b>${c.up ? "" : `<button class="x" title="Stop" data-act="stop:${c.id}">${Desk.icon("x", 13)}</button>`}</div>
+  ${bar(c)}<p>${status(c)}</p>${S.open === c.id ? card(c, "beside") : ""}</div>`;
+const lineRow = c => `<div class="line" data-act="open:${c.id}"><span class="words"><b>${esc(title(c))}</b><em>&nbsp;· ${status(c)}</em></span>${bar(c)}${stop(c)}${S.open === c.id ? card(c, "above") : ""}</div>`;
 
 const VIEWS = {
   side: { name: "A Sidebar", about: "A row for each copy at the sidebar’s foot, under the places. A click opens what is being copied, how fast and where to. In a window too narrow for the sidebar the copies are a line at the bottom.",
@@ -24,7 +24,7 @@ const VIEWS = {
     good: "The smallest: nothing else in the window changes.", bad: "The time left and Stop are a click away, and two copies share a ring.",
     head: cs => { if (!cs.length) return ""; const p = cs.reduce((n, c) => n + c.done, 0) / cs.reduce((n, c) => n + c.total, 0), len = 2 * Math.PI * 8.5;
       return `<div class="ringed"><button class="hb ${S.open !== null ? "on" : ""}" data-act="list"><svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8.5"/><circle class="v" cx="11" cy="11" r="8.5" stroke-dasharray="${p * len} ${len}" transform="rotate(-90 11 11)"/></svg></button>
-        ${S.open !== null ? `<div class="card under" data-card>${cs.map(c => `<div class="item"><div class="top"><h3>${c.verb} to ${esc(c.to)}</h3>${stop(c)}</div>${bar(c)}<p>${pct(c)} % · ${left(c)}</p><p class="file">${esc(c.file)}</p></div>`).join("")}</div>` : ""}</div>`; } },
+        ${S.open !== null ? `<div class="card under" data-card>${cs.map(c => `<div class="item"><div class="top"><h3>${esc(title(c))}</h3>${stop(c)}</div>${bar(c)}<p>${status(c)}</p>${c.up ? "" : `<p class="file">${esc(c.file)}</p>`}</div>`).join("")}</div>` : ""}</div>`; } },
   now: { name: "Now", about: "The toast there is today, as wide as the file’s name. Two copies write to it in turns, and its Stop stops the one that wrote last.",
-    good: "", bad: "", toast: cs => { const c = cs[S.tick % cs.length]; return c ? `<span>${c.verb} ${esc(c.file)} – ${pct(c)} %</span>${stop(c)}` : ""; } },
+    good: "", bad: "", toast: all => { const cs = all.filter(c => !c.up), c = cs[S.tick % cs.length]; return c ? `<span>${c.verb} ${esc(c.file)} – ${pct(c)} %</span>${stop(c)}` : ""; } },
 };
