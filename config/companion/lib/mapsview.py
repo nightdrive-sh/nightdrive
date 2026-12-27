@@ -4,8 +4,9 @@ one made at the desk.
 
     GET  /api/maps                   {host, places, settings}: the list as the window's sidebar has it, Home and Work first, and those
                                      of Maps' settings that hold on the page too (plugins/maps/lib/prefs.py)
-    GET  /api/maps/traffic/W,S,E,N[/SEEN]      the traffic's disturbances for the map (plugins/maps/lib/traffic.py's layer, #6064) and their `stamp`;
-                                     only {same: true} when that is SEEN, as the page asks every other minute
+    GET  /api/maps/traffic?box=W,S,E,N[&seen=STAMP]      the traffic's disturbances for the map (plugins/maps/lib/traffic.py's layer, #6064) and their `stamp`;
+                                     only {same: true} when that is the one seen, as the page asks every other minute.
+                                     The box is in the query as the recorded demo answers any by the path alone (demosnap.py)
     POST /api/maps/save {place}      a new one, or {key, name …, was, whole} changes one
     POST /api/maps/remove {key}
     POST /api/maps/address {which, lat, lng, address, move}      Home's or Work's
@@ -114,20 +115,21 @@ class Computer:
                 out.append("")
         return "-".join(out)
 
-    def get(self, parts):
-        """(code, body)"""
-        on_traffic = len(parts) in (2, 3) and parts[0] == "traffic" and BOX.fullmatch(parts[1])
+    def get(self, parts, query=None):
+        """(code, body); `query` as parse_qs gives it"""
+        box, seen = ((query or {}).get(k, [""])[0] for k in ("box", "seen"))
+        on_traffic = parts == ["traffic"] and BOX.fullmatch(box)
         if parts and not on_traffic:
             return 404, {"error": "No such page"}
         if not COMMAND.is_file():
             return 404, {"error": "This computer has no Maps"}
         try:
             if on_traffic:
-                got = self.traffic(parts[1])
+                got = self.traffic(box)
                 # When it was read isn't in it, which each turn changes
                 told = [got["items"], [{k: v for k, v in s.items() if k != "read"} for s in got["sources"]], got["kinds"]]
                 stamp = hashlib.sha256(json.dumps(told).encode()).hexdigest()[:16]
-                return 200, {"same": True} if parts[2:] == [stamp] else {**got, "stamp": stamp}
+                return 200, {"same": True} if seen == stamp else {**got, "stamp": stamp}
             return 200, {"host": host(), "places": self.places(), "settings": self.settings()}
         except (Refused, Failed) as e:
             return 502, {"error": str(e)}

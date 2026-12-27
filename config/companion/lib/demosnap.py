@@ -37,6 +37,9 @@ SEEDS = ["/", "/api/state", "/api/presets", "/api/push", "/api/tasks", "/api/tas
          "/api/inbox?archived=1", "/api/notes", "/api/calendar/today", "/api/today", "/api/deck/playing", "/api/deck/library",
          "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio", "/api/reader", "/api/recorder",
          "/api/podcasts", "/api/podcasts/search?q=moss", "/api/ask/podcasts", "/api/maps"]
+# Asked for whatever part of the map is in view, which no recording can name: the demo's is the same for every box, so it
+# is kept under the path alone, where answer() looks when the query isn't known (#6108)
+ANY_QUERY = {"/api/maps/traffic": "box=24.5,60.05,25.5,60.4"}
 LIMIT = 2000        # answers at most: a loop in the crawl stops here
 DATE = re.compile(r'(?<=")(20[2-5]\d)-(\d\d)-(\d\d)(?=[T"])')       # a whole text, or its date
 # Epoch seconds (10 digits, a fraction allowed) or ms (13) from 2020 to 2059, as a JSON number (after : [ or ,)
@@ -229,7 +232,7 @@ def record(out_path=None):
         state = _first_state(base)
         manifest = json.loads(_get(base, "/api/app/manifest")[1])
         # Maps' map too, which the manifest has only where Maps is on (mapsfiles.py)
-        todo = SEEDS + ["/" + quote(n) for n in sorted({*manifest["files"], *mapsfiles.FILES})]
+        todo = SEEDS + [f"{p}?{q}" for p, q in ANY_QUERY.items()] + ["/" + quote(n) for n in sorted({*manifest["files"], *mapsfiles.FILES})]
         todo += _names("/api/state", json.loads(state))
         seen = set()
         while todo and len(seen) < LIMIT:
@@ -247,6 +250,8 @@ def record(out_path=None):
         with busy:
             busy.wait_for(lambda: busy.n == 0, timeout=30)
             book = dict(book)
+        for p, q in ANY_QUERY.items():
+            book[p] = book.pop(key(p, q))
     finally:
         httpd.shutdown()
         httpd.server_close()

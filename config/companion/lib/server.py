@@ -184,7 +184,7 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
             return media.send(self, *body) if isinstance(body, tuple) else self._send(code, body)
         if parts[:2] == ["api", "maps"]:
             # the Maps view's own places: Home, Work and Favourites (mapsview.py, #6020)
-            return self._send(*self.state.maps.get(parts[2:]))
+            return self._send(*self.state.maps.get(parts[2:], parse_qs(self.path.partition("?")[2])))
         if parts[:2] == ["api", "reader"]:
             # the Reader view's stories, an article's text, a picture from Reader's cache (readerview.py, #5420)
             code, body = readerview.get(parts[2:], parse_qs(self.path.partition("?")[2]), self.state.demo, time.time())

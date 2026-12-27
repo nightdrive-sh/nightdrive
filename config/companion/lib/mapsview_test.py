@@ -56,15 +56,20 @@ class Requests(unittest.TestCase):
         env, asked = traffic_service.start(self)
         with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home, "XDG_CACHE_HOME": f"{home}/cache", **env}):
             c = mapsview.Computer()
-            code, got = c.get(["traffic", "24.9,60.1,25,60.2"])
+            def ask(c, box, **more):
+                return c.get(["traffic"], {"box": [box], **{k: [v] for k, v in more.items()}})
+            code, got = ask(c, "24.9,60.1,25,60.2")
             self.assertEqual((200, {"accident", "closed", "roadwork", "other"}), (code, {i["kind"] for i in got["items"]}))
-            self.assertEqual((200, {"same": True}), c.get(["traffic", "24.9,60.1,25,60.2", got["stamp"]]))
-            self.assertEqual(got["stamp"], c.get(["traffic", "24.9,60.1,25,60.2", "older"])[1]["stamp"])
+            self.assertEqual((200, {"same": True}), ask(c, "24.9,60.1,25,60.2", seen=got["stamp"]))
+            self.assertEqual(got["stamp"], ask(c, "24.9,60.1,25,60.2", seen="older")[1]["stamp"])
             many = len(asked)
-            for bad in (["traffic"], ["traffic", "--help"], ["traffic", "1,2,3"], ["traffic", "1,2,3,4", "x", "y"], ["route", "1,2,3,4"]):
-                self.assertEqual(404, c.get(bad)[0], bad)
+            for bad in ("", "--help", "1,2,3", "1,2,3,4,5"):
+                self.assertEqual(404, ask(c, bad)[0], bad)
+            for bad in (["traffic", "x"], ["route"]):
+                self.assertEqual(404, c.get(bad, {"box": ["1,2,3,4"]})[0], bad)
+            self.assertEqual(404, c.get(["traffic"])[0])
             self.assertEqual(many, len(asked))
-            theirs = mapsview_demo.Demo().get(["traffic", "24.9,60.1,25,60.2"])[1]
+            theirs = ask(mapsview_demo.Demo(), "24.9,60.1,25,60.2")[1]
             self.assertEqual((set(got), set(got["items"][0]), set(got["sources"][0])), (set(theirs), set(theirs["items"][0]), set(theirs["sources"][0])))
 
     def test_one_sent_again_is_done_once(self):

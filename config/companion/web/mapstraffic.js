@@ -25,7 +25,7 @@ async function read() {
   tried = Date.now();
   let words = "", got = null;
   try {
-    const r = await fetch(`/api/maps/traffic/${b.map(v => v.toFixed(2)).join(",")}${known ? `/${stamp}` : ""}`, { signal: timeout(GET_MS) });
+    const r = await fetch(`/api/maps/traffic?box=${b.map(v => v.toFixed(2)).join(",")}${known ? `&seen=${stamp}` : ""}`, { signal: timeout(GET_MS) });
     const said = await r.json();
     if (!r.ok) throw new Error(said.error);
     got = said;

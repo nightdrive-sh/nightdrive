@@ -586,7 +586,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 | Request | Answer |
 | --- | --- |
 | `GET /api/maps` | `{ host, places, settings }`: Home, Work, then Favourites, as the window's sidebar has them (`favourites.py list --json`); `settings` `{ power, plug, car, imperial }`: the charging points' filter, the car's plug, miles (`prefs.py`) |
-| `GET /api/maps/traffic/W,S,E,N` | the traffic's disturbances for the map, as `plugins/maps/lib/traffic.py`'s `layer` gives them for that box, and their `stamp`; `…/STAMP` answers only `{ same: true }` while they are the same |
+| `GET /api/maps/traffic?box=W,S,E,N` | the traffic's disturbances for the map, as `plugins/maps/lib/traffic.py`'s `layer` gives them for that box, and their `stamp`; `&seen=STAMP` answers only `{ same: true }` while they are the same |
 | `POST /api/maps/save` | a place as the search gives it, with `name` and `note`; or `{ key, name, note, address, was, whole }` changes one: `was` what the page had, so what changed elsewhere stays, `whole` the place, for one removed since |
 | `POST /api/maps/remove` | `{ key }` |
 | `POST /api/maps/address`, `noaddress` | `{ which: home \| work, lat, lng, address, move }`: Home's or Work's; `{ which }` takes it away |

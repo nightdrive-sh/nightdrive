@@ -156,6 +156,9 @@ class RecordTest(unittest.TestCase):
         path, _, query = note.partition("?")
         self.assertEqual(demosnap.answer(self.snap, "GET", path, query.replace(" ", "%20"))[0], 200)   # as the page encodes it
         self.assertEqual(demosnap.answer(self.snap, "GET", "/api/nothing")[0], 404)
+        code, _, body = demosnap.answer(self.snap, "GET", "/api/maps/traffic", "box=24.92,60.17,24.98,60.20")   # any part of the map
+        self.assertEqual(code, 200)
+        self.assertTrue(json.loads(body)["items"])
 
 
 @unittest.skipUnless(CHROMIUM and NODE, "needs Chromium and Node for a headless page")
