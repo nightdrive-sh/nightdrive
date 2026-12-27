@@ -6,7 +6,7 @@ import { glyph } from "./glyph.js";
 import { COUNTRY, OUTLINE } from "./mapsafir.js";
 import { charging, keptPoints } from "./mapsafirnet.js";
 import { hoursHtml } from "./mapscard.js";
-import { card, fit, KIND, layer, mark, named, PLUGS, POWERS, siteAt, within } from "./mapschargers.js";
+import { card, fit, KIND, layer, mark, named, PLUGS, POWERS, priced, siteAt, within } from "./mapschargers.js";
 import { data } from "./mapsdata.js";
 import { words, zonesNow } from "./mapsfind.js";
 import * as G from "./shared/MapMath.js";
@@ -84,6 +84,14 @@ export function markOf(p) {
   return site ? mark(fit(site, points.net.states, filter()) || fit(site, points.net.states)) : null;
 }
 export const placeAt = at => { const site = points.net && siteAt(points.net, at); return site ? named(site) : null; };
+// The charger at a point as it is now, for a car's plug and from the least power: its place, state and price; null until they are read, or where there is none
+const rowOf = last((net, lat, lng, plug, power) => {
+  const site = net && siteAt(net, { lat, lng });
+  if (!site) return null;
+  const f = fit(site, net.states, { plug, power }) ? { plug, power } : { plug: "", power: 0 }, row = fit(site, net.states, f);
+  return { ...named(site), ...row, price: priced(site, row, net, f, Date.now()) };
+});
+export const nowAt = (at, plug, power) => rowOf(points.net, at.lat, at.lng, plug, power);
 const nearest = last((net, f, box, lat, lng, limit) => within(net, box.split(" ").map(Number), { lat, lng }, f, limit, Date.now()));
 // Those in a view of wide x high px, nearest `at` first: { count, sites }, or null until they are read
 export const inView = (view, wide, high, at, limit) => points.net && nearest(points.net, filter(), G.box(view, wide, high).join(" "), at.lat, at.lng, limit);

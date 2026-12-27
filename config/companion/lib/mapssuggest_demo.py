@@ -94,7 +94,10 @@ def answer(what, given):
         return _suggest(given, way)
     if what == "chargeplan":
         return _plan(given, way)
-    share, wish = given["current"].get("at", way["seconds"] / 2) / way["seconds"], given.get("wish") or {}
+    current, wish = given["current"], given.get("wish") or {}
+    # One on the route already is left out of its places: before the middle of the part it was on, where the demo's car still gets
+    before, on = way["parts"][:current.get("leg", 0)], way["parts"][current.get("leg", 0)]
+    share = current.get("at", sum(p["seconds"] for p in before) + on["seconds"] * 0.3) / way["seconds"]
     rows = [_stop(way, min(0.95, share + 0.02 * n), n) for n in (1, 2, 3)]
     point = lambda s: {"lat": s["lat"], "lng": s["lng"], "at": s["by"]["at"]}      # noqa: E731
     others = [point(s) for s in given["stops"] if (s["lat"], s["lng"]) != (given["current"]["lat"], given["current"]["lng"])]

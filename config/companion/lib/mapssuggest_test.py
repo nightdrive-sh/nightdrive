@@ -78,6 +78,19 @@ class Computer(unittest.TestCase):
         for row in got["others"]:
             self.assertEqual(200, self.post("chargeplan", car=CAR, wish=row["wish"])[0])
 
+    def test_one_on_the_route_is_changed(self):
+        """Left out of the places, by the part of the way it was on (#6142)"""
+        stop = self.post("chargeplan", car=CAR)[1]["stops"][0]
+        own = {"lat": stop["lat"], "lng": stop["lng"]}
+        code, got = self.post("chargeswap", car=CAR, current={**own, "leg": 0}, stops=[], seconds=900)
+        self.assertEqual(200, code)
+        self.assertNotIn(own, [{k: o[k] for k in own} for o in got["others"]])
+        for row in got["others"]:
+            code, plan = self.post("chargeplan", car=CAR, wish=row["wish"])
+            self.assertEqual((200, ""), (code, plan["trouble"]))
+        for leg in (1, -1, "0", None):
+            self.assertEqual(400, self.post("chargeswap", car=CAR, current={**own, "leg": leg}, stops=[], seconds=900)[0], leg)
+
     def test_where_the_phone_is_isnt_kept(self):
         self.assertEqual(200, self.post("chargeplan", car=CAR, now=True)[0])
         self.assertEqual("Corner", self.post("suggest", kind="cafe", now=True)[1]["place"]["name"])

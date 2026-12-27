@@ -5,6 +5,7 @@ import { glyph } from "./glyph.js";
 import { data } from "./mapsdata.js";
 import { WEB_STOPS, directionsHtml } from "./mapsdirections.js";
 import { kindsHtml } from "./mapssuggestcard.js";
+import * as Stop from "./mapsstop.js";
 import * as T from "./mapstraffic.js";
 import * as W from "./mapsway.js";
 import * as M from "./shared/MapMath.js";
@@ -25,9 +26,9 @@ function left(c, i, last) {
 function placesHtml(r, c) {
   const last = r.places.length - 1, way = r.routes[r.index], many = r.places.length > 2;
   return `<div class="mw-places">${r.places.map((p, i) => {
-    const part = many && i ? way?.parts[i - 1] : null;
+    const its = Stop.is(i), part = many && i ? way?.parts[i - 1] : null;
     const under = [p?.charge && i && i < last && `Charge to ${Math.round(p.charge.to)} %`, p?.near?.name, part && `${long(part.seconds)}, ${far(part.metres)}`].filter(Boolean).join(" · ");
-    return `<div class="mw-place" data-at="${i}"><button class="mw-go" data-way="place" data-i="${i}" aria-label="${i ? i === last ? "Destination" : `Stop ${W.Stops.letter(i)}` : "Start"}: ${esc(p?.name || "none")}. Choose another">
+    return `<div class="mw-place" data-at="${i}"><button class="mw-go" data-way="${its ? "charger" : "place"}" data-i="${i}" aria-label="${i ? i === last ? "Destination" : `Stop ${W.Stops.letter(i)}` : "Start"}: ${esc(p?.name || "none")}. ${its ? "Its charging" : "Choose another"}">
       <b>${W.Stops.letter(i)}</b><span>${p ? esc(p.name) : i ? "Choose a destination" : "Choose a start"}${under ? `<small>${esc(under)}</small>` : ""}</span>${left(c, i, last)}</button>
       ${many ? `<button class="mw-x" data-way="drop" data-i="${i}" aria-label="Remove ${esc(p?.name || "")} from the route">${glyph("x")}</button><span class="mw-grip" aria-hidden="true">${glyph("grip-vertical")}</span>` : ""}</div>`;
   }).join("")}</div>`;

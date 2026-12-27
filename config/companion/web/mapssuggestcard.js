@@ -24,9 +24,10 @@ export function kindsHtml() {
   return `<div class="ms-kinds" role="group" aria-label="Suggest a stop">${all.map(button).join("")}</div>${words ? `<p class="mw-said${a.busy ? "" : " bad"}" role="status">${esc(words)}</p>` : ""}${raise}`;
 }
 
-const line = (text, cls = "") => text ? `<p class="ms-line ${cls}">${esc(text)}</p>` : "";
-const fact = (title, text, cls = "") => `<div><small>${title}</small><b class="${cls}">${esc(text)}</b></div>`;
-function rowsHtml(a) {
+export const line = (text, cls = "") => text ? `<p class="ms-line ${cls}">${esc(text)}</p>` : "";
+export const fact = (title, text, cls = "") => `<div><small>${title}</small><b class="${cls}">${esc(text)}</b></div>`;
+// Change's, of a suggested stop or of a charger on the route (mapsstopcard.js)
+export function rowsHtml(a) {
   if (!a.listed) return "";
   if (a.busy === "change") return '<p class="mw-said">Finding other chargers…</p>';
   if (!a.others.length) return `<p class="mw-said">${a.stops ? "No other chargers here get you there" : "No others found here"}</p>`;

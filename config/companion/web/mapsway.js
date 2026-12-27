@@ -101,9 +101,9 @@ export function dropNear(p, at, before) {
   const its = r.places.map((o, n) => n).filter(n => same(r.places[n], p)).sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
   if (its.length > before.filter(o => same(o, p)).length) drop(its[0]);
 }
-// Its stops to charge at are these instead: [{ at: its place among all, old: it is there already, place, charge: { to, kw, lat, lng }, near }] (Route.chargeAt)
-export function chargeAt(list) {
-  const all = r.places.map(p => p.charge ? { ...p, charge: undefined } : p);
+// Its stops to charge at are these instead: [{ at: its place among all, old: it is there already, place, charge: { to, kw, lat, lng }, near }] (Route.chargeAt). places: without the one another takes the place of
+export function chargeAt(list, places = r.places) {
+  const all = places.map(p => p.charge ? { ...p, charge: undefined } : p);
   for (const s of list) all.splice(s.at, s.old ? 1 : 0, { ...(s.old ? all[s.at] : { planned: true, ...s.place }), charge: s.charge, ...(s.near && { near: s.near }) });
   order(all);
 }

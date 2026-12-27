@@ -599,7 +599,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 | `POST /api/maps/route` | `{ places: [{ lat, lng } …], mode: car \| bike \| foot, hold, now }`: a route's ways, by `maps route` (`lib/mapsroute.py`): `{ mode, routes, held, car, traffic }`, a way its `line`, times, `parts` and `hold` (what a picked one is kept to by, sent back with the next request), `traffic` what is on each. `now`: a place is the device's, and the route service's answer isn't kept on the disk |
 | `POST /api/maps/suggest` | the route, and `{ kind, charges, lang, plug }`, `at` with `before` or `after` (seconds of driving; Earlier, Later), or `want`, one of the others to be weighed alone: `{ kind, place, others, trouble }` (`suggest.py`; `kind` one of `maps/suggest.json`'s) |
 | `POST /api/maps/chargeplan` | the route and `{ wish }`: the stops the car's charge needs, `{ stops, seconds, charging, metres, end, guessed, trouble, dropped }` (`chargeplan.py`) |
-| `POST /api/maps/chargeswap` | the route and `{ wish, current, stops, seconds }`: the other chargers for one of those, `{ others }`, each with the `wish` that takes it (`chargeswap.py`) |
+| `POST /api/maps/chargeswap` | the route and `{ wish, current, stops, seconds }`: the other chargers for one of those, `{ others }`, each with the `wish` that takes it (`chargeswap.py`). For one the route has already it is left out of `places`, and `current` has the `leg` it was on: `{ lat, lng, leg }` |
 | `POST /api/maps/saveroute`, `removeroute` | a route in `routestore.py`'s shape, its `key` made by the page, or `{ key, name }` to rename; `{ key }`. → `{ ok, routes, saved \| removed }`. Not queued: they need the computer |
 
 - A change answers `{ ok, places, saved \| removed \| undo }`. `400` (and the recorded demo's `409`) is a refusal, which the page tells and drops; `502` or no
@@ -615,6 +615,8 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   words and which part of the way is asked about are the desktop's own code (`shared/Suggest.js`). *The route* in the three requests is `{ places: [{ lat, lng, to }], way, hold, mode, car, now }`:
   `to` what is charged to there, `way` which of the ways, `car` the one `route` told, with the charge and winter it is counted with. All that is needed is in the request, and nothing in it or in the answer is the
   computer's own, so another that has Maps' code can answer the same. The plan is asked for when a button is pressed, not with the route. With `now` nothing looked up is kept on the disk.
+- **A charger on the route** (#6142): `web/mapsstop.js` (the desktop's `ChargeStops.qml` and `ChargeSwap.qml`), its card `mapsstopcard.js`. Another in its place is asked of `chargeswap`, and the one picked
+  goes on the route once `chargeplan` with its `wish` has a plan. How a charger is now comes from the device's own charging points (`mapscharging.js`).
 - An open route is in memory only. One from where the device is (`now`) can't be saved, its answer is kept neither on the device nor on the computer, and its
   places are in the body of the request to the computer, not in its address, so no log there has them. A tap on its mark looks nothing up. Valhalla takes them
   in the address, and its answers come without cache headers, so the browser has nothing to use again.

@@ -3,7 +3,8 @@ answers the page gets as they are. mapsview.py runs it; nothing is worked out he
 
     POST /api/maps/suggest {kind, charges, lang, plug, at, before, after, want}      one good place and up to five others (plugins/maps/lib/suggest.py)
     POST /api/maps/chargeplan {wish}      where to charge when the car's charge doesn't last the route (chargeplan.py)
-    POST /api/maps/chargeswap {wish, current, stops, seconds}      the other chargers there are for one of those (chargeswap.py)
+    POST /api/maps/chargeswap {wish, current, stops, seconds}      the other chargers there are for one of those (chargeswap.py), or for one the
+                                     route has already: it is left out of places, and current has the `leg` it was on (#6142)
 
 Each has the route too: {places: [{lat, lng, to}], way, hold, mode, car, now}. All it takes is in the request, the car as well (as `route` told it, with
 the charge at the start), and nothing in it or in the answer is this computer's own: another that has Maps' code can answer the same (#6116).
@@ -73,6 +74,7 @@ def asked(what, body):
     out["wish"] = wish
     if what == "chargeplan":
         return out
-    if not _point(body.get("current")) or not _points(body.get("stops")) or not _small(body["stops"]) or not _number(body.get("seconds")):
+    leg = (body.get("current") or {}).get("leg", 0) if isinstance(body.get("current"), dict) else None
+    if not _point(body.get("current")) or not isinstance(leg, int) or not 0 <= leg < len(places) - 1 or not _points(body.get("stops")) or not _small(body["stops"]) or not _number(body.get("seconds")):
         return None
     return {**out, **{k: body[k] for k in ("current", "stops", "seconds")}}

@@ -32,18 +32,19 @@ const same = (p, q) => W.Stops.same(p, q);
 const wayKey = r => JSON.stringify([W.held()?.hold || null, r.mode]);
 const placesKey = r => JSON.stringify([r.places.map(p => [p.lat, p.lng, p.charge?.to]), r.start, r.winter]);
 // "" while the route is being found, too: there is no way then to go by
-const around = () => { const r = W.now(); return r && W.whole() && r.routes.length ? `${r.trip} ${r.index} ${wayKey(r)} ${placesKey(r)}` : ""; };
+export const around = () => { const r = W.now(); return r && W.whole() && r.routes.length ? `${r.trip} ${r.index} ${wayKey(r)} ${placesKey(r)}` : ""; };
 // What is open, while it is for the route as it is now: another one has no use of it
 export function now() { if (a.around && a.around !== around()) close(); return a; }
 
 // MARK: What is asked
 
-const route = r => ({ places: r.places.map(p => ({ lat: p.lat, lng: p.lng, ...(p.charge && { to: p.charge.to }) })), way: r.index, hold: W.held()?.hold || null, mode: r.mode, car: W.car(),
+export const given = places => places.map(p => ({ lat: p.lat, lng: p.lng, ...(p.charge && { to: p.charge.to }) }));
+export const route = r => ({ places: given(r.places), way: r.index, hold: W.held()?.hold || null, mode: r.mode, car: W.car(),
   now: r.places.some(p => p.now) });
 
 // What the user has said of where to charge: { want, not, only, most } as chargeplan.py's, and the route it is of. With other places what was picked still
 // holds, but not that there would be no others beside it; with another way, or another route, none of it (ChargePlan.qml)
-function wished(r) {
+export function wished(r) {
   if (!wish || wish.trip !== r.trip || wish.way !== wayKey(r)) wish = null;
   else if (wish.places !== placesKey(r)) wish = wish.says.want?.length ? wishOf(r, { want: wish.says.want, not: wish.says.not }) : null;
   return wish?.says || null;
@@ -51,7 +52,7 @@ function wished(r) {
 const wishOf = (r, says) => says && { trip: r.trip, way: wayKey(r), places: placesKey(r), says };
 
 // Where to charge, when the charge doesn't last: { found, trouble }, or null when it does. `picked`: what the wish wants is told when it can't be done
-async function planned(signal, picked = false) {
+export async function planned(signal, picked = false) {
   const r = W.now(), c = W.charge();
   if (!c || W.lasts(c)) return null;
   const body = { ...route(r), wish: wished(r) }, key = JSON.stringify(body);
@@ -61,7 +62,7 @@ async function planned(signal, picked = false) {
   if (d.dropped || d.trouble) return { found: null, trouble: d.trouble };
   return plan = { key, when: Date.now(), found: d, trouble: "" };
 }
-const fresh = p => p?.found ? p.found.stops.filter(s => !s.old) : [];
+export const fresh = p => p?.found ? p.found.stops.filter(s => !s.old) : [];
 
 // One thing at a time: what comes, { got } or { why }, or null when it is no use any more
 async function run(busy, work) {
@@ -184,18 +185,23 @@ function along(p) {
   host.toast(`${before[at.place].name} now has ${Rules.named(near, before[at.place])}`, false,
     host.undo(trip, before, () => W.order(with_(W.now().places, W.now().places.findIndex(q => q.near && same(q.near, near)), undefined))));
 }
-// The plan's stops on the route: `one` of them alone, with a place beside it (near), or all. The rest stay what is proposed, as far as they do
-function put(one, near) {
-  const all = a.plan.stops, { trip, places: before } = W.now(), says = wished(W.now()), had = wish;
-  const rest = one ? all.filter(s => !s.old && s !== one) : [], gone = one ? [one] : all.filter(s => !s.old);
+// The stops of a plan (chargeplan.py's) on the route through `places`: `one` of them alone, with a place beside it (near), or all. The rest stay what is
+// proposed, as far as they do. → what an Undo does beside the places: what had been picked is proposed again
+export function lay(found, one, near, places) {
+  const all = found.stops, says = wished(W.now()), had = wish, rest = one ? all.filter(s => !s.old && s !== one) : [];
   const list = all.filter(s => !rest.includes(s)).map(s => ({ at: s.place - rest.filter(o => o.place < s.place).length, old: s.old, place: Rules.bare(s),
     charge: { to: s.leave, kw: s.kw, lat: s.lat, lng: s.lng }, near: s === one ? near : undefined }));
-  close();
-  W.chargeAt(list);
+  W.chargeAt(list, places);
   const only = rest.map(s => ({ lat: s.lat, lng: s.lng, at: s.by.at }));
   wish = rest.length ? wishOf(W.now(), { want: (says?.want || []).filter(w => only.some(p => same(p, w))), not: says?.not || [], only, most: only.length }) : null;
+  return () => { wish = had; };
+}
+function put(one, near) {
+  const { trip, places: before } = W.now(), found = a.plan, gone = one ? [one] : found.stops.filter(s => !s.old);
+  close();
+  const undone = lay(found, one, near);
   const back = host.undo(trip, before, () => gone.filter(s => !s.old).reverse().forEach(s => W.dropNear(s, s.place, before)));
-  host.toast(one ? `${one.name} added${near ? `, with ${Rules.named(near, one)}` : ""}` : gone.length ? `${gone.length} charging stops added` : "Charging updated", false, { ...back, run: () => { back.run(); wish = had; } });
+  host.toast(one ? `${one.name} added${near ? `, with ${Rules.named(near, one)}` : ""}` : gone.length ? `${gone.length} charging stops added` : "Charging updated", false, { ...back, run: () => { back.run(); undone(); } });
 }
 export function acceptAll() { if ((now().stops || a.raise) && !a.busy) put(null); }
 
@@ -214,7 +220,7 @@ export function marks() {
 }
 // The map is told of the chargers only when the list is another one (mapsnear.js): the same one while they are the same
 let last = [], key = "";
-function chargers(list) { const all = list.map(mark), k = JSON.stringify(all); if (k !== key) { key = k; last = all; } return last; }
+export function chargers(list) { const all = list.map(mark), k = JSON.stringify(all); if (k !== key) { key = k; last = all; } return last; }
 // One of them tapped; → whether it was one
 export function tapped(said) {
   if (!now().place) return false;

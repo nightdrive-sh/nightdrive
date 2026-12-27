@@ -279,6 +279,7 @@ async function details(p) {
 // A tap on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
 async function tapped(at) {
   if (view.searching) return aside();
+  if (!view.giving && V.opens(at)) return;
   if ((view.place || view.incident) && !at.id) return shut();
   if (!at.id && (H.under(at) || V.under(at))) return;           // the dot itself: looked up, where the user is would go out and be kept
   if (view.giving) giveDone();
@@ -468,7 +469,7 @@ function render() {
   el.querySelector(".mv-ev").setAttribute("aria-pressed", ev);
   el.querySelector(".mv-jams").setAttribute("aria-pressed", T.on());
   credit.draw({ ev: ev || way && V.powers(), way: V.drawn(), traffic: T.creditHtml() });
-  need(ev || isOne(place), render);
+  need(ev || isOne(place) || way && V.charger(), render);
   say();
   // The map's: a mark for each, the picked one's lit, and a pin where there is none
   const marked = near.draw(place), shown = marked && mine ? data.places.filter(p => p !== mine) : data.places;       // one mark for a saved charging point
