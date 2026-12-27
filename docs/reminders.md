@@ -69,7 +69,8 @@ A line whose first word isn't a program is a message to Claude. `--run` or `--cl
 
 - A new Claude Code session gets it, in a window of its own.
 - `--to SESSION` gives it to a session you have (an id or a name from `nightdrive sessions`). A closed one is resumed
-  with it. In a running one it is typed into its window after a 5-second warning.
+  with it. In a running one it is typed into its window: in kitty without the window or your keyboard, in another
+  terminal after a 5-second warning.
 - It isn't typed while that session waits for your answer or has a draft of yours in its input line (seen in kitty
   only). It waits up to 10 minutes, and then a notification says it wasn't sent.
 

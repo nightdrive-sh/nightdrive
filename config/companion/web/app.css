@@ -245,9 +245,10 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 /* Your words on their way (pendingview.js): faded until the log has them; not there, in red with Send again */
 .msg.you.sending { opacity: 0.5; }
 .msg.you.failed { box-shadow: inset 0 0 0 1px var(--danger); }
-.msg.you .undelivered { display: flex; align-items: center; gap: 8px; margin-top: 8px; white-space: nowrap; color: var(--danger);
+.msg.you .why { margin-top: 8px; font-size: var(--fs-small); color: var(--dim); }
+.msg.you .why b { color: var(--danger); font-weight: inherit; }
+.msg.you .undelivered { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; white-space: nowrap;
                         font-size: var(--fs-small); }
-.msg.you .undelivered span { flex: 1; }
 .msg.you .undelivered .drop { width: 32px; height: 32px; border-radius: 16px; background: var(--hover); border: 1px solid var(--border);
                               color: var(--text); display: flex; align-items: center; justify-content: center; flex: none; }
 /* Another session's message (detail.js fromHTML, #3938): a quiet card, not your bubble (no line down its left since #4442) */

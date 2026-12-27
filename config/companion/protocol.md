@@ -142,7 +142,7 @@ tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboa
 | `POST /api/sessions/ID/session` | `{ "request": "…" }` | Answers it Allow for this session (a Tasks run's, refused without `session` or when `allow` is false) |
 | `POST /api/sessions/ID/deny` | `{ "request": "…" }` | Answers it Deny |
 | `POST /api/sessions/ID/reply` | `{ "request": "…", "answers": { "Which order?": "Newest reply" } }` | Answers its `question`: every question, by its text |
-| `POST /api/sessions/ID/send` | `{ "text": "…", "submit": true }` | Types the text in its prompt; `submit` presses Enter, refused (an error, nothing typed) when its input line has a draft of the user's that Enter would send too (read in kitty only) |
+| `POST /api/sessions/ID/send` | `{ "text": "…", "submit": true, "id": "…" }` | Types the text in its prompt; `submit` presses Enter, refused (an error, nothing typed) when its input line has a draft of the user's that Enter would send too, or doesn't show (read in kitty only). `id` (8–64 letters, digits, `-`) is the message's own: asked again with it, one that went isn't typed again (`lib/sends.py`). Answers `{ "ok": true, "how" }`: `taken` when Claude Code was seen to take it, `typed` when that can't be seen |
 | `POST /api/sessions/ID/stop` | | Esc in its window: stops what it does |
 | `POST /api/sessions/ID/focus` | | Brings its window up on the desktop |
 | `POST /api/sessions/ID/close` | | Closes its window (⌘W): the session ends, its conversation kept |
@@ -170,7 +170,9 @@ the ask names its kind: the permission's `session`), its log `tasks thread N` (t
 `focus` opens the task in Tasks (`tasks task N`); a PM's the same with `tasks pm ACTION LIST`. `close` is refused: there
 is no window. Its `permission` and `question` come from what the turn waits for (Tasks' `ask`), its `request` that
 ask's id, checked afresh before an answer and again by Tasks as it answers (`--request`). Sending and stopping go through the
-desktop: its window comes to the front first, and nothing is typed until it has the keyboard.
+desktop: to kitty over its remote control, whatever has the keyboard, the screensaver or the lock included
+(`lib/kittysend.py`); another terminal's window comes to the front first, and nothing is typed until it has the keyboard
+(refused while locked). How each send went is in the service's log, without its words.
 
 ## Tasks
 

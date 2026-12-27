@@ -8,7 +8,7 @@ export const store = { state: null, online: false, heardAt: 0, failed: false, li
 // Nightdrive's iOS app (bridge 2 and later) can be the computer's microphone (mic.js): its event stream names this page,
 // so the server sends that page alone its start and stop (protocol.md › The microphone)
 // (randomUUID only in a secure context, which the app's own nightdrive:// address may not count as: getRandomValues then)
-const uuid = () => crypto.randomUUID?.() ??
+export const uuid = () => crypto.randomUUID?.() ??
   [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
 export const micDevice = window.nightdrive?.version >= 2 ? `app-${uuid()}` : null;
 const micListeners = [];
@@ -75,18 +75,19 @@ const GET_TIMEOUT_MS = 45000;
 const POST_TIMEOUT_MS = 120000;
 export const timeout = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);   // iOS 16+; without it, none
 
-// quiet: no toast when it fails (what the page sends by itself, unasked: mic.js)
-export async function post(path, body, { quiet = false } = {}) {
+// quiet: no toast when it fails (what the page sends by itself, unasked: mic.js). whole: the answer itself instead of
+// true, or { ok: false, error } (a message's bubble says why it didn't get there: pending.js)
+export async function post(path, body, { quiet = false, whole = false } = {}) {
+  const no = (error, answer) => { quiet || toast(error, true); return whole ? { ...answer, ok: false, error } : false; };
   try {
     const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" },
                                   body: body === undefined ? "" : JSON.stringify(body),
                                   signal: timeout(POST_TIMEOUT_MS) });
     const answer = await r.json().catch(() => ({}));
-    if (!r.ok) { quiet || toast(answer.error || `It didn't work (${r.status})`, true); return false; }
-    return true;
+    if (!r.ok) return no(answer.error || `It didn't work (${r.status})`, answer);
+    return whole ? { ...answer, ok: true } : true;
   } catch {
-    quiet || toast("No connection to the computer", true);
-    return false;
+    return no("No connection to the computer");
   }
 }
 

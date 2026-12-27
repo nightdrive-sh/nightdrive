@@ -55,7 +55,8 @@ A tile for each Claude Code session, in places that stay put: project managers' 
   - Scrolled back, the ↓ glides to the newest and follows again.
 - **Writing:** the field is always under the conversation, with *Stop* inside it while Claude works; ⌘ or Ctrl + Enter sends from a keyboard. A question or a permission request takes its place until answered. Words you haven't sent wait there while the session is closed. *End*, at the top, closes the session's window on the computer.
 - **A field to Claude** (a session's, a task's, a project manager's, Ask Claude's) is one row until you tap it, then grows with your words, its buttons under them: *+* adds pictures, the round one at the right is the microphone while the field is empty and Send once it has words.
-- **The microphone in a field:** tap and talk, and the words come into the field to check; hold it, and they go when you let go. What you send shows at once, faded until the session has it; words that don't get there have *Send again*.
+- **The microphone in a field:** tap and talk, and the words come into the field to check; hold it, and they go when you let go. What you send shows at once, faded until the session has it; words that don't get there say why and have *Send again*.
+- **Into a terminal's session** in kitty (Nightdrive's default) your words go whatever window is in use, with the screensaver on, the screen off or the computer locked. Another terminal is brought to the front and typed into, which a locked computer doesn't allow.
 
 **Tasks' runs** (Do task, `tasks_run`, a project's manager) are tiles too, with the task's number and title:
 - Answer their questions and permission requests here. *This session* is Tasks' *Allow for this session*: the same kind goes through for the rest of it.

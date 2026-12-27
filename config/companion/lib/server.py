@@ -33,6 +33,7 @@ import push
 import pushwatch
 import readerview
 import recorderview
+import sends
 import sharedjs
 import sleepsave
 import state
@@ -430,13 +431,13 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if parts in (["tasks", "add"], ["tasks", "edit"], ["tasks", "attach"], ["tasks", "step"]) and self.state.taskview:
             return self._taskview(parts[1], body if isinstance(body, dict) else {})
         try:
-            self._route(parts, body)
-        except (ValueError, KeyError) as e:
-            return self._send(400, {"error": str(e)})
+            answer = self._route(parts, body)
+        except (ValueError, KeyError) as e:     # final: the message may have gone, and again can't tell (kittysend.Unsure)
+            return self._send(400, {"error": str(e), **({"final": True} if getattr(e, "final", False) else {})})
         except (OSError, subprocess.SubprocessError) as e:
             return self._send(500, {"error": f"It didn't work: {e}"})
         self.state.wake.set()
-        self._send(200, {"ok": True})
+        self._send(200, {"ok": True, **(answer if isinstance(answer, dict) else {})})
 
     def do_DELETE(self):
         # DELETE /api/push/subscribe {device}, the only one: POST's checks and body, and push.api tells them apart
@@ -493,15 +494,11 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
                 ses.seen(ses.window(sid))
                 if demo:
                     ses.typed(sid, body.get("text", ""))
-                elif ses.run(sid):
-                    # a Tasks run has no window to type in: the words are its next turn, or the running one's next step (#4308)
-                    # its pictures' lines stay lines (pictures.py, #4793)
-                    taskruns.say(ses.run(sid), pictures.with_marks(str(body.get("text", "")), control.clean))
                 else:
-                    control.type_text(sid, body.get("text", ""), bool(body.get("submit")))
+                    return {"how": self.state.sends.message(ses, sid, body)}
             case ["sessions", sid, "stop"]:
                 run = ses.run(ses.window(sid))
-                demo or (taskruns.stop(run) if run else control.stop(sid))
+                demo or (taskruns.stop(run) if run else control.stop(sid, ses.pids.get(sid)))
             case ["sessions", sid, "close"]:
                 if ses.run(ses.window(sid)):
                     raise ValueError("A Tasks run has no window to close: Stop ends its turn")

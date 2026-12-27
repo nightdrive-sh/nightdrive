@@ -130,6 +130,8 @@ class Sessions:
         self.last_state = {}
         self.wants = set()
         self.listed = {}               # the windows the last look found running Claude Code → (transcript, dir, started)
+        self.pids = {}                 # …and each one's claude process, for typing to it (control.type_text)
+        self.asking = set()            # …and those that ask something only their terminal shows
         self.active = {}               # the window that has the keyboard: where the dictation button types
         self.runs = {}                 # the Tasks runs the last look found: their id → taskruns.Run
         self.scan = sessionscan.Scan()
@@ -213,6 +215,8 @@ class Sessions:
             })
         self.last_state = seen
         self.listed = listed
+        self.pids = {f.get("address"): f.get("pid") for f in found if f.get("address") in listed}
+        self.asking = {s["id"] for s in out if s["asks"]}
         self.runs = runs
         self.active = _active(win, out) if active else {}
         self.wants &= set(seen)

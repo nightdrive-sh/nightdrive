@@ -37,6 +37,7 @@ import presence
 import push
 import regional
 import remindapi
+import sends
 import sessions
 import sessionsignals
 import sleepwatch
@@ -134,6 +135,7 @@ class State:
         self.ask.pictures = self.pictures
         # The pictures Claude names in a conversation, by its own words alone (namedpics.py, #6024)
         self.named = namedpics.Named(self._texts)
+        self.sends = sends.Sends()
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
         self.version = 0

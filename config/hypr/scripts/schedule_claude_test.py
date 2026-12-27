@@ -164,11 +164,14 @@ class Deliver(unittest.TestCase):
         patch(self, claude, "WAIT_MINUTES", 0)
         self.drafts = [""]   # the input line, read again on each look (claude_draft: kitty's screen)
         patch(self, claude.claude_draft, "draft",
-              lambda addr: self.drafts.pop(0) if len(self.drafts) > 1 else self.drafts[0])
+              lambda addr, whose=None: self.drafts.pop(0) if len(self.drafts) > 1 else self.drafts[0])
+        patch(self, claude, "live", lambda addr: {})
+        self.kitty = False   # whether its terminal takes words without the keyboard
+        patch(self, claude.claude_draft, "target", lambda addr, whose=None: "there" if self.kitty else None)
         patch(self, claude.subprocess, "run", lambda argv, **kw: (self.warned.append(argv[1:]),
                                                                   subprocess.CompletedProcess(argv, 0))[1])
         fake = types.ModuleType("control")
-        fake.type_text = lambda addr, text, submit: self.typed.append((addr, text, submit))
+        fake.type_text = lambda addr, text, submit, whose=None: self.typed.append((addr, text, submit))
         patch(self, sys, "modules", {**sys.modules, "control": fake})
 
     def running_pm(self):
@@ -191,6 +194,20 @@ class Deliver(unittest.TestCase):
         self.statuses = ["idle", "waiting"]   # a question came during the countdown
         self.assertEqual(claude.deliver(PM, "aloita")[0], 1)
         self.assertEqual(self.typed, [])
+
+    def test_no_warning_when_nothing_takes_the_keyboard(self):
+        self.running_pm()
+        self.statuses, self.kitty = ["idle"], True
+        self.assertEqual(claude.deliver(PM, "aloita")[0], 0)
+        self.assertEqual((self.typed, self.warned), ([("0xpm", "aloita", True)], []))
+
+    def test_not_to_another_session_in_its_window(self):
+        self.running_pm()
+        self.statuses, sid = ["idle"], self.sessions[0]["id"]
+        for row, code in (({"id": "other"}, 1), ({"id": "first", "transcript": f"/p/{sid}.jsonl"}, 0), ({}, 0)):
+            patch(self, claude, "live", lambda address, row=row: row)
+            self.typed.clear()
+            self.assertEqual((claude.deliver(PM, "aloita")[0], len(self.typed)), (code, 1 - code))
 
     def test_not_over_a_draft_in_its_input_line(self):
         self.running_pm()

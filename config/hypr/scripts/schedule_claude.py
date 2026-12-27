@@ -8,8 +8,8 @@ timers.py); `schedule send` runs deliver().
 - **Where a message goes:** without --to, a new Claude Code session in a window of its own, opened as `nightdrive ask
   --background` opens one (Opus at medium, in ~/Projects, without the keyboard), the message as its first prompt. With
   --to SESSION (an id, or a name such as Nightdrive Project Manager: `nightdrive sessions`), that session: running, the
-  message is typed into its window as Companion types (a warning's countdown first, as the window comes up and takes
-  the keyboard); closed, it is resumed in a window of its own with the message as its prompt (claude --resume ID); gone
+  message is typed into its window as Companion types (outside kitty after a warning's countdown, as the window comes up
+  and takes the keyboard); closed, it is resumed in a window of its own with the message as its prompt (claude --resume ID); gone
   altogether, a new session of that name gets it.
 - **A name, not an id, is kept for a name:** the project manager starts a new conversation each time (ndpm), so the
   one running in the morning isn't the one that ran when the line was added in the evening.
@@ -115,49 +115,75 @@ def pick(key, found):
     return fits[0] if fits else None
 
 
-def status(address):
-    """A running session's status from claude-sessions: idle, busy, waiting; "" when its window is gone."""
+def live(address):
+    """claude-sessions' row of the session running in a window now, {} for none"""
     try:
         p = subprocess.run([LIVE], capture_output=True, text=True, timeout=30)
-        live = json.loads(p.stdout or "[]")
+        rows = json.loads(p.stdout or "[]")
     except (OSError, subprocess.SubprocessError, ValueError):
-        return ""
-    return next((s.get("status") or "idle" for s in live if s.get("address") == address), "")
+        return {}
+    return next((s for s in rows if s.get("address") == address), {})
 
 
-def held(address):
+def status(address):
+    """A running session's status from claude-sessions: idle, busy, waiting; "" when its window is gone."""
+    row = live(address)
+    return (row.get("status") or "idle") if row else ""
+
+
+def another(s):
+    """Whether its window has another session by now: one ended and one started there while the message waited. A
+    conversation carried on in a new transcript has two ids, its record's and the transcript's (claude-sessions)."""
+    row = live(s["address"])
+    ids = {row.get("id"), os.path.basename(row.get("transcript") or "").removesuffix(".jsonl")} - {"", None}
+    return bool(ids) and s["id"] not in ids
+
+
+def held(address, whose=None):
     """Why the session can't be typed into now, or "": it waits for an answer (Enter there would answer it), or its
     input line holds a draft of the user's (Enter would send it with the message, #3811). A line that can't be read
     (a terminal other than kitty) doesn't hold it."""
     st = status(address)
     if st in ("waiting", ""):
         return st or "gone"
-    return "draft" if claude_draft.draft(address) else ""
+    return "draft" if claude_draft.draft(address, whose) else ""
 
 
 HELD = {"waiting": "{} was waiting for your answer", "draft": "{} had a draft in its input line",
         "gone": "{}'s window closed"}
 
 
+def unseen(address, whose=None):
+    """Whether its terminal takes words without its window or the keyboard (kitty's remote control, #6090)"""
+    try:
+        return claude_draft.target(address, whose) is not None
+    except claude_draft.Gone:
+        return True         # nothing will be typed: type_text says why
+
+
 def into_window(s, text):
     """Typed into a running session's window → (exit code, what happened). Not while it waits for an answer or the
     user's draft is in its input line: waited on for WAIT_MINUTES, then nothing is sent."""
     name = s.get("name") or s["id"]
+    where = s["address"], s["id"]
     deadline = time.time() + WAIT_MINUTES * 60
-    while (why := held(s["address"])) in ("waiting", "draft") and time.time() < deadline:
+    while (why := held(*where)) in ("waiting", "draft") and time.time() < deadline:
         time.sleep(POLL)
     if why:
         return 1, HELD[why].format(name) + ": the message wasn't sent"
-    # The window comes up and takes the keyboard: the same countdown an agent gives before opening a menu
-    subprocess.run([WARN, f"{name}'s window"], env={**os.environ, "AGENT_NAME": "Schedule"},
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if why := held(s["address"]):   # a question or a draft came during the countdown
-        return 1, HELD[why].format(name) + ": the message wasn't sent"
+    if not unseen(*where):
+        # The window comes up and takes the keyboard: the same countdown an agent gives before opening a menu
+        subprocess.run([WARN, f"{name}'s window"], env={**os.environ, "AGENT_NAME": "Schedule"},
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if why := held(*where):   # a question or a draft came during the countdown
+            return 1, HELD[why].format(name) + ": the message wasn't sent"
+    if another(s):
+        return 1, f"{name}'s window has another session now: the message wasn't sent"
     if COMPANION_LIB not in sys.path:
         sys.path.insert(0, COMPANION_LIB)
-    import control   # noqa: E402  Companion's typing: the clipboard, Shift+Insert, Enter, the clipboard back
+    import control   # noqa: E402  Companion's typing: kitty's remote control, else the clipboard and the keyboard
     try:
-        control.type_text(s["address"], text, True)
+        control.type_text(s["address"], text, True, s["id"])
     except (ValueError, OSError, subprocess.SubprocessError) as e:
         return 1, f"Not sent to {name}: {e}"
     return 0, f"Sent to {name}, in its window"

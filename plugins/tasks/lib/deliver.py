@@ -26,7 +26,7 @@ def give(sid, text, address, start, before=None):
         import work     # here: it imports this file
         work.companion()
         import control
-        control.type_text(address, text, True)
+        control.type_text(address, text, True, sid)
         return {"typed": True, "queued": False}
     out = start()       # typed too, when a terminal shows it after all (work.in_its_terminal, #4708)
     return {**out, "typed": out.get("typed", False), **runs.went(out)}

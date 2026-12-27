@@ -1,8 +1,10 @@
 """What the companion does on the desktop: types into a session or the window with the keyboard, stops a session, brings
 a window up, starts a new session, and runs the six action slots (protocol.md › Sessions, Actions).
 
-Typing goes the way Send to Claude pasted (hypr/scripts/claude-send-paste, gone in #4441): the text on the clipboard, Shift+Insert in
-the window, and the clipboard's old content back after the terminal has read it, as a password still if it was one.
+A session in kitty gets its words over kitty's remote control (kittysend.py, #6090). Any other window is typed into the
+way Send to Claude pasted (hypr/scripts/claude-send-paste, gone in #4441): the text on the clipboard, Shift+Insert in the
+window, and the clipboard's old content back after the terminal has read it, as a password still if it was one. That
+needs the keyboard, which a locked screen has for itself, and the screensaver until it is ended.
 """
 import json
 import os
@@ -11,9 +13,15 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
+
+import kittysend
+from kittysend import MAYBE, Unsure, claude_draft      # hypr/scripts: the session's input line and its terminal
 
 HOME = os.path.expanduser("~")
 SCRIPTS = f"{HOME}/.config/hypr/scripts"
+SCREENSAVER = f"{HOME}/.config/screensaver"
+SAVERS = {f"nightdrive-{face}" for face in ("synthwave", "rain", "clock")}      # its layers (SaverShell.qml)
 CONFIG = f"{HOME}/.config/nightdrive/companion.json"
 # The demo's slots: never the real file, whose commands run (the demo is on a port a browser here can reach)
 DEMO_CONFIG = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightdrive",
@@ -21,6 +29,7 @@ DEMO_CONFIG = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.
 SLOTS = 6
 FOCUS_WAIT = 0.25       # seconds for a window brought up to get the keyboard
 FOCUS_TRIES = 6         # FOCUS_WAITs before giving up: the keys would go to another window
+SAVER_WAIT = 3.0        # seconds for the screensaver to go once ended
 RESTORE_DELAY = 0.8     # seconds before the clipboard gets its old text back: the terminal reads it when it pastes
 MAX_TEXT = 8000         # characters a send takes
 PASSWORD_HINT = "x-kde-passwordManagerHint"     # what `wl-copy --sensitive` offers beside the text
@@ -45,11 +54,43 @@ def _detach(argv):
 
 
 def _hypr(dispatch):
-    subprocess.run(["hyprctl", "dispatch", dispatch], capture_output=True, timeout=5)
+    """Hyprland's dispatch, or ValueError: it answers "ok", else what is wrong, with exit code 0 for a window gone (#6090)"""
+    said = subprocess.run(["hyprctl", "dispatch", dispatch], capture_output=True, text=True, timeout=5).stdout.strip()
+    if said != "ok":
+        raise ValueError("Its window is closed" if "window not found" in said else "Hyprland didn't do it")
 
 
-def _key(key, mods=""):
-    _hypr(f'hl.dsp.send_shortcut({{ mods = "{mods}", key = "{key}" }})')
+def _key(key, mods="", addr=None):
+    """A key to the window with the keyboard, or to addr's: then to no other, wherever the keyboard has gone since"""
+    window = f', window = "address:{addr}"' if addr else ""
+    _hypr(f'hl.dsp.send_shortcut({{ mods = "{mods}", key = "{key}"{window} }})')
+
+
+def _hypr_json(what):
+    try:
+        return json.loads(subprocess.run(["hyprctl", "-j", what], capture_output=True, timeout=5).stdout or "{}")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+
+
+def _saver_up():
+    return any(layer.get("namespace") in SAVERS for screen in _hypr_json("layers").values()
+               for level in screen.get("levels", {}).values() for layer in level)
+
+
+def free_keyboard():
+    """Nothing over the windows has the keyboard, or ValueError. The screensaver is ended, as a key would end it: a
+    paste went to it and was lost, with the window still the active one to Hyprland (#6090)."""
+    if _hypr_json("locked").get("locked"):
+        raise ValueError("The computer is locked, and this window can't be typed into then: nothing was sent")
+    if not _saver_up():
+        return
+    subprocess.run([f"{SCREENSAVER}/stop"], capture_output=True, timeout=5)
+    end = time.monotonic() + SAVER_WAIT
+    while _saver_up():
+        if time.monotonic() > end:
+            raise ValueError("The screensaver didn't go: nothing was sent")
+        time.sleep(0.1)
 
 
 def focus(addr):
@@ -63,12 +104,7 @@ def bring_up(addr):
     focus(addr)
     for _ in range(FOCUS_TRIES):
         time.sleep(FOCUS_WAIT)
-        try:
-            active = json.loads(subprocess.run(["hyprctl", "-j", "activewindow"], capture_output=True,
-                                               timeout=5).stdout or "{}").get("address")
-        except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
-            active = None
-        if active == addr:
+        if _hypr_json("activewindow").get("address") == addr:
             return
     raise ValueError("Its window didn't get the keyboard: nothing was sent")
 
@@ -82,44 +118,75 @@ def close_window(addr):
 
 def clean(text):
     """No control codes (an escape could end the terminal's bracketed paste, a carriage return send the prompt), and
-    dictation's line breaks as spaces: one prompt, sent only by submit."""
+    dictation's line breaks as spaces: one prompt, sent only by submit. Its letters composed (ä as one) and no byte
+    order mark, as Claude Code makes them: its input line is compared with the words (kittysend.py)."""
+    text = unicodedata.normalize("NFC", text).replace("\ufeff", "")
     text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", text)
     return re.sub(r"\s*\n\s*", " ", text).strip()[:MAX_TEXT]
 
 
-def type_text(addr, text, submit):
+def type_text(addr, text, submit, whose=None, again=None):
+    """text into a session's window (addr; whose: its claude's pid or its session's id, when known), or the one with the keyboard (None).
+    How it went: "taken" when it was seen to get there (kitty), "typed" when it can't be seen. ValueError says why not;
+    Unsure that the words left before it stopped. Given back as again, the same message isn't typed twice."""
     text = clean(text)
     if not text:
         raise ValueError("Nothing to send")
-    if addr and submit and draft(addr):
-        # pasted after the user's half-written words, Enter would send them too (#3811); typing without Enter is
-        # meant to go on from them, so only a send is refused
-        raise ValueError("Its input line has a draft in it: nothing was sent")
     with _typing:
+        at = _terminal(addr, whose) if addr else None
+        if at:
+            kittysend.send(at, text, submit, again)
+            return "taken"
+        if again:       # its line can't be read to see
+            raise Unsure(MAYBE, final=True)
         _paste(addr, text, submit)
+        return "typed"
 
 
-def draft(addr):
-    """The draft in a session window's input line ("" for none or when it can't be read: hypr/scripts/claude_draft.py)."""
-    scripts = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../hypr/scripts")
-    if scripts not in sys.path:
-        sys.path.insert(0, scripts)
-    import claude_draft   # noqa: E402
-    return claude_draft.draft(addr) or ""
+def _terminal(addr, whose):
+    """The session's kitty (claude_draft.Target), None when its window takes only the keyboard"""
+    try:
+        return claude_draft.target(addr, whose)
+    except claude_draft.Gone as e:
+        raise ValueError(f"{e}: nothing was sent") from None
 
 
 def _paste(addr, text, submit):
+    free_keyboard()
     if addr:
         bring_up(addr)
     elif app_field() and _wtype(text):
         return      # typed into the app's own field (Tasks' PM, a task's Claude), as dictation types: no Enter, no clipboard
     old = _clipboard()
-    subprocess.run(["wl-copy", "--sensitive"], input=text.encode(), timeout=5)
-    _key("Insert", "SHIFT")
-    if submit:
-        time.sleep(0.15)
-        _key("Return")
-    time.sleep(RESTORE_DELAY)
+    try:
+        if subprocess.run(["wl-copy", "--sensitive"], input=text.encode(), timeout=5).returncode:
+            # pasted anyway, what was copied before would go, a password perhaps
+            raise ValueError("The clipboard didn't take the words: nothing was sent")
+        pasted = False
+        try:
+            _key("Insert", "SHIFT", addr)
+            pasted = True
+            if submit:
+                time.sleep(0.15)
+                _key("Return", addr=addr)
+        except (ValueError, OSError, subprocess.SubprocessError) as e:
+            if isinstance(e, ValueError) and not pasted:        # refused: it never went
+                raise ValueError(f"{e}: nothing was sent") from None
+            raise Unsure("Hyprland didn't press the keys: look at its window on the computer", final=True) from None
+        time.sleep(RESTORE_DELAY)
+    finally:
+        _restore(old)
+
+
+def _restore(old):
+    """The clipboard as it was. A failure is only that: the words have gone, and an error would have them sent again"""
+    try:
+        _copy_back(old)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"companion: the clipboard wasn't put back: {type(e).__name__}", flush=True)
+
+
+def _copy_back(old):
     if old is not None:
         data, mime, sensitive = old
         # a password copied with --sensitive (PasswordLevels, ClipCopy) goes back so too: else cliphist, which skips
@@ -173,10 +240,14 @@ def _wtype(text):
         return False
 
 
-def stop(addr):
+def stop(addr, pid=None):
     with _typing:
+        at = _terminal(addr, pid)
+        if at:
+            return kittysend.key(at, "escape")
+        free_keyboard()
         bring_up(addr)
-        _key("Escape")
+        _key("Escape", addr=addr)
 
 
 def new_session(text):

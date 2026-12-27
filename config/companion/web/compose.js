@@ -41,9 +41,9 @@ function hintOf(t, own) {
 // Sends the words to t; true when it went. Shared with the panel (dictate.js).
 export async function send(t, words) {
   const submit = t === "window" ? "session" : true;     // the server decides for the window, when it types
-  const go = () => post(pathFor(t), { text: words, submit });
   // into a session: shown in its view at once, faded, until its log has them (pending.js)
-  const ok = t === "window" || t === "new" ? await go() : await track(t, words, go);
+  const ok = t === "window" || t === "new" ? await post(pathFor(t), { text: words, submit })
+    : await track(t, words, sendId => post(pathFor(t), { text: words, submit, id: sendId }, { whole: true }));
   // Sent, nothing is said: the words show where they went (the session's view and its tile, the panel under its
   // button). A new session is the exception: its tile takes a few seconds to come.
   if (ok && t === "new") toast("A new session starts on the desktop");

@@ -43,7 +43,8 @@ class PasteTest(unittest.TestCase):
         env = {"CLIP": self.dir, "PATH": bin_dir + os.pathsep + os.environ.get("PATH", "")}
         self.keys = []
         for p in (mock.patch.dict(os.environ, env), mock.patch.object(control, "RESTORE_DELAY", 0),
-                  mock.patch.object(control, "_key", lambda *k: self.keys.append(k)),
+                  mock.patch.object(control, "_key", lambda key, mods="", addr=None: self.keys.append((key, mods, addr))),
+                  mock.patch.object(control, "free_keyboard", lambda: None),
                   mock.patch.object(control, "bring_up", lambda addr: None)):
             p.start()
             self.addCleanup(p.stop)
@@ -62,7 +63,7 @@ class PasteTest(unittest.TestCase):
         control._paste("0xabc", "hello", True)
         sent, back = self.copies()
         self.assertEqual((sent["args"], sent["input"]), (["--sensitive"], "hello"))
-        self.assertEqual(self.keys, [("Insert", "SHIFT"), ("Return",)])
+        self.assertEqual(self.keys, [("Insert", "SHIFT", "0xabc"), ("Return", "", "0xabc")])
         return back
 
     def test_text_back_as_text(self):
@@ -93,6 +94,84 @@ class PasteTest(unittest.TestCase):
         self.clipboard([], b"")
         back = self.send()
         self.assertEqual(back["args"], ["--clear"])
+
+
+    def test_back_when_hyprland_refuses_the_keys(self):
+        self.clipboard(["text/plain"], b"old words")
+        with mock.patch.object(control, "_key", mock.Mock(side_effect=ValueError("Hyprland didn't do it"))):
+            with self.assertRaisesRegex(ValueError, "nothing was sent") as e:
+                control._paste("0xabc", "hello", True)
+        self.assertNotIsInstance(e.exception, control.Unsure)       # it never went: again may type it
+        with mock.patch.object(control, "_key", mock.Mock(side_effect=[None, ValueError("no")])):
+            with self.assertRaises(control.Unsure):
+                control._paste("0xabc", "hello", True)
+        self.assertEqual(self.copies()[-1]["input"], "old words")
+
+    def test_a_clipboard_not_put_back_isnt_a_message_not_sent(self):
+        # the page would send it again
+        with mock.patch.object(control, "_copy_back", mock.Mock(side_effect=OSError("no"))):
+            control._paste("0xabc", "hello", True)
+        self.assertEqual(len(self.keys), 2)
+
+    def test_nothing_pasted_when_the_clipboard_didnt_take_it(self):
+        with open(os.path.join(self.dir, "bin", "wl-copy"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        with self.assertRaisesRegex(ValueError, "nothing was sent"):
+            control._paste("0xabc", "hello", True)
+        self.assertEqual(self.keys, [])
+
+
+class KeyboardTest(unittest.TestCase):
+    """What the keyboard's way needs first (#6090): no lock, no screensaver, and Hyprland's word that it did it"""
+
+    def setUp(self):
+        self.locked, self.savers, self.ran = False, 0, []
+
+        def run(argv, **kw):
+            self.ran.append(argv)
+            out = ""
+            if "locked" in argv:
+                out = json.dumps({"locked": self.locked})
+            elif "layers" in argv:
+                names = ["wallpaper"] + ["nightdrive-rain"] * (self.savers > 0)
+                self.savers -= 1
+                out = json.dumps({"eDP-1": {"levels": {"3": [{"namespace": n} for n in names]}}})
+            elif "dispatch" in argv:
+                out = self.said
+            return mock.Mock(stdout=out, returncode=0)
+        p = mock.patch.object(control.subprocess, "run", run)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def stopped(self):
+        return [a for a in self.ran if a[0].endswith("/screensaver/stop")]
+
+    def test_locked(self):
+        self.locked = True
+        with self.assertRaisesRegex(ValueError, "locked.*nothing was sent"):
+            control.free_keyboard()
+
+    def test_the_screensaver_is_ended_and_waited_for(self):
+        self.savers = 2
+        control.free_keyboard()
+        self.assertEqual((len(self.stopped()), self.savers), (1, -1))
+
+    def test_one_that_stays(self):
+        self.savers = 10 ** 6
+        with mock.patch.object(control, "SAVER_WAIT", 0), self.assertRaisesRegex(ValueError, "screensaver"):
+            control.free_keyboard()
+
+    def test_nothing_in_the_way(self):
+        control.free_keyboard()
+        self.assertEqual(self.stopped(), [])
+
+    def test_hyprlands_no_is_an_error(self):
+        self.said = "ok"
+        control._key("Return", addr="0xab")
+        self.assertIn('window = "address:0xab"', self.ran[-1][-1])
+        for self.said, words in (("warning: =[C]:-1: hl.focus: window not found", "closed"), ("error: x", "Hyprland")):
+            with self.assertRaisesRegex(ValueError, words):
+                control.focus("0xab")
 
 
 class StopTest(unittest.TestCase):
