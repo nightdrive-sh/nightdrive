@@ -26,7 +26,8 @@ let fold = "", folded = false;        // which of the card's folds is open; the 
 
 export function begin(given) {
   host = given;
-  S.begin({ render: () => host?.render(), toast: (...given) => host && toast(...given), undo, show: p => host?.show(p) });
+  S.begin({ render: () => host?.render(), toast: (...given) => host && toast(...given), undo, show: p => host?.show(p),
+    said: () => { host?.render(); document.querySelector(".ms-kinds + p")?.scrollIntoView({ block: "nearest" }); } });
   W.begin({ render: () => host?.render(), found: () => { if (!host) return; host.render(); showAll(); }, say: words => host && toast(words) });
 }
 export const load = () => S.load();

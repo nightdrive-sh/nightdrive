@@ -178,14 +178,15 @@ await ev(`import("/mapsway.js").then(W => W.order(W.now().places.map(p => p.char
 await card("/Requires charging/"); await found();
 await press("charge");
 out.raise = await card("/Enough with more charge at your stops/");
+out.sight = await ev(`(() => { const p = document.querySelector(".ms-kinds + p").getBoundingClientRect(); return p.top > 0 && p.bottom <= innerHeight; })()`);
 await shot("raise");
 await idea("all");
 out.raised = await toasted(/Charging updated/);
 await found();
 out.to = await way("W.stops().map(p => p.charge.to)");
 // The same places asked for again, as an Undo does: what is open goes with the way it was for
-await press("charge");
-await card("/Accept/");
+await press("food");
+out.open = await card("/Accept/");
 await ev(`import("/mapsway.js").then(W => W.ask())`);
 out.asked = await until(`!!document.querySelector(".mw-place")`);
 await found();
@@ -253,7 +254,7 @@ class Suggested(MapsPage):
         self.steps = LONG
         s, _ = self.drive(390, 844)
         self.assertEqual([], s["errors"])
-        for k in ("ends", "second", "still", "all", "gone", "unpicked", "credit", "raise", "raised", "asked"):
+        for k in ("ends", "second", "still", "all", "gone", "unpicked", "credit", "raise", "raised", "asked", "open", "sight"):
             self.assertTrue(s[k], (k, s))
         self.assertNotEqual(s["first"], s["changed"])
         self.assertEqual(1, len(s["one"]))

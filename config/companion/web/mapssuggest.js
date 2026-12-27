@@ -24,7 +24,7 @@ const none = () => ({ around: "", kind: null, place: null, others: [], stops: nu
 // busy: what is being asked for (find, earlier, later, change, pick), trouble: why there is none, or what isn't known. around: the route it is for
 const FRESH_MS = 60000;          // a plan is made again after this: it tells which chargers are free now
 let a = none(), plan = null, wish = null;        // plan: { key: what it was asked by, when, found }; wish: below
-let host = { render() {}, toast() {}, undo() {}, show() {} };
+let host = { render() {}, toast() {}, undo() {}, show() {}, said() {} };        // said: drawn, and the words under the buttons in sight
 export function begin(given) { host = given; }
 export function close() { a.end?.abort(); a = none(); }
 
@@ -105,10 +105,10 @@ export async function press(id) {
   if (!done) return;
   const { got, why } = done;
   if (got?.stops) return show({ ...got, place: got.stops[0], others: [] });
-  if (got?.raise) { Object.assign(a, got); return host.render(); }
+  if (got?.raise) { Object.assign(a, got); return host.said(); }
   if (got?.place) return show(row(got));
   Object.assign(a, { trouble: why || got.trouble, kind: null });
-  host.render();
+  host.said();
 }
 // Earlier (-1) or later (1) on the way than the open one; of the stops to charge at, the one before or after it
 export const beyond = d => !a.stops || !!a.stops[a.stops.indexOf(a.place) + d];

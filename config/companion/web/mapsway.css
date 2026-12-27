@@ -58,6 +58,7 @@
 /* A stop suggested on the way (mapssuggestcard.js, #6115): a finger's buttons under the route's own, and its card in the route's place */
 .ms-kinds { display: flex; gap: 8px; margin: 2px 0 10px; }
 .ms-kinds .pill, .ms-acts .pill, .mv-acts.ms-acts .pill:not(.main) { flex: 1 1 0; min-width: 0; height: 48px; gap: 8px; }
+.ms-kinds + p { scroll-margin-bottom: 24px; }        /* clear of the screen's edge as it comes in sight */
 .mv-card .turn { animation: spin 1.6s linear infinite; }
 .ms-line { margin: 6px 0 0; color: var(--dim); font-size: var(--fs-text); line-height: 1.4; }
 .ms-line.said { color: var(--text); }
