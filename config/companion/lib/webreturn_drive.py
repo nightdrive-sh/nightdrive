@@ -153,15 +153,22 @@ const load = async () => {
   await need(`!!document.querySelector("html.ready .tile[data-app=tasks] .tk-row")`);
 };
 const PILL = `(p => !!p && !p.hidden && p.checkVisibility())(document.querySelector(".update"))`;
-const press = async () => {
+// The files newer: once the page has its first state, as in a browser that one's version is the page's own (web/app.js)
+const newer = async () => {
+  await need(`import("/api.js").then(m => !!m.store.state?.web)`);
   await fetch(`http://127.0.0.1:${PORT}/test/newer`);
   await need(PILL);
+};
+const press = async () => {
+  await newer();
   await ev(`window.before = true, document.querySelector(".update").click()`);
   await need(`!window.before && !!document.querySelector("html.ready .tile[data-app=tasks] .tk-row")`);
 };
 const back = async () => {
   const looks = [];
-  for (let i = 0; i < 8 && await ev("history.state !== null"); i++) { await ev("history.back()"); await sleep(60); looks.push(await still()); }
+  // the browser's own Back: the page's history.back is the drawer's while one is up (web/drawerstep.js)
+  const step = `new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); setTimeout(done, 3000); History.prototype.back.call(history); })`;
+  for (let i = 0; i < 8 && await ev("history.state !== null"); i++) { await ev(step); await sleep(60); looks.push(await still()); }
   return looks;
 };
 await cmd("Runtime.enable"); await cmd("Page.enable");

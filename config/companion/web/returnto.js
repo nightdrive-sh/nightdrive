@@ -74,10 +74,11 @@ function taken() {
   } catch { return null; }
 }
 
-// Out of what opened, each view hearing its step back as with the browser's Back
+// Out of what opened, each view hearing its step back as with the browser's Back (the drawer over a view has its own
+// history.back, drawerstep.js)
 async function home() {
   for (let i = 0; i < 50 && history.state; i++) {
-    await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); setTimeout(done, 1000); history.back(); });
+    await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); setTimeout(done, 1000); History.prototype.back.call(history); });
   }
 }
 

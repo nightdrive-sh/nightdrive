@@ -75,7 +75,7 @@ out.float = {};
 for (const name of ["home", "tasks", "task", "session", "notes", "inbox", "reader", "recorder", "deck", "maps", "sessions"]) {
   await load(); await OPEN[name](); await still();
   const was = await ev(RECTS); await shot(`${name}-before`);
-  await fetch(`http://127.0.0.1:${PORT}/test/newer`); await need(PILL); await sleep(500);
+  await newer(); await sleep(500);
   out.float[name] = { moved: was !== await ev(RECTS), ...await ev(OVER) }; await shot(`${name}-pill`);
 }
 // A sheet over the page: what is written in it has no place to be kept in

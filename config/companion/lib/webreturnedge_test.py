@@ -33,7 +33,7 @@ await use("inbox", "m.openInbox()"); await has(".irow"); await press(); out.over
 await load(); await OPEN.reader(); await still();
 out.twice = await ev(`import("/returnto.js").then(async m => { const a = await m.place(), b = await m.place(); return [a.open, b.open]; })`);
 // A phone's side panel over the home: the pill isn't over it
-await load(); await fetch(`http://127.0.0.1:${PORT}/test/newer`); await need(PILL);
+await load(); await newer();
 await use("sidepanel", "m.toggleSide()"); out.panel = await ev(PILL); await use("sidepanel", "m.toggleSide()"); out.shut = await ev(PILL);
 """
 

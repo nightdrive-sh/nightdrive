@@ -20,6 +20,7 @@ WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 STUBS = {
     "api.js": "export const toasts = []; export const toast = t => toasts.push(t); export const esc = s => String(s);",
     "icons.js": "export const icon = name => `<i>${name}</i>`;",
+    "returnto.js": "export const returningToo = () => {};",
     "compose.js": "export const sent = []; export const send = async (id, w) => { sent.push([id, w]); return true; };",
     "msgpics.js": """
 export const withPictures = (w, f) => [w, ...f.map(x => `[Image: ${x.path}]`)].join("\\n\\n");
