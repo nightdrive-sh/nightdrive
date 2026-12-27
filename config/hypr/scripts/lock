@@ -73,6 +73,39 @@ locked_hint() {
   timeout 2 busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session \
     SetLockedHint b "$1" >/dev/null 2>&1
 }
+# hyprlock with the finger too: its own config and the reader. Only when the reader answers at once and has tries left:
+# hyprlock asks for it on the thread that reads the keys, so a reader that hangs would hold the password up
+hyprlock_finger() {
+  local tries by
+  finger_ready || return 1
+  tries=$(cat "$LOCK_FINGER_TRIES" 2>/dev/null) && [[ $tries != 0 ]] && return 1
+  timeout 2 busctl call net.reactivated.Fprint /net/reactivated/Fprint/Manager net.reactivated.Fprint.Manager \
+    GetDefaultDevice >/dev/null 2>&1 || return 1
+  by=$(finger_password)
+  cat > "$LOCK_RUNTIME/nightdrive-hyprlock.conf" <<CONF
+source = $HOME/.config/hypr/hyprlock.conf
+auth {
+    pam {
+        module = ${by:-hyprlock}
+    }
+    fingerprint {
+        enabled = true
+        ready_message = or $(finger_name)
+    }
+}
+label {
+    monitor =
+    # Not empty before the reader answers: hyprlock never draws a label that began empty
+    text = <span> </span>\$FPRINTPROMPT
+    font_size = 14
+    font_family = \$font
+    color = \$accent
+    position = 0, -90
+    halign = center
+    valign = center
+}
+CONF
+}
 # hyprlock over a lock that keeps dying; on its unlock, the steps lock.qml takes at its own. NightdriveLocked first: it
 # does nothing once it has run, and at an autologin start whose lock was never secure the session hasn't started (that
 # start exits to the login screen after 20 s anyway: autostart.lua).
@@ -82,11 +115,14 @@ fallback() {
   # The hint lock.qml sets once it is secure, which none may have been: the bottom bar goes by it (quickshell/Claude.qml)
   local was; was=$(loginctl show-session auto -p LockedHint --value 2>/dev/null)
   locked_hint true
-  hyprlock --grace 0 --immediate-render --no-fade-in   # no grace: a moved pointer must not unlock
-  local st=$?
+  local st=1 opts=(--grace 0 --immediate-render --no-fade-in)   # no grace: a moved pointer must not unlock
+  if hyprlock_finger; then hyprlock "${opts[@]}" --config "$LOCK_RUNTIME/nightdrive-hyprlock.conf"; st=$?; fi
+  # Without the finger, or when it failed with it
+  (( st == 0 )) || { hyprlock "${opts[@]}"; st=$?; }
   # Still locked only if a lock was secure before: with none, the desktop is open and mustn't be told to be locked
   (( st == 0 )) || [[ $was == yes ]] || locked_hint false
   (( st == 0 )) || { logger -t lock "hyprlock failed too (exit $st): ⌃⌥F3 starts the lock again"; exit 1; }
+  rm -f "$LOCK_FINGER_TRIES"
   "$HOME/.config/screensaver/stop" >/dev/null 2>&1
   locked_hint false   # as lock.qml clears it
   hyprctl eval 'hl.config({ cursor = { invisible = false } })' >/dev/null
@@ -97,10 +133,12 @@ fallback() {
 starts=()
 [[ -z $1 || ( $1 == --replace && ${#replaced[@]} -eq 0 ) ]] && { "$HOME/.config/hypr/scripts/sounds" event lock >/dev/null 2>&1 & }
 while :; do
-  NIGHTDRIVE_LOCK_PAM=$pam NIGHTDRIVE_LOCK_QUICK=$quick NIGHTDRIVE_LOCK_SAVING=$saving qs -p "$HOME/.config/greeter/lock.qml"
+  NIGHTDRIVE_LOCK_PAM=$pam NIGHTDRIVE_LOCK_QUICK=$quick NIGHTDRIVE_LOCK_SAVING=$saving \
+    NIGHTDRIVE_LOCK_FINGER=$(finger_name) NIGHTDRIVE_LOCK_FINGER_PASSWORD=$(finger_password) qs -p "$HOME/.config/greeter/lock.qml"
   status=$?
   saving=0
-  (( status == 0 )) && { close_replaced; exit 0; }               # unlocked: lock.qml quits once the compositor has it
+  # Unlocked: lock.qml quits once the compositor has it
+  (( status == 0 )) && { rm -f "$LOCK_FINGER_TRIES"; close_replaced; exit 0; }
   # Another lock took over (a --replace closed this one). Not one this replaces: it has lost the lock to this one.
   others >/dev/null && exit 0
   hyprctl -j version >/dev/null 2>&1 || exit 0                   # Hyprland is gone (logout)

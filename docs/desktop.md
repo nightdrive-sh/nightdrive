@@ -140,6 +140,19 @@ Settings › System › Remote login (or Launcher › Settings) lets you SSH int
 It asks only the password, for the user who installed Nightdrive, and is the lock screen too (⌘⌃L). Another user logs in
 from the text console: Ctrl+Alt+F3, with Fn on a Mac keyboard.
 
+### A finger on the lock screen
+
+With a finger enrolled (Touch ID on [Aurora](mac.md#aurora-fedora-remix), a PC's fingerprint reader), the lock screen says
+**or Touch ID** (**or Fingerprint**) under the password while it waits for one. Typing the password works all the time.
+
+- The password alone opens the first lock after the computer starts: it opens the keyring too.
+- After five fingers that aren't yours, only the password opens it.
+- Under the screensaver, press a key or move the mouse first.
+- Off: `sudo authselect disable-feature with-fingerprint` (for `sudo` too). With authselect's `with-faillock` the lock
+  screen never asks for a finger, as each wait would count as a wrong password.
+
+### If the lock screen fails
+
 If the lock screen dies, it comes back by itself, still locked. If it keeps dying, a plainer lock (hyprlock) takes over.
 If a screen stays blank or on Hyprland's "lockscreen app died" screen, ⌃⌥F3 replaces it with a new one.
 

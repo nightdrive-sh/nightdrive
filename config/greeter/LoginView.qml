@@ -10,6 +10,8 @@ Item {
 
     property bool busy: false
     property string message: ""
+    // The reader that waits for a finger too, by name ("Touch ID"); "" when only the password opens (always in the greeter)
+    property string finger: ""
     signal submitted(string password)
     signal escapePressed()
     signal typing()
@@ -160,6 +162,17 @@ Item {
             interval: 1400
             running: logo.done && !view.promptShown
             onTriggered: view.promptShown = true
+        }
+
+        // Beside the column, not in it: the logo and the prompt stay where they are as it comes and goes
+        Text {
+            x: Math.round(stage.centre - implicitWidth / 2)
+            y: promptBlock.y + promptBlock.height + 26
+            text: view.finger === "" ? "" : "OR " + view.finger.toUpperCase()
+            visible: view.promptShown && view.finger !== ""
+            color: view.text
+            opacity: 0.6
+            font { family: view.font; pixelSize: 16 }
         }
 
         Column {

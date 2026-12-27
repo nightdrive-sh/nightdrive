@@ -28,3 +28,29 @@ locks_up() {
   done
   return 0
 }
+
+# Whether a finger may open the lock beside the password (greeter/fingerprint.py): the system's fingerprint-auth has the
+# reader (authselect's with-fingerprint: on by itself on Aurora with a reader, never on Asahi), and this session has been
+# opened with the password. That is hypr/autostart.lua's flag, made at the first unlock of an autologin start, whose
+# password opens the keyring, or at a login with one. Whether a finger is enrolled the reader's side tells.
+# Not with pam_faillock (with-faillock): it counts a wait nobody answers as a wrong try, and the password would be locked.
+LOCK_PAM_DIR=${NIGHTDRIVE_LOCK_PAM_DIR:-/etc/pam.d}   # replaced in tests
+LOCK_FINGER_TRIES=$LOCK_RUNTIME/nightdrive-finger-tries   # the misses since the last unlock (fingerprint.py)
+finger_ready() {
+  [[ -e $LOCK_RUNTIME/nightdrive-apps-started ]] || return 1
+  grep -Eqs '^-?auth[[:space:]].*pam_fprintd\.so' "$LOCK_PAM_DIR/fingerprint-auth" && ! grep -Eqs '^-?auth[[:space:]].*pam_faillock\.so' "$LOCK_PAM_DIR/fingerprint-auth"
+}
+# The PAM service for the password while a finger is enrolled, where the lock's own would ask for the finger first: Fedora's
+# system-auth does, for up to 30 s with the password already typed. password-auth is the same without it. "" on Aurora,
+# whose system-auth keeps the finger to sudo and polkit, so the lock's own stays
+finger_password() {
+  finger_ready || return 0
+  grep -Eqs '^-?auth[[:space:]].*pam_fprintd\.so' "$LOCK_PAM_DIR/system-auth" || return 0
+  grep -Eqs '^-?auth[[:space:]].*pam_succeed_if\.so service notin ' "$LOCK_PAM_DIR/system-auth" && return 0
+  grep -Eqs '^-?auth[[:space:]].*pam_unix\.so' "$LOCK_PAM_DIR/password-auth" && echo password-auth
+}
+# What the prompt calls the reader; "" when only the password opens the lock
+finger_name() {
+  finger_ready || return 0
+  if [[ $("${BASH_SOURCE[0]%/*}/platform" name 2>/dev/null) == asahi ]]; then echo "Touch ID"; else echo "Fingerprint"; fi
+}

@@ -125,6 +125,9 @@ ShellRoot {
     function submit(pw) {
         if (busy) return
         busy = true; message = ""; pending = pw
+        // With a finger enrolled, Fedora's login asks for it itself, for up to 30 s before it looks at the password
+        // (locks.sh: finger_password). Here, as the service can't be changed while it runs
+        pam.config = (fingerAuth.enrolled && Quickshell.env("NIGHTDRIVE_LOCK_FINGER_PASSWORD")) || pamService
         if (!pam.start()) fail("Can't check the password")
     }
     function fail(msg) { busy = false; pending = ""; message = msg }
@@ -134,7 +137,10 @@ ShellRoot {
         Quickshell.execDetached(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
                                  "org.freedesktop.login1.Session", "SetLockedHint", "b", on ? "true" : "false"])
     }
+    property bool unlocked: false
     function unlock() {
+        if (unlocked) return    // the password and a finger at the same moment
+        unlocked = true
         if (preview) { root.endPreview(); return }
         // From here this process is no lock (hypr/scripts/locks.sh): a lock asked for before it quits locks again
         console.info("nightdrive-lock: unlocked")
@@ -156,6 +162,25 @@ ShellRoot {
             else root.fail(result === PamResult.MaxTries ? "Too many tries" : "Wrong password")
         }
         onError: error => root.fail("Can't check the password")
+    }
+
+    // A finger opens the lock too, where the reader has one enrolled (Touch ID on Aurora). Not at the first lock of an
+    // autologin start, whose password opens the keyring, and not under the screensaver, where nothing says so.
+    // Nor before the lock is secure: an unlock then would leave Hyprland with a lock half made.
+    FingerAuth {
+        id: fingerAuth
+        wanted: !root.unlocked && !root.saving && (root.preview || lock.secure)
+        onMatched: {
+            pam.abort()
+            // Touching the reader is no input to Hyprland, which would leave a screen that is off dark
+            if (!root.preview) Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({action = "on"})'])
+            root.unlock()
+        }
+        onMissed: last => {
+            if (root.busy) return
+            root.message = ""   // the same line again is an error of its own, with its sound
+            root.message = last ? "Too many tries, type the password" : "Not recognised, try again"
+        }
     }
 
     // Exits once the compositor has had the unlock
@@ -188,6 +213,7 @@ ShellRoot {
                 onIntroStarted: root.introStartedAt = Date.now()
                 busy: root.busy
                 message: root.message
+                finger: fingerAuth.ready ? fingerAuth.name : ""
                 errorCommand: [Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "event", "error"]
                 onTyping: root.message = ""
                 onSubmitted: password => root.submit(password)
@@ -224,6 +250,7 @@ ShellRoot {
                 visible: !root.saving
                 busy: root.busy
                 message: root.message
+                finger: fingerAuth.ready ? fingerAuth.name : ""
                 onTyping: root.message = ""
                 onSubmitted: password => root.submit(password)
                 onEscapePressed: root.endPreview()

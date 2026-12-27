@@ -47,6 +47,8 @@ kernel, boot loader, graphics driver, battery service and speaker protection alo
 - **The notch** is turned on with Aurora's own setting (`aurora-control`), not a kernel argument. If you have chosen it
   there yourself, on or off, your choice stays.
 - **Sleep.** Where Aurora has deep sleep, it looks after the radios and the lid itself, and Nightdrive leaves them alone.
+- **Touch ID** opens the lock screen beside the password ([how](desktop.md#a-finger-on-the-lock-screen)), and is asked by
+  `sudo` and the system's password dialogs. Add a finger with `fprintd-enroll -f right-index-finger $USER`.
 - **`--remove-unused`** keeps the firmware and the login parts Aurora needs, and `nightdrive minimal` refuses to run.
 - **The pointer on an external display.** With Aurora's hardware cursor it wasn't seen there on an M5 Max, so Hyprland
   draws it itself while an external display is connected. To choose yourself, in `~/.config/hypr/local.lua`:
@@ -60,7 +62,7 @@ kernel, boot loader, graphics driver, battery service and speaker protection alo
 These are Asahi Linux's limits, not Nightdrive's (Aurora's differ); [Asahi's feature support](https://asahilinux.org/docs/platform/feature-support/overview/)
 has the current state for each model.
 
-- **Touch ID**: not supported. Type your password.
+- **Touch ID**: not supported on Asahi. Type your password.
 - **External displays over USB-C / Thunderbolt**: not yet (work in progress). The HDMI port works on the models that have
   one (Mac mini, Mac Studio, MacBook Pro 14″ and 16″); its sound is a preview.
 - **Thunderbolt and USB4**: the ports work as USB 3.

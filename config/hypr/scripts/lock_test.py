@@ -32,7 +32,7 @@ cat "$FAKE/$f"
     # The lock: its environment to $FAKE/qs, then the next exit code from $FAKE/exits (none left: 0, an unlock).
     # With $FAKE/secure it logs that it is secure and stays until $FAKE/until names a file that exists.
     "qs": r"""#!/bin/bash
-echo "PAM=${NIGHTDRIVE_LOCK_PAM:+set} QUICK=$NIGHTDRIVE_LOCK_QUICK SAVING=$NIGHTDRIVE_LOCK_SAVING" >> "$FAKE/qs"
+echo "PAM=${NIGHTDRIVE_LOCK_PAM:+set} QUICK=$NIGHTDRIVE_LOCK_QUICK SAVING=$NIGHTDRIVE_LOCK_SAVING${NIGHTDRIVE_LOCK_FINGER:+ FINGER=$NIGHTDRIVE_LOCK_FINGER}${NIGHTDRIVE_LOCK_FINGER_PASSWORD:+ BY=$NIGHTDRIVE_LOCK_FINGER_PASSWORD}" >> "$FAKE/qs"
 echo $$ > "$FAKE/child"
 if [ -e "$FAKE/secure" ]; then
   mkdir -p "$XDG_RUNTIME_DIR/quickshell/by-pid/$$"
@@ -45,10 +45,12 @@ code=$(head -1 "$FAKE/exits" 2>/dev/null); sed -i 1d "$FAKE/exits" 2>/dev/null
 : > "$FAKE/child"
 exit "${code:-0}"
 """,
-    "hyprlock": '#!/bin/sh\necho "$*" >> "$FAKE/hyprlock-ran"\nexit "$(cat "$FAKE/hyprlock-rc" 2>/dev/null || echo 0)"\n',
+    "hyprlock": '#!/bin/sh\necho "$*" >> "$FAKE/hyprlock-ran"\n'
+                'case "$*" in *--config*) [ -e "$FAKE/hyprlock-finger-fails" ] && exit 1 ;; esac\nexit "$(cat "$FAKE/hyprlock-rc" 2>/dev/null || echo 0)"\n',
     "hyprctl": '#!/bin/sh\necho "$*" >> "$FAKE/hyprctl"\n',
     "loginctl": '#!/bin/sh\ncat "$FAKE/hint" 2>/dev/null || echo no\n',
-    "busctl": '#!/bin/sh\necho "$*" >> "$FAKE/busctl"\n',
+    "busctl": '#!/bin/sh\necho "$*" >> "$FAKE/busctl"\n'
+              'case "$*" in *Fprint*) [ -e "$FAKE/reader" ] ;; esac\n',
     "logger": '#!/bin/sh\nshift 2\necho "$*" >> "$FAKE/log"\n',
     "sleep": '#!/bin/sh\necho "$1" >> "$FAKE/sleeps"\n',
 }
@@ -81,7 +83,9 @@ class LockTest(unittest.TestCase):
             os.chmod(path, 0o755)
         self.env = dict(os.environ, PATH=bindir + ":" + os.environ.get("PATH", "/usr/bin:/bin"), FAKE=self.fake,
                         XDG_RUNTIME_DIR=self.run_dir, HOME=self.dir,
-                        NIGHTDRIVE_LOCK_PROC=os.path.join(self.fake, "proc"))
+                        NIGHTDRIVE_LOCK_PROC=os.path.join(self.fake, "proc"),
+                        NIGHTDRIVE_LOCK_PAM_DIR=self.fake,
+                        NIGHTDRIVE_COMPATIBLE=os.path.join(self.fake, "compatible"))
 
     def write(self, name, text):
         with open(os.path.join(self.fake, name), "w") as f:
@@ -208,6 +212,107 @@ class LockTest(unittest.TestCase):
         self.write("hint", "yes\n")                         # a lock.qml was secure before it died
         self.assertEqual(self.lock(), 1)
         self.assertEqual(self.hints(), ["true"])
+
+    # The finger beside the password (#6149)
+    def finger(self, pam="auth        [success=done default=bad]   pam_fprintd.so\n", unlocked=True, mac=True):
+        self.write("fingerprint-auth", pam)
+        self.write("compatible", "apple,j716c\0apple,arm-platform\0" if mac else "")
+        if unlocked:
+            with open(os.path.join(self.run_dir, "nightdrive-apps-started"), "w"): pass
+
+    def tries(self, n=None):
+        path = os.path.join(self.run_dir, "nightdrive-finger-tries")
+        if n is not None:
+            with open(path, "w") as f: f.write(str(n))
+        return os.path.exists(path)
+
+    def test_a_finger_beside_the_password(self):
+        self.finger()
+        self.lock()
+        self.assertEqual(self.starts(), ["PAM=set QUICK=1 SAVING=0 FINGER=Touch ID"])
+
+    def test_a_pcs_reader_by_its_own_name(self):
+        self.finger(mac=False)
+        self.lock()
+        self.assertTrue(self.starts()[0].endswith(" FINGER=Fingerprint"))
+
+    def test_the_password_isnt_kept_waiting_for_the_finger(self):
+        # Fedora's system-auth asks for the finger first; Aurora's only for sudo and polkit
+        asks = "auth        sufficient     pam_fprintd.so\n"
+        guard = "auth        [success=1 default=ignore]    pam_succeed_if.so service notin sudo:sudo-i:polkit-1 quiet\n"
+        self.write("password-auth", "auth        sufficient     pam_unix.so nullok\n")
+        for system, by in ((asks, " BY=password-auth"), (guard + asks, ""), ("auth sufficient pam_unix.so\n", "")):
+            with self.subTest(system=system):
+                self.write("qs", "")
+                self.write("system-auth", system)
+                self.finger()
+                self.lock()
+                self.assertEqual(self.starts(), ["PAM=set QUICK=1 SAVING=0 FINGER=Touch ID" + by])
+
+    def test_only_the_password_opens_an_autologin_start(self):
+        # Its password opens the keyring. One that dies and is started again, too
+        self.finger(unlocked=False)
+        self.write("exits", "1\n")
+        self.lock("--boot")
+        self.assertEqual(self.starts(), ["PAM=set QUICK= SAVING=0", "PAM=set QUICK=1 SAVING=0"])
+
+    def test_no_finger_where_the_system_has_none(self):
+        # Asahi and a PC without with-fingerprint: authselect's file then; and none at all
+        for pam in ("auth required pam_debug.so auth=authinfo_unavail\n", "# auth sufficient pam_fprintd.so\n", None):
+            with self.subTest(pam=pam):
+                self.write("qs", "")
+                self.finger(pam or "")
+                if pam is None: os.remove(os.path.join(self.fake, "fingerprint-auth"))
+                self.lock()
+                self.assertEqual(self.starts(), ["PAM=set QUICK=1 SAVING=0"])
+
+    def test_no_finger_with_faillock(self):
+        # It counts each wait that nobody answers as a wrong try, and would lock the password too
+        self.finger("auth required pam_faillock.so preauth silent\nauth [success=done default=bad] pam_fprintd.so\n"
+                    "auth required pam_faillock.so authfail\n")
+        self.lock()
+        self.assertEqual(self.starts(), ["PAM=set QUICK=1 SAVING=0"])
+
+    def test_the_misses_are_forgotten_at_the_unlock_only(self):
+        self.finger()
+        self.tries(4)
+        self.write("exits", "1\n")
+        self.write("until", '[ -e "$XDG_RUNTIME_DIR/nightdrive-finger-tries" ] && echo kept >> "$FAKE/kept"')
+        self.lock()
+        self.assertEqual(self.read("kept"), "kept\nkept\n")   # the restarted lock still knows of them
+        self.assertFalse(self.tries())
+
+    def test_hyprlock_takes_the_finger_too(self):
+        self.finger()
+        self.write("reader", "")
+        self.write("exits", "1\n" * 10)
+        self.assertEqual(self.lock(), 0)
+        conf = os.path.join(self.run_dir, "nightdrive-hyprlock.conf")
+        self.assertEqual(len(self.read("hyprlock-ran").splitlines()), 1)
+        self.assertIn("--config " + conf, self.read("hyprlock-ran"))
+        with open(conf) as f:
+            self.assertIn("enabled = true", f.read())
+
+    def test_hyprlock_without_the_finger(self):
+        # No reader answering, or misses behind: the password alone
+        for reader, tries in ((False, None), (True, 5)):
+            with self.subTest(reader=reader, tries=tries):
+                self.write("hyprlock-ran", "")
+                self.finger()
+                if reader: self.write("reader", "")
+                if tries: self.tries(tries)
+                self.write("exits", "1\n" * 10)
+                self.assertEqual(self.lock(), 0)
+                self.assertNotIn("--config", self.read("hyprlock-ran"))
+
+    def test_hyprlock_failing_with_the_finger_runs_without_it(self):
+        self.finger()
+        self.write("reader", "")
+        self.write("hyprlock-finger-fails", "")
+        self.write("exits", "1\n" * 10)
+        self.assertEqual(self.lock(), 0)
+        ran = self.read("hyprlock-ran").splitlines()
+        self.assertEqual(["--config" in line for line in ran], [True, False])
 
     # --replace
     def test_replace_closes_the_old_lock_once_the_new_one_is_secure(self):
