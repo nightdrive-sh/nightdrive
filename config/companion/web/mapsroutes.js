@@ -27,13 +27,14 @@ const newKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.t
 
 export async function remove(d) {
   const got = await send("removeroute", { key: d.key });
-  if (got) toast(`${d.name} removed from Routes`, false, { label: "Undo", run: () => got.removed && send("saveroute", got.removed) });
+  // Gone already, its answer lost the time before: what the page had of it goes back
+  if (got) toast(`${d.name} removed from Routes`, false, { label: "Undo", run: () => send("saveroute", got.removed || d) });
   return !!got;
 }
 
 // d: the saved one that is open, null for a new route; altered: it has been changed since; given: the route itself ({ places, mode, pick, start, winter, way, enough }).
-// then(key): saved, under that key
-export function openSave({ d, altered, given, title, then }) {
+// then(key): saved, under that key. note: what to say of it besides
+export function openSave({ d, altered, given, title, note = "", then }) {
   const s = sheet(`<form class="mv-edit" action="#">
       <div class="row"><span class="sec">${!d ? "Save route" : altered ? "Save changes to the route" : "Saved route"}</span></div>
       <input type="text" name="name" maxlength="200" aria-label="Name" placeholder="Name" autocomplete="off" enterkeyhint="done" value="${esc(d?.name || title)}">
@@ -54,11 +55,17 @@ export function openSave({ d, altered, given, title, then }) {
     if (!got) return;
     s.close();
     then(got.saved.key);
-    toast(old ? "Saved" : `${got.saved.name} saved to Routes`, false,
+    toast((old ? "Saved" : `${got.saved.name} saved to Routes`) + note, false,
           { label: "Undo", run: () => old ? send("saveroute", altered ? old : { key: old.key, name: old.name }) : send("removeroute", { key: got.saved.key }) });
   }
   form.addEventListener("submit", e => { e.preventDefault(); save(false); });
   form.querySelector("[data-new]")?.addEventListener("click", () => save(true));
   form.querySelector("[data-cancel]").onclick = s.close;
-  form.querySelector("[data-remove]")?.addEventListener("click", async () => { if (await remove(d)) s.close(); });
+  form.querySelector("[data-remove]")?.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    const gone = await remove(d);
+    busy = false;
+    if (gone) s.close();
+  });
 }

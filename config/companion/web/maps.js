@@ -114,13 +114,12 @@ export function openMaps(place) {
   load();
   start(place);
 }
-const wayHost = { render: () => render(), redraw: () => { drawn.card = ""; render(); }, size: () => size(), cover: () => cover(), place: () => view.place, shut: () => shut(), incident: i => incident(i),
-  ask: words => askPlace("way", words), asked: p => { if (view.giving === "way") giveDone(); blur(); endSearch(); set(p || null); } };
+const wayHost = { render: () => render(), redraw: () => { drawn.card = ""; render(); }, size: () => size(), cover: () => cover(), place: () => view.place, shut: () => { near.close(); shut(); }, incident: i => incident(i),
+  ask: words => { near.close(); askPlace("way", words); }, asked: p => { near.close(); if (view.giving === "way") giveDone(); blur(); endSearch(); set(p || null); } };
 const nearHost = { render: () => render(), size: () => size(), cover: () => cover(), pick: p => pick(p, { still: true }) };
 // A kind of service, or the charging points: the sheet with its list
 function pickKind(kind) {
   if (!kind) return;           // kinds.json hasn't come yet
-  if (view.giving === "way") V.cancel();
   blur();
   endSearch();
   if (view.giving) giveDone();
@@ -246,8 +245,7 @@ function openRoute(r) {
   near.close();
   view.drawer(false);
   set(null);
-  V.open(r);
-  V.showAll();
+  if (V.open(r)) V.showAll(); else choose({ places: r.places, mode: r.mode }, () => {});        // its link needs no server
 }
 // A tap on the map beside the search only puts it away, and what it asked a place for
 function aside() {
@@ -282,7 +280,7 @@ async function details(p) {
 async function tapped(at) {
   if (view.searching) return aside();
   if ((view.place || view.incident) && !at.id) return shut();
-  if (!at.id && H.under(at)) return;           // the dot itself: looked up, where the user is would go out and be kept
+  if (!at.id && (H.under(at) || V.under(at))) return;           // the dot itself: looked up, where the user is would go out and be kept
   if (view.giving) giveDone();
   const near = { id: at.id || "", name: at.name || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng,
                  address: [], brief: "", cc: "", zoom: at.zoom, box: null };
@@ -352,6 +350,7 @@ function result(i) {
 }
 const askAddress = which => askPlace(which, `Search for your ${which} address`);
 function askPlace(what, words) {
+  if (view.giving === "way" && what !== "way") V.left();
   set(null);
   view.drawer(false);
   view.giving = what;
@@ -362,6 +361,7 @@ function askPlace(what, words) {
   field.focus();
 }
 function giveDone() {
+  if (view.giving === "way") V.left();
   view.giving = "";
   const field = view.body.querySelector(".af-find input");
   field.value = "";

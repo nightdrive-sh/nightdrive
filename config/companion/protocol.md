@@ -609,7 +609,8 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   (`mapsvalhalla.js`; `maps_route_same_test.py` holds it to `valhalla.py`), which allows any page: one request a second at most, answers kept for a day,
   the app named in `X-Client-Id`. That has the ways and nothing of the car, the traffic or keeping to a way picked, and the card says so.
 - An open route is in memory only. One from where the device is (`now`) can't be saved, its answer is kept neither on the device nor on the computer, and its
-  places are in the request's body, not the address, so no log has them.
+  places are in the body of the request to the computer, not in its address, so no log there has them. A tap on its mark looks nothing up. Valhalla takes them
+  in the address, and its answers come without cache headers, so the browser has nothing to use again.
 - **Saved routes** (`web/mapsroutes.js`, #6083) come with the places as `routes` (`plugins/maps/lib/routestore.py`'s shape); one opened is found anew.
   Directions gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so they guide from where the phone is;
   neither's links take a way to keep to.

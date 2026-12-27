@@ -26,8 +26,10 @@ export const here = () => spot;
 export const looking = () => busy;
 // Whether a tap on the map, { lng, lat, zoom }, is on the dot
 export function under(at) {
-  if (!spot || spot.rough) return false;
-  const o = offset(at, spot.lng, spot.lat);
+  return !!spot && !spot.rough && near(at, spot);
+}
+export function near(at, p) {
+  const o = offset(at, p.lng, p.lat);
   return Math.hypot(o.x, o.y) < DOT_PX;
 }
 

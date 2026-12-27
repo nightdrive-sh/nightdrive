@@ -143,6 +143,87 @@ await click('.mv-card [data-way="again"]');
 out.back = await card("/Charge to 70 %/");
 """
 
+# What a hand does besides (the review's): a route begun over a list of services, one left for another, a saved one removed twice, the other ways
+# after an Undo and after a change of mode, and a place asked for that is left by another button
+TURNS = COMMON + r"""
+const toasted = re => until(`${re}.test(document.querySelector(".toast")?.textContent || "")`), others = () => until(`document.querySelectorAll('.mw-way[data-way="other"]').length > 0`, 8000);
+await start();
+await click('.maps .af-rows [data-route="0"]');
+await card("/Cottage/"); await found();
+await click('[data-way="fold"][data-id="ways"]');
+out.others = await others();
+// Another way, the stops moved after it, then its Undo: the way picked before is asked for, not only written down
+const way = what => ev(`import("/mapsway.js").then(W => { const r = W.now(); return ${what}; })`);
+await click('.mw-way[data-way="other"]');
+await toasted(/Way changed/);
+out.took = await way("!!r.pick");
+await found();
+await way("W.move(1, 2)");
+await click(".toast-act");
+out.unpicked = await way("r.pick === null && r.busy");
+await found();
+await click('[data-way="fold"][data-id="ways"]');
+await others();
+await click('[data-way="mode"][data-mode="bike"]');
+await card("/changed/"); await found();
+out.anew = await others();
+await click('.mv-card [data-way="close"]');
+await toasted(/Route closed/);
+await click(".toast-act");
+await card("/changed/");
+await click('[data-way="fold"][data-id="ways"]');
+await until(`!document.querySelector('.mw-way[data-way="other"]')`);
+await click('[data-way="fold"][data-id="ways"]');
+out.after = await others();
+// New route in its place, and back
+await click('.maps .af-rows [data-way="new"]');
+await until(`/Choose a destination/.test(document.querySelector(".mv-found")?.textContent || "")`);
+await toasted(/Route closed/);
+await click(".toast-act");
+out.resumed = await card("/Cottage.*changed/");
+out.searched = await ev(`document.querySelector(".mv-found").hidden`);
+// Add stop, left by the charging points; then an Undo of a stop taken off
+await click('.mv-card [data-way="add"]');
+await until(`/Add a stop/.test(document.querySelector(".mv-found")?.textContent || "")`);
+const had = await names();
+await click('.maps .mv-ev');
+await click('.maps .mv-ev');
+await card("/Cottage/");
+await click('.mw-place[data-at="1"] .mw-x');
+await until(`document.querySelectorAll(".mw-place").length === 3`);
+await click(".toast-act");
+out.undone = await until(`document.querySelectorAll(".mw-place").length === 4`);
+out.same = had === await names();
+await found();
+await click('.mv-card [data-way="close"]');
+// Begun with a list of services open: the route's card, not the list
+await click('.maps .mv-ev');
+await until(`!document.querySelector(".mv-list").hidden`);
+await click('.maps .af-rows [data-own="1"]');
+await click('.mv-card [data-way="to"]');
+await click('.mv-found [data-own="0"]');
+await found();
+out.over = await ev(`document.querySelector(".mv-list").hidden && !document.querySelector(".mv-card").hidden`);
+// The device's ways have nothing to be kept to by: a tap on the one that is on leaves the pick
+out.left = await way("(W.choose(0), !!r.pick) && (r.routes.forEach(w => { w.hold = null; }), W.choose(0), !!r.pick)");
+await click('.mv-card [data-way="close"]');
+// To a point tapped whose address hadn't come yet
+await ev(`import("/mapswayview.js").then(V => V.to({ id: "", kind: "", name: "60.17000, 24.94000", glyph: "map-pin", lat: 60.17, lng: 24.94 }))`);
+await click('.mv-found [data-own="0"]');
+out.called = await until(`/Testikahvila|Test Street/.test(document.querySelectorAll(".mw-go > span")[1]?.textContent || "")`);
+await click('.mv-card [data-way="close"]');
+// Removed twice, as after an answer that was lost: Undo has it back all the same
+await click('.maps .af-rows [data-route="0"]');
+await card("/Cottage/"); await found();
+await click('[data-way="save"]');
+await ev(`fetch("/api/maps/removeroute", { method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify({ key: "KEY" }) }).then(r => r.json())`);
+await click(".sheet [data-remove]");
+await toasted(/removed from Routes/);
+out.fewer = await until(`document.querySelectorAll(".maps .af-rows [data-route]").length === 0`);
+await click(".toast-act");
+out.restored = await until(`document.querySelectorAll(".maps .af-rows [data-route]").length === 1`);
+"""
+
 HERE_SPOT = (60.1712345, 24.9543211)         # made up
 FROM_HERE = COMMON + r"""
 await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `(() => { const asked = window.testAsked = [];
@@ -168,6 +249,8 @@ out.names = await names();
 out.drawn = await given();
 await click('[data-way="save"]');
 out.unsaved = await toasted(/can't be saved/);
+// A tap where it was, the dot gone: nobody is asked what is there
+out.under = await ev(`Promise.all([import("/mapswayview.js"), import("/mapsmap.js")]).then(([v, m]) => v.under({ lng: LON, lat: LAT, zoom: m.map.view.zoom }) && !v.under({ lng: LON + 1, lat: LAT, zoom: m.map.view.zoom }))`);
 await sleep(1200);
 out.kept = await ev(`JSON.stringify({ ...localStorage })`);
 await click(".af-head [data-back]");
@@ -248,12 +331,23 @@ class Routes(MapsPage):
                 self.assertNotIn("Home", "".join(self.device), "it learns no names")
             App.off = False
 
+    def test_turns(self):
+        saved = {"name": "Cottage", "mode": "car", "places": [place("Home", 60.18, 24.95), place("Mill", 60.5, 25.1), place("Shop", 60.8, 25.2), place("Cottage", 61.1, 25.3)]}
+        key = mapsview.run("save", given=saved, command=mapsview.ROUTES)["saved"]["key"]
+        self.steps = TURNS.replace("KEY", key)
+        s, _ = self.drive(1100, 760)
+        self.assertEqual([], s["errors"])
+        for k in ("others", "took", "unpicked", "left", "called", "anew", "after", "resumed", "searched", "undone", "same", "over", "fewer", "restored"):
+            self.assertTrue(s[k], (k, s))
+        kept, = mapsview.run("list", "--json", command=mapsview.ROUTES)
+        self.assertEqual((key, 4), (kept["key"], len(kept["places"])))
+
     def test_from_where_the_phone_is(self):
         """Only by its press, exactly known, and kept nowhere"""
         self.steps = FROM_HERE
         s, _ = self.drive(390, 780)
         self.assertEqual([], s["errors"])
-        for k in ("offered", "denied", "rough", "unsaved", "gone"):
+        for k in ("offered", "denied", "rough", "unsaved", "under", "gone"):
             self.assertTrue(s[k], (k, s))
         self.assertEqual("My location, Work", s["names"])
         self.assertEqual("A B", s["drawn"]["ends"])

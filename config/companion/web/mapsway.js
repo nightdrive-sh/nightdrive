@@ -57,7 +57,7 @@ export function open(d) {
   ask();
 }
 // One closed, back as it was
-export function resume(old) { r = old; r.trip = ++trips; if (r.busy) ask(); else host.render(); }
+export function resume(old) { close(); r = old; r.trip = ++trips; if (r.busy) return ask(); host.render(); seek(); }
 export function close() { r = null; trips++; stop?.abort(); clearTimeout(rest); }
 
 // Which place is asked for next: its index, or -1
@@ -134,11 +134,16 @@ export function others() {
   const at = list ? taken(list) : 0;
   return { shown: r.others, trouble: r.otherTrouble || "", list: (list || []).map(w => ({ way: w, more: w.seconds - list[at].seconds })).filter((o, i) => i !== at) };
 }
-export async function turnOthers() {
+export function turnOthers() {
   r.others = !r.others;
   r.otherTrouble = "";
-  if (!r.others || known()) return host.render();
   host.render();
+  return seek();
+}
+// The others, when they show and aren't known: as the fold opens, and again once the route goes elsewhere or otherwise
+async function seek() {
+  if (!r.others || known() || !others()) return;
+  if (stop.signal.aborted) stop = new AbortController();        // the route was closed, and is back
   const mine = r, g = goal(), q = { places: [point(r.places[0]), point(g)], mode: r.mode, hold: held()?.hold || null, now: r.places.some(p => p.now) };
   try {
     const got = await ways(q, stop.signal);
@@ -147,10 +152,10 @@ export async function turnOthers() {
   } catch (e) { if (e.name !== "AbortError" && mine === r) r.otherTrouble = e.message; }
   if (mine === r) host.render();
 }
-// One of the ways between two places alone
+// One of the ways between two places alone. The device's have nothing to be kept to by: the one on already leaves a pick of before be
 export function choose(i) {
   const w = r.routes[i];
-  if (!w || stops().length) return;
+  if (!w || stops().length || !w.hold && i === r.index) return;
   r.index = i;
   r.pick = w.hold ? { from: point(r.places[0]), to: point(r.places.at(-1)), mode: r.mode, hold: w.hold } : null;
   host.render();
@@ -193,6 +198,7 @@ async function find(mine, signal) {
   Object.assign(mine, { routes, car, traffic, by, busy: false, index: plain && pick && !lost ? got.held ?? 0 : 0 });
   if (lost) host.say("The way you picked isn't available any more. This is the best one");
   host.found();
+  if (r === mine && !signal.aborted) seek();
 }
 
 // MARK: What is told of it

@@ -42,20 +42,33 @@ export const placeActs = p => W.ready ? acts(p) : directionsHtml(p);
 
 const usable = () => { if (!W.ready) toast("Routes start working once Companion is restarted on the computer", true); return W.ready; };
 function fresh() { fold = ""; folded = false; }
+// The open route goes: one that is nowhere else can be had back, in whatever came in its place
+function leave() {
+  const r = W.now(), loses = W.whole() && (!W.doc() || W.altered());
+  W.close();
+  if (loses) toast("Route closed", false, { label: "Undo", run: () => { if (host) { left(); host.asked(); W.resume(r); } } });
+}
+// A point tapped whose address hadn't come yet, by its coordinates until it does
+function name(p) {
+  if (!p.id && !p.kind && /^-?\d+\.\d{5}, -?\d+\.\d{5}$/.test(p.name)) addressAt(p.lat, p.lng, 18).then(a => { if (a?.name) { W.rename(p, a.name); host?.render(); } }, () => {});
+}
 // A route to p, or without one, to a place asked for
 export function to(p) {
   if (!usable()) return;
   fresh();
   origin = p;
-  if (!p) W.close();
+  if (!p) leave();
   W.to(p);
   next();
+  if (p) name(p);
 }
+// → whether it did: not on a server without what a route needs
 export function open(d) {
-  if (!usable()) return;
-  want = null;
+  if (!usable()) return false;
+  leave();
   fresh();
   W.open(d);
+  return true;
 }
 
 // MARK: A place asked for
@@ -76,16 +89,21 @@ export function take(p) {
   if (why) return toast(why, true);
   W.put(p, i, add);
   next();
-  // A point tapped whose address hadn't come yet
-  if (!p.id && !p.kind && /^-?\d+\.\d{5}, -?\d+\.\d{5}$/.test(p.name)) addressAt(p.lat, p.lng, 18).then(a => { if (a?.name) { W.rename(p, a.name); host?.render(); } }, () => {});
+  name(p);
 }
 // Left without one: the route stays as it was, and without both its ends there is none
-export function cancel() {
+export function left() {
+  if (!want) return;
   want = null;
-  const lone = W.whole() ? null : origin;
   if (!W.whole()) W.close();
+}
+export function cancel() {
+  const lone = W.whole() ? null : origin;
+  left();
   host.asked(lone);
 }
+// Whether a tap on the map is where the device was as the route was begun: as the dot's own, it is looked up nowhere
+export const under = at => !!W.now()?.places.some(p => p?.now && H.near(at, p));
 async function takeHere() {
   const mine = want;
   await H.find({ render: () => host?.render(), failed: words => toast(words, true), found: at => {
@@ -133,12 +151,14 @@ export function tapped(i) {
 
 // MARK: The taps
 
-// An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`
-function undo(trip, before, otherwise) {
+// An Undo of what was just done to the places: as they were before it, or on a route changed meanwhile, `otherwise`. pick: the way picked then
+function undo(trip, before, otherwise, pick) {
   const after = W.now().places;
   return { label: "Undo", run: () => {
+    if (host && want && W.whole()) cancel();         // a place asked for since
     const r = W.now();
-    if (!r || r.trip !== trip || want) return;
+    if (!host || !r || r.trip !== trip || want) return;
+    if (pick !== undefined) r.pick = pick;
     if (r.places.length === after.length && r.places.every((p, i) => W.Stops.same(p, after[i]))) W.order(before); else otherwise();
   } };
 }
@@ -146,6 +166,7 @@ function add(p) {
   if (!W.fits(p)) return toast(W.full() ? `A route can have up to ${W.MOST} stops` : "That place is already on the route", true);
   const { trip, places } = W.now(), i = W.add(p);
   host.shut();
+  name(p);
   toast(`Added as stop ${W.Stops.letter(i)}`, false, undo(trip, places, () => { const n = W.now().places.findIndex(o => W.Stops.same(o, p)); if (n >= 0) W.drop(n); }));
 }
 function drop(i) {
@@ -156,20 +177,18 @@ function drop(i) {
 function other(i) {
   const r = W.now(), { trip, places, pick } = r, charges = places.some(p => p.charge);
   W.takeOther(i);
-  const back = undo(trip, places, () => {});
-  toast(charges ? "Way changed. Its charging stops were for the other way" : "Way changed", false, { ...back, run: () => { if (W.now()?.trip === trip) W.now().pick = pick; back.run(); } });
+  toast(charges ? "Way changed. Its charging stops were for the other way" : "Way changed", false, undo(trip, places, () => W.ask(), pick));
 }
 function save() {
   const r = W.now(), given = W.kept(), d = W.doc();
   if (!given) return toast("A route from My location can't be saved. Choose another place there", true);
-  R.openSave({ d, altered: W.altered(), given: { ...given, ...W.facts() }, title: W.title(), then: key => { r.key = key; host?.render(); } });
+  R.openSave({ d, altered: W.altered(), given: { ...given, ...W.facts() }, title: W.title(),
+    note: r.by === "device" && r.index ? ". The way you picked couldn't be kept, as your computer didn't find it" : "", then: key => { r.key = key; host?.render(); } });
 }
 function close() {
-  const r = W.now(), loses = W.whole() && (!W.doc() || W.altered());
-  W.close();
+  leave();
   want = null;
   host.render();
-  if (loses) toast("Route closed", false, { label: "Undo", run: () => { if (host && !W.now()) W.resume(r); } });
 }
 const does = {
   to: () => to(host.place()), stop: () => add(host.place()), new: () => to(null), place: i => pickAt(i), drop, close, save, cancel, here: takeHere,
