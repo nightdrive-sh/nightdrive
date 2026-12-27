@@ -12,8 +12,8 @@ It says on stdout, a line each:
 and ends after match, locked and rest, and when there is no reader or no finger enrolled.
 
 A program of its own, not a second PamContext in lock.qml: Quickshell's forks the lock, and a child that waits all the
-time has the lock's own command line and Wayland connection. locks.sh would count it as another lock, and after a lock
-that crashed hypr/scripts/lock would think one is still up and not start it again. Here a crash or a hang of the
+time has the lock's own command line and Wayland connection, which a lock that crashed would leave behind (locks.sh tells
+the password's, there for a second or two, from a lock by its parent: #6161). Here a crash or a hang of the
 reader's side leaves the password as it was, too.
 """
 import ctypes

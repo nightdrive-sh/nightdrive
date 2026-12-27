@@ -23,26 +23,44 @@ lock_real() {
   vars=$(tr '\0' '\n' < "$LOCK_PROC/$1/environ" 2>/dev/null) || return 1
   grep -q '^NIGHTDRIVE_LOCK_PAM=' <<<"$vars" && ! grep -qx 'NIGHTDRIVE_LOCK_PREVIEW=1' <<<"$vars"
 }
-# A lock's password check, not a lock: PID, then the pids of all that look like locks. Its parent is one of those, or
-# was: an orphan has another parent, and never a Quickshell log of its own. A lock just started has none yet either, but
-# hypr/scripts/lock is its parent.
-lock_check() {
-  local pid=$1 key value parent=
-  shift
+# What look like locks by their command line, into lock_all, and PID's parent, into lock_ppid ("" once PID has ended)
+lock_all=() lock_ppid=
+lock_list() { mapfile -t lock_all < <(pgrep --ns $$ --nslist pid -u "$UID" -f "$LOCK_PATTERN"); }
+lock_parent() {
+  local key value
+  lock_ppid=
   while read -r key value; do
-    [[ $key == PPid: ]] && { parent=$value; break; }
-  done 2>/dev/null < "$LOCK_PROC/$pid/status"
-  [[ -n $parent ]] || return 1
-  [[ " $* " == *" $parent "* ]] && return 0
-  [[ -e $LOCK_RUNTIME/quickshell/by-pid/$pid ]] && return 1
-  [[ $(tr '\0' ' ' 2>/dev/null < "$LOCK_PROC/$parent/cmdline") != *hypr/scripts/lock\ * ]]
+    [[ $key == PPid: ]] && { lock_ppid=$value; break; }
+  done 2>/dev/null < "$LOCK_PROC/$1/status"
+}
+# A password check left behind by a lock that died (by lock_ppid and lock_all): its parent is no lock, and it has no
+# Quickshell log of its own. A lock just started has none yet either, but hypr/scripts/lock is its parent.
+lock_orphan() {
+  [[ -n $lock_ppid && " ${lock_all[*]} " != *" $lock_ppid "* ]] || return 1
+  [[ -e $LOCK_RUNTIME/quickshell/by-pid/$1 ]] && return 1
+  [[ $(tr '\0' ' ' 2>/dev/null < "$LOCK_PROC/$lock_ppid/cmdline") != *hypr/scripts/lock\ * ]]
 }
 # The pids of the locks up now: real, not a password check and not unlocking, one per line
 locks_up() {
-  local p all
-  mapfile -t all < <(pgrep --ns $$ --nslist pid -u "$UID" -f "$LOCK_PATTERN")
-  for p in "${all[@]}"; do
-    lock_real "$p" && ! lock_check "$p" "${all[@]}" && ! lock_unlocked "$p" && echo "$p"
+  local p
+  lock_list
+  for p in "${lock_all[@]}"; do
+    lock_real "$p" || continue
+    lock_parent "$p"
+    [[ -z $lock_ppid || " ${lock_all[*]} " == *" $lock_ppid "* ]] && continue   # ended meanwhile, or a lock's check
+    lock_orphan "$p" || lock_unlocked "$p" || echo "$p"
+  done
+  return 0
+}
+# Ends the checks dead locks left behind. Nobody waits for their answer, but each holds its lock's Wayland connection:
+# if that lock was never secure, Hyprland silently ignores a new one until the connection closes.
+end_orphans() {
+  local p
+  lock_list
+  for p in "${lock_all[@]}"; do
+    lock_real "$p" || continue
+    lock_parent "$p"
+    lock_orphan "$p" && kill -9 "$p" 2>/dev/null
   done
   return 0
 }

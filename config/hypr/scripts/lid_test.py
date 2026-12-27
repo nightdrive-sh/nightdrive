@@ -27,6 +27,9 @@ def fake_environ(fake, pid, preview=False):
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "environ"), "wb") as f:
         f.write(b"NIGHTDRIVE_LOCK_PREVIEW=1\0" if preview else b"NIGHTDRIVE_LOCK_PAM=login\0NIGHTDRIVE_LOCK_QUICK=1\0")
+    with open(os.path.join(d, "status"), "w") as f:
+        f.write(f"Pid:\t{pid}\nPPid:\t1\n")
+
 
 class LidGuardTest(unittest.TestCase):
     def setUp(self):

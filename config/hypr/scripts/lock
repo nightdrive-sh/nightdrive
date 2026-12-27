@@ -152,10 +152,12 @@ while :; do
   # Another lock took over (a --replace closed this one). Not one this replaces: it has lost the lock to this one.
   others >/dev/null && exit 0
   hyprctl -j version >/dev/null 2>&1 || exit 0                   # Hyprland is gone (logout)
+  end_orphans                                                    # it died checking a password (#6161)
   now=$(date +%s); starts=("${starts[@]}" "$now")
   starts=($(for t in "${starts[@]}"; do (( now - t < WINDOW )) && echo "$t"; done))
   (( ${#starts[@]} > RESTARTS )) && fallback "$status"
   logger -t lock "the lock died (exit $status), starting it again"
   quick=1
   sleep 0.5
+  others >/dev/null && exit 0                                    # one asked for meanwhile (⌃⌥F3, a lid closed)
 done

@@ -53,7 +53,7 @@ exit "${code:-0}"
     "busctl": '#!/bin/sh\necho "$*" >> "$FAKE/busctl"\n'
               'case "$*" in *Fprint*) [ -e "$FAKE/reader" ] ;; esac\n',
     "logger": '#!/bin/sh\nshift 2\necho "$*" >> "$FAKE/log"\n',
-    "sleep": '#!/bin/sh\necho "$1" >> "$FAKE/sleeps"\n',
+    "sleep": '#!/bin/sh\necho "$1" >> "$FAKE/sleeps"\n[ -e "$FAKE/on-sleep" ] && . "$FAKE/on-sleep"\nexit 0\n',
 }
 
 
@@ -99,7 +99,7 @@ class LockTest(unittest.TestCase):
         except FileNotFoundError:
             return ""
 
-    def up(self, kind="lock", secure=True, unlocked=False, parent=None, log=True):
+    def up(self, kind="lock", secure=True, unlocked=False, parent=1, log=True):
         """A process that pgrep lists as a lock: a real one (a sleep), so a kill reaches only it. Its pid. Not the
         test's child, whose zombie kill -0 would still find, but a shell's that waits for it: left to process 1, a
         container's may never reap it (GitHub's is a tail). parent: its parent's pid in /proc; log=False: it has no
@@ -116,9 +116,8 @@ class LockTest(unittest.TestCase):
         os.makedirs(d)
         with open(os.path.join(d, "environ"), "wb") as f:
             f.write(b"NIGHTDRIVE_LOCK_PREVIEW=1\0" if kind == "preview" else b"NIGHTDRIVE_LOCK_PAM=login\0")
-        if parent is not None:
-            with open(os.path.join(d, "status"), "w") as f:
-                f.write(f"Name:\tqs\nPid:\t{pid}\nPPid:\t{parent}\nUid:\t1000\n")
+        with open(os.path.join(d, "status"), "w") as f:
+            f.write(f"Name:\tqs\nPid:\t{pid}\nPPid:\t{parent}\nUid:\t1000\n")
         if not log: return pid
         d = os.path.join(self.run_dir, "quickshell", "by-pid", str(pid))
         os.makedirs(d)
@@ -175,17 +174,35 @@ class LockTest(unittest.TestCase):
 
     def test_a_password_check_is_no_second_lock(self):
         lock = self.up()
-        self.up(parent=lock, log=False)
+        check = self.up(parent=lock, log=False)
         self.assertEqual(self.locks_up(), [lock])
+        # Nor is it one left behind: another lock's restart leaves it be
+        subprocess.run(["bash", "-c", f'. "{SCRIPT}s.sh"; end_orphans'], env=self.env, check=True)
+        self.assertFalse(gone(check, wait=0))
+
+    def test_a_check_that_has_just_ended_is_no_lock(self):
+        # Listed and its environment read, then gone before its parent is
+        check = self.up(log=False)
+        os.remove(os.path.join(self.fake, "proc", str(check), "status"))
+        self.assertEqual(self.locks_up(), [])
 
     def test_a_lock_that_dies_checking_a_password_starts_again(self):
         # The check outlives it, as systemd's or process 1's child
         self.process(1, ["/usr/lib/systemd/systemd", "--user"])
-        self.up(parent=1, log=False)
+        check = self.up(parent=1, log=False)
         self.write("exits", "139\n")
         self.assertEqual(self.lock(), 0)
         self.assertEqual(len(self.starts()), 2)
         self.assertIn("the lock died (exit 139), starting it again", self.read("log"))
+        self.assertTrue(gone(check))   # it would hold the dead lock's Wayland connection
+
+    def test_a_lock_asked_for_before_the_restart_stays_alone(self):
+        other = self.up()
+        self.write("locks", "")
+        self.write("on-sleep", f'echo {other} > "$FAKE/locks"')
+        self.write("exits", "1\n")
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.starts()), 1)
 
     def test_a_lock_just_started_is_one_before_its_log(self):
         self.process(4242, ["/bin/bash", "/home/me/.config/hypr/scripts/lock", "--boot"])

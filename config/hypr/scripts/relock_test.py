@@ -29,6 +29,7 @@ echo "$*" >> "$FAKE/setsid"
 case $(cat "$FAKE/swap" 2>/dev/null) in
   takes-over) echo 200 > "$FAKE/locks"; d="$XDG_RUNTIME_DIR/quickshell/by-pid/200"; mkdir -p "$d" "$FAKE/proc/200"
               printf 'NIGHTDRIVE_LOCK_PAM=login\0' > "$FAKE/proc/200/environ"
+              echo "PPid: 1" > "$FAKE/proc/200/status"
               echo "INFO qml: nightdrive-lock: secure" > "$d/log.log" ;;
   both-up) printf '100\n200\n' > "$FAKE/locks" ;;
 esac
@@ -46,6 +47,9 @@ def fake_environ(fake, pid, preview=False):
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "environ"), "wb") as f:
         f.write(b"NIGHTDRIVE_LOCK_PREVIEW=1\0" if preview else b"NIGHTDRIVE_LOCK_PAM=login\0NIGHTDRIVE_LOCK_QUICK=1\0")
+    with open(os.path.join(d, "status"), "w") as f:
+        f.write(f"Pid:\t{pid}\nPPid:\t1\n")
+
 
 class RelockTest(unittest.TestCase):
     def setUp(self):
