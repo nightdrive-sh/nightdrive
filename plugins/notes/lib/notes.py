@@ -53,6 +53,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import aliases
 import folders
 import note_chat
 import rename as renaming
@@ -144,6 +145,7 @@ def create(title, text, untitled=False, folder="", once=False):
             break
         except FileExistsError:
             continue
+    aliases.follow(None, store.note_id(p))
     # The text too: the window's editor starts from it, and its first save is checked against it (write --expect)
     return dict(store.brief(p), path=str(p), text=p.read_text(encoding="utf-8"))
 
@@ -194,7 +196,7 @@ def write(nid, text, expect=None, md5=None):
     target = p.resolve()     # a symlink inside the folder (store.inside) keeps pointing at the note it names
     # As bytes: Python's text mode would turn \r\n into \n, which the window's text still has
     if expect is not None and digest(target.read_bytes().decode("utf-8", "replace")) not in (expect, digest(text)):
-        raise Conflict(f"{nid} was saved elsewhere since you began writing: your text wasn't written over it.")
+        raise Conflict(f"{store.shown_id(store.note_id(p))} was saved elsewhere since you began writing: your text wasn't written over it.")
     fd, tmp = tempfile.mkstemp(prefix=".", suffix=".tmp", dir=target.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
@@ -216,7 +218,7 @@ def unappend(who, before, after, expect):
     with open(p, "r+b") as f:
         data = f.read()
         if len(data) != after or file_digest(data) != expect:
-            raise NoteError(f"{who} has changed since the text was added, so it's left as it is (Apostrophe can "
+            raise NoteError(f"{store.shown_id(store.note_id(p))} has changed since the text was added, so it's left as it is (Apostrophe can "
                             "take the text out).")
         f.truncate(before)
     return store.brief(p)
@@ -246,7 +248,9 @@ def trash(who):
     done = subprocess.run([str(NIGHTDRIVE), "files", "trash", "--json", "--", str(p), *map(str, pics)],
                           capture_output=True, text=True, env=env)
     if done.returncode != 0:
-        raise NoteError(done.stderr.strip() or "The note couldn't be moved to the trash.")
+        # What files says names the file, which Claude may not have by its name
+        said = done.stderr.strip() if store.shown_id(note["id"]) == note["id"] else ""
+        raise NoteError(said or "The note couldn't be moved to the trash.")
     return dict(json.loads(done.stdout), id=note["id"], title=note["title"], pictures=[store.note_id(x) for x in pics])
 
 
@@ -274,6 +278,7 @@ def text_search(result):
 
 
 def output(result, as_json, text):
+    result = store.for_reader(result)
     print(json.dumps(result, ensure_ascii=False) if as_json else text(result))
 
 
@@ -367,6 +372,7 @@ def signalled(command):
         # Claude's conversation beside the note goes on with it under its new name (note_chat.follow)
         if result.get("old_id") and result["old_id"] != result.get("id"):
             note_chat.follow(result["old_id"], result["id"])
+            aliases.follow(result["old_id"], result["id"])
         output(result, as_json, text)
         try:
             signal_emit.after(command, result)
@@ -385,6 +391,8 @@ def main(argv):
     if command == "within":
         import reach        # here: only the MCP server asks
         return reach.main(rest, stdin_text)
+    if command == "card":
+        return aliases.card(rest)
     if command in ("current", "change", "correct", "unchange"):
         import note_edit    # here: it needs config/mcp's mask, which the other commands don't
         return note_edit.main(command, rest, output if command == "current" else signalled("write"))
@@ -461,3 +469,9 @@ if __name__ == "__main__":
     except NoteError as e:
         print(e, file=sys.stderr)
         sys.exit(getattr(e, "status", 1))
+    except OSError as e:
+        if store.hiding() is None:
+            raise
+        # A traceback would name the file, whose name may be one Claude doesn't get
+        print(f"That didn't work: {e.strerror or type(e).__name__}.", file=sys.stderr)
+        sys.exit(1)

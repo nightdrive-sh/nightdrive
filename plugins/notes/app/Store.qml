@@ -66,6 +66,30 @@ Item {
         raw = ""
     }
 
+    // The note an id of Claude's stands for: one whose name tells a code has an id of its own there (lib/aliases.py),
+    // which its links have; then gets the note's own id, "" when there is none
+    function meant(id, then) {
+        if (!/^(.*\/)?hidden-[0-9a-f]{12}\.md$/.test(id)) return then("")
+        if (finder.running) { finder.next = [id, then]; return }
+        finder.then = then
+        finder.command = [command, "read", "--json", id]
+        finder.running = true
+    }
+    Process {
+        id: finder
+        property var then: null
+        property var next: null         // asked for meanwhile
+        stdout: StdioCollector { id: foundNote }
+        onExited: code => {
+            let id = ""
+            if (code === 0) try { id = JSON.parse(foundNote.text).id } catch (e) {}
+            const next = finder.next
+            finder.next = null
+            then(id)
+            if (next) store.meant(...next)
+        }
+    }
+
     // New: `notes create --json TITLE`, its stdin empty, or without a title `--untitled` ("Untitled.md", its text "# ",
     // the title written in it), in the folder picked; then gets the new note, failed notes.py's words. A tag picked
     // isn't written in for the user: the note shows all the same while it is being written (add), and leaves the

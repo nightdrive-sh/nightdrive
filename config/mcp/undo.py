@@ -168,7 +168,8 @@ def perform(entry_id, action, claude=False):
         then = "undone" if action == "undo" else "done"
         # The tool's own folder, timeout and Access choices: none of them from the log. What its card said, for a
         # command that checks it acts on that (#1866)
-        where = SimpleNamespace(dir=tool.dir, name=tool.name, said=said, inside=inside, **choices(tool))
+        where = SimpleNamespace(dir=tool.dir, name=tool.name, said=said, inside=inside, undoing=tool.undoing,
+                                **choices(tool))
         out, err, status = run.execute(where, argv, stdin, run.timeout_of(tool))
         if status != 0:
             why = (err.strip() or out.strip() or "no message")[-run.MESSAGE_MAX:]
@@ -194,6 +195,7 @@ def runnable(entry_id, action, shown=None):
         raise ToolError(f"Change {entry_id} ({entry['notice']}) can't be undone: its redo didn't report what "
                         "undoing it needs.")
     tool = registered(entry, action, argv, stdin)
+    tool.undoing = action == "undo"
     if shown is not None and (argv, stdin) != shown:
         raise ToolError(f"Change {entry_id} ({entry['notice']}) changed while the card was on screen: nothing was "
                         "done.")

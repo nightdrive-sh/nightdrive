@@ -23,6 +23,9 @@ EXCERPT_MAX = 120     # characters of a note's first line of text in a listing
 NAME_MAX = 80         # characters of a new note's file name, from its title
 
 
+told = {}             # {a note's id: (its file's stamp, whether its name tells Claude what is hidden from it)}, by brief
+
+
 class NoteError(Exception):
     """A note that isn't there or can't be: the message is for a reader (or Claude) to act on."""
 
@@ -81,16 +84,81 @@ def note_id(path):
     return path.relative_to(ROOT).as_posix()
 
 
-def path_of(nid):
-    """The file of an id, checked: inside the folder, not hidden, a .md file that is there."""
+def hiding():
+    """hidden.py while this is a call of Claude's that gets codes hidden, else None"""
+    if not os.environ.get("NIGHTDRIVE_MCP"):
+        return None
+    import hidden       # here: it needs config/mcp's mask, which the window's and a terminal's calls don't
+    return None if hidden.shows_secrets() else hidden
+
+
+def shown_id(nid):
+    """A note's id as whoever runs this may have it: its path, or for Claude an alias when its name tells a code"""
+    hidden = hiding()
+    if hidden is None:
+        return nid
+    import aliases
+    path = ROOT / nid
+    nid = note_id(path)     # one spelling of it: "Work//Plan.md" is Work/Plan.md
+    try:
+        if nid not in told or told[nid][0] != stamp(path):
+            brief(path)
+    except OSError:         # not there (any more): as it was known, else by its name alone
+        if nid not in told:
+            told[nid] = None, hidden.name_tells(path.stem) or aliases.has(nid)
+    return aliases.of(nid) if told[nid][1] else nid
+
+
+def stamp(path):
+    st = path.stat()
+    return st.st_mtime_ns, st.st_ino, st.st_size
+
+
+def meant(nid):
+    """The id whoever runs this means by nid: an alias's note, else itself. "" when Claude names by its path a note whose
+    name it doesn't get: a guess at the code there is answered as any other name that isn't there. An undo's words are
+    this command's own, from when it had them."""
+    import aliases
+    real = aliases.real(nid)
+    if real is not None:
+        return real
     rel = Path(nid.strip().lstrip("/"))
-    if not nid.strip() or ".." in rel.parts or not visible(rel) or rel.suffix != SUFFIX:
-        raise NoteError(f"{nid!r} isn't a note's id: ids are paths inside {home(ROOT)} ending in .md (notes list).")
+    if os.environ.get("NIGHTDRIVE_MCP_UNDO") or not named(rel) or not (ROOT / rel).is_file() or not inside(ROOT / rel):
+        return nid          # path_of says what is wrong with it
+    nid = note_id(ROOT / rel)
+    return nid if shown_id(nid) == nid else ""
+
+
+def asked(nid):
+    """The file of an id Claude, a terminal or the window gave."""
+    real = meant(nid)
+    if not real and nid.strip():
+        raise NoteError(missing(nid))
+    return path_of(real, nid)
+
+
+def named(rel):
+    """Whether a path is one a note may have, there or not"""
+    return bool(rel.parts) and ".." not in rel.parts and visible(rel) and rel.suffix == SUFFIX
+
+
+def missing(nid):
+    return f"There's no note {nid} in {home(ROOT)} (notes list gives the ids)."
+
+
+def path_of(nid, said=None):
+    """The file of an id, checked: inside the folder, not hidden, a .md file that is there. said: what an error calls it,
+    its id for the reader when left out"""
+    import aliases
+    nid = aliases.real(nid) or nid
+    rel = Path(nid.strip().lstrip("/"))
+    if not named(rel):
+        raise NoteError(f"{said or nid!r} isn't a note's id: ids are paths inside {home(ROOT)} ending in .md (notes list).")
     path = ROOT / rel
     if not path.is_file() or not inside(path):
-        raise NoteError(f"There's no note {nid} in {home(ROOT)} (notes list gives the ids).")
+        raise NoteError(missing(said or shown_id(rel.as_posix())))
     if not limit.allows(path, ROOT):
-        raise NoteError(f"{nid} isn't in the folders you may use without asking ({', '.join(limit.current())}).")
+        raise NoteError(f"{said or shown_id(rel.as_posix())} isn't in the folders you may use without asking ({', '.join(limit.current())}).")
     return path
 
 
@@ -112,15 +180,17 @@ def matching(who):
 def matches(who):
     who = who.strip()
     if who.endswith(SUFFIX):
-        yield path_of(who)
+        yield asked(who)
         return
     want = who.lower()
     for p in all_paths():
         try:
-            title = as_read(title_of(p))    # a guess at a code in it isn't found, and as Claude was given it, it is
+            # As Claude was given them, so a guess at a code in either isn't found
+            title = brief(p)["title"] if hiding() else title_of(p)
+            nid = shown_id(note_id(p))
         except OSError:     # gone since the walk (#4784)
             continue
-        if title.lower() == want or note_id(p)[:-len(SUFFIX)].lower() == want:
+        if title.lower() == want or nid[:-len(SUFFIX)].lower() == want:
             yield p
 
 
@@ -179,15 +249,38 @@ def as_read(text, how="read_as"):
 
 def brief(path, text=None):
     """A row of a listing: what tells notes apart, and where it is found: its folder ("" at the top) and its tags
-    (tags.py)."""
+    (tags.py). Its id is the note's own, for the work here: Claude gets shown_id's (for_reader)."""
     text = read_text(path) if text is None else text
     nid = note_id(path)
-    told = as_read(text)
+    read = as_read(text)
+    hidden = hiding()
+    title, tells = hidden.titled(path, text, read) if hidden else (title_of(path, read), False)
+    if hidden:
+        told[nid] = stamp(path), tells
     # The size of what is read, as the file's own would tell how long the code is; a tag may be a part of a password
-    size = path.stat().st_size if told is text else len(told.encode("utf-8", "replace"))
-    return {"id": nid, "title": title_of(path, told), "modified": modified(path),
-            "excerpt": excerpt(told), "size": size,
-            "folder": nid.rpartition("/")[0], "tags": tags_of(told)}
+    size = path.stat().st_size if read is text else len(read.encode("utf-8", "replace"))
+    return {"id": nid, "title": title, "modified": modified(path),
+            "excerpt": excerpt(read), "size": size,
+            "folder": nid.rpartition("/")[0], "tags": tags_of(read)}
+
+
+def for_reader(result):
+    """A command's answer with its notes' ids as its reader may have them (shown_id), and no path of one whose name tells
+    Claude a code"""
+    if hiding() is None or not isinstance(result, dict):
+        return result
+    out = dict(result)
+    if isinstance(out.get("notes"), list):
+        out["notes"] = [for_reader(n) for n in out["notes"]]
+    for key in ("id", "note", "old_id"):
+        nid = out.get(key)
+        if isinstance(nid, str) and nid.endswith(SUFFIX):
+            out[key] = shown_id(nid)
+            if key != "old_id" and out[key] != nid:
+                out.pop("path", None)
+                if "to" in out:         # a move's notice, to the user: an alias tells them nothing
+                    out["to"] = nid.rpartition("/")[0] or "the top folder"
+    return out
 
 
 def file_name(title):

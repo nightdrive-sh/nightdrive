@@ -193,6 +193,9 @@ def problem(spec, plugin, external=False):
     others = spec.get("options_from", [])
     if not isinstance(others, list) or not all(isinstance(a, str) and access.areas.options(a) for a in others):
         return f"{name}: options_from must list areas that have choices of their own"
+    if "mask_by" in spec and (spec["mask_by"] not in others or not any(
+            o["id"] == "secrets" for o in access.areas.options(spec["mask_by"]))):
+        return f"{name}: mask_by must be an area in its options_from that has the choice secrets"
     if "card" in spec and not is_template(spec["card"]):
         return f"{name}: card must be a list of strings (and lists of them)"
     unknown = run.placeholders(spec.get("card") or []) - set(schema.get("properties", {}))
@@ -518,7 +521,9 @@ class Registry:
         self.pace.ran(tool)
         undoable = tool.cls == "change" and self.undo is not None
         state = self.undo.before(tool, arguments) if undoable else None  # ToolError: nothing is changed
-        masked = tool.spec.get("mask") and not tool.options.get("secrets")
+        # By its own area's choice, or that of the area whose text it gives (notes_open: the note on show is Notes')
+        whose = tool.options_from.get(tool.spec["mask_by"], {}) if "mask_by" in tool.spec else tool.options
+        masked = tool.spec.get("mask") and not whose.get("secrets")
         try:
             answer = run.run(tool, arguments)
         except ToolError as e:

@@ -17,10 +17,11 @@ import os
 import re
 import secrets
 import sys
+import unicodedata
 from pathlib import Path
 
 import note_chat
-from store import NoteError
+from store import NoteError, named_after, title_of
 
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config/mcp"))
 import mask  # noqa: E402  (after the path above)
@@ -29,15 +30,22 @@ MARKS = re.compile("|".join(re.escape(m) for m in (mask.CODE, mask.PASSWORD, mas
                                                    mask.EXPIRY, mask.SECRET, "[hidden]")) + r"|•••• ?\d*")
 FIRST, LAST = 0x100000, 0x10FFFD     # plane 16's private use: the held places
 OWN = re.compile(f"[{chr(FIRST)}-{chr(LAST)}]")
+WORD = re.compile(r"\w{3,}")
 BESIDE = 4          # characters on each side, on its line, that stay: digits joined to a number could show its end
 
 
 def shows_secrets():
-    """Whether Access gives Claude codes and passwords as they are (run.environment's choices)"""
-    try:
-        return json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS") or "{}").get("secrets") is True
-    except (ValueError, AttributeError):
-        return False
+    """Whether Access gives Claude the notes' codes and passwords as they are (run.environment's choices): Notes' own
+    tools have that choice as their area's, notes_open from Notes (its options_from), being of another area"""
+    def on(variable, *keys):
+        try:
+            value = json.loads(os.environ.get(variable) or "{}")
+            for k in keys:
+                value = value.get(k)
+        except (ValueError, AttributeError):
+            return False
+        return value is True
+    return on("NIGHTDRIVE_MCP_OPTIONS", "secrets") or on("NIGHTDRIVE_MCP_OPTIONS_FROM", "notes", "secrets")
 
 
 def rev(path, text, salt=None):
@@ -53,6 +61,14 @@ def rev(path, text, salt=None):
 
 def is_rev(given, path, text):
     return len(given) > 16 and hmac.compare_digest(given.encode(), rev(path, text, given[:16]).encode())
+
+
+def summed(text):
+    """A name for a text that Claude gets, though the text may have what is hidden from it in it"""
+    try:
+        return hmac.new(key(), text.encode(), hashlib.sha256).hexdigest()
+    except OSError:
+        return ""
 
 
 def key():
@@ -112,6 +128,31 @@ def spans(text):
         if wide[0] < wide[1] and shown[slice(*wide)] != m:
             out.append((m, *((where[a], where[b - 1] + 1) if a < b else (where[wide[0]],) * 2 for a, b in (wide, sure))))
     return out
+
+
+def name_as_read(name):
+    """A title or a file's name as Claude may read it alone. The number a taken name gets is put aside first, as "PIN
+    4821 2" doesn't look like a code"""
+    name = unicodedata.normalize("NFC", name)
+    said = mask.mask(name)
+    first, number = re.fullmatch(r"(.*?)( \d{1,3})?", name, re.S).groups()
+    return said if said != mask.visible(name) or not number else mask.mask(first) + number
+
+
+def name_tells(name):
+    """Whether a file's name (without .md) has in it what is hidden from Claude"""
+    return name_as_read(name) != mask.visible(unicodedata.normalize("NFC", name))
+
+
+def titled(path, text, masked):
+    """(the note's title as Claude may read it, whether the file's name tells what is hidden: by itself, or having what the
+    title hides). masked: the text as read_as gives it, since the text may tell that a title is a code"""
+    title = name_as_read(title_of(path, masked))
+    real = mask.visible(unicodedata.normalize("NFC", title_of(path, mask.visible(text))))
+    if title == real or name_tells(path.stem):
+        return title, name_tells(path.stem)
+    name = unicodedata.normalize("NFC", path.stem)
+    return title, named_after(path, title_of(path, text)) or any(w in name for w in {*WORD.findall(real)} - {*WORD.findall(title)})
 
 
 class Hidden:

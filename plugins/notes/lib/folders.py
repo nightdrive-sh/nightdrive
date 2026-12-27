@@ -117,7 +117,7 @@ def move(who, folder):
     folder = checked(folder, must_exist=False)
     old = store.note_id(p)
     if folder_of(old) == folder:
-        return dict(store.brief(p), old_id=old, old_folder=folder, moved=False)
+        return dict(store.brief(p), old_id=old, old_folder=folder, to=old, moved=False)
     target_dir = store.ROOT / folder
     made = not target_dir.exists()
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -125,7 +125,8 @@ def move(who, folder):
     text = pictures.text_of(p)
     os.rename(p, target)
     carried = pictures.carry(p, target, text)
-    return dict(store.brief(target), old_id=old, old_folder=folder_of(old), moved=True, made=made, pictures=carried)
+    note = store.brief(target)
+    return dict(note, old_id=old, old_folder=folder_of(old), to=note["id"], moved=True, made=made, pictures=carried)
 
 
 # --- the terminal's text and the commands -----------------------------------------------------------------------------

@@ -3,7 +3,7 @@
     {
       "name": "notes_list",
       "title": "List notes",
-      "description": "The user's notes (Nightdrive Notes: Markdown files in ~/Notes, which the user writes in its window or in Apostrophe), newest first: each one's id (its path in the folder, e.g. Shopping.md or Work/Plan.md), title (its first heading, else the file name), when it was last saved, its first line of text, its size in bytes, its folder (\"\" at the top) and its tags (#words in its text). folder and tag narrow it to the notes in that folder and its subfolders, and to those with that tag (or one nested in it, #project takes #project/q3). count is how many match, limit of them returned (default 50, 0 for all); folders lists every folder (empty ones too) with count, its notes and those under it, and tags every tag with how many notes have it. Use notes_read with an id for the whole text, notes_search to find by words.",
+      "description": "The user's notes (Nightdrive Notes: Markdown files in ~/Notes, which the user writes in its window or in Apostrophe), newest first: each one's id (its path in the folder, e.g. Shopping.md or Work/Plan.md), title (its first heading, else the file name; a note whose name has a code hidden from you has an id that doesn't tell it, hidden-….md, which every tool here takes), when it was last saved, its first line of text, its size in bytes, its folder (\"\" at the top) and its tags (#words in its text). folder and tag narrow it to the notes in that folder and its subfolders, and to those with that tag (or one nested in it, #project takes #project/q3). count is how many match, limit of them returned (default 50, 0 for all); folders lists every folder (empty ones too) with count, its notes and those under it, and tags every tag with how many notes have it. Use notes_read with an id for the whole text, notes_search to find by words.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -42,7 +42,7 @@
     {
       "name": "notes_read",
       "title": "Read a note",
-      "description": "One of the user's notes whole: its id, title, when it was saved, its path, its Markdown text, and rev (what notes_correct checks). note is an id from notes_list or notes_search, or a note's title. An error says when there is no such note.",
+      "description": "One of the user's notes whole: its id, title, when it was saved, its path (not when its name has a code hidden from you), its Markdown text, and rev (what notes_correct checks). note is an id from notes_list or notes_search, or a note's title. An error says when there is no such note.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -52,6 +52,7 @@
         "additionalProperties": false
       },
       "command": ["notes", "read", "--json", "{note}"],
+      "card": ["notes", "card", "--", "{note}"],
       "mask": ["title", "excerpt", "text"],
       "within": ["notes", "within"],
       "class": "read",
@@ -64,7 +65,9 @@
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["notes", "current", "--json"],
       "env": "NIGHTDRIVE_MCP_ONLY",
+      "options_from": ["notes"],
       "mask": ["title", "text", "selection.text", "cursor.before", "cursor.after"],
+      "mask_by": "notes",
       "class": "read",
       "area": "nightdrive"
     },
@@ -91,6 +94,7 @@
       "command": ["notes", "change", "--json"],
       "stdin": "json",
       "env": "NIGHTDRIVE_MCP_ONLY",
+      "card": ["notes", "card", "--", "{note}"],
       "mask": ["title"],
       "reply": ["id", "title", "rev"],
       "undo": ["notes", "unchange", "--json", "--expect", "{md5}", "{id}", "{back}"],
@@ -140,6 +144,7 @@
       },
       "command": ["notes", "append", "--json", "{note}"],
       "stdin": "{text}",
+      "card": ["notes", "card", "--", "{note}"],
       "mask": ["title"],
       "reply": ["id", "title", "folder"],
       "undo": ["notes", "unappend", "--expect", "{md5}", "{id}", "{size_before}", "{size_after}"],
@@ -167,6 +172,7 @@
       },
       "command": ["notes", "correct", "--json"],
       "stdin": "json",
+      "card": ["notes", "card", "--", "{note}"],
       "mask": ["title"],
       "reply": ["id", "title", "rev"],
       "undo": ["notes", "unchange", "--json", "--expect", "{md5}", "{id}", "{back}"],
@@ -190,6 +196,7 @@
         "additionalProperties": false
       },
       "command": ["notes", "rename", "--json", "--", "{note}", "{title}"],
+      "card": ["notes", "card", "--", "{note}"],
       "mask": ["title"],
       "reply": ["id", "title", "folder", "old_id"],
       "undo": ["notes", "unrename", "--json", "--expect", "{md5}", "--", "{id}", "{old_id}", "{old_head}"],
@@ -212,10 +219,11 @@
         "additionalProperties": false
       },
       "command": ["notes", "move", "--json", "--", "{note}", "{folder}"],
+      "card": ["notes", "card", "--", "{note}"],
       "mask": ["title"],
       "reply": ["id", "title", "folder", "old_folder"],
       "undo": ["notes", "move", "--json", "--", "{id}", "{old_folder}"],
-      "notice": "Moved the note {title} to {id}",
+      "notice": "Moved the note {title} to {to}",
       "within": ["notes", "within"],
       "class": "change",
       "area": "notes"
@@ -233,6 +241,7 @@
         "additionalProperties": false
       },
       "command": ["notes", "trash", "--json", "{note}"],
+      "card": ["notes", "card", "--", "{note}"],
       "mask": ["title"],
       "reply": ["id", "title"],
       "undo": ["notes", "restore", "--", "{names}"],
