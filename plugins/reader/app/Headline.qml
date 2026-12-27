@@ -31,8 +31,13 @@ Item {
         return probe.lineCount <= linesIn(px) && probe.contentWidth <= width + 0.5
     }
 
+    // A lay asked for later can come once the row is on its way out: Qt 6.12 still calls it then, with the functions here
+    // gone ("fits is not a function")
+    property bool gone: false
+    Component.onDestruction: gone = true
+
     function lay() {
-        if (width <= 0 || room <= 0 || !text) { lines = []; return }
+        if (gone || width <= 0 || room <= 0 || !text) { lines = []; return }
         probe.wrapMode = TextEdit.WordWrap              // a word too long for the line asks for smaller type first
         probe.width = width
         probe.text = text.replace(/\s+/g, " ").trim()   // a feed's line breaks are not the headline's
