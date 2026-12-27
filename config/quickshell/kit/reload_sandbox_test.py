@@ -105,8 +105,10 @@ def alive(pid):
 class Run:
     """Files started from its copy; its pid, its windows seen while the change is written, and its log"""
 
-    def __init__(self, fix):
+    def __init__(self, fix, git=False):
         self.root, self.app = copy(fix)
+        if git:     # before the app starts, as a real checkout is: reload_watch.py looks for its repo once, at start
+            subprocess.run(["git", "init", "-q", self.root], check=True)
         subprocess.Popen(["qs", "-p", self.app], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
         self.pid = None
@@ -158,13 +160,12 @@ class Run:
 def scenario(fix, lock_for=0.0):
     """Writes the change into a running copy and returns what came of it. lock_for: a git index.lock held that long
     after the last write, as a checkout's still running"""
-    run = Run(fix)
+    run = Run(fix, git=lock_for > 0)
     try:
         if not run.pid:
             raise RuntimeError("Files' copy didn't start")
         lock = None
         if lock_for:
-            subprocess.run(["git", "init", "-q", run.root], check=True)
             lock = os.path.join(run.root, ".git", "index.lock")
             save(lock, "")
         run.watch()
@@ -173,6 +174,7 @@ def scenario(fix, lock_for=0.0):
             time.sleep(GAP)
         early = None
         if lock:
+            os.utime(lock)      # however long the writes took, not old enough to pass for a crashed git's (LOCK_STALE)
             time.sleep(lock_for)
             early = sh("qs", "ipc", "-p", run.app, "call", "probe3821", "version").stdout.strip() == "new"
             os.unlink(lock)

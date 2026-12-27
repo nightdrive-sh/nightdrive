@@ -26,13 +26,13 @@ HOME = os.path.expanduser("~")
 TASKS = os.path.join(HOME, ".local/bin/tasks")
 SHELL = os.path.join(HOME, ".config/hypr/scripts/desktop-shell")
 BAR_FILE = os.path.join(HOME, ".local/state/nightdrive/claude-sessions-bar")
-CLAUDE = os.path.join(HOME, ".local/bin/claude")   # a stub: the bar's Ask Claude shows only with Claude Code
+PARTS_FILE = os.path.join(HOME, ".local/state/nightdrive/bottom-bar.json")
 TASKS_UNIT = os.path.join(HOME, "nightdrive/plugins/tasks/systemd/nightdrive-tasks-due.timer")   # Tasks counts as installed
 VNC_PORT = 5998          # a wayvnc of the test's own, beside the sandbox's (and test_layers' 5999)
 NARROW_PATH = "/usr/local/bin:/usr/bin"   # Hyprland's, as the user's qs had it
-# The icon's centre from the screen's right edge, in logical px: SessionsBar's pad 8, SessionsAsk's 9 + 18 + 9,
-# the gap 2, then half of SessionsQuick's cell (6 + 16 + 6)
-ICON_FROM_RIGHT = 8 + 36 + 2 + 14
+# The icon's centre from the screen's right edge, in logical px: SessionsBar's pad 8, then half of SessionsQuick's cell
+# (6 + 16 + 6). Ask Claude, otherwise at its right, is turned off for the test: its width is its name's, in the font
+ICON_FROM_RIGHT = 8 + 14
 OPEN_WAIT = 20           # s for Tasks' window to come
 
 
@@ -82,11 +82,7 @@ class QuickClick(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         with open(BAR_FILE, "w") as f:
             f.write("on\n")
-        if not os.path.exists(CLAUDE):
-            with open(CLAUDE, "w") as f:
-                f.write("#!/bin/sh\n")
-            os.chmod(CLAUDE, 0o755)
-            self.addCleanup(os.remove, CLAUDE)
+        self.hide_ask()
         run("systemctl", "--user", "enable", TASKS_UNIT)
         run(os.path.join(HOME, ".local/bin/nightdrive"), "plugins", "installed")
         self.n = str(json.loads(run(TASKS, "add", "Send the build", "--json").stdout)["number"])
@@ -107,6 +103,23 @@ class QuickClick(unittest.TestCase):
         self.vnc_proc = subprocess.Popen(["wayvnc", "-C", cfg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(2)
         self.vnc = Vnc(VNC_PORT)
+
+    def hide_ask(self):
+        """Ask Claude out of the bar (Settings › Bottom bar), and the parts as they were after the test"""
+        before = None
+        if os.path.exists(PARTS_FILE):
+            with open(PARTS_FILE) as f:
+                before = f.read()
+
+        def restore():
+            if before is None:
+                os.remove(PARTS_FILE)
+            else:
+                with open(PARTS_FILE, "w") as f:
+                    f.write(before)
+        with open(PARTS_FILE, "w") as f:
+            f.write('{"hidden": ["ask"]}\n')
+        self.addCleanup(restore)
 
     def tearDown(self):
         self.vnc.close()
