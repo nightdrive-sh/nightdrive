@@ -47,7 +47,7 @@ function othersHtml() {
   return foldHtml("ways", o.shown, "split", "Other ways", o.shown ? "without stops" : o.list.length || "") + (!o.shown ? "" : o.list.length
     ? o.list.map((x, i) => wayHtml(x.way, "other", i, null, beside(x.more))).join("") : `<p class="mw-said${o.trouble ? " bad" : ""}">${esc(o.trouble || "Finding other ways…")}</p>`);
 }
-// The electric car's charge, a line; when it isn't enough, how far it lasts. The stops to charge at are proposed by phase 2 (#6115), here
+// The electric car's charge, a line; when it isn't enough, how far it lasts. The stops to charge at are to be proposed here (#6115)
 function chargeHtml(r, c) {
   if (!c) return "";
   const start = r.start ?? r.car.start, winter = r.winter ?? r.car.winter > 0, from = `from ${start} %${winter ? ", winter" : ""}`;
@@ -95,7 +95,7 @@ export function cardHtml(open) {
         <div class="mw-modes" role="group" aria-label="How you go">${W.MODES.map(m => `<button data-way="mode" data-mode="${m}" aria-label="${MODES[m][2]}" aria-pressed="${m === r.mode}">${glyph(MODES[m][0])}</button>`).join("")}</div></div>
       ${one ? "" : r.routes.map((w, i) => wayHtml(w, "pick", i, i === r.index, long(W.seconds(w)))).join("")}
       ${way ? othersHtml() + newsHtml() + chargeHtml(r, c) + jamsHtml(open === "jams") : ""}
-      ${whole ? `<p class="mv-source">Directions starts from where you are and goes by the stops. Apple Maps and Google Maps find their own way between them.${
+      ${whole ? `<p class="mv-source">Directions starts from where you are${stops ? " and goes by the stops" : ""}. Apple Maps and Google Maps find their own way there.${
         stops > WEB_STOPS ? ` In a browser, without its app, Google Maps may take only the first ${WEB_STOPS} stops.` : ""}</p>` : ""}
     </div>`;
 }

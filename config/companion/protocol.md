@@ -22,7 +22,7 @@ name the device for the signal bus, `companion.connected` / `.disconnected` afte
 
 The demo (`companion demo`) is on `127.0.0.1:8746`, answers only that Host, and does nothing on the desktop.
 
-Pages carry a Content-Security-Policy of their own files only (and the four map services of [Maps](#maps)), and can't be framed.
+Pages carry a Content-Security-Policy of their own files only (and the five map services of [Maps](#maps)), and can't be framed.
 
 Every `POST` needs the header `X-Companion: 1`: a web page elsewhere can't send one without asking first (CORS), and the
 server never says yes, so a page open in a browser here can't press the buttons.
@@ -596,14 +596,23 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 | `POST /api/maps/remove` | `{ key }` |
 | `POST /api/maps/address`, `noaddress` | `{ which: home \| work, lat, lng, address, move }`: Home's or Work's; `{ which }` takes it away |
 | `POST /api/maps/back` | `{ undo }`: what the two above answered, undone |
+| `POST /api/maps/route` | `{ places: [{ lat, lng } …], mode: car \| bike \| foot, hold, now }`: a route's ways, by `maps route` (`lib/mapsroute.py`): `{ mode, routes, held, car, traffic }`, a way its `line`, times, `parts` and `hold` (what a picked one is kept to by, sent back with the next request), `traffic` what is on each. `now`: a place is the device's, and the route service's answer isn't kept on the disk |
+| `POST /api/maps/saveroute`, `removeroute` | a route in `routestore.py`'s shape, its `key` made by the page, or `{ key, name }` to rename; `{ key }`. → `{ ok, routes, saved \| removed }`. Not queued: they need the computer |
 
 - A change answers `{ ok, places, saved \| removed \| undo }`. `400` (and the recorded demo's `409`) is a refusal, which the page tells and drops; `502` or no
   answer is tried again, five times at most for a `502`. Each has `op`, the change's id: one sent again after its answer
   was lost gets the same answer and isn't done twice (`lib/mapsview.py` remembers the last 200).
 - The state's `maps` is a stamp of the places' and the settings' files: when it changes, the page asks for them again.
-- **Saved routes** (`web/mapsroutes.js`, #6083) come with the places as `routes` (`plugins/maps/lib/routestore.py`'s shape) and only show: the page
-  makes, changes and finds none. Directions gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so
-  they guide from where the phone is; neither's links take a way to keep to.
+- **A route** (#6114): `web/mapsway.js` its state and rules (the desktop's `Route.qml`, `RoutePick.qml` and `RouteKeep.qml`), `mapswaycard.js` its card,
+  `mapswayview.js` the taps and the map, `mapswayask.js` who finds it. The order of the stops and the charge's sums are the desktop's own code (`shared/Stops.js`,
+  `Charge.js`). The computer finds the ways; when it doesn't answer (45 s, 4 s for one that seemed off already) the device asks FOSSGIS's Valhalla itself
+  (`mapsvalhalla.js`; `maps_route_same_test.py` holds it to `valhalla.py`), which allows any page: one request a second at most, answers kept for a day,
+  the app named in `X-Client-Id`. That has the ways and nothing of the car, the traffic or keeping to a way picked, and the card says so.
+- An open route is in memory only. One from where the device is (`now`) can't be saved, its answer is kept neither on the device nor on the computer, and its
+  places are in the request's body, not the address, so no log has them.
+- **Saved routes** (`web/mapsroutes.js`, #6083) come with the places as `routes` (`plugins/maps/lib/routestore.py`'s shape); one opened is found anew.
+  Directions gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so they guide from where the phone is;
+  neither's links take a way to keep to.
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
   OpenStreetMap's tags are called), `maps/kinds.json` (the kinds of service) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
   the page loads them (1.5 MB) as the view opens. A new module of the map's goes in `mapsfiles.FILES`.
@@ -628,7 +637,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   `Digitraffic-User` it asks for. The filter is the computer's until another is chosen on the device, which keeps it.
 - **Where the device is** (`web/mapshere.js`, #6022): only the iOS app tells it (`here`, The app), once for each press of the
   button, which isn't there without it. The dot and its circle are the map's own (`maps.here`), off after 10 minutes or as the
-  view closes; the distances are from it while the map shows it. It goes to no request and isn't kept, nor is the view that shows it, and a tap on the dot looks nothing up.
+  view closes; the distances are from it while the map shows it. It goes to no request but a route's started from it (`now`, above), and isn't kept, nor is the view that shows it, and a tap on the dot looks nothing up.
   The services learn what they do anywhere else on the map: the tiles, the search's middle (to a kilometre), the ids of the 50 services
   nearest whose hours are asked, and a point the user taps beside the dot.
 - **With the computer off** the page has the last list and a queue of changes in `localStorage` (`web/mapsdata.js`), sent in
