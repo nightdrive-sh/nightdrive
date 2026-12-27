@@ -130,7 +130,9 @@ update() {
   # the repo's version differs or is missing
   echo "==> System files"
   # Checked first without sudo: when nothing differs, an update without a terminal has no step to list as skipped
-  if "$repo/config/system/sync" --check >/dev/null; then echo "    up to date"; else as_root "System files" "$repo/config/system/sync"; fi
+  # sshd's link, which only root sees, is looked at when sudo doesn't have to ask (#6147)
+  if "$repo/config/system/sync" --check >/dev/null \
+    && { ! sudo -n true 2>/dev/null || "$repo/config/system/sync" --linked; }; then echo "    up to date"; else as_root "System files" "$repo/config/system/sync"; fi
   # The file the dnf hook touches; Quickshell watches it only if it exists when it starts (restarted below)
   [[ -e /var/lib/nightdrive/dnf-changed ]] || as_root "System files" sudo install -Dm644 /dev/null /var/lib/nightdrive/dnf-changed
 

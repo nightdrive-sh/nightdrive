@@ -5,6 +5,7 @@
 # is asked once for the whole update.
 #   sync           copy the ones that differ, and reload what reads them
 #   sync --check   only list the ones that differ (no sudo), exit 1 if any
+#   sync --linked  exit 1 if sshd's link to its file is missing (sudo: only root can look in its folder)
 # --check is for nightdrive update check: on the machine Nightdrive is developed on, commits land in the checkout
 # itself, which is never behind origin, so the update check found nothing and /etc fell behind the repo unseen (keyd's
 # default.conf after #1731, #1917). It counts these too.
@@ -13,6 +14,7 @@ repo=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 SSHD_CONF=/etc/nightdrive/sshd.conf
 SSHD_LINK=/etc/ssh/sshd_config.d/10-nightdrive.conf
 KEYD_CONF=${NIGHTDRIVE_KEYD_CONF:-/etc/keyd/default.conf}   # another file: the tests (plugins/keyd/ours_test.py)
+ROOT=${NIGHTDRIVE_SYNC_ROOT:-}   # a folder that stands for / : the tests (sync_test.py)
 
 # One line each: the repo's file, where it goes, its mode
 files() {
@@ -34,7 +36,7 @@ LIST
   # sshd (Remote login, #1741): no root, and no passwords once the user has a key to log in with, so a key added or
   # removed shows up here as a change. In /etc/nightdrive and linked from sshd_config.d (sshd_link), as that folder is
   # root's alone and --check, run as the user, could never compare a file in it
-  if [[ -d /etc/ssh/sshd_config.d ]]; then
+  if [[ -d $ROOT/etc/ssh/sshd_config.d ]]; then
     if grep -qsE '^[[:space:]]*[^#[:space:]]' "$HOME/.ssh/authorized_keys" "$HOME/.ssh/authorized_keys2"; then
       echo "config/system/sshd-nightdrive-keys.conf $SSHD_CONF 644"
     else
@@ -44,11 +46,30 @@ LIST
   return 0
 }
 
+# Does sshd read its file? No sshd: nothing to link
+sshd_linked() {
+  [[ -d $ROOT/etc/ssh/sshd_config.d ]] || return 0
+  [[ $(sudo readlink "$ROOT$SSHD_LINK") == "$SSHD_CONF" ]]
+}
+
+# sshd -t, which also refuses a computer without host keys. sshd makes them when it first starts, so where Remote login
+# has never been on (Aurora) there are none, and that says nothing of the config (#6147): it gets a throwaway key here.
+# Not ssh-keygen -A, as the real ones are sshd's to make. ecdsa: FIPS mode has no ed25519
+sshd_accepts() {
+  local d rc
+  d=$(mktemp -d) || return 1
+  ssh-keygen -q -t ecdsa -N '' -C '' -f "$d/key" </dev/null && sudo sshd -t -h "$d/key"; rc=$?
+  rm -rf "$d"
+  return "$rc"
+}
+
 # The link sshd reads it through, and sshd told: refused by sshd -t (an option its version lacks), the link goes again,
-# so sshd keeps starting. A reload keeps the sessions open
+# so sshd keeps starting. The file goes with it: --check can't see the link, so the file alone would read as done and
+# no update would try again (#6147). A reload keeps the sessions open; an sshd that is off stays off
 sshd_link() {
-  sudo ln -sfn "$SSHD_CONF" "$SSHD_LINK" || return 1
-  if ! sudo sshd -t; then sudo rm -f "$SSHD_LINK"; return 1; fi
+  if ! { sudo ln -sfn "$SSHD_CONF" "$ROOT$SSHD_LINK" && sshd_accepts; }; then
+    sudo rm -f "$ROOT$SSHD_LINK" "$ROOT$SSHD_CONF"; return 1
+  fi
   sudo systemctl try-reload-or-restart sshd.service
 }
 
@@ -56,7 +77,7 @@ sshd_link() {
 stale() {
   local src dst mode
   while read -r src dst mode; do
-    cmp -s "$repo/$src" "$dst" || echo "$src $dst $mode"
+    cmp -s "$repo/$src" "$ROOT$dst" || echo "$src $dst $mode"
   done < <(files)
 }
 
@@ -65,6 +86,7 @@ if [[ ${1:-} == --check ]]; then
   [[ -z $out ]] && exit 0
   cut -d' ' -f2 <<<"$out"; exit 1
 fi
+[[ ${1:-} != --linked ]] || { sshd_linked; exit; }
 
 # Each file's reader is told once, after its copy: logind re-reads its drop-ins on HUP, udev applies new rules to the
 # disks already there with a trigger, keyd starts again, NetworkManager reloads its config (the connectivity check),
@@ -74,11 +96,13 @@ fi
 # held through the reload; 18.10. and 2.11.2026, #1917) and stayed down.
 failed=0 logind=0 udev=0 keyd=0 nm=0 sysctl=0 sshd=0
 mapfile -t todo < <(stale)   # read first: sudo below keeps the terminal's stdin for its password prompt
-(( ${#todo[@]} )) || echo "    up to date"
+# The link can be missing with its file up to date: removed, or an install cut off between the two
+sshd_linked || { sshd=1; echo "    $SSHD_LINK"; }
+(( ${#todo[@]} || sshd )) || echo "    up to date"
 for line in "${todo[@]}"; do
   read -r src dst mode <<<"$line"
   echo "    $dst"
-  sudo install -Dm"$mode" "$repo/$src" "$dst" || { failed=1; continue; }
+  sudo install -Dm"$mode" "$repo/$src" "$ROOT$dst" || { failed=1; continue; }
   case $dst in
     /etc/systemd/logind.conf.d/*) logind=1 ;;
     /etc/udev/rules.d/*) udev=1 ;;
