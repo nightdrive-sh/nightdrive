@@ -97,7 +97,7 @@ channel.
 | `--no-autologin` | The login screen starts the desktop after the password, instead of being its lock (black flashes at boot) |
 | `--no-splash` | Keeps Fedora's boot splash and the GRUB menu |
 | `--no-nvidia` | On a PC, leaves an NVIDIA card's driver alone instead of installing RPM Fusion's ([On a PC](pc.md#nvidia)) |
-| `--remove-unused` | On a Mac, also removes the Minimal image's server services and other Wi-Fi chips' firmware (`packages-remove-asahi.txt`). dnf shows everything that goes and asks |
+| `--remove-unused` | On a Mac, also removes the Minimal image's server services and other Wi-Fi chips' firmware (`packages-remove-asahi.txt`; on Aurora, less). dnf shows everything that goes and asks |
 | `--vm` | The virtual machine settings, if the VM isn't detected as one ([In a virtual machine](vm.md)) |
 
 ## The login screen
@@ -133,7 +133,7 @@ nightdrive minimal   # asks once; --keep kate,okular keeps KDE apps you still us
 ```
 
 It switches to Nightdrive's login screen, takes a read-only btrfs snapshot of the root and lets dnf remove what nothing
-you keep needs.
+you keep needs. On [Aurora](mac.md#aurora-fedora-remix) it refuses.
 
 - **What always stays**: the kernel, the boot loader and what the system needs to start or repair itself, in a virtual
   machine also its guest agents. If dnf would remove one of them, it stops first.

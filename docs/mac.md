@@ -17,6 +17,8 @@ curl --proto '=https' --tlsv1.2 https://fedora-asahi-remix.org/install | sh
 
 Fedora Asahi Remix with KDE Plasma works too, KDE staying as a fallback.
 
+On a newer Mac (M3 and later, M5 included), where Asahi doesn't run, see [Aurora](#aurora-fedora-remix).
+
 ## What Nightdrive sets up on a Mac
 
 - **The notch.** The display uses its full top edge (the `appledrm.show_notch=1` kernel argument, for new kernels too),
@@ -32,9 +34,27 @@ Fedora Asahi Remix with KDE Plasma works too, KDE staying as a fallback.
 - **macOS's partitions** (its disk, the boot picker's and the recovery's) are hidden from Files' sidebar. Nothing on the
   disk changes, and macOS's disk can still be opened by hand (with an APFS driver such as apfs-fuse).
 
+## Aurora Fedora Remix
+
+[Aurora](https://aurorasilicon.org) is another Linux for Apple Silicon, with newer Macs too
+([what works on each](https://aurorasilicon.org/devices/)). Nightdrive's support for it is new: it is tested against
+Aurora's packages, not yet on a Mac that runs it. In [Aurora's installer](https://aurorasilicon.org/docs/download/) pick
+**Fedora**, the minimal one, then [install](install.md) Nightdrive as on any Fedora.
+
+The installer and `nightdrive update` recognise Aurora (`nightdrive platform remix` says `aurora`) and leave its
+kernel, boot loader, graphics driver, battery service and speaker protection alone. What differs from Asahi:
+
+- **The notch** is turned on with Aurora's own setting (`aurora-control`), not a kernel argument. If you have chosen it
+  there yourself, on or off, your choice stays.
+- **Sleep.** Where Aurora has deep sleep, it looks after the radios and the lid itself, and Nightdrive leaves them alone.
+- **`--remove-unused`** keeps the firmware and the login parts Aurora needs, and `nightdrive minimal` refuses to run.
+- **Many displays on an M5 Max.** Aurora's driver gives one program a limited number of windows drawn on the GPU
+  ([linux#7929](https://github.com/aurora-silicon/linux/issues/7929)), and with three displays Nightdrive's bar and menus
+  may need more. If the driver refuses, they are drawn on the CPU until the Mac restarts. Apps aren't affected.
+
 ## What doesn't work yet
 
-These are Asahi Linux's limits, not Nightdrive's; [Asahi's feature support](https://asahilinux.org/docs/platform/feature-support/overview/)
+These are Asahi Linux's limits, not Nightdrive's (Aurora's differ); [Asahi's feature support](https://asahilinux.org/docs/platform/feature-support/overview/)
 has the current state for each model.
 
 - **Touch ID**: not supported. Type your password.
