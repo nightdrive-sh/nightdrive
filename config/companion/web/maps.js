@@ -22,7 +22,8 @@ import { openEdit } from "./mapsedit.js";
 import * as find from "./mapsfind.js";
 import * as H from "./mapshere.js";
 import * as M from "./mapsmap.js";
-import { creditHtml, factsHtml, isOne, need } from "./mapscharging.js";
+import { factsHtml, isOne, need } from "./mapscharging.js";
+import * as credit from "./mapscredit.js";
 import * as R from "./mapsroutes.js";
 import * as near from "./mapsnear.js";
 import * as T from "./mapstraffic.js";
@@ -51,12 +52,9 @@ export function openMaps(place) {
     title: "Maps", label: "Your places", back: backButton(),
     actions: `${H.can ? '<button class="af-tool mv-here"></button>' : ""}<button class="af-tool mv-ev" aria-label="Charging points">${glyph("ev-charger")}</button><button class="af-tool mv-jams" aria-label="Accidents and road works">${glyph("traffic-cone")}</button><button class="af-tool mv-light"></button>`,
     body: `<div class="mv-body af-float"><div class="mv-map"></div><div class="mv-edge"></div><div class="mv-say" hidden></div><div class="mv-where" role="status" hidden></div>
-      <div class="mv-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> ·
-        <a href="https://openmaptiles.org" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> ·
-        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a><span class="mv-ev-credit" hidden>${creditHtml}</span><span class="mv-jams-credit" hidden></span></div>
       <button class="pill mv-area" data-near="area" hidden></button>
       <section class="mv-list" aria-label="Nearby" hidden></section>
-      <div class="mv-found" hidden></div>${searchHtml({ placeholder: HINT, label: HINT })}
+      <div class="mv-over">${credit.html}<div class="mv-found" hidden></div></div>${searchHtml({ placeholder: HINT, label: HINT })}
       <div class="mv-shade"></div><section class="mv-card" aria-label="Place" hidden></section></div>`,
   });
   document.body.append(el);
@@ -71,9 +69,8 @@ export function openMaps(place) {
   };
   new ResizeObserver(shape).observe(body);
   shape();
-  // The panel over the field ends under the map's credit, however many lines that has
-  const credit = body.querySelector(".mv-credit"), found = body.querySelector(".mv-found");
-  new ResizeObserver(() => body.style.setProperty("--credit", `${credit.offsetHeight}px`)).observe(credit);
+  credit.begin(body);
+  const found = body.querySelector(".mv-found");
   let foundWide = 0;
   new ResizeObserver(() => { if (found.clientWidth !== foundWide) { foundWide = found.clientWidth; kinds.lay(found); } }).observe(found);
   el.addEventListener("click", click);
@@ -153,6 +150,7 @@ async function start(place) {
 
 function heard(said) {
   if (!view) return;
+  credit.heard(said);
   if (near.heard(said)) return;
   if (said.still) T.looked();
   if (said.still && (near.on() || T.on())) render();
@@ -172,6 +170,7 @@ function end() {
   if (!view) return;
   const { el, stop } = view;
   stop?.abort();
+  credit.end();
   near.close();
   T.close();
   V.end();
@@ -466,11 +465,8 @@ function render() {
   area.hidden = !again;
   put(area, "area", again);
   el.querySelector(".mv-ev").setAttribute("aria-pressed", ev);
-  body.querySelector(".mv-ev-credit").hidden = !ev;
   el.querySelector(".mv-jams").setAttribute("aria-pressed", T.on());
-  const credit = body.querySelector(".mv-jams-credit"), whose = T.creditHtml();
-  credit.hidden = !whose;
-  put(credit, "credit", whose);
+  credit.draw({ ev, way: V.drawn(), traffic: T.creditHtml() });
   need(ev || isOne(place), render);
   say();
   // The map's: a mark for each, the picked one's lit, and a pin where there is none

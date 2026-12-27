@@ -171,7 +171,7 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
   - *For you:* write what you like and Claude picks up to four podcasts, to hear or subscribe to. It needs the computer on, or [Ask Claude on the Hub](hub.md#ask-claude-on-the-hub).
   - A podcast whose files have no secure address (`https`) doesn't play on the phone. With no Hub, the phone has podcasts of its own.
   - In a browser the view lists and changes, and doesn't play.
-- **Maps:** with [Maps](../plugins/maps/README.md), the same map, search and places as in its window on the computer.
+- **Maps:** with [Maps](../plugins/maps/README.md), the same map, search and places as in its window on the computer. Whose data it shows is behind *©* at the map's lower right.
   - *Search* finds places and addresses as you type; a tap on the map tells what is there. A place's card has its opening hours, phone, website and address, as far as OpenStreetMap knows them.
   - *Directions* opens the place in Apple Maps or Google Maps. It asks which the first time and remembers it on the device; the arrow beside it changes it. Only the place's coordinates go along.
   - *Route* on a place's card, or *New route* in the sidebar, finds the way there by car, by bike or on foot: its line on the map, time, distance and the other ways. Start from Home, Work, a favourite, a search or, in the iOS app, *My location*.

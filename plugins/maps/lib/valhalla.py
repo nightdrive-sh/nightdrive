@@ -1,6 +1,6 @@
 """The way from one place to another: Valhalla on FOSSGIS's public server (valhalla1.openstreetmap.de), by car, by bike or on
 foot, also by stops on the way. Its rules, as routing.openstreetmap.de/about.html quotes them: a request a second at most (fetch.get's gap), a User-Agent
-that names the app, no heavy use, the credit and a link to fix the map in sight (app/MapFoot.qml). So one route is asked at a
+that names the app, no heavy use, the credit and a link to fix the map (app/MapFoot.qml's ©). So one route is asked at a
 time, only once all its places are known, and kept for a day: it knows nothing of the traffic."""
 import json
 import os

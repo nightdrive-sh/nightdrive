@@ -617,6 +617,8 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
   OpenStreetMap's tags are called), `maps/kinds.json` (the kinds of service) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
   the page loads them (1.5 MB) as the view opens. A new module of the map's goes in `mapsfiles.FILES`.
+- **Whose data shows** is behind the © button (`web/mapscredit.js`, #6132) in the lower right corner of what shows of the map, as in the window (`MapFoot.qml`): open for
+  five seconds at first and with a new source. A new source's line goes there.
 - **The traffic's disturbances** (`web/mapstraffic.js`, #6064) come through the computer, unlike the rest: each country has a source and a shape of its own, and those stay in one place
   (`plugins/maps/README.md` › Adding a traffic source). The page knows no country, kind or licence by name: they come with the answer. It asks as Maps opens, every 2 minutes in
   sight, and when the map goes where no source has been asked. With the computer off the last ones show for half an hour, then none.

@@ -13,7 +13,7 @@ import { cardHtml, placeActs as acts } from "./mapswaycard.js";
 import { moveRows } from "./podcastmove.js";
 
 const LEAST = "A route needs a start and a destination", ROUGH = "Your location is known only roughly, so a route can't start or end there";
-const TOP_PX = 60, FOOT_PX = 40;        // the map's credit, over it on a phone and under it where there is room, and the end's mark, which stands over its point
+const TOP_PX = 24, FOOT_PX = 40;        // the end's mark, which stands over its point, and the © button under the line
 // The view's: { render, redraw (the card anew), size, cover, place (the card's), ask(words): its search asks for a place, asked(p): it no longer does,
 // and p goes on the card, shut: the place's card away, incident(i) }
 let host = null;
@@ -134,12 +134,13 @@ export function draw() {
   ends = now;
   M.layer("ends", marks.length ? marks : null);
 }
+export const drawn = () => ways.length > 0;
 export function forget() { ways = []; index = -1; ends = ""; }         // the map was made anew
 // The whole of it in sight
 export function showAll() {
   const r = W.now(), way = r?.routes[r.index], list = r?.places.filter(Boolean) || [];
   if (!list.length) return;
-  const over = host.cover(), beside = over.left > 0, room = { left: over.left, foot: beside ? FOOT_PX : over.foot, top: beside ? 0 : TOP_PX };
+  const over = host.cover(), beside = over.left > 0, room = { left: over.left, foot: over.foot + FOOT_PX, top: beside ? 0 : TOP_PX };
   const x = list.map(p => p.lng), y = list.map(p => p.lat), b = way?.box || [Infinity, Infinity, -Infinity, -Infinity];
   M.toBox([Math.min(b[0], ...x), Math.min(b[1], ...y), Math.max(b[2], ...x), Math.max(b[3], ...y)], host.size(), room, list.find(p => p.now));
 }
