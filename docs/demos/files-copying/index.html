@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Files – where a long copy shows how far it is (#6170)</title>
+<!--
+  A design demo: today a long copy's progress is a toast over the header (plugins/files/app/Ops.qml), as wide as the name of the
+  file being copied, so it jumps with every file, covers the buttons, and two copies take turns in it. Three places of its own
+  to pick from (the bottom bar, or V), and today's to compare with. In all of them the width is fixed, the file's name moves
+  nothing, each copy has a Stop of its own, and what is done is told by the usual toast with Undo. The files are made up.
+    side    A: at the sidebar's foot, a row per copy; where the sidebar is hidden, a line at the window's bottom
+    line    B: a status line under the list
+    ring    C: a ring in the header, which opens the list of copies
+    now     as it was on 27.12.2026
+  The clock runs ten times too fast, so that something happens; the names change as they do on small files.
+  For pictures: ?view=side|line|ring|now &copies=1|2 &width=full|860|560|420 &open=0 (details of the first) &long &notes=off &still
+  Files: data.js the copies and the folder, views.js the three ways, app.js the window, its clock and keys; files.css.
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="files.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="stage"><div id="window"></div><div id="notes"></div></div>
+<script src="data.js"></script>
+<script src="views.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

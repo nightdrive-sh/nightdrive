@@ -1,0 +1,36 @@
+/* Files' window (FilesWindow.qml: sidebar 212 px, or 176 under 800; hidden under 640) and the ways a copy shows in it */
+:root { --solid: #171822; --raised: #1f202e; --line: #252636; --divider: rgba(37, 38, 54, .9); --faint: #6a6074; --title: #fff; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; outline: none; }
+p, h2, h3, dl, dd { margin: 0; } em, i { font-style: normal; }
+#stage { position: fixed; top: calc(var(--top-h) + 10px); bottom: calc(var(--bar-h) + 10px); left: 10px; right: 10px; display: flex; gap: 12px; justify-content: center; }
+#window { position: relative; flex: 1; min-width: 0; display: flex; overflow: hidden; background: var(--solid); border: 2px solid var(--primary); border-radius: 6px; font-size: 14px; }
+#side { width: 212px; flex: none; display: flex; flex-direction: column; padding: 22px 0 14px; background: rgba(31, 32, 46, .55); border-right: 1px solid var(--divider); }
+.mid #side { width: 176px; } .narrow #side { display: none; }
+#side h1 { margin: 0 0 24px 26px; font: 600 19px/24px var(--mono); color: var(--title); display: flex; gap: 5px; } #side h1::after { content: ""; width: 10px; height: 21px; background: var(--primary); }
+.place { height: 38px; margin: 0 14px; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-radius: 8px; color: var(--muted); } .mid .place { margin: 0 8px; } .place.on { background: var(--sel); color: var(--title); font-weight: 600; } .place svg { color: var(--dim); } .gap { height: 14px; }
+#main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#head { height: 66px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 14px; border-bottom: 1px solid var(--divider); } #head .path { flex: 1; min-width: 0; margin-left: 10px; font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 8px; color: var(--dim); } .hb:hover, .hb.on { background: var(--hover); color: var(--title); }
+#list { flex: 1; min-height: 0; overflow: hidden; padding: 12px 14px; } .row { height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-radius: 8px; white-space: nowrap; } .row.on { background: var(--sel); color: var(--title); } .row svg { color: var(--primary); flex: none; } .row span { flex: 1; overflow: hidden; text-overflow: ellipsis; } .row em { width: 72px; text-align: right; font-size: 12.5px; color: var(--faint); } .row em:last-child { width: 96px; } .narrow .row em:nth-of-type(1) { display: none; }
+
+/* How far: the kit's AppProgress. Digits of one width, so a growing number moves nothing */
+.bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 2px; background: var(--primary); transition: width .3s ease-out; }
+.copy, .line, .card, .ringed { font-variant-numeric: tabular-nums; }
+.stop { height: 24px; padding: 0 12px; flex: none; border-radius: 12px; background: rgba(224, 191, 242, .16); color: var(--accent); font-size: 12.5px; font-weight: 500; } .stop:hover { background: rgba(224, 191, 242, .28); }
+b, h3 { font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A: the sidebar's foot */
+#foot { margin-top: auto; } .copy { position: relative; margin: 0 14px; padding: 8px 12px 9px; border-radius: 8px; cursor: pointer; } .mid .copy { margin: 0 8px; padding: 8px 8px 9px; } .copy:hover { background: var(--hover); } .copy .top { display: flex; align-items: center; height: 22px; margin-bottom: 5px; font-size: 13px; } .copy b { flex: 1; min-width: 0; } .copy p, .card p { margin-top: 6px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.x { width: 22px; height: 22px; flex: none; margin-right: -5px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); } .x:hover { background: var(--sel); color: var(--title); }
+.copy .bar, .line .bar { background: #34354a; }
+/* B, and A in a narrow window: a line under the list */
+#under { flex: none; } .line { position: relative; height: 38px; display: flex; align-items: center; gap: 16px; padding: 0 16px 0 26px; border-top: 1px solid var(--divider); font-size: 13px; cursor: pointer; } .line:hover { background: rgba(31, 21, 40, .6); } .line .words { width: 400px; flex: 0 1 auto; min-width: 0; display: flex; white-space: nowrap; } .line em { flex: none; color: var(--dim); } .line .bar { flex: 1; min-width: 40px; }
+.narrow .line { padding: 0 12px 0 16px; gap: 10px; } .narrow .line .words { flex: 1; } .narrow .line .bar { position: absolute; top: -1px; left: 0; right: 0; height: 2px; border-radius: 0; }
+/* Details */
+.card { position: absolute; z-index: 5; width: 340px; padding: 14px 16px; border-radius: 12px; background: var(--raised); border: 1px solid var(--border); box-shadow: 0 8px 28px rgba(0, 0, 0, .45); cursor: default; } .card h3 { margin-bottom: 8px; font-size: 14px; color: var(--title); } .card dl { margin-top: 12px; display: grid; grid-template-columns: 52px 1fr; gap: 5px 8px; font-size: 12.5px; } .card dt { color: var(--faint); } .card dd, .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beside { position: fixed; } .above { right: 12px; bottom: 44px; max-width: calc(100% - 24px); }
+.ringed { position: relative; } .ringed circle { fill: none; stroke: #3b3c52; stroke-width: 2.6; } .ringed .v { stroke: var(--primary); stroke-linecap: round; } .under { right: -80px; top: 44px; } .item + .item { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); } .item .top { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; } .item h3 { flex: 1; margin: 0; }
+#toast { position: absolute; left: 50%; top: 14px; translate: -50% 0; z-index: 9; height: 36px; max-width: calc(100% - 48px); display: flex; align-items: center; gap: 14px; padding: 0 6px 0 18px; border-radius: 18px; background: #232432; border: 1px solid var(--line); font-size: 13px; white-space: nowrap; } #toast:empty { display: none; } #toast span { overflow: hidden; text-overflow: ellipsis; }
+
+/* What isn't the app's */
+#notes { width: 290px; flex: none; padding: 22px 24px; border-radius: 6px; background: rgba(11, 11, 13, .88); font-size: 13px; line-height: 19px; color: var(--muted); } #notes[hidden] { display: none; } #notes h2 { margin-bottom: 8px; font-size: 17px; font-weight: 600; color: var(--title); } #notes h4 { margin: 16px 0 4px; font-weight: 600; color: var(--accent); }
+.choice { display: flex; align-items: center; gap: 2px; margin-right: 14px; font-size: 12.5px; white-space: nowrap; } .choice span { margin: 0 6px; color: var(--dim); } .choice button { height: 26px; padding: 0 9px; border-radius: 8px; } .choice button:hover { background: var(--hover); } .choice .on { background: var(--bar-ws-bg); color: #fff; }
