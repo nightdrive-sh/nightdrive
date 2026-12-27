@@ -4,7 +4,7 @@ import qs.kit
 
 // A story on the front page, in its slot's style (FrontLayout.js): cover (the picture fills the slot, the headline over
 // it), side (the picture on the left half), top (the picture above) or text (a headline in big type and the excerpt).
-// The headline takes the biggest size that fits (Text.Fit), so a short one stands large and a long one still fits.
+// The headline takes the biggest size that fits (Headline.qml), so a short one stands large and a long one still fits.
 Rectangle {
     id: card
     required property QtObject c
@@ -98,25 +98,21 @@ Rectangle {
             font.family: c.font; font.pixelSize: Theme.size.caption; font.letterSpacing: 1.2; font.weight: Theme.weight.medium
             color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.78) : c.primary
         }
-        Text {
+        Headline {
             id: head
             y: kicker.height + 12
             width: parent.width
-            height: card.kind === "cover" ? card.height * 0.5
-                  : Math.max(30, parent.height - y - (card.kind === "text" ? Math.min(parent.height * 0.35, 90) : 0))
-            textFormat: Text.PlainText
-            wrapMode: Text.WordWrap
-            elide: Text.ElideRight
-            fontSizeMode: Text.Fit
-            minimumPixelSize: 15
-            font.pixelSize: card.headMax
+            room: card.kind === "cover" ? card.height * 0.5
+                : Math.max(30, parent.height - y - (card.kind === "text" ? Math.min(parent.height * 0.35, 90) : 0))
+            minSize: 15
+            size: card.headMax
             // Newsreader's display cut, as a paper's front page (#5406): the UI around the cards is Inter, the
             // stories themselves keep the magazine's type
-            font.family: card.t.display
-            font.weight: card.kind === "cover" && card.cells >= 4 ? Font.DemiBold : Font.Medium
-            // A lead's big type stays tight; the smaller cards' headlines need more air between their lines (#5662)
-            lineHeight: card.cells >= 4 ? 1.06 : 1.18
-            verticalAlignment: Text.AlignTop
+            family: card.t.display
+            weight: card.kind === "cover" && card.cells >= 4 ? Font.DemiBold : Font.Medium
+            // A lead's big type stays tight; the smaller cards' headlines need a little more air between their lines
+            // (#5662), but 1.18 was loose beside it (#6109)
+            ratio: card.cells >= 4 ? 1.06 : 1.12
             text: card.story.title || ""
             color: card.kind === "cover" ? "#ffffff" : c.title
             opacity: card.read ? 0.62 : 1

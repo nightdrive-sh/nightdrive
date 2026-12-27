@@ -42,16 +42,13 @@ Item {
             x: 14; y: Math.round(parent.height * 0.16)
             width: parent.width - 28
             spacing: 12
-            Text {
+            Headline {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                textFormat: Text.PlainText
-                wrapMode: Text.WordWrap
-                maximumLineCount: 5
-                elide: Text.ElideRight
+                align: Text.AlignHCenter
                 text: cover.book.title || ""
-                font.family: cover.t.display; font.weight: Font.Medium; font.pixelSize: Math.max(15, Math.round(cover.width / 8))
-                lineHeight: 1.05
+                family: cover.t.display; size: Math.max(15, Math.round(cover.width / 8))
+                ratio: 1.05
+                room: 5 * pitchOf(size)             // five lines
                 color: Qt.hsla(cover.hue, 0.5, 0.9, 1)
             }
             Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 28; height: 1; color: Qt.hsla(cover.hue, 0.5, 0.75, 1) }

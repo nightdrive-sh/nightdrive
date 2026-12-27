@@ -35,7 +35,7 @@
 .rd-from { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--dim); flex: none; }
 .rd-from > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-check { color: var(--ok); font-size: 14px; }
-.rd-title { flex: none; font: 500 21px/1.25 var(--display); color: var(--title); display: -webkit-box; -webkit-box-orient: vertical;
+.rd-title { flex: none; font: 500 21px/1.15 var(--display); color: var(--title); display: -webkit-box; -webkit-box-orient: vertical;
             -webkit-line-clamp: 3; overflow: hidden; }
 .rd-sum { flex: 0 1 auto; min-height: 0; font: 15px/1.4 var(--serif); color: var(--muted); display: -webkit-box;
           -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
