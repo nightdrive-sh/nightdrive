@@ -40,23 +40,35 @@ def mounted(text=None):
     return out
 
 
-def rows():
-    """[{name, path ("" unmounted), device (netdrive:NAME), glyph, unmount}] for the sidebar: every drive the plugin has,
-    one that isn't mounted (stopped, or waiting for its host) as a row that mounts it"""
+def _drives():
+    """The drives as `netdrive list --json` gives them; none without the plugin, or when it doesn't answer"""
     cmd = command()
     if not cmd:
         return []
     try:
         r = subprocess.run([cmd, "list", "--json"], capture_output=True, text=True, timeout=10)
-        drives = json.loads(r.stdout).get("drives", [])
+        return json.loads(r.stdout).get("drives", [])
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return []
+
+
+def uploads():
+    """[{name, path, left, failed}] of the mounted drives: how many files each has still to upload, from rclone's cache on
+    this disk to the drive (its whole queue, whoever put them there), and how many it couldn't"""
+    now = mounted()
+    return [{"name": d["name"], "path": d["path"], "left": d.get("uploads", 0), "failed": d.get("failed_uploads", 0)}
+            for d in _drives() if now.get(d.get("path", "")) == d.get("name")]
+
+
+def rows():
+    """[{name, path ("" unmounted), device (netdrive:NAME), glyph, unmount, uploads}] for the sidebar: every drive the plugin has,
+    one that isn't mounted (stopped, or waiting for its host) as a row that mounts it"""
     now = mounted()
     out = []
-    for d in drives:
+    for d in _drives():
         is_mounted = now.get(d.get("path", "")) == d.get("name")
         out.append({"name": d["name"], "path": d["path"] if is_mounted else "", "device": PREFIX + d["name"],
-                    "glyph": glyph(d, is_mounted), "unmount": is_mounted})
+                    "glyph": glyph(d, is_mounted), "unmount": is_mounted, "uploads": d.get("uploads", 0) if is_mounted else 0})
     return out
 
 

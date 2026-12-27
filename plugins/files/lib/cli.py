@@ -25,6 +25,7 @@ the window closes (detached), and one that fails partway has "error" beside what
   peek PATH [--long]           what the preview shows (--long: more of a text, for the big preview)
   pdf-page PATH N              page N of a PDF drawn into the cache, for the big preview's ← → (#5358)
   places                       the sidebar's rows
+  uploads                      what each network drive has still to upload (netdrives.py)
   bookmark PATH | unbookmark PATH
   unpin PATH                   out of the sidebar's first group (pinned.py)
   place-move PATH… --to places|bookmarks [--before PATH]  folders to a group, before another of it or at its end
@@ -56,7 +57,7 @@ from pathlib import Path
 from urllib.parse import unquote_to_bytes
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script's folder out
-import fsops, info, members, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack, versions   # noqa: E402
+import fsops, info, members, netdrives, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack, versions   # noqa: E402
 from fsops import Refused                                  # noqa: E402
 
 
@@ -118,7 +119,7 @@ def drop_kind(a):
 
 
 def detached(work):
-    """work() run in a child in a session of its own, this process waiting for it and passing SIGTERM (the toast's
+    """work() run in a child in a session of its own, this process waiting for it and passing SIGTERM (the row's
     Stop) on. The window kills its helper when it closes, and a copy or move cut there is work lost: the child goes on
     to the end and stops telling once nobody reads (emit). Its exit code is this one's."""
     parent = os.getpid()
@@ -163,7 +164,8 @@ def run(a):
     if v in ("copy", "move"):
         return transfer(v, a)
     if v == "drop":
-        op = drop_kind(a)                      # the toast's word, which the window may not know yet
+        op = drop_kind(a)                      # the row's word, which the window doesn't know
+        progress(0, 0, "", label="Copying" if op == "copy" else "Moving")      # before the files are counted, which can take long
         return transfer(op, a, lambda *p: progress(*p, label="Copying" if op == "copy" else "Moving"))
     if v == "drop-kind":
         return {"kind": drop_kind(a)}
@@ -210,7 +212,7 @@ def run(a):
         import chat_apply                       # only here: it brings Claude's conversation in
         if v == "offer-back":
             return chat_apply.back(a.step)
-        fsops.watch_stop()                      # the toast's Stop ends a long conversion between pictures (#5169)
+        fsops.watch_stop()                      # its row's Stop ends a long conversion between pictures (#5169)
         return chat_apply.accept(a.id, a.which, lambda *p: progress(*p, label="Converting"))
     if v == "restore":
         return trash.restore(a.ids)
@@ -224,6 +226,8 @@ def run(a):
         return peek.peek(a.path, a.long)
     if v == "pdf-page":
         return peek.pdf_page(a.path, a.page)
+    if v == "uploads":
+        return {"drives": netdrives.uploads()}
     if v == "places":
         return {"pinned": pinned.rows(), **places.all_places()}
     if v == "unpin":
@@ -269,7 +273,7 @@ def parser():
         sub.add_parser(verb).add_argument("paths", nargs="+")
     for verb in ("restore", "delete"):
         sub.add_parser(verb).add_argument("ids", nargs="+")
-    for verb in ("trash-list", "trash-empty", "places"):
+    for verb in ("trash-list", "trash-empty", "places", "uploads"):
         sub.add_parser(verb)
     for verb in ("bookmark", "unbookmark", "unmount"):
         sub.add_parser(verb).add_argument("path")

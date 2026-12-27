@@ -62,7 +62,7 @@ def restore(snapshot, path, replace=False, report=None):
     if replace and os.path.lexists(path):
         trash._refuse_kept(Path(path))     # asked before anything is fetched
     if report:
-        report(0, 1, os.path.basename(path))   # the first seconds go to finding it: the toast and its Stop at once
+        report(0, 1, os.path.basename(path))   # the first seconds go to finding it: the row says so at once
     made = fetch(snapshot, path, None, report)
     if not made:
         return {"made": [], "stopped": True}

@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import QtQuick.Layouts
+import Quickshell
 import qs.kit
 
 // Files' sidebar: Places' three parts as PlaceRows (✕, eject and dragging are theirs, the drops SidebarDrop's): Files' own
@@ -77,6 +78,12 @@ AppSidebar {
             acceptedModifiers: Qt.NoModifier
             onTapped: root.app.marks = ({})
         }
+    }
+
+    // The copies under way, at the foot: the places over them scroll when both don't fit
+    foot: Repeater {
+        model: ScriptModel { values: root.visible ? root.app.ops.shown : [] }
+        delegate: OpRow { c: root.c; app: root.app }
     }
 
     // Over the rows, the gaps between them and the free space under them, but not the title

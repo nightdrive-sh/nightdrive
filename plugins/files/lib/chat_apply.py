@@ -10,7 +10,7 @@ is renameat2's RENAME_NOREPLACE (an existing name fails it, also one that came i
 mkdir. A move stays on its disk. The trash is Files' own, which puts back.
 
 A conversion (#5169) is convert.py's, one picture after another with a progress line each, so a long one shows in the
-card and its toast and the toast's Stop ends it between pictures. One that fails is named and the rest go on. An
+card and the sidebar's row, whose Stop ends it between pictures. One that fails is named and the rest go on. An
 original that was to go once converted goes right after its own new file is written and opens, never when it
 wasn't made. Undo removes the new files (only while each is the one made) and puts the originals back.
 

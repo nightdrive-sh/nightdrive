@@ -1,12 +1,10 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import "Format.js" as Format
 
 // Files' changes, each run as lib/cli.py's command in a process of its own: copy and move (paste, a drop), trash,
 // rename, new, compress, extract, and the trash's restore and delete. A change's result names its undo (cli.py's "undo"), which the toast's
-// Undo and ⌘Z run. A copy or move that takes a while shows how far it is in a toast that stays, with Stop (SIGTERM:
-// cli.py removes the file it was writing and keeps what it had done, Undo included).
+// Undo and ⌘Z run. A copy or move that takes a while (OpRun) is among shown until it ends: a row at the sidebar's foot with
+// a Stop of its own, never a toast over the header, which jumped with each file's name (#6170).
 // The arguments go on stdin (cli.py --args-from -), never argv: 20 000 paths pass ARG_MAX, and a process that doesn't
 // start calls no onExited, so the change did nothing and said nothing (#4722). One that fails to start all the same
 // (no python3) is told through then, as a failure is.
@@ -16,53 +14,33 @@ QtObject {
     property var undos: []                // newest last: [{ undo: [cli args], said }]
     readonly property int undoDepth: 30
 
-    readonly property Component runner: Component {
-        Process {
-            id: p
-            property var then: null
-            property var args: []
-            property bool began: false
-            property var last: null
-            property string label: ""     // "Copying", "Moving": the progress toast's word
-            property var onProgress: null // (d) for each progress line, as well: a card's own bar (#5169)
-            stdout: SplitParser {
-                onRead: line => {
-                    let d
-                    try { d = JSON.parse(line) } catch (e) { return }
-                    if (d.progress !== undefined && p.onProgress) p.onProgress(d)
-                    if (d.progress !== undefined && p.label) {
-                        const pct = d.total ? Math.floor(100 * d.progress / d.total) : 0
-                        root.app.toast.show((d.label || p.label) + " " + d.name + " – " + pct + " %",
-                                            { sticky: true, action: "Stop", run: () => p.signal(15) })
-                    } else if (d.progress === undefined) p.last = d
-                }
-            }
-            stderr: StdioCollector { id: err }
-            stdinEnabled: true
-            // NUL between the arguments and none after the last, so an empty last one (place-move's --before) stays;
-            // a name that isn't UTF-8 keeps its bytes (Format.wire); closing stdin waits for what is written to go
-            onStarted: { began = true; write(args.map(Format.wire).join("\0")); args = []; stdinEnabled = false }
-            onExited: code => {
-                then(code === 0 ? last : null, err.text.trim().split("\n").pop() || "That didn't work: files log says why.")
-                destroy()
-            }
-            // Never started: running goes false with no started before it, and no exited after
-            onRunningChanged: if (!running && !began) {
-                then(null, "That didn't work: Files couldn't start its helper.")
-                destroy()
-            }
-        }
+    readonly property Component runner: Component { OpRun {} }
+    // What is under way and has taken long enough to show, the oldest first; under them the drives' uploads (Uploads)
+    property var jobs: []
+    property var uploads: null            // the window's Uploads
+    readonly property var shown: jobs.concat(uploads ? uploads.rows : [])
+    function show(p) { jobs = jobs.concat([p]) }
+    function gone(p) { if (jobs.indexOf(p) >= 0) jobs = jobs.filter(x => x !== p) }
+    // A folder as the sidebar calls it, else by its own name
+    function placeName(p) {
+        const e = app.places.entries.find(x => x.path === p)
+        return e ? e.name : p === app.home ? "Home" : Format.base(p)
     }
-    function run(args, then, label, onProgress) {
-        const p = runner.createObject(root, { command: ["python3", app.helper, "--args-from", "-"], args: args,
-                                              then: then, label: label || "", onProgress: onProgress || null })
+    // The folder they are all in, "" when they come from many (a search's results)
+    function from(paths) {
+        const dir = Format.parent(paths[0])
+        return paths.every(p => Format.parent(p) === dir) ? dir : ""
+    }
+    function run(args, then, label, onProgress, about) {
+        const p = runner.createObject(root, { ops: root, command: ["python3", app.helper, "--args-from", "-"], args: args,
+                                              then: then, label: label || "", onProgress: onProgress || null, about: about || {} })
         p.running = true
     }
 
     function count(n, one) { return n === 1 ? one : n + " items" }
 
     // A change done: what it says, its Undo, and the window told (which picks what it made and reads the places again)
-    function change(args, said, label) {
+    function change(args, said, label, about) {
         run(args, (d, why) => {
             if (!d) { app.say(why, true); app.changed(null); return }
             // Stopped before anything was done: there is nothing to say done, nor to undo
@@ -73,7 +51,8 @@ QtObject {
             else if (d.undo) remember({ undo: d.undo }, d.stopped ? "Stopped: " + s : s)
             else app.say(s)
             app.changed(d)
-        }, label)
+            if (about && about.to && uploads) uploads.changedIn(about.to)
+        }, label, null, about)
     }
     function remember(step, said, danger) {
         undos = undos.concat([step]).slice(-undoDepth)
@@ -92,36 +71,36 @@ QtObject {
 
     function copy(paths, into) {
         if (paths.length) change(["copy", "--into", into, "--"].concat(paths),
-                                 d => "Copied " + count(d.made.length, Format.base(d.made[0] || "")), "Copying")
+                                 d => "Copied " + count(d.made.length, Format.base(d.made[0] || "")), "Copying", { to: into, from: from(paths) })
     }
     function move(paths, into) {
         if (paths.length) change(["move", "--into", into, "--"].concat(paths),
-                                 d => d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving")
+                                 d => d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving", { to: into, from: from(paths) })
     }
     // A drag from Files let go on a folder: moved on the same disk, copied onto another (cli.py's drop says which it was)
     function drop(paths, into) {
         if (paths.length) change(["drop", "--into", into, "--"].concat(paths), d => d.made ? "Copied " + count(d.made.length, Format.base(d.made[0] || ""))
-                                 : d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving")
+                                 : d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving", { to: into, from: from(paths) })
     }
     // c and ⏎ on an archive (pack.py, unpack.py): what was left out of an archive as unsafe is said, not hidden
     function compress(paths, into, name, format) {
         if (paths.length) change(["compress", "--into", into, "--name", name, "--format", format, "--"].concat(paths),
-                                 d => "Compressed into " + Format.base(d.made[0] || ""), "Compressing")
+                                 d => "Compressed into " + Format.base(d.made[0] || ""), "Compressing", { what: name, from: from(paths) })
     }
     function extract(path) {
         change(["extract", "--", path], d => "Extracted " + Format.base(d.made[0] || "")
-               + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting")
+               + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting", { what: Format.base(path) })
     }
     // p after c in an archive (Archive, lib/members.py): only those members, under unpack.py's rules
     function extractMembers(archive, members, into) {
         change(["extract-members", archive, "--into", into, "--"].concat(members), d => "Took out " + count(d.made.length, Format.base(d.made[0] || ""))
-               + " from " + Format.base(archive) + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting")
+               + " from " + Format.base(archive) + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting", { to: into, from: archive })
     }
     // A version from the backup (VersionsPanel, lib/versions.py): beside the present one, or in its place, which then
     // is in the trash and Undo trades them back
     function restoreVersion(snapshot, path, replace) {
         change(["version-restore"].concat(replace ? ["--replace"] : [], ["--", snapshot, path]),
-               d => d.replaced ? "Replaced " + Format.base(path) + ": the one before is in the trash" : "Restored " + Format.base(d.made[0] || ""), "Restoring")
+               d => d.replaced ? "Replaced " + Format.base(path) + ": the one before is in the trash" : "Restored " + Format.base(d.made[0] || ""), "Restoring", { what: Format.base(path) })
     }
     function trash(paths) {
         if (paths.length) change(["trash", "--"].concat(paths), "Moved " + count(paths.length, Format.base(paths[0])) + " to the trash")

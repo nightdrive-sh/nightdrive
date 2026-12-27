@@ -330,7 +330,8 @@ FloatingWindow {
     // top one in sight (AppLook.stepFrom)
     function unpick() { marks = ({}); current = -1 }
     function letGo() {
-        if (filter || filtering) endFilter()
+        if (opCard.shown) opCard.close()
+        else if (filter || filtering) endFilter()
         else if (marked.length) marks = ({})
         else if (clip.cut.length) manager.cut = []
         else if (pickRequest) pickBar.cancel()
@@ -367,7 +368,8 @@ FloatingWindow {
     function say(t, danger) { toast.show(t, { danger: !!danger }) }
     function offer(t, undo, danger) { toast.show(t, { action: "Undo", run: undo, danger: !!danger }) }
 
-    Ops { id: ops; app: win }
+    Ops { id: ops; app: win; uploads: uploads }
+    Uploads { id: uploads; app: win; jobs: ops.jobs }
     OpenWith { id: openWith; app: win }
     MailFiles { id: mailFiles; app: win }
     Clip { id: clip; app: win; shared: win.manager }
@@ -376,6 +378,7 @@ FloatingWindow {
     FileDrag { id: dragger; c: win.look }
     FileMenu { id: fileMenu; app: win }      // a right click (#4324)
     readonly property alias ops: ops
+    readonly property alias opCard: opCard
     readonly property alias clip: clip
     readonly property alias places: places
     readonly property alias acts: acts
@@ -429,8 +432,7 @@ FloatingWindow {
         pickPlace(i)
     }
 
-    // ⌘Z runs the toast's Undo, never its other action: a copy's progress toast has Stop, which ⌘Z ran, and an app
-    // not found has Install (#4723)
+    // ⌘Z runs the toast's Undo, never its other action: an app not found has Install (#4723)
     function undo() { if (!prompt.visible && !confirm.visible && !launch.visible && !(toast.action === "Undo" && toast.act())) ops.undo() }
     // A new window in the same folder (⌘N), as Nautilus does
     function newWindow() { if (inArchive) manager.open(Format.parent(archive.file), archive.file); else manager.open(trashShown ? "" : path, "") }
@@ -457,7 +459,7 @@ FloatingWindow {
 
     RowLayout {
         id: content
-        anchors.fill: parent
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: opLines.top }
         spacing: 0
         AppPointer { c: win.look }
 
@@ -533,7 +535,18 @@ FloatingWindow {
         }
     }
 
-    PickBar { id: pickBar; c: win.look; app: win; behind: content; anchors.bottom: parent.bottom; x: sidebar.visible ? sidebar.width : 0; width: parent.width - x; height: implicitHeight }
+    PickBar { id: pickBar; c: win.look; app: win; behind: content; anchors.bottom: opLines.top; x: sidebar.visible ? sidebar.width : 0; width: parent.width - x; height: implicitHeight }
+
+    // The copies under way where the sidebar, whose foot they are at (OpRow), isn't on show; no height without any
+    Column {
+        id: opLines
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        Repeater {
+            model: ScriptModel { values: sidebar.visible ? [] : ops.shown }
+            OpLine { width: opLines.width; c: win.look; app: win }
+        }
+    }
+    OpCard { id: opCard; c: win.look; app: win }
 
     QuickLook { id: quick; c: win.look; app: win }       // a layer over the screen, not in the window
 

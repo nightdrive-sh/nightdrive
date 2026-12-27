@@ -49,9 +49,9 @@ class NetDrives(unittest.TestCase):
              mock.patch.object(places, "local_devices", lambda: []):
             rows = places.devices()
             self.assertEqual(rows, [
-                {"name": "Files", "path": f"{self.home}/Storage/Files", "device": "netdrive:Files", "glyph": "cloud",
+                {"name": "Files", "path": f"{self.home}/Storage/Files", "device": "netdrive:Files", "glyph": "cloud", "uploads": 0,
                  "unmount": True},
-                {"name": "Photos", "path": "", "device": "netdrive:Photos", "glyph": "cloud-off", "unmount": False}])
+                {"name": "Photos", "path": "", "device": "netdrive:Photos", "glyph": "cloud-off", "unmount": False, "uploads": 0}])
             self.assertEqual(places.unmount(f"{self.home}/Storage/Files"),
                              {"unmounted": f"{self.home}/Storage/Files", "said": "Files disconnected"})
             self.assertEqual(places.mount("netdrive:Files"), {"path": f"{self.home}/Storage/Files"})

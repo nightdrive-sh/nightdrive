@@ -6,7 +6,7 @@ import qs.kit
 // each change under the conversation's lock, makes it only while the disk is as the card showed it and never over an
 // existing name, and the card says why one wasn't made. A drop is only `files chat drop`: nothing on the disk changes.
 // Claude never reaches this: it can only write the proposal. A conversion (#5169) reports each picture as it starts:
-// progress is for the card's bar, and the toast shows it too, with Stop.
+// progress is for the card's bar, and the sidebar's row (OpRow) shows it too, with Stop.
 Item {
     id: acts
     required property var win
@@ -40,6 +40,6 @@ Item {
                 win.changed(d)
             }
             acts.done()
-        }, "Converting", d => progress = d)
+        }, "Converting", d => progress = d, { what: "pictures", count: "pictures" })
     }
 }

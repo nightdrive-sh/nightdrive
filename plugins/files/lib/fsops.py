@@ -7,7 +7,7 @@ commands and the window runs those (Ops.qml).
 - A move is a rename where it can be (same disk): exact, and its undo too. Across disks it is a copy, then the
   original goes.
 - A copy or move reports its progress (progress()), so a big one shows how far it is, and stops cleanly on SIGTERM
-  (the toast's Stop): the file it was writing is removed, what was done stays done and is in the result for Undo.
+  (its row's Stop): the file it was writing is removed, what was done stays done and is in the result for Undo.
 - Each item is written under a hidden name (".NAME.….part") and renamed to its own only once whole, so a copy cut
   short in any way (killed, logged out, a full disk) leaves nothing that looks finished. One that fails is removed;
   those done before it stay in the result, with its "error", so Undo takes them back (as trash.trash does).
