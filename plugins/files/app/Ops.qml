@@ -1,10 +1,13 @@
 import QtQuick
 import "Format.js" as Format
+import "OpWords.js" as OpWords
 
 // Files' changes, each run as lib/cli.py's command in a process of its own: copy and move (paste, a drop), trash,
 // rename, new, compress, extract, and the trash's restore and delete. A change's result names its undo (cli.py's "undo"), which the toast's
 // Undo and ⌘Z run. A copy or move that takes a while (OpRun) is among shown until it ends: a row at the sidebar's foot with
-// a Stop of its own, never a toast over the header, which jumped with each file's name (#6170).
+// a Stop of its own, never a toast over the header, which jumped with each file's name (#6170). Those other windows began, and
+// those whose window is gone, are among them too (OpKept, from Running's records), and the end of one whose window is gone
+// is told here, with its Undo (ended, #6172).
 // The arguments go on stdin (cli.py --args-from -), never argv: 20 000 paths pass ARG_MAX, and a process that doesn't
 // start calls no onExited, so the change did nothing and said nothing (#4722). One that fails to start all the same
 // (no python3) is told through then, as a failure is.
@@ -15,12 +18,35 @@ QtObject {
     readonly property int undoDepth: 30
 
     readonly property Component runner: Component { OpRun {} }
-    // What is under way and has taken long enough to show, the oldest first; under them the drives' uploads (Uploads)
-    property var jobs: []
+    readonly property Component keeper: Component { OpKept {} }
+    // What is under way and has taken long enough to show: this window's own, the oldest first, then the others'; under
+    // them the drives' uploads (Uploads)
+    property var mine: []
+    property var others: []
+    readonly property var jobs: others.length ? mine.concat(others) : mine
     property var uploads: null            // the window's Uploads
     readonly property var shown: jobs.concat(uploads ? uploads.rows : [])
-    function show(p) { jobs = jobs.concat([p]) }
-    function gone(p) { if (jobs.indexOf(p) >= 0) jobs = jobs.filter(x => x !== p) }
+    readonly property var running: app.manager.running || null     // none in the apps' Open window (picker.qml)
+    function show(p) { mine = mine.concat([p]); if (running && app.manager.windows.length > 1) running.look() }
+    function gone(p) { going--; if (mine.indexOf(p) >= 0) mine = mine.filter(x => x !== p) }
+    property int going: 0                 // under way, on show or not yet
+    // The helpers of the changes this window began, by which it knows its own records; kept a while after their end, as a
+    // record is seen that much later
+    property var pids: []
+    function own(pid) { pids = pids.concat([pid]).slice(-50) }
+    readonly property var records: running ? running.records : []
+    onRecordsChanged: {
+        const were = others || []            // the first records may come before the rest is made
+        const now = records.filter(r => pids.indexOf(r.by) < 0).map(r => {
+            const o = were.find(x => x.key === r.id) || keeper.createObject(root, { ops: root, key: r.id, about: r.about, label: r.label })
+            o.at(r)
+            return o
+        })
+        if (now.length !== were.length || now.some((o, i) => o !== were[i])) others = now
+        for (const o of were) if (now.indexOf(o) < 0) o.destroy()
+    }
+    // One over that nobody was told of: said here as its own window would have
+    function ended(r) { over(r.verb, r.about, r.result, r.why) }
     // A folder as the sidebar calls it, else by its own name
     function placeName(p) {
         const e = app.places.entries.find(x => x.path === p)
@@ -34,26 +60,29 @@ QtObject {
     function run(args, then, label, onProgress, about) {
         const p = runner.createObject(root, { ops: root, command: ["python3", app.helper, "--args-from", "-"], args: args,
                                               then: then, label: label || "", onProgress: onProgress || null, about: about || {} })
-        p.running = true
+        going++
+        p.start()
     }
 
-    function count(n, one) { return n === 1 ? one : n + " items" }
+    function count(n, one) { return OpWords.count(n, one) }
 
-    // A change done: what it says, its Undo, and the window told (which picks what it made and reads the places again)
-    function change(args, said, label, about) {
-        run(args, (d, why) => {
-            const at = about ? about.to || about.at : ""
-            if (!d) { app.say(why, true); app.changed(null); if (at && uploads) uploads.changedIn(at); return }
-            // Stopped before anything was done: there is nothing to say done, nor to undo
-            const s = d.stopped && !d.undo ? "Stopped" : typeof said === "function" ? said(d) : said
-            // Failed partway (fsops.copy, move, trash): the error is said, with Undo for what was done before it
-            if (d.error && d.undo) remember({ undo: d.undo }, d.error, true)
-            else if (d.error) app.say(d.error, true)
-            else if (d.undo) remember({ undo: d.undo }, d.stopped ? "Stopped: " + s : s)
-            else app.say(s)
-            app.changed(d)
-            if (at && uploads) uploads.changedIn(at)
-        }, label, null, about)
+    // A change done: what it says (said, else OpWords by its command), its Undo, and the window told (which picks what it
+    // made and reads the places again)
+    function change(args, label, about, said) {
+        run(args, (d, why) => over(args[0], about || {}, d, why, said), label, null, about)
+    }
+    function over(verb, about, d, why, said) {
+        const at = about.to || about.at
+        if (!d) app.say(why, true)
+        // Failed partway (fsops.copy, move, trash): the error is said, with Undo for what was done before it
+        else if (d.error && d.undo) remember({ undo: d.undo }, d.error, true)
+        else if (d.error) app.say(d.error, true)
+        else {
+            const s = d.stopped ? OpWords.stopped(verb, about, d) : said || OpWords.done(verb, about, d)
+            if (d.undo) remember({ undo: d.undo }, s); else app.say(s)
+        }
+        app.changed(d)
+        if (at && uploads) uploads.changedIn(at)
     }
     function remember(step, said, danger) {
         undos = undos.concat([step]).slice(-undoDepth)
@@ -71,45 +100,38 @@ QtObject {
     }
 
     function copy(paths, into) {
-        if (paths.length) change(["copy", "--into", into, "--"].concat(paths),
-                                 d => "Copied " + count(d.made.length, Format.base(d.made[0] || "")), "Copying", { to: into, from: from(paths) })
+        if (paths.length) change(["copy", "--into", into, "--"].concat(paths), "Copying", { to: into, from: from(paths) })
     }
     function move(paths, into) {
-        if (paths.length) change(["move", "--into", into, "--"].concat(paths),
-                                 d => d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving", { to: into, from: from(paths) })
+        if (paths.length) change(["move", "--into", into, "--"].concat(paths), "Moving", { to: into, from: from(paths) })
     }
-    // A drag from Files let go on a folder: moved on the same disk, copied onto another (cli.py's drop says which it was)
+    // A drag from Files let go on a folder: moved on the same disk, copied onto another
     function drop(paths, into) {
-        if (paths.length) change(["drop", "--into", into, "--"].concat(paths), d => d.made ? "Copied " + count(d.made.length, Format.base(d.made[0] || ""))
-                                 : d.moved.length ? "Moved " + count(d.moved.length, Format.base(d.moved[0][0])) : "Already here", "Moving", { to: into, from: from(paths) })
+        if (paths.length) change(["drop", "--into", into, "--"].concat(paths), "Moving", { to: into, from: from(paths) })
     }
-    // c and ⏎ on an archive (pack.py, unpack.py): what was left out of an archive as unsafe is said, not hidden
+    // c and ⏎ on an archive (pack.py, unpack.py)
     function compress(paths, into, name, format) {
-        if (paths.length) change(["compress", "--into", into, "--name", name, "--format", format, "--"].concat(paths),
-                                 d => "Compressed into " + Format.base(d.made[0] || ""), "Compressing", { what: name, at: into, from: from(paths) })
+        if (paths.length) change(["compress", "--into", into, "--name", name, "--format", format, "--"].concat(paths), "Compressing",
+                                 { what: name, at: into, from: from(paths) })
     }
-    function extract(path) {
-        change(["extract", "--", path], d => "Extracted " + Format.base(d.made[0] || "")
-               + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting", { what: Format.base(path), at: Format.parent(path) })
-    }
+    function extract(path) { change(["extract", "--", path], "Extracting", { what: Format.base(path), at: Format.parent(path) }) }
     // p after c in an archive (Archive, lib/members.py): only those members, under unpack.py's rules
     function extractMembers(archive, members, into) {
-        change(["extract-members", archive, "--into", into, "--"].concat(members), d => "Took out " + count(d.made.length, Format.base(d.made[0] || ""))
-               + " from " + Format.base(archive) + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting", { to: into, from: archive })
+        change(["extract-members", archive, "--into", into, "--"].concat(members), "Extracting", { to: into, from: archive })
     }
     // A version from the backup (VersionsPanel, lib/versions.py): beside the present one, or in its place, which then
     // is in the trash and Undo trades them back
     function restoreVersion(snapshot, path, replace) {
-        change(["version-restore"].concat(replace ? ["--replace"] : [], ["--", snapshot, path]),
-               d => d.replaced ? "Replaced " + Format.base(path) + ": the one before is in the trash" : "Restored " + Format.base(d.made[0] || ""), "Restoring", { what: Format.base(path), at: Format.parent(path) })
+        change(["version-restore"].concat(replace ? ["--replace"] : [], ["--", snapshot, path]), "Restoring",
+               { what: Format.base(path), at: Format.parent(path) })
     }
     function trash(paths) {
-        if (paths.length) change(["trash", "--"].concat(paths), "Moved " + count(paths.length, Format.base(paths[0])) + " to the trash")
+        if (paths.length) change(["trash", "--"].concat(paths), "", null, "Moved " + count(paths.length, Format.base(paths[0])) + " to the trash")
     }
     // "--" before the names: a name that starts with a dash is a name, not an option cli.py refuses
-    function rename(path, name) { change(["rename", "--", path, name], "Renamed to " + name) }
+    function rename(path, name) { change(["rename", "--", path, name], "", null, "Renamed to " + name) }
     function create(folder, name, isDir) {
-        change(["new"].concat(isDir ? ["--dir"] : [], ["--", folder, name]), (isDir ? "New folder " : "New file ") + name)
+        change(["new"].concat(isDir ? ["--dir"] : [], ["--", folder, name]), "", null, (isDir ? "New folder " : "New file ") + name)
     }
     // The trash's own: back where they were (Undo trashes them again), and for good (no undo: AppConfirm asks first)
     function restore(ids) {

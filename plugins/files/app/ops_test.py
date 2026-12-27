@@ -2,11 +2,13 @@
 """A long copy in Files' window (OpRun, OpRow, Uploads; #6170): `.github/ci/check.py --test plugins/files/app/ops_test.py`.
 The real app offscreen (kit/draftapp.py) with the real cli.py, only slowed down, on made-up files: two copies at once are
 two rows, a Stop ends its own, no toast while they go, a short one shows nothing, and a copy into a network drive (made up)
-is followed by its uploads. And what becomes of a copy when Files reloads or its window is closed."""
+is followed by its uploads. And what becomes of a copy or an extract when Files reloads or its window is closed (#6172):
+it goes on, its row, Stop, end and Undo are any other window's, and an end nobody saw waits for the next one."""
 import json
 import os
 import sys
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,6 +22,7 @@ LIB = ROOT / "plugins/files/lib"
 SLOW = """
 import json, os, runpy, sys, time
 sys.path.insert(0, %(lib)r)
+import subprocess
 import fsops, netdrives, rclonefs
 fsops.CHUNK = 1 << 14
 add = fsops.Progress.add
@@ -27,6 +30,13 @@ def slow(self, n, name):
     add(self, n, name)
     time.sleep(0.05)
 fsops.Progress.add = slow
+ran = subprocess.run
+def run(cmd, *a, **k):
+    if cmd[0] != "notify-send":
+        return ran(cmd, *a, **k)
+    with open(%(notes)r, "a") as f:
+        f.write(json.dumps(cmd) + chr(10))
+subprocess.run = run
 def drives():
     try:
         return json.load(open(%(drives)r))
@@ -50,6 +60,12 @@ class Ops(draftapp.Base):
                     side: w ? w.sidebarShown : false })
             }
             function copy(from: string, into: string): void { instances.instances[0].ops.copy([from], into) }
+            function extract(path: string): void { instances.instances[0].ops.extract(path) }
+            function window(): void { shell.open("", "") }
+            function undo(): void { instances.instances[0].undo() }
+            function count(): int { return instances.instances.length }
+            // Each window's rows and toast
+            function all(): string { return JSON.stringify(instances.instances.map(w => ({ toast: w.toast.text, rows: w.ops.shown.map(j => j.title) }))) }
             function stop(i: int): void { instances.instances[0].ops.shown[i].stop() }
             function shut(): void { instances.instances[0].closed() }
             // Where the sidebar takes drops down to, and where the first copy's row starts
@@ -69,8 +85,8 @@ class Ops(draftapp.Base):
         for f in LIB.iterdir():
             if f.name != "cli.py":
                 (top / "lib" / f.name).symlink_to(f)
-        self.drives = self.root / "drives.json"
-        (top / "lib/cli.py").write_text(SLOW % {"lib": str(LIB), "drives": str(self.drives)})
+        self.drives, self.notes = self.root / "drives.json", self.root / "notes"
+        (top / "lib/cli.py").write_text(SLOW % {"lib": str(LIB), "drives": str(self.drives), "notes": str(self.notes)})
         self.probe()
         look = self.app / "QuickLook.qml"
         look.write_text(appkeys_test.look(look.read_text()))
@@ -171,22 +187,94 @@ class Ops(draftapp.Base):
         want = sorted(p.name for p in a.iterdir())
         return until(lambda: (self.one / "A").is_dir() and sorted(p.name for p in (self.one / "A").iterdir()) == want, 20)
 
-    def test_closed_in_the_middle_the_copy_goes_on(self):
-        a = self.photos("A", 6)
+    def shut_in_the_middle(self, *what):
         self.start()
-        self.ipc("copy", str(a), str(self.one))
+        self.ipc(*what)
         self.rows(1)
         self.ipc("shut")
         self.proc.wait(10)
-        self.assertTrue(self.whole(a), list(self.one.iterdir()))
 
-    def test_reloaded_in_the_middle_the_copy_goes_on(self):
+    def records(self):
+        return [json.loads(p.read_text()) for p in (self.home / "state/nightdrive/files/running").glob("*.json")]
+
+    def test_closed_the_next_window_has_the_row_the_end_and_undo(self):
+        a = self.photos("A", 10)
+        self.shut_in_the_middle("copy", str(a), str(self.one))
+        self.start()
+        row = self.rows(1)[0]
+        self.assertEqual((row["title"], row["stop"]), ("Copying to One", True))
+        self.assertIn(["From", "~"], row["details"])
+        self.assertTrue(until(lambda: " %" in self.read()["rows"][0]["status"]), self.read())
+        self.rows(0, 25)
+        self.assertTrue(until(lambda: self.read()["toast"] == "Copied A"), self.read())
+        self.assertTrue(self.whole(a))
+        self.ipc("undo")
+        self.assertTrue(until(lambda: not list(self.one.iterdir())), self.read())
+        self.assertEqual(self.records(), [])
+        self.clean()
+
+    def test_closed_the_next_window_stops_it(self):
+        a = self.photos("A", 20)
+        self.shut_in_the_middle("copy", str(a), str(self.one))
+        self.start()
+        self.rows(1)
+        self.ipc("stop", "0")
+        self.rows(0)
+        self.assertTrue(until(lambda: self.read()["toast"] == "Stopped"), self.read())
+        self.assertEqual(list(self.one.iterdir()), [])
+        self.clean()
+
+    def test_over_with_files_closed_is_told_by_the_next_window(self):
+        a = self.photos("A", 3)
+        os.mkfifo(a / "z-pipe")
+        self.shut_in_the_middle("copy", str(a), str(self.one))
+        self.assertTrue(until(lambda: self.notes.exists(), 25))         # and at once by a notification, as it failed
+        self.assertIn("Not copied whole", self.notes.read_text())
+        self.assertEqual(len(self.records()), 1)
+        self.start()
+        self.assertTrue(until(lambda: "isn't copied" in self.read()["toast"]), self.read())
+        self.assertEqual(self.records(), [])
+        self.clean()
+
+    def test_an_extract_goes_on_too(self):
         a = self.photos("A", 6)
+        with zipfile.ZipFile(self.home / "a.zip", "w") as z:
+            for p in sorted(a.iterdir()):
+                z.write(p, "Out/" + p.name)
+        self.shut_in_the_middle("extract", str(self.home / "a.zip"))
+        self.start()
+        self.assertEqual(self.rows(1)[0]["title"], "Extracting a.zip")
+        self.assertTrue(until(lambda: self.read()["toast"] == "Extracted Out", 25), self.read())
+        self.assertEqual(len(list((self.home / "Out").iterdir())), 6)
+        self.clean()
+
+    def test_the_other_windows_show_it_and_take_it_over(self):
+        def all_():
+            try:
+                return json.loads(self.ipc("all"))
+            except ValueError:
+                return []
+        a = self.photos("A", 14)
+        self.start()
+        self.ipc("window")
+        self.assertTrue(until(lambda: self.ipc("count") == "2"), self.log())
+        self.ipc("copy", str(a), str(self.one))
+        self.assertTrue(until(lambda: [w["rows"] for w in all_()] == [["Copying to One"]] * 2), all_())
+        self.ipc("shut")                       # the one that began it
+        self.assertTrue(until(lambda: self.ipc("count") == "1"), self.log())
+        self.assertTrue(until(lambda: [w["rows"] for w in all_()] == [["Copying to One"]]), all_())
+        self.assertTrue(until(lambda: [w["toast"] for w in all_()] == ["Copied A"], 25), all_())
+        self.assertTrue(self.whole(a))
+        self.clean()
+
+    def test_reloaded_in_the_middle_the_row_comes_back(self):
+        a = self.photos("A", 10)
         self.start()
         self.ipc("copy", str(a), str(self.one))
         self.rows(1)
         self.ipc("reload")
-        self.assertTrue(until(lambda: self.after_reload().get("ready")), self.log())
+        self.assertTrue(until(lambda: [r["title"] for r in self.after_reload().get("rows", [])] == ["Copying to One"], 20), self.log())
+        self.assertTrue(until(lambda: self.after_reload().get("toast") == "Copied A", 25), self.log())
         self.assertTrue(self.whole(a), list(self.one.iterdir()))
 
 

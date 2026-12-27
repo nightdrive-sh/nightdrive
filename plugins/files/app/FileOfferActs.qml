@@ -29,16 +29,7 @@ Item {
         win.ops.run(["offer-accept", offer.id, which], (d, why) => {
             busy = ""
             progress = null
-            if (!d) win.say(why, true)
-            else {
-                const pics = (d.converted || []).length, words = pics === 1 ? "1 picture" : pics + " pictures"
-                const said = pics && d.stopped ? "Stopped after " + words
-                           : pics ? "Converted " + words + (d.trashed.length ? ", the originals to the trash" : "")
-                           : d.accepted === 1 ? "Made 1 change" : "Made " + d.accepted + " changes"
-                if (d.undo) win.ops.remember({ undo: d.undo }, d.error || said, !!d.error)
-                else win.say(d.error || said, !!d.error)
-                win.changed(d)
-            }
+            win.ops.over("offer-accept", {}, d, why)
             acts.done()
         }, "Converting", d => progress = d, { what: "pictures", count: "pictures" })
     }

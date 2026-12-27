@@ -38,12 +38,14 @@ ShellRoot {
     // kept: where a window was before a restart, a crash or a reload (AppPlace below)
     function open(path, select, launch, unpack, kept) {
         place.open()        // the last one closed while Files still took the clipboard
+        looking.restart()
         made++
         windows = windows.concat([{ id: made, path: path || "", select: select || "", launch: !!launch, unpack: !!unpack, kept: kept || null }])
     }
     function closed(w) {
         if (windows.length === 1) place.close()     // the user's own close, said while the window is there to ask
         if (last === w) last = null
+        if (w.ops.going) looking.restart()          // its copy goes on: the others' now
         windows = windows.filter(x => x.id !== w.key)
         if (!windows.length) quit()
     }
@@ -81,6 +83,15 @@ ShellRoot {
     function placesChanged() { for (const w of instances.instances) w.places.refresh() }
     // The settings' folder made before the first write could need it (FileView doesn't make it)
     Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", configDir])
+
+    // The changes under way that no window here began (Running): a moment after the window, so it isn't slower to open
+    readonly property alias running: running
+    Running {
+        id: running
+        helper: Quickshell.shellDir + "/../lib/cli.py"
+        onEnded: r => { const all = instances.instances, w = shell.last || all[all.length - 1]; if (w) w.ops.ended(r) }
+    }
+    Timer { id: looking; interval: 600; onTriggered: running.look() }
 
     // Every window's place, over a restart, an update and a crash (#5905) and Quickshell's reload on save (#4178): the
     // windows open again where they were, the one last active last, so it is in front. A first start opens one window,

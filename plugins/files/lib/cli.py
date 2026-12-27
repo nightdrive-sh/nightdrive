@@ -3,8 +3,9 @@
 line. A copy, move, compress or extract prints {"progress": bytes, "total": bytes, "name": …} as it goes; the last
 line is the result.
 A change's result carries "undo": the command that takes it back, as the window runs it for Undo and ⌘Z. What can't be
-done exits 1 with the reason on stderr, in words for the toast. A copy or move runs on in a session of its own when
-the window closes (detached), and one that fails partway has "error" beside what it did, and its undo.
+done exits 1 with the reason on stderr, in words for the toast. What takes long (a copy, move, compress, extract …: LONG)
+runs on in a session of its own when the window closes (detached), its state in a record any window reads (jobs.py),
+and one that fails partway has "error" beside what it did, and its undo.
 
   copy --into FOLDER PATH…     copies, " (2)" when a name is taken           undo: trash the copies
   move --into FOLDER PATH…     moves (a rename on the same disk)             undo: move-back
@@ -25,6 +26,8 @@ the window closes (detached), and one that fails partway has "error" beside what
   peek PATH [--long]           what the preview shows (--long: more of a text, for the big preview)
   pdf-page PATH N              page N of a PDF drawn into the cache, for the big preview's ← → (#5358)
   places                       the sidebar's rows
+  jobs                         the changes under way that a window may show, and those over that nobody was told of (jobs.py)
+  job-stop ID                  one of them stopped, as its own window's Stop does
   uploads                      what each network drive has still to upload (netdrives.py)
   bookmark PATH | unbookmark PATH
   unpin PATH                   out of the sidebar's first group (pinned.py)
@@ -52,16 +55,19 @@ archive-list, member-peek) come so, as a search hit's Latin-1 name lost its byte
 The JSON is ASCII (\\uXXXX): such a byte is Python's lone surrogate (surrogateescape), which UTF-8 can't carry and
 the window's JSON.parse keeps, so the name goes there and back whole.
 """
-import argparse, json, os, signal, subprocess, sys, time
+import argparse, json, os, signal, subprocess, sys, time, traceback
 from pathlib import Path
 from urllib.parse import unquote_to_bytes
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # -I leaves the script's folder out
-import fsops, info, members, netdrives, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack, versions   # noqa: E402
+import fsops, info, jobs, members, netdrives, pack, peek, pinned, places, trash, trash_signal, transfer_signal, unpack, versions   # noqa: E402
 from fsops import Refused                                  # noqa: E402
 
 
-_gone = False      # the window's end of the pipe closed (it was shut mid-copy): the copy goes on, untold
+LONG = tuple(jobs.LABELS)      # the commands that run detached
+
+_gone = False      # the window's end of the pipe closed (it was shut mid-copy): the copy goes on, its record told of
+_job = None        # this process's record (jobs.Job), in a detached one
 
 
 def emit(obj):
@@ -79,6 +85,8 @@ def emit(obj):
 
 def progress(done, total, name, **more):
     emit({"progress": done, "total": total, "name": name, **more})
+    if _job:
+        _job.tell(done, total, name, **more)
 
 
 def with_undo(result):
@@ -118,10 +126,11 @@ def drop_kind(a):
     return "move" if fsops.same_disk(rest, a.into) else "copy"
 
 
-def detached(work):
-    """work() run in a child in a session of its own, this process waiting for it and passing SIGTERM (the row's
+def detached(a):
+    """The command run in a child in a session of its own, this process waiting for it and passing SIGTERM (the row's
     Stop) on. The window kills its helper when it closes, and a copy or move cut there is work lost: the child goes on
-    to the end and stops telling once nobody reads (emit). Its exit code is this one's."""
+    to the end, and once nobody reads (emit) its record tells the other windows (jobs.py). Its exit code is this one's."""
+    global _job
     parent = os.getpid()
     child = [None, False]                      # its pid, and a SIGTERM that came before it was known
 
@@ -139,7 +148,11 @@ def detached(work):
         try:
             os.setsid()
             fsops.watch_stop()
-            code = work()
+            _job = jobs.Job(a, parent)
+            code = answer(a)
+        except Exception as e:                 # noqa: BLE001  (ours to mend, but said, and the record's end)
+            traceback.print_exc()
+            code = failed(a, f"{type(e).__name__}: {e}")
         finally:
             try:
                 sys.stdout.flush()
@@ -226,6 +239,8 @@ def run(a):
         return peek.peek(a.path, a.long)
     if v == "pdf-page":
         return peek.pdf_page(a.path, a.page)
+    if v == "job-stop":
+        return jobs.stop(a.id)
     if v == "uploads":
         return {"drives": netdrives.uploads()}
     if v == "places":
@@ -273,10 +288,11 @@ def parser():
         sub.add_parser(verb).add_argument("paths", nargs="+")
     for verb in ("restore", "delete"):
         sub.add_parser(verb).add_argument("ids", nargs="+")
-    for verb in ("trash-list", "trash-empty", "places", "uploads"):
+    for verb in ("trash-list", "trash-empty", "places", "uploads", "jobs"):
         sub.add_parser(verb)
     for verb in ("bookmark", "unbookmark", "unmount"):
         sub.add_parser(verb).add_argument("path")
+    sub.add_parser("job-stop").add_argument("id")
     sub.add_parser("unpin").add_argument("path")
     s = sub.add_parser("place-move"); s.add_argument("paths", nargs="+"); s.add_argument("--to", choices=("places", "bookmarks"), required=True)
     s.add_argument("--before", default="")
@@ -324,9 +340,12 @@ def main(argv=None):
     elif argv[:1] == ["--wire"]:
         argv = unwire(argv[1:])
     a = parser().parse_args(argv)
+    if a.verb == "jobs":
+        jobs.follow()
+        return 0
     # offer-accept too: a conversion of many pictures takes minutes, and cut there it would leave its claim and no Undo
-    if a.verb in ("copy", "move", "drop", "version-restore", "offer-accept"):
-        return detached(lambda: answer(a))
+    if a.verb in LONG:
+        return detached(a)
     return answer(a)
 
 
@@ -340,30 +359,38 @@ def answer(a):
         name = os.path.basename(e.filename) if e.filename else ""
         return failed(a, f"{name}: {e.strerror}" if name else str(e.strerror or e))
     emit(result)
-    if isinstance(result, dict) and result.get("error"):
-        not_whole(a, result["error"])
+    over(a, result, result.get("error", "") if isinstance(result, dict) else "")
     return 0
 
 
 def failed(a, why):
     progress(0, 0, "")                         # finds out whether anyone still reads (emit); after it stderr is safe too
     print(why, file=sys.stderr)
-    not_whole(a, why)
+    over(a, None, why)
     return 1
 
 
-def not_whole(a, why):
-    """A copy or move that failed: its drive's uploads don't end in "All uploaded" (netdrives.uploads). After its window
-    was closed, or Files loaded again, nobody reads its error: a notification says it, or the user takes a copy that
-    isn't whole for done (#6171)"""
-    if a.verb not in ("copy", "move", "drop"):
+FAILED = {"copy": "Not copied whole", "move": "Not moved whole", "drop": "Not dropped whole", "compress": "Not compressed",
+          "extract": "Not extracted", "extract-members": "Not all extracted", "version-restore": "Not restored",
+          "offer-accept": "Not all changed"}
+
+
+def over(a, result, why):
+    """The end of a change. A copy or move that failed: its drive's uploads don't end in "All uploaded" (netdrives.uploads).
+    One whose window was closed, or loaded again, leaves its result for the next to tell, with its Undo; a failure no
+    window tells soon is a notification too, or the user takes a copy that isn't whole for done (#6171)"""
+    if why and a.verb in ("copy", "move", "drop"):
+        netdrives.not_whole(a.into)
+    if not _job:
         return
-    netdrives.not_whole(a.into)
-    if _gone:
+    if not _gone:
+        _job.drop()
+        return
+    kept = _job.end(result, why)
+    if why and not (kept and _job.claimed()):
         try:
-            subprocess.run(["notify-send", "-a", "Files", "-u", "critical", "--",
-                            "Not copied whole" if a.verb == "copy" else "Not moved whole" if a.verb == "move"
-                            else "Not dropped whole", why], stdin=subprocess.DEVNULL, timeout=5)
+            subprocess.run(["notify-send", "-a", "Files", "-u", "critical", "--", FAILED[a.verb], why],
+                           stdin=subprocess.DEVNULL, timeout=5)
         except (OSError, subprocess.SubprocessError):
             pass
 
