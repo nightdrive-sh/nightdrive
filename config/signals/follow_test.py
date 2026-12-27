@@ -34,8 +34,10 @@ class FollowTest(unittest.TestCase):
             self.assertEqual(got, "up")
             # The bus knows it by its topics and its process (`clients`): the watch is in place once it says so
             self.assertEqual(self.listeners(bus), [{"pid": os.getpid(), "patterns": ["user.test"]}])
-            bus.ask({"op": "emit", "msg": {"t": "user.other"}})
-            bus.ask({"op": "emit", "msg": {"t": "user.test"}})
+            sock, f = bus.stream()
+            with sock, f:
+                for topic in ("user.other", "user.test"):
+                    bus.send(f, {"op": "emit", "msg": {"t": topic}})       # no reply to it
             self.assertEqual(told.get(timeout=BACK_S), "heard")
             bus.down(kill=kill)
             self.assertEqual(told.get(timeout=BACK_S), "down")
