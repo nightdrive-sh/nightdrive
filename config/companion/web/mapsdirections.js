@@ -1,8 +1,8 @@
-// Directions from the Maps view (#6020): the phone's own Apple Maps or Google Maps takes you there, as Maps has no guidance as you
-// go. The first time it asks which; the choice is the device's, and the arrow beside Directions changes it. They are plain
-// links the user taps, which the iOS app hands on and the phone opens in that app. Only the point goes in them: no name,
-// so neither learns which place is Home. An open route (mapsway.js) goes with its stops, from where the phone is: with a start
-// given they would only show the way, not guide. Apple tells no limit to the stops (iOS 18.4 on); Google takes nine, and three in a browser
+// The open route (mapsway.js) in the phone's own Apple Maps or Google Maps, which guides you there, as Maps has no guidance as you go (#6020).
+// The button says which app it opens (#6175). The first time it asks; the choice is the device's, and the arrow beside the button changes it.
+// They are plain links the user taps, which the iOS app hands on and the phone opens in that app. Only points go in them: no names,
+// so neither learns which place is Home. The route goes with its stops, from where the phone is: with a start given they would only show
+// the way, not guide. Apple tells no limit to the stops (iOS 18.4 on); Google takes nine, and three in a browser
 // without its app. A route of Maps' has eight at most. Neither takes a way to keep to.
 import { esc, sheet } from "./api.js";
 import { glyph } from "./glyph.js";
@@ -20,27 +20,26 @@ function googleRoute(r) {
   const { stops, to, mode } = ends(r);
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}${stops.length ? `&waypoints=${encodeURIComponent(stops.join("|"))}` : ""}&travelmode=${mode[1]}`;
 }
-// p: a place, or a route
+// r: { places, mode }
 export const APPS = {
-  apple: { name: "Apple Maps", url: p => p.places ? appleRoute(p) : `https://maps.apple.com/?daddr=${at(p)}` },
-  google: { name: "Google Maps", url: p => p.places ? googleRoute(p) : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(at(p))}` },
+  apple: { name: "Apple Maps", url: appleRoute },
+  google: { name: "Google Maps", url: googleRoute },
 };
 const chosen = () => { const k = localStorage.getItem(KEY); return Object.hasOwn(APPS, k || "") ? k : ""; };
 const OUT = 'target="_blank" rel="noopener noreferrer"';
 
-// quiet: beside a main button of the card's own
-export function directionsHtml(p, { quiet = false } = {}) {
-  const app = APPS[chosen()], inside = `${glyph("navigation")}<span>Directions</span>`, cls = quiet ? "pill" : "pill main";
-  if (!app) return `<button class="${cls}" data-do="directions">${inside}</button>`;
-  return `<a class="${cls}" href="${esc(app.url(p))}" ${OUT} aria-label="Directions in ${app.name}">${inside}</a>
-    <button class="pill mv-which" data-do="directions" aria-label="Choose another app for directions">${glyph("chevron-down")}</button>`;
+export function openInHtml(r) {
+  const app = APPS[chosen()], inside = `${glyph("external-link")}<span>Open in ${app ? app.name : "Maps app…"}</span>`;
+  if (!app) return `<button class="pill main mv-out" data-do="directions">${inside}</button>`;
+  return `<a class="pill main mv-out" href="${esc(app.url(r))}" ${OUT}>${inside}</a>
+    <button class="pill mv-which" data-do="directions" aria-label="Choose another maps app">${glyph("chevron-down")}</button>`;
 }
 
 // then(): the choice was made, so the card's button is that one's
-export function choose(p, then) {
+export function choose(r, then) {
   const now = chosen();
-  const s = sheet(`<div class="row"><span class="sec">Directions in</span></div>
-    ${Object.entries(APPS).map(([k, a]) => `<a class="pill mv-app${k === now ? " main" : ""}" data-app-key="${k}" href="${esc(a.url(p))}" ${OUT}><span>${a.name}</span>${
+  const s = sheet(`<div class="row"><span class="sec">Open the route in</span></div>
+    ${Object.entries(APPS).map(([k, a]) => `<a class="pill mv-app${k === now ? " main" : ""}" data-app-key="${k}" href="${esc(a.url(r))}" ${OUT}><span>${a.name}</span>${
       k === now ? glyph("check") : ""}</a>`).join("")}`, { cls: "small" });
   s.el.addEventListener("click", e => {
     const k = e.target.closest("[data-app-key]")?.dataset.appKey;

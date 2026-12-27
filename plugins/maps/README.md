@@ -6,7 +6,7 @@ It also finds [services near you](#services-nearby): restaurants, petrol station
 
 Your favourites are in the sidebar and on the map, each with its icon (Home a house, Work a briefcase), and under them the [routes you saved](#saved-routes), the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
 
-It is on your phone and iPad too, in [Companion](../../docs/companion.md#more-views): the map, the search, services nearby, charging points, road works, your places and routes, with directions in Apple Maps or Google Maps.
+It is on your phone and iPad too, in [Companion](../../docs/companion.md#more-views): the map, the search, services nearby, charging points, road works, your places and routes, which open in Apple Maps or Google Maps for guidance as you go.
 
 It gives directions from one place to another by car, by bike or on foot, step by step, and [suggests a stop](#suggested-stops) on the way: a charger, food or a cafe.
 

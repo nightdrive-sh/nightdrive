@@ -621,7 +621,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   places are in the body of the request to the computer, not in its address, so no log there has them. A tap on its mark looks nothing up. Valhalla takes them
   in the address, and its answers come without cache headers, so the browser has nothing to use again.
 - **Saved routes** (`web/mapsroutes.js`, #6083) come with the places as `routes` (`plugins/maps/lib/routestore.py`'s shape); one opened is found anew.
-  Directions gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so they guide from where the phone is;
+  *Open in* (`web/mapsdirections.js`, where the choice of the app is) gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so they guide from where the phone is;
   neither's links take a way to keep to.
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
   OpenStreetMap's tags are called), `maps/kinds.json` (the kinds of service) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and

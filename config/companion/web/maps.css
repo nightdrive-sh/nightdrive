@@ -67,6 +67,10 @@
 .mv-acts { display: flex; gap: 8px; margin: 14px 0 8px; }
 .mv-acts .pill { gap: 8px; text-decoration: none; }
 .mv-acts .pill:not(.main) { flex: none; }
+/* Its app's name on one line, also on the narrowest phone or with a large text */
+.mv-out { min-width: 0; padding: 0 12px; }
+.mv-out span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 350px) { .mv-out { padding: 0 8px; } .mv-out .g { display: none; } }
 .mv-which { width: 44px; padding: 0; }
 .mv-app { justify-content: space-between; text-decoration: none; }
 .mv-app.pill.main { flex: none; }

@@ -42,7 +42,7 @@ export async function ways(q, signal) {
   if (got) return got;
   try { return { routes: await V.find(q, signal), held: null, car: null, traffic: null, by: "device" }; }
   catch (e) {
-    if (e.away) throw new Error("Finding a route needs your computer or an internet connection, and neither answers. Directions still opens it in your maps app.");
+    if (e.away) throw new Error("Finding a route needs your computer or an internet connection, and neither answers. You can still open it in your maps app.");
     throw e;
   }
 }

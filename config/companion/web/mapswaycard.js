@@ -3,7 +3,7 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data } from "./mapsdata.js";
-import { WEB_STOPS, directionsHtml } from "./mapsdirections.js";
+import { WEB_STOPS, openInHtml } from "./mapsdirections.js";
 import { kindsHtml } from "./mapssuggestcard.js";
 import * as Stop from "./mapsstop.js";
 import * as T from "./mapstraffic.js";
@@ -89,7 +89,7 @@ export function cardHtml(open) {
       <button class="af-tool" data-way="close" aria-label="Close the route">${glyph("x")}</button></div>
     <div class="mw-rest">
       ${r.trouble ? `<p class="mw-line bad">${glyph("info")}<span>${esc(r.trouble)} <button data-way="again">Try again</button></span></p>` : ""}${awayHtml(r)}
-      ${whole ? `<div class="mv-acts">${directionsHtml({ places: r.places, mode: r.mode })}
+      ${whole ? `<div class="mv-acts">${openInHtml({ places: r.places, mode: r.mode })}
         <button class="pill mv-which" data-way="save" aria-label="${d ? "Saved route: name, changes, remove" : "Save route"}">${glyph(d ? W.altered() ? "bookmark-plus" : "bookmark-check" : "bookmark")}</button></div>` : ""}
       ${placesHtml(r, c)}
       <div class="mw-tools"><button class="pill" data-way="add"${whole ? "" : " disabled"}>${glyph("plus")}<span>Add stop</span></button>
@@ -97,7 +97,7 @@ export function cardHtml(open) {
         <div class="mw-modes" role="group" aria-label="How you go">${W.MODES.map(m => `<button data-way="mode" data-mode="${m}" aria-label="${MODES[m][2]}" aria-pressed="${m === r.mode}">${glyph(MODES[m][0])}</button>`).join("")}</div></div>${way ? kindsHtml() : ""}
       ${one ? "" : r.routes.map((w, i) => wayHtml(w, "pick", i, i === r.index, long(W.seconds(w)))).join("")}
       ${way ? othersHtml() + newsHtml() + chargeHtml(r, c) + jamsHtml(open === "jams") : ""}
-      ${whole ? `<p class="mv-source">Directions starts from where you are${stops ? " and goes by the stops" : ""}. Apple Maps and Google Maps find their own way there.${
+      ${whole ? `<p class="mv-source">Apple Maps and Google Maps start from where you are and find their own way${stops ? " by the stops" : " there"}.${
         stops > WEB_STOPS ? ` In a browser, without its app, Google Maps may take only the first ${WEB_STOPS} stops.` : ""}</p>` : ""}
     </div>`;
 }
@@ -105,7 +105,7 @@ export function cardHtml(open) {
 // A place's own card: a route to it, or with one open, a stop there
 export function placeActs(p) {
   const r = W.now();
-  if (!r || !W.whole()) return `<button class="pill main" data-way="to">${glyph("route")}<span>Route</span></button>${directionsHtml(p, { quiet: true })}`;
+  if (!r || !W.whole()) return `<button class="pill main" data-way="to">${glyph("route")}<span>Route</span></button>`;
   return `<button class="pill main" data-way="stop"${W.fits(p) ? "" : " disabled"}>${glyph("plus")}<span>Add stop</span></button>
     <button class="pill" data-way="to">${glyph("route")}<span>Route here</span></button>`;
 }

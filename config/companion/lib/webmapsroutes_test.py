@@ -109,10 +109,18 @@ await card("/Cottage/");
 await found();
 out.words = await text(".mv-card");
 out.drawn = await given();
+out.unnamed = await text(".mv-acts .main span");
 await click('.mv-card [data-do="directions"]');
 out.links = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll(".mv-app")].map(a => a.href))`));
 await ev(`addEventListener("click", e => { if (e.target.closest("a")) e.preventDefault(); }, true); document.querySelector('.mv-app[data-app-key="apple"]').click()`);
 out.chosen = await until(`/apple.*waypoint/.test(document.querySelector(".mv-acts a.main")?.href || "")`);
+out.chose = await text(".mv-acts a.main span");
+// The arrow changes it. The longer name is on one line, whole
+await click('.mv-acts .mv-which[data-do="directions"]');
+await click('.mv-app[data-app-key="google"]');
+await until(`/google.*waypoints/.test(document.querySelector(".mv-acts a.main")?.href || "")`);
+out.changed = await text(".mv-acts a.main span");
+out.fits = await ev(`(() => { const s = document.querySelector(".mv-acts a.main span"); return s.scrollWidth <= s.clientWidth && s.getClientRects().length === 1; })()`);
 await click('.mv-card .mw-head');
 out.folded = await ev(`document.querySelector(".mv-card").classList.contains("folded")`);
 await shot("saved-folded");
@@ -312,13 +320,14 @@ class Routes(MapsPage):
                   {"name": "Evening walk", "mode": "foot", "places": [place("Home", 60.18, 24.95), place("Park", 60.19, 24.96)]}):
             mapsview.run("save", given=r, command=mapsview.ROUTES)
         self.steps = SAVED
-        for size in ((390, 780), (1100, 760)):
+        for size in ((375, 780), (1100, 760)):
             with self.subTest(size):
                 self.device.clear()
                 s, _ = self.drive(*size)
                 self.assertEqual([], s["errors"])
-                for k in ("listed", "chosen", "folded", "found", "away", "unsaved", "none", "still", "back"):
+                for k in ("listed", "chosen", "fits", "folded", "found", "away", "unsaved", "none", "still", "back"):
                     self.assertTrue(s[k], (k, s))
+                self.assertEqual(["Open in Maps app…", "Open in Apple Maps", "Open in Google Maps"], [s[k] for k in ("unnamed", "chose", "changed")])
                 for words in ("Cottage <b>", "2 stops", "Charge to 70 %", "Shop"):
                     self.assertIn(words, s["words"])
                 self.assertEqual("A B C D", s["drawn"]["ends"], "each place has its letter on the map")

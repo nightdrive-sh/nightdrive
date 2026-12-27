@@ -2,7 +2,6 @@
 // line and letters on the map. The words and the Undos are the desktop's (RouteHands.qml). The route itself is mapsway.js's.
 import { esc, toast } from "./api.js";
 import { glyph } from "./glyph.js";
-import { directionsHtml } from "./mapsdirections.js";
 import { here as addressAt } from "./mapsfind.js";
 import * as H from "./mapshere.js";
 import * as M from "./mapsmap.js";
@@ -14,7 +13,7 @@ import * as Stop from "./mapsstop.js";
 import { stopHtml } from "./mapsstopcard.js";
 import * as T from "./mapstraffic.js";
 import * as W from "./mapsway.js";
-import { cardHtml, placeActs as acts } from "./mapswaycard.js";
+import { cardHtml } from "./mapswaycard.js";
 import { moveRows } from "./podcastmove.js";
 import * as G from "./shared/MapMath.js";
 
@@ -68,7 +67,7 @@ export function opens(at) {
   return true;
 }
 export const link = () => { const r = W.now(); return { places: r.places, mode: r.mode }; };
-export const placeActs = p => W.ready ? acts(p) : directionsHtml(p);
+export { placeActs } from "./mapswaycard.js";
 
 const usable = () => { if (!W.ready) toast("Routes start working once Companion is restarted on the computer", true); return W.ready; };
 function fresh() { fold = ""; folded = false; }

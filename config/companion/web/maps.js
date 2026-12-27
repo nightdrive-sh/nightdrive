@@ -516,12 +516,11 @@ function click(e) {
   if (at("give")) return askAddress(at("give"));
   const p = view.place, what = at("do");
   if (what === "close") return shut();
-  if (what === "directions" && V.on() && !p) return choose(V.link(), () => { drawn.card = ""; render(); });
+  if (what === "directions") return choose(V.link(), () => { drawn.card = ""; render(); });
   if (!p || !what) return;
   const mine = savedAs(p);
   if (what === "hours") { view.hours = !view.hours; render(); }
   if (what === "copy") copyText(addressOf(p)).then(ok => toast(ok ? "Address copied" : "Couldn't copy", !ok));
-  if (what === "directions") choose(p, () => { drawn.card = ""; render(); });
   if (what === "edit") openEdit(mine?.saved ? mine : bare(p));
   if (what === "address") askAddress(mine.which);
   if (what === "noaddress") {

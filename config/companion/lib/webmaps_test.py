@@ -1,4 +1,4 @@
-"""Maps on the page (#6020): a place found by search opens its card, with the right links for directions; one saved there is
+"""Maps on the page (#6020): a place found by search opens its card, which leads to no other app; one saved there is
 in the desktop's Maps and the other way round; the map and the places open with the computer off, and what was changed
 then reaches it once it is on again. And what the map services see: no address of the page, and nothing before Maps opens.
 
@@ -41,10 +41,7 @@ out.phone = await ev(`document.querySelector('.mv-card a[href^="tel:"]')?.getAtt
 out.site = await ev(`document.querySelector('.mv-card a[target="_blank"][href*="cafe"]')?.href`);
 await sleep(500);
 await shot("card");
-await click('[data-do="directions"]');
-out.apps = await ev(`JSON.stringify([...document.querySelectorAll(".mv-app")].map(a => a.href))`);
-await ev(`addEventListener("click", e => { if (e.target.closest("a")) e.preventDefault(); }, true); document.querySelector('.mv-app[data-app-key="google"]').click()`);
-out.chosen = await until(`/google/.test(document.querySelector(".mv-acts a.pill")?.href || "")`);
+out.acts = await ev(`JSON.stringify([...document.querySelectorAll(".mv-acts > *")].map(e => e.querySelector("span").textContent))`);
 
 // Saved here
 const save = async (name, note = "") => {
@@ -156,9 +153,7 @@ class MapsPageTest(MapsPage):
             self.assertIn(words, s["words"])
         self.assertEqual("tel:+358123", s["phone"])
         self.assertEqual("https://cafe.example/menu", s["site"])
-        self.assertEqual(["https://maps.apple.com/?daddr=60.170000,24.940000",
-                          "https://www.google.com/maps/dir/?api=1&destination=60.170000%2C24.940000"], json.loads(s["apps"]))
-        self.assertTrue(s["chosen"], "the app for directions wasn't remembered")
+        self.assertEqual(["Route", "Save"], json.loads(s["acts"]), "the phone's maps app is offered on a route, not on a place (#6175)")
         self.assertTrue(s["saved"])
         usual = [("Home", ""), ("Work", "")]
         self.assertEqual([*usual, ("Morning coffee", "By the window")], steps["saved"], "the desktop's list after a save on the page")
