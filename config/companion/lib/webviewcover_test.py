@@ -139,6 +139,44 @@ SCRIPT = r"""
   out.today = { views: document.querySelectorAll(".detail").length, x: x($(VIEW)) };
   await goHome();
 
+  // After review. By Inbox over Today: Today's picture is the one for the swipe back, not the message's
+  const today = async () => { $('.tile[data-app="today"]').click(); await until("Today", () => $('.detail.today .tv-open[data-part="tasks"]')); await rest(); };
+  await today();
+  (await import("/inbox.js")).openInbox("20261120-101500-a3f1");
+  await until("its button", button); await rest();
+  button().click(); await until("Tasks", () => document.body.classList.contains("app-tasks")); await rest();
+  const { overPicture } = await import("/home.js");
+  out.over = overPicture()?.el?.className || "";
+  await goHome();
+  // Another row tapped while Tasks still slides off Today
+  await today();
+  $('.detail.today .tv-open[data-part="tasks"]').click(); await until("a task", TITLE); await rest();
+  back(); await until("Today", () => $(".detail.today:not(.leaving)") && sliding()); await sleep(150);
+  out.tapped = await watch("tapped in", el(".detail.today:not(.vs-ghost)"), el(TASKS), () => $('.detail.today .tv-open[data-part="tasks"]').click(), () => $(".detail.today.leaving") && TITLE());
+  out.tappedPicture = overPicture()?.el?.className || "";
+  await goHome();
+  // By Sessions over Today, to a conversation there: Today goes under it, not off over it
+  await today();
+  const { openApp } = await import("/home.js");
+  openApp("sessions"); await rest(); await session();
+  log().querySelector(".tp-ref").click(); await until("the task", onTask); await rest();
+  await watch("sessions back", el(VIEW + ":not(.today)"), el(TASKS), () => { back(); (function look() { const t = $(".detail.today:not(.vs-ghost)");
+    if (t && x(t) > 20) out.todayOff = x(t); if (!out.looked) requestAnimationFrame(look); })(); }, () => log()?.querySelector(".tp-ref"));
+  out.looked = true;
+  await goHome();
+  // A task's notification over what closes in more than one step: a recording, and a message's picture
+  $('.tile[data-app="recorder"]').click(); await until("a recording", () => $(".detail.recorder [data-name], .detail.recorder [data-open], .detail.recorder .rc-row")); await rest();
+  $(".detail.recorder [data-name], .detail.recorder [data-open], .detail.recorder .rc-row").click(); await until("it open", () => history.state?.rec); await rest();
+  tell("open-task", { number: 4102 }); await until("the task", onTask); await rest();
+  out.recorder = { views: document.querySelectorAll(".detail").length, steps: history.state?.app };
+  await goHome();
+  $('.tile[data-app="inbox"]').click(); await until("the messages", () => $(".irows [data-id]")); await rest();
+  [...document.querySelectorAll(".irows [data-id]")].find(r => r.textContent.includes("#3187")).click(); await until("its button", button); await rest();
+  await until("a picture", () => $(".imsg img")); $(".imsg img").click(); await until("the viewer", () => history.state?.lbox);
+  tell("open-task", { number: 4102 }); await until("the task", onTask); await rest();
+  out.viewer = { views: document.querySelectorAll(".detail").length, steps: history.state?.app };
+  await goHome();
+
   // From Sessions in the column, a run's tile: its picture under Tasks
   $('.tile[data-app="sessions"]').click(); await rest();
   await watch("sessions in", () => $(".left > .covered:last-child"), el(TASKS), () => tell("open-task", { number: 4102 }), onTask);
@@ -208,7 +246,7 @@ class ViewCoverTest(unittest.TestCase):
             self.assertGreater(over[0], 200, at)
 
     def test_back_it_is_uncovered(self):
-        for at, frames in self.each("ref back", "over tasks back", "today back"):
+        for at, frames in self.each("ref back", "over tasks back", "today back", "sessions back"):
             places = [(f["under"], f["over"]) for f in frames]
             moving = [f for f in frames if f["moving"]]
             self.assertGreater(len(moving), 3, (at, places))
@@ -235,6 +273,17 @@ class ViewCoverTest(unittest.TestCase):
             self.assertLess(s["under"], 0)
             self.assertGreater(s["over"], 200)
             self.assertAlmostEqual(s["top"], s["was"], delta=2, msg=at)
+
+    def test_after_review(self):
+        for size, seen in self.seen.items():
+            self.assertIn("today", seen["over"], size)
+            self.assertIn("today", seen["tappedPicture"], size)
+            moving = [f for f in seen["tapped"] if f["moving"]][3:]         # the slide back it came into, then its own
+            self.assertGreater(len(moving), 3, size)
+            self.assertEqual([f for f in moving if f["under"] is None or f["home"]], [], size)
+            self.assertNotIn("todayOff", seen, size)
+            self.assertEqual(seen["recorder"], {"views": 0, "steps": "tasks"}, size)
+            self.assertEqual(seen["viewer"], {"views": 0, "steps": "tasks"}, size)
 
     def test_nothing_is_left(self):
         for seen in self.seen.values():

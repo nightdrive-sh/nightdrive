@@ -29,7 +29,7 @@ import { faceOf, onWaited } from "./tilewait.js";
 import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE, uaSlid } from "./viewslide.js";
 import { deepPage } from "./pageslide.js";
-import { cleared, coverColumn, coverWith, swiped, uncover } from "./viewcover.js";
+import { cleared, coverColumn, coverWith, swiped, uncover, under as coverOpen } from "./viewcover.js";
 import { returning, returningToo } from "./returnto.js";
 
 export { needCount };
@@ -192,7 +192,7 @@ function show(id) {
     // over a view over the whole screen (viewcover.js), the home, or the column's view before it
     if (document.querySelector("body > .detail")) {
       const els = shown(), pic = coverWith(els);
-      if (origin) origin.pic = pic;
+      if (origin) origin.pic = pic?.today || null;
       if (!pic && !before) push(els, under());
     } else if (before) coverColumn(before, shown);
     else push(shown(), under());
@@ -237,16 +237,17 @@ function begin(open, pic, stay = false) {
 function arrive() {
   if (!way) return;
   const { open, els, stay, pic, quick, done } = way, was = current;
+  coverOpen();
   if (!stay) show("home");
   open?.();
-  const off = () => {
-    cleared(els);
+  const off = held => {
+    if (!held) cleared(els);
     pic?.show(false);
     if (!stay && leaving === was) settle(current);
     done();
   };
   if (!stay) leaving = was;
-  if (!uncover(els, off, quick)) { if (stay) off(); else pop(els, under(), off, quick); }
+  if (!uncover(els, off, quick)) { if (stay) off(); else pop(els, under(), () => off(), quick); }
   way = null;
 }
 

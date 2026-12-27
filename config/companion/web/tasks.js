@@ -26,7 +26,7 @@ import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
 import { tasksReturn } from "./taskreturn.js";
 import { app, goHome, onApp, openApp, overPicture, reveal, slideOver, slidOff } from "./home.js";
-import { hold } from "./viewcover.js";
+import { closeViews, hold, letGo } from "./viewcover.js";
 import { homeButton, linkTrouble, syncTrouble } from "./viewhead.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
@@ -321,17 +321,6 @@ async function openNumber(n) {
   page.open(t.uid, pm.name(), m, { over: pm.hold() });
 }
 
-// A view over the whole screen still open (a task's notification tapped with Notes open) goes as the top bar's ← takes
-// it, or Tasks would open unseen under it. Not Today, whose step stays for Back (todayview.js)
-async function closeViews() {
-  const top = () => [...document.querySelectorAll("body > .detail:not(.leaving, .today)")].at(-1);
-  for (let v = top(), i = 0; v && i < 40; v = top(), i++) {
-    if (!i) v.dispatchEvent(new CustomEvent("leave"));
-    await new Promise(r => setTimeout(r, 25));
-    if (v !== top()) i = -1;
-  }
-}
-
 // A Tasks run's tile in the sessions' snapshot (snapshot.js, #4073): its task, opened here. The copy is read first
 // when the task isn't in it yet (the app opened with the computer off a moment ago, or a run started after the last
 // look), so the tap doesn't fall through to snapshot.js's "#N is in Tasks" (#4192)
@@ -348,7 +337,10 @@ addEventListener("nightdrive:open-task", async e => {
   if (history.state?.detail) {
     await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); history.back(); });
   }
-  await closeViews();
+  if (!await closeViews()) {
+    letGo();
+    return toast("Close the view that is open first", true);
+  }
   // again: from a session's view (detail.js), opened again on Back, over the view it was opened from
   const was = app(), again = e.detail.again && Object.assign(
     () => { if (was !== "tasks" && was !== "home") openApp(was); e.detail.again(); }, { session: e.detail.session, over: was, pic });

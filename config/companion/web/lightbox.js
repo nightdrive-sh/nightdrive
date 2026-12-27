@@ -76,10 +76,10 @@ addEventListener("popstate", () => {
   close(false);
 });
 
-// Another view opening over everything (a session's or Ask's from a tapped notification) would open under the viewer:
+// Another view opening over everything (a session's, a task's or Ask's from a tapped notification) would open under the viewer:
 // it goes first, its step replaced by the one under it, as the other view pushes its own right after (capture: before
 // their listeners)
-addEventListener("nightdrive:open-session", () => {
+for (const what of ["session", "task"]) addEventListener("nightdrive:open-" + what, () => {
   if (!box) return;
   if (history.state?.lbox) {
     const { lbox, ...under } = history.state;

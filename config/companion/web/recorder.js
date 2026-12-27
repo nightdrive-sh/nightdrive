@@ -14,6 +14,7 @@ import { frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
 import { bridge, data, live, load, one, onRecorder, pending, length, when, STATES, paragraphs } from "./recorderdata.js";
 import { returning, until } from "./returnto.js";
 
@@ -36,6 +37,7 @@ export function openRecorder() {
     body: `<div class="af-split"><section><div class="af-list rc-body"></div></section>
       <article class="af-pane rc-pane"></article></div>` });
   document.body.append(el);
+  enter(el);       // slides in from the right, as every view (viewslide.js)
   view = { el, filter: "all", open: null, item: null, drawer: frame(el.querySelector(".af-app")) };
   el.addEventListener("click", click);
   el.addEventListener("input", seek);
@@ -70,7 +72,7 @@ returning("recorder", {
 
 function shut() {
   if (!view) return;
-  view.el.remove();
+  leave(view.el);
   view = null;
   audio.pause();
 }
