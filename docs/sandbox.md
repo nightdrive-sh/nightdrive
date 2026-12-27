@@ -67,9 +67,8 @@ Nightdrive's has to be whole. What broke is a finding, and the cycles go on.
 
 ### The repo inside
 
-The repo is mounted read-only, so an edit reloads in the sandbox right away, as on the desktop. The same Quickshell quirks
-apply: it doesn't watch `shell.qml` once that file has been replaced by a new one, and components listed in `qmldir` keep
-their old version until a restart.
+The repo is mounted read-only, so an edit reloads in the sandbox as on the desktop: once the files have been quiet for a
+second. A plugin's menu needs a restart there too.
 
 The container gets its own `config/hypr/local.lua` and `xdph.conf` mounted over the repo's, and an empty `local.d` over
 yours, so your own `local.lua` and `local.d` don't apply there.

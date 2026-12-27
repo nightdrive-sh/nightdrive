@@ -11,7 +11,11 @@ import Quickshell.Io
 // through AppKeep. Should the finished code itself not load, Quickshell keeps the window on what it ran and its popup
 // says why, once.
 //
-// One in each app's shell.qml, beside its windows: `AppReload {}`. Tests: reload_sandbox_test.py (in the sandbox).
+// A reload that fails while a file is gone for a moment also lost Quickshell's watch on that file, so the bar stayed on
+// the old version and later saves of the file did nothing (#6088): the desktop's own shell.qml has one too.
+//
+// One in each app's shell.qml, beside its windows: `AppReload {}`. Tests: reload_sandbox_test.py and, for the desktop's,
+// ../shell_reload_sandbox_test.py (in the sandbox).
 Scope {
     id: reload
 

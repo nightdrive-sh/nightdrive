@@ -62,6 +62,7 @@ ShellRoot {
     }
 
     ShellNotices {}   // a crash and a failed reload say so; a reload or restart doesn't
+    Kit.AppReload {}   // one reload once a landing's or an update's files have all settled, not one on each file of it (#6088)
 
     onCurrentChanged: {
         navItem = null
