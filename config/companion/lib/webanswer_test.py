@@ -29,6 +29,7 @@ export const esc = String;
 export const ask = async () => true;
 """,
     "icons.js": "export const icon = () => '';",
+    "front.js": "export const inFront = () => {};",
     "compose.js": "export const compose = () => {};",
     "permission.js": "export const openPermission = () => {}; export const KIND_SAID = '';",
     "package.json": '{"type": "module"}',
