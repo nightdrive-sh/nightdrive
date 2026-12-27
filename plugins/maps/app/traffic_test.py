@@ -4,6 +4,7 @@ one while a route's end is picked, and what is said when a service doesn't answe
 against the stand-in (lib/traffic_service.py): two sources, the second a made-up country's."""
 import json
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -14,14 +15,18 @@ import route_service  # noqa: E402
 import traffic_service  # noqa: E402
 
 HELSINKI, PARIS = {"lat": 60.178, "lng": 24.935, "zoom": 13}, {"lat": 48.86, "lng": 2.35, "zoom": 12}
+TURKU = {"lat": 60.45, "lng": 22.27, "zoom": 13}
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Traffic(unittest.TestCase):
-    def open(self, at=HELSINKI, route=False, refuse=(), more=(), **kept):
+    def open(self, at=HELSINKI, route=False, refuse=(), more=(), held=False, **kept):
         ways, self.routes = route_service.start(self)
         env, self.asked = traffic_service.start(self)
         self.asked.refuse.update(refuse)
+        if held:
+            self.asked.go.clear()
+            self.addCleanup(self.asked.go.set)
         self.asked.feeds["roadworks"] += more
 
         def fill(home, _):
@@ -83,6 +88,17 @@ class Traffic(unittest.TestCase):
         app.press("shift+t")
         self.until(app, lambda t: t["on"] and t["count"] > 0)
         self.assertEqual(len(self.asked), asked, "the copies are fresh")
+
+    def test_moved_to_another_country_while_asking(self):
+        app = self.open(at=TURKU, held=True)
+        app.until(lambda s: self.asked)
+        app.call("maps", "go", str(HELSINKI["lat"]), str(HELSINKI["lng"]), "13")
+        app.until(lambda s: abs(self.where(app)["lng"] - HELSINKI["lng"]) < 1e-3)
+        time.sleep(1)           # the map has rested, and nothing was asked for that
+        self.assertNotIn("jams", [a[0] for a in self.asked])
+        self.assertEqual(self.traffic(app)["count"], -1, "still asking")
+        self.asked.go.set()
+        self.until(app, lambda t: "testland:2" in t["marks"])
 
     def test_on_a_route(self):
         app = self.open(route=True, traffic=False)

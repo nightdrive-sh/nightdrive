@@ -36,6 +36,8 @@ Item {
             failed = error
             if (d) { known = d; asked = b; came = Date.now(); now = new Date() }
             if (tells) { tells = false; tell() }
+            // The map may have gone to another country meanwhile. Only if it moved: else one that fails would be asked again without a pause
+            if (able && String(box()) !== String(b)) rested.restart()
         })
     }
     function toggle() { on = !on; tells = on }

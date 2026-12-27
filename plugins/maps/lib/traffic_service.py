@@ -58,17 +58,20 @@ TESTLAND = [{"n": 1, "type": "roadwork", "where": "North Road", "what": "New bri
 
 def start(test):
     """Runs until the test ends: the environment that has it asked, and what it was asked, [(path, query, headers)]. asked.refuse: the HTTP
-    status by path it answers instead; asked.feeds, asked.testland: what it gives"""
+    status by path it answers instead; asked.go: cleared, the answers wait until it is set; asked.feeds, asked.testland: what it gives"""
     class Asked(list):
         refuse = {}
     asked = Asked()
     asked.refuse, asked.feeds, asked.testland = {}, feeds(), copy.deepcopy(TESTLAND)
+    asked.go = threading.Event()
+    asked.go.set()
 
     class Service(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlsplit(self.path)
             name = url.path.strip("/")
             asked.append((name, dict(parse_qsl(url.query)), dict(self.headers)))
+            asked.go.wait(20)
             given = asked.testland if name == "jams" else {"type": "FeatureCollection", "features": asked.feeds.get(name)}
             body = json.dumps(given).encode()
             packed = "gzip" in (self.headers["Accept-Encoding"] or "")
