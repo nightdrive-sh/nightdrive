@@ -89,6 +89,30 @@ class SavedRoute(unittest.TestCase):
         app.press("ctrl+z")
         app.until(lambda s: self.where(app)["routes"] == ["Game"])
 
+    def test_a_name_alone_leaves_the_rest(self):
+        """An open route as it was saved is only renamed; one saved without a car isn't changed by there being one; and a route opened
+        from elsewhere isn't saved by the panel of the one before it"""
+        app = self.open()
+        self.saved(app)
+        d = self.files(app)[0]
+        self.assertTrue(d["enough"])
+        path = next((app.home / ".local/share/nightdrive/maps").glob("route-*.json"))
+        path.write_text(json.dumps({**d, "start": None, "winter": None, "way": {"seconds": 60, "metres": 1}}))
+        app.until(lambda s: self.where(app)["saved"]["news"])
+        self.assertFalse(self.where(app)["saved"]["altered"])
+        app.press("f", "ctrl+a", *"Named", "Return")
+        app.until(lambda s: self.where(app)["routes"] == ["Named"])
+        self.assertEqual({k: self.files(app)[0][k] for k in ("start", "way")}, {"start": None, "way": {"seconds": 60, "metres": 1}})
+
+        app.press("b")
+        app.until(lambda s: self.where(app)["saved"]["altered"])
+        app.press("f")
+        self.has(app, "Save changes to the route")
+        app.call("maps", "trip", "Named")
+        self.again(app)
+        self.assertFalse(any(t == "Save changes to the route" for t in app.state()["texts"]))
+        self.assertAlmostEqual(self.files(app)[0]["places"][0]["lat"], base.route_service.FROM[0], 4)
+
     def test_found_by_its_name(self):
         app = self.open()
         self.saved(app)

@@ -24,13 +24,17 @@ Item {
         const car = route.mode === "car" && Prefs.car !== null
         return { places: [k.from].concat(k.stops, [k.to]), mode: route.mode, pick: k.pick || null, start: car ? Prefs.carStart : null, winter: car ? Prefs.winter : null }
     }
-    readonly property bool altered: !!doc && !!now && sign(now) !== sign(doc)
-    // What makes it that route. Names come after the places, and without a car the charge is nobody's
+    readonly property bool altered: !!doc && !!now && (sign(now) !== sign(doc) || charged(now) && charged(doc) && (now.start !== doc.start || now.winter !== (doc.winter === true)))
+    // Saved or open without a car, the charge is nobody's, and no difference
+    function charged(d) { return d.start !== null && d.start !== undefined }
+    // What makes it that route. Names come after the places
     function sign(d) {
-        const car = Prefs.car !== null && d.start !== null
-        return JSON.stringify([d.mode, d.places.map(p => [p.lat.toFixed(5), p.lng.toFixed(5), p.charge ? [p.charge.to, p.charge.kw] : 0, p.near ? p.near.name : 0]), d.pick ? d.pick.hold : 0, car ? [d.start, d.winter === true] : 0])
+        return JSON.stringify([d.mode, d.places.map(p => [p.lat.toFixed(5), p.lng.toFixed(5), p.charge ? [p.charge.to, p.charge.kw] : 0, p.near ? p.near.name : 0]), d.pick ? d.pick.hold : 0])
     }
-    Connections { target: root.route; function onTripChanged() { root.key = "" } function onBegun() { root.key = "" } }
+    Connections { target: root.route; function onTripChanged() { root.key = ""; root.leave() } function onBegun() { root.key = ""; root.leave() } }
+    // The panel is of the open route: another one opened meanwhile (the Launcher) isn't saved by the name given for that
+    property bool own: false
+    function leave() { if (own && asking) panel.item.cancel() }
 
     // The name offered: both ends, or of one that comes back, the start and where it goes
     function title() {
@@ -38,21 +42,27 @@ Item {
         return (route.from.name + " → " + (back && goal ? goal.name + " and back" : route.to.name)).slice(0, 200)
     }
     // d: one of the list to be named otherwise; without it, the open route
-    function ask(d) {
-        if (d && (!doc || d.key !== doc.key)) { panel.made().begin(d, d.name, false); return }
+    // words: a name already written, which couldn't be saved
+    function ask(d, words) {
+        own = !d || !!doc && d.key === doc.key
+        if (!own) { panel.made().begin(d, words || d.name, false); return }
         if (route.picking) return
         if (!now) { toast.show(route.places.some(p => p && p.now) ? "A route from My location can't be saved. Choose another place there" : "There is no route to save yet"); return }
-        panel.made().begin(doc, doc ? doc.name : title(), altered)
+        panel.made().begin(doc, words || (doc ? doc.name : title()), altered)
     }
     // As the panel gives it: d null for a new one. The route goes along when the open one is that
     function put(d, name) {
-        const own = !d || doc && d.key === doc.key, was = d ? plain(d) : null, trip = route.trip
-        if (own && !now) return
-        const way = route.way ? { seconds: Math.round(route.way.seconds), metres: Math.round(route.way.metres) } : d && !altered ? d.way : null
-        saved.save(Object.assign(d ? { key: d.key } : {}, { name: name }, own ? Object.assign({}, now, { way: way }) : {}), r => {
+        // One as it was saved is only named: the route itself may have been changed on another computer since
+        const whole = !d || own && altered, trip = route.trip
+        if (whole && !now) return
+        const was = !d ? null : whole ? plain(d) : { key: d.key, name: d.name }
+        const way = route.way ? { seconds: Math.round(route.way.seconds), metres: Math.round(route.way.metres) } : null
+        const given = whole ? Object.assign({}, now, { way: way, enough: route.charged && !!way ? !route.plan || !route.plan.needed : null }) : {}
+        if (whole && d && !charged(now)) { given.start = d.start; given.winter = d.winter }     // no car here: the other computer's stays
+        saved.save(Object.assign(d ? { key: d.key } : {}, { name: name }, given), r => {
             if (!d && route.open && route.trip === trip) key = r.saved.key
             toast.show(d ? "Saved" : r.saved.name + " saved to Routes", { action: "Undo", run: () => was ? saved.save(was) : saved.remove(r.saved.key) })
-        })
+        }, () => { if (!asking && (!own || route.open && route.trip === trip)) ask(d, name) })
     }
     function remove(d) {
         saved.remove(d.key, r => { if (r.removed) toast.show(d.name + " removed from Routes", { action: "Undo", run: () => saved.save(r.removed) }) })
@@ -99,7 +109,7 @@ Item {
             if (points.isGone(at)) out.push({ glyph: "ev-charger", text: p.name + " is no longer listed as a charging point", stop: i, fold: "" })
             else if (now && now.state === "broken") out.push({ glyph: "ev-charger", text: p.name + " is out of order", stop: i, fold: "" })
         })
-        if (doc && !altered && doc.places.some(p => p.charge) && route.plan && route.plan.needed) out.push({ glyph: "battery-warning", text: "The charging saved isn't enough now", stop: -1, fold: "charging" })
+        if (doc && !altered && doc.enough === true && route.plan && route.plan.needed) out.push({ glyph: "battery-warning", text: "The charging saved isn't enough now", stop: -1, fold: "charging" })
         return out
     }
     function told() { return { key: key, name: doc ? doc.name : "", altered: altered, news: news.map(n => n.text || "way " + n.more) } }

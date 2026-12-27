@@ -3,7 +3,7 @@ way of writing they share), route-KEY.json, which the Hub carries as it does tho
 
 { key, name, places: [{ id, name, glyph, kind, lat, lng, charge, near, planned }], mode, pick: the way picked (RoutePick.qml's
 kept) or null, start: the car's charge in per cent and winter: whether its extra was on, null without a car, way: { seconds,
-metres } as it was found then, created, updated }
+metres } as it was found then, enough: whether the car's charge lasted it then, null when that isn't known, created, updated }
 
 A key is made up, not taken from the places: the same ones may be saved under two names. The places are as an open route has
 them, so an address of the user's own is in them: mode 600, as the favourites.
@@ -68,7 +68,7 @@ def valid(d):
     places, way = d.get("places"), d.get("way")
     if not isinstance(places, list) or not 2 <= len(places) <= PLACES or not all(_place(p) for p in places) or not _pick(d.get("pick")):
         return False
-    if d.get("start") is not None and not _within(d["start"], 1, 100) or d.get("winter") not in (None, True, False):
+    if d.get("start") is not None and not _within(d["start"], 1, 100) or any(d.get(k) not in (None, True, False) for k in ("winter", "enough")):
         return False
     if way is not None and not (isinstance(way, dict) and all(_within(way.get(k), 0, 1e9) for k in ("seconds", "metres"))):
         return False

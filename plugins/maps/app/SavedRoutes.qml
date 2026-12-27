@@ -25,20 +25,20 @@ Item {
         if (JSON.stringify(rows) !== JSON.stringify(list)) list = rows
         if (!last) loaded = true
     }
-    Connections { target: root.favourites; function onRoutesRead(all) { root.take(all) } }
+    Connections { target: root.favourites; function onRoutesRead(all) { if (all) root.take(all); else root.loaded = true } }
 
     function find(which) { const w = which.trim().toLowerCase(); return list.find(d => d.key === which) || list.find(d => d.name.toLowerCase() === w) || null }
     function named(words) { const w = words.toLowerCase(); return list.filter(d => d.name.toLowerCase().includes(w)) }
 
-    function run(args, then, input) {
+    function run(args, then, input, failing) {
         cli.run(args, (d, error) => {
-            if (!d) { failed(error || "Something went wrong."); return }
+            if (!d) { failed(error || "Something went wrong."); if (failing) failing(); return }
             take(d.all)
             if (then) then(d)
         }, input === undefined ? undefined : JSON.stringify(input))
     }
     // given: a route as Route tells it, with its name; with a key, that one changed
-    function save(given, then) { run(["save"], then, given) }
+    function save(given, then, failing) { run(["save"], then, given, failing) }
     function remove(key, then) { run(["remove", key], then) }
     AppCli { id: cli; command: ["python3", Quickshell.shellDir + "/../lib/savedroutes.py"] }
 

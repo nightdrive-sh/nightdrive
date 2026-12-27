@@ -32,7 +32,7 @@ def save(given):
             if not old and "places" not in given:
                 raise Refused("This route has been removed.")
             at = store.now()
-            doc = {"pick": None, "start": None, "winter": None, "way": None, "created": at, **(old or {}), **given, "key": key, "updated": at}
+            doc = {"pick": None, "start": None, "winter": None, "way": None, "enough": None, "created": at, **(old or {}), **given, "key": key, "updated": at}
             if isinstance(doc.get("name"), str):
                 doc["name"] = " ".join(doc["name"].split())
             if not routes.valid(doc):
