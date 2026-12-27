@@ -42,7 +42,7 @@ QtObject {
             Shared.line("new", "New route; with one open, add a stop: the open place, or one you choose"),
             ["⌥↑  ⌥↓", "Move a stop, the start or the destination up, down (or drag it)"],
             Shared.like("delete", "d", "Remove a stop (in the sidebar)"),
-            Shared.line("views", "Alternative routes and directions"),
+            Shared.line("views", "Alternative routes (with stops, once Other ways is open)"),
             Shared.like("move", "↑ ↓  j k", "Previous, next row (in the sidebar; ⏎ picks the route or opens the row)"),
             Shared.line("close", "Close the route")] },
         { title: "Sidebar", keys: [

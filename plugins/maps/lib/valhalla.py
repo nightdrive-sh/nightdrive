@@ -8,13 +8,16 @@ import re
 
 import car
 import fetch
+import holdway
 
 BASE = os.environ.get("MAPS_VALHALLA") or "https://valhalla1.openstreetmap.de"
 GAP = 0 if os.environ.get("MAPS_VALHALLA") else 1.1
 AGE = 24 * 3600
 TIMEOUT = 25            # seconds: across a continent takes it a while
 OTHERS = 2              # other ways asked for beside the best one
-STOPS = 8               # between the two ends: FOSSGIS's server takes ten places in all (its error 150)
+LOCATIONS = 10          # FOSSGIS's server takes ten in all (its error 150)
+STOPS = LOCATIONS - 2   # between the two ends
+TURN = 45               # degrees a road may differ from a pin's heading (holdway.py)
 FERRY = 28              # its manoeuvre of being on one
 MODES = {"car": "auto", "bike": "bicycle", "foot": "pedestrian"}
 WORDS = {"car": "by car", "bike": "by bike", "foot": "on foot"}
@@ -86,18 +89,53 @@ def _refused(mode):
     return words
 
 
-def route(places, mode="car"):
-    """The ways through two or more points, (lat, lng) each, the best first; with stops between the ends there is only one, as
-    Valhalla has other ways between two points alone"""
+def _ask(locations, mode, others=0):
+    """What Valhalla says of a route through locations of its own shape"""
+    asked = {"locations": locations, "costing": MODES[mode], **({"alternates": others} if others else {}), "language": "en-US", "units": "kilometers"}
+    return fetch.get(BASE, "route", {"json": json.dumps(asked, separators=(",", ":"))}, AGE, GAP, service="route service", timeout=TIMEOUT,
+                     refused=_refused(mode))
+
+
+def _point(lat, lng, heading=None):
+    """One of its locations: a place, or with a heading a pin, which is only gone through and begins no leg"""
+    return {"lat": round(lat, 5), "lon": round(lng, 5), **({"type": "through", "heading": heading, "heading_tolerance": TURN} if heading is not None else {})}
+
+
+def _joined(trips):
+    """Several trips, each from where the one before it ended, as one"""
+    s = [t["summary"] for t in trips]
+    return {"legs": [leg for t in trips for leg in t["legs"]],
+            "summary": {"length": sum(p["length"] for p in s), "time": sum(p["time"] for p in s), **{k: any(p.get(k) for p in s) for k in ("has_toll", "has_ferry")}}}
+
+
+def _held(places, mode, pins):
+    """The trip through places by the pins of each part. In as many requests as it takes: they are among the locations too"""
+    parts, trips = [[_point(*places[0])]], []
+    for p, between in zip(places[1:], pins):
+        leg = [*(_point(*pin) for pin in between), _point(*p)]
+        if len(parts[-1]) > 1 and len(parts[-1]) + len(leg) > LOCATIONS:
+            parts.append([parts[-1][-1]])
+        parts[-1] += leg
+    for part in parts:
+        trips.append(_ask(part, mode)["trip"])
+    return _joined(trips) if len(trips) > 1 else trips[0]
+
+
+def route(places, mode="car", hold=None):
+    """The ways through two or more points, (lat, lng) each, the best first, each with its hold (holdway.py); with stops between the
+    ends there is only one, as Valhalla has other ways between two points alone. hold: the way picked, which that one keeps to"""
     if len(places) > STOPS + 2:
         raise fetch.Error(f"Too many stops: at most {STOPS}.")
     if any(round(a, 5) == round(c, 5) and round(b, 5) == round(d, 5) for (a, b), (c, d) in zip(places, places[1:])):
         raise fetch.Error("The same place is twice in a row.")
-    asked = {"locations": [{"lat": round(lat, 5), "lon": round(lng, 5)} for lat, lng in places],
-             "costing": MODES[mode], **({"alternates": OTHERS} if len(places) == 2 else {}), "language": "en-US", "units": "kilometers"}
-    d = fetch.get(BASE, "route", {"json": json.dumps(asked, separators=(",", ":"))}, AGE, GAP, service="route service", timeout=TIMEOUT,
-                  refused=_refused(mode))
+    pins, d = holdway.between(hold, places) if hold and len(places) > 2 else [], None
     try:
+        if any(pins):
+            try:
+                d = {"trip": _held(places, mode, pins)}
+            except fetch.Refused:       # a road closed since, maybe: the best way there is, then
+                pass
+        d = d or _ask([_point(*p) for p in places], mode, OTHERS if len(places) == 2 else 0)
         routes = [_route(t["trip"]) for t in [d, *(d.get("alternates") or [])]]
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as e:
         raise fetch.Error("The route service sent an unexpected answer.") from e
@@ -106,4 +144,13 @@ def route(places, mode="car"):
     for r in routes:
         r["via"] = next((s for s in r["via"] if s not in named), "")
         named.add(r["via"])
-    return routes
+    return holdway.mark(routes) if len(places) == 2 else routes
+
+
+def one(places, mode="car", number=0, hold=None):
+    """The one of them that is picked: the held one, else by its number"""
+    ways = route(places, mode, hold)
+    at = holdway.which(ways, hold) if hold and len(places) == 2 else None
+    if at is None and number >= len(ways):
+        raise fetch.Error("That route is no longer available.")
+    return ways[number if at is None else at]

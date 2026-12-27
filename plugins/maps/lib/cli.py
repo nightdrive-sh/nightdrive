@@ -13,6 +13,7 @@ from pathlib import Path
 import car as cars
 import fetch
 import geolink
+import holdway
 import nominatim
 import osmplace
 import photon
@@ -80,6 +81,14 @@ def far(metres, imperial):
 def long(seconds):
     minutes = max(1, round(seconds / 60))
     return f"{minutes // 60} h {minutes % 60} min" if minutes >= 60 else f"{minutes} min"
+
+
+def held(text):
+    """The way picked in the window (holdway.py)"""
+    hold = holdway.read(json.loads(text))       # argparse has the words for a ValueError
+    if not hold:
+        raise ValueError
+    return hold
 
 
 def places(start, via, last, lang):
@@ -181,7 +190,7 @@ def chargers(a):
     import chargers as points
     if a.route:
         all_of = places(a.route[0], a.via, a.route[1], a.lang)
-        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], **points.between(all_of, a.connector, a.power, a.way, prefs.car())}
+        return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], **points.between(all_of, a.connector, a.power, a.way, prefs.car(), a.hold)}
     if a.via:
         raise fetch.Error("--via needs --route FROM TO.")
     at = a.near or last()[0]
@@ -212,7 +221,7 @@ def traffic(a):
     import traffic as known
     if a.route:
         all_of = places(a.route[0], a.via, a.route[1], a.lang)
-        ways = valhalla.route([(p["lat"], p["lng"]) for p in all_of], "car")
+        ways = valhalla.route([(p["lat"], p["lng"]) for p in all_of], "car", a.hold)
         if a.ways:
             return {"ways": known.along(ways)}
         return {"from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1], "way": {k: ways[0][k] for k in ("metres", "seconds")}, **known.along(ways[:1])[0]}
@@ -341,6 +350,7 @@ def main():
     s.add_argument("uri")
     def via(s):
         s.add_argument("--via", action="append", default=[], metavar="STOP", help=f"a stop on the way, in their order (repeatable, at most {valhalla.STOPS})")
+        s.add_argument("--hold", type=held, help=argparse.SUPPRESS)      # the window's: the way picked, to keep to
     s = command("route", "directions from one place to another")
     s.add_argument("start", metavar="FROM", help="LAT,LNG, home, work, a favourite's name, an address or a place")
     s.add_argument("end", metavar="TO")
@@ -393,7 +403,9 @@ def main():
         elif a.do == "route":
             all_of, mode = places(a.start, a.via, a.end, a.lang), a.mode or prefs.mode()
             found = charged({"mode": mode, "from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1],
-                             "routes": valhalla.route([(p["lat"], p["lng"]) for p in all_of], mode)}, a.charge)
+                             "routes": valhalla.route([(p["lat"], p["lng"]) for p in all_of], mode, a.hold)}, a.charge)
+            if a.hold and not all_of[1:-1]:
+                found["held"] = holdway.which(found["routes"], a.hold)
             found = found if a.no_plan else planned(found, all_of)
         elif a.do == "chargers":
             found = chargers(a)

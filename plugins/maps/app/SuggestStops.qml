@@ -29,7 +29,7 @@ Item {
     readonly property bool ready: hands.open && !!route.way
 
     // The route it is asked for: another one has no use of it
-    readonly property string around: hands.open && route.from && route.to ? JSON.stringify([route.places.map(route.at), route.mode, route.index]) : ""
+    readonly property string around: hands.open && route.from && route.to ? JSON.stringify([route.places.map(route.at), route.mode, route.index, route.pick.hold]) : ""
     onAroundChanged: { drop(); trouble = "" }
     // What the charging goes by: with another charge at the start or another plan, what was found by it or is being asked isn't so
     readonly property string charged: plan ? plan.asked + plan.valued : ""
@@ -88,7 +88,7 @@ Item {
         return out
     }
     function asked(more) {
-        return [JSON.stringify(Object.assign({ kind: kind.id, places: route.places.map(p => ({ lat: p.lat, lng: p.lng })), way: route.index, mode: route.mode, charges: charges(), lang: hands.lookup.lang,
+        return [JSON.stringify(Object.assign({ kind: kind.id, places: route.places.map(p => ({ lat: p.lat, lng: p.lng })), way: route.index, hold: route.pick.hold, mode: route.mode, charges: charges(), lang: hands.lookup.lang,
                                                values: route.charged ? Prefs.carValues : undefined, connector: Prefs.car ? "" : Prefs.plug }, more))]
     }
     function ask(more) {
@@ -135,7 +135,7 @@ Item {
         if (p.charge) { along(p); return }
         if (route.full) { hands.toast.show("A route can have up to " + route.most + " stops"); return }
         const stop = bare(p), trip = route.trip, before = route.places, i = p.leg + 1
-        if (p.had !== undefined) stop.charge = { to: p.to, kw: p.kw, lat: p.lat, lng: p.lng }
+        if (p.had !== undefined) stop.planned = true, stop.charge = { to: p.to, kw: p.kw, lat: p.lat, lng: p.lng }
         drop()
         route.order(before.slice(0, i).concat([stop], before.slice(i)), true)      // the map stays: the way is much the same
         hands.toast.show(p.name + " added as stop " + Stops.letter(i), { action: "Undo", run: hands.back(trip, before, () => hands.dropNear(stop, i, before)) })

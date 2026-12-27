@@ -10,11 +10,12 @@ AppNavRow {
     id: root
     required property QtObject route
     required property int at
-    readonly property var way: route.routes[at] || null
+    property var way: route.routes[at] || null       // RouteOthers gives one that isn't among them, `at` -1, with its own time
     readonly property bool taken: route.index === at
     readonly property var charge: route.charges[at] || null
     readonly property bool lacks: charge !== null && !Charge.lasts(charge, Prefs.carLeastStop, Prefs.carLeastEnd)
     readonly property var plan: taken && lacks && route.plan ? route.plan.found : null
+    property string time: way ? M.duration(way.seconds + (!plan && charge && charge.charging || 0)) : ""
     readonly property string more: plan && plan.charging > 0 ? M.duration(plan.seconds) + " with charging" : ""
     implicitHeight: more ? 56 : 38
     glyphColor: "transparent"           // it has none: how it is gone shows over them
@@ -24,7 +25,7 @@ AppNavRow {
     Line {
         id: long
         x: 12; y: 9
-        text: root.way ? M.duration(root.way.seconds + (!root.plan && root.charge && root.charge.charging || 0)) : ""
+        text: root.time
         color: root.taken ? root.c.title : root.c.text; font.pixelSize: Theme.size.text; font.weight: root.taken ? Theme.weight.demibold : Theme.weight.normal
     }
     Line {

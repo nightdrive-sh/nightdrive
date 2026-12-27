@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // The sidebar while a route is open: its places (RoutePlaces), what can be put on it (AddStop) and how it is gone, the ways found,
-// a line each, and under them the rest of it (RouteFolds). While an end is picked only its top, over Favourites and Recents (MapsSidebar).
+// a line each (with stops the one, RouteOthers under it), and under them the rest of it (RouteFolds). While an end is picked only its top, over Favourites and Recents (MapsSidebar).
 ColumnLayout {
     id: root
     required property QtObject c
@@ -76,6 +76,15 @@ ColumnLayout {
             selected: root.active && root.rows.row.kind === "way" && root.rows.row.i === index
             active: root.active
             onClicked: root.shown("way", index)
+        }
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: root.route.pick.folded; visible: active
+        sourceComponent: RouteOthers {
+            c: root.c; route: root.route; rows: root.rows; active: root.active
+            onShown: (kind, i) => root.shown(kind, i)
+            onTurned: which => root.turned(which)
         }
     }
     Loader {

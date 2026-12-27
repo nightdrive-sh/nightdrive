@@ -9,7 +9,7 @@ import "Stops.js" as Stops
 
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
-// (its rows SideRows, each list a FoldList: Favourites, kept by Favourites and saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, changed by RouteHands, listed by RouteRows, what is under the ways by RouteFolds);
+// (its rows SideRows, each list a FoldList: Favourites, kept by Favourites and saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, the way picked of them kept by RoutePick, changed by RouteHands, listed by RouteRows, what is under the ways by RouteFolds);
 // the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal, its stops taken by ChargeStops, one opened on the map ChargeTile); a stop suggested SuggestStops, made by RouteHands;
 // where this computer is Here (asked for by HereAsk, its words HereCard); ⌘K's menu PlaceJump; services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); the traffic's disturbances Traffic (one opened TrafficTile, a route's RouteTraffic); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
@@ -252,7 +252,7 @@ ShellRoot {
                     undo: () => toast.act(),
                     "new": () => { if (route.open) stops.add(); else stops.start(lookup.place) },
                     // With a route the numbers are its ways, not the places over them in the sidebar
-                    views: i => { if (!nav.steps) return keys.pass; if (i < route.routes.length) stops.rows.pick(i) },
+                    views: i => { if (!nav.steps) return keys.pass; stops.rows.pick(i) },
                     reload: () => { map.reload(); lookup.read(); if (route.trouble) route.ask(); else if (route.plan) route.plan.again(); if (services.trouble) services.search(); else if (services.moreTrouble) services.tell() },
                     settings: () => settings.made().open(),
                     quit: () => win.quit()
@@ -301,7 +301,7 @@ ShellRoot {
                 favourites: favourites; rows: win.rows; route: route; index: win.navIndex
                 onFocusChanged: if (!focus) win.rows.stood = ""
                 chargers: chargers; routeRows: stops.rows; services: services; ideas: stops.ideas; traffic: traffic
-                onRoutePicked: (kind, i) => { if (kind === "way") stops.rows.pick(i); else stops.rows.show(kind, i); if (keys.onePane) keys.toList() }
+                onRoutePicked: (kind, i) => { stops.rows.click(kind, i); if (keys.onePane) keys.toList() }
                 onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onStopRemoved: i => stops.remove(i); onStopAsked: win.askStop(); onReturnAsked: stops.goBack(); onChargingAsked: charge.addAll()
                 onTurned: list => { win.rows.stood = ""; win.rows.turn(list) }
@@ -321,7 +321,7 @@ ShellRoot {
                 // The picked place's own mark is highlighted, a charging point's or a favourite's; the pin is for one that has none
                 pin: chargers.mark || services.mark || picked ? null : lookup.place
                 picked: win.favourite && (win.favourite === win.herePlace ? !here.spot.rough : marks.some(m => m.key === win.favourite.key)) ? win.favourite.key : ""
-                way: route.way && !route.picking ? { lines: route.routes.map(r => r.line), index: route.index } : null
+                way: route.way && !route.picking ? { lines: route.routes.concat(route.pick.shown ? route.pick.others.map(o => o.way) : []).map(r => r.line), index: route.index } : null
                 ends: route.open ? Stops.marks(route.places).map(m => ({ lng: m.place.lng, lat: m.place.lat, letter: m.letter, end: m.end,
                     // Clear of the mark the place has of its own: a charging point's is the higher
                     beside: chargers.marked(m.place) ? 33 : favourites.of(m.place) ? 29 : 0 })) : null
@@ -357,7 +357,7 @@ ShellRoot {
                     else win.goFavourite(f, true)
                 }
                 onAsked: at => { if (route.picking) { stops.give(route.pointAt(at)); return } if (stops.closeTile()) return; map.clear(at); lookup.here(at) }
-                onWayAsked: i => route.show(i)
+                onWayAsked: i => stops.rows.pick(i)
                 AppFloatCard {
                     id: opener
                     c: win.look

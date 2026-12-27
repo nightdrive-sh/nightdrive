@@ -49,7 +49,7 @@ class Suggest(unittest.TestCase):
         self.env = {"PATH": os.environ["PATH"], "HOME": tmp.name, "XDG_CACHE_HOME": tmp.name + "/cache", "LANG": "C.UTF-8", "no_proxy": "*", "MAPS_TILES": base, "MAPS_NOMINATIM": base}
         self.routed, self.detours = [], {}
 
-        def route(points, mode="car"):
+        def route(points, mode="car", hold=None):
             self.routed.append(points[1:-1])
             if self.busy:
                 raise fetch.Error("The route service is busy.")

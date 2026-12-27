@@ -25,7 +25,8 @@ Item {
     readonly property var modes: Prefs.modes
 
     property var routes: []             // [{ seconds, metres, via, toll, ferry, line, box, steps }], Valhalla's best first
-    property int index: 0               // the one picked
+    property int index: 0               // the one picked, and how it is kept to (RoutePick)
+    readonly property QtObject pick: picker
     property int step: -1               // the step of it looked at, -1: the whole way
     property string trouble: ""
     readonly property bool busy: wait.running || asker.busy
@@ -111,10 +112,11 @@ Item {
     }
     // The stops ChargePlan proposed, each a place with its charge and `at`, where among places it goes (old: it is there already), and `of` is places without
     // the one another takes the place of
+    // planned: it is there for the charging, and goes with the way it was proposed for (RoutePick.take)
     // `near` of one: a place beside it, taken with it (SuggestStops)
     function chargeAt(list, of) {
         const all = (of || places).map(p => p.charge ? Object.assign({}, p, { charge: undefined }) : p)
-        for (const s of list) all.splice(s.at, s.old ? 1 : 0, Object.assign({}, s.old ? all[s.at] : s.place, { charge: s.charge }, s.near ? { near: s.near } : {}))
+        for (const s of list) all.splice(s.at, s.old ? 1 : 0, Object.assign({}, s.old ? all[s.at] : Object.assign({ planned: true }, s.place), { charge: s.charge }, s.near ? { near: s.near } : {}))
         order(all, true)        // the way is much the same: the map stays, for the next one to be looked at
     }
     function move(i, j) {
@@ -144,7 +146,7 @@ Item {
     }
     function go(how) { if (how === mode || !modes.includes(how)) return; mode = how; ask() }
     function turnMode() { go(modes[(modes.indexOf(mode) + 1) % modes.length]) }
-    function show(i) { if (routes[i]) { index = i; step = -1; spot = -1; found() } }
+    function show(i) { if (routes[i]) { picker.choose(i); index = i; step = -1; spot = -1; found() } }
     function same(a, b) { return Stops.same(a, b) }
 
     // What a click on the map gives (MapView's asked), as a place: its address comes after (name)
@@ -178,26 +180,30 @@ Item {
         onTriggered: asker.ask(root.lookup.args("route", "--no-plan", "--mode=" + root.mode, ...root.via, "--", root.at(root.from), root.at(root.to)), (d, error) => {
             root.trouble = error
             if (!d) return
+            root.index = picker.found(d)        // before the ways: nobody sees another one picked meanwhile
             root.routes = d.routes
             if (!root.still) root.found()
         })
     }
-    readonly property var via: stops.map(s => "--via=" + at(s))
+    // What a command that finds the way again is told beside its ends
+    readonly property var via: picker.args.concat(stops.map(s => "--via=" + at(s)))
     function at(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
 
     // Over a restart (AppPlace): the places and the mode; the way is read again, from the disk mostly. Not one from Current
     // location (now): it would be on the disk, and no longer true
-    readonly property var kept: open && from && to && !places.some(p => p.now) ? { from: bare(from), to: bare(to), stops: stops.map(bare) } : null
-    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, kind: p.kind || "", lat: p.lat, lng: p.lng, charge: p.charge, near: p.near } }
+    readonly property var kept: open && from && to && !places.some(p => p.now) ? { from: bare(from), to: bare(to), stops: stops.map(bare), pick: picker.kept } : null
+    function bare(p) { return { id: p.id || "", name: p.name, glyph: p.glyph, kind: p.kind || "", lat: p.lat, lng: p.lng, charge: p.charge, near: p.near, planned: p.planned } }
     function restore(k) {
         const whole = p => p && typeof p.name === "string" && typeof p.lat === "number" && typeof p.lng === "number"
         if (!k || !whole(k.from) || !whole(k.to)) return
         const sound = v => v && v.to >= 0 && v.to <= 100 && v.kw > 0
-        const bare = p => Object.assign({}, p, { charge: sound(p.charge) ? p.charge : undefined, near: whole(p.near) && p.near.metres >= 0 ? p.near : undefined })
+        const bare = p => Object.assign({}, p, { charge: sound(p.charge) ? p.charge : undefined, near: whole(p.near) && p.near.metres >= 0 ? p.near : undefined, planned: p.planned === true || undefined })
         from = bare(k.from); to = bare(k.to); stops = Array.isArray(k.stops) ? k.stops.filter(whole).slice(0, most).map(bare) : []; open = true
+        picker.restore(k.pick)
         ask(true)
     }
     Ask { id: asker; command: root.lookup.command }
+    RoutePick { id: picker; route: root }
     Loader { id: planner; active: root.charged; sourceComponent: ChargePlan { lookup: root.lookup; route: root } }
     AppCli { id: namer; command: root.lookup.command }
 }

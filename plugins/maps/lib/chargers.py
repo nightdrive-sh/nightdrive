@@ -256,15 +256,13 @@ def along(way, connector="", power=0, aside=ASIDE):
     return {"sites": out, "read": d["read"], "trouble": d["trouble"], "country": source.covered(d["sources"]), "outside": outside(way, d["sources"]), "failed": d["failed"]}
 
 
-def between(places, connector="", power=None, number=0, mine=None):
+def between(places, connector="", power=None, number=0, mine=None, hold=None):
     """Those along one of the car's ways through places of the search's, fast ones unless a power is given; with the user's own
     car (mine: prefs.car's) those it can use"""
     connector, power = car.fitting(mine, connector, power, FAST)
-    ways = valhalla.route([(p["lat"], p["lng"]) for p in places], "car")
-    if number >= len(ways):
-        raise fetch.Error("That route is no longer available.")
+    way = valhalla.one([(p["lat"], p["lng"]) for p in places], "car", number, hold)
     least = FAST if power is None else power
-    return {"power": least, "connector": connector, "way": {"metres": ways[number]["metres"], "seconds": ways[number]["seconds"]}, **along(ways[number], connector, least)}
+    return {"power": least, "connector": connector, "way": {"metres": way["metres"], "seconds": way["seconds"]}, **along(way, connector, least)}
 
 
 def _box(ap, text):

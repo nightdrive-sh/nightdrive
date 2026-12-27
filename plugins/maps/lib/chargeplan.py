@@ -22,6 +22,7 @@ import sys
 import car as cars
 import chargers
 import fetch
+import holdway
 import valhalla
 
 source = chargers.source
@@ -233,8 +234,8 @@ def _measure(by, real, base, mine):
             b["stop"]["come"] = share
 
 
-def _plan(every, base, places, mine, wish, keep, calls):
-    """calls: [how many ways may still be asked]. (the routed way, its places as _through has them, { place: charge left with }), or None"""
+def _plan(every, base, places, mine, wish, keep, calls, hold=None):
+    """hold: the way picked, which the chain keeps to (holdway.py). calls: [how many ways may still be asked]. (the routed way, its places as _through has them, { place: charge left with }), or None"""
     stops, whole, room = wished(every, wish, keep), base.place(len(places) - 1), valhalla.STOPS - (len(places) - 2)
     if stops is None:
         return None
@@ -272,7 +273,7 @@ def _plan(every, base, places, mine, wish, keep, calls):
         by = _through(places, chain)
         calls[0] -= 1
         try:
-            real = valhalla.route([(p["lat"], p["lng"]) for p in by])[0]
+            real = valhalla.route([(p["lat"], p["lng"]) for p in by], "car", hold)[0]
         except fetch.Refused:       # no road to one of them: without those not on a way yet
             fine = {k for keys in routed for k in keys}
             left = [s for s in stops if s["key"] not in key or s["key"] in fine or s["place"] is not None]
@@ -300,7 +301,7 @@ class Unable(Exception):
     """Why there is no plan, in words for the user"""
 
 
-def _kept_to(every, base, places, mine, wish):
+def _kept_to(every, base, places, mine, wish, hold=None):
     """_plan by the user's wish, and where that doesn't get there, by less of it: first with any others beside,
     then with as many as it takes, and with nothing picked, by none of it, and at last without what was accepted. None: what they picked can't be done"""
     tries = [(wish, True)] + [({**wish, "only": None}, True)] * (wish.get("only") is not None) + [({**wish, "only": None, "most": None}, True)] * (wish.get("most") is not None)
@@ -310,7 +311,7 @@ def _kept_to(every, base, places, mine, wish):
     for given, keep in tries:
         why = None
         try:
-            found = _plan(every, base, places, mine, given, keep, calls)
+            found = _plan(every, base, places, mine, given, keep, calls, hold)
         except Unable as e:
             found, why = None, e
         if found:
@@ -320,7 +321,7 @@ def _kept_to(every, base, places, mine, wish):
     raise why or Unable("No charging points on the way get you there with the charge you want left.")
 
 
-def plan(way, places, mine, wish=None):
+def plan(way, places, mine, wish=None, hold=None):
     """The stops for a way of valhalla.py's through places ({ lat, lng, to: what one accepted is charged to }), by the car with its start, winter and least charges: { stops: [{ a charger
     as chargers.along gives it, metres, place: which of the new places it is, old: it is on the route already, arrive, leave,
     seconds: there, by: { at, come, away }, for the wish and chargeswap.py }], seconds: the trip in all, charging: of it at the stops, metres, end: the charge on arrival, guessed: the car's
@@ -332,7 +333,7 @@ def plan(way, places, mine, wish=None):
         if outside:
             raise Unable(outside)
         base = Gone(way, mine)
-        found = _kept_to(candidates(way, places, base, mine, now), base, places, mine, wish or {})
+        found = _kept_to(candidates(way, places, base, mine, now), base, places, mine, wish or {}, hold)
         if not found:
             return {**none, "trouble": "", "dropped": True}
     except (Unable, fetch.Error) as e:
@@ -352,13 +353,12 @@ def plan(way, places, mine, wish=None):
 
 def told(asked, answer):
     """What a window's process says: answer(the way, its places, the car) for { places: [{ lat, lng, to }], way: which of the route's,
-    values: the settings' car and its numbers, as the window has them now }"""
+    hold: the one picked, when the user did (holdway.py), values: the settings' car and its numbers, as the window has them now }"""
     try:
         mine, places = cars.read(asked["values"]), asked["places"]
-        ways = valhalla.route([(p["lat"], p["lng"]) for p in places])
-        if not mine or asked["way"] >= len(ways):
+        if not mine:
             raise fetch.Error("That route is no longer available.")
-        found = answer(ways[asked["way"]], places, mine)
+        found = answer(valhalla.one([(p["lat"], p["lng"]) for p in places], number=asked["way"], hold=holdway.read(asked.get("hold"))), places, mine)
     except fetch.Error as e:
         print(e, file=sys.stderr)
         return 1
@@ -369,7 +369,7 @@ def told(asked, answer):
 def main():
     """The window's (app/ChargePlan.qml): one argument, what told takes and the wish"""
     asked = json.loads(sys.argv[1])
-    return told(asked, lambda way, places, mine: plan(way, places, mine, asked.get("wish")))
+    return told(asked, lambda way, places, mine: plan(way, places, mine, asked.get("wish"), holdway.read(asked.get("hold"))))
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ import car as cars
 import chargeplan
 import chargers
 import fetch
+import holdway
 import hours
 import services
 import valhalla
@@ -47,9 +48,10 @@ def kind_of(name):
 
 class Trip:
     """A way with what is known of the time on it. charges: the stops to charge at, { lat, lng, name, at: seconds of driving there,
-    seconds: there, place: which of the route's places, None while only proposed }"""
-    def __init__(self, way, places, mode, charges, now=None):
+    seconds: there, place: which of the route's places, None while only proposed }. hold: the way picked, to keep to (holdway.py)"""
+    def __init__(self, way, places, mode, charges, now=None, hold=None):
         self.way, self.places, self.mode, self.charges, self.now = way, places, mode, charges, now or time.time()
+        self.hold = hold
         self.by = waytiles.Way(way)
         self.seconds = self.by.seconds
         edge = min(EDGES, self.seconds * EDGE)
@@ -202,7 +204,7 @@ def _through(trip, row):
     """What a stop there really adds, by the route service"""
     points = [(p["lat"], p["lng"]) for p in trip.places]
     points.insert(row["leg"] + 1, (row["lat"], row["lng"]))
-    real = valhalla.route(points, trip.mode)[0]
+    real = valhalla.route(points, trip.mode, trip.hold)[0]
     return real, max(0, real["seconds"] - round(trip.seconds))
 
 
@@ -308,11 +310,8 @@ def suggest(trip, kind, lang="", mine=None, connector="", at=None, before=None, 
     return {"kind": kind["id"], "place": rows[0], "others": rows[1:OTHERS + 1], "trouble": find.trouble}
 
 
-def trip_of(places, mode, number=0, charges=()):
-    ways = valhalla.route([(p["lat"], p["lng"]) for p in places], mode)
-    if number >= len(ways):
-        raise fetch.Error("That route is no longer available.")
-    return Trip(ways[number], places, mode, list(charges))
+def trip_of(places, mode, number=0, charges=(), hold=None):
+    return Trip(valhalla.one([(p["lat"], p["lng"]) for p in places], mode, number, hold), places, mode, list(charges), hold=hold)
 
 
 def charging(plan):
@@ -338,12 +337,12 @@ def asked_for(kind, places, mode, lang="", charge=None, around=None):
 
 
 def main():
-    """The window's (app/SuggestStops.qml), one argument: { kind, places: [{ lat, lng }], way: which of the route's, mode, charges, lang, values: the
+    """The window's (app/SuggestStops.qml), one argument: { kind, places: [{ lat, lng }], way: which of the route's, hold: the one picked, mode, charges, lang, values: the
     settings' car, connector, at, before, after, want: one of the others, to be weighed alone }"""
     asked = json.loads(sys.argv[1])
     try:
         mine = cars.read(asked["values"]) if asked["mode"] == "car" and asked.get("values") else None
-        trip = trip_of(asked["places"], asked["mode"], asked["way"], asked.get("charges") or ())
+        trip = trip_of(asked["places"], asked["mode"], asked["way"], asked.get("charges") or (), holdway.read(asked.get("hold")))
         if asked.get("want"):
             row, = weighed(trip, [asked["want"]], 0, mine, 1) or [None]
             found = {"kind": asked["kind"], "place": row, "others": [], "trouble": "" if row else "There is no road there."}
