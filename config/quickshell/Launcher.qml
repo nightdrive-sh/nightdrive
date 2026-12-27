@@ -264,12 +264,13 @@ PanelWindow {
         else if (item.kind === "app") {
             win.open = false
             // Background app: bring the hidden window back (no second instance)
+            const run = cmd => Quickshell.execDetached(AppEnv.of(cmd))
             if (item.entry && appsPart.bgApps[item.name] !== undefined)
-                Quickshell.execDetached([scripts + "/launch-or-focus", appsPart.bgApps[item.name], "gtk-launch", item.entry.id + ".desktop"])
+                run([scripts + "/launch-or-focus", appsPart.bgApps[item.name], "gtk-launch", item.entry.id + ".desktop"])
             // An app that runs in a terminal (htop, aerc) in the chosen one: execute() would start it without any
-            else if (item.entry && item.entry.runInTerminal)
-                Quickshell.execDetached([scripts + "/terminal", "--"].concat(item.entry.command))
-            else if (item.entry) item.entry.execute(); else Quickshell.execDetached(["gio", "launch", item.path])
+            else if (item.entry && item.entry.runInTerminal) run([scripts + "/terminal", "--"].concat(item.entry.command))
+            else if (item.entry && AppEnv.software) run(["gtk-launch", item.entry.id + ".desktop"])
+            else if (item.entry) item.entry.execute(); else run(["gio", "launch", item.path])
         }
         else if (item.kind === "stat" && item.copy !== undefined) copier.copyText(item.copy, item.sensitive === true)   // Public IP, Local IP, Router: as ⌘C
         else if (item.kind === "stat") shake.restart()   // information only
@@ -280,7 +281,7 @@ PanelWindow {
         else if (item.kind === "action") {
             if (item.confirm && armed !== item.name) { armed = item.name; disarm.restart(); return }
             armed = ""; win.open = false
-            Quickshell.execDetached(item.cmd)
+            Quickshell.execDetached(AppEnv.of(item.cmd))
         }
     }
     // Shift+Enter on an extension row; rows with armKey need a second press to confirm

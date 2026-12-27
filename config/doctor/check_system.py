@@ -38,8 +38,8 @@ def disks(places=("/", HOME, "/boot")):
         title = f"{'Almost no' if level == 'error' else 'Little'} room left on {name}: {size(u.free)} of {size(u.total)}"
         if path == "/boot" and u.total < 10 * GB:
             found.append(Finding(level, title, "The next kernel may not fit.",
-                                 "Remove a kernel you no longer start (sudo dnf remove kernel-core-VERSION). The installed "
-                                 "ones, and the one that runs now is uname -r's:", "rpm -q kernel-core"))
+                                 "Remove a kernel you no longer start (sudo dnf remove and its name below). The installed "
+                                 "ones, and the one that runs now is uname -r's:", "rpm -qf /lib/modules/*/vmlinuz"))
         else:
             app = os.path.exists(os.path.join(HOME, ".local/bin/disk-usage"))
             found.append(Finding(level, title, "Updates, syncs and saving stop when it is full.", "See what takes it:",

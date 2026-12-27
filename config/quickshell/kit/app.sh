@@ -11,12 +11,15 @@ pid() { qs list -p "$QS_DIR" 2>/dev/null | awk '/Process ID/ { print $3; exit }'
 # </dev/null: started from a terminal (an installer's), Quickshell would keep its stdin and the terminal would stay open
 # env -u: a window an app's Claude conversation opened isn't that conversation's (tasks chat's NIGHTDRIVE_CHAT): Forge
 # would refuse the user's own Print and Stop in it (#4789)
+# QT_QUICK_BACKEND only when the shell gave it: its own way round a GPU driver's fault (desktop-shell, #6126), not the app's.
 # The launch lock's descriptor is closed for Quickshell: inherited, it would hold the lock for as long as the app runs.
 start() {
+  local own=(-u NIGHTDRIVE_CHAT)
+  [[ -z ${NIGHTDRIVE_SHELL_SOFTWARE:-} ]] || own+=(-u QT_QUICK_BACKEND -u NIGHTDRIVE_SHELL_SOFTWARE)
   if [[ -n ${_APP_LOCK_FD:-} ]]; then
-    env -u NIGHTDRIVE_CHAT setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1 {_APP_LOCK_FD}>&-
+    env "${own[@]}" setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1 {_APP_LOCK_FD}>&-
   else
-    env -u NIGHTDRIVE_CHAT setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1
+    env "${own[@]}" setsid -f qs -p "$QS_DIR" </dev/null >/dev/null 2>&1
   fi
 }
 

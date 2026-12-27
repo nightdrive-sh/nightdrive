@@ -8,11 +8,22 @@ on:
   push:
     branches: [dev, main]
   pull_request:
+  # On Fedora 45 besides (every push runs on 44, which most users have): both on each push would be 36 jobs, and GitHub
+  # runs 20 at once. By hand on any branch (Actions › CI › Run workflow, or gh workflow run ci.yml --ref dev -f fedora=45),
+  # and each Monday on main
+  schedule:
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      fedora:
+        description: Fedora's version
+        type: choice
+        options: ["45", "44"]
 
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.fedora || github.event_name == 'schedule' && '45' || '44' }}
   cancel-in-progress: true
 
 jobs:
@@ -54,7 +65,7 @@ jobs:
     # not as downloads or third-party actions. By tag, not digest: Fedora's registry drops an old digest within
     # weeks, and this job holds no secret and can write nothing.
     container:
-      image: registry.fedoraproject.org/fedora:44
+      image: registry.fedoraproject.org/fedora:${{ inputs.fedora || github.event_name == 'schedule' && '45' || '44' }}
       # An init as PID 1, as on every desktop: GitHub's own (tail) never reaps, so a process whose parent was killed
       # stayed there dead, and a test that waited for its end saw it alive (#5998)
       options: --init

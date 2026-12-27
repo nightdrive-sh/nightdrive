@@ -1,9 +1,9 @@
 # Trying Nightdrive in a virtual machine
 
-The easiest way to try Nightdrive without touching your own system: install it in a Fedora 44 virtual machine on the
+The easiest way to try Nightdrive without touching your own system: install it in a Fedora 44 or 45 virtual machine on the
 computer you already have, Mac or PC.
 
-1. Download Fedora 44's **Everything netinstall** image from [fedoraproject.org/misc](https://fedoraproject.org/misc/):
+1. Download Fedora 45's (or 44's) **Everything netinstall** image from [fedoraproject.org/misc](https://fedoraproject.org/misc/):
    **aarch64** for an Apple Silicon Mac, **x86_64** for a PC.
 2. Make a VM with at least 4 GB of memory (8 GB is better) and **3D acceleration** on: Hyprland needs a GPU, and without
    one the desktop doesn't start.
@@ -37,7 +37,7 @@ how it went in [Discussions](https://github.com/nightdrive-sh/nightdrive/discuss
 
 On a computer that already runs Nightdrive, [Garage](../plugins/garage/README.md), Nightdrive's own app for virtual
 machines, makes the VM for you: ⌘N and a
-ready-made Fedora 44 image, with no installer to click through. Start it, `ssh NAME` into it and install as above.
+ready-made Fedora 44 or 45 image, with no installer to click through. Start it, `ssh NAME` into it and install as above.
 Snapshots let you go back and try again.
 
 In a QEMU/KVM virtual machine (Garage, GNOME Boxes, virt-manager, UTM) the installer adds `qemu-guest-agent` (and

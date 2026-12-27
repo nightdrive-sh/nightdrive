@@ -29,7 +29,9 @@ for r in "$@"; do
   done
   # The key the RPM would install for this Fedora (a link to the year's key), unpacked without installing anything
   mkdir "$tmp/$r"; rpm2archive - < "$pkg" | tar -xzf - -C "$tmp/$r"
-  key=$tmp/$r/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-$r-fedora-$fedora
+  # In /usr/share/pki from Fedora 45 on, in /etc/pki before it
+  key=$tmp/$r/usr/share/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-$r-fedora-$fedora
+  [[ -e $key ]] || key=$tmp/$r/etc/pki/rpm-gpg/RPM-GPG-KEY-rpmfusion-$r-fedora-$fedora
   # Exactly one key, the expected one: a second key in the same file would be imported along with it
   keys=$(gpg --show-keys --with-colons "$key" 2>/dev/null || true)
   got=$(awk -F: '$1=="pub" {n++} $1=="fpr" && !f {f=$10} END {if (n==1) print f}' <<<"$keys")

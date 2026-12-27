@@ -2,7 +2,10 @@
 # Nightdrive's package lists for this machine: packages FILE... prints their names, one a line (groups, @…, too), without
 # what can't be here. For now that is tuned-ppd, the power profiles' service: TLP and power-profiles-daemon conflict with
 # it, and with one of those installed dnf refused the whole list, so the install stopped halfway (#4542). The user's own
-# stays. power-profiles-daemon and TLP's tlp-pd answer on the same D-Bus name, so Low Power Mode and Game Mode work with them.
+# stays. On Aurora (`platform remix`) also what its own packages are or need (#6126): asahi-battery, whose work its upower
+# does (dnf would ask for it again on every update), and of packages-remove-asahi.txt the firmware its kernel's packages
+# want and fprintd-pam, the login by Touch ID. power-profiles-daemon and TLP's tlp-pd answer on the same D-Bus name, so Low
+# Power Mode and Game Mode work with them.
 #   packages --power   the name of the one that stays in tuned-ppd's place, or nothing
 # Read by install.sh and nightdrive update.
 set -euo pipefail
@@ -11,6 +14,8 @@ power() {
   for p in tlp tlp-pd power-profiles-daemon; do rpm -q "$p" >/dev/null 2>&1 && { echo "$p"; return; }; done
   return 0
 }
+AURORA='asahi-battery|mt7xxx-firmware|realtek-firmware|atheros-firmware|iwlegacy-firmware|fprintd-pam'
 if [[ ${1:-} == --power ]]; then power; exit; fi
 skip='^$'; [[ -z $(power) ]] || skip='^tuned-ppd$'
+[[ $("$(dirname "$(realpath "$0")")/../hypr/scripts/platform" remix) != aurora ]] || skip+="|^($AURORA)$"
 cat "$@" | grep -vE '^\s*(#|$)' | grep -vE "$skip" || true

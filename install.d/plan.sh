@@ -25,7 +25,7 @@ show_plan() {
   else adds="no packages: they are all here already"; fi
   apps=$(chosen_names app); other=$(chosen_names other)
   printf '\n%sNightdrive installer%s: %s\n' "$c_head" "$c_0" "$machine_desc"
-  (( wrong_version )) && warn "Made for Fedora 44; this is $os_name. It may not work here."
+  (( wrong_version )) && warn "Made for Fedora 44 and 45; this is $os_name. It may not work here."
   title "What happens"
   row "Adds" "$adds" \
     ${apps:+"Nightdrive's apps: $apps"} ${other:+"and: $other"}
@@ -39,7 +39,7 @@ show_plan() {
   (( to_graphical )) && row "" "the computer boots to it, not to a text console"
   (( splash )) && row "Boot" "Nightdrive's boot splash, the GRUB menu hidden (--no-splash)"
   [[ -z $kb_set ]] || row "Keyboard" "$kb_set"
-  (( kb_ask && dry )) && row "Keyboard" "asks for the layout (still Asahi Minimal's us)"
+  (( kb_ask && dry )) && row "Keyboard" "asks for the layout (still the image's us)"
   case $ssh in
     off) row "SSH" "turned off: Fedora Minimal has it on, and nobody is using it here. Settings > Remote login turns it on" ;;
     on) row "SSH" "$(ssh_rules)" ;;
@@ -53,6 +53,7 @@ show_plan() {
   [[ -z $power ]] || row "Power" "$power stays, in place of the tuned-ppd Nightdrive would install"
   (( mako )) && row "mako" "turned off: Nightdrive shows the notifications itself"
   (( other_dm )) && row "GTK apps" "get Nightdrive's fonts, icons and dark colours, in your other desktop too"
+  [[ $remix != aurora ]] || row "Aurora" "its kernel, Mesa, boot loader and speaker protection stay its own"
   if (( remove && ${#removable[@]} )); then row "Removes" "${removable[*]}" "and what needs them"
   else row "Removes" "nothing: your packages, apps and files stay"; fi
   row "Yours" "settings Nightdrive has its own for (~/.config/hypr, kitty…) move to NAME.bak-TIME. The end lists them"

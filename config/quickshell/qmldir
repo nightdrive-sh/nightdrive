@@ -1,5 +1,6 @@
 singleton Icons 1.0 Icons.qml
 singleton Theme 1.0 Theme.qml
+singleton AppEnv 1.0 AppEnv.qml
 Sh 1.0 Sh.qml
 ShQueue 1.0 ShQueue.qml
 NdSettings 1.0 NdSettings.qml

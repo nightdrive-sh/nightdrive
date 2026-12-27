@@ -131,7 +131,7 @@ usage() {
   row "preview login"            "The login screen, without locking (Esc closes)"
   row "preview lock-saver [STYLE]" "The lock's screensaver (saver, rain or clock; else the chosen style), without locking"
   section "For developers"
-  row "platform [WHAT]"          "What this runs on: arch, name, machine, gpu, keyboard, pagesize"
+  row "platform [WHAT]"          "What this runs on: arch, name, machine, remix, gpu, keyboard, pagesize"
   row "unit-failed list|log UNIT" "Nightdrive's services failing now, or one's log (in Logs when installed)"
   row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots, whether it needs a review), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, crash, soak, shot, ipc, vnc, down, list"

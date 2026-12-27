@@ -8,6 +8,7 @@
 # With several windows (1Password's main window + Settings) the most recently focused one is picked, and if it is in the
 # background, all of the app's hidden windows come along, so none is left stranded in special:bg.
 # LAUNCH_HIDDEN=1 (autostart's background apps): only launch, leave the new window where it opens (special:bg).
+[[ -z ${NIGHTDRIVE_SHELL_SOFTWARE:-} ]] || unset QT_QUICK_BACKEND NIGHTDRIVE_SHELL_SOFTWARE   # the shell's alone (desktop-shell)
 pattern=$1; shift
 # A web app's class starts with its browser's name: any of them, as one moved to another browser (webapp-browser) keeps
 # its old window until that is closed. default-apps escapes the - too

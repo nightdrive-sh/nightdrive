@@ -1,0 +1,25 @@
+#!/bin/bash
+# The notch on Aurora (#6126): the display's full top edge, beside the camera, for the top bar. Asahi's kernel argument
+# (appledrm.show_notch=1, config/system/kernel-args) does nothing there: Aurora's kernel has a switch in sysfs, and its
+# own aurora-control sets it, keeps the choice (STATE) and applies it again before the login screen.
+#   aurora-notch check   exit 1 when it is to be turned on: a Mac with a notch, and no choice made yet
+#   aurora-notch on      turns it on, through aurora-control-helper (root), if check says so
+# A choice of the user's own (aurora-control notch off) is kept.
+set -euo pipefail
+NOTCH=${NIGHTDRIVE_NOTCH_SYSFS:-/sys/class/drm}          # these three replaced in tests
+STATE=${NIGHTDRIVE_NOTCH_STATE:-/var/lib/aurora/control/notch}
+HELPER=${NIGHTDRIVE_NOTCH_HELPER:-/usr/libexec/aurora/aurora-control-helper}
+
+wanted() {
+  [[ ! -e $STATE ]] && compgen -G "$NOTCH/card*-eDP-*/notch" >/dev/null
+}
+case ${1:-} in
+  check) ! wanted ;;
+  on)
+    wanted || exit 0
+    [[ -x $HELPER ]] || { echo "aurora-notch: no $HELPER (Aurora's aurora-control package)" >&2; exit 1; }
+    # As root in the tests' stand-in too would ask for a password
+    if [[ -n ${NIGHTDRIVE_NOTCH_HELPER:-} ]]; then "$HELPER" notch on; else sudo "$HELPER" notch on; fi
+    ;;
+  *) echo "usage: aurora-notch check|on" >&2; exit 2 ;;
+esac

@@ -11,6 +11,7 @@
 #
 # --wait keeps the window until Enter once the command has ended, and its last line says how it went: Done, or Failed with
 # the exit code (an install or an update; a fixed "Done" came after a failed one too, #4567). --hold is the terminal's own.
+[[ -z ${NIGHTDRIVE_SHELL_SOFTWARE:-} ]] || unset QT_QUICK_BACKEND NIGHTDRIVE_SHELL_SOFTWARE   # the shell's alone (desktop-shell)
 DIR=; CLASS=; HOLD=; WAIT=
 while (( $# )); do
   case $1 in

@@ -36,8 +36,8 @@ Fedora's own repositories have no Hyprland, so the installer takes it from Night
 it needs:
 
 - **Hyprland** and its packages
-- **Quickshell**, which the top bar runs on (Fedora 44's crashes on Hyprland 0.57)
-- **Ghostty**, and **wayvnc** for VNC Display (Fedora 44's is too old)
+- **Quickshell**, which the top bar runs on (Fedora's own crashes on Hyprland 0.57)
+- **Ghostty**, and **wayvnc** for VNC Display (Fedora's own is too old)
 
 Its signing key is checked by fingerprint before dnf trusts it. On an existing install `nightdrive update` asks for sudo
 once to set this up.

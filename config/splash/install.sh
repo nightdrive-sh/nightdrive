@@ -53,9 +53,11 @@ case ${1:-on} in
     sudo rm -f "$DROPIN" "$WAIT_DROPIN"; sudo systemctl daemon-reload
     sudo grub2-editenv - unset menu_auto_hide
     sudo "$here/../system/kernel-args" remove vt.global_cursor_default=0
-    sudo sed -i '/^DeviceScale=1$/d' "$CONF" 2>/dev/null || true
-    sudo plymouth-set-default-theme -R bgrt
-    echo "Done: Fedora's boot splash and GRUB menu are back."
+    # Aurora's own theme where it is installed (its desktop images); it draws in device pixels too
+    back=bgrt; [[ -d /usr/share/plymouth/themes/aurora ]] && back=aurora
+    [[ $back == aurora ]] || sudo sed -i '/^DeviceScale=1$/d' "$CONF" 2>/dev/null || true
+    sudo plymouth-set-default-theme -R "$back"
+    echo "Done: the boot splash from before ($back) and the GRUB menu are back."
     ;;
   *) echo "usage: $0 [on|off]" >&2; exit 2 ;;
 esac

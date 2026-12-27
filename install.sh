@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sets up this environment on Fedora 44: Fedora Asahi Remix's Minimal image on an Apple Silicon Mac (aarch64), the
+# Sets up this environment on Fedora 44 or 45: Fedora Asahi Remix's or Aurora's Minimal image on an Apple Silicon Mac, the
 # netinstall's "Fedora Custom Operating System" on a PC (x86_64) or in a virtual machine, or the KDE edition of
 # either (installs from before 25.10.2026: KDE stays, as a fallback session). Nightdrive adds what it needs
 # (packages.txt and the machine's packages-pc.txt or packages-asahi.txt) instead of removing a desktop's apps. Which
@@ -86,11 +86,11 @@ done
 
 # --- What would fail halfway, or go to the wrong home, stops here, before anything is changed ---
 (( EUID )) || die "Run this as your own user, not root: sudo asks for the password when it's needed."
-command -v dnf >/dev/null || die "Nightdrive installs on Fedora 44 (dnf not found)."
+command -v dnf >/dev/null || die "Nightdrive installs on Fedora 44 or 45 (dnf not found)."
 [[ ! -e /run/ostree-booted ]] || die "This is an atomic Fedora (Silverblue, Kinoite…): its system can't be changed the way Nightdrive needs." \
-  "Use a regular Fedora 44: https://nightdrive.sh"
+  "Use a regular Fedora 44 or 45: https://nightdrive.sh"
 os_name=$(. /etc/os-release; echo "$PRETTY_NAME"); wrong_version=0
-[[ $(. /etc/os-release; echo "$ID $VERSION_ID") == @(fedora|fedora-asahi-remix)" 44" ]] || wrong_version=1
+[[ $(. /etc/os-release; echo "$ID $VERSION_ID") == @(fedora|fedora-asahi-remix)" "@(44|45) ]] || wrong_version=1
 
 pkgs() { grep -vE '^\s*(#|$)' "$1" | tr '\n' ' '; }
 # packages.txt's for this machine (config/system/packages): without tuned-ppd where TLP or power-profiles-daemon has its
@@ -114,6 +114,7 @@ other_dm=$(systemctl list-unit-files --no-legend plasmalogin.service sddm.servic
 # --- The machine: asahi | pc | vm, its display adapters and the keyboard layout Fedora's installer set ---
 platform="$repo/config/hypr/scripts/platform"
 [[ -n $machine ]] || machine=$("$platform" machine)
+remix=$("$platform" remix)   # aurora | asahi | "": whose kernel, Mesa and speaker protection a Mac has; those stay
 gpus=$("$platform" gpu)
 read -r kb_layout kb_variant _ <<<"$("$platform" keyboard)"
 # The keyboard layout: Asahi Minimal's first boot doesn't ask for it and leaves it us, and the password is typed with it
@@ -135,7 +136,7 @@ elif [[ $machine == asahi && $kb_layout == us && -z ${kb_variant:-} && -t 0 ]] \
 fi
 if (( kb_ask && !dry )); then
   title "Keyboard layout"
-  echo "Fedora Asahi Remix leaves it us, and the login screen's password is typed with it. Type the layout and"
+  echo "$os_name leaves it us, and the login screen's password is typed with it. Type the layout and"
   echo "its variant, e.g. \"fi mac\", \"de mac\", \"gb mac\" (the Mac variants), or press Enter to keep us."
   while true; do
     read -rp "Keyboard layout: " kb_a kb_b _
@@ -157,12 +158,12 @@ kb_lua="hl.config({ input = { kb_layout = \"$kb_layout\", kb_variant = \"$kb_var
 # NVIDIA: Hyprland needs the proprietary driver (nouveau is too slow and lacks features); a PC only, a VM has its own adapter
 [[ $machine == pc && " $gpus " == *" nvidia "* ]] || nvidia=0
 case $machine in
-  asahi) machine_desc="Apple Silicon Mac (Fedora Asahi Remix, $kb_desc)" ;;
+  asahi) machine_desc="Apple Silicon Mac ($([[ $remix == aurora ]] && echo "Aurora" || echo "Fedora Asahi Remix"), $kb_desc)" ;;
   vm)    machine_desc="virtual machine ($kb_desc)" ;;
   *)     machine_desc="PC ($(uname -m)${gpus:+, graphics: $gpus}, $kb_desc)" ;;
 esac
-# The machine's own packages (packages-pc.txt, packages-asahi.txt; a VM has none)
-own_pkgs=$repo/packages-$machine.txt; [[ -f $own_pkgs ]] || own_pkgs=""
+# The machine's own packages (packages-pc.txt, packages-asahi.txt; a VM has none, nor is any of them for Aurora)
+own_pkgs=$repo/packages-$machine.txt; [[ -f $own_pkgs && -n $("$repo/config/system/packages" "$own_pkgs") ]] || own_pkgs=""
 # Under QEMU/KVM (Garage, GNOME Boxes, virt-manager, UTM) its guest agent, which Fedora Minimal lacks: without it the host
 # can't shut the VM down (the power button it falls back to is Nightdrive's to ignore) or set its clock (#1577)
 guest_agent=0
@@ -198,7 +199,7 @@ mako=0; [[ $(systemctl --user list-unit-files --no-legend mako.service 2>/dev/nu
 
 # --- What a Mac seldom uses (packages-remove-asahi.txt) of what this system has: removed only with --remove-unused ---
 removable=()
-[[ $machine != asahi ]] || read -ra removable <<<"$(installed $(pkgs "$repo/packages-remove-asahi.txt"))"
+[[ $machine != asahi ]] || read -ra removable <<<"$(installed $("$repo/config/system/packages" "$repo/packages-remove-asahi.txt"))"
 
 # --- The optional parts (install.d/parts.sh), and what will happen (install.d/plan.sh) ---
 read_parts "$base"
@@ -384,9 +385,14 @@ else "$repo/setup-claude.sh" || look+=("Claude Code isn't installed. Run again: 
 
 phase "System settings"
 if [[ $machine == asahi ]]; then
-  step "Notch: the display uses the full top edge (appledrm.show_notch=1, from the next boot)"
-  # For the kernels to come too, not only the boot entries there are now (#5566)
-  sudo "$repo/config/system/kernel-args" add appledrm.show_notch=1
+  if [[ $remix == aurora ]]; then
+    step "Notch: the display uses the full top edge (aurora-control notch on)"
+    "$repo/config/system/aurora-notch" on || look+=("The notch wasn't turned on. Run: aurora-control notch on")
+  else
+    step "Notch: the display uses the full top edge (appledrm.show_notch=1, from the next boot)"
+    # For the kernels to come too, not only the boot entries there are now (#5566)
+    sudo "$repo/config/system/kernel-args" add appledrm.show_notch=1
+  fi
   step "Trackpad: palm rejection (from the next login)"
   "$repo/config/system/libinput-quirks"
 fi

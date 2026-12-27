@@ -4,6 +4,8 @@
 #   platform arch      aarch64 | x86_64 | … (Flatpak's arch name: the one Flathub's builds use)
 #   platform name      asahi (Apple Silicon) | generic
 #   platform machine   asahi (Apple Silicon Mac) | vm (virtual machine) | pc (anything else: a PC, an Intel Mac)
+#   platform remix     aurora (Aurora Fedora Remix) | asahi (Fedora Asahi Remix) | "" (plain Fedora): whose kernel, Mesa and
+#                      speaker protection an Apple Silicon Mac has. machine stays asahi on both
 #   platform gpu       the display adapters' vendors, e.g. "nvidia" or "intel nvidia" (a laptop with both); "" if none
 #   platform keyboard  the system's keyboard layout and variant (localectl, set by Fedora's installer), e.g. "fi" or "us intl"
 #   platform pagesize  memory page size in bytes (16384 on Asahi: some apps break on it)
@@ -11,11 +13,20 @@ set -euo pipefail
 
 arch() { flatpak --default-arch 2>/dev/null || uname -m; }
 # The device tree names the hardware: Apple Silicon Macs have "apple,arm-platform" (x86 PCs have no device tree)
-name() { if tr '\0' '\n' 2>/dev/null < /proc/device-tree/compatible | grep -qx 'apple,arm-platform'; then echo asahi; else echo generic; fi; }
+COMPATIBLE=${NIGHTDRIVE_COMPATIBLE:-/proc/device-tree/compatible}   # both replaced in tests
+OS_RELEASE=${NIGHTDRIVE_OS_RELEASE:-/etc/os-release}
+name() { if tr '\0' '\n' 2>/dev/null < "$COMPATIBLE" | grep -qx 'apple,arm-platform'; then echo asahi; else echo generic; fi; }
 machine() {
   if [[ $(name) == asahi ]]; then echo asahi
   elif systemd-detect-virt --vm --quiet 2>/dev/null; then echo vm
   else echo pc; fi
+}
+# Aurora by its os-release, or by its platform package: a Fedora Asahi Remix that took Aurora's packages may keep its name.
+# Not by the device tree, which is the same on both
+remix() {
+  if grep -qsxE 'VARIANT_ID="?aurora"?' "$OS_RELEASE" || rpm -q aurora-platform-core >/dev/null 2>&1; then echo aurora
+  elif [[ $(name) == asahi ]]; then echo asahi
+  else echo ""; fi
 }
 # The PCI display controllers (class 0x03…) by vendor, read from sysfs (no lspci needed), so an NVIDIA card is found before
 # its driver is installed. Apple Silicon's GPU isn't on PCI: "".
@@ -46,8 +57,9 @@ case ${1:-} in
   arch) arch ;;
   name) name ;;
   machine) machine ;;
+  remix) remix ;;
   gpu) gpu ;;
   keyboard) keyboard ;;
   pagesize) getconf PAGESIZE ;;
-  *) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

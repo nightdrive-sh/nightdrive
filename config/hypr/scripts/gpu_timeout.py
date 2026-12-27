@@ -49,7 +49,12 @@ def faults(text):
         said = f"{got.get('reason', '?')} {kind} in vm_slot {got.get('vm_slot', '?')} by {got.get('unit', '?').rstrip('(')} at {got.get('address', '?')}"
         if said not in out:
             out.append(said)
-    return len(re.findall(r"^asahi .*GPU timeout", text, re.M)), out
+    # Aurora's say which of the program's memories (asid) it was, on the line itself
+    for asid in re.findall(gpu_log.AURORA + r"watchdog gave up on a \w+ command of ((?:asid|owner) \d+)", text, re.M):
+        said = f"gave up on a command of {asid}"
+        if said not in out:
+            out.append(said)
+    return len(re.findall(r"^asahi .*GPU timeout|" + gpu_log.AURORA + r"(?:GPU timeout|watchdog gave up on a)", text, re.M)), out
 
 
 def tell_fault(at):
