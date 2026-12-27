@@ -7,7 +7,8 @@
 const written = new WeakMap();       // a line's element → its HTML as written
 
 // What it takes to make box show html: { at, apply }. at: the first line there now that goes or gets a new one before
-// it, Infinity when nothing changes; apply() does it
+// it, Infinity when nothing changes; apply() does it; now(el): the line that is el's after it: itself, or the one written
+// in its place (a text with its pictures come), null when it only went
 export function changes(box, html) {
   const t = document.createElement("template");
   t.innerHTML = html;
@@ -33,7 +34,18 @@ export function changes(box, html) {
     return old[at];
   });
   const stays = new Set(lines);
+  function now(el) {
+    if (stays.has(el)) return el;
+    // Between the nearest lines before and after it that stay: as many there as were, or more after them, is each in place
+    const k = old.indexOf(el);
+    let p = k, n = k;
+    while (p >= 0 && !stays.has(old[p])) p--;
+    while (n < old.length && !stays.has(old[n])) n++;
+    const from = p < 0 ? 0 : lines.indexOf(old[p]) + 1, to = n < old.length ? lines.indexOf(old[n]) : lines.length;
+    return k >= 0 && to - from >= n - p - 1 ? lines[from + k - p - 1] : null;
+  }
   return {
+    now,
     at: a === old.length && a === next.length ? Infinity : a,
     apply() {
       for (const el of [...box.childNodes]) if (!stays.has(el)) el.remove();

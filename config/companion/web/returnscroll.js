@@ -27,6 +27,8 @@ const alike = q => [...document.querySelectorAll(q)].filter(el => !el.closest(OU
 const find = ({ q, n }) => { try { return alike(q)[n]; } catch { return null; } };
 
 export function spots() {
+  // The next page has a conversation as the computer gives it, without the lines kept while it was read back (keptlines.js)
+  for (const box of document.querySelectorAll(".te-box")) box.firstElementChild.dispatchEvent(new Event("nightdrive:unkept"));
   const scrolls = [], words = [];
   for (const el of document.body.querySelectorAll("*")) {
     if (!(el.scrollTop > 0) || el.matches("textarea") || el.closest(OUT)) continue;

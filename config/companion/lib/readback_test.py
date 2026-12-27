@@ -107,6 +107,52 @@ step.rest = async () => {
   under.dispatchEvent(new Event("touchend", { bubbles: true }));
   await sleep(300);
   out.letGo = gap();
+  // the finger goes on a little after a line came under it: no wish to read back; up from there is one
+  const last = () => log.lastElementChild, touch = (el, what) => el.dispatchEvent(new Event(what, { bubbles: true }));
+  const under2 = async (by, px = 100) => {
+    await start();
+    const el = last();
+    touch(el, "touchstart");
+    list.push(`<div class="msg claude" id="came" style="height: ${px}px">came</div>`); draw(); await frame();
+    for (let i = 0; i < 5; i++) { scroll(log.scrollTop + by); await frame(); await frame(); }
+    touch(el, "touchend"); await sleep(300);
+    return te.following() ? px > 600 ? place("came") : gap() : null;
+  };
+  out.under = [await under2(-2), await under2(2), await under2(-40), await under2(-2, 900), await under2(2, 900)];
+  // another finger, not on the log, when this one goes
+  await start();
+  const f = new Event("touchend", { bubbles: true }); f.touches = [{ target: document.body }];
+  touch(last(), "touchstart"); last().dispatchEvent(f); await sleep(200);
+  list.push(line("free")); draw(); await frame(); await frame();
+  out.other = gap();
+  // the conversation is another, short one: it shows, no room under it
+  await start(); await back(1500);
+  list = [line("only")]; draw(); await frame(); await frame();
+  out.short = [place("only"), log.clientHeight, log.scrollTop, te.following()];
+  // the line read is itself drawn anew, taller: it grows down
+  await start(); await back(1500);
+  list[30] = line("tall", 400); te.write(list.join("")); scroll(document.getElementById("tall").offsetTop + 100); await frame(); await sleep(250);
+  at = place("tall"); list[30] = line("taller", 500); draw(); await frame();
+  out.itself = place("taller") - at;
+  document.getElementById("taller").outerHTML = line("own", 700); await frame(); await frame();
+  out.byItself = place("own") - at;
+  // the glide of the ↓ stopped by a mouse: what comes then leaves it there
+  await start(); await back(2500);
+  document.querySelector(".te-go").click(); await sleep(80);
+  touch(log, "pointerdown"); const stopped = log.scrollTop;
+  await frame(); list.push(line("after")); draw(); await sleep(250);
+  out.stopped = [log.scrollTop - stopped, te.following()];
+  // words selected while lines wait for the finger: the newest are drawn, not those that waited
+  await start(); await back(1500);
+  const top = [...log.children].find(e => place(e.id) >= 0);
+  touch(top, "touchstart");
+  list = list.slice(1); draw();                                   // waits
+  getSelection().selectAllChildren(top);
+  list.push(line("newest")); draw();
+  touch(top, "touchend"); await sleep(300);
+  getSelection().removeAllRanges(); await sleep(600);
+  out.selected = [!!document.getElementById("newest"), !!document.getElementById("l0")];
+  await start();
   // the lines that stay are the same elements: their pictures don't load again
   const kept = document.getElementById("l40");
   list.push(line("last")); draw();
@@ -222,6 +268,29 @@ class ReadBackPartsTest(unittest.TestCase):
         self.assertGreater(gap, 40, self.rest)
         self.assertFalse(there, self.rest)
         self.assertLess(self.rest["letGo"], 2, self.rest)
+
+    def test_what_comes_under_a_finger_at_the_end_is_followed(self):
+        a_bit_up, down, up, long_up, long_down = self.rest["under"]
+        self.assertLess(a_bit_up, 2, self.rest)
+        self.assertLess(down, 2, self.rest)
+        self.assertIsNone(up, self.rest)                    # 200 px up: read back
+        for start in (long_up, long_down):
+            self.assertTrue(0 <= start <= 8, self.rest)     # a long answer from its first line
+        self.assertLess(self.rest["other"], 2, self.rest)
+
+    def test_another_conversation_shows(self):
+        top, height, scroll, following = self.rest["short"]
+        self.assertEqual([top, height, scroll, following], [4, 600, 0, True], self.rest)
+
+    def test_the_line_read_grows_down(self):
+        self.assertLess(abs(self.rest["itself"]), 1, self.rest)
+        self.assertLess(abs(self.rest["byItself"]), 1, self.rest)
+
+    def test_a_stopped_glide_stays(self):
+        self.assertEqual(self.rest["stopped"], [0, False], self.rest)
+
+    def test_the_newest_lines_win_over_those_that_waited(self):
+        self.assertEqual(self.rest["selected"], [True, False], self.rest)
 
     def test_a_line_that_stays_is_the_same_element(self):
         self.assertTrue(self.rest["same"])

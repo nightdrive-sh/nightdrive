@@ -194,6 +194,7 @@ export function threadView(el, src = TASK) {
     }
   }
 
+  log.addEventListener("nightdrive:unkept", () => draw({ reading: false }));
   el.addEventListener("click", e => {
     const b = e.target.closest("button[data-steps]");
     if (!b) return;

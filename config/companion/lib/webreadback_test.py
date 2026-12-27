@@ -147,6 +147,12 @@ COMMON = f"const TASK = {TASK}, SESSION = '{SESSION}', STEPS = {len(STEPS)};" + 
       o.came = log.textContent.includes("Fourth line 1.");
       if (how === "finger") { p.dispatchEvent(new Event("touchend", { bubbles: true })); await sleep(300); }
       await until("the last", () => log.textContent.includes("Fourth line 1."));
+      if (what === "middle") {
+        // before the page's own Reload (returnscroll.js): the lines the next page will have, and no others
+        const was = place(said);
+        log.dispatchEvent(new Event("nightdrive:unkept"));
+        o.unkept = { first: log.textContent.includes("Q0 asked."), moved: Math.abs(place(said) - was) };
+      }
       // read on to the end: the newest shows, and what comes is followed again
       scroll(log.scrollHeight);
       await frame(); await sleep(250); await frame();
@@ -291,6 +297,12 @@ class ReadBackTest(unittest.TestCase):
 
     def test_no_scroll_is_written_under_a_finger(self):
         self.assertEqual(self.bad(lambda s: s["writes"], "finger"), "")
+
+    def test_a_reload_finds_the_same_lines(self):
+        self.assertEqual(self.bad(lambda s: "unkept" in s and s["unkept"]["moved"] >= 1 and s["unkept"]), "")
+        for (engine, view), seen in self.seen.items():
+            if view in ("pm", "session"):                   # those the computer gives the newest lines only
+                self.assertFalse(seen["middle still"]["unkept"]["first"], (engine, view))
 
     def test_the_new_lines_are_at_the_end(self):
         self.assertEqual(self.bad(lambda s: not s["came"] and "not there while read back", "still"), "")

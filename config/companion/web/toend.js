@@ -43,7 +43,8 @@ export function toEnd(log) {
   // held: the message whose start is kept at the top in place of the log's end, while following
   const starts = answerStart(log);
   let held = null;
-  let waits = null, late = false;      // while the log moves: the lines that wait for its rest, and that its end does
+  // While the log moves: the lines that wait for its rest; late: its end waits too, { from: the scroll then, held: then }
+  let waits = null, late = null;
   const place = readBack(log, () => {
     if (waits !== null) return write(waits);
     if (late) pin();
@@ -63,26 +64,29 @@ export function toEnd(log) {
   const pin = () => {
     if (!log.clientHeight) return;       // out of sight: seen to once it is back, which its size tells
     if (glide) return check();           // its last step comes here again, and sees what came meanwhile
-    const came = starts.look();          // also when nothing follows: what came meanwhile isn't new later
+    const came = starts.look(), before = held;       // also when nothing follows: what came meanwhile isn't new later
     if (held && !starts.has(held)) held = null;       // folded into its turn's steps by a newer text
     if (following) {
       held ||= came;
-      late = place.held();               // not under a finger: once it is let go and rests
-      if (late) return check();
+      if (place.held()) {                // not under a finger: once it is let go and rests
+        late ||= { from: log.scrollTop, held: before };
+        return check();
+      }
+      late = null;
       place.noRoom();
       place.set(held ? starts.top(held) : log.scrollHeight);
     } else place.settle();
     check();
   };
 
-  function stop() { if (glide) { cancelAnimationFrame(glide); glide = 0; following = atEnd(); check(); } }
+  function stop() { if (glide) { cancelAnimationFrame(glide); glide = 0; following = atEnd(); place.mark(); check(); } }
   // The log moves to its end now, whatever moved it: the lines that waited are drawn
   function free() {
     stop();
     place.calm();
     held = null;
     following = true;
-    late = false;
+    late = null;
     if (waits !== null) write(waits);
   }
   function go() {
@@ -108,6 +112,14 @@ export function toEnd(log) {
     // Up lets go, the end follows again. A scroll that comes late for a pin the log has since outgrown is neither:
     // it didn't move up, so following stays as it was
     const top = log.scrollTop, by = place.scrolled();
+    // What came under the finger isn't in sight yet: the end is where it was then, unless one goes up from that, or
+    // reads on in a long answer that came
+    if (late && !late.held) {
+      if (top > late.from - AT_END_PX && !(held && top > starts.top(held) + 2)) return check();
+      held = late = null;
+      following = atEnd();
+      return check();
+    }
     if (held) {
       // its own place, or as far down as a log made taller lets it: no scroll of the user's
       if (!held.el.isConnected || Math.abs(top - starts.top(held)) < 2) return check();
@@ -133,17 +145,17 @@ export function toEnd(log) {
   // The log's lines as html; still: the scroll stays, whatever changes over what is read (a fold opened in place, a tap
   // of the user's). Read back, or under a finger, what would move the line in view waits; words selected in it too
   function write(html, { still = false } = {}) {
-    if (holds(log, () => write(html))) return;
+    if (holds(log, () => write(html, { still }))) { waits = null; return; }        // an older one that waited is out of date
     const lines = changes(log, html), moving = place.held() || (!following && place.moves());
     if (moving && !still && log.clientHeight && lines.at <= place.first()) { waits = html; return; }
     waits = null;
     if (still) {
-      place.keep(lines.apply, true);
+      place.keep(lines.apply, lines.now, true);
       moved();
     } else if (following && !place.held()) {
       lines.apply();
       pin();
-    } else place.keep(lines.apply);
+    } else if (!place.keep(lines.apply, lines.now)) following = atEnd();      // another conversation, or a new one
   }
 
   function moved() { place.calm(); held = null; following = atEnd(); check(); }

@@ -39,11 +39,7 @@ export function readBack(log, rested) {
       marks.push([log.children[i], at - top]);
     }
   }
-  // How far the first of them still there has moved
-  function moved() {
-    const m = marks.find(([el]) => el.parentElement === log);
-    return m ? m[0].getBoundingClientRect().top - edge() - m[1] : 0;
-  }
+  const off = m => m[0].getBoundingClientRect().top - edge() - m[1];       // how far a mark's line has moved
   function setRoom(px) {
     if (px === room) return;
     log.style.paddingBottom = "";
@@ -72,9 +68,9 @@ export function readBack(log, rested) {
     clearTimeout(timer);
     timer = 0;
     // Heard where it began: a line drawn anew under the finger is out of the log, and its end would never come here.
-    // One the app goes to the background under may have none
+    // One the app goes to the background under may have none. A finger elsewhere on the screen isn't this one
     const up = u => {
-      if (u.touches?.length) return;
+      if ([...(u.touches || [])].some(x => x.target === e.target || log.contains(x.target))) return;
       for (const ev of ["touchend", "touchcancel"]) e.target.removeEventListener(ev, up);
       document.removeEventListener("visibilitychange", up);
       finger = false;
@@ -110,37 +106,47 @@ export function readBack(log, rested) {
       last = log.scrollTop;
       mark();
     },
+    mark,
     noRoom: () => setRoom(0),
-    // change() run with what is read staying where it is; still: with the scroll staying instead
-    keep(change, still = false) {
-      if (!log.clientHeight) return change();
+    // change() run with what is read staying where it is; still: with the scroll staying instead. now(line): the line that
+    // is it after (keeplines.js). false when nothing that was in view is there any more: what is there now shows
+    keep(change, now, still = false) {
+      if (!log.clientHeight) { change(); return true; }
       const moving = moves(), top = log.scrollTop, height = log.clientHeight;
       if (!moving && !still && !marks.length) mark();
       // More room than any scroll takes while it changes: nothing takes it up, not even words WebKit lays out as no
       // height at first (keepplace.js, #5890)
       setRoom(Math.ceil(top + height));
       change();
-      const real = log.scrollHeight - room, to = Math.max(0, moving || still ? top : top + moved());
-      setRoom(still ? 0 : Math.max(0, Math.ceil(to + height - real)));
-      if (!moving && Math.abs(log.scrollTop - to) >= .5) log.scrollTop = to;
-      if (moving) return;
+      const real = log.scrollHeight - room;
+      let lead = null;
+      if (!moving && !still) for (const [el, at] of marks) if ((lead = now(el))) { lead = [lead, at]; break; }
+      const lost = !moving && !still && !lead;
+      const to = Math.max(0, lead ? top + off(lead) : lost ? Math.min(top, real - height) : top);
+      // (more than the log's own height would make it taller)
+      setRoom(still || lost ? 0 : Math.max(0, Math.min(height - 40, Math.ceil(to + height - real))));
+      if (moving) return true;
+      if (Math.abs(log.scrollTop - to) >= .5) log.scrollTop = to;
       last = log.scrollTop;
-      if (still) mark(); else remark();
+      remark(lead);
+      return !lost;
     },
     // Something got another size by itself (a picture loaded over it): as keep()
     settle() {
       if (moves() || !log.clientHeight) return;
-      const by = moved();
+      // The first itself drawn anew (a card opened by its own, addedcard.js): it grew in its place, nothing over it did
+      const lead = marks[0];
+      if (lead?.[0].parentElement !== log) return mark();
+      const by = off(lead);
       if (Math.abs(by) < 1) return;
       log.scrollTop += by;
       last = log.scrollTop;
-      remark();
+      remark(lead);
     },
   };
 
-  // The marks after a change: the first that stayed keeps the place it had, or what a pixel can't say would add up
-  function remark() {
-    const was = marks.find(([el]) => el.parentElement === log);
+  // The marks after a change: was, the one kept in place, has the place it had, or what a pixel can't say would add up
+  function remark(was) {
     mark();
     const now = was && marks.find(([el]) => el === was[0]);
     if (now && Math.abs(now[1] - was[1]) < 1) for (const m of marks) m[1] += was[1] - now[1];

@@ -56,6 +56,7 @@ export function openDetail(id, was = null) {
   // pictures, folds and a keyboard, and lets go only when scrolled up (#4992)
   const te = view.te = toEnd(box);
   view.bar = writeBar(el.querySelector(".dbottom"), id, { atEnd: te.following, toEnd: te.pin });
+  box.addEventListener("nightdrive:unkept", () => { if (view?.el === el && view.logSig) draw(false, false, false); });
   el.addEventListener("click", e => {
     if (e.target.closest(".dhead [data-back]")) return close();
     const n = refAt(e);
@@ -146,13 +147,13 @@ function working() {
   return s?.state === "working" && !s.question;
 }
 
-// first: from its end, or where it was read (view.at); still: a fold opened in place
-function draw(first, still = false) {
+// first: from its end, or where it was read (view.at); still: a fold opened in place; reading: what shows stays (keptlines.js)
+function draw(first, still = false, reading = !first && view.te.reading()) {
   const box = view.el.querySelector(".log"), back = first && view.at !== null;
   view.live = live();
   view.working = working();
   const sent = pendingHTML(view.id);       // your words on their way, after all the log has
-  const { log, held } = view.kept.of(view.log, back || (!first && view.te.reading()));
+  const { log, held } = view.kept.of(view.log, back || reading);
   view.te.write(((logHTML(log, { live: view.live, open: view.open, held, text: isRun(view.id) ? taskLine : line }) + sent)
     || '<div class="msg tool">Nothing said yet</div>') + (view.working ? workingHTML() : ""), { still: first || still });
   if (back) { box.scrollTop = view.at; view.at = null; view.te.moved(); }
