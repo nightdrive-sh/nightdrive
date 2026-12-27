@@ -54,6 +54,8 @@ FloatingWindow {
                    text: "Suihkuturbiinimekaanikko" }
         Headline { id: over; y: 700; width: 100; size: 40; minSize: 15; room: 40; family: ty.display
                    text: "Hills and harbours of the quiet northern coast in the long winter" }
+        Headline { id: rtl; y: 400; x: 300; width: 230; size: 20; room: 200; family: ty.display
+                   text: "\u05db\u05d5\u05ea\u05e8\u05ea \u05e2\u05d1\u05e8\u05d9\u05ea" }
     }
     Timer {
         running: true; interval: 900
@@ -61,6 +63,7 @@ FloatingWindow {
             r.saveToFile("%(out)s/shot.ppm")
             const of = h => ({ size: h.fitted, lines: h.lines, height: h.contentHeight, room: h.room })
             console.warn("FACTS " + JSON.stringify({ many: of(many), word: of(word), over: of(over),
+                sides: [rtl.align === Text.AlignRight, many.align === Text.AlignLeft],
                 heroes: [0, 1, 2].map(i => heroes.itemAt(i).height), cards: [0, 1, 2].map(i => cards.itemAt(i).height) }))
             Qt.quit()
         })
@@ -129,6 +132,9 @@ class HeadlineLines(unittest.TestCase):
         over = self.facts["over"]
         self.assertEqual((over["size"], len(over["lines"])), (15, 2), over)
         self.assertTrue(over["lines"][-1].endswith("long winter"), over)       # elided there
+
+    def test_a_right_to_left_headline_stands_at_the_right(self):
+        self.assertEqual(self.facts["sides"], [True, True])
 
 
 if __name__ == "__main__":

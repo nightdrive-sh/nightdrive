@@ -14,7 +14,8 @@ Item {
     property int minSize: size
     property real ratio: 1.12
     property real room: 0                   // the height it may take
-    property int align: Text.AlignLeft
+    // Its own side unless told: the right for Hebrew or Arabic, one for all its lines, by the whole headline's direction
+    property int align: probe.effectiveHorizontalAlignment
     property color color: "white"
 
     property int fitted: size               // the size it got

@@ -27,6 +27,8 @@ APP_GLOBS = [
 ]
 
 EDITOR = re.compile(r"\b(TextEdit|TextInput)\s*\{")
+# Never shown, only there to measure with: nothing in it is ever selected
+MEASURES = {"plugins/reader/app/Headline.qml"}
 # What may follow `selectionColor:`: the kit's colour, or the mail paper's light one beside it
 SELECTION = re.compile(r"selectionColor:[^\n;]*\b(textSel|paperSelection)\b")
 SELECTED_TEXT = re.compile(r"selectedTextColor:[^\n;]*\b(textSelText|paperText)\b")
@@ -69,6 +71,8 @@ class SelectionColour(unittest.TestCase):
     def test_every_editor_takes_the_kits_colour(self):
         wrong = []
         for path, line, body in editors():
+            if str(path) in MEASURES:
+                continue
             if not SELECTION.search(body):
                 wrong.append(f"{path}:{line} selectionColor is not c.textSel")
             elif not SELECTED_TEXT.search(body):
