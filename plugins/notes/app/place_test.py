@@ -5,7 +5,6 @@ folder, a note renamed as Notes went is opened under its new name, and an empty 
 import json
 import os
 import sys
-import time
 import unittest
 from pathlib import Path
 
@@ -93,7 +92,8 @@ class Notes(placeapp.Case):
             self.file.write_text(json.dumps(kept))
             self.launch()
             self.assertTrue(until(lambda ask=ask: self.read() and (self.ipc(*ask, target="notes"), True)[1]))
-            time.sleep(1.5)
+            # The notes read and the kept place done with, however long that takes (#6167)
+            self.assertTrue(until(lambda note=note: self.read().get("ready") and self.read()["note"] == note), f"{self.read()}\n{self.log()}")
             now = self.still()
             self.assertEqual((now["note"], now["count"] > 2), (note, True), self.log())
 

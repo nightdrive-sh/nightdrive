@@ -85,6 +85,7 @@ class Row(Data, placeapp.Case):
         self.launch()
         self.assertTrue(until(lambda: self.read()), self.log())
         self.ipc("openView", "sound", "volume", "", target="settings")
+        self.assertTrue(until(lambda: self.read().get("row") == "volume"), f"{self.read()}\n{self.log()}")     # Sound's rows are read first (#6167)
         now = self.still()
         self.assertEqual((now["page"], now["row"]), ("sound", "volume"))
 

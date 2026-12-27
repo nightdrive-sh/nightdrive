@@ -52,6 +52,10 @@ class Data(placeapp.Base):
         self.assertEqual(p.returncode, 0, p.stderr)
         return json.loads(p.stdout)
 
+    def opened(self, title):
+        """The message picked is read by a command of its own, after the list (#6167)"""
+        self.assertTrue(until(lambda: self.read().get("open") == title), f"{self.read()}\n{self.log()}")
+
 
 class Archive(Data, placeapp.Case):
     def there(self, now):
@@ -74,6 +78,7 @@ class Archive(Data, placeapp.Case):
         self.restart()
         self.inbox("delete", self.ids[19])
         self.start()
+        self.opened("Message 27")
         now = self.still()
         self.assertEqual((now["view"], now["open"], now["count"], now["top"], now["y"]), ("archive", "Message 27", 27, 0, 0))
 
@@ -82,6 +87,7 @@ class Archive(Data, placeapp.Case):
         self.restart()
         self.launch()
         self.assertTrue(until(lambda: self.read() and (self.ipc("pick", self.ids[29], target="inbox"), True)[1]))
+        self.opened("Message 29")
         now = self.still()
         self.assertEqual((now["view"], now["open"], now["y"]), ("inbox", "Message 29", 0))
 
@@ -107,6 +113,7 @@ class Search(Data, placeapp.Round):
         self.ipc("search")
         self.assertTrue(until(lambda: self.read()["count"] == 12), self.read())
         self.ipc("pick", "4")
+        self.opened("Message 16")
         now = self.still()
         self.assertEqual(now["open"], "Message 16")
         return now

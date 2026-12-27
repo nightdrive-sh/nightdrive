@@ -106,6 +106,7 @@ class Group(Data, placeapp.Case):
         self.restart()
         self.launch()
         self.assertTrue(until(lambda: self.read() and (self.ipc("card", "a/7", target="contacts"), True)[1]))
+        self.assertTrue(until(lambda: self.read().get("ready")), self.log())       # the cards may still be read (#6167)
         now = self.still()
         self.assertEqual((now["source"], now["contact"], now["card"]), ("All contacts", "a/7", 0))
 
