@@ -11,6 +11,7 @@ QtObject {
     property int failed: 0
     property int peak: 0                  // the most there have been: what the bar is measured against
     property int looks: 0                 // how many looks in a row found some
+    property int none: 0                  // and how many none
     property bool shown: false
     readonly property bool stoppable: false
     readonly property bool busy: false

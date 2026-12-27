@@ -5,6 +5,7 @@
 
 const FAST = 5, SLOW = 40      // s: the speed over the last few seconds, and over the last minute or so
 const AGE = 6                  // s of copying before anything is told
+const STALL = 30               // s with nothing done: a drive that didn't answer, a suspend. Left out of the speed
 const ALIKE = 0.35             // the two speeds this near each other: steady
 
 function start() { return { at: 0, done: 0, age: 0, fast: 0, fastWeight: 0, slow: 0, slowWeight: 0, minutes: -1 } }
@@ -15,14 +16,14 @@ function _step(min) { return min < 20 ? 1 : min < 60 ? 5 : min < 600 ? 10 : 60 }
 function look(p, at, done, total) {
     if (!p.at) return Object.assign({}, p, { at: at, done: done })
     const dt = at - p.at
-    if (dt <= 0) return p
+    if (dt <= 0 || done === p.done) return p                 // stands still: what was told stays, and the wait counts later
+    if (dt > STALL) return Object.assign({}, p, { at: at, done: done })
     const now = Math.max(0, done - p.done) / dt
     const a = 1 - Math.exp(-dt / FAST), b = 1 - Math.exp(-dt / SLOW)
     const q = { at: at, done: done, age: p.age + dt, minutes: p.minutes,
                 fast: p.fast + a * (now - p.fast), fastWeight: p.fastWeight + a * (1 - p.fastWeight),
                 slow: p.slow + b * (now - p.slow), slowWeight: p.slowWeight + b * (1 - p.slowWeight) }
     const quick = q.fast / q.fastWeight, rate = rateOf(q)
-    if (rate <= 0) return q                                  // stands still: what was told stays
     if (q.minutes < 0 && (q.age < AGE || Math.abs(quick - rate) > ALIKE * rate)) return q
     q.minutes = _hold(q.minutes, Math.max(0, total - done) / rate / 60)
     return q

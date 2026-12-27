@@ -41,7 +41,7 @@ def mounted(text=None):
 
 
 def _drives():
-    """The drives as `netdrive list --json` gives them; none without the plugin, or when it doesn't answer"""
+    """The drives as `netdrive list --json` gives them; none without the plugin, None when it doesn't answer"""
     cmd = command()
     if not cmd:
         return []
@@ -49,15 +49,20 @@ def _drives():
         r = subprocess.run([cmd, "list", "--json"], capture_output=True, text=True, timeout=10)
         return json.loads(r.stdout).get("drives", [])
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        return []
+        return None
 
 
 def uploads():
     """[{name, path, left, failed}] of the mounted drives: how many files each has still to upload, from rclone's cache on
-    this disk to the drive (its whole queue, whoever put them there), and how many it couldn't"""
+    this disk to the drive (its whole queue, whoever put them there), and how many it couldn't. left is None when the
+    drive's rclone didn't say, and all of it None when Network Drives didn't: that isn't an empty queue"""
+    drives = _drives()
+    if drives is None:
+        return None
     now = mounted()
-    return [{"name": d["name"], "path": d["path"], "left": d.get("uploads", 0), "failed": d.get("failed_uploads", 0)}
-            for d in _drives() if now.get(d.get("path", "")) == d.get("name")]
+    return [{"name": d["name"], "path": d["path"], "left": d.get("uploads", 0) if d.get("answers", True) else None,
+             "failed": d.get("failed_uploads", 0)}
+            for d in drives if now.get(d.get("path", "")) == d.get("name")]
 
 
 def rows():
@@ -65,7 +70,7 @@ def rows():
     one that isn't mounted (stopped, or waiting for its host) as a row that mounts it"""
     now = mounted()
     out = []
-    for d in _drives():
+    for d in _drives() or []:
         is_mounted = now.get(d.get("path", "")) == d.get("name")
         out.append({"name": d["name"], "path": d["path"] if is_mounted else "", "device": PREFIX + d["name"],
                     "glyph": glyph(d, is_mounted), "unmount": is_mounted, "uploads": d.get("uploads", 0) if is_mounted else 0})

@@ -81,16 +81,22 @@ AppSidebar {
     }
 
     // The copies under way, at the foot: the places over them scroll when both don't fit
-    foot: Repeater {
-        model: ScriptModel { values: root.visible ? root.app.ops.shown : [] }
-        delegate: OpRow { c: root.c; app: root.app }
+    foot: ColumnLayout {
+        id: copies
+        Layout.fillWidth: true
+        spacing: 2
+        Repeater {
+            model: ScriptModel { values: root.visible ? root.app.ops.shown : [] }
+            delegate: OpRow { c: root.c; app: root.app }
+        }
     }
 
-    // Over the rows, the gaps between them and the free space under them, but not the title
+    // Over the rows, the gaps between them and the free space under them, but not the title nor the copies at the foot:
+    // a place scrolled out of sight lies under those, and a file let go on a copy would go there, into Trash even
     SidebarDrop {
         id: dropper
         parent: root                      // not the column's, which would lay it out as a row
-        y: root.contentTop - 8; width: root.width; height: root.height - y
+        y: root.contentTop - 8; width: root.width; height: root.height - y - (copies.implicitHeight > 0 ? copies.implicitHeight + root.bottomMargin : 0)
         c: root.c; app: root.app
         scrolls: root.overflows
         scrolledTo: root.scrolledTo

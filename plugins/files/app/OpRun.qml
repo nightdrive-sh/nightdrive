@@ -17,7 +17,7 @@ Process {
     property var last: null
     property string label: ""
     property var onProgress: null         // (d) for each progress line, as well: a card's own bar (#5169)
-    // Of what: { to, from } folders (from "" when they are many), or { what: a name }; count: the progress counts these
+    // Of what: { to, from } folders (from "" when they are many), or { what: a name, at: the folder it is made in }; count: the progress counts these
     // ("pictures"), not bytes
     property var about: ({})
 

@@ -31,9 +31,9 @@ def drives():
         return json.load(open(%(drives)r))
     except OSError:
         return []
-netdrives.uploads = lambda: [dict(d, failed=0) for d in drives()]
+netdrives.uploads = lambda: None if drives() == "no answer" else [dict(d, failed=0) for d in drives()]
 netdrives.rows = lambda: [{"name": d["name"], "path": d["path"], "device": "netdrive:" + d["name"], "glyph": "server",
-                           "unmount": True, "uploads": 0} for d in drives()]
+                           "unmount": True, "uploads": 0} for d in drives() if isinstance(d, dict)]
 runpy.run_path(%(lib)r + "/cli.py", run_name="__main__")
 """
 
@@ -48,7 +48,15 @@ class Ops(draftapp.Base):
             }
             function copy(from: string, into: string): void { instances.instances[0].ops.copy([from], into) }
             function stop(i: int): void { instances.instances[0].ops.shown[i].stop() }
-            function shut(): void { instances.instances[0].closed() }"""
+            function shut(): void { instances.instances[0].closed() }
+            // Where the sidebar takes drops down to, and where the first copy's row starts
+            function edges(): string {
+                const found = {}, walk = it => { for (let i = 0; it.children && i < it.children.length; i++) { const k = it.children[i], n = String(k).split("_")[0].split("(")[0]
+                    if ((n === "SidebarDrop" || n === "OpRow") && !found[n]) found[n] = [k.mapToItem(instances.instances[0].contentItem, 0, 0).y, k.height]
+                    if (k) walk(k) } }
+                walk(instances.instances[0].contentItem)
+                return JSON.stringify(found)
+            }"""
 
     def make(self):
         self.home = self.root / "home"
@@ -93,6 +101,10 @@ class Ops(draftapp.Base):
         rows = self.rows(2)
         self.assertEqual([r["title"] for r in rows], ["Copying to One", "Copying to Two"])
         self.assertEqual(self.read()["toast"], "")
+        told = self.ipc("edges")
+        self.assertTrue(told, self.log())
+        edges = json.loads(told)      # a file let go on a copy isn't dropped on a place scrolled under it
+        self.assertLessEqual(sum(edges["SidebarDrop"]), edges["OpRow"][0])
         self.assertTrue(until(lambda: " %" in self.read()["rows"][0]["status"]))
         self.assertNotIn(".jpg", rows[0]["title"] + rows[0]["status"])
         self.assertIn(["To", "~/One"], rows[0]["details"])
@@ -125,6 +137,11 @@ class Ops(draftapp.Base):
         self.assertTrue(until(lambda: [r["title"] for r in self.read()["rows"]] == ["Uploading to Files"], 25), self.read())
         row = self.read()["rows"][0]
         self.assertEqual((row["status"], row["stop"]), ("83 554 files left", False))
+        # No answer is not an empty queue: from the drive's rclone, then from Network Drives
+        for silent in (lambda: queue(None), lambda: self.drives.write_text('"no answer"')):
+            silent()
+            until(lambda: not self.read()["rows"], 6)
+            self.assertEqual([r["status"] for r in self.read()["rows"]], ["83 554 files left"])
         queue(0)
         self.rows(0)
         self.assertEqual(self.read()["toast"], "All uploaded to Files")

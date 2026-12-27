@@ -51,7 +51,7 @@ QtObject {
             else if (d.undo) remember({ undo: d.undo }, d.stopped ? "Stopped: " + s : s)
             else app.say(s)
             app.changed(d)
-            if (about && about.to && uploads) uploads.changedIn(about.to)
+            if (about && uploads) uploads.changedIn(about.to || about.at)
         }, label, null, about)
     }
     function remember(step, said, danger) {
@@ -85,11 +85,11 @@ QtObject {
     // c and ⏎ on an archive (pack.py, unpack.py): what was left out of an archive as unsafe is said, not hidden
     function compress(paths, into, name, format) {
         if (paths.length) change(["compress", "--into", into, "--name", name, "--format", format, "--"].concat(paths),
-                                 d => "Compressed into " + Format.base(d.made[0] || ""), "Compressing", { what: name, from: from(paths) })
+                                 d => "Compressed into " + Format.base(d.made[0] || ""), "Compressing", { what: name, at: into, from: from(paths) })
     }
     function extract(path) {
         change(["extract", "--", path], d => "Extracted " + Format.base(d.made[0] || "")
-               + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting", { what: Format.base(path) })
+               + (d.skipped && d.skipped.length ? " (" + count(d.skipped.length, "1 item") + " left out: unsafe paths or links)" : ""), "Extracting", { what: Format.base(path), at: Format.parent(path) })
     }
     // p after c in an archive (Archive, lib/members.py): only those members, under unpack.py's rules
     function extractMembers(archive, members, into) {
@@ -100,7 +100,7 @@ QtObject {
     // is in the trash and Undo trades them back
     function restoreVersion(snapshot, path, replace) {
         change(["version-restore"].concat(replace ? ["--replace"] : [], ["--", snapshot, path]),
-               d => d.replaced ? "Replaced " + Format.base(path) + ": the one before is in the trash" : "Restored " + Format.base(d.made[0] || ""), "Restoring", { what: Format.base(path) })
+               d => d.replaced ? "Replaced " + Format.base(path) + ": the one before is in the trash" : "Restored " + Format.base(d.made[0] || ""), "Restoring", { what: Format.base(path), at: Format.parent(path) })
     }
     function trash(paths) {
         if (paths.length) change(["trash", "--"].concat(paths), "Moved " + count(paths.length, Format.base(paths[0])) + " to the trash")

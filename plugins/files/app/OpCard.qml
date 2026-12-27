@@ -21,7 +21,7 @@ Item {
     // Its copy is over, or the rows went to another place
     readonly property var rows: app.ops.shown
     onRowsChanged: if (job && rows.indexOf(job) < 0) close()
-    readonly property bool side: app.sidebarShown
+    readonly property bool side: app.sidebarShown && !app.claudeCovers     // where the rows are
     onSideChanged: close()
 
     MouseArea {

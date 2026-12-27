@@ -128,7 +128,8 @@ def unmounted_by_another(d, unit):
 
 
 def describe(d, unit, table):
-    """The drive's row: {name, source, key, path, read_only, enabled, state, detail, uploads, failed_uploads}.
+    """The drive's row: {name, source, key, path, read_only, enabled, state, detail, uploads, failed_uploads}, and
+    answers when mounted: whether rclone told its uploads.
     state: mounted, connecting (waiting for the host, or rclone starting), failed, off, or stale (the folder still
     mounted while the service isn't running: `netdrive start NAME` mounts it again). detail: why it isn't mounted."""
     at = mounted_at(d, table)
@@ -139,7 +140,9 @@ def describe(d, unit, table):
            "detail": own_words(unit.get("StatusText", "")), "uploads": 0, "failed_uploads": 0}
     if active == "active" and at:
         row["state"] = "mounted"
-        stats = rc(d, "vfs/stats") or {}
+        stats = rc(d, "vfs/stats")
+        row["answers"] = stats is not None     # else uploads is 0 for not known (Files says "All uploaded" at 0)
+        stats = stats or {}
         cache = stats.get("diskCache") or {}
         row["uploads"] = int(cache.get("uploadsQueued", 0)) + int(cache.get("uploadsInProgress", 0))
         row["failed_uploads"] = int(cache.get("erroredFiles", 0))
