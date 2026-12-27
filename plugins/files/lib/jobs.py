@@ -127,10 +127,14 @@ class Job:
             _unlink(self.path)
 
     def end(self, result, why):
-        """The result, or why there is none, left for the next window to read; False when it couldn't be written"""
+        """The result, or why there is none, left for the next window to read; False when it couldn't be written:
+        then no record stays, as one without its end would be told as cut short"""
         with self.gate:
             self.over.set()
-            return _write(self.path, {**self.rec, "ended": time.time(), "result": result, "why": why})
+            if _write(self.path, {**self.rec, "ended": time.time(), "result": result, "why": why}):
+                return True
+            _unlink(self.path)
+            return False
 
     def claimed(self, wait=CLAIM):
         """Whether a window took the result within wait"""
@@ -140,6 +144,12 @@ class Job:
                 return False
             time.sleep(0.1)
         return True
+
+
+def forget(pid):
+    """The record of the process pid, killed, gone: its own window tells of it"""
+    for path in folder().glob(f"*-{pid}.json"):
+        _unlink(path)
 
 
 def _cut_short(rec):

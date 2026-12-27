@@ -62,6 +62,8 @@ class Ops(draftapp.Base):
             function copy(from: string, into: string): void { instances.instances[0].ops.copy([from], into) }
             function extract(path: string): void { instances.instances[0].ops.extract(path) }
             function window(): void { shell.open("", "") }
+            // As while a c still takes the clipboard: Files stays with no window
+            function hold(): void { shell.copying = Qt.createQmlObject("import QtQuick; QtObject { signal over() }", shell) }
             function undo(): void { instances.instances[0].undo() }
             function count(): int { return instances.instances.length }
             // Each window's rows and toast
@@ -235,6 +237,20 @@ class Ops(draftapp.Base):
         self.assertTrue(until(lambda: "isn't copied" in self.read()["toast"]), self.read())
         self.assertEqual(self.records(), [])
         self.clean()
+
+    def test_over_with_no_window_but_files_there_waits_for_one(self):
+        a = self.photos("A", 6)
+        self.start()
+        self.ipc("copy", str(a), str(self.one))
+        self.rows(1)
+        self.ipc("hold")
+        self.ipc("shut")
+        self.assertTrue(until(lambda: [r for r in self.records() if "ended" in r], 20), self.log())
+        until(lambda: not self.records(), 3)
+        self.assertEqual(len(self.records()), 1)
+        self.assertIsNone(self.proc.poll())
+        self.ipc("window")
+        self.assertTrue(until(lambda: self.read().get("toast") == "Copied A"), self.read())
 
     def test_an_extract_goes_on_too(self):
         a = self.photos("A", 6)

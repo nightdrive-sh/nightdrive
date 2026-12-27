@@ -47,7 +47,7 @@ ShellRoot {
         if (last === w) last = null
         if (w.ops.going) looking.restart()          // its copy goes on: the others' now
         windows = windows.filter(x => x.id !== w.key)
-        if (!windows.length) quit()
+        if (!windows.length) { looking.stop(); running.stop(); quit() }
     }
     // Files ends, but not while a c / x is still taking the clipboard: clipboard.py would die with it, leaving what was
     // there before, which p in another app then pastes (#4722). It ends once that copy has (a second or so), unless

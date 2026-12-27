@@ -12,6 +12,8 @@ Item {
     property bool again: false            // asked for while it was at its end
 
     function look() { if (follower.running) again = true; else follower.running = true }
+    // With no window open (Files still takes the clipboard) nobody would hear an end it takes: it stays for the next one
+    function stop() { again = false; follower.running = false }
     Process {
         id: follower
         command: ["python3", root.helper, "jobs"]

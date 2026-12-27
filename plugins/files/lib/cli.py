@@ -151,6 +151,7 @@ def detached(a):
             _job = jobs.Job(a, parent)
             code = answer(a)
         except Exception as e:                 # noqa: BLE001  (ours to mend, but said, and the record's end)
+            progress(0, 0, "")                 # as in failed(): with nobody reading, print_exc would fail
             traceback.print_exc()
             code = failed(a, f"{type(e).__name__}: {e}")
         finally:
@@ -163,6 +164,8 @@ def detached(a):
     if child[1]:
         os.kill(pid, signal.SIGTERM)
     _, status = os.waitpid(pid, 0)
+    if os.WIFSIGNALED(status):                 # killed: the window says so, and no other one has to
+        jobs.forget(pid)
     return os.waitstatus_to_exitcode(status)
 
 
@@ -387,9 +390,11 @@ def over(a, result, why):
         _job.drop()
         return
     kept = _job.end(result, why)
-    if why and not (kept and _job.claimed()):
+    if not kept or why and not _job.claimed():
+        # Not kept (a full disk) and all well: the next window can't tell it, so this does
+        said = [FAILED[a.verb], why] if why else [f"{_job.rec['label']} is over", "Its result couldn't be saved, so Files has no Undo for it."]
         try:
-            subprocess.run(["notify-send", "-a", "Files", "-u", "critical", "--", FAILED[a.verb], why],
+            subprocess.run(["notify-send", "-a", "Files", "-u", "critical" if why else "normal", "--", *said],
                            stdin=subprocess.DEVNULL, timeout=5)
         except (OSError, subprocess.SubprocessError):
             pass

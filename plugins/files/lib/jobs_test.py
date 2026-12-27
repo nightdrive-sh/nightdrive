@@ -63,6 +63,62 @@ class Jobs(unittest.TestCase):
         self.record()
         self.assertEqual([len(x) for x in jobs.look()], [1, 0])
 
+    def helper(self, patch, *args):
+        """cli.py with something of it changed, its first line read and then nobody reading; what it notified of"""
+        notes = self.dir / "notes"
+        code = f"""
+import json, subprocess, sys, time
+sys.path.insert(0, {str(HERE)!r})
+import cli, fsops, jobs
+jobs.Job.claimed.__defaults__ = (0.2,)
+cli.subprocess.run = lambda cmd, **k: open({str(notes)!r}, "a").write(json.dumps(cmd[6:]) + chr(10))
+{patch}
+sys.exit(cli.main(sys.argv[1:]))
+"""
+        with subprocess.Popen([sys.executable, "-c", code, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+            first = p.stdout.readline()
+            p.stdout.close(); p.stderr.close()
+            p.wait(20)
+        self.assertIn(b"progress", first)
+        return json.loads(notes.read_text()) if notes.exists() else None
+
+    COPY = """
+def copy(paths, into, report):
+    report(1, 9, "x")
+    time.sleep(1.5)
+    %s
+fsops.copy = copy
+"""
+
+    def test_an_error_nobody_foresaw_keeps_its_reason(self):
+        said = self.helper(self.COPY % "raise ValueError('odd')", "copy", "--into", str(self.into), str(self.dir / "a.txt"))
+        self.assertEqual(said, ["Not copied whole", "ValueError: odd"])
+        self.assertEqual([r["why"] for r in jobs.look()[1]], ["ValueError: odd"])
+
+    def test_an_end_that_cant_be_written_is_not_cut_short(self):
+        patch = self.COPY % "return {'made': ['/x']}" + """
+write = jobs._write
+jobs._write = lambda path, rec: "ended" not in rec and write(path, rec)
+"""
+        said = self.helper(patch, "copy", "--into", str(self.into), str(self.dir / "a.txt"))
+        self.assertEqual(said[0], "Copying is over")
+        self.assertEqual(self.records(), [])
+
+    def test_killed_with_its_window_there_is_told_by_that_one(self):
+        code = f"""
+import os, signal, sys, time
+sys.path.insert(0, {str(HERE)!r})
+import cli, fsops
+def copy(*a):
+    time.sleep(1.5)
+    os.kill(os.getpid(), signal.SIGKILL)
+fsops.copy = copy
+sys.exit(cli.main(sys.argv[1:]))
+"""
+        r = subprocess.run([sys.executable, "-c", code, "copy", "--into", str(self.into), str(self.dir / "a.txt")], timeout=20)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.records(), [])
+
     def test_failures_last_and_old_ends_forgotten(self):
         now = time.time()
         self.record(id="1-1", ended=now, result=None, why="No")
