@@ -76,6 +76,17 @@ class Asked(unittest.TestCase):
         self.streams["iphone"] = 2          # Safari's tab in the background says no, the app yes
         self.assertEqual(self.ask([("iphone", []), ("iphone", [KEY])])[0], {"iphone"})
 
+    def test_a_card_is_waited_for_on_the_page(self):
+        # its question names it, as the page has yet to draw it (#6112); any other question is only its number
+        for keys, more in (([KEY], {}), (["card:c1"], {"soon": "card:c1"})):
+            t = threading.Thread(target=self.front.shown, args=({"iphone"}, keys))
+            t.start()
+            with self.cond:
+                self.assertTrue(self.cond.wait_for(lambda: self.front.asks, timeout=2))
+                asked = self.front.pending("iphone", 0)
+            t.join()
+            self.assertEqual([{k: v for k, v in q.items() if k != "id"} for q in asked], [more])
+
     def test_a_late_or_odd_answer(self):
         self.front.answer("iphone", {"id": 99, "front": [KEY]})
         for body in (None, [], {"id": "1", "front": []}, {"id": 1, "front": KEY}):

@@ -8,10 +8,12 @@ iPad's; the question itself goes the whole way too, on the page's event stream a
 import os
 import sys
 import threading
+import time
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ask_demo  # noqa: E402
 import front  # noqa: E402
 import server  # noqa: E402
 import webthread_test as base  # noqa: E402
@@ -66,8 +68,22 @@ await step("manager");
 console.log(JSON.stringify(out));
 process.exit(0);
 """
+# A confirmation card, offered by the test once the page is open (#6112): the first over a session, the next with the
+# page hidden
+CARD = DRIVE.split("await step(\"session\")")[0] + r"""
+await until(`!!document.querySelector('.ccard')`);
+await step("card");
+await ev(`document.querySelector('.ccard [data-answer="deny"]').click()`);
+await until(`!document.querySelector('.ccard')`);
+out.answered = await now();
+await ev(`Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })`);
+await until(`!!document.querySelector('.ccard')`);
+await step("hidden");
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
 # the prefix's ev doesn't wait for a promise
-DRIVE = DRIVE.replace("returnByValue: true }", "returnByValue: true, awaitPromise: true }")
+DRIVE, CARD = (d.replace("returnByValue: true }", "returnByValue: true, awaitPromise: true }") for d in (DRIVE, CARD))
 
 
 class Devices:
@@ -142,6 +158,39 @@ class FrontTest(base.ThreadTest):
         out = self.seen(1180, 820)
         self.check_views(out)
         self.assertIn("task:4101", out["task"])     # beside the note
+
+    def test_a_card(self):
+        """Not on the page when it is asked about, the answer waits for it; a hidden page says at once that it isn't"""
+        state = server.Handler.state
+        state.devices = state.devices or Devices()
+        state.front = front.Front(state.cond, state.devices.open)
+        told, ids = [], ["0123456789abcde1", "0123456789abcde2"]
+
+        def notify(_payload, front, still):
+            at = time.monotonic()
+            told.append((front, state.front.shown({"iphone"}, front), time.monotonic() - at, still()))
+
+        def offering():
+            for cid, ready in zip(ids, (lambda: state.devices.n > 0, lambda: told and not state.cards.state()), strict=True):
+                end = time.monotonic() + 30
+                while not ready() and time.monotonic() < end:
+                    time.sleep(0.1)
+                time.sleep(1.5)         # the page has drawn the home, or been hidden
+                state.cards.offer(dict(ask_demo.DEMO_CARD, id=cid))
+        t = threading.Thread(target=offering, daemon=True)
+        with mock.patch.object(base, "DRIVE", CARD), mock.patch.object(state.cards, "notify", notify):
+            t.start()
+            out = self.drive(390, 844)
+            t.join(10)
+        for cid in ids:
+            state.cards.withdraw(cid)
+        self.assertEqual(out["card"], ["card:" + ids[0]])       # not the session's under it
+        self.assertEqual(out["answered"], ["session:" + out["id"]])
+        self.assertEqual(out["hidden"], [])
+        self.assertEqual([(f, s, w) for f, s, _took, w in told],
+                         [(["card:" + ids[0]], {"iphone"}, True), (["card:" + ids[1]], set(), True)])
+        self.assertLess(told[0][2], front.WAIT)
+        self.assertLess(told[1][2], 1)
 
 
 if __name__ == "__main__":

@@ -7,11 +7,15 @@ suspended, hidden or older page doesn't answer, and no answer in WAIT seconds me
 
 The question goes on the pages' event streams (server.py _events) and the answer comes as POST /api/front. Both are
 told apart by the device's Tailscale node (devices.py), which the phone's subscription has too (push.py).
+
+A confirmation card is asked about as it comes (#6112), before the page has drawn it: its question names it ("soon"),
+and the page answers once the card is on the screen, or when it has waited long enough (web/front.js).
 """
 import itertools
 
 WAIT = 2.5          # seconds for a page's answer, over a phone's network; the push waits for as long
 KEYS_MAX = 20       # what one page can have in front, with room
+SOON = "card:"      # the keys of what the page is only about to show
 
 
 class Front:
@@ -23,7 +27,7 @@ class Front:
         self.asks = {}      # id → {"keys", "left": node → answers still to come, "shown": nodes}
 
     def shown(self, nodes, keys):
-        """Those of nodes with one of keys in front ("ask:ID", "session:ID", "task:N"). Waits for their pages."""
+        """Those of nodes with one of keys in front ("ask:ID", "session:ID", "task:N", "card:ID"). Waits for their pages."""
         with self.cond:
             left = {n: self.streams(n) for n in nodes}
             ask = {"keys": set(keys), "left": {n: k for n, k in left.items() if k > 0}, "shown": set()}
@@ -39,8 +43,10 @@ class Front:
             return ask["shown"]
 
     def pending(self, node, after):
-        """The questions for this device's stream that came after the one it sent last (call with cond held)"""
-        return [n for n, a in self.asks.items() if n > after and node in a["left"]]
+        """The questions for this device's stream that came after the one it sent last, each as its event has it: {id},
+        and soon, the key to wait for (call with cond held)"""
+        return [{"id": n, **{"soon": k for k in a["keys"] if k.startswith(SOON)}}
+                for n, a in self.asks.items() if n > after and node in a["left"]]
 
     def answer(self, node, body):
         """POST /api/front {id, front: [keys]} from node. One too late is nobody's: the push has gone."""

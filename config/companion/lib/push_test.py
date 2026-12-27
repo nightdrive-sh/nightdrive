@@ -437,6 +437,15 @@ class OnTheBus(unittest.TestCase):
         self.assertEqual(len(self.relay.wait(8)), 8)
         self.assertEqual(len(asked), 4)
 
+    def test_a_card_answered_while_the_pages_were_asked(self):
+        self.assertEqual(push.api(self.store, "POST", self.phone.subscription(), "iphone")[0], 200)
+        waits = [True]
+        self.pusher.shown = lambda nodes, keys: waits.clear() or set()
+        p = {"title": "Claude asks", "body": "Send an email: Allow or Deny", "app": "claude", "open": "card"}
+        self.assertEqual(self.pusher.push(p, front=["card:c1"], still=lambda: bool(waits)), 0)
+        self.assertEqual(self.relay.got, [])
+        self.assertEqual(self.pusher.push(p, front=["card:c1"], still=lambda: True), 1)
+
     def test_nobody_is_asked_when_nothing_goes(self):
         self.pusher.shown = lambda *a: self.fail("asked")
         self.away = [False]

@@ -150,10 +150,11 @@ class Pusher:
             return "someone is at the computer"
         return ""
 
-    def push(self, p, took_by=None, front=()):
+    def push(self, p, took_by=None, front=(), still=None):
         """→ how many relays took it; 0 when it didn't go (why_not), with no key or no subscription. p's `skip`: devices
-        told already (another computer pushed it, #4981); took_by, a list, gets the devices it reached; front: what shows it on a page, and a
-        device with one of those in front gets none (#6092)"""
+        told already (another computer pushed it, #4981); took_by, a list, gets the devices it reached; front: what shows it
+        on a page, and a device with one of those in front gets none (#6092); still(): whether there is still something
+        to tell once the pages have been asked, as that takes a while"""
         if self.why_not(p):
             return 0
         subs = self.store.read()
@@ -163,6 +164,8 @@ class Pusher:
         data, gone, took, skip = content(p), [], 0, set(p.get("skip") or ())
         nodes = {s["node"] for device, s in subs.items() if device not in skip and s.get("node")} if front else ()
         reading = self.shown(nodes, front) if nodes else ()
+        if still and not still():
+            return 0
         for device, s in subs.items():
             if device in skip or s.get("node") in reading:
                 continue

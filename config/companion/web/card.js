@@ -8,6 +8,7 @@
 // Deny does.
 import { esc, get, post, store, subscribe, toast } from "./api.js";
 import { icon } from "./icons.js";
+import { inFront } from "./front.js";
 
 const ARM_MS = 700;       // after it appears, before Allow counts (as the screen's armDelay)
 const END_PX = 4;         // this close to the end counts as scrolled to it
@@ -107,6 +108,9 @@ subscribe(() => {
   }
   if (!open && !loading && list.length) show(list[0].id);
 });
+
+// On the screen it needs no notification here (#6112)
+inFront(() => open ? { el: open.el, log: open.el.querySelector(".cbody"), keys: ["card:" + open.id] } : null);
 
 // The app's tapped notification of a card (protocol.md › Push: its open is "card"): it shows by itself as the state
 // comes, so nothing else opens

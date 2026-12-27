@@ -916,13 +916,15 @@ devices reached, and go only to its other devices (plugins/forge/lib/ends.py, #4
 ### What is in front
 
 A device gets no notification of an answer it is showing (#6092, `lib/front.py`). Before the push of a `task.*`,
-`session.*` or `askclaude.answered` signal, the computer asks the pages open on each subscribed device what they have in
+`session.*` or `askclaude.answered` signal, or of a confirmation card, the computer asks the pages open on each subscribed device what they have in
 front, and leaves out the devices that show it. A subscription keeps its device's Tailscale node (`node`, from
 `X-Forwarded-For`), the one its page's stream has.
 
 - On `GET /api/events`: `event: front`, `{ "id": 7 }`.
+  For a confirmation card, asked about as it is offered and not yet drawn, also `"soon": "card:<id>"` (#6112): the page
+  answers once the card is on the screen, or after 2.2 s (at once when the page is hidden).
 - The page answers `POST /api/front` (`X-Companion: 1`) `{ "id": 7, "front": ["ask:<id>"] }` → `{"ok": true}`: `ask:` and
-  a conversation, `session:` and a session's id, `task:` and a number; `[]` when the page is hidden or something covers
+  a conversation, `session:` and a session's id, `task:` and a number, `card:` and a card's id; `[]` when the page is hidden or something covers
   the conversation (web/front.js).
 
 No answer in 2.5 s (the app in the background, the phone locked, an older page) counts as not shown, and the push goes.

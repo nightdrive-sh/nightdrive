@@ -8,6 +8,8 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -39,7 +41,12 @@ class Base(unittest.TestCase):
         self.seen = True
         self.pushed = []
         self.clock = Clock()
-        self.cards = cards.Cards(lambda: self.away, lambda: self.seen, notify=self.pushed.append, clock=self.clock)
+        self.told = threading.Event()
+        self.cards = cards.Cards(lambda: self.away, lambda: self.seen, notify=self.notify, clock=self.clock)
+
+    def notify(self, payload, front, still):
+        self.pushed.append((payload, front, still))
+        self.told.set()
 
 
 class Offer(Base):
@@ -64,8 +71,31 @@ class Offer(Base):
         self.assertNotIn("4711", str(listed))           # the state has no text; the page asks for the card
         self.assertIn("4711", str(self.cards.get([CID])))
         # the push names the tool, never what it would send
-        self.assertEqual(self.pushed[0]["body"], "Send an email: Allow or Deny")
+        self.assertTrue(self.told.wait(5))
+        payload, front, still = self.pushed[0]
+        self.assertEqual(payload["body"], "Send an email: Allow or Deny")
+        self.assertEqual(front, ["card:" + CID])        # a device that shows it gets none (#6112)
+        self.assertTrue(still())
         self.assertNotIn("4711", str(self.pushed))
+
+    def test_the_push_isn_t_waited_for(self):
+        # it asks the pages first, for longer than confirm.py waits for this answer (phone.TIMEOUT)
+        go = threading.Event()
+        self.addCleanup(go.set)
+        self.cards.notify = lambda *a, **k: go.wait(10)
+        at = time.monotonic()
+        self.assertEqual(self.cards.offer(card())["id"], CID)
+        self.assertLess(time.monotonic() - at, phone.TIMEOUT / 2)
+
+    def test_nothing_to_tell_once_answered(self):
+        for end in (lambda: self.cards.decide(CID, "deny"), lambda: self.cards.withdraw(CID)):
+            self.told.clear()
+            self.cards.offer(card())
+            self.assertTrue(self.told.wait(5))
+            still = self.pushed[-1][2]
+            self.assertTrue(still())
+            end()
+            self.assertFalse(still())
 
     def test_locked_not_on_the_screen(self):
         self.away = {"away": True, "why": "locked"}

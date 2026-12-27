@@ -5,7 +5,8 @@
 import { post } from "./api.js";
 
 const views = [];
-// look(): { el: the view's element, log: its conversation's, keys: what it shows, "ask:ID", "session:ID", "task:N" }, or null
+// look(): { el: the view's element, log: its conversation's, keys: what it shows, "ask:ID", "session:ID", "task:N",
+// "card:ID" }, or null
 export function inFront(look) { views.push(look); }
 
 // The app's settings came over the page, which can't see them go: until it is touched again
@@ -29,6 +30,23 @@ export function front() {
   return views.map(look => look()).filter(v => v && seen(v.el, v.log)).flatMap(v => v.keys);
 }
 
-addEventListener("nightdrive:front", e => {
-  if (Number.isInteger(e.detail?.id)) post("/api/front", { id: e.detail.id, front: front() }, { quiet: true });
+// A confirmation card is asked about as it comes, before the state has told this page of it (#6112): the answer waits
+// for it to be on the screen, for a little less than the computer waits for the answer (lib/front.py WAIT). Not when
+// the page can't be seen: no card shows there.
+const SOON_MS = 2200;
+const LOOK_MS = 100;
+async function shownSoon(key) {
+  const end = Date.now() + SOON_MS;
+  let now = front();
+  while (!now.includes(key) && Date.now() < end && document.visibilityState === "visible" && !covered) {
+    await new Promise(r => setTimeout(r, LOOK_MS));
+    now = front();
+  }
+  return now;
+}
+
+addEventListener("nightdrive:front", async e => {
+  const { id, soon } = e.detail || {};
+  if (!Number.isInteger(id)) return;
+  post("/api/front", { id, front: typeof soon === "string" ? await shownSoon(soon) : front() }, { quiet: true });
 });

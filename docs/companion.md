@@ -199,7 +199,7 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
   - Always: Remind's reminders, with Done and Later (15 min, 1 h, Tomorrow 9:00), on an Apple Watch too, answered on the computer without opening the app. With the computer asleep or off they come from the [Hub](hub.md#reminders-on-the-hub), once that is set up, and the buttons answer through it.
   - Always: a Mac whose [graphics have stopped](mac.md#when-the-graphics-stop), as its own screen can't say it.
   - While nobody is at the computer (locked, or no input for a minute): a Tasks run's question or Allow / Deny, Claude's card (its tool's name only), a task Claude says is ready, a Claude session's question, permission request or ✅, an Ask Claude answer, and a [Forge](../plugins/forge/README.md) print that is ready, failed or was stopped.
-  - None on a device that has that conversation open in front: you see the answer there. Your other devices still get theirs.
+  - None on a device that has that conversation, or Claude's card, open in front: you see it there. Your other devices still get theirs.
   - A tap opens the task, session or conversation in Companion.
   - Nothing from Mail, Calendar or other apps (the phone has its own), nothing in Do not disturb, and a permission's notification never shows the command.
   - They are end-to-end encrypted: the relay (`notify.nightdrive.sh`) can't read them.

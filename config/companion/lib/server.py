@@ -320,9 +320,9 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
                     version, text = self.state.version, self.state.json
                     commands = m.take(device, token)
                     asks = fr.pending(dev, asked) if fr else []
-                for n in asks:
-                    asked = n
-                    self.wfile.write(f'event: front\ndata: {{"id": {n}}}\n\n'.encode())
+                for q in asks:
+                    asked = q["id"]
+                    self.wfile.write(f"event: front\ndata: {json.dumps(q)}\n\n".encode())
                 for c in commands:
                     self.wfile.write(f"event: mic\ndata: {json.dumps(c)}\n\n".encode())
                 if version != seen:

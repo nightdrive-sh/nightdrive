@@ -32,8 +32,8 @@ ANSWERS = ("allow", "deny", "rest")
 
 class Cards:
     """The cards waiting for the phone. away() → presence.look(); reachable(): a phone can see one now; wake(): the
-    state is looked at again; notify(payload): a push (push.Pusher.push), which goes only while nobody is at the
-    computer."""
+    state is looked at again; notify(payload, front=, still=): a push (push.Pusher.push), which goes only while nobody
+    is at the computer, and not to a device whose page shows the card (#6112)."""
 
     def __init__(self, away, reachable, wake=lambda: None, notify=None, clock=time.time):
         self.away, self.reachable, self.wake, self.notify, self.clock = away, reachable, wake, notify, clock
@@ -63,14 +63,26 @@ class Cards:
             self.cards[card["id"]] = {"card": card, "until": self.clock() + timeout + GRACE, "answer": None}
         self.wake()
         if self.notify:
-            # the tool's title only, as a permission's notification names the tool and never its command: the phone's
-            # lock screen shows it
-            try:
-                self.notify({"title": "Claude asks", "body": f"{str(card.get('title') or 'A tool')[:80]}: Allow or Deny",
-                             "app": "claude", "open": "card"})
-            except Exception as e:     # the card is on the page either way
-                print("companion: card push:", e, flush=True)
+            # in a thread of its own: the pages are asked first whether they show it, for up to front.WAIT, and confirm.py
+            # waits for this answer only 2 s (phone.py), then takes it that there is no phone
+            threading.Thread(target=self._tell, args=(card,), daemon=True).start()
         return {"id": card["id"], "desk": look.get("why") != "locked"}
+
+    def _tell(self, card):
+        """The card's push. The tool's title only, as a permission's notification names the tool and never its command:
+        the phone's lock screen shows it."""
+        try:
+            self.notify({"title": "Claude asks", "body": f"{str(card.get('title') or 'A tool')[:80]}: Allow or Deny",
+                         "app": "claude", "open": "card"},
+                        front=["card:" + card["id"]], still=lambda: self._waits(card["id"]))
+        except Exception as e:     # the card is on the page either way
+            print("companion: card push:", e, flush=True)
+
+    def _waits(self, cid):
+        """Whether it still asks: answered or withdrawn while the pages were asked, it needs no notification"""
+        with self.lock:
+            self._expire()
+            return cid in self.cards and self.cards[cid]["answer"] is None
 
     def answer(self, cid):
         """What the phone said, once; pending while it hasn't; gone for a card it doesn't have"""
