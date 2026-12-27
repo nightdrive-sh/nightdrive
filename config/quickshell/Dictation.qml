@@ -17,7 +17,8 @@ Item {
     id: dictation
     // No runtime dir: no paths, so nothing is read and it stays idle (no guessed /run/user/UID: another user's)
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || ""
-    readonly property string dir: runtime ? runtime + "/voxtype" : ""
+    readonly property string dir: runtime && folderMade ? runtime + "/voxtype" : ""
+    property bool folderMade: false
     readonly property string sounds: Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/dictation/"
     property string daemonState: "idle"
     property bool suppressed: false
@@ -51,6 +52,14 @@ Item {
         else { play("done.wav"); keepAwakeEnd.restart() }
     }
 
+    // Voxtype's folder comes only with its daemon's first start, and FileView never notices a file whose folder wasn't
+    // there when the watch began: installed while the shell runs, it had no card until a restart (#6154). So the folder
+    // is made here first, and the watches begin after it.
+    Process {
+        running: dictation.runtime !== ""
+        command: ["mkdir", "-p", dictation.runtime + "/voxtype"]
+        onExited: dictation.folderMade = true
+    }
     FileView {
         path: dictation.dir ? dictation.dir + "/state" : ""
         watchChanges: true

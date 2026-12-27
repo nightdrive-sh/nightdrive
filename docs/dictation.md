@@ -32,7 +32,7 @@ voxtype-onnx setup --download --model parakeet-tdt-0.6b-v3-int8
 ```
 
 3. `sudo dnf install wtype` so the text can be typed into windows (without it, it goes to the clipboard).
-4. Log out and in: Hyprland starts the daemon at login.
+4. `~/.config/hypr/scripts/dictate restart` starts the daemon now; from then on it starts at login.
 
 The settings are in `config/voxtype/config.toml`, which `link.sh` links into `~/.config/voxtype/`. `hypr/scripts/dictate`
 starts the daemon with the best model installed, and handles the keys and the muted-mic check. The mic is the MacBook's
