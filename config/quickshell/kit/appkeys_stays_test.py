@@ -46,5 +46,30 @@ class Stays(unittest.TestCase):
         self.assertEqual(appkeys.working({"0"}), (False, []), "one that has ended")
 
 
+class Press(unittest.TestCase):
+    """press() waits for the commands a key started, one after another too, whenever the first happens to end: ended
+    between two looks, the next one was left running, and Arrange displays' second step was missed in CI (#6167)."""
+    def test_the_next_command_whenever_the_first_ends(self):
+        class App(appkeys.App):
+            def __init__(self, ends):       # no window: the commands end at the look ends, and it starts the next when asked
+                self.steady, self.ends, self.looks, self.now, self.later = set(), ends, 0, set(), ["first", "second"]
+
+            def ask(self, request):
+                if not self.now and self.later:
+                    self.now, self.looks = {self.later.pop(0)}, 0
+                return {"left": len(self.later)}
+
+            def busy(self):
+                self.looks += 1
+                if self.looks >= self.ends:
+                    self.now = set()
+                return set(self.now)
+
+        for ends in range(2, 8):
+            with self.subTest(ends=ends):
+                app = App(ends)
+                self.assertEqual((app.press("Left"), app.now), ({"left": 0}, set()))
+
+
 if __name__ == "__main__":
     unittest.main()

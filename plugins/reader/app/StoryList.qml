@@ -22,7 +22,7 @@ ListView {
     signal pick(int index)
     signal menu(int index, Item item, point pos)    // a right click on a row
 
-    TouchScroll { view: list; onWheel: list.held = null }
+    TouchScroll { view: list; onWheel: list.scrolled() }
     clip: true
     spacing: 2
     boundsBehavior: Flickable.StopAtBounds
@@ -48,6 +48,8 @@ ListView {
     property var held: null
     function resume(at) { held = at; saw = false; toPlace(at, null) }
     function again() { if (held) toPlace(held, null) }
+    // Scrolled by the user: also between new stories and Front's relayout of them, which would go back to the pick (#6167)
+    function scrolled() { held = null; saw = false }
     // A list not in sight yet (an article came back over it) has no rows to scroll: it goes there once it shows
     onVisibleChanged: if (visible && held) Qt.callLater(again)
     Timer { interval: 1500; running: !!list.held && list.visible; onTriggered: list.held = null }

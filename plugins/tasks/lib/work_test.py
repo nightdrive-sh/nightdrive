@@ -207,7 +207,8 @@ while os.path.exists({str(self.home / "linger")!r}):   # as Claude Code, a momen
     def calls(self, log, n):
         end = time.monotonic() + HANG
         while True:
-            rows = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
+            # Only the rows written whole: a long prompt's goes to the file in parts, and a look came in between (#6167)
+            rows = [json.loads(l) for l in log.read_text().rpartition("\n")[0].splitlines()] if log.exists() else []
             if len(rows) >= n:
                 return rows
             if time.monotonic() > end:

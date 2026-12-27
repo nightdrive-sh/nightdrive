@@ -21,12 +21,20 @@ Item {
     signal addFailed(string message)
     signal articleLoaded(string id, var data)
 
-    function load() { viewProc.running = true }
+    // A view reads the marks as it starts: one begun before a mark was written comes without it, and taken, it put a story
+    // just read back in New and its count until the next fetch (#6167). It is left, and read again once the marks are written
+    property bool marked: false         // since the view that runs began, or still to be written then
+    function load() {
+        if (viewProc.running) return
+        marked = markProc.running || queue.length > 0
+        viewProc.running = true
+    }
     Process {
         id: viewProc
         command: ["python3", s.helper, "view"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (s.marked) { reloadTimer.restart(); return }
                 let d
                 try { d = JSON.parse(text) } catch (e) { console.warn("reader.py view: " + e); return }
                 s.feeds = d.feeds
@@ -109,6 +117,7 @@ Item {
     // The marks: `reader.py seen ID`, `save ID`…, run one after another
     property var queue: []
     function run(args) {
+        marked = true
         queue = queue.concat([args])
         if (!markProc.running) next()
     }
@@ -134,6 +143,6 @@ Item {
         if (name) feeds = feeds.map(f => f.id === id ? Object.assign({}, f, { title: name }) : f)
         reloadTimer.restart()
     }
-    // The view after a removal or a rename, once the queue has run it
+    // The view after a removal or a rename, or a mark made during one, once the queue has run it
     Timer { id: reloadTimer; interval: 600; onTriggered: if (markProc.running) restart(); else s.load() }
 }

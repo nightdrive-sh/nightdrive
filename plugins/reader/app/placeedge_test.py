@@ -100,5 +100,18 @@ class Meanwhile(place_test.Data):
         self.assertEqual((now["source"], now["top"]["row"], now["top"]["dy"]), ("Feed 2", 0, 0))
 
 
+class Scrolling(place_test.Data):
+    go = "win.pickSource(win.sourceOf(store.feeds[1].id))"
+
+    def there(self, now):
+        return now["source"] == "Feed 1"
+
+    def test_a_scroll_just_as_a_view_comes_stays(self):
+        """The list is laid out a moment after a view: the pick, in sight until then, took a scroll in between back (#6167)"""
+        self.went()
+        self.ipc("scrollInAView", "1200")
+        self.assertGreater(self.still()["top"]["row"], 8)
+
+
 if __name__ == "__main__":
     unittest.main()

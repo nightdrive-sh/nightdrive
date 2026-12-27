@@ -202,7 +202,14 @@ class App:
         s = self.ask({"keys": chords, "quiet": quiet, "width": width})
         began = rested = time.monotonic()
         before, worked = None, False
-        while s and (left := self.busy()):
+        while s:
+            left = self.busy()
+            if not left:
+                if not worked:              # nothing has run since s
+                    break
+                # What it answered may start another, and s is from before
+                s, worked = self.ask({"keys": [], "quiet": quiet}), False
+                continue
             worked = True
             now, used = working(left)
             if now or used != before:
@@ -210,12 +217,11 @@ class App:
             if time.monotonic() - rested > RESTS or time.monotonic() - began > COMMAND:
                 self.steady |= left
                 self.tell(left, time.monotonic() - began)
-                break
+                if time.monotonic() - began > COMMAND:
+                    return self.ask({"keys": [], "quiet": quiet})
+                continue
             time.sleep(0.02)
-            if not self.busy():             # what it answered may start another
-                s, worked = self.ask({"keys": [], "quiet": quiet}), False
-        # It ended between two looks: s is from before
-        return self.ask({"keys": [], "quiet": quiet}) if s and worked and not self.busy() else s
+        return s
 
     def tell(self, pids, seconds):
         """What a key was waited for in vain, on stderr: a command that stays and isn't in stays, or one that hangs."""

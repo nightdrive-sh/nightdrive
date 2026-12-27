@@ -66,7 +66,8 @@ print(json.dumps({{"type": "result", "result": "ok"}}), flush=True)
 
     def calls(self, n):
         for _ in range(100):
-            rows = [json.loads(l) for l in self.log.read_text().splitlines()] if self.log.exists() else []
+            # Only the rows written whole, as work_test's calls (#6167)
+            rows = [json.loads(l) for l in self.log.read_text().rpartition("\n")[0].splitlines()] if self.log.exists() else []
             if len(rows) >= n:
                 return rows
             time.sleep(0.1)

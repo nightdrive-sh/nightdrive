@@ -36,10 +36,16 @@ for i, f in enumerate(store.feeds()):
 store.save(store.ITEMS, items)
 store.save(store.STATE, {"read": {}})
 """
-# reader.py's commands that go to the network do nothing; with ~/slow there the library takes its time
+# reader.py's commands that go to the network do nothing; with ~/slow there the library takes its time, and with ~/hold a
+# view has read the marks (~/held) but answers only once it is gone
 STUB = """#!/bin/sh
-for a in "$@"; do case "$a" in fetch|offline|add) exit 0;; library) [ -e "$HOME/slow" ] && sleep 3;; esac; done
-exec %s "$@"
+for a in "$@"; do case "$a" in fetch|offline|add) exit 0;; library) [ -e "$HOME/slow" ] && sleep 3;;
+    view) if [ -e "$HOME/hold" ]; then
+        out=$(%(python)s "$@"); touch "$HOME/held"
+        while [ -e "$HOME/hold" ]; do sleep 0.05; done
+        printf '%%s' "$out"; exit
+    fi;; esac; done
+exec %(python)s "$@"
 """
 
 
@@ -62,6 +68,7 @@ class Data(placeapp.Base):
             function go(): void { """ + self.go + """ }
             function page(n: int): void { for (let i = 0; i < n; i++) article.turn(1) }
             function scroll(y: real): void { front.listAt(y) }
+            function scrollInAView(y: real): void { store.reloaded(); front.listAt(y) }
             function pane(n: int): void { for (let i = 0; i < n; i++) front.preview.forth(1) }
             function paneTo(b: int, dy: int): void { front.preview.scrollTo(b, dy) }
             function next(): void { win.openNext(1) }
@@ -73,11 +80,11 @@ class Data(placeapp.Base):
         self.plugin("reader")
         self.probe()
         # The list's own scroll, as the wheel gives it: the keys' story stays behind
-        self.put_in("Front.qml", "    function listTop()", "    function listAt(y) { storyList.contentY = y }\n")
+        self.put_in("Front.qml", "    function listTop()", "    function listAt(y) { storyList.scrolled(); storyList.contentY = y }\n")
         self.put_in("ArticleView.qml", "    function place()", "    function scrollTo(b, dy) { scroller.toAnchor({ b: b, dy: dy }) }\n")
         stub = self.root / "stub/python3"
         stub.parent.mkdir()
-        stub.write_text(STUB % shutil.which("python3"))
+        stub.write_text(STUB % {"python": shutil.which("python3")})
         stub.chmod(0o755)
         self.env.update(PATH=f"{stub.parent}:{self.env['PATH']}", XDG_CACHE_HOME=str(self.root / "home/cache"))
         (self.root / "home/config/reader").mkdir(parents=True)
@@ -213,6 +220,23 @@ class Pane(Data, placeapp.Round):
         self.restart()
         self.start()
         self.assertEqual(self.still(), was)
+
+    def test_a_view_begun_before_a_read_doesnt_take_it_back(self):
+        """A fetch's view that read the marks just before a story was read came without it: the story was back in New
+        and its count, until the next fetch (#6167)"""
+        self.start()
+        self.assertTrue(until(lambda: self.read()["read"] and self.marks()), self.read())
+        first, home = self.still(), self.root / "home"
+        (home / "hold").touch()
+        self.ipc("reload", target="reader")
+        self.assertTrue(until((home / "held").exists))
+        self.ipc("go")
+        self.assertTrue(until(lambda: len(self.read()["read"]) == 2 and len(self.marks()) == 2), self.read())
+        (home / "hold").unlink()
+        self.still()
+        self.ipc("source", "0", target="reader")
+        self.assertTrue(until(lambda: self.read()["read"]), self.read())
+        self.assertEqual(self.still()["count"], first["count"] - 2)
 
     def rest(self, now):
         return now["source"] == "New" and now["top"]["row"] == 0 and now["pane"] is None
