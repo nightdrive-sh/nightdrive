@@ -346,6 +346,41 @@ class MachinesTest(unittest.TestCase):
         mend()
         self.b.nsync("join", "--name", "b")
 
+    def test_a_join_that_was_killed_under_another_name(self):
+        """Nothing tidied after it: the name is asked about, and --reinstalled takes it (#6169)."""
+        self.a_and_b()
+        shutil.rmtree(self.b.state)
+        r = ndsync_git.Repo(self.b.settings_dir)
+        r.git("update-ref", "refs/remotes/b/main", r.head())
+        self.assertIn("--name b --reinstalled", self.b.nsync("join", "--name", "b", code=1).stderr)
+        self.b.nsync("join", "--name", "b", "--reinstalled")
+        self.b.nsync()
+
+    def test_a_join_that_git_stopped_after_its_files(self):
+        """Merged, but without its name: the next try still knows another machine's values from its own (#6169)."""
+        self.a_and_b()
+        c = self.reinstall_a()      # its hostname is a's, its name isn't
+        c.nsync("join", "--name", "c", "--dry-run")
+        index = os.path.join(c.settings_dir, ".git/index.lock")
+        open(index, "w").close()
+        for _ in range(2):          # stopped at its own commit's index, then at the merge's
+            self.assertIn("read-tree", c.nsync("join", "--name", "c", code=1).stderr)
+        self.assertEqual(json.loads(c.read("machines/a/bar.json")), {"opacity": 60})
+        os.unlink(index)
+        c.nsync("join", "--name", "c")
+        self.assertIsNone(c.read("machines/c/bar.json"))
+        self.assertEqual(c.nd("get", "bar", "opacity"), "100\n")
+
+    def test_a_sync_whose_tidying_fails_is_done(self):
+        """Said in a warning; the sync's own result stands (#6169)."""
+        self.a.nsync("join", "--name", "a")
+        self.break_git(self.a, "maintenance")
+        self.a.set("theme", color="red")
+        self.assertIn("couldn't be tidied", self.a.nsync().stdout)
+        with open(os.path.join(self.a.state, "status.json")) as f:
+            st = json.load(f)
+        self.assertEqual((st["state"], st["sent"]), ("ok", True))
+
     def test_a_restored_machine_takes_its_newer_values(self):
         """Back from a backup older than its last sync: the values sent since win over the restored ones (#5027)."""
         self.a_and_b()

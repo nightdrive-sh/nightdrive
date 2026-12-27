@@ -58,14 +58,19 @@ def forget(r, refs):
 @contextlib.contextmanager
 def trying(r, me):
     """A join that doesn't take the name (a dry run, a conflict, one that failed midway) leaves no ref of what it
-    fetched: tried under another name, it has this machine's own bundle as another's (own_bundle())."""
-    before = fetched(r) if r.exists() else set()
+    fetched: tried under another name, it has this machine's own bundle as another's (own_bundle()). Only one it got to
+    merge stays: the next try tells by it which values came from that machine (met())."""
+    before, head = (fetched(r), r.head()) if r.exists() else (set(), None)
+
+    def merged(ref):
+        now = r.head()
+        return bool(now and now != head and r.is_ancestor(ref, now) and not (head and r.is_ancestor(ref, head)))
     try:
         yield
     finally:
         if rule.machine() != me and r.exists():
             with contextlib.suppress(git.GitError):     # what stopped the join is what is said
-                forget(r, (fetched(r) - before) | {OLD})
+                forget(r, {ref for ref in fetched(r) - before if not merged(ref)} | {OLD})
 
 
 def name_taken(r, me):

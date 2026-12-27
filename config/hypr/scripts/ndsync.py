@@ -356,11 +356,12 @@ def run(a, me, joining=False):
     else:
         st.update(state="error", error="The settings kept changing during the sync: run it again")
     if not a.dry_run:
+        hubsettings.write_json(status_file(), st)       # before the tidying, which may be cut off
         try:
             r.tidy()
         except git.GitError as e:       # the sync itself is done
             warnings.append("The settings' history couldn't be tidied (%s): tried again with the next sync" % e)
-        hubsettings.write_json(status_file(), st)
+            hubsettings.write_json(status_file(), st)
     return st
 
 
