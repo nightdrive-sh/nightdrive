@@ -15,6 +15,14 @@
 # - Hyprland gone (the session ended): nothing to draw on
 # Never two bars: the supervisor runs once (a lock), `run` stops an unsupervised qs before starting its own, and a crash
 # isn't restarted if another qs of the desktop's config came up meanwhile (someone started one by hand).
+#
+# Drawn without the GPU while Aurora's driver can't serve it (#6126): on an M5 Max or Ultra a program with many windows is
+# refused ("No space left on device"), and its menus stay empty (aurora-silicon/linux#7929, fixed there in #8054; not in
+# its kernels yet on 27.12.2026). The shell has 2 windows a display, 10 with a menu, the launcher and a notification
+# open on three; the driver is sure to serve 8. So on Aurora each login starts on the GPU, and only once the driver has
+# refused REFUSED times does the shell start again with Qt's software drawing, until the computer restarts. A
+# kernel with the fix never refuses, so nothing here needs to know which one has it. This all can go once Aurora's
+# oldest supported kernel does.
 set -u
 
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
@@ -25,6 +33,8 @@ CRASH_LIMIT=3         # this many crashes …
 CRASH_WINDOW=120      # … within this many seconds and it stays down (a crash loop), with a notice
 GIVE_UP_NOTICE_MS=60000
 COREDUMP_WAIT=10      # seconds to wait for systemd-coredump's record of a crash
+SOFTWARE=$RUNTIME/nightdrive-desktop-shell.software   # there: the driver refused; gone with the runtime folder at a restart
+REFUSED=3             # one refusal may be another program's rush; three are the shell's own
 KILL_FRAME=IpcServerConnection11onReadyRead   # `qs kill`'s segfault (crash-report's HARMLESS)
 
 running() { qs list --any-display 2>/dev/null | grep -q '^Instance '; }
@@ -52,18 +62,42 @@ killed_by_ipc() {
   return 1
 }
 
+# start_qs: $crashed and $aurora are supervise's. Sets pid.
+# 9>&-: the lock is the supervisor's, a qs left behind mustn't hold it. NIGHTDRIVE_QS_CRASHED: ShellNotices.qml's popup
+# says the bar crashed (notify-send here would wait for the notification service, which is qs itself).
+# NIGHTDRIVE_SHELL_SOFTWARE tells what the shell starts that QT_QUICK_BACKEND is the shell's alone: Launcher.qml and
+# kit/app.sh take both out again, as every app opened from it would otherwise be drawn without the GPU too
+start_qs() {
+  if (( ! aurora )); then NIGHTDRIVE_QS_CRASHED=$crashed qs 9>&- &
+  elif [[ -e $SOFTWARE ]]; then
+    NIGHTDRIVE_QS_CRASHED=$crashed NIGHTDRIVE_SHELL_SOFTWARE=1 QT_QUICK_BACKEND=software qs 9>&- &
+  else NIGHTDRIVE_QS_CRASHED=$crashed qs 9>&- 2> >(watch_gpu 9>&-) &
+  fi
+  pid=$!
+}
+# Passes qs's errors on to the journal, and counts the driver's refusals (Mesa's line)
+watch_gpu() {
+  local line n=0
+  while IFS= read -r line; do
+    printf '%s\n' "$line" >&2
+    [[ $line == *DRM_IOCTL_ASAHI_SUBMIT*"No space left on device"* ]] || continue
+    (( ++n == REFUSED )) || continue
+    echo "desktop-shell: the GPU's driver refuses the shell's windows (aurora-silicon/linux#7929): drawing without it until a restart" >&2
+    touch "$SOFTWARE" "$RESTART_FLAG"
+    qs kill --any-display >/dev/null 2>&1
+  done
+}
+
 supervise() {
   exec 9>"$LOCK"
   flock -n 9 || exit 0   # one supervisor: another one runs the bar already
   running && stop_all
   rm -f "$RESTART_FLAG"
-  local crashes=() crashed="" pid rc started now t
+  local crashes=() crashed="" pid rc started now t aurora=0
+  [[ $("$(dirname "$(readlink -f "$0")")/platform" remix 2>/dev/null) == aurora ]] && aurora=1
   while :; do
     started=$(date +%s)
-    # 9>&-: the lock is the supervisor's, a qs left behind mustn't hold it. NIGHTDRIVE_QS_CRASHED: ShellNotices.qml's popup
-    # says the bar crashed (notify-send here would wait for the notification service, which is qs itself).
-    NIGHTDRIVE_QS_CRASHED=$crashed qs 9>&- &
-    pid=$!
+    start_qs
     wait "$pid"; rc=$?
     if [[ -e $RESTART_FLAG ]]; then rm -f "$RESTART_FLAG"; crashed=""; continue; fi
     case $rc in 0|129|130|143) exit 0 ;; esac
