@@ -310,6 +310,42 @@ class MachinesTest(unittest.TestCase):
         self.b.nsync("join", "--dry-run")
         self.b.nsync("join", "--name", "b")
 
+    def break_git(self, m, command):
+        """m's git fails at command from now on, until the function returned is called."""
+        d = os.path.join(m.home, "broken-git")
+        os.makedirs(d)
+        with open(os.path.join(d, "git"), "w") as f:
+            f.write('#!/bin/bash\nfor a in "$@"; do [ "$a" = %s ] && { echo "%s broke" >&2; exit 128; }; done\n'
+                    'exec %s "$@"\n' % (command, command, shutil.which("git")))
+        os.chmod(f.name, 0o755)
+        path = m.env["PATH"]
+        m.env["PATH"] = d + ":" + path
+        return lambda: m.env.update(PATH=path)
+
+    def test_a_join_that_git_stopped_then_again(self):
+        """Nothing of it is left: no file or name, nor a ref of what it fetched, and the next try goes through (#6169)."""
+        self.a_and_b()
+        c = self.reinstall_a()
+        mend = self.break_git(c, "write-tree")
+        for more in (("--dry-run",), ()):
+            self.assertIn("write-tree broke", c.nsync("join", "--reinstalled", *more, code=1).stderr)
+        mend()
+        self.assertIsNone(c.read("machines/a/bar.json"))
+        self.assertFalse(os.path.exists(os.path.join(c.state, "machine")))
+        # refs/nightdrive/sent may stay: what the Hub has of this machine, as true for the next try
+        self.assertEqual(ndsync_git.Repo(c.settings_dir).text("for-each-ref", "refs/remotes/", "refs/nightdrive/old"), "")
+        c.nsync("join", "--reinstalled")
+        self.assertEqual(json.loads(c.read("machines/a/bar.json")), {"opacity": 60})
+
+    def test_a_join_that_git_stopped_under_another_name(self):
+        """The machine's own bundle, fetched as another's, doesn't take its name from it (#6169)."""
+        self.a_and_b()
+        shutil.rmtree(self.b.state)
+        mend = self.break_git(self.b, "write-tree")
+        self.assertIn("write-tree broke", self.b.nsync("join", "--name", "other", code=1).stderr)
+        mend()
+        self.b.nsync("join", "--name", "b")
+
     def test_a_restored_machine_takes_its_newer_values(self):
         """Back from a backup older than its last sync: the values sent since win over the restored ones (#5027)."""
         self.a_and_b()

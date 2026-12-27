@@ -7,6 +7,11 @@ the files that change (ndsync.py, through ndsettings' lock), and moves the branc
 git runs without the person's own configuration (GIT_CONFIG_GLOBAL, GIT_CONFIG_NOSYSTEM): their commit signing, hooks
 or aliases would ask for a key or change what a sync does. The repository is made without git's template, so it has no
 sample hooks either. Each machine commits under its own name, which the history then shows.
+
+git's own housekeeping never runs in the background here (HOUSEKEEPING): a fetch leaves `git maintenance` running after
+it, whose repack removes the empty folders under .git/objects, also the one the sync's next command has just made for
+an object of its own: that command failed, and the sync with it (#6169). tidy() does it instead, waited for, in the
+sync's lock.
 """
 import os
 import re
@@ -22,6 +27,9 @@ IGNORE = ("/*\n!/*.json\n!/.gitignore\n"
           "!/machines/\n/machines/*/*\n!/machines/*/*.json\n"
           "!/themes/\n/themes/*\n!/themes/*.json\n"
           "!/claude/\n/claude/*\n!/claude/write.txt\n")
+# Over the repository's own configuration, for every call. auto: none after a fetch; the two others: tidy()'s own ends
+# before it returns (gc's is what an older git's maintenance starts)
+HOUSEKEEPING = (("maintenance.auto", "false"), ("maintenance.autoDetach", "false"), ("gc.autoDetach", "false"))
 OLD_IGNORES = ("/*\n!/*.json\n!/.gitignore\n",)    # before #3360: written anew by ensure_ignore()
 # The only files a commit may hold, as plain files: another machine's bundle comes through the Hub, and a tree with
 # "../x" or ".git/hooks/x" in it would otherwise be written outside the folder or into git's own (files()). Each name
@@ -45,7 +53,9 @@ class Repo:
         who = self.machine or "nightdrive"
         env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0",
                    GIT_AUTHOR_NAME=who, GIT_AUTHOR_EMAIL=who + "@nightdrive", GIT_COMMITTER_NAME=who,
-                   GIT_COMMITTER_EMAIL=who + "@nightdrive", LC_ALL="C")
+                   GIT_COMMITTER_EMAIL=who + "@nightdrive", LC_ALL="C", GIT_CONFIG_COUNT=str(len(HOUSEKEEPING)))
+        for i, (key, value) in enumerate(HOUSEKEEPING):
+            env.update({"GIT_CONFIG_KEY_%d" % i: key, "GIT_CONFIG_VALUE_%d" % i: value})
         env.update(extra or {})
         return env
 
@@ -178,6 +188,11 @@ class Repo:
         self.git("-c", "fetch.fsckObjects=true", "fetch", "-q", "--no-tags", "--no-write-fetch-head", bundle,
                  "+%s:%s" % (BRANCH, ref))
         return self.text("rev-parse", ref)
+
+    def tidy(self):
+        """git's housekeeping, when it is due (each fetch leaves a pack). Only in the sync's lock, with no other git
+        command of the sync running (HOUSEKEEPING)."""
+        self.git("maintenance", "run", "--auto", "--quiet")
 
     def bundle(self, dest):
         """This machine's branch whole as a bundle at dest, written beside it under a hidden name and renamed, so the

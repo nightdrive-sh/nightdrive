@@ -277,7 +277,6 @@ def run(a, me, joining=False):
     if hub != "ok":
         warnings.append("The Hub is out of reach (%s): merged with what was fetched before" % why
                         if hub == "offline" else "The Hub's sync failed: %s" % why)
-    refs = join.fetched(r)
     shared = join.met(r, me, host) if joining else None
     heads = others(r, me, warnings)
     # Its bundle, as one that can't be read isn't in heads. As the first machine, nothing but a past sync tells
@@ -356,10 +355,11 @@ def run(a, me, joining=False):
         break
     else:
         st.update(state="error", error="The settings kept changing during the sync: run it again")
-    if joining and st["state"] != "ok":
-        # A join tried under another name fetches this machine's own bundle as another's (join.own_bundle())
-        join.forget(r, join.fetched(r) - refs)
     if not a.dry_run:
+        try:
+            r.tidy()
+        except git.GitError as e:       # the sync itself is done
+            warnings.append("The settings' history couldn't be tidied (%s): tried again with the next sync" % e)
         hubsettings.write_json(status_file(), st)
     return st
 
@@ -425,7 +425,7 @@ def cmd_join(a):
     warnings = []
     if not a.dry_run:
         seed(warnings)          # kept through the join (join.joined())
-    with lock():
+    with lock(), join.trying(repo(me), me):
         st = run(a, me, joining=True)
     st["warnings"] = warnings + st.get("warnings", [])
     return with_programs(a, st, joined=True)

@@ -132,6 +132,32 @@ class RepoTest(unittest.TestCase):
         out = subprocess.run(["git", "-C", self.r.path, "status", "--porcelain"], capture_output=True, text=True)
         self.assertEqual(out.returncode, 0)
 
+    def test_git_never_tidies_in_the_background(self):
+        """A fetch's own `git maintenance` ran on after it, and its repack removed the folder the next command had just
+        made for an object (#6169). Housekeeping still comes, in tidy(), and is over when that returns."""
+        trace = os.path.join(self.tmp, "trace")
+        real = self.r.env
+        self.r.env = lambda extra=None: dict(real(extra), GIT_TRACE=trace)
+        # Due at every fetch: by the packs' sizes, or by their number (an older git)
+        self.r.git("config", "gc.autoPackLimit", "1")
+        for n in range(3):
+            o, path = self.other_bundle({"bar.json": b'{"n": %d}\n' % n})
+            self.r.fetch(path, "o%d" % n)
+        packs = os.path.join(self.r.path, ".git/objects/pack")
+        count = lambda: len([f for f in os.listdir(packs) if f.endswith(".pack")])  # noqa: E731
+        self.assertEqual(count(), 3)
+        with open(trace) as f:
+            out = f.read()
+        self.assertIn("git fetch", out)
+        self.assertNotIn("git maintenance", out)
+        self.assertNotIn("git gc", out)
+        self.r.tidy()
+        self.assertLess(count(), 3)
+        with open(trace) as f:
+            self.assertIn("git repack", f.read())
+        for n in range(3):
+            self.assertTrue(self.r.ref("refs/remotes/o%d/main" % n))
+
 
 if __name__ == "__main__":
     unittest.main()

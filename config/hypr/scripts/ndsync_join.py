@@ -1,6 +1,8 @@
 """`nightdrive sync join`'s own part (ndsync.py): whether the machine's name is free, a reinstalled machine's old name taken
 back (#5027), and this machine's own values (machines/<name>/, #3360) kept through the join.
 """
+import contextlib
+
 import ndsettings
 import ndsync_git as git
 import ndsync_merge as merge
@@ -51,6 +53,19 @@ def fetched(r):
 def forget(r, refs):
     for ref in sorted(refs):
         r.git("update-ref", "-d", ref)
+
+
+@contextlib.contextmanager
+def trying(r, me):
+    """A join that doesn't take the name (a dry run, a conflict, one that failed midway) leaves no ref of what it
+    fetched: tried under another name, it has this machine's own bundle as another's (own_bundle())."""
+    before = fetched(r) if r.exists() else set()
+    try:
+        yield
+    finally:
+        if rule.machine() != me and r.exists():
+            with contextlib.suppress(git.GitError):     # what stopped the join is what is said
+                forget(r, (fetched(r) - before) | {OLD})
 
 
 def name_taken(r, me):
