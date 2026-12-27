@@ -1,5 +1,5 @@
 """A route the phone finds itself is the computer's (#6114): web/mapsvalhalla.js in Node and plugins/maps/lib/valhalla.py make the same ways of the
-same answers of Valhalla, and say its refusals in the same words. With them the computer's rounding to the page's five decimals."""
+same answers of Valhalla, and say its refusals in the same words, and name the app the same to it. With them the computer's rounding to the page's five decimals."""
 import json
 import os
 import shutil
@@ -41,6 +41,9 @@ class Same(unittest.TestCase):
                 own = valhalla.route(places)
             self.assertEqual([{k: w[k] for k in FIELDS} for w in own], got)
         self.assertEqual([valhalla._refused(mode)(answer) or "" for answer, mode in REFUSALS], page["words"])
+
+    def test_the_apps_name(self):
+        self.assertIn(f'CLIENT = "{valhalla.CLIENT}";', (HERE.parent / "web/mapsvalhalla.js").read_text())
 
 
 if __name__ == "__main__":

@@ -245,6 +245,8 @@ class Commands(unittest.TestCase):
         self.assertEqual(self.run_it("cli.py", "suggest", "charge", *self.ends, "--mode", "foot")[1:], ("Charge is for a route by car.\n", 1))
         out, err, code = self.run_it("cli.py", "suggest", "food", *self.ends)
         self.assertEqual((code, err), (0, "No restaurants found near the route.\n"))
+        self.assertGreater(len(self.routes), 1, "the route, and by a stop")
+        self.assertEqual((set(self.routes.clients), {agent for *_, agent in self.routes}), ({"nightdrive.sh"}, {fetch.UA}))
 
     def test_claude(self):
         d = json.loads(self.run_it("claude.py", "suggest", "--", "cafe", *self.ends)[0])

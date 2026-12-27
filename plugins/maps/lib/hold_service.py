@@ -64,10 +64,11 @@ def answer(locations, roads=((WEST, "West Road"), (EAST, "East Road"))):
 
 def start(test):
     """Runs until the test ends: its address, and the locations it was asked, [[{ lat, lon … } …] …]. asked.refuse: it has no road by the points to go through.
-    asked.gone: the west one is closed"""
+    asked.gone: the west one is closed. asked.clients: each request's X-Client-Id"""
     class Asked(list):
         refuse = gone = False
     asked = Asked()
+    asked.clients = []
 
     class Service(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -75,6 +76,7 @@ def start(test):
             places = json.loads(parse_qs(url.query)["json"][0])["locations"] if url.path == "/route" else []
             status, body = (200, answer(places, ((EAST, "East Road"),)) if asked.gone else answer(places)) if places else (404, {})
             if places:
+                asked.clients.append(self.headers["X-Client-Id"])
                 asked.append(places)
             if len(places) > 10:
                 status, body = 400, {"error_code": 150, "error": "Exceeded max locations"}

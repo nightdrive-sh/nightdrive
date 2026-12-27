@@ -12,6 +12,7 @@ import holdway
 
 BASE = os.environ.get("MAPS_VALHALLA") or "https://valhalla1.openstreetmap.de"
 GAP = 0 if os.environ.get("MAPS_VALHALLA") else 1.1
+CLIENT = "nightdrive.sh"  # its README (Demo Server) asks a published app to name itself in X-Client-Id. Companion's page says the same (web/mapsvalhalla.js)
 AGE = 24 * 3600
 TIMEOUT = 25            # seconds: across a continent takes it a while
 OTHERS = 2              # other ways asked for beside the best one
@@ -90,10 +91,10 @@ def _refused(mode):
 
 
 def _ask(locations, mode, others=0):
-    """What Valhalla says of a route through locations of its own shape"""
+    """What Valhalla says of a route through locations of its own shape. Every request to it is made here"""
     asked = {"locations": locations, "costing": MODES[mode], **({"alternates": others} if others else {}), "language": "en-US", "units": "kilometers"}
     return fetch.get(BASE, "route", {"json": json.dumps(asked, separators=(",", ":"))}, AGE, GAP, service="route service", timeout=TIMEOUT,
-                     refused=_refused(mode))
+                     refused=_refused(mode), headers={"X-Client-Id": CLIENT})
 
 
 def _point(lat, lng, heading=None):
