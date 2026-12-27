@@ -57,6 +57,13 @@ export function connect() {
     try { command = JSON.parse(e.data); } catch { return; }
     for (const fn of micListeners) fn(command);
   });
+  // What is in front here, before a notification of it (front.js)
+  es.addEventListener("front", e => {
+    heard();
+    let detail;
+    try { detail = JSON.parse(e.data); } catch { return; }
+    dispatchEvent(new CustomEvent("nightdrive:front", { detail }));
+  });
   es.onerror = () => { store.online = false; store.failed = true; changed(); };
 }
 

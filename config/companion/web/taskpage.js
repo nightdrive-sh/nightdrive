@@ -22,6 +22,7 @@ import { refAt } from "./taskrefs.js";
 import { linkMark } from "./viewhead.js";
 import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
+import { inFront } from "./front.js";
 
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
 
@@ -252,6 +253,11 @@ export function taskPage(box, on) {
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && uid && !document.querySelector(".scrim") && !thread.typing()) on.leave();
   });
+
+  // Its conversation, not the note alone (a phone shows one of them), and the computer's own lines, not the kept ones
+  inFront(() => uid && row?.number && thread.on()
+    ? { el: box, log: box.querySelector(".tt-log"),
+        keys: ["task:" + row.number, ...(row.session ? ["session:run-" + row.session] : [])] } : null);
 
   return { open, close, render, isOpen: () => !!uid, uid: () => uid };
 }

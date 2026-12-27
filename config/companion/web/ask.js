@@ -31,6 +31,7 @@ import { linkMark } from "./viewhead.js";
 import { askClaude, conv, elsewhere, fileUrl, fresh, latestAt, onAsk, onHub, stop } from "./askdata.js";
 import { players } from "./media.js";
 import { when } from "./off.js";
+import { inFront } from "./front.js";
 
 const Cards = await import("./shared/AskClaudeCards.js").catch(() => null);
 let view = null;           // the drawer while it is open: { host, el, shade, bar, logSig, headSig, te, top, drawn, asked: a request going, or its conversation }
@@ -237,6 +238,9 @@ addEventListener("nightdrive:open-session", e => {
   close();
 }, true);
 
+// Its answer being read here needs no notification: the computer's own conversation, as the Hub's sends none
+inFront(() => view && conv.source === "computer" && conv.id && !conv.fresh && !elsewhere()
+  ? { el: view.el, log: view.el.querySelector(".log"), keys: ["ask:" + conv.id] } : null);
 onAsk(() => draw());
 subscribe(() => frame());
 onViewport(() => view?.te.pin());

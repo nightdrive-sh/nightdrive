@@ -29,6 +29,7 @@ import noteview
 import pagepolicy
 import podcastsview
 import pictures
+import devices
 import push
 import pushwatch
 import readerview
@@ -290,6 +291,11 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _node(self):
+        """The device's Tailscale node, "" when it can't be told (devices.py)"""
+        d = self.state.devices
+        return ((d and d.node(devices.client_addr(self.headers))) or {}).get("device", "")
+
     def _events(self, device=None):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -300,23 +306,29 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         came = time.time()
         self.state.watch(1)
         dev = self.state.devices and self.state.devices.opened(self.headers)
-        m = self.state.mic
+        m, fr = self.state.mic, dev and self.state.front
+        asked = 0       # the last question of what is in front sent on this stream (front.py)
         token = m.open(device) if device else None
         try:
             with self.state.cond:        # the desktop as it is now, not as it was when the last page went
                 self.state.cond.wait_for(lambda: self.state.built >= came, timeout=FRESH_WAIT)
             while True:
                 with self.state.cond:
-                    if self.state.version == seen and not m.pending(device, token):
+                    if self.state.version == seen and not m.pending(device, token) \
+                            and not (fr and fr.pending(dev, asked)):
                         self.state.cond.wait(KEEPALIVE)
                     version, text = self.state.version, self.state.json
                     commands = m.take(device, token)
+                    asks = fr.pending(dev, asked) if fr else []
+                for n in asks:
+                    asked = n
+                    self.wfile.write(f'event: front\ndata: {{"id": {n}}}\n\n'.encode())
                 for c in commands:
                     self.wfile.write(f"event: mic\ndata: {json.dumps(c)}\n\n".encode())
                 if version != seen:
                     seen = version
                     self.wfile.write(f"event: state\ndata: {text}\n\n".encode())
-                elif not commands:
+                elif not commands and not asks:
                     self.wfile.write(b"event: ping\ndata:\n\n")    # an event, not a comment: the page sees it
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, OSError):
@@ -418,7 +430,16 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
-            return self._send(*push.api(self.state.push, self.command, body))
+            # its Tailscale node beside it: the one its page's stream has (front.py)
+            return self._send(*push.api(self.state.push, self.command, body, self._node()))
+        if parts == ["front"]:
+            # what the page has in front, asked on its stream before a push (front.py, #6092)
+            try:
+                if self.state.front:
+                    self.state.front.answer(self._node(), body)
+                return self._send(200, {"ok": True})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
         if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"], ["remind"], ["places"]):
             # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen;
             # a request to Ask Claude, its Stop (ask.py); a confirmation card's Allow or Deny (cards.py); a reminder's
@@ -605,7 +626,7 @@ def serve(port, demo):
         Handler.owner = access.Owner()
         os.makedirs(os.path.dirname(access.SOCKET), mode=0o700, exist_ok=True)     # the card and mic sockets' folder
         if push.webpush.available():   # Nightdrive's own notifications to the subscribed phones (pushwatch.py)
-            watch = pushwatch.Watch(push.Pusher(state.push))
+            watch = pushwatch.Watch(push.Pusher(state.push, shown=state.front.shown))
             state.cards.notify = watch.pusher.push      # a card waiting for the phone, with the bus's Do not disturb
             threading.Thread(target=watch.run, daemon=True).start()
         mic_socket.serve(state.mic)     # the dictation key's way to the app's microphone

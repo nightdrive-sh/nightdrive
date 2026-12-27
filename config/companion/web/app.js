@@ -24,6 +24,7 @@ import { setRegion } from "./region.js";
 import "./totop.js";
 import { beforeReload } from "./notepage.js";
 import { reloadPage } from "./reload.js";
+import { cover } from "./front.js";
 
 const top = document.querySelector(".top");
 // The page files' version (webfiles.py) this page was loaded with: in the app, its copy's (off.js), as the computer's
@@ -35,7 +36,7 @@ top.addEventListener("click", e => {
   if (e.target.closest(".usage-btn")) openUsage();
   if (e.target.closest(".side-btn")) toggleSide();
   // The Nightdrive badge has the connection's dot, the page's only one (#5879). In Nightdrive's iOS app (bridge 3) it opens the app's computers and Hub (protocol.md › The app)
-  if (e.target.closest(".brand") && window.nightdrive?.settings) window.nightdrive.settings();
+  if (e.target.closest(".brand") && window.nightdrive?.settings) { cover(); window.nightdrive.settings(); }
   const p = e.target.closest(".presence");
   if (p) togglePresence(p);
 });

@@ -16,6 +16,7 @@ import { refAt } from "./taskrefs.js";
 import { linkMark } from "./viewhead.js";
 import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
+import { inFront } from "./front.js";
 
 // box: the page's element; on: { back(), leave(), step(), openNumber(n) } from tasks.js, as taskpage.js's
 export function pmPage(box, on) {
@@ -123,6 +124,9 @@ export function pmPage(box, on) {
   document.addEventListener("keydown", e => {
     if (e.key === "Escape" && pm && !covered() && !document.querySelector(".scrim") && !thread.typing()) on.leave();
   });
+
+  inFront(() => pm?.session && thread.on()
+    ? { el: box, log: box.querySelector(".tt-log"), keys: ["session:run-" + pm.session] } : null);
 
   return { open, close, render, hold, isOpen: () => !!pm, name: () => pm?.name || "", list: () => pm?.list || "" };
 }

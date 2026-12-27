@@ -149,6 +149,10 @@ class Devices:
         self.send("companion.active", "state", {**node, "on": True}, d)
         return d
 
+    def open(self, device):
+        """How many streams the device has open now"""
+        return self.streams.get(device, 0)
+
     def touched(self, headers):
         """A request other than the stream (curl, a script): the device counts as connected for a moment, so
         one that never opens the event stream is still seen, and warned about when it is new."""

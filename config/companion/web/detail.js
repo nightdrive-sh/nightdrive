@@ -31,6 +31,7 @@ import { fetchTask, isDone, taskButtonHTML, taskDoneClick } from "./taskdone.js"
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
 import { workingLine } from "./working.js";
+import { inFront } from "./front.js";
 
 const REFRESH_MS = 2000;
 let view = null;           // { id, el, timer, log, logSig, headSig, footSig, open: runs of steps opened, bar }
@@ -200,6 +201,13 @@ function frame(state) {
   drawAsk(view.el.querySelector(".dfoot"), foot);
 }
 
+// A run's shows its task's Ready too, in its last words
+inFront(() => {
+  if (!view) return null;
+  const s = store.state?.sessions?.find(x => x.id === view.id);
+  return { el: view.el, log: view.el.querySelector(".log"),
+           keys: ["session:" + view.id, ...(s?.run && s.task ? ["task:" + s.task] : [])] };
+});
 subscribe(frame);
 // Words sent show at once at the end, following them down, as your own words do
 onPending(id => { if (view?.id === id && view.logSig) { letGo(); draw(true); } });

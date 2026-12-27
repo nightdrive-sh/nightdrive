@@ -13,6 +13,8 @@ Do not disturb is off: a reminder and a stopped desktop always, the rest only wh
   forge.print.failed   a 3D print stopped or failed; not `lost`, which may still be printing     → forge
   graphics.stuck       the GPU stopped and Hyprland doesn't answer; a state, tried until it goes (stuckpush.py) → desktop
 
+A device with that conversation in front, its page says when asked (front.py), gets no notification of it (#6092).
+
 Nothing else: no other topic is watched, and `payload` answers None for anything else. A permission's notification
 names the tool only, never its command: the phone's lock screen shows it. Do not disturb is the bus's `dnd` state,
 read as the watch connects and kept as it changes.
@@ -87,6 +89,22 @@ def payload(msg):
     if t in ("forge.print.done", "forge.print.failed"):
         return others(forge(t, d), d)
     return None
+
+
+def shows(msg):
+    """The conversations on Companion's pages that show what this signal tells, as front.js names them: a device with
+    one of them in front gets no notification of it (#6092). [] for the rest, a reminder's or a print's."""
+    t, d = msg.get("t"), msg.get("data") or {}
+    keys = []
+    if t in ("task.asking", "task.ready") and d.get("number"):
+        keys.append(f"task:{d['number']}")
+    if t == "task.asking" and d.get("sid"):         # a project manager's page too
+        keys.append(f"session:run-{d['sid']}")
+    if t in ("session.waiting", "session.done") and d.get("window"):
+        keys.append(f"session:{d['window']}")
+    if t == "askclaude.answered" and d.get("id"):
+        keys.append(f"ask:{d['id']}")
+    return keys
 
 
 def others(p, d):
@@ -206,7 +224,7 @@ class Watch:
             self.stuck.handle(msg.get("data") or {})
             return 0
         p = payload(msg)
-        return self.pusher.push(p) if p else 0
+        return self.pusher.push(p, front=shows(msg)) if p else 0
 
     def once(self):
         """One connection: the states now, then each signal until the bus goes"""

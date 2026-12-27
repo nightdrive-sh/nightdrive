@@ -70,6 +70,8 @@ def companion_push(state=None):
     except (OSError, ValueError):
         return None
     subs = read(os.path.join(state, "companion-push.json"), {})
+    # node says which of this computer's pages are the phone's (front.py): of no use elsewhere
+    subs = {d: {k: v for k, v in s.items() if k != "node"} if isinstance(s, dict) else s for d, s in subs.items()}
     return {"key": key, "subs": subs} if subs else None
 
 

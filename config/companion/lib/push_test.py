@@ -410,6 +410,38 @@ class OnTheBus(unittest.TestCase):
         time.sleep(0.3)
         self.assertEqual(len(self.relay.got), 3)
 
+    def test_the_device_that_shows_the_answer_gets_none(self):
+        # Ask Claude open on the iPhone (#6092): the iPad's push goes, and the iPhone's once the drawer is closed
+        ipad = {**Phone().subscription(RELAY + "/v1/push/ipad"), "device": "iPad-2"}
+        self.assertEqual(push.api(self.store, "POST", self.phone.subscription(), "iphone")[0], 200)
+        self.assertEqual(push.api(self.store, "POST", ipad, "ipad")[0], 200)
+        asked, front = [], {"iphone": ["ask:c1", "task:7"]}
+
+        def shown(nodes, keys):
+            asked.append((sorted(nodes), keys))
+            return {n for n in nodes if set(front.get(n, ())) & set(keys)}
+        self.pusher.shown = shown
+        self.emit("askclaude.answered", {"id": "c1", "status": "done"})
+        self.relay.wait(1)
+        self.emit("task.ready", {"number": 7, "title": "Bins"})
+        self.relay.wait(2)
+        time.sleep(0.1)
+        self.assertEqual([g[0] for g in self.relay.got], ["/v1/push/ipad"] * 2)
+        self.assertEqual(asked[0], (["ipad", "iphone"], ["ask:c1"]))
+        self.emit("askclaude.answered", {"id": "c2", "status": "done"})      # another conversation's
+        self.relay.wait(4)
+        front.clear()
+        self.emit("askclaude.answered", {"id": "c1", "status": "done"})
+        self.assertEqual(len(self.relay.wait(6)), 6)
+        self.emit("remind.came", {"id": "r1", "text": "Tea"})                # never asked of
+        self.assertEqual(len(self.relay.wait(8)), 8)
+        self.assertEqual(len(asked), 4)
+
+    def test_nobody_is_asked_when_nothing_goes(self):
+        self.pusher.shown = lambda *a: self.fail("asked")
+        self.away = [False]
+        self.assertEqual(self.watch.handle({"t": "askclaude.answered", "data": {"id": "c1", "status": "done"}}), 0)
+
 
 @unittest.skipUnless(HAVE, "needs python3-cryptography")
 class Subscriptions(unittest.TestCase):
@@ -431,6 +463,17 @@ class Subscriptions(unittest.TestCase):
         self.assertEqual(push.api(self.store, "DELETE", {"device": self.phone.device}), (200, {"ok": True}))
         self.assertEqual(self.store.read(), {})
         self.assertEqual(push.api(self.store, "DELETE", {"device": self.phone.device})[0], 200)   # none: fine
+
+    def test_its_node_stays_here(self):
+        with mock.patch.dict(os.environ, {"HOME": self.dir}):
+            store = push.Store()
+            with mock.patch.object(push, "chat_share"), mock.patch.object(push, "remind_share"):
+                push.api(store, "POST", self.phone.subscription(), "iphone")
+            self.assertEqual(store.read()[self.phone.device]["node"], "iphone")
+            webpush.vapid_key(create=True)
+            shared = phones.companion_push()["subs"][self.phone.device]
+        self.assertNotIn("node", shared)
+        self.assertEqual(shared["name"], "iPhone")
 
     def test_refused(self):
         for change in ({"endpoint": "http://notify.nightdrive.sh/v1/push/a"},        # not https
@@ -478,6 +521,18 @@ class Plaintext(unittest.TestCase):
         self.assertEqual(self.p("askclaude.answered", status="done", name="Bins")["body"], "The answer is ready")
         self.assertEqual(self.p("askclaude.answered", status="done")["open"], "ask")    # its tap opens Ask Claude's view
         self.assertIsNone(self.p("askclaude.answered", status="cancelled"))
+
+    def test_what_shows_it(self):
+        def shows(t, **data):
+            return pushwatch.shows({"t": t, "data": data})
+        self.assertEqual(shows("task.asking", number=12, sid="abc"), ["task:12", "session:run-abc"])
+        self.assertEqual(shows("task.asking", number=0, sid="pm1"), ["session:run-pm1"])
+        self.assertEqual(shows("task.ready", number=7), ["task:7"])
+        self.assertEqual(shows("session.done", window="0x1"), ["session:0x1"])
+        self.assertEqual(shows("askclaude.answered", id="c1"), ["ask:c1"])
+        self.assertEqual(shows("askclaude.answered"), [])
+        self.assertEqual(shows("remind.came", id="r1"), [])
+        self.assertEqual(shows("forge.print.done", id="r1"), [])
 
     def test_remind(self):
         # its id goes along, for the notification's Done and Later (#4498)

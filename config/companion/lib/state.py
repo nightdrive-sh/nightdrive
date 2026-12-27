@@ -20,6 +20,7 @@ import calendarview_demo
 import control
 import deckapi
 import devices
+import front
 import forgeview
 import homeorder
 import inbox
@@ -112,6 +113,8 @@ class State:
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
+        # what a device has in front, asked before a push of it (front.py, #6092); the demo pushes nothing
+        self.front = None if demo else front.Front(self.cond, self.devices.open)
         self.network = netstate.Network()       # NetworkManager's word of it, followed in sleepwatch.py's thread
         self.network.on_back = self._network_back
         # the sessions on the Hub, for the app (snapshot.py)

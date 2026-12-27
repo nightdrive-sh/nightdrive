@@ -36,7 +36,7 @@ def store_path():
 
 
 class Store:
-    """The subscriptions, {device: {endpoint, p256dh, auth, name, at}}"""
+    """The subscriptions, {device: {endpoint, p256dh, auth, name, at, node?}}"""
 
     def __init__(self, path=None):
         self.path = path
@@ -71,8 +71,9 @@ class Store:
             chat_share()
             remind_share()
 
-    def subscribe(self, body):
-        """POST /api/push/subscribe: a ValueError says what's wrong with it"""
+    def subscribe(self, body, node=""):
+        """POST /api/push/subscribe: a ValueError says what's wrong with it. node: the device's Tailscale node, by which
+        its open pages are known (front.py)"""
         if not isinstance(body, dict):
             raise ValueError("The body is {endpoint, p256dh, auth, device, name}")
         device = body.get("device")
@@ -93,6 +94,8 @@ class Store:
             keys[k] = v
         name = body.get("name") if isinstance(body.get("name"), str) else ""
         entry = {"endpoint": endpoint, **keys, "name": name.strip()[:NAME_MAX], "at": int(time.time())}
+        if node:
+            entry["node"] = node
         self.change(lambda subs: subs.__setitem__(device, entry))
 
     def unsubscribe(self, body):
@@ -107,14 +110,14 @@ class Store:
         self.change(lambda subs: [subs.pop(d) for d in [d for d, s in subs.items() if s.get("endpoint") in endpoints]])
 
 
-def api(store, method, body):
+def api(store, method, body, node=""):
     """GET /api/push and POST / DELETE /api/push/subscribe → (status, answer). store None: no push here (the demo)"""
     if store is None or not webpush.available():     # the demo's, or no python3-cryptography
         return 404, {"error": "This computer has no push (python3-cryptography)"}
     if method == "GET":
         return 200, {"vapid": webpush.b64u(webpush.point(webpush.vapid_key(create=True)))}
     try:
-        store.subscribe(body) if method == "POST" else store.unsubscribe(body)
+        store.subscribe(body, node) if method == "POST" else store.unsubscribe(body)
     except ValueError as e:
         return 400, {"error": str(e)}
     return 200, {"ok": True}
@@ -132,8 +135,10 @@ def away():
 class Pusher:
     """Sends one notification to every subscribed device, when it may go. away and dnd are callables (the tests' own)."""
 
-    def __init__(self, store, away=away, dnd=lambda: False, send=webpush.send, key=webpush.vapid_key):
+    def __init__(self, store, away=away, dnd=lambda: False, send=webpush.send, key=webpush.vapid_key,
+                 shown=None):
         self.store, self.away, self.dnd, self.send, self.key = store, away, dnd, send, key
+        self.shown = shown or (lambda nodes, keys: set())       # front.Front's: those with one of keys in front
 
     def why_not(self, p):
         """Why p doesn't go now, or "" when it does"""
@@ -145,9 +150,10 @@ class Pusher:
             return "someone is at the computer"
         return ""
 
-    def push(self, p, took_by=None):
+    def push(self, p, took_by=None, front=()):
         """→ how many relays took it; 0 when it didn't go (why_not), with no key or no subscription. p's `skip`: devices
-        told already (another computer pushed it, #4981); took_by, a list, gets the devices it reached"""
+        told already (another computer pushed it, #4981); took_by, a list, gets the devices it reached; front: what shows it on a page, and a
+        device with one of those in front gets none (#6092)"""
         if self.why_not(p):
             return 0
         subs = self.store.read()
@@ -155,8 +161,10 @@ class Pusher:
         if not key:
             return 0
         data, gone, took, skip = content(p), [], 0, set(p.get("skip") or ())
+        nodes = {s["node"] for device, s in subs.items() if device not in skip and s.get("node")} if front else ()
+        reading = self.shown(nodes, front) if nodes else ()
         for device, s in subs.items():
-            if device in skip:
+            if device in skip or s.get("node") in reading:
                 continue
             code = self.send(s, data, key, phones.TTL)
             if code in (404, 410):

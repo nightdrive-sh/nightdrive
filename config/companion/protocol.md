@@ -913,6 +913,20 @@ was set on hasn't told its end within 90 s, the printer's computer pushes it its
 (`pushwatch.Outside`, only when it would go now), and the other's done or failed then carry `told_by` and `told_to`, the
 devices reached, and go only to its other devices (plugins/forge/lib/ends.py, #4981). A permission's notification names the tool, never its command: the lock screen shows it.
 
+### What is in front
+
+A device gets no notification of an answer it is showing (#6092, `lib/front.py`). Before the push of a `task.*`,
+`session.*` or `askclaude.answered` signal, the computer asks the pages open on each subscribed device what they have in
+front, and leaves out the devices that show it. A subscription keeps its device's Tailscale node (`node`, from
+`X-Forwarded-For`), the one its page's stream has.
+
+- On `GET /api/events`: `event: front`, `{ "id": 7 }`.
+- The page answers `POST /api/front` (`X-Companion: 1`) `{ "id": 7, "front": ["ask:<id>"] }` → `{"ok": true}`: `ask:` and
+  a conversation, `session:` and a session's id, `task:` and a number; `[]` when the page is hidden or something covers
+  the conversation (web/front.js).
+
+No answer in 2.5 s (the app in the background, the phone locked, an older page) counts as not shown, and the push goes.
+
 ### A reminder's buttons
 
 A reminder's notification has the desktop banner's buttons (#4498): Done, and Later's 15 min, 1 h and Tomorrow 9:00
