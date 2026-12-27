@@ -96,6 +96,17 @@ export function move(from, to_) {
   return true;
 }
 export function order(list) { r.places = list; ask(); }
+// The one added away, where it is nearest to `at`: not when it is there no more often than before it was added, as those left are the user's own
+export function dropNear(p, at, before) {
+  const its = r.places.map((o, n) => n).filter(n => same(r.places[n], p)).sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
+  if (its.length > before.filter(o => same(o, p)).length) drop(its[0]);
+}
+// Its stops to charge at are these instead: [{ at: its place among all, old: it is there already, place, charge: { to, kw, lat, lng }, near }] (Route.chargeAt)
+export function chargeAt(list) {
+  const all = r.places.map(p => p.charge ? { ...p, charge: undefined } : p);
+  for (const s of list) all.splice(s.at, s.old ? 1 : 0, { ...(s.old ? all[s.at] : { planned: true, ...s.place }), charge: s.charge, ...(s.near && { near: s.near }) });
+  order(all);
+}
 export const reverse = () => order(r.places.slice().reverse());
 export const returnable = () => whole() && !full() && !same(r.places[0], r.places.at(-1));
 export const goBack = () => order([...r.places, r.places[0]]);
@@ -110,7 +121,7 @@ export function rename(p, name) { if (r) r.places = r.places.map(o => o && same(
 
 // MARK: The way picked, which holds through what is put on the route after it (RoutePick)
 const fitting = w => !!w && w.mode === r.mode && !!r.places[0] && same(w.from, r.places[0]) && r.places.slice(1).some(p => p && same(w.to, p));
-const held = () => fitting(r.pick) ? r.pick : null;
+export const held = () => fitting(r.pick) ? r.pick : null;
 // Where the ways are to: of a route that comes back, the last place of the user's own before that
 function goal() {
   const list = r.places, end = list.at(-1);
@@ -203,10 +214,12 @@ async function find(mine, signal) {
 
 // MARK: What is told of it
 
-// What the user's electric car has left at each place of a way (Charge.arrive), or null without one
+// The user's electric car with the charge and the winter this route is counted with, or null
+export const car = () => r.car && r.mode === "car" ? { ...r.car, start: r.start ?? r.car.start, winter: r.winter === null ? r.car.winter : r.winter ? r.car.extra : 0 } : null;
+// What it has left at each place of a way (Charge.arrive), or null without one
 export function charge(way = r.routes[r.index]) {
-  if (!r.car || r.mode !== "car" || !way) return null;
-  return C.arrive(way, r.car, r.start ?? r.car.start, r.winter === null ? r.car.winter : r.winter ? r.car.extra : 0, r.places.map(p => p?.charge || null));
+  const c = car();
+  return c && way ? C.arrive(way, c, c.start, c.winter, r.places.map(p => p?.charge || null)) : null;
 }
 export const lasts = c => C.lasts(c, r.car.least_stop, r.car.least_end);
 export const low = (percent, end) => C.low(percent, end ? r.car.least_end : Math.min(r.car.least_end, r.car.least_stop));

@@ -17,7 +17,7 @@ UA = "NightdriveMaps/0.1 (+https://nightdrive.sh)"      # the app, never who use
 TIMEOUT = 10            # seconds
 LIMIT = 4 * 1024 * 1024
 KEEP = 400              # answers on the disk; past it the oldest quarter goes
-keeps = True            # off: what is asked has in it where the user's phone is (cli.py --unkept), and no answer goes to the disk
+keeps = True            # off: what is asked has in it where the user's phone is (cli.py --unkept, `unkept` of suggest.py's and chargeplan.py's), and no answer goes to the disk, nor a part of the map read for it
 
 
 class Error(Exception):
@@ -42,6 +42,8 @@ def _read(path, age):
 
 
 def _write(path, data):
+    if not keeps:
+        return
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)      # what was searched for is the user's own
         part = path.with_suffix(f".{os.getpid()}")
@@ -119,6 +121,5 @@ def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOU
         if old is not None:
             return old
         raise Error(f"The {service} sent an unexpected answer." if isinstance(e, ValueError) else f"Can't connect to the {service}.") from e
-    if keeps:
-        _write(kept, data)
+    _write(kept, data)
     return data

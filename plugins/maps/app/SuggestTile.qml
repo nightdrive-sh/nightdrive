@@ -3,6 +3,7 @@ import qs
 import qs.kit
 import "Charge.js" as Charge
 import "MapMath.js" as M
+import "Suggest.js" as Suggest
 
 // A suggested stop opened on the map (#6062, StopTile): how far on the way it is, what it takes more, and whether it is open when one
 // gets there. Accept puts it on the route, Change lists the others found, and Earlier and Later look elsewhere on the way.
@@ -19,16 +20,10 @@ StopTile {
     about: power ? "Plugs, prices and opening hours" : "Opening hours, phone and website"
     onClosed: ideas.close()
     onAsked: { const at = stop; if (power) ideas.hands.chargers.pick({ lat: at.lat, lng: at.lng }); else ideas.hands.lookup.pick(ideas.bare(at), true) }
-    function hours(p) {
-        return p.open === null ? "Opening hours unknown" : p.always ? "Open 24 hours"
-            : "Open when you get there" + (p.until ? ", until " + time(p) : "") + (p.holiday ? ". Holiday hours may differ" : "")
-    }
-    function brief(p) { return p.open === null ? "hours unknown" : p.always ? "open 24 hours" : p.until ? "until " + time(p) : "open" }
-    function time(p) { return Regional.time(p.until === "24:00" ? "00:00" : p.until) }
-    function more(p) { return p.charge ? "No extra time" : (p.rough && p.more >= 30 ? "about " : "") + (p.more < 30 ? "No extra time" : Charge.more(Math.max(60, p.more))) }
+    function clock(time) { return Regional.time(time) }
     function change() {
         menu.title = "Instead of " + p.name
-        menu.open(changer, ideas.others.length ? ideas.others.map(o => ({ text: o.name, note: M.duration(o.arrive) + " · " + (power ? o.kw + " kW · " + Charge.free(o) : brief(o)), detail: o.charge ? "By the charger" : more(o),
+        menu.open(changer, ideas.others.length ? ideas.others.map(o => ({ text: o.name, note: Suggest.note(o, clock), detail: Suggest.detail(o),
                                                                            glyph: kind.glyph, row: o })) : [{ text: "No others found here", glyph: "info", stay: true }], 0)
     }
 
@@ -56,20 +51,20 @@ StopTile {
     }
     StopTile.Words {
         c: root.c
-        text: root.power ? [Charge.said(root.p), root.p.price || ""].filter(t => t).join(" · ") : root.hours(root.p)
+        text: root.power ? [Charge.said(root.p), root.p.price || ""].filter(t => t).join(" · ") : Suggest.hours(root.p, root.clock)
         color: root.power ? Charge.tint(root.p.state, root.c) : root.p.open ? root.c.ok : root.c.dim
     }
     // Eaten while the car charges: said, as that is why it is suggested
     StopTile.Words {
         c: root.c
         visible: !!root.p.charge
-        text: !root.p.charge ? "" : "Charging " + M.duration(root.p.charge.seconds) + " at " + root.p.charge.name + ", " + (root.kind ? root.kind.one : "") + " " + M.distance(root.p.charge.metres, Prefs.imperial).replace(" ", "\u00a0") + " away"
+        text: root.p.charge && root.kind ? Suggest.beside(root.p, root.kind, Prefs.imperial) : ""
         color: root.c.text
     }
     StopTile.Words {
         c: root.c
         visible: root.p.had !== undefined
-        text: visible ? "Charging " + root.p.had + " → " + root.p.to + " %, about " + M.duration(root.p.seconds) : ""
+        text: visible ? Suggest.filled(root.p) : ""
         color: root.c.text
     }
     Row {
@@ -78,7 +73,7 @@ StopTile {
         component Fact: StopTile.Fact { c: root.c; width: root.wide / 3 }
         Fact { title: "From the start"; text: M.duration(root.p.arrive) }
         Fact { title: "Distance"; text: M.distance(root.p.metres, Prefs.imperial) }
-        Fact { title: "Extra time"; text: root.p.charge || root.p.more < 30 ? "None" : (root.p.rough ? "~" : "") + Charge.more(Math.max(60, root.p.more)) }
+        Fact { title: "Extra time"; text: Suggest.extra(root.p) }
     }
     Row {
         spacing: 8

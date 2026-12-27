@@ -7,6 +7,9 @@ import { here as addressAt } from "./mapsfind.js";
 import * as H from "./mapshere.js";
 import * as M from "./mapsmap.js";
 import * as R from "./mapsroutes.js";
+import * as near from "./mapsnear.js";
+import * as S from "./mapssuggest.js";
+import { ideaHtml } from "./mapssuggestcard.js";
 import * as T from "./mapstraffic.js";
 import * as W from "./mapsway.js";
 import { cardHtml, placeActs as acts } from "./mapswaycard.js";
@@ -23,20 +26,26 @@ let fold = "", folded = false;        // which of the card's folds is open; the 
 
 export function begin(given) {
   host = given;
+  S.begin({ render: () => host?.render(), toast: (...given) => host && toast(...given), undo, show: p => host?.show(p) });
   W.begin({ render: () => host?.render(), found: () => { if (!host) return; host.render(); showAll(); }, say: words => host && toast(words) });
 }
+export const load = () => S.load();
 // The view closes. A route from where the device is isn't kept over that
 export function end() {
   if (want) { want = null; if (!W.whole()) W.close(); }
   if (W.now()?.places.some(p => p?.now)) W.close();
+  S.close();
   host = null;
 }
 export const on = () => !!W.now();
 export const key = () => W.now()?.key || "";
 export const asking = () => !!want;
-export const small = () => folded;
-export function shrink(yes) { folded = yes; host.render(); }
-export const html = () => cardHtml(fold);
+export const small = () => folded && !S.now().place;
+// Pulled down, a suggested stop goes, and the route's card folds
+export function shrink(yes) { if (S.now().place) S.close(); else folded = yes; host.render(); }
+export const html = () => S.now().place ? ideaHtml() : cardHtml(fold);
+// One of the suggested stops tapped on the map
+export function marked(said) { if (S.tapped(said)) host.shut(); }
 export const link = () => { const r = W.now(); return { places: r.places, mode: r.mode }; };
 export const placeActs = p => W.ready ? acts(p) : directionsHtml(p);
 
@@ -124,6 +133,7 @@ export function askHtml(words) {
 let ways = [], index = -1, ends = "";
 export function draw() {
   const r = W.now(), o = r && W.others(), all = !r ? [] : r.routes.concat(o?.shown ? o.list.map(x => x.way) : []);
+  near.lend(S.marks());
   T.lend(r?.traffic ? { ...r.traffic, items: W.jams()?.items || [] } : null);
   if (all.length !== ways.length || all.some((w, i) => w !== ways[i]) || r && r.index !== index) {
     [ways, index] = [all, r ? r.index : -1];
@@ -198,8 +208,12 @@ const does = {
   reverse: () => W.reverse(), again: () => W.ask(), head: () => shrink(!folded),
   pick: i => { W.choose(i); showAll(); }, other, jam: i => host.incident(W.jams().items[i]),
 };
+const idea = { close: () => { S.close(); host.render(); }, accept: S.accept, all: S.acceptAll, change: S.change, pick: S.pick, earlier: () => S.shift(-1), later: () => S.shift(1),
+  details: () => host.details(S.details()) };
 // → whether the tap was the route's
 export function click(target) {
+  const own = target.closest("[data-idea]")?.dataset;
+  if (own) { if (own.idea === "kind") S.press(own.id); else idea[own.idea]?.(own.i === undefined ? undefined : +own.i); return true; }
   const el = target.closest("[data-way]");
   if (!el) return false;
   const { way, i, mode, id } = el.dataset;

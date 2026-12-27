@@ -14,6 +14,7 @@ one made at the desk.
     POST /api/maps/noaddress {which}
     POST /api/maps/back {undo}       an address given or taken undone
     POST /api/maps/route, saveroute, removeroute      a route's ways, and the saved ones (mapsroute.py)
+    POST /api/maps/suggest, chargeplan, chargeswap      a stop suggested on it, and where to charge (mapssuggest.py)
                                      → {ok, places, saved | removed | undo}; 400 with why when it is refused
 
 Each POST has op, an id of the page's own for the change. The phone may lose the connection after the change was done and
@@ -35,6 +36,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 import mapsroute
+import mapssuggest
 
 REPO = Path(__file__).resolve().parents[3]
 COMMAND = REPO / "plugins/maps/lib/favourites.py"
@@ -42,6 +44,7 @@ ROUTES = REPO / "plugins/maps/lib/savedroutes.py"
 WAYS = REPO / "plugins/maps/lib/cli.py"
 SETTINGS = REPO / "plugins/maps/lib/prefs.py"
 TRAFFIC = REPO / "plugins/maps/lib/traffic.py"
+STOPS = {what: REPO / "plugins/maps/lib" / file for what, file in mapssuggest.COMMANDS.items()}
 BOX = re.compile(r"-?\d{1,3}(\.\d{1,6})?(,-?\d{1,3}(\.\d{1,6})?){3}")
 KEPT = 200              # changes whose answers are remembered
 TIMEOUT = 40            # s: `places` alone has 30 there
@@ -121,6 +124,10 @@ class Computer:
         """A route's, as cli.py tells them"""
         return run(*args, command=WAYS)
 
+    def stops(self, what, given):
+        """A stop's, as suggest.py, chargeplan.py or chargeswap.py tells it"""
+        return run(json.dumps(given), command=STOPS[what])
+
     def keep(self, args, given):
         """A saved route saved or removed: {saved | removed, all}"""
         return run(*args, given=given, command=ROUTES)
@@ -170,8 +177,22 @@ class Computer:
         except Failed as e:
             return 502, {"error": str(e)}
 
+    def on_stop(self, what, body):
+        """(code, body) of a request of mapssuggest.py's. Not under the lock either"""
+        given = mapssuggest.asked(what, body)
+        if not given:
+            return 400, {"error": "No such request"}
+        try:
+            return 200, self.stops(what, given)
+        except Refused as e:
+            return 400, {"error": str(e)}
+        except Failed as e:
+            return 502, {"error": str(e)}
+
     def post(self, parts, body):
         """(code, body)"""
+        if len(parts) == 1 and parts[0] in mapssuggest.COMMANDS and isinstance(body, dict):
+            return self.on_stop(parts[0], body) if COMMAND.is_file() else (404, {"error": "This computer has no Maps"})
         if parts in (["route"], ["saveroute"], ["removeroute"]) and isinstance(body, dict):
             return self.on_route(parts[0], body) if COMMAND.is_file() else (404, {"error": "This computer has no Maps"})
         op = body.pop("op", None) if isinstance(body, dict) else None

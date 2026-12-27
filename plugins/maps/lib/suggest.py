@@ -338,8 +338,10 @@ def asked_for(kind, places, mode, lang="", charge=None, around=None):
 
 def main():
     """The window's (app/SuggestStops.qml), one argument: { kind, places: [{ lat, lng }], way: which of the route's, hold: the one picked, mode, charges, lang, values: the
-    settings' car, connector, at, before, after, want: one of the others, to be weighed alone }"""
+    settings' car, connector, at, before, after, want: one of the others, to be weighed alone,
+    unkept: a place is where the phone is }. Companion's too (config/companion/lib/mapssuggest.py)"""
     asked = json.loads(sys.argv[1])
+    fetch.keeps = not asked.get("unkept")
     try:
         mine = cars.read(asked["values"]) if asked["mode"] == "car" and asked.get("values") else None
         trip = trip_of(asked["places"], asked["mode"], asked["way"], asked.get("charges") or (), holdway.read(asked.get("hold")))

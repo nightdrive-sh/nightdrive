@@ -4,6 +4,7 @@ import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data } from "./mapsdata.js";
 import { WEB_STOPS, directionsHtml } from "./mapsdirections.js";
+import { kindsHtml } from "./mapssuggestcard.js";
 import * as T from "./mapstraffic.js";
 import * as W from "./mapsway.js";
 import * as M from "./shared/MapMath.js";
@@ -47,7 +48,7 @@ function othersHtml() {
   return foldHtml("ways", o.shown, "split", "Other ways", o.shown ? "without stops" : o.list.length || "") + (!o.shown ? "" : o.list.length
     ? o.list.map((x, i) => wayHtml(x.way, "other", i, null, beside(x.more))).join("") : `<p class="mw-said${o.trouble ? " bad" : ""}">${esc(o.trouble || "Finding other ways…")}</p>`);
 }
-// The electric car's charge, a line; when it isn't enough, how far it lasts. The stops to charge at are to be proposed here (#6115)
+// The electric car's charge, a line; when it isn't enough, how far it lasts: Charge proposes the stops (mapssuggest.js)
 function chargeHtml(r, c) {
   if (!c) return "";
   const start = r.start ?? r.car.start, winter = r.winter ?? r.car.winter > 0, from = `from ${start} %${winter ? ", winter" : ""}`;
@@ -92,7 +93,7 @@ export function cardHtml(open) {
       ${placesHtml(r, c)}
       <div class="mw-tools"><button class="pill" data-way="add"${whole ? "" : " disabled"}>${glyph("plus")}<span>Add stop</span></button>
         <button class="pill mv-which" data-way="reverse" aria-label="Reverse route"${whole ? "" : " disabled"}>${glyph("arrow-up-down")}</button><span class="spacer"></span>
-        <div class="mw-modes" role="group" aria-label="How you go">${W.MODES.map(m => `<button data-way="mode" data-mode="${m}" aria-label="${MODES[m][2]}" aria-pressed="${m === r.mode}">${glyph(MODES[m][0])}</button>`).join("")}</div></div>
+        <div class="mw-modes" role="group" aria-label="How you go">${W.MODES.map(m => `<button data-way="mode" data-mode="${m}" aria-label="${MODES[m][2]}" aria-pressed="${m === r.mode}">${glyph(MODES[m][0])}</button>`).join("")}</div></div>${way ? kindsHtml() : ""}
       ${one ? "" : r.routes.map((w, i) => wayHtml(w, "pick", i, i === r.index, long(W.seconds(w)))).join("")}
       ${way ? othersHtml() + newsHtml() + chargeHtml(r, c) + jamsHtml(open === "jams") : ""}
       ${whole ? `<p class="mv-source">Directions starts from where you are${stops ? " and goes by the stops" : ""}. Apple Maps and Google Maps find their own way there.${

@@ -112,6 +112,7 @@ export function openMaps(place) {
   start(place);
 }
 const wayHost = { render: () => render(), redraw: () => { drawn.card = ""; render(); }, size: () => size(), cover: () => cover(), place: () => view.place, shut: () => { near.close(); shut(); }, incident: i => incident(i),
+  details: p => pick(p, { still: true }), show: p => { view.body.querySelector(".mv-card").scrollTop = 0; M.clear(p, size(), cover()); },
   ask: words => { near.close(); askPlace("way", words); }, asked: p => { near.close(); if (view.giving === "way") giveDone(); blur(); endSearch(); set(p || null); } };
 const nearHost = { render: () => render(), size: () => size(), cover: () => cover(), pick: p => pick(p, { still: true }) };
 // A kind of service, or the charging points: the sheet with its list
@@ -131,7 +132,7 @@ function pickKind(kind) {
 async function start(place) {
   const mine = view;
   try {
-    const [zones] = await Promise.all([find.words(), near.load()]);
+    const [zones] = await Promise.all([find.words(), near.load(), V.load()]);
     if (view !== mine) return;
     const shown = await M.show(mine.body.querySelector(".mv-map"), M.keptView() || M.firstView(own("home"), zones), heard);
     if (!shown || view !== mine) return;
@@ -152,6 +153,7 @@ function heard(said) {
   if (!view) return;
   credit.heard(said);
   if (near.heard(said)) return;
+  if (said.service || said.charger) return V.marked(said);
   if (said.still) T.looked();
   if (said.still && (near.on() || T.on())) render();
   if (said.way !== undefined) return V.tapped(said.way);

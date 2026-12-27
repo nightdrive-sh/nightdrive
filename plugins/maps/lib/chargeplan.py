@@ -353,7 +353,8 @@ def plan(way, places, mine, wish=None, hold=None):
 
 def told(asked, answer):
     """What a window's process says: answer(the way, its places, the car) for { places: [{ lat, lng, to }], way: which of the route's,
-    hold: the one picked, when the user did (holdway.py), values: the settings' car and its numbers, as the window has them now }"""
+    hold: the one picked, when the user did (holdway.py), values: the settings' car and its numbers, as the window has them now, unkept: a place is where the phone is (fetch.keeps) }"""
+    fetch.keeps = not asked.get("unkept")
     try:
         mine, places = cars.read(asked["values"]), asked["places"]
         if not mine:

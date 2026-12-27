@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import "MapMath.js" as M
 import "TrafficInfo.js" as Info
+import "Suggest.js" as Suggest
 
 // The charging points (lib/chargers.py): those on the map while the layer is on, the picked one's card, and those along the
 // route. Read again each minute while the window has the keyboard, else every five: only what has changed is fetched.
@@ -78,7 +79,7 @@ Item {
     readonly property var accepted: route.charged && !route.picking ? route.places.filter(p => p && p.charge).map(spot) : []
     readonly property string points: JSON.stringify(accepted)
     // Where the charger of a place of the route's is: a place of the user's own may be some way off the one it is charged at
-    function spot(p) { const c = p.charge && p.charge.lat !== undefined ? p.charge : p; return { lat: c.lat, lng: c.lng } }
+    function spot(p) { return Suggest.spot(p) }
     property var rows: ({})
     function key(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
     function now(p) { return rows[key(p)] || null }

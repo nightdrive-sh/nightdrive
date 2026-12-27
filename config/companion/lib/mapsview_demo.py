@@ -5,6 +5,7 @@ import json
 import time
 
 import mapsroute_demo
+import mapssuggest_demo
 import mapsview
 
 AT = "2026-12-01T12:00:00.000+00:00"
@@ -80,6 +81,9 @@ class Demo(mapsview.Computer):
 
     def ways(self, args):
         return mapsroute_demo.ways(args, self.traffic(""))
+
+    def stops(self, what, given):
+        return mapssuggest_demo.answer(what, given)
 
     def keep(self, args, given):
         self.count += 1
