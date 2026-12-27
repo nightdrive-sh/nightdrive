@@ -58,10 +58,12 @@ function frame(t, at, w) {
 // A low tile's face at a size with content. t.status(), asked when t.face has none: { empty: words } when there is
 // nothing to list, { failed } when no answer came, else it is on its way. t.keeps(): what it shows may be kept
 export function faceOf(t, at) {
+  if (!t.status) return t.face(at);
+  const last = t.coming?.() && recall(t.id, at);
+  if (last) return last;
   const face = t.face(at);
-  if (!t.status) return face;
   const s = face ? null : t.status();
-  if (!face && !s.empty) return t.keeps?.() && recall(t.id, at) || frame(t, at, waits(t.id, s.failed || t.computer && document.body.classList.contains("machine-off")));
+  if (!face && !s.empty) return recall(t.id, at) || frame(t, at, waits(t.id, s.failed || t.computer && document.body.classList.contains("machine-off")));
   came(t.id);
   const html = face || frame(t, at, { text: s.empty });
   if (t.keeps?.()) remember(t.id, html, at);

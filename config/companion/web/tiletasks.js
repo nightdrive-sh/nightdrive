@@ -7,16 +7,16 @@
 // view draws), so the tile lists the same tasks in the same order as the window's Needs you and Today. They come from
 // the app's own copy too (taskdata.js), so with the computer off the tile still has what the tasks' files say (waiting
 // for you, Ready, a plan; what is due); its sessions, replies and branches to land come with its live part
-// (/api/tasks/live), which tasks.js asks for on the home too while the computer answers. With the computer off and
-// nothing to list, the tile has only a quiet icon (#4391).
+// (/api/tasks/live), which tasks.js asks for on the home too while the computer answers. With the computer off too
+// an empty list says it is empty (#6089; a quiet icon before, #4391).
 // The rows are the Tasks view's own (taskrow.js, still: a tap only opens the task, no tick or Done), so they look as
 // its views do: the mark, the title, the line with the state's words and the number chip.
 // A tap on a row opens its task's page (nightdrive:open-task, tasks.js); on the switch, its view here; anywhere else,
 // the Tasks view on the tile's view.
 import { esc } from "./api.js";
-import { placeholder, put } from "./tile.js";
+import { put } from "./tile.js";
 import { data as tasks, onTasks } from "./taskdata.js";
-import { model, needsRows, todayRows, onLive, Status } from "./taskstatus.js";
+import { model, needsRows, todayRows, liveComing, liveKnown, onLive, Status } from "./taskstatus.js";
 import { taskRow } from "./taskrow.js";
 import { by, line, list, row } from "./tilefaces.js";
 import { came, recall, remember, waiting } from "./tilewait.js";
@@ -27,8 +27,6 @@ const VIEWS = { needs: { name: "Needs you", empty: "Nothing needs you" }, today:
 
 let mode = "needs";
 try { if (VIEWS[localStorage.getItem(KEEP)]) mode = localStorage.getItem(KEEP); } catch { /* none kept */ }
-
-const off = () => document.body.classList.contains("machine-off");
 
 // The switch: both views with their counts, the one shown lit. Counts only once the tasks are read
 function segs(counts) {
@@ -41,20 +39,19 @@ function segs(counts) {
 
 // The body and the switch's counts
 function draw() {
-  if (!tasks.loaded || !Status) {
-    return recall(`tasks-${mode}`) ||
-      { body: off() ? placeholder("list-checks") : waiting("tasks", tasks.error || !Status), counts: null };
-  }
+  // The last look stays until the computer's part is in too: without it a row that a session put there went and came back
+  const last = (!tasks.loaded || !Status || liveComing()) && recall(`tasks-${mode}`);
+  if (last) return last;
+  if (!tasks.loaded || !Status) return { body: waiting("tasks", tasks.error || !Status), counts: null };
   came("tasks");
   const m = model();
   const lists = { needs: needsRows(m), today: todayRows(m) };
   const counts = { needs: lists.needs.length, today: lists.today.length };
   const rows = lists[mode];
   if (!rows.length) {
-    const quiet = off() && !counts.needs && !counts.today;
     const none = { body: `<div class="nt-empty">${VIEWS[mode].empty}</div>`, counts };
-    remember(`tasks-${mode}`, none);
-    return quiet ? { body: placeholder("list-checks"), counts } : none;
+    if (liveKnown()) remember(`tasks-${mode}`, none);
+    return none;
   }
   const byId = Object.fromEntries(m.lists.map(l => [l.id, l]));
   const now = Date.now();
@@ -62,7 +59,7 @@ function draw() {
   const html = rows.map(t => taskRow(t, m.states[t.id] || {},
     { kind: mode, showList: true, list: byId[t.list_id], now, still: true }));
   const body = some => `<div class="nt-rows">${some.join("")}</div>`;
-  remember(`tasks-${mode}`, { body: body(html.slice(0, KEPT_ROWS)), counts });
+  if (liveKnown()) remember(`tasks-${mode}`, { body: body(html.slice(0, KEPT_ROWS)), counts });
   return { body: body(html), counts };
 }
 
@@ -136,7 +133,7 @@ let watched = null;
 const resized = new ResizeObserver(() => watched && fit(watched));
 
 export const tasksTile = {
-  id: "tasks", name: "Tasks", size: "tall", icon: "list-checks", app: "tasks", on: [onTasks, onLive], tap, brief, face, status, keeps: () => true,
+  id: "tasks", name: "Tasks", size: "tall", icon: "list-checks", app: "tasks", on: [onTasks, onLive], tap, brief, face, status, keeps: liveKnown, coming: liveComing,
   // tile.js tallHtml's head with the switch in the chip's place, and no foot
   html: () => `<div class="tile-head"><span class="tile-title">Tasks</span><span class="spacer"></span>
     <div class="nt-segs" role="tablist" aria-label="Tasks shown"></div></div><div class="tile-body"></div>`,

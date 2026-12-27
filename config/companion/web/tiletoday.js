@@ -6,9 +6,9 @@
 // On a day without events it says what else the day has ("5 tasks · 2 unread", todaydesk.js), as the view would show it.
 // It is there with the computer's Calendar plugin or its Today.
 // With the computer off: the events as last read (todayevents.js), dimmed, with "As it was at 14:32" at the foot. Join still
-// works: it is only a link. Without them, a quiet icon (#4391): no words about the computer, whose pill's red dot says it.
+// works: it is only a link. Without them, that it is off (tilewait.js, #6089).
 import { esc, store } from "./api.js";
-import { tallHtml, put, placeholder } from "./tile.js";
+import { tallHtml, put } from "./tile.js";
 import { icon } from "./icons.js";
 import { onOff, when as seenAt } from "./off.js";
 import { line, list, row as smallRow } from "./tilefaces.js";
@@ -39,7 +39,7 @@ function body() {
   shown = [];
   // (with Today and no Calendar there: the rest alone)
   if (src ? !src.installed : !has("calendar")) return `<div class="td-none">${rest()}</div>`;
-  if (!src) return off ? placeholder("calendar") : trouble() ? `<div class="td-empty">${esc(trouble())}</div>` : waiting("today");
+  if (!src) return !off && trouble() ? `<div class="td-empty">${esc(trouble())}</div>` : waiting("today", off);
   came("today");
   const now = new Date(), d = T.day(src, now);
   if (d.next) chip = T.until(d.next.startAt, now);

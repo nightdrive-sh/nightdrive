@@ -1051,7 +1051,7 @@ The page's address in the app is `nightdrive://<host>-<port>/` (an origin per co
 With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions (its card too),
 Dictate, Actions and the bar's usage and Away, with no words over them: the home's badge says it with its red dot, a phone's view with a mark by its name (`web/off.js`,
 #4391). A tap on a dimmed home tile (Sessions, Now playing, Desktop) only says *<computer> is off* in a toast, and
-Tasks' and Today's tiles with nothing to show have their icon alone at their largest, *<computer> is off* at the smaller sizes. It keeps the
+a tile with nothing to show from before says so in its content's place. It keeps the
 last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
 
 ## The snapshot

@@ -24,6 +24,12 @@ const liveListeners = [];
 // Drawn again when the computer's part comes (the home's Tasks tile, #4283: tasks.js asks for it on the home too)
 export function onLive(fn) { liveListeners.push(fn); }
 
+// Still on its first way: what needs you isn't whole without it (tiletasks.js keeps its last look meanwhile, #6089); not
+// waited for past FIRST_MS. liveKnown: its last word holds
+const FIRST_MS = 12000;
+let tried = false;
+export const liveComing = () => !tried && performance.now() < FIRST_MS;
+export const liveKnown = () => live !== NONE;
 export async function loadLive() {
   try {
     const r = await fetch("/api/tasks/live");
@@ -35,6 +41,7 @@ export async function loadLive() {
     failing ||= Date.now();
     if (Date.now() - failing >= GONE_MS) live = NONE;
   }
+  tried = true;
   for (const fn of liveListeners) fn(live);
 }
 

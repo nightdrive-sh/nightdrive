@@ -93,6 +93,9 @@ function fill(t) {
   t.render(el);
   if (t.brief) put(el, ".tile-state", t.brief());
   if (!t.face) return;
+  // A picture of the kept look that didn't come (asked for before the computer was there) is tried again with the answer
+  const part = el.querySelector(".tile-face");
+  if (part.dataset.missed && t.status && !t.status().failed && t.face(at)) { delete part.dataset.missed; delete part.dataset.html; }
   put(el, ".tile-face", at > 1 && at < 5 ? faceOf(t, at) : "");
   t.tick?.(el);
 }
@@ -105,7 +108,12 @@ new ResizeObserver(() => {
   if (box.classList.contains("sized")) keep(() => place(box, shown, sizes()));
 }).observe(box);
 // A picture that doesn't come leaves the icon under it
-box.addEventListener("error", e => { if (e.target.closest?.(".tf-pic")) e.target.remove(); }, true);
+box.addEventListener("error", e => { 
+  if (!e.target.closest?.(".tf-pic")) return;
+  const t = TILES.find(x => x.id === e.target.closest(".tile")?.dataset.tile), part = e.target.closest(".tile-face");
+  if (part && t?.status && !t.face(+part.parentElement.dataset.at)) part.dataset.missed = "1";
+  e.target.remove();
+}, true);
 arrange(box, {
   can: known, list: () => shown, place: list => place(box, list, sizes()),
   over: () => over(shown, sizes()),

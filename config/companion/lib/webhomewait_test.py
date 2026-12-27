@@ -30,6 +30,8 @@ await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
   if (mode === "off") window.EventSource = class { constructor() { this.readyState = 1; setTimeout(() => this.onerror?.(), 50); } addEventListener() {} close() {} };
   window.fetch = async (u, o) => {
     const path = String(u).split("?")[0];
+    if (path === "/api/tasks/live" && mode === "late") await gate;
+    if (path === "/api/tasks/live" && mode === "off") throw new TypeError("Failed to fetch");
     if (!(path in EMPTY)) return real(u, o);
     if (mode === "hold" || mode === "slow") await gate;
     if (mode === "fail" || mode === "off") throw new TypeError("Failed to fetch");
@@ -49,6 +51,7 @@ const look = () => ev(`Object.fromEntries(${JSON.stringify(IDS)}.map(id => { con
   const seen = q => [...t.querySelectorAll(q)].find(e => e.getClientRects().length), at = e => { if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left - r.left), Math.round(b.top - r.top)]; };
   return [id, t && { icon: at(seen(".tf-cap svg, .tf-ic, .tf-line > .tf-pic, .tf-player > .tf-pic, .tile-ic")), name: at(seen(".tf-cap b, .tf-words small, .tf-side b, .tf-line > .tf-pic + .tf-words b, .tile-title, .tile-name")),
     spin: !!seen(".tf-spin"), words: seen(".tf-wait span, .tf-blank b, .nt-empty, .td-empty, .tf-side b + span, .tf-mid + .tf-words span")?.textContent.trim() || "",
+    text: id === "tasks" ? [...t.querySelectorAll(".tf-row, .tf-cap em")].map(e => e.textContent).join("|") : "",
     rows: [...t.querySelectorAll(".tf-row, .tk-row, .td-row")].filter(e => e.getClientRects().length).length }]; }))`);
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` }); await until(ready);
 out.sizes = {};
@@ -62,6 +65,8 @@ for (const s of ["2x1", "4x1", "4x2", "4x3", "4x6", null]) {
 }
 await size("4x3");
 await go("hold", false); out.again = await look(); await shot("again");
+// The computer's part of Tasks comes later than the tasks: the rows stay as they were meanwhile, and stay kept
+await go("late", false); await sleep(900); out.late = await look();
 await go("off", false); await sleep(600); out.offKept = await look(); await shot("off-kept");
 await ev(`(() => { for (const k of ["nightdrive.home.faces", "nightdrive.home.events"]) { const j = JSON.parse(localStorage.getItem(k));
   if (j.answer) j.answer.from = "2020-01-01"; else for (const f of Object.values(j)) f.day = "Wed Jan 01 2020"; localStorage.setItem(k, JSON.stringify(j)); } })()`);
@@ -74,6 +79,9 @@ for (const mode of ["empty", "fail", "slow"]) {
 await go("on"); await size("4x3");
 await ev(`["nightdrive.home.faces", "nightdrive.home.events", "nightdrive.maps"].forEach(k => localStorage.removeItem(k))`);
 await go("off", false); await sleep(600); out.off = await look(); await shot("off");
+await go("on"); await size("4x6");
+await ev(`["nightdrive.home.faces", "nightdrive.home.events", "nightdrive.maps"].forEach(k => localStorage.removeItem(k))`);
+await go("off", false); await sleep(600); out.offLarge = await look(); await shot("off-large");
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -102,11 +110,11 @@ class HomeWaitTest(unittest.TestCase):
                     self.assertFalse(after["spin"])
                     if large:
                         self.assertEqual((before["icon"], before["name"]), (after["icon"], after["name"]))
-        for again in ("again", "offKept"):
+        for again in ("again", "late", "offKept"):
             for tile, now in s[again].items():
                 with self.subTest(again, tile=tile):
                     self.assertFalse(now["spin"])
-                    self.assertEqual(now["rows"], s["sizes"]["4x3"]["after"][tile]["rows"])
+                    self.assertEqual((now["rows"], now["text"]), tuple(s["sizes"]["4x3"]["after"][tile][k] for k in ("rows", "text")))
         for tile in ("tasks", "today", "reader", "notes"):
             with self.subTest("yesterday's", tile=tile):
                 self.assertTrue(s["old"][tile]["spin"])
@@ -119,8 +127,8 @@ class HomeWaitTest(unittest.TestCase):
                     self.assertEqual(now["words"] == "No answer yet", mode != "empty", now)
                     self.assertTrue(now["words"])
 
-        for tile, now in s["off"].items():
-            with self.subTest("off", tile=tile):
+        for off, tile, now in [(off, *x) for off in ("off", "offLarge") for x in s[off].items()]:
+            with self.subTest(off, tile=tile):
                 self.assertFalse(now["spin"])
                 self.assertTrue(now["words"].endswith(" is off"), now)
 
