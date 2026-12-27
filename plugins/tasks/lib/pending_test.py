@@ -128,6 +128,11 @@ class Pending(unittest.TestCase):
         self.turn("Try again")
         self.events({"type": "nightdrive_end", "status": "error", "message": "No conversation found", "at": 2})
         self.assertEqual(self.mine(), [("Try again", "failed", "No conversation found")])
+        # A long one shows cut, and Retry sends all of it (#6111)
+        self.turn("y" * (runs.CUT + 9), at=2)
+        self.events({"type": "nightdrive_end", "status": "error", "message": "No", "at": 2})
+        line = pending.lines(SID, SAID)[-1]
+        self.assertEqual((len(line["text"]), line["whole"]), (runs.CUT, "y" * (runs.CUT + 9)))
         self.turn("Stopped at once", at=3)
         self.events({"type": "nightdrive_end", "status": "cancelled", "message": "Stopped", "at": 4})
         self.assertEqual(self.mine(), [("Stopped at once", "failed", "Stopped")])

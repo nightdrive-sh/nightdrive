@@ -9,7 +9,8 @@ window, `tasks say`, tasks_message, tasks_pm_message):
            step, and the transcript then has it where it was read, among the turn's lines, not at the end
 - failed   the last turn's prompt when that turn ended (error, a Stop, its turn.py gone without an end, #4704)
            before it began: it never got there, and the window offers Retry. Not once the conversation has gone on since (in a terminal): that is older news
-Each is {role: user, kind: text, text, pending, at}, after the conversation's own lines. What the window sends
+Each is {role: user, kind: text, text, pending, at}, after the conversation's own lines; a queued or failed one the
+thread shows cut has all its words as whole, for ↑ and Retry (#6111). What the window sends
 shows before the command returns too: that one is the window's own (the kit's ClaudeOutbox.qml)."""
 
 import json
@@ -92,7 +93,7 @@ def turn_lines(sid, said, path=""):
     # Read as the transcript reads it: another session's message without the line before it, marked "from" (#3938),
     # and what waited joined into one prompt as its own lines (#3993)
     import work
-    parts = work.reader().said_lines(text)
+    parts = work.reader().said_lines(text, whole=True)
     if not parts:
         return []
     line = parts[-1]
@@ -148,7 +149,7 @@ def lines(sid, said, path=""):
     out += sent_lines(sid, said)
     # A turn that takes what is written at once has it from the queue within turn.POLL: sent already, not queued
     state = "sent" if runs.taking(sid) else "queued"
-    out += [dict(p, pending=state) for t in queued(sid) for p in work.reader().said_lines(t)]
+    out += [dict(p, pending=state) for t in queued(sid) for p in work.reader().said_lines(t, whole=True)]
     return out
 
 

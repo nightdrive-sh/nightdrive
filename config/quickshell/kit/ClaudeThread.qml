@@ -142,7 +142,7 @@ Rectangle {
     function queuedAt(text, before) {
         for (let i = (before < 0 ? lines.length : before) - 1; i >= 0; i--) {
             const l = lines[i]
-            if (l.role === "user" && l.kind === "text" && l.pending === "queued" && !l.from && (text === null || l.text === text))
+            if (l.role === "user" && l.kind === "text" && l.pending === "queued" && !l.from && (text === null || (l.whole || l.text) === text))
                 return i
         }
         return -1
@@ -154,7 +154,7 @@ Rectangle {
         if (field.text !== "" && !(unchanged && field.cursorRectangle.y <= 0)) return false
         const i = queuedAt(null, unchanged ? queuedAt(editing, -1) : -1)
         if (i < 0) return unchanged       // the first one already: ↑ stays with it
-        editing = lines[i].text
+        editing = lines[i].whole || lines[i].text      // all of it, where the thread shows it cut (#6111)
         field.text = editing
         field.cursorPosition = field.length
         return true

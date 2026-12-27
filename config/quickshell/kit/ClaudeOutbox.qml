@@ -105,8 +105,10 @@ QtObject {
     }
     function queuedText(lines) {
         return (lines || []).filter(l => l.role === "user" && l.kind === "text" && l.pending === "queued" && !l.from)
-                            .map(l => l.text)
+                            .map(wordsOf)
     }
+    // A line's own words: a long one waiting or failed shows cut and has them all as whole (pending.py, #6111)
+    function wordsOf(l) { return l.whole || l.text }
     function setEdited(key, list) { const o = Object.assign({}, edited); o[key] = list; edited = o }
     // A queued message changed (TaskTalk.edit, PmPane.edit): its line shows the new words before the queue is read
     // back. One of the window's own not yet read back is changed itself, to be found by its new words
@@ -159,9 +161,9 @@ QtObject {
         // The changes, in their order (a change of a change finds its line by the words the first gave it)
         for (const e of edited[key] || []) {
             let i = out.length - 1
-            while (i >= 0 && !(out[i].pending === "queued" && out[i].role === "user" && !out[i].from && out[i].text === e.old)) i--
+            while (i >= 0 && !(out[i].pending === "queued" && out[i].role === "user" && !out[i].from && wordsOf(out[i]) === e.old)) i--
             if (i < 0) continue
-            if (e.text) out[i] = Object.assign({}, out[i], { text: e.text })
+            if (e.text) out[i] = Object.assign({}, out[i], { text: e.text, whole: "" })
             else out.splice(i, 1)
         }
         return out
@@ -170,7 +172,7 @@ QtObject {
     // Retry: { text, chosen, said, request } to send again (chosen: a card's answers; said: words in their place;
     // request: the ask they answer), the failed line taken away
     function again(key, line) {
-        if (!line.local) return { text: line.text }
+        if (!line.local) return { text: wordsOf(line) }
         const it = (items[key] || []).find(x => x.id === line.local) || { text: line.text }
         drop(key, line.local)
         return { text: it.text, chosen: it.chosen, said: !!it.said, request: it.request || "" }

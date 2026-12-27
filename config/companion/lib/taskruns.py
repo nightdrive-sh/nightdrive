@@ -190,10 +190,11 @@ def mark(n, done, anyway=False):
 
 def _cut(lines):
     """A thread's lines as the page takes them: dicts only, each text at most LONG characters (yours keeps the marks of its
-    files past them, transcript.cut)"""
+    files past them, transcript.cut). A line's "whole" is the desktop's, to change or send again (#6111): not sent"""
+    lines = [{k: v for k, v in l.items() if k != "whole"} for l in lines or [] if isinstance(l, dict)]
     return [dict(l, text=transcript.cut(l["text"]) if l.get("role") == "user" else l["text"][:LONG])
             if len(l.get("text", "")) > LONG else l
-            for l in lines or [] if isinstance(l, dict)]
+            for l in lines]
 
 
 def task_thread(n):

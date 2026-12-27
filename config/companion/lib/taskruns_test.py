@@ -250,7 +250,8 @@ class PageTest(unittest.TestCase):
             if argv[1] == "thread":
                 return {"number": 4199, "session": "abc", "thread": [
                     {"role": "assistant", "kind": "text", "text": "x" * (taskruns.LONG + 10)}, "junk",
-                    {"role": "user", "kind": "text", "text": "x" * (taskruns.LONG + 10) + "\n\n[Image: /tmp/a.png]"}]}
+                    {"role": "user", "kind": "text", "text": "x" * (taskruns.LONG + 10) + "\n\n[Image: /tmp/a.png]",
+                     "whole": "x" * 9000}]}
             return {"queued": True}
         with mock.patch.object(taskruns, "TASKS", "/bin/tasks"), mock.patch.object(taskruns, "_call", call):
             got = taskruns.task_thread("4199")
@@ -262,6 +263,7 @@ class PageTest(unittest.TestCase):
         self.assertEqual((got["number"], got["session"], len(got["thread"])), (4199, "abc", 2))
         self.assertEqual(len(got["thread"][0]["text"]), taskruns.LONG)
         self.assertEqual(got["thread"][1]["text"], "x" * taskruns.LONG + "\n\n[Image: /tmp/a.png]")     # its picture stays (#6110)
+        self.assertNotIn("whole", got["thread"][1])      # the desktop's only (#6111)
         self.assertEqual(said, {"queued": True, "reopened": False})
         # "--": words that begin with a dash stay words
         self.assertEqual(seen, [["thread", "--json", "4199"], ["say", "--json", "4199", "--", "-n go on"]])

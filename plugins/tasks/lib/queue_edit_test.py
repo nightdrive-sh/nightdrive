@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import message_queue  # noqa: E402
+import pending  # noqa: E402
 import runs  # noqa: E402
 import turn  # noqa: E402
 import work_test  # noqa: E402
@@ -71,6 +72,18 @@ class QueueEdit(unittest.TestCase):
         runs.say(SID, "x" * (runs.CUT + 50) + "\n\n" + mark)
         self.assertTrue(runs.replace_queued(SID, "x" * runs.CUT + "\n\n" + mark, "Short"))
         self.assertEqual(self.queue(), ["Short"])
+
+    def test_a_long_one_keeps_its_end(self):
+        # What the window edits is the line's whole (#6111), and it finds its own of two that show alike
+        first, second = "x" * (runs.CUT + 50) + " one", "x" * (runs.CUT + 50) + " two"
+        runs.say(SID, "[Since your last turn: #1 done.]\n\n" + first)
+        runs.say(SID, second)
+        runs.say(SID, "Short")
+        shown = pending.lines(SID, [])
+        self.assertEqual([len(l["text"]) for l in shown], [runs.CUT, runs.CUT, 5])
+        self.assertEqual([l.get("whole") for l in shown], [first, second, None])
+        self.assertTrue(runs.replace_queued(SID, shown[0]["whole"], shown[0]["whole"] + "!"))
+        self.assertEqual(self.queue(), ["[Since your last turn: #1 done.]\n\n" + first + "!", second, "Short"])
 
     def test_taken_already(self):
         self.assertFalse(runs.replace_queued(SID, "Gone", "New"))      # no queue at all

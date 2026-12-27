@@ -147,32 +147,35 @@ def cut(text):
     return "\n\n".join(([head.rstrip()] if head.strip() else []) + marks) if marks else head
 
 
-def said_line(text):
+def said_line(text, whole=False):
     """A text of the user's turn as its line: yours, or with "from" ({kind: task|pm|session, task, title, project,
     name}) another session's message without the line before it, which only Claude needs (#3938); Tasks' first prompt
-    of a run whole, with "from" {kind: prompt, verb: Do|Plan, task, title, note} (#5383)"""
+    of a run whole, with "from" {kind: prompt, verb: Do|Plan, task, title, note} (#5383). whole: as said_lines"""
+    def words(said):
+        short = cut(said)
+        return {"role": "user", "kind": "text", "text": short, **({"whole": said} if whole and short != said else {})}
     for kind, head in FROM:
         m = head.match(text)
         if m and (m.end() == len(text) or text[m.end():m.end() + 1] == "\n"):
             who = {k: (int(v) if k == "task" else v) for k, v in m.groupdict().items() if v}
-            return {"role": "user", "kind": "text", "text": cut(text[m.end():].strip()), "from": dict(who, kind=kind)}
+            return dict(words(text[m.end():].strip()), **{"from": dict(who, kind=kind)})
     m = PROMPT.match(text)
     if m:
         note = m.group("note").strip()
-        return {"role": "user", "kind": "text", "text": cut(text),
-                "from": {"kind": "prompt", "verb": m.group("verb"), "task": int(m.group("task")),
-                         "title": m.group("title"), "note": note[:PROMPT_NOTE]}}
-    return {"role": "user", "kind": "text", "text": cut(text)}
+        return dict(words(text), **{"from": {"kind": "prompt", "verb": m.group("verb"), "task": int(m.group("task")),
+                                             "title": m.group("title"), "note": note[:PROMPT_NOTE]}})
+    return words(text)
 
 
-def said_lines(text):
+def said_lines(text, whole=False):
     """A text of the user's turn as its lines (said_line): Tasks joins what waited into one prompt, a blank line
     between (turn.take_queue), so your words and other sessions' messages may share it, each message from its own
-    line before it on (#3993). A PM's line of what the user did (NEWS) isn't shown"""
+    line before it on (#3993). A PM's line of what the user did (NEWS) isn't shown. With whole, a line that was cut
+    has all its words too ("whole"): one on its way may be changed or sent again, and would lose its end (#6111)"""
     text = NEWS.sub("", text).strip()
     cuts = [0] + [m.start() + 2 for m in re.finditer(r"\n\n(?=\[From )", text) if _head(text, m.start() + 2)]
     parts = [text[a:b].strip() for a, b in zip(cuts, cuts[1:] + [len(text)])]
-    return [said_line(p) for p in parts if p]
+    return [said_line(p, whole) for p in parts if p]
 
 
 def _head(text, at):

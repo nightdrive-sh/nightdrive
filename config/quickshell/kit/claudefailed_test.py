@@ -10,6 +10,7 @@ ClaudeChat wire them:
 - A failed edit of a queued message gives its new words back: to the field, being changed again, or to the draft of
   the thread it was for when another is open; while another queued line is being changed they wait for it to end,
   and a picture in the field doesn't make them a change.
+- A long queued message, which the thread shows cut, is changed and sent again whole (#6111).
 - A say failing after its line was read back, with no other of the same words waiting, isn't shown as Not sent."""
 
 import json
@@ -39,6 +40,7 @@ ShellRoot {
             id: t; anchors.fill: parent; c: look; hasSession: true; where: "a"; outbox: box
             onEdit: (old, text) => w.edits = w.edits.concat([[old, text]])
         }
+        ClaudeThread { id: longer; width: 600; height: 500; c: look; hasSession: true; where: "c"; outbox: box }
         function find(it, test) {
             for (const k of it.children) {
                 if (test(k)) return k
@@ -121,6 +123,15 @@ ShellRoot {
                 box.editLost("a", "y", "new y")
                 out.whileEditing = { text: t.draft, editing: t.editing }
                 t.submit()
+                // A long queued message the thread shows cut: all of it in the field, changed and found by all of it
+                const cutLine = { role: "user", kind: "text", text: "lon", whole: "long one", pending: "queued" }
+                box.edit("c", "long one", "long one!", [cutLine])
+                box.seen("c", [cutLine])
+                out.longChanged = box.merged("c", [cutLine]).map(l => l.whole || l.text)
+                out.longRetry = box.again("c", Object.assign({}, cutLine, { pending: "failed" })).text
+                longer.lines = [cutLine]
+                longer.editQueued()
+                out.longField = { text: longer.draft, editing: longer.editing, gone: longer.editGone }
                 later.out = out
                 later.start()
             }
@@ -197,6 +208,11 @@ class ClaudeFailed(unittest.TestCase):
         self.assertEqual(self.r["editingX"], "x")
         self.assertEqual(self.r["whileEditing"], {"text": "x", "editing": "x"})
         self.assertEqual(self.r["afterEditEnds"], {"text": "new y", "editing": ""})
+
+    def test_a_long_one_shown_cut_keeps_its_end(self):
+        self.assertEqual(self.r["longField"], {"text": "long one", "editing": "long one", "gone": False})
+        self.assertEqual(self.r["longChanged"], ["long one!"])
+        self.assertEqual(self.r["longRetry"], "long one")
 
     def test_a_failed_removal_gives_nothing_back(self):
         self.assertEqual(self.r["afterRemoval"], "")
