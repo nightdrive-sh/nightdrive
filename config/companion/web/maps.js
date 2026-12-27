@@ -153,7 +153,7 @@ function heard(said) {
   if (!view) return;
   credit.heard(said);
   if (near.heard(said)) return;
-  if (said.service || said.charger) return V.marked(said);
+  if (said.service || said.charger) return view.searching ? aside() : V.marked(said);
   if (said.still) T.looked();
   if (said.still && (near.on() || T.on())) render();
   if (said.way !== undefined) return V.tapped(said.way);

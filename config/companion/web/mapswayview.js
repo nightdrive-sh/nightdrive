@@ -57,10 +57,11 @@ export function shrink(yes) { if (S.now().place) S.close(); else if (Stop.now())
 export const html = () => S.now().place ? ideaHtml() : Stop.now() ? stopHtml() : cardHtml(fold);
 // One of the suggested stops, or of the chargers there are for one, tapped on the map
 export function marked(said) { if (S.tapped(said) || Stop.tapped(said)) host.shut(); }
-// The letter of a charging stop tapped: its card; → whether it was one
+const lifted = p => letters.find(m => W.Stops.same(m, p))?.beside || 0;
+// The letter of a charging stop tapped, where it is drawn (over its pill, while that shows): its card; → whether it was one
 export function opens(at) {
   const px = q => G.offset(M.map.view, q.lng, q.lat), a = px(at);
-  const i = want || S.now().place ? -1 : (W.now()?.places || []).findIndex((p, n) => { if (!Stop.is(n)) return false; const b = px(p); return Math.hypot(a.x - b.x, a.y - b.y) < LETTER_PX; });
+  const i = want || S.now().place ? -1 : (W.now()?.places || []).findIndex((p, n) => { if (!Stop.is(n)) return false; const b = px(p); return Math.hypot(a.x - b.x, a.y - (b.y - lifted(p))) < LETTER_PX; });
   if (i < 0) return false;
   host.shut();
   Stop.open(i);
@@ -150,7 +151,7 @@ export function askHtml(words) {
 
 // MARK: On the map
 
-let ways = [], index = -1, ends = "";
+let ways = [], index = -1, ends = "", letters = [];
 export function draw() {
   const r = W.now(), o = r && W.others(), all = !r ? [] : r.routes.concat(o?.shown ? o.list.map(x => x.way) : []);
   const lent = S.marks() || Stop.marks(), pills = lent?.chargers || [];
@@ -164,6 +165,7 @@ export function draw() {
     ...(pills.some(([lng, lat]) => W.Stops.same({ lng, lat }, Stop.spot(m.place))) && { beside: PILL_PX }) })) : [], now = JSON.stringify(marks);
   if (now === ends || !ends && !marks.length) return;
   ends = now;
+  letters = marks;
   M.layer("ends", marks.length ? marks : null);
 }
 export const drawn = () => ways.length > 0;
@@ -224,7 +226,7 @@ function close() {
   host.render();
 }
 const does = {
-  to: () => to(host.place()), stop: () => add(host.place()), new: () => to(null), place: i => pickAt(i), charger: i => { S.close(); Stop.open(i); }, drop, close, save, cancel, here: takeHere,
+  to: () => to(host.place()), stop: () => add(host.place()), new: () => to(null), place: i => pickAt(i), charger: i => { S.close(); Stop.open(i); }, drop: i => { Stop.close(); drop(i); }, close, save, cancel, here: takeHere,
   add: () => W.full() ? toast(`A route can have up to ${W.MOST} stops`, true) : pickAt(W.now().places.length - 1, true),
   return: () => { const { trip, places } = W.now(); W.goBack(); next(); toast(`Returns to ${places[0].name}`, false, undo(trip, places, () => {})); },
   reverse: () => W.reverse(), again: () => W.ask(), head: () => shrink(!folded),

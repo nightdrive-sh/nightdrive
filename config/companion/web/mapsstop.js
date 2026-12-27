@@ -93,9 +93,10 @@ export async function pick(n) {
   const undone = S.lay(d, one, undefined, places);
   const back = host.undo(trip, before, () => { W.dropNear(row, one.place, before); W.add(was); });
   host.toast(`${was.name} changed to ${row.name}`, false, { ...back, run: () => {
-    if (now() && same(a.at, row)) a = opened(was, i);        // its card is the former one's again
+    const its = !!now() && same(a.at, row);
     back.run();
     undone();
+    if (its && W.now()) { a = opened(was, i); host.render(); }        // its card is the former one's again
   } });
   host.show(row);
 }
