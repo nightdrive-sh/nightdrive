@@ -154,7 +154,7 @@ over each other's.
 - The main checkout's is `nightdrive-sandbox`, as before; a worktree's is named after its folder without the `dotfiles-` prefix: `~/dotfiles-ask` runs `nightdrive-sandbox-ask`.
 - Each has its own folder for screenshots and logs (`~/.cache/nightdrive/sandbox-ask/shots`) and its own VNC port, the first free one from 5901 up (`list` and `vnc` show it).
 - Two sessions in one checkout share its sandbox (its keys and open launcher too). One that needs its own picks a name: `nightdrive sandbox --name 2069 up`, and the same `--name 2069` on each command after it (or `NIGHTDRIVE_SANDBOX=2069`).
-- On another Fedora than 44: `nightdrive sandbox --name f45 --fedora 45 up`, in an image of its own (or `NIGHTDRIVE_SANDBOX_FEDORA=45`); the commands after it need only the name. RPMs that aren't in the COPR yet come from a folder with `createrepo_c`'s metadata: `NIGHTDRIVE_SANDBOX_RPMS=DIR`, before the COPR's.
+- On another Fedora than 44: `nightdrive sandbox --name f45 --fedora 45 up`, in an image of its own (or `NIGHTDRIVE_SANDBOX_FEDORA=45`); the commands after it need only the name, and it stays on that Fedora until an `up` with another. RPMs that aren't in the COPR yet come from a folder with `createrepo_c`'s metadata: `NIGHTDRIVE_SANDBOX_RPMS=DIR`, before the COPR's.
 
 `up` won't remove a container of its name that runs another checkout (an older shared one, or two worktrees with the same
 folder name elsewhere), and `down` removes only this checkout's: `--name ID down` removes that one whatever it runs.

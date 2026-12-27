@@ -92,12 +92,45 @@ class Sandbox(unittest.TestCase):
         self.log.unlink()
         other = self.run_("--name", "x", "--fedora", "45", "build")
         self.assertEqual((usual[1], other[1]), ("FEDORA=44", "FEDORA=45"))
-        self.assertNotEqual(usual[2], other[2])
+        self.assertNotEqual(usual[3], other[3])
         self.assertRegex((HERE / "Containerfile").read_text(), r"(?m)^ARG FEDORA=44\nFROM \S+/fedora:\$\{FEDORA\}$")
         self.log.unlink()
         self.env["NIGHTDRIVE_SANDBOX_FEDORA"] = "44"
-        self.assertEqual(self.run_("build")[2], usual[2])      # asked for by its number, it is the same image
+        self.assertEqual(self.run_("build")[3], usual[3])      # asked for by its number, it is the same image
         self.run_("--fedora", "rawhide", "up", code=2)
+
+    def test_a_sandbox_stays_on_the_fedora_its_up_had(self):
+        # check, crash … after a down start it again by themselves, and took 44 without a word (#6125)
+        rpms = self.home / "rpms"
+        (rpms / "repodata").mkdir(parents=True)
+        (rpms / "repodata/repomd.xml").write_text("one")
+        state = self.home / ".cache/nightdrive/sandbox-x"
+        state.mkdir(parents=True)
+        (state / "base").write_text(f"45\n{rpms}\n")
+        kept = self.run_("--name", "x", "build")
+        self.assertEqual(kept[1], "FEDORA=45")
+        self.assertRegex(kept[2], r"^RPMS=[0-9a-f]{16}$")
+        self.log.unlink()
+        self.assertEqual(self.run_("--name", "y", "build")[1:3], ["FEDORA=44", "RPMS="])
+        self.log.unlink()
+        self.assertEqual(self.run_("--name", "x", "--fedora", "44", "build")[1:3], ["FEDORA=44", "RPMS="])
+        self.log.unlink()
+        shutil.rmtree(rpms)
+        self.assertEqual(self.run_("--name", "x", "build")[1:3], ["FEDORA=45", "RPMS="])
+        self.assertIn("is gone", self.said)
+
+    def test_other_local_packages_arent_taken_from_the_cache(self):
+        rpms = self.home / "rpms"
+        (rpms / "repodata").mkdir(parents=True)
+        self.env["NIGHTDRIVE_SANDBOX_RPMS"] = str(rpms)
+        seen = set()
+        for text in ("one", "two"):
+            (rpms / "repodata/repomd.xml").write_text(text)
+            seen.add(self.run_("build")[2])
+            self.log.unlink()
+        self.assertEqual(len(seen), 2)
+        # The layer that sets the repos up runs again only when it uses the argument, declared before it
+        self.assertRegex((HERE / "Containerfile").read_text(), r"(?m)^ARG RPMS=\nRUN .*\$\{RPMS")
 
     def test_prune_keeps_the_newest_and_those_in_use(self):
         images = [("aaa", "newest"), ("bbb", "used"), ("ccc", "old"), ("ddd", "older")]

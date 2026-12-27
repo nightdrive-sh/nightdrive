@@ -6,8 +6,11 @@ FROM registry.fedoraproject.org/fedora:${FEDORA}
 # The same Hyprland COPR as install.sh (setup-hyprland-repo.sh: includepkgs keeps it from replacing Fedora's packages)
 COPY setup-hyprland-repo.sh /tmp/nd/
 # NIGHTDRIVE_SANDBOX_RPMS' folder first, when there is one (its packages come before the COPR's): a Fedora the COPR doesn't
-# build for yet, or a package before it is published
-RUN if [ -d /opt/nd-rpms/repodata ]; then \
+# build for yet, or a package before it is published. RPMS is the sum of its metadata, empty without one: without it the
+# cache can't tell that the folder came, changed or went, and kept the old packages, or no COPR at all.
+ARG RPMS=
+RUN echo "local packages: ${RPMS:-none}"; \
+    if [ -d /opt/nd-rpms/repodata ]; then \
       printf '[nd-rpms]\nname=Local Nightdrive packages\nbaseurl=file:///opt/nd-rpms\ngpgcheck=0\npriority=1\nskip_if_unavailable=1\n' > /etc/yum.repos.d/nd-rpms.repo; \
       /tmp/nd/setup-hyprland-repo.sh || echo "no COPR for this Fedora: local packages only"; \
     else /tmp/nd/setup-hyprland-repo.sh; fi

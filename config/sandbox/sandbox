@@ -65,15 +65,21 @@ while [[ ${1:-} == --name || ${1:-} == --fedora ]]; do
   if [[ $1 == --name ]]; then named=${2:-}; else export NIGHTDRIVE_SANDBOX_FEDORA=${2:-}; fi
   shift 2 || die "--name needs an ID, --fedora a version"
 done
-fedora=${NIGHTDRIVE_SANDBOX_FEDORA:-$FEDORA}
-[[ $fedora =~ ^[0-9]+$ ]] || die "a Fedora is its version's number (got: $fedora)"
 # RPMs of the Hyprland stack that aren't in the COPR (nightdrive-packages' out/fedora-45-aarch64/repo), taken before its own
 rpms=${NIGHTDRIVE_SANDBOX_RPMS:-}
 [[ -z $rpms || -f $rpms/repodata/repomd.xml ]] || die "NIGHTDRIVE_SANDBOX_RPMS: no repodata in $rpms (createrepo_c makes it)"
+fedora=${NIGHTDRIVE_SANDBOX_FEDORA:-}
 [[ -z $named || $named =~ ^[a-z0-9][a-z0-9_.-]*$ ]] || die "a sandbox ID is lower-case letters, digits, . _ and - (got: $named)"
 id=${named:-$(checkout_id)}
 NAME=$IMAGE${id:+-$id}
 state=$cache/sandbox${id:+-$id}   # local.lua, screenshots and logs, one folder per container
+# Neither given: those its last up had, as check, crash … start it again by themselves, on 44 without this
+if [[ -z $fedora && -z $rpms && -f $state/base ]]; then
+  { read -r fedora; read -r rpms; } < "$state/base" || true
+  [[ -z $rpms || -f $rpms/repodata/repomd.xml ]] || { echo "($rpms, this sandbox's RPMs, is gone: the COPR's instead)" >&2; rpms=; }
+fi
+fedora=${fedora:-$FEDORA}
+[[ $fedora =~ ^[0-9]+$ ]] || die "a Fedora is its version's number (got: $fedora)"
 
 # The checkout a container mounts (empty if there's no such container)
 mounted() { podman container inspect -f '{{range .Mounts}}{{if eq .Destination "/home/nd/nightdrive"}}{{.Source}}{{end}}{{end}}' "$1" 2>/dev/null; }
@@ -94,20 +100,24 @@ inputs() {
     [[ -z $rpms ]] || cat "$rpms/repodata/repomd.xml"; } | sha256sum | cut -c1-16
 }
 build() {
-  local arch local_rpms=(); arch=$(podman info --format '{{.Host.Arch}}') || die "podman info failed"
-  [[ -z $rpms ]] || local_rpms=(--security-opt label=disable -v "$rpms":/opt/nd-rpms:ro)
+  local arch sum="" local_rpms=(); arch=$(podman info --format '{{.Host.Arch}}') || die "podman info failed"
+  # RPMS: a mounted folder isn't part of the cache's key, so its metadata's sum goes in as an argument (Containerfile)
+  [[ -z $rpms ]] || { sum=$(sha256sum < "$rpms/repodata/repomd.xml" | cut -c1-16)
+    local_rpms=(--security-opt label=disable -v "$rpms":/opt/nd-rpms:ro); }
   mkdir -p "$state"
   echo "Building the image $IMAGE:$(inputs) (from scratch ~10 min and ~4.5 GB, KWin brings much of KDE): log in $state/build.log"
   # --platform: without it the base is whatever fedora:44 was last pulled here, also another architecture's (an amd64 one
   # for a CI test), which fails under emulation ten minutes in; with it one that doesn't match is pulled again (#5768)
   # FRESH: the COPR's newer packages are looked for each time, not taken from the cache (Containerfile)
-  podman build --platform "linux/$arch" --build-arg "FRESH=$(date +%s)" --build-arg "FEDORA=$fedora" "${local_rpms[@]}" \
+  podman build --platform "linux/$arch" --build-arg "FRESH=$(date +%s)" --build-arg "FEDORA=$fedora" --build-arg "RPMS=$sum" \
+    "${local_rpms[@]}" \
     --label "nightdrive.inputs=$(inputs)" -t "$IMAGE:$(inputs)" -f "$here/Containerfile" "$repo" >"$state/build.log" 2>&1 \
     || { tail -30 "$state/build.log"; die "the build failed (log: $state/build.log)"; }
 }
 # An image built from the same inputs under another tag (the old :latest) is tagged, not built again
 image() {
   local h old; h=$(inputs)
+  [[ $fedora == "$FEDORA" ]] || echo "(on Fedora $fedora; --fedora $FEDORA takes the usual one)" >&2
   podman image exists "$IMAGE:$h" && return
   old=$(podman images -q --filter "label=nightdrive.inputs=$h" 2>/dev/null | head -1)
   [[ -n $old ]] && podman tag "$old" "$IMAGE:$h" && return
@@ -216,6 +226,7 @@ Remove it from there (nightdrive sandbox down), or use one of your own: nightdri
     [[ -n $port ]] && opts+=(-p "$addr:$port:5900") || echo "(no free VNC port from $VNC_PORT up: no VNC)" >&2
   fi
   echo "$repo" > "$state/repo"   # which checkout down cleans the placeholders of
+  printf '%s\n' "$fedora" "$rpms" > "$state/base"
   # --init: `sleep infinity` as PID 1 doesn't reap, and the top bar's scripts would pile up as zombies.
   # label=disable instead of :Z, which would relabel the repo on the host.
   # --shm-size: the windows' buffers live in /dev/shm, and podman's 64 MB held the desktop's (~40 MB) and little more: a
