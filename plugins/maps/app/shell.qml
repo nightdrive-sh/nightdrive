@@ -643,7 +643,7 @@ ShellRoot {
             route.begin(route.pointAt({ lat: toLat, lng: toLng }))
             route.name(route.from)
         }
-        function creditsPress(): void { if (tests) { if (map.foot.open) map.foot.shut(); else map.foot.show() } }     // the © button's click
+        function creditsPress(): void { if (tests) { if (map.foot.open) map.foot.shut(); else map.foot.show(true) } }     // the © button's click
         function handMove(lat: real, lng: real): void { if (tests) map.heard({ view: { lat: lat, lng: lng, zoom: map.view.zoom }, by: 0 }) }
         function back(): void { stops.goBack() }         // Return to start's click
         // Where it is and what it shows, as JSON

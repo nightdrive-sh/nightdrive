@@ -17,7 +17,7 @@ Item {
     property bool routed: false         // a route is on the map
     property var charging: []           // the credits of the charging points' sources in view
     property var traffic: []            // the credits of the traffic's sources in view
-    property bool drawn: true           // the map can be seen: the five seconds begin
+    property bool drawn: true           // the map is in sight: the five seconds go
     readonly property color ink: light ? "#3a3540" : c.text
     readonly property color ground: light ? "#ccffffff" : Qt.rgba(c.solid.r, c.solid.g, c.solid.b, 0.75)
     readonly property var scale: view ? M.scale(view, 110, Prefs.imperial) : null
@@ -37,18 +37,20 @@ Item {
     property var at: null               // where the map was as it opened, or as the app's own move left it
     readonly property var sources: (routed ? ["route"] : []).concat(charging.map(t => t.url), traffic.map(t => t.url))
     property var shown: []              // those that have been in sight
+    property bool held: false           // the user opened it: it stays, without a clock
     onSourcesChanged: {
         const fresh = sources.filter(s => !shown.includes(s))
         if (!fresh.length) return
         shown = shown.concat(fresh)
-        // One the user opened stays, without a clock
-        if (drawn && (!open || fold.running)) { show(); fold.restart() }
+        if (!open || !held) show(false)
     }
-    onDrawnChanged: if (drawn && open) fold.restart()
+    onDrawnChanged: if (!drawn) fold.stop(); else if (open && !held) fold.restart()
     Component.onCompleted: if (drawn) fold.restart()
     Timer { id: fold; interval: 5000; onTriggered: root.open = false }
-    function show() { at = view; open = true }
-    function shut() { open = false; fold.stop() }
+    // After the click that closes it: what makes room for it would else move from under the pointer before the release
+    Timer { id: soon; interval: 300; onTriggered: root.shut() }
+    function show(byHand) { at = view; held = byHand; open = true; soon.stop(); if (drawn && !held) fold.restart(); else fold.stop() }
+    function shut() { open = false; fold.stop(); soon.stop() }
     // The map is at v. Not every word of it is a move: a window made smaller tells its view too
     function moved(v, byHand) { if (!byHand || !at) at = v; else if (open && !M.same(at, v)) shut() }
 
@@ -77,12 +79,13 @@ Item {
         parent: root.Window.window ? root.Window.window.contentItem : root
         anchors.fill: parent
         z: 1000
-        enabled: root.open && !fold.running && root.drawn
+        enabled: root.open && root.held
         acceptedButtons: Qt.AllButtons
         onPressed: m => {
             m.accepted = false
-            const on = i => { const p = mapToItem(i, m.x, m.y); return i.contains(p) }
-            if (!on(panel) && !on(button)) root.shut()
+            // around: how far past its edges the button takes a click
+            const on = (i, around) => { const p = mapToItem(i, m.x, m.y); return p.x >= -around && p.y >= -around && p.x <= i.width + around && p.y <= i.height + around }
+            if (!on(panel, 0) && !on(button, (press.hitSize - button.width) / 2)) soon.restart()
         }
         onWheel: w => w.accepted = false
     }
@@ -116,11 +119,12 @@ Item {
         y: 6; width: 24; height: 24; radius: 6
         color: root.ground
         AppIconButton {
+            id: press
             anchors.fill: parent
             c: root.c; glyph: "copyright"; glyphColor: root.ink; hoverGlyphColor: root.ink; hitSize: 32
             hoverColor: root.light ? "#14000000" : root.c.hover
             tip: root.open ? "" : "Whose data the map shows"; tipSide: "above"; tipAlign: "right"
-            onClicked: { if (root.open) root.shut(); else root.show() }
+            onClicked: { if (root.open) root.shut(); else root.show(true) }
         }
     }
 }

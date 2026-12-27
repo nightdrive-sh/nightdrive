@@ -26,23 +26,24 @@ export function begin(given) {
   seen = new Set();
   jams = "";
   drawn = false;
-  at = null;
   turn(true);
+  at = null;                   // the map's view is still the last opening's
   el.querySelector(".mv-copy").addEventListener("click", () => { stop(); turn(!open); });
-  document.addEventListener("pointerdown", away, true);
+  document.addEventListener("click", away, true);
   sizes = new ResizeObserver(place);
   for (const e of [body, ...body.querySelectorAll(".mv-found, .mv-card, .mv-list")]) sizes.observe(e);
 }
 export function end() {
   if (!el) return;
   stop();
-  document.removeEventListener("pointerdown", away, true);
+  document.removeEventListener("click", away, true);
   sizes.disconnect();
   el = body = null;
 }
 
 function stop() { clearTimeout(clock); clock = 0; }
-function fold() { stop(); clock = setTimeout(() => turn(false), OPEN_MS); }
+// Not while the places' menu or drawer is over the map: it hasn't been seen yet
+function fold() { stop(); clock = setTimeout(() => el.closest(".af-app.drawer") ? fold() : turn(false), OPEN_MS); }
 function turn(on) {
   if (!on) stop();
   if (on) at = M.map.view;
@@ -50,7 +51,7 @@ function turn(on) {
   el.classList.toggle("open", on);
   el.querySelector(".mv-copy").setAttribute("aria-expanded", on);
 }
-// A tap elsewhere closes what the user opened
+// A tap elsewhere closes what the user opened. On the click, not the press: the search's rows move as it goes, and the tap would be another's
 function away(e) { if (open && drawn && !clock && !el.contains(e.target)) turn(false); }
 
 // How high the sheet at the map's foot is, which the button stands on

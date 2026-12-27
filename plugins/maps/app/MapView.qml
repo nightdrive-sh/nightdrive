@@ -289,5 +289,5 @@ Item {
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }
-    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: root.chargerCredits; traffic: root.trafficCredits; drawn: root.canDraw && !root.broken ? root.drawn : !!root.view; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: root.chargerCredits; traffic: root.trafficCredits; drawn: root.visible && (root.canDraw && !root.broken ? root.drawn : !!root.view); anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
 }

@@ -51,7 +51,7 @@ await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceS
 await press(".mv-copy");
 out.shut = !await isOpen();
 await press(".mv-copy");
-await ev(`document.querySelector(".maps .af-head").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))`);
+await ev(`document.querySelector(".mv-shade").click()`);
 out.beside = !await isOpen();
 
 // A new source: open for a moment, and gone at once as the map is dragged
@@ -62,6 +62,18 @@ await until(`!document.querySelector(".mv-list").hidden`);
 out.list = await corner("list");
 await drag(+W * 0.75, await ev(`document.querySelector('.mv-map').getBoundingClientRect().top + 60`));
 out.dragged = await opens(false, 1500);
+// Over the button to search the area, which stays free
+await click('[data-near="close"]');
+await ev(`import("/mapsnear.js").then(n => { const cafe = n.kinds.find(k => k.id === "cafe"); document.querySelector(".maps .af-find input").focus(); return cafe.id; })`);
+await click('.mv-kinds [data-kind="cafe"]');
+await until(`!document.querySelector(".mv-list").hidden`);
+await sleep(600);
+await drag(+W * 0.75, await ev(`document.querySelector('.mv-map').getBoundingClientRect().top + 60`));
+out.area = await until(`!document.querySelector(".mv-area").hidden`, 4000);
+await press(".mv-copy");
+out.clear = await ev(`(() => { const a = document.querySelector(".mv-area"), r = a.getBoundingClientRect(); return [[r.left + 4, r.top + r.height / 2], [r.right - 4, r.top + r.height / 2], [r.left + r.width / 2, r.top + 3]].every(([x, y]) => a.contains(document.elementFromPoint(x, y))); })()`);
+await shot("area");
+await press(".mv-copy");
 await click('[data-near="close"]');
 await click(".mv-ev");
 await sleep(400);
@@ -102,6 +114,7 @@ class CreditTest(MapsPage):
         self.assertTrue(s["shut"] and s["beside"], s)
         self.assertTrue(s["fresh"] and s["dragged"], s)
         self.assertIn("Charging", s["more"])
+        self.assertTrue(s["area"] and s["clear"], (s["area"], s["clear"]))
         self.assertFalse(s["known"], "a source shown before doesn't open it")
         self.assertTrue(s["route"])
         self.assertIn("Route", s["way"])

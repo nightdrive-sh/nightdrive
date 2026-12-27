@@ -65,6 +65,14 @@ class Credit(unittest.TestCase):
         self.until(False)
         self.assertEqual(room, self.credits()["room"])
 
+    def test_not_while_the_sidebar_is_over_the_map(self):
+        self.app.resize(600)
+        self.app.press("Tab")
+        time.sleep(6)
+        self.assertTrue(self.credits()["open"], "it hasn't been seen yet")
+        self.app.press("Tab")
+        self.until(False)
+
 
 if __name__ == "__main__":
     unittest.main()
