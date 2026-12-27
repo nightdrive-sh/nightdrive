@@ -39,14 +39,14 @@ function nameFor(file, ext) {
   return (stem && stem !== "image" ? stem : "Picture") + ext;
 }
 
-// { name, data (base64), url (its thumbnail's) } for one file, or null with a toast when it isn't a picture
+// { name, data (base64), url (its thumbnail's), w, h } for one file, or null with a toast when it isn't a picture
 export async function prepare(file) {
   const got = await decode(file);
   if (!got) { toast(`${file.name || "That"} isn't a picture this device can open`, true); return null; }
   const { img, url } = got;
   const w = img.naturalWidth, h = img.naturalHeight, ext = KEEP_TYPES[file.type];
   if (ext && file.size <= KEEP_BYTES && Math.max(w, h) <= (file.type === "image/jpeg" ? EDGE : KEEP_EDGE)) {
-    return { name: nameFor(file, ext), data: await base64(file), url };
+    return { name: nameFor(file, ext), data: await base64(file), url, w, h };
   }
   const k = Math.min(1, EDGE / Math.max(w, h));
   const c = document.createElement("canvas");
@@ -55,7 +55,7 @@ export async function prepare(file) {
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   const blob = await new Promise(r => c.toBlob(r, "image/jpeg", QUALITY));
   if (!blob) { URL.revokeObjectURL(url); toast("The picture couldn't be made smaller", true); return null; }
-  return { name: nameFor(file, ".jpg"), data: await base64(blob), url };
+  return { name: nameFor(file, ".jpg"), data: await base64(blob), url, w, h };
 }
 
 // The sheet's picture row in `el`, its paste in `sheetEl`; `button` opens the device's pictures (New task's chip,

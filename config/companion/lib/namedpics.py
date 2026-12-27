@@ -6,9 +6,14 @@
     GET /api/named?of=WHERE         [{path, name, url}] of all a conversation names, for Ask Claude's (web/asknamed.js),
                                     whose answers the page puts together itself; the others' come with their lines
 
+The pictures sent with your own messages are small ones in your bubble the same way (#6091, web/sentpics.js): a message
+names each as "[Image: /path]" (kit/ClaudePasted.js), its line comes with `pics` [{path, name, url, w, h}], and Ask
+Claude's request has its conversation's copies (ask.py). w and h: its place is reserved before it loads.
+
 WHERE is "task:N", "pm:LIST", "session:ID" or "ask:ID". The page never sends a path, only an ID this gave it: the
-server finds the paths in Claude's own words of that conversation, by the desktop's rule (kit/NamedPictures.js), and an
-ID that isn't one of them there is 404. An ID it doesn't know (Companion started again) has the conversation read anew.
+server finds the paths in Claude's own words of that conversation, by the desktop's rule (kit/NamedPictures.js), and in
+the marks of yours, and an ID that isn't one of them there is 404. An ID it doesn't know (Companion started again) has
+the conversation read anew.
 
 What a message names is still only words, which a web page or a mail Claude read may have put there, so a path opens
 only as a picture: each part of it opened without following a symlink and without "..", a plain file, its type read
@@ -27,8 +32,8 @@ import threading
 from collections import OrderedDict
 from urllib.parse import quote
 
+import picsize
 import sharedjs
-
 
 
 def _sniff():
@@ -46,6 +51,7 @@ def _sniff():
 
 
 sniff = _sniff()
+SENT = re.compile(r"\[Image: (/[^\]\n]+)\]")    # a picture sent with a message (kit/ClaudePasted.js, msgpics.js)
 RULE = re.compile(r"^const NAMED = /(.*)/g$", re.M)     # its line in NamedPictures.js
 READ_MAX = 40 * 1024 * 1024     # a file bigger than this isn't read
 SMALL = ["-thumbnail", "800x480>"]      # a thread's, 120 px high on a screen of 3 pixels to one
@@ -83,6 +89,12 @@ def find(text):
         if path:
             out.append(path)
     return tuple(dict.fromkeys(out))
+
+
+def named(e):
+    """The paths of the pictures a thread's line has: those Claude's words name, those sent with yours"""
+    text = str(e.get("text") or "")
+    return find(text) if claudes(e) else tuple(dict.fromkeys(SENT.findall(text))) if yours(e) else ()
 
 
 def opened(path):
@@ -127,6 +139,19 @@ def look(path):
     return (f"{st.st_mtime_ns:x}-{st.st_size:x}", kind) if kind and st.st_size <= READ_MAX else None
 
 
+@functools.lru_cache(maxsize=1024)      # stamp: the file as it was when looked at
+def size(path, stamp):
+    """(width, height) of a picture as it is shown, or None"""
+    fd = opened(path)
+    if fd is None:
+        return None
+    with open(fd, "rb") as f:
+        try:
+            return picsize.size(f.read(picsize.HEAD))
+        except OSError:
+            return None
+
+
 def picture(path, big=False):
     """(bytes, type) of the picture made smaller, or None when it is none (any more)"""
     fd = opened(path) if sniff else None
@@ -159,17 +184,17 @@ def key(path):
 
 
 class Named:
-    """texts(where): Claude's texts in that conversation now, ValueError when there is no such one (state.py)"""
+    """lines_of(where): that conversation's lines now, ValueError when there is no such one (state.py)"""
 
-    def __init__(self, texts):
-        self.texts = texts
+    def __init__(self, lines_of):
+        self.lines_of = lines_of
         self.known = OrderedDict()      # where → {id: path}
         self.lock = threading.Lock()
 
-    def of(self, where, text):
-        """[{name, url}] (path too) of the pictures a text names that are there now"""
+    def of(self, where, paths):
+        """[{path, name, url, stamp}] of the pictures at paths that are there now"""
         out = []
-        for path in find(str(text or "")):
+        for path in paths:
             seen = look(path)
             if not seen:
                 continue
@@ -184,16 +209,26 @@ class Named:
                 while len(self.known) > CONVERSATIONS:
                     self.known.popitem(last=False)
             # v: the file's stamp, so one written again under its name isn't the old one from the browser's cache
-            out.append({"path": path, "name": path[path.rindex("/") + 1:],
+            out.append({"path": path, "name": path[path.rindex("/") + 1:], "stamp": seen[0],
                         "url": f"/api/named/{pid}?of={quote(where, safe='')}&v={seen[0]}"})
         return out
 
+    def sent(self, where, paths):
+        """[{path, name, url, w, h}] of the pictures sent with a message of yours; no w and h when they can't be read"""
+        out = []
+        for p in self.of(where, paths):
+            wh = size(p["path"], p["stamp"])
+            out.append({"path": p["path"], "name": p["name"], "url": p["url"], **({"w": wh[0], "h": wh[1]} if wh else {})})
+        return out
+
     def lines(self, where, lines):
-        """A thread's lines, Claude's own texts with their `pics`. New ones: the lines may be kept by who read them"""
+        """A thread's lines, Claude's own texts and yours with their `pics`. New ones: the lines may be kept by who
+        read them"""
         out = []
         for e in lines:
-            pics = self.of(where, e.get("text")) if claudes(e) else []
-            out.append(dict(e, pics=_page(pics)) if pics else e)
+            paths = named(e)
+            pics = (self.sent(where, paths) if yours(e) else _page(self.of(where, paths))) if paths else []
+            out.append(dict(e, pics=pics) if pics else e)
         return out
 
     def sessions(self, sessions):
@@ -202,7 +237,7 @@ class Named:
         for s in sessions:
             q = s.get("question")
             if q:
-                got = [(x, _page(self.of("session:" + s["id"], x.get("question")))) for x in q["questions"]]
+                got = [(x, _page(self.of("session:" + s["id"], find(str(x.get("question") or ""))))) for x in q["questions"]]
                 s = dict(s, question=dict(q, questions=[dict(x, pics=p) if p else x for x, p in got]))
             out.append(s)
         return out
@@ -212,7 +247,7 @@ class Named:
             path = self.known.get(where, {}).get(pid)
         if path:
             return path
-        return next((p for t in self.texts(where) for p in find(t) if key(p) == pid), None)
+        return next((p for e in self.lines_of(where) for p in named(e) if key(p) == pid), None)
 
     def get(self, parts, query):
         """(code, body, type): GET /api/named…; type "" for JSON"""
@@ -220,9 +255,10 @@ class Named:
         try:
             if not parts:
                 got = {}
-                for t in self.texts(where):
-                    got.update((p["path"], p) for p in self.of(where, t))
-                return 200, {"pictures": list(got.values())}, ""
+                for e in self.lines_of(where):
+                    if claudes(e):
+                        got.update((p["path"], p) for p in self.of(where, named(e)))
+                return 200, {"pictures": [dict(p, path=path) for path, p in zip(got, _page(got.values()))]}, ""
             path = self.path(where, parts[0]) if len(parts) == 1 else None
         except (ValueError, OSError, subprocess.SubprocessError):
             path = None
@@ -235,6 +271,11 @@ class Named:
 def claudes(e):
     """Whether a thread's line is Claude's own words: not yours, a step, or another session's message, as ClaudeSaid.qml"""
     return e.get("role") == "assistant" and e.get("kind") == "text" and not e.get("from")
+
+
+def yours(e):
+    """Whether a thread's line is your own message, not another session's in your turn or a run's first prompt"""
+    return e.get("role") == "user" and e.get("kind") == "text" and not e.get("from")
 
 
 def _page(pics):

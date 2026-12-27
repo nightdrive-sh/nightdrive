@@ -122,6 +122,7 @@ class Ask:
         self.seen = {}      # id → [bytes read, last request's start, last end's status, its end's time (ms), running]
         self.asked = 0      # when ask-claude --current was last asked about a turn that may be stuck
         self.pictures = None    # pictures.Pictures (state.py): the page's pictures a request may attach
+        self.named = None   # namedpics.Named (state.py): small ones of a request's pictures
         self.fixing = None  # the thread that asks it
         self.podcasts = podcastsuggest.Suggest()
 
@@ -216,17 +217,41 @@ class Ask:
                         return {"id": cid, "lines": [], "next": start + end, "more": True}
         except FileNotFoundError:
             raise AskError(404, "No such conversation")
-        lines = data[:end].splitlines()
-        return {"id": cid, "lines": slim_lines(lines), "next": start + end, "more": len(data) == READ_MAX}
+        lines = [self._with_pictures(cid, ev) for ev in slim_lines(data[:end].splitlines())]
+        return {"id": cid, "lines": lines, "next": start + end, "more": len(data) == READ_MAX}
 
-    def texts(self, cid):
-        """Its answers' texts, as Claude wrote them: what pictures they name (namedpics.py, #6024)"""
+    def _copies(self, cid, ev):
+        """The paths of a request's pictures by their names: the conversation's own copies (mcp/attachments.py)"""
+        files = ev.get("attachments")
+        names = [f.get("name") for f in files if isinstance(f, dict) and f.get("type") == "image"] if isinstance(files, list) else []
+        folder = os.path.abspath(os.path.join(self.conv_dir(cid), "attachments"))
+        return {n: os.path.join(folder, n) for n in names if isinstance(n, str) and n and "/" not in n}
+
+    def _with_pictures(self, cid, ev):
+        """A request's line, each of its pictures with its small one: `pic` {url, w, h} (namedpics.py, #6091)"""
+        copies = self._copies(cid, ev) if ev.get("type") == "nightdrive_turn" and self.named else {}
+        if not copies:
+            return ev
+        pics = {p["name"]: {k: p[k] for k in ("url", "w", "h") if k in p} for p in self.named.sent("ask:" + cid, copies.values())}
+        return dict(ev, attachments=[dict(f, pic=pics[f["name"]]) if isinstance(f, dict) and f.get("name") in pics else f
+                                     for f in ev["attachments"]])
+
+    def said(self, cid):
+        """Its answers as a thread's lines, as Claude wrote them, and its requests' pictures as a message names them:
+        what pictures it has (namedpics.py, #6024, #6091)"""
+        sent = []
+        out = [{"role": "assistant", "kind": "text", "text": t} for t in self._texts(cid, sent)]
+        return out + [{"role": "user", "kind": "text", "text": f"[Image: {p}]"} for p in sent]
+
+    def _texts(self, cid, sent):
+        """Its answers' texts; sent: a list its requests' pictures' paths are added to"""
         out, live = [], ""
         try:
             with open(self._events(cid), "rb") as f:
                 for line in f:
                     # a tool's result may be a whole mail: only the lines that could be an answer's are parsed
-                    if b'"text_delta"' not in line and b'"content_block_stop"' not in line:
+                    turn = b'"nightdrive_turn"' in line
+                    if not turn and b'"text_delta"' not in line and b'"content_block_stop"' not in line:
                         continue
                     try:
                         ev = json.loads(line)
@@ -235,7 +260,9 @@ class Ask:
                     if not isinstance(ev, dict):
                         continue
                     ev = slim(ev) or {}
-                    if _delta(ev) is not None:
+                    if ev.get("type") == "nightdrive_turn":
+                        sent += self._copies(cid, ev).values()
+                    elif _delta(ev) is not None:
                         live += _delta(ev)
                     elif (ev.get("event") or {}).get("type") == "content_block_stop" and live:
                         out.append(live)

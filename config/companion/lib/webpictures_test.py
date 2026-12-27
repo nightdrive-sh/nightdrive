@@ -1,5 +1,5 @@
 """A message's pictures on the page (web/msgpics.js, #4793): the message names each on a line of its own and the threads
-show them as chips; a task's conversation sends its words to the task they were written for or not at all when
+show them small, in a place kept for them, or as chips when there is no picture to show (web/sentpics.js, #6091); a task's conversation sends its words to the task they were written for or not at all when
 another task opens during the upload; a session's field waits during the upload (words typed then would be lost) and
 keeps its pictures when they can't go (Ask Claude on the Hub). A project manager's page (#4982) sends to its PM. All of them through the one row (writerow.js, #4990). The page's modules run in node with api.js, the
 picture's preparing and the DOM made up; POST /api/pictures waits until the test lets it answer.
@@ -24,6 +24,7 @@ export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 """,
     "icons.js": "export const icon = name => `<i>${name}</i>`;",
     "taskpics.js": "export const prepare = async f => ({ name: f.name, data: 'AAAA', url: 'blob:' + f.name });",
+    "lightbox.js": "export const openPictures = () => {};",
     "compose.js": "export const send = async () => true;",
     "glyph.js": "export const glyph = () => '';",
     "off.js": "export const inApp = false;",
@@ -49,7 +50,7 @@ class El {
   querySelectorAll() { return []; }
   prepend() {} append() {} before() {} setAttribute() {} focus() {} blur() {} click() {}
 }
-globalThis.document = { createElement: () => new El(), activeElement: null };
+globalThis.document = { createElement: () => new El(), activeElement: null, addEventListener() {} };
 globalThis.getComputedStyle = () => ({ lineHeight: "22", paddingTop: "0", paddingBottom: "0" });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.URL.revokeObjectURL = () => {};
@@ -68,6 +69,14 @@ const M = await import(dir + "/msgpics.js");
 out.message = M.withPictures("Look", [{ path: "/k/a.jpg" }, { path: "/k/b c.png" }]);
 out.alone = M.withPictures("", [{ path: "/k/a.jpg" }]);
 out.html = M.messageHTML("Look\n\n[Image: /k/a.jpg]\n\n[File: /k/n.pdf]");
+const sized = (n, w, h) => ({ path: `/k/${n}`, name: n, url: `/api/named/${n}?of=task:1`, w, h });
+out.one = M.messageHTML("Look\n\n[Image: /k/a.jpg]", A.esc, [sized("a.jpg", 1320, 2868)]);
+out.two = M.messageHTML("[Image: /k/a.jpg]\n\n[Image: /k/b.png]\n\n[Image: /k/gone.png]", A.esc, [sized("b.png", 1200, 900), sized("a.jpg", 1320, 2868)]);
+const S = await import(dir + "/sentpics.js");
+const box1 = { w: 220, h: 180, min: 44 };
+out.fit = [[1200, 900], [100, 80], [300, 7000], [4000, 100], [16, 16], [undefined, undefined]].map(([w, h]) => S.fit(w, h, box1));
+S.keepSent("/k/own.png", { url: "blob:own", w: 600, h: 400 });
+out.own = M.messageHTML("[Image: /k/own.png]", A.esc, []);
 out.inline = M.messageHTML("one line [Image: /k/a.jpg] typed");
 
 // The file input messagePictures made: the last element created whose change is listened to
@@ -168,7 +177,7 @@ class MessagePictures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("msgpics.js", "taskthread.js", "keepplace.js", "writebar.js", "messagehint.js", "writerow.js", "fieldmic.js"):
+            for name in ("msgpics.js", "sentpics.js", "taskthread.js", "keepplace.js", "writebar.js", "messagehint.js", "writerow.js", "fieldmic.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             for name, text in STUBS.items():
                 with open(os.path.join(d, name), "w") as f:
@@ -188,6 +197,28 @@ class MessagePictures(unittest.TestCase):
         self.assertIn("<i>paperclip</i><span>n.pdf</span>", self.got["html"])
         self.assertNotIn("[Image", self.got["inline"])
         self.assertTrue(self.got["inline"].startswith("one line  typed"))
+
+    def test_a_picture_the_computer_has_is_small_in_a_place_of_its_size(self):
+        self.assertIn('style="width:83px;height:180px"', self.got["one"])
+        self.assertIn('data-big="/api/named/a.jpg?of=task:1&amp;big=1"', self.got["one"])
+        self.assertNotIn("mp-file\"", self.got["one"])
+        self.assertIn('class="mp-files"', self.got["one"])           # room between it and the words
+        self.assertIn('class="mp-files alone"', self.got["two"])
+
+    def test_several_are_side_by_side_in_their_order_and_one_gone_a_chip(self):
+        two = self.got["two"]
+        self.assertEqual(two.count("mp-pic"), 2)
+        self.assertLess(two.index("a.jpg"), two.index("b.png"))
+        self.assertIn("<i>image</i><span>gone.png</span>", two)
+        self.assertIn('style="width:120px;height:90px"', two)
+
+    def test_the_place_is_never_larger_than_the_picture_nor_a_line(self):
+        self.assertEqual(self.got["fit"], [[220, 165], [100, 80], [44, 180], [220, 44], [44, 44], [220, 180]])
+
+    def test_one_just_sent_shows_the_devices_own(self):
+        self.assertIn('src="blob:own"', self.got["own"])
+        self.assertIn('data-big="blob:own"', self.got["own"])
+        self.assertIn('style="width:220px;height:147px"', self.got["own"])
 
     def test_another_task_opened_during_the_upload_gets_nothing(self):
         self.assertTrue(self.got["taskWaits"])

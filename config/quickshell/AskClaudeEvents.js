@@ -52,12 +52,13 @@ function read(s, line) {
 }
 
 // A request's attachments as the thread shows them (AppFileRefs: {path, name, image}): the conversation's copies,
-// which stay while it is kept, so a thumbnail still shows after a restart
+// which stay while it is kept, so a thumbnail still shows after a restart. pic: Companion's page only, its small one's
+// address and size (config/companion/lib/ask.py)
 function files(s, list) {
     if (!Array.isArray(list) || s.sessionId === "") return []
     var dir = s.stateDir + "/" + s.sessionId + "/attachments/"
     return list.filter(a => a && typeof a.name === "string" && a.name !== "" && a.name.indexOf("/") < 0)
-               .map(a => ({ name: a.name, path: dir + a.name, image: a.type === "image" }))
+               .map(a => ({ name: a.name, path: dir + a.name, image: a.type === "image", pic: a.pic }))
 }
 
 // The turn's end: steps still running stopped, and what went wrong as an error entry

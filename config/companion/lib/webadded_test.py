@@ -55,6 +55,7 @@ out.open = struck(addedHTML(card(8)));
 out.gone = struck(addedHTML(card(5)));              // older than the newest the data has, and not there
 tasks = [t(8), t(9, { done: true })];
 await load();
+out.renamed = addedHTML({ ...card(8), from: { kind: "added", tasks: [{ id: "u8", number: 8, title: "Cut off here", undo: "" }] } });
 out.undone = struck(addedHTML(card(10)));           // seen once, then gone
 console.log(JSON.stringify(out));
 """
@@ -92,6 +93,10 @@ class AddedCard(unittest.TestCase):
 
     def test_a_done_task_is_struck(self):
         self.assertTrue(self.out["done"])
+
+    def test_its_title_is_the_tasks_own_now(self):
+        self.assertIn(">T8<", self.out["renamed"])
+        self.assertNotIn("Cut off", self.out["renamed"])
 
     def test_a_task_no_longer_there_is_struck(self):
         self.assertTrue(self.out["gone"])

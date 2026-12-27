@@ -22,7 +22,7 @@ import { pullDown, rise, sink } from "./sheetdrag.js";
 import { uaSlid } from "./viewslide.js";
 import { writeBar } from "./writebar.js";
 import { messageHint } from "./messagehint.js";
-import { filesHTML } from "./msgpics.js";
+import { filesHTML } from "./sentpics.js";
 import { namedHTML } from "./namedpics.js";
 import { namedIn } from "./asknamed.js";
 import { toEnd } from "./toend.js";

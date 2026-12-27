@@ -22,6 +22,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import namedpics  # noqa: E402
+import picsize  # noqa: E402
 import server  # noqa: E402
 import sharedjs  # noqa: E402
 
@@ -160,6 +161,27 @@ class Files(unittest.TestCase):
         self.assertNotIn(str(self.dir), got[0][0]["url"])           # an ID, not a path
         self.assertNotIn("pics", self.thread[0])                    # the lines as read are left as they were
 
+    def test_one_sent_with_your_message(self):
+        """#6091: small in your bubble, its place known before it loads"""
+        odd = self.dir / "a b.png"
+        odd.write_bytes(png(40, 30))
+        self.thread[:] = [said(f"Look\n\n[Image: {self.pic}]\n\n[Image: {odd}]\n\n[Image: {self.dir}/gone.png]", role="user"),
+                          said(f"[Image: {self.pic}]", role="user", **{"from": {"kind": "task"}}),
+                          said(f"[File: {self.pic}]", role="user")]
+        got = self.pics()
+        self.assertEqual([[(p["path"], p["name"], p["w"], p["h"]) for p in g or []] for g in got],
+                         [[(str(self.pic), "shot.png", 1200, 900), (str(odd), "a b.png", 40, 30)], [], []])
+        self.state.named.known.clear()
+        self.assertEqual(self.get(got[0][1]["url"])[0], 200)
+
+    def test_nothing_else_by_a_sent_ones_mark(self):
+        link = self.dir / "link.png"
+        link.symlink_to(self.pic)
+        for path in (link, f"{self.dir}/x/../shot.png", "/etc/passwd"):
+            self.thread[:] = [said(f"[Image: {path}]", role="user")]
+            self.assertEqual(self.pics(), [None], path)
+            self.refused(f"/api/named/{namedpics.key(str(path))}?of=task:4102")
+
     @unittest.skipUnless(MAGICK, "needs ImageMagick")
     def test_smaller_for_the_phone(self):
         url = self.pics()[0][0]["url"]
@@ -282,7 +304,42 @@ class Files(unittest.TestCase):
         self.assertEqual([(p["path"], p["name"]) for p in got], [(str(self.pic), "shot.png")])
         self.assertEqual(self.get(got[0]["url"])[0], 200)
         self.refused(f"/api/named/{namedpics.key(str(secret))}?of=ask:{CID}")
+        # a request's own pictures: the conversation's copies, by their names alone (#6091)
+        (folder / "attachments").mkdir()
+        (folder / "attachments/p.png").write_bytes(png(60, 40))
+        files = [{"name": n, "size": 1, "type": "image"} for n in ("p.png", "gone.png", "../events.jsonl")] + [{"name": "n.txt", "type": "text"}, 3]
+        with open(folder / "events.jsonl", "a") as f:
+            f.write(json.dumps({"type": "nightdrive_turn", "prompt": "And this", "at": 2, "attachments": files}) + "\n")
+        sent = self.json(f"/api/ask?id={CID}&from=0")["lines"][-1]["attachments"]
+        self.assertEqual([isinstance(a, dict) and a.get("pic", {}).get("w") for a in sent], [60, None, None, None, False])
+        self.state.named.known.clear()
+        self.assertEqual(self.get(sent[0]["pic"]["url"])[0], 200)
         self.refused("/api/named?of=ask:0f8fbd8e-0000-4000-8000-000000000009")
+
+
+class Size(unittest.TestCase):
+    """picsize.py: the sizes the page keeps a place by"""
+
+    @unittest.skipUnless(MAGICK, "needs ImageMagick")
+    def test_every_kind(self):
+        for out in (["png:-"], ["jpeg:-"], ["gif:-"], ["bmp:-"], ["webp:-"], ["-define", "webp:lossless=true", "webp:-"],
+                    ["-alpha", "set", "-channel", "A", "-evaluate", "set", "50%", "webp:-"]):
+            data = subprocess.run([MAGICK, "-size", "301x200", "plasma:", *out], capture_output=True, check=True).stdout
+            self.assertEqual(picsize.size(data), (301, 200), out)
+
+    def test_a_photo_held_upright(self):
+        def jpeg(turn, end):
+            tiff = {"<": b"II*\0", ">": b"MM\0*"}[end] + struct.pack(end + "IHHHIHH", 8, 1, 0x0112, 3, 1, turn, 0)
+            exif = b"Exif\0\0" + tiff
+            return (b"\xff\xd8\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+                    + b"\xff\xff\xc0" + struct.pack(">HBHHB", 8, 8, 3024, 4032, 0))
+        for end in "<>":
+            self.assertEqual([picsize.size(jpeg(t, end)) for t in (1, 3, 6, 8)], [(4032, 3024)] * 2 + [(3024, 4032)] * 2)
+
+    def test_what_says_no_size(self):
+        whole = png(5, 5)
+        for data in (b"", b"text", whole[:20], b"\xff\xd8\xff\xe0\xff\xff", b"BM", b"RIFF\0\0\0\0WEBPVP8 ", png(0, 5)):
+            self.assertIsNone(picsize.size(data))
 
 
 if __name__ == "__main__":

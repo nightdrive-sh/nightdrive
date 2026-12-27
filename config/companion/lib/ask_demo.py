@@ -3,6 +3,7 @@ ask-claude writes one, and a request answered by itself a moment later with a st
 Claude, and the computer's own conversations aren't read."""
 import json
 import os
+import shutil
 import tempfile
 import threading
 import time
@@ -70,9 +71,13 @@ class Demo(ask.Ask):
         text = args[-1]
         if "--name" in args:
             self.cid = str(uuid.uuid4())
-        # --attach's pictures as ask-claude's start_turn lists them (#4793): the demo keeps no copy
+        # --attach's pictures as ask-claude's start_turn lists and copies them (#4793)
+        folder = os.path.join(self.conv_dir(self.cid), "attachments")
         files = [{"name": os.path.basename(args[i + 1]), "size": os.path.getsize(args[i + 1]), "type": "image"}
                  for i, a in enumerate(args[:-1]) if a == "--attach" and os.path.isfile(args[i + 1])]
+        for a in [args[i + 1] for i, a in enumerate(args[:-1]) if a == "--attach" and os.path.isfile(args[i + 1])]:
+            os.makedirs(folder, exist_ok=True)
+            shutil.copy(a, folder)
         self._write([{"type": "nightdrive_turn", "prompt": text, "at": 0, **({"dictated": True} if "--dictated" in args else {}),
                       **({"attachments": files} if files else {})},
                      FIRST[1], FIRST[2]], fresh="--name" in args)

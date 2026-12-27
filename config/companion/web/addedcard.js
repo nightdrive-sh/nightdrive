@@ -43,6 +43,8 @@ function here(n) {
 }
 const live = n => !data.loaded ? { number: n }
   : here(n) || (unseen(n) ? { number: n } : null);
+// Its title as it is now (the desktop's card has it too): the line's may be cut (Tasks' added.py), or older
+const titleOf = a => data.tasks.find(t => a.number && Number(t.number) === Number(a.number))?.title || a.title || "";
 const canDo = n => { const t = live(n); return !!t && !t.done && !t.session; };
 const struck = n => { const t = live(n); return !t || !!t.done; };
 
@@ -71,7 +73,7 @@ export function addedHTML(e) {
     + `<span class="ad-range">${esc(range(items))}</span></span>`;
   else head += `<b>Task added</b>`
     + (one.number ? `<span class="chip">#${one.number}</span>` : "")
-    + `<span class="ad-title${struck(one.number) ? " gone" : ""}">${esc(one.title || "")}</span>`;
+    + `<span class="ad-title${struck(one.number) ? " gone" : ""}">${esc(titleOf(one))}</span>`;
   let acts = "";
   if (oneHere) acts += button("open", "arrow-right", "Open", one.number, "Open the task");
   if (!many && one.number && canDo(one.number)) acts += button("do", "play", "Do task", one.number, "Start its run");
@@ -81,7 +83,7 @@ export function addedHTML(e) {
   const list = open ? `<div class="ad-list">${items.map(a => {
     const here = !!live(a.number);
     return `<div class="ad-row${here ? "" : " gone"}${here && struck(a.number) ? " done" : ""}" data-n="${a.number || 0}">`
-      + (a.number ? `<span class="chip">#${a.number}</span>` : "") + `<span class="ad-title">${esc(a.title || "")}</span>`
+      + (a.number ? `<span class="chip">#${a.number}</span>` : "") + `<span class="ad-title">${esc(titleOf(a))}</span>`
       + (canDo(a.number) ? button("do", "play", "Do task", a.number, "Start its run") : "") + `</div>`;
   }).join("")}</div>` : "";
   return `<div class="msg from added${many ? " many" : ""}${open ? " open" : ""}" data-added="${key}"`

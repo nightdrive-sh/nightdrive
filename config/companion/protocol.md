@@ -159,6 +159,11 @@ desktop's rule (`config/quickshell/kit/NamedPictures.js`). `WHERE` is `session:I
 file opens only as a plain file with no symlink or `..` on its way, whose first bytes are a PNG's, JPEG's, GIF's, WebP's or
 BMP's (no SVG, which may draw other files into itself), at most 40 MB.
 
+A line of your own there whose message has pictures (`[Image: /path]`) has `pics` too, `[{ path, name, url, w, h }]`
+(#6091): those still on the computer, `w` and `h` their size as shown (left out when their bytes don't say), so the
+page keeps their place before they load (`web/sentpics.js`); one missing stays a chip with its name. `path` is the
+mark's own, to tell which is which. Ask Claude's request has them in `GET /api/ask`: `pic` `{ url, w, h }` in each of its `attachments`.
+
 `ID` must be a session's window from the state: no other window is typed into. A Tasks run's `send` keeps its
 pictures' `[Image: …]` lines as lines; a terminal gets the message on one line, as dictation's.
 

@@ -10,6 +10,7 @@
 // already, for Send again.
 import { esc, toast } from "./api.js";
 import { icon } from "./icons.js";
+import { filesHTML, keepSent } from "./sentpics.js";
 import { prepare } from "./taskpics.js";
 
 const MOST = 10;                // pictures in one message (ask.py's ATTACH_MOST)
@@ -19,24 +20,18 @@ export function withPictures(words, files) {
   return [words || "", ...files.map(f => `[Image: ${f.path}]`)].filter(l => l !== "").join("\n\n");
 }
 
-// A message of yours as the threads show it: its words, and its pictures as chips by their names. On their own lines
-// as sent here and on the desktop, or inside the words where a terminal's session took them as one line
+// A message of yours as the threads show it: its words, and its pictures small under them (sentpics.js). On their own
+// lines as sent here and on the desktop, or inside the words where a terminal's session took them as one line
 const MARK = /\[(Image|File): (\/[^\]\n]+)\]/g;
-// say: how the words become HTML (threadline.js: with the tasks' numbers as links)
-export function messageHTML(text, say = esc) {
-  const names = [];
+// say: how the words become HTML (threadline.js: with the tasks' numbers as links); pics: those of its pictures the
+// computer has, [{ path, url, w, h }] (lib/namedpics.py)
+export function messageHTML(text, say = esc, pics = []) {
+  const files = [];
   const words = String(text || "").replace(MARK, (_, kind, path) => {
-    names.push({ name: path.slice(path.lastIndexOf("/") + 1), image: kind === "Image" });
+    files.push({ name: path.slice(path.lastIndexOf("/") + 1), image: kind === "Image", path, pic: pics.find(p => p.path === path) });
     return "";
   }).replace(/\n{3,}/g, "\n\n").trim();
-  return say(words) + filesHTML(names);
-}
-
-// Chips for a message's files ({name, image}): Ask Claude's request has them apart from its words (AskClaudeEvents)
-export function filesHTML(files) {
-  if (!files?.length) return "";
-  return `<span class="mp-files">${files.map(f => `<span class="mp-file">${icon(f.image ? "image" : "paperclip", 14)}` +
-    `<span>${esc(f.name)}</span></span>`).join("")}</span>`;
+  return say(words) + filesHTML(files, !words);
 }
 
 // The pictures of a message field: row is what holds the field (writerow.js's box, the Answer box's buttons' row): the
@@ -45,7 +40,7 @@ export function filesHTML(files) {
 // "session:ID", "ask"), changed() is called as they come and go (the row grows). Returns { count(), busy(),
 // send() → [{name, path}] (sends the ones not sent yet; throws with why not), clear() }
 export function messagePictures(row, button, field, { to, changed = () => {} }) {
-  const pics = [];               // { name, data, url, path? (once sent) }
+  const pics = [];               // { name, data, url, w, h, path? (once sent) }
   let pending = 0;
   const strip = document.createElement("div");
   strip.className = "mp-pics tk-pics";
@@ -54,6 +49,8 @@ export function messagePictures(row, button, field, { to, changed = () => {} }) 
   Object.assign(input, { type: "file", accept: "image/*", multiple: true, hidden: true });
   row.append(input);
 
+  // Their memory back, but not that of ones sent
+  const free = list => { for (const p of list) if (!p.path) URL.revokeObjectURL(p.url); };
   const draw = () => {
     strip.innerHTML = pics.map((p, i) => `<span class="tk-pic"><img src="${esc(p.url)}" alt="${esc(p.name)}">
       <button type="button" data-drop="${i}" aria-label="Remove ${esc(p.name)}">${icon("x", 14)}</button></span>`).join("") +
@@ -87,8 +84,7 @@ export function messagePictures(row, button, field, { to, changed = () => {} }) 
     const b = e.target.closest("[data-drop]");
     if (!b) return;
     e.stopPropagation();
-    const [p] = pics.splice(+b.dataset.drop, 1);
-    URL.revokeObjectURL(p.url);
+    free(pics.splice(+b.dataset.drop, 1));
     draw();
   });
   // A picture pasted into the field; text pasted stays the field's
@@ -113,6 +109,7 @@ export function messagePictures(row, button, field, { to, changed = () => {} }) 
         if (!r.ok || !got.path) throw new Error(`${p.name}: ${got.error || `it didn't go (${r.status})`}`);
         p.path = got.path;
         p.name = got.name || p.name;
+        keepSent(p.path, p);       // its message shows it at once (sentpics.js), whose the thumbnail's address is now
       }
       return pics.map(p => ({ name: p.name, path: p.path }));
     },
@@ -124,7 +121,7 @@ export function messagePictures(row, button, field, { to, changed = () => {} }) 
       draw();
     },
     clear() {
-      for (const p of pics.splice(0)) URL.revokeObjectURL(p.url);
+      free(pics.splice(0));
       draw();
     },
   };

@@ -29,6 +29,7 @@ properties under the same names where the web has them (`title`, `label`, `glyph
 | `Markdown.js` | `markdown.js` | the same subset and rules (`liftCommands` for a question; `liftLines`, a command alone on its line, in every text) | Ask Claude, Inbox, Notes, a question, a task's note, conversations |
 | `ClaudePasted.js` | `msgpics.js` | a picture in a message, `[Image: PATH]` | every field to Claude |
 | `AppFileRefs` | `namedpics.js` | the pictures a text of Claude's names, thumbnails under it (the rule, `NamedPictures.js`, is shared); a tap opens `lightbox.js` | every conversation with Claude, a question |
+| `AppFileRefs` | `sentpics.js` | the files sent with a message of yours, in its bubble: pictures small, in a place kept for them, others chips; a tap opens `lightbox.js` | every conversation with Claude |
 | `Regional` | `region.js` | the clock's pattern (`Regional.time`) | every time shown |
 
 Twins of one app's parts, not the kit's, name theirs in their first lines too: `card.js` (ClaudeConfirm.qml),

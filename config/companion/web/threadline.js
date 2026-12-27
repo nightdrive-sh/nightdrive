@@ -1,7 +1,7 @@
 // Web kit: ClaudeThread (config/companion/kit/README.md)
 // A line of a Claude conversation as HTML (steps.js's text), for a session's own view (detail.js) and a task's page
-// (taskthread.js, #4199): Claude's texts are Markdown; your prompts are shown as they are, their pictures as chips
-// (msgpics.js, #4793), the steps by steps.js. The pictures Claude names are thumbnails under its text (namedpics.js).
+// (taskthread.js, #4199): Claude's texts are Markdown; your prompts are shown as they are, their pictures small under
+// them (msgpics.js, #4793, #6091), the steps by steps.js. The pictures Claude names are thumbnails under its text (namedpics.js).
 import { addedHTML } from "./addedcard.js";
 import { esc } from "./api.js";
 import { icon } from "./icons.js";
@@ -26,12 +26,12 @@ export const line = e => lineHTML(e, plain);
 // A task's or a project manager's: the tasks' #N in it are links (taskrefs.js, #6058), as in the desktop's Thread
 export const taskLine = e => lineHTML(e, linked);
 // Your words in one, also those still on their way (taskthread.js, pendingview.js): they look the same once there
-export const taskWords = text => messageHTML(text, words => linked(esc(words)));
+export const taskWords = (text, pics) => messageHTML(text, words => linked(esc(words)), pics);
 
 function lineHTML(e, refs) {
   if (e.kind === "added" && e.from?.kind === "added") return addedHTML(e);
   if (e.role === "user" && e.from) return fromHTML(e, refs);
-  if (e.role === "user") return `<div class="msg you">${refs === linked ? taskWords(e.text) : messageHTML(e.text)}</div>`;
+  if (e.role === "user") return `<div class="msg you">${refs === linked ? taskWords(e.text, e.pics) : messageHTML(e.text, esc, e.pics)}</div>`;
   return `<div class="msg claude md">${refs(markdown(e.text))}${namedHTML(e.pics)}</div>`;
 }
 

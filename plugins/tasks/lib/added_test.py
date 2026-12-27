@@ -145,6 +145,17 @@ class Added(unittest.TestCase):
             self.assertTrue(added.may_notify())
 
 
+class Short(unittest.TestCase):
+    def test_a_cut_title_says_so(self):
+        import added
+        whole = "Companion: viestin kuva näkyy ketjussa pienenä kuvana, ja sen yläpuolella on tilaa"
+        self.assertEqual(added.item({"id": "x", "title": whole})["title"], whole)      # the card's: 80 cut it at "on til"
+        self.assertEqual(added.short(whole, 80), whole[:whole.rindex(" ")] + "…")
+        self.assertEqual(added.short("a" * 100, 80), "a" * 79 + "…")
+        body = added.words([{"number": 1, "title": whole}, {"number": 2, "title": "Short"}])[1]
+        self.assertEqual(body.split("\n"), ["#1 " + added.short(whole, 80), "#2 Short"])
+
+
 class Batch(unittest.TestCase):
     """added.join: the same session within GAP is one batch, later or another session a new one"""
 

@@ -324,11 +324,14 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .dbottom { display: flex; flex-direction: column; gap: 10px; flex: none; }
 .dbottom .dfoot:empty { display: none; }
 /* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own over the Answer box's buttons
-   (inside a thread's field: writerow.css), and in your line after, each a chip by its name */
+   (inside a thread's field: writerow.css), and in your line after, small under its words (sentpics.js, #6091), or a chip by its name */
 .cm-send { flex-wrap: wrap; }
 .mp-pics { flex: 1 0 100%; order: -1; }
-.mp-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.mp-files:first-child { margin-top: 0; }
+.mp-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mp-files.alone { margin-top: 0; }     /* no words over them (:first-child would match beside words too, a text node being no child) */
+.msg.you:has(.mp-pic) { padding-bottom: 14px; }
+.mp-pic { display: block; max-width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--hover); cursor: zoom-in; }
+.mp-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .mp-file { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: 8px;
            background: var(--hover); font-size: var(--fs-caption); }
 .mp-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -432,8 +435,10 @@ html.kb .detail { padding-bottom: 8px; }
 .msg.added .ad-btn { height: 32px; padding: 0 10px; gap: 6px; font-size: var(--fs-body); border: none; color: var(--text); }
 .msg.added .ad-btn .g { font-size: 15px; color: var(--dim); }
 .msg.added .fold { margin-left: 4px; }
-.msg.added .ad-list { margin: 4px 0 4px -6px; display: flex; flex-direction: column; }
-.msg.added .ad-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 2px 0 6px; border-radius: 6px; cursor: pointer; }
+.msg.added .ad-list { margin: 4px 0 4px -6px; display: flex; flex-direction: column; gap: 6px; }
+/* its number and button on the title's first line, however many it takes (#6091) */
+.msg.added .ad-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 2px 7px 6px; border-radius: 6px; cursor: pointer; }
 .msg.added .ad-row.gone { cursor: default; }
-.msg.added .ad-row .ad-btn { flex: none; }
+.msg.added .ad-row .ad-title { line-height: 1.4; }
+.msg.added .ad-row .ad-btn { flex: none; align-self: flex-start; margin: -6px 0; }
 @container (max-width: 520px) { .msg.added .ad-btn span { display: none; } .msg.added .ad-btn { width: 36px; padding: 0; } }

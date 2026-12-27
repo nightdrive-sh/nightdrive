@@ -34,16 +34,25 @@ import store
 
 GAP = 180               # s: a task added within this long of the session's last one joins its notification
 LISTED = 4              # titles a batch's notification lists, the newest last; the rest are "…and N more"
-TITLE_MAX = 80          # characters of a title in the card's file and the notification's body
+TITLE_MAX = 200         # characters of a title in the card's file: its card shows it whole, on as many lines as it takes
+LINE_MAX = 80           # and in the notification's body, a line each
 BATCH = store.STATE / "added-notice.json"    # {who, at, tag, items}: the batch the last notification shows
 TASKS = Path(__file__).resolve().parents[1] / "bin/tasks"
 # A test's: the notification's process starts here, with the test's PATH (its stand-in notify-send), not in a unit
 HERE_ENV = "NIGHTDRIVE_TASKS_NOTICE_HERE"
 
 
+def short(title, most):
+    """title in most characters, one cut ending in … after a whole word, so it doesn't read as the title (#6091)"""
+    if len(title) <= most:
+        return title
+    cut = title[:most - 1]
+    return (cut.rsplit(None, 1)[0] if len(cut.split()) > 1 else cut).rstrip(" ,;:–-") + "…"
+
+
 def item(r):
     """What the card and the notification need of a task just added (cli.row with its undo)"""
-    return {"id": r["id"], "number": r.get("number") or 0, "title": (r.get("title") or "")[:TITLE_MAX],
+    return {"id": r["id"], "number": r.get("number") or 0, "title": short(r.get("title") or "", TITLE_MAX),
             "undo": r.get("undo") or "", "at": round(time.time(), 3)}
 
 
@@ -166,8 +175,8 @@ def words(items):
     """(title, body) of the notification: one task as before, many as how many and which"""
     if len(items) == 1:
         one = items[0]
-        return (f"Claude added task #{one['number']}" if one.get("number") else "Claude added a task"), one["title"]
-    lines = [f"#{i['number']} {i['title']}" if i.get("number") else i["title"] for i in items[-LISTED:]]
+        return (f"Claude added task #{one['number']}" if one.get("number") else "Claude added a task"), short(one["title"], LINE_MAX)
+    lines = [(f"#{i['number']} " if i.get("number") else "") + short(i["title"], LINE_MAX) for i in items[-LISTED:]]
     if len(items) > LISTED:
         lines.insert(0, f"…and {len(items) - LISTED} more")
     return f"Claude added {len(items)} tasks: {numbers(items)}", "\n".join(lines)

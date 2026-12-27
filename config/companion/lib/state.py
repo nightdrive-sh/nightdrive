@@ -133,8 +133,9 @@ class State:
         self.pictures = (pictures.Pictures(self.sessions, tempfile.mkdtemp(prefix="companion-pictures-"), tasks="")
                          if demo else pictures.Pictures(self.sessions))
         self.ask.pictures = self.pictures
-        # The pictures Claude names in a conversation, by its own words alone (namedpics.py, #6024)
-        self.named = namedpics.Named(self._texts)
+        # The pictures Claude names in a conversation, by its own words alone (namedpics.py, #6024), and
+        # those sent with your messages (#6091)
+        self.named = self.ask.named = namedpics.Named(self._lines)
         self.sends = sends.Sends()
         self.actions = control.DEMO_CONFIG if demo else control.CONFIG
         self.json = "{}"
@@ -144,18 +145,18 @@ class State:
         self.watchers = 0          # pages with the event stream open: with none, no looks at all
         self.built = 0.0           # when the last look finished
 
-    def _texts(self, where):
-        """Claude's texts in a conversation, WHERE as namedpics.py has it; ValueError when there is none"""
+    def _lines(self, where):
+        """The lines of a conversation that may have pictures, WHERE as namedpics.py has it; ValueError when there is none"""
         kind, _, what = where.partition(":")
         if kind == "ask":
-            return self.ask.texts(what)
+            return self.ask.said(what)
         if kind == "session":
             lines, asks = self.sessions.log(self.sessions.window(what)), self.sessions.question(what)
-            return [e["text"] for e in lines if namedpics.claudes(e)] + [q["question"] for q in (asks or {}).get("questions", [])]
+            return lines + [{"role": "assistant", "kind": "text", "text": q["question"]} for q in (asks or {}).get("questions", [])]
         if kind not in ("task", "pm"):
             raise ValueError("No such conversation")
         got = self.tasks.task_thread(what) if kind == "task" else self.tasks.pm_thread(what)
-        return [e["text"] for e in got["thread"] if namedpics.claudes(e)]
+        return got["thread"]
 
     def _theme(self):
         try:

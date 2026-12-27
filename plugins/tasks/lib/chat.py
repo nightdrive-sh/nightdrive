@@ -229,7 +229,7 @@ def added_things(key, pairs):
         raise ValueError("added takes a ref and a title for each thing.")
     sid = own(key)
     now = round(time.time(), 3)
-    items = [{"ref": r, "title": t[:added.TITLE_MAX], "at": now} for r, t in zip(pairs[::2], pairs[1::2]) if r.strip()]
+    items = [{"ref": r, "title": added.short(t, added.TITLE_MAX), "at": now} for r, t in zip(pairs[::2], pairs[1::2]) if r.strip()]
     for it in items:
         added.to_thread(sid, it)
     return {"key": key, "session": sid, "added": len(items)}
