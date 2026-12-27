@@ -24,7 +24,9 @@ HANDS = r'''
                 const menu = path => then(() => row(path), () => click(row(path), Qt.RightButton))
                 const pick = () => then(() => words("Claude: full access"), () => click(words("Claude: full access")))
                 win.width = 1300
-                then(() => true, () => { claude.can = true })
+                // A Claude, on a machine without one too: only once the window's own question is answered, as a late no
+                // would take the switch away again (#6166)
+                then(() => claude.canInfo.can !== undefined, () => { claude.canArgs = []; claude.can = true })
 '''
 
 
@@ -64,9 +66,9 @@ class Sidebar(unittest.TestCase):
             const LONG = "%s", paths = ["Shared", LONG, LONG + "/" + LONG, "Work"]
             const part = (r, found) => all(r, []).find(i => i.text !== undefined && found(i))
             const at = (r, i, x) => i.mapToItem(nav, x, 0).x
-            then(() => paths.every(p => row(p)), () => { freeFolders.paths = paths.slice(0, 3) })
-            then(() => row(LONG).free, () => {})
-            then(() => still, () => {
+            // Given in Access itself: paths set here were lost when the window's own read of Access came after them (#6166)
+            then(() => paths.every(p => row(p)), () => paths.slice(0, 3).forEach(p => freeFolders.set(p, true)))
+            then(() => still && paths.slice(0, 3).every(p => row(p) && row(p).free), () => {
                 const seen = paths.map(p => {
                     const r = row(p), name = part(r, i => i.text === r.label), count = part(r, i => i.text === r.count)
                     const mark = part(r, i => i.text === Icons.g("bot"))
