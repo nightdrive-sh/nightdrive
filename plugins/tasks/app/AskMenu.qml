@@ -1,5 +1,6 @@
 import QtQuick
 import qs.kit
+import "Status.js" as Status
 
 // a, or Ask on a task's page (Jari, #3918): its rows from `cli.py ask --questions` (ask.py, so the menu and Claude's
 // tasks_ask share them; the user's own from Edit… at the foot, AskEdit, #3930, #3980). Each row has a mode (#3980):
@@ -79,6 +80,7 @@ Item {
     AppMenu {
         id: menu
         c: root.c
+        gone: Status.gone(root.tasks, root.app.tasks)
         title: root.tasks.length > 1 ? "Ask Claude about " + root.tasks.length + " tasks"
              : root.tasks.length ? "Ask Claude about #" + root.tasks[0].number : "Ask Claude"
         hint: root.tasks.length > 1 ? "Read only: a change it proposes waits for you"

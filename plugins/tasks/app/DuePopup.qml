@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "Status.js" as Status
 
 // A task's due from its page (Jari, #3881): a click on the due under the title opens a compact month (the kit's
 // AppMonthGrid) under it, with the time under the month. A click on a day saves that day with the time in the field (a
@@ -21,6 +22,8 @@ Item {
     property string cursor: ""          // the month shown: a day of it, "YYYY-MM-DD"
     property string day: ""             // the day picked: the due's, or one clicked
     signal closed()
+    readonly property bool gone: shown && !then && !!task && Status.gone(tasks.length ? tasks : [task], edits.app.tasks)
+    onGoneChanged: if (gone) close()
 
     readonly property Item over: Window.window ? Window.window.contentItem : null
     property Item anchorItem: null

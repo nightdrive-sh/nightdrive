@@ -522,6 +522,11 @@ function shown(view, tasks, states, today, now, lists) {
         .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
 }
 
+// Whether every one of these tasks is no more (trashed, here or elsewhere): a menu open on them closes (#6122)
+function gone(ts, tasks) {
+    return ts.length > 0 && !ts.some(t => tasks.some(x => x.id === t.id))
+}
+
 // How many rows of their own Today's or Upcoming's tasks make (nest): the sidebar's count as the heading's (#4120)
 function ownRows(rows) {
     const here = {}

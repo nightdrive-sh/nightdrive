@@ -203,7 +203,8 @@ Item {
         const t = task || app.openTask
         if (!t) return
         if (task && !(app.openTask && app.openTask.id === task.id)) {
-            cli.run(["try", "--list", "--json", t.id], (d, err) => d ? pick(t, d.targets, anchor) : toast.show(err, { danger: true }))
+            const place = tryMenu.hold(anchor)      // the row may be made anew before the answer (#6122)
+            cli.run(["try", "--list", "--json", t.id], (d, err) => d ? pick(t, d.targets, place) : toast.show(err, { danger: true }))
             return
         }
         pick(t, trial, page.tryAnchor)
@@ -255,6 +256,7 @@ Item {
         id: tryMenu
         c: root.c
         title: "Try"
+        gone: !!root.tryTask && Status.gone([root.tryTask], root.app.tasks)
         onPicked: item => root.tryTarget(item.act, root.tryTask)
     }
 }

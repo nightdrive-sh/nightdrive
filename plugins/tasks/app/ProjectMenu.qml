@@ -95,10 +95,12 @@ Item {
     }
     function open(anchor, list) {
         menuList = list
+        const place = menu.hold(anchor)     // the sidebar's rows may be made anew before the answer (#6122)
         // Its settings are this computer's, read now: Claude's row says where it works, so one without a folder shows it
         cli.run(["folder", "--json", list.id], d => {
+            if (menuList !== list) return   // another project's menu was asked for meanwhile
             claude.begin(list, d)
-            menu.open(anchor, rows())
+            menu.open(place, rows())
         })
     }
     function rows() {
@@ -127,6 +129,7 @@ Item {
     AppMenu {
         id: menu
         c: root.c
+        gone: !!root.menuList && !root.app.lists.some(l => l.id === root.menuList.id)
         title: claude.level ? claude.title : root.menuList ? root.menuList.name : ""
         hint: claude.hint
         backable: claude.level !== ""

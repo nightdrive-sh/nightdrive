@@ -29,6 +29,7 @@ QtObject {
     function threadMenu(anchor, ts) {
         if (!ts.length) return
         const home = win.homeOf(ts[0])
+        const place = menu.hold(anchor)     // the list's row may be made anew while the thread is read (#6122)
         win.mailer.show(ts[0].thread, msgs => {
             const items = []
             const inOwn = win.folders[home] && win.folders[home].own
@@ -48,7 +49,7 @@ QtObject {
             items.push({ text: "New folder…", detail: "and move there", line: true, run: () => newFolder(i => ops.sortInto(i, ts)) })
             menu.title = ts.length > 1 ? ts.length + " threads" : ts[0].subject
             menu.hint = "The sender's later mail goes the same way"
-            menu.open(anchor, items)
+            menu.open(place, items)
         })
     }
     // m: the open thread's (or the picked ones') menu, at its row

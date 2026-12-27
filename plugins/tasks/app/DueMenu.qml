@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "Status.js" as Status
 
 // w, or a click on the due on a task's page (Jari, #3881): the quick moves first, as a due is mostly pushed on by a
 // day, a week or a month: Today, Tomorrow, End of week (Friday), This weekend (Saturday), Next week (Monday), Next
@@ -19,7 +20,6 @@ Item {
     property var task: null
     property var tasks: []              // the marked ones, when w came with marks (#4098); task is then the first
     property var then: null             // a new task's due (NewTaskPrompt, #3911): {day, time} or null, nothing saved
-    property Item anchorItem: null
     property alias offsetX: menu.offsetX    // the menu's left past the anchor's: 0 under a button (NewTaskPrompt, #5010)
     readonly property bool shown: menu.shown
     property bool repeating: false      // the menu shows Repeat…'s rules
@@ -38,7 +38,6 @@ Item {
         if (Array.isArray(t)) { if (!t.length) return; t = t[0] }
         task = t
         root.then = then || null
-        anchorItem = anchor
         repeating = false
         const now = plus(0), wd = now.getDay()
         const first = new Date(now.getFullYear(), now.getMonth() + 1, 1, 12)
@@ -86,11 +85,11 @@ Item {
         const many = tasks.length > 1
         if (item.act === "repeat") {
             reopening = true
-            Qt.callLater(() => { repeating = true; menu.open(anchorItem, repeatItems(t)); reopening = false })
+            Qt.callLater(() => { repeating = true; menu.open(menu.anchorItem, repeatItems(t)); reopening = false })
             return
         }
         if (item.act === "rule") { edits.setRepeat(t, item.rule, item.text.toLowerCase()); return }
-        if (item.act === "pick") { popup.open(anchorItem, many ? tasks : t, then); return }
+        if (item.act === "pick") { popup.open(menu.anchorItem, many ? tasks : t, then); return }
         if (item.act === "clear") { if (then) then(null); else if (many) edits.setDueAll(tasks, null); else edits.clearDue(t); return }
         if (many) { edits.setDueAll(tasks, { day: item.day, time: "" }); return }
         const due = t.due || ""
@@ -101,6 +100,7 @@ Item {
     AppMenu {
         id: menu
         c: root.c
+        gone: !root.then && !!root.task && Status.gone(root.tasks.length ? root.tasks : [root.task], root.edits.app.tasks)
         title: root.repeating ? "Repeat" : root.tasks.length > 1 ? "Due of " + root.tasks.length + " tasks" : "Due"
         menuWidth: 260
         // After a pick the keys go back only when no calendar took them

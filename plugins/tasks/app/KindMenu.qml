@@ -1,6 +1,7 @@
 import QtQuick
 import qs.kit
 import "Kinds.js" as Kinds
+import "Status.js" as Status
 
 // A task's type (#3898): b, or the type on its page, picks it for the task (the marked ones in the list, when there
 // are any); f shows only one type's tasks in the list and in the search, till it is set back to every type. The
@@ -32,6 +33,7 @@ Item {
     AppMenu {
         id: setMenu
         c: menus.c
+        gone: Status.gone(menus.picking, menus.app.tasks)
         menuWidth: 220
         onPicked: item => {
             const ts = menus.picking.filter(t => (t.kind || "") !== item.id)

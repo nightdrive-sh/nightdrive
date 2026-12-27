@@ -73,19 +73,27 @@ Item {
     onShownItemsChanged: current = 0
 
     readonly property Item over: Window.window ? Window.window.contentItem : null
+    // Where the menu is: a spot of its own at the anchor's place, never the app's item. A list whose rows are made anew
+    // as its data changes (Tasks' sidebar, at a count's change) takes the row the menu was opened on with it, and a menu
+    // held to that row was then in the window's middle, as one opened with no anchor (#6122)
     property Item anchorItem: null
+    property Item anchorFrom: null        // the app's item, while there is one: place() follows it (Contacts' card)
     property Item focusBefore: null
+    // true: what the menu is on is no more (a project deleted on another computer): it closes, and doesn't open
+    property bool gone: false
+    onGoneChanged: if (gone) close()
     readonly property int edge: 6
 
     // at: the row the keys start on (AppSelect's pick); none: the first; -1: no row until a key or the pointer picks one
     // (Tasks' actions, where a stray ⏎ would run one, #5013)
     function open(anchor, list, at) {
+        if (gone) return
         items = list
         turnedY = -1; turnedAt = 0
         asideRooms = {}         // after the rows: the same list again makes no new ones, and they say theirs anew
         field.text = ""
         current = at === -1 ? -1 : Math.max(0, Math.min(list.length - 1, at || 0))
-        anchorItem = anchor
+        anchorItem = hold(anchor)
         focusBefore = Window.activeFocusItem
         place()
         shown = true
@@ -98,7 +106,20 @@ Item {
         const p = root.mapFromItem(item, pos.x, pos.y)
         spot.x = p.x - offsetX
         spot.y = p.y
+        spot.width = 0; spot.height = 0
+        anchorFrom = null
         open(spot, list, at)
+    }
+    // The anchor's place taken now, for a menu whose rows are read first: open(hold(anchor)…) with the answer finds
+    // the place also when the anchor has gone meanwhile
+    function hold(anchor) {
+        if (anchor === spot) return spot
+        anchorFrom = anchor || null     // null too for one gone already, whose place nobody knows
+        if (!anchorFrom) return null
+        const p = root.mapFromItem(anchor, 0, 0)
+        spot.x = p.x; spot.y = p.y
+        spot.width = anchor.width; spot.height = anchor.height
+        return spot
     }
     Item { id: spot }
     function close() {
@@ -173,6 +194,7 @@ Item {
     property real anchorHeight: 0
     function place() {
         if (!over) return
+        if (anchorFrom) hold(anchorFrom)
         anchorAt = anchorItem ? anchorItem.mapToItem(over, 0, 0) : Qt.point(-1, -1)
         anchorHeight = anchorItem ? anchorItem.height : 0
     }
