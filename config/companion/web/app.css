@@ -234,10 +234,9 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
          transform: translateY(6px); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s .18s; }
 .te-go.on { opacity: .94; visibility: visible; transform: none; transition: opacity .18s ease-out, transform .18s ease-out; }
 .te-go.on:hover, .te-go.on:active { opacity: 1; background: var(--hover); color: var(--title); }
-/* Working, a conversation's last line while Claude's turn runs (working.js, #5765; the desktop's kit/ClaudeWorking.qml) */
-.cworking { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px 6px; color: var(--primary);
+/* Working, the log's last line while Claude's turn runs (working.js, #5765, #6131; the desktop's kit/ClaudeWorking.qml) */
+.cworking { flex: none; display: flex; align-items: center; gap: 8px; color: var(--primary);
             font-size: var(--fs-body); font-weight: 500; }
-.cworking[hidden] { display: none; }
 .cworking .g { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
 .cworking .turn { animation: spin 1s linear infinite; }
 .msg { font-size: var(--msg-size); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }

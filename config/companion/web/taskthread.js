@@ -17,7 +17,7 @@ import { writeRow } from "./writerow.js";
 import { messageHint } from "./messagehint.js";
 import { taskLine, taskWords } from "./threadline.js";
 import { toEnd } from "./toend.js";
-import { workingLine } from "./working.js";
+import { workingHTML } from "./working.js";
 import { askCard, asksHere } from "./askcard.js";
 
 const KEEP = "nightdrive.tasks.threads";   // localStorage: { number: { at, lines } }, the last KEPT tasks read
@@ -68,9 +68,8 @@ export function threadView(el, src = TASK) {
   const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off");
   // the round ↓ while you read back (#4952), and the following: at the end, it stays there (#4992)
   const te = toEnd(log);
-  // Under it as on the desktop (#5765): Working while the turn runs, then what it asks, then the field
-  const working = workingLine(log.parentElement);
-  const ask = askCard(el.querySelector(".cworking"));
+  // Under it what it asks, then the field (#5765)
+  const ask = askCard(log.parentElement);
   let asker = null;               // its session in the state (sessions.py), whose question or permission the card is
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
   let opening = true;             // until the computer's own lines are drawn: the page opens at their end
@@ -103,14 +102,12 @@ export function threadView(el, src = TASK) {
       const [a, b] = empty();
       html = `<div class="tt-empty">${a ? `<b>${esc(a)}</b>` : ""}${b ? `<span>${esc(b)}</span>` : ""}</div>`;
     }
-    html += mine;
-    const on = computerOn() && !!src.key(t);
+    const on = computerOn() && !!src.key(t), asks = on && asksHere(asker);
+    html += mine + (on && st.kind === "working" && !asks ? workingHTML() : "");
     off.hidden = on || !lines;
     off.innerHTML = from === "kept" ? `${glyph("cloud-off")}<span>The computer is off · as read ${esc(when(readAt))}</span>` : "";
     write.hidden = !on;
-    const asks = on && asksHere(asker);
     ask(asks ? asker : null);
-    working(on && st.kind === "working" && !asks);
     el.classList.toggle("asks", asks);
     row.hint(src.hint(t));
     if (html === sig && !force) return;

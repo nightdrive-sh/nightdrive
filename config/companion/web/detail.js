@@ -30,7 +30,7 @@ import { onViewport } from "./keyboard.js";
 import { fetchTask, isDone, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
-import { workingLine } from "./working.js";
+import { workingHTML } from "./working.js";
 import { inFront } from "./front.js";
 
 const REFRESH_MS = 2000;
@@ -53,7 +53,6 @@ export function openDetail(id, was = null) {
   // the round ↓ while you read back (#4952), and the following: at the end, the log stays there through lines,
   // pictures, folds and a keyboard, and lets go only when scrolled up (#4992)
   const te = view.te = toEnd(box);
-  view.working = workingLine(box.parentElement);
   view.bar = writeBar(el.querySelector(".dbottom"), id, { atEnd: te.following, toEnd: te.pin });
   el.addEventListener("click", e => {
     if (e.target.closest(".dhead [data-back]")) return close();
@@ -127,12 +126,19 @@ function live() {
   return s?.state === "working" || s?.state === "permission";
 }
 
+// Whether Working is the log's last line (working.js): not while it asks
+function working() {
+  const s = store.state?.sessions?.find(x => x.id === view.id);
+  return s?.state === "working" && !s.question;
+}
+
 function draw(first) {
   const box = view.el.querySelector(".log");
   view.live = live();
+  view.working = working();
   const sent = pendingHTML(view.id);       // your words on their way, after all the log has
-  rewrite(box, (logHTML(view.log, { live: view.live, open: view.open, text: isRun(view.id) ? taskLine : line }) + sent)
-    || '<div class="msg tool">Nothing said yet</div>');
+  rewrite(box, ((logHTML(view.log, { live: view.live, open: view.open, text: isRun(view.id) ? taskLine : line }) + sent)
+    || '<div class="msg tool">Nothing said yet</div>') + (view.working ? workingHTML() : ""));
   if (first && view.at !== null) { box.scrollTop = view.at; view.at = null; view.te.moved(); }
   else if (first) view.te.follow(); else view.te.pin();
 }
@@ -187,7 +193,6 @@ function frame(state) {
     <div class="af-count">${under}</div></div>
     ${s?.run ? taskButtonHTML(s.task, "dtask") : s ? END : ""}`;      // a Tasks run has no window to close (#3919)
   const foot = s ? asked(s) : "";
-  view.working(s?.state === "working" && !s.question);
   view.bar.shown(free);
   view.bar.hint(messageHint({ pm: !!s?.pm, done: !!s?.run && isDone(s.task) }));
   view.bar.tools(free ? tools(s) : "");
@@ -195,7 +200,8 @@ function frame(state) {
   if (state && !s && !view.logSig) view.el.querySelector(".log").innerHTML =
     '<div class="msg tool">No longer running on the computer</div>';
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
-  if (view.logSig && live() !== view.live) draw(false);     // done now: its newest step goes into its run
+  // done now: its newest step goes into its run, and Working goes
+  if (view.logSig && (live() !== view.live || working() !== view.working)) draw(false);
   if (foot === view.footSig) return;
   view.footSig = foot;
   drawAsk(view.el.querySelector(".dfoot"), foot);
