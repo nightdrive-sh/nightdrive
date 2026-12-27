@@ -141,6 +141,7 @@ ShellRoot {
             interval: 50
             property var out: ({})
             onTriggered: {
+                out.longLabel = !!w.find(longer, k => /^Queued · editing/.test(k.text || ""))
                 out.afterEditEnds = { text: t.draft, editing: t.editing }
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
@@ -211,6 +212,7 @@ class ClaudeFailed(unittest.TestCase):
 
     def test_a_long_one_shown_cut_keeps_its_end(self):
         self.assertEqual(self.r["longField"], {"text": "long one", "editing": "long one", "gone": False})
+        self.assertTrue(self.r["longLabel"], "its bubble says it is being changed")
         self.assertEqual(self.r["longChanged"], ["long one!"])
         self.assertEqual(self.r["longRetry"], "long one")
 

@@ -172,7 +172,7 @@ Item {
             textFormat: Text.PlainText
             width: Math.min(implicitWidth, view.width * 0.85 - (said.failed ? 140 : 0))
             elide: Text.ElideRight
-            text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : said.pending === "sent" ? "Sent" : pane.editing && said.modelData.text === pane.editing ? "Queued · editing" : "Queued"
+            text: said.failed ? "Not sent" + (said.modelData.error ? ": " + said.modelData.error : "") : said.pending === "sent" ? "Sent" : pane.editing && (said.modelData.whole || said.modelData.text) === pane.editing ? "Queued · editing" : "Queued"
             font.family: pane.c.font; font.pixelSize: Theme.size.caption
             color: said.failed ? pane.c.danger : pane.c.faint
         }
