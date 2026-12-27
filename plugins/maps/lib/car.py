@@ -34,11 +34,12 @@ def read(values):
     if not isinstance(c, dict) or not _number(c.get("usable"), 1, 500) or not _number(c.get("use"), 1, 200):
         return None
     start, winter = values.get("carStart"), values.get("carWinter")
+    extra = winter if _number(winter, 0, 200) else WINTER       # what winter is when it is on
     return {"name": str(c.get("name") or "Your car"), "usable": c["usable"], "use": c["use"], "plug": c["plug"] if c.get("plug") in PLUGS else "ccs",
             "dc": c["dc"] if _number(c.get("dc"), 0, 5000) else 0, "ac": c["ac"] if _number(c.get("ac"), 0, 5000) else 0,
             "start": start if _number(start, 1, 100) else START,
             **{k: round(v) if _number(v, 0, most) else LEAST for k, v, most in (("least_stop", values.get("carLeastStop"), 50), ("least_end", values.get("carLeastEnd"), 90))},
-            "winter": (winter if _number(winter, 0, 200) else WINTER) if values.get("carWinterOn") is True else 0}
+            "extra": extra, "winter": extra if values.get("carWinterOn") is True else 0}
 
 
 def fitting(car, connector, power, fast):

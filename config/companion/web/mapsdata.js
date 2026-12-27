@@ -4,7 +4,7 @@
 // and goes when the computer answers. Shown is always the computer's list with the queue done on it, so an undo of one
 // that waits is only taking it out.
 // With the list come Maps' settings that hold here too: { power, plug, car (its plug), imperial }.
-// And the routes saved there (routes: lib/routestore.py's), which only show here.
+// And the routes saved there (routes: lib/routestore.py's), saved and removed by mapsroutes.js.
 // Recents, the places looked up last, are the device's own, as they are each computer's.
 import { store, subscribe, timeout, toast } from "./api.js";
 import { keyOf } from "./mapskey.js";
@@ -167,6 +167,14 @@ export async function load() {
   } while (more);
   asking = false;
   if (!Array.isArray(got?.places) && store.online) later = setTimeout(load, AGAIN_MS);
+}
+
+// The saved routes as the computer answered to a change of them; a list asked for before that is older
+export function setRoutes(list) {
+  data.routes = list;
+  turn++;
+  put();
+  tell();
 }
 
 let seen = "", was = false;

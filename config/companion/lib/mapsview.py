@@ -13,6 +13,7 @@ one made at the desk.
     POST /api/maps/address {which, lat, lng, address, move}      Home's or Work's
     POST /api/maps/noaddress {which}
     POST /api/maps/back {undo}       an address given or taken undone
+    POST /api/maps/route, saveroute, removeroute      a route's ways, and the saved ones (mapsroute.py)
                                      → {ok, places, saved | removed | undo}; 400 with why when it is refused
 
 Each POST has op, an id of the page's own for the change. The phone may lose the connection after the change was done and
@@ -33,9 +34,12 @@ import threading
 from collections import OrderedDict
 from pathlib import Path
 
+import mapsroute
+
 REPO = Path(__file__).resolve().parents[3]
 COMMAND = REPO / "plugins/maps/lib/favourites.py"
 ROUTES = REPO / "plugins/maps/lib/savedroutes.py"
+WAYS = REPO / "plugins/maps/lib/cli.py"
 SETTINGS = REPO / "plugins/maps/lib/prefs.py"
 TRAFFIC = REPO / "plugins/maps/lib/traffic.py"
 BOX = re.compile(r"-?\d{1,3}(\.\d{1,6})?(,-?\d{1,3}(\.\d{1,6})?){3}")
@@ -113,6 +117,14 @@ class Computer:
     def change(self, args, given):
         return run(*args, given=given)
 
+    def ways(self, args):
+        """A route's, as cli.py tells them"""
+        return run(*args, command=WAYS)
+
+    def keep(self, args, given):
+        """A saved route saved or removed: {saved | removed, all}"""
+        return run(*args, given=given, command=ROUTES)
+
     def stamp(self):
         """Changes when the places or settings may have: the page then asks for them again. Three stats, as a look at the state is often"""
         data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
@@ -143,8 +155,25 @@ class Computer:
         except (Refused, Failed) as e:
             return 502, {"error": str(e)}
 
+    def on_route(self, what, body):
+        """(code, body) of a request of mapsroute.py's. Not under the lock: a long way takes its time, and the saved ones have their own"""
+        args = mapsroute.asked(body) if what == "route" else mapsroute.kept(what, body)
+        if not args:
+            return 400, {"error": "No such request"}
+        try:
+            if what == "route":
+                return 200, mapsroute.told(self.ways(args))
+            got = self.keep(*args)
+            return 200, {"ok": True, "routes": got.pop("all"), **got}
+        except Refused as e:
+            return 400, {"error": str(e)}
+        except Failed as e:
+            return 502, {"error": str(e)}
+
     def post(self, parts, body):
         """(code, body)"""
+        if parts in (["route"], ["saveroute"], ["removeroute"]) and isinstance(body, dict):
+            return self.on_route(parts[0], body) if COMMAND.is_file() else (404, {"error": "This computer has no Maps"})
         op = body.pop("op", None) if isinstance(body, dict) else None
         what = asked(parts[0], body) if len(parts) == 1 and isinstance(body, dict) else None
         if not what:

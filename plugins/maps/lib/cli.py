@@ -357,6 +357,8 @@ def main():
     via(s)
     s.add_argument("--mode", choices=valhalla.MODES, help="default: the one in Maps' settings, or car")
     s.add_argument("--charge", type=percent, metavar="PERCENT", help="your electric car's charge at the start (default: the one last used in Maps)")
+    s.add_argument("--traffic", action="store_true", help=argparse.SUPPRESS)     # Companion's: the disturbances on each of the ways too
+    s.add_argument("--unkept", action="store_true", help=argparse.SUPPRESS)      # Companion's: the phone's own location is in it
     s.add_argument("--no-plan", action="store_true", help="don't propose charging stops when your electric car's charge isn't enough")
     s = command("suggest", "suggest a stop on the way: charging, food or a cafe")
     s.add_argument("kind", choices=[k["id"] for k in json.loads(Path(__file__).with_name("suggest.json").read_text())])
@@ -401,12 +403,16 @@ def main():
         elif a.do == "here":
             found = nominatim.here(*a.point, a.zoom, a.lang)
         elif a.do == "route":
+            fetch.keeps = not a.unkept
             all_of, mode = places(a.start, a.via, a.end, a.lang), a.mode or prefs.mode()
             found = charged({"mode": mode, "from": all_of[0], "to": all_of[-1], "stops": all_of[1:-1],
                              "routes": valhalla.route([(p["lat"], p["lng"]) for p in all_of], mode, a.hold)}, a.charge)
             if a.hold and not all_of[1:-1]:
                 found["held"] = holdway.which(found["routes"], a.hold)
             found = found if a.no_plan else planned(found, all_of)
+            if a.traffic and mode == "car":
+                import traffic as known
+                found["traffic"] = known.along(found["routes"])
         elif a.do == "chargers":
             found = chargers(a)
         elif a.do == "traffic":

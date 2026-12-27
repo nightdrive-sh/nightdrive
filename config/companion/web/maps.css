@@ -55,12 +55,6 @@
 .mv-top .mv-kind.warning, .mv-top .mv-kind.warning .g { color: var(--caution); }
 .mv-source { margin: 8px 0 4px; font-size: var(--fs-small, 13px); color: var(--dim); }
 .mv-source a { color: inherit; }
-/* A saved route's places in their order (mapsroutes.js) */
-.mv-stops { list-style: none; margin: 10px 0 4px; padding: 0; }
-.mv-stops li { display: flex; gap: 12px; padding: 8px 0; color: var(--text); font-size: var(--fs-text); line-height: 1.4; }
-.mv-stops b { flex: none; width: 24px; height: 24px; border-radius: 12px; text-align: center; line-height: 24px; font-size: 13px; font-weight: 600; background: var(--hover); color: var(--accent); }
-.mv-stops span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mv-stops small { display: block; color: var(--dim); font-size: var(--fs-body); }
 .mv-top .af-tool { background: var(--hover); }
 .mv-acts { display: flex; gap: 8px; margin: 14px 0 8px; }
 .mv-acts .pill { gap: 8px; text-decoration: none; }

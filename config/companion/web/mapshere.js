@@ -33,7 +33,7 @@ export function under(at) {
 
 const about = metres => data.settings?.imperial ? Math.ceil(metres / 1609.344) + " miles" : Math.ceil(metres / 1000) + " km";
 
-// host: { render, found(spot): to be gone to }
+// host: { render, found(spot): to be gone to, failed(words), when who asked is a route }
 export async function find(host) {
   clear();
   const mine = ++turn;
@@ -52,7 +52,10 @@ export async function find(host) {
     if (rough) said = { words: `Approximate location: somewhere in the circle, within ${about(a.accuracy)}.${
       a.precise === false ? " Precise Location is off for Nightdrive in iOS's Settings." : ""}`, settings: a.precise === false };
     host.found(spot);
-  } else said = a?.error === "denied" ? { words: DENIED, settings: true } : { words: a?.error === "off" ? OFF : FAILED, settings: false };
+  } else {
+    said = a?.error === "denied" ? { words: DENIED, settings: true } : { words: a?.error === "off" ? OFF : FAILED, settings: false };
+    host.failed?.(said.words);
+  }
   render();
 }
 export function clear() {

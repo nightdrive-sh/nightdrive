@@ -1,0 +1,56 @@
+/* The open route's card in the Maps view (mapswaycard.js, #6114). On a phone it leaves the map half of the screen, and a pull down or a tap on its
+   head folds it to that (.folded) */
+.mv-card.way { max-height: 54%; }
+.mv-card.way.folded .mw-rest { display: none; }
+.mw-head { flex: 1; min-width: 0; padding: 0; text-align: left; }
+.mw-head small { margin-left: 10px; font-size: var(--fs-text); font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums; }
+.mv-acts .mv-which span { display: none; }       /* its name is for the reader of the screen */
+
+.mw-place { display: flex; align-items: center; min-height: 48px; border-radius: 10px; }
+.mw-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 0; text-align: left; color: var(--text); font-size: var(--fs-text); line-height: 1.35; }
+.mw-go > b { flex: none; width: 24px; height: 24px; border-radius: 12px; text-align: center; line-height: 24px; font-size: 13px; font-weight: 600; background: var(--primary); color: var(--bg); }
+.mw-go > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mw-go small { display: block; color: var(--dim); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+:is(.mw-go, .mw-way, .mw-fold, .mw-jam) > em { flex: none; font-style: normal; color: var(--dim); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+.mv-card em.low { color: var(--caution); }
+.mv-card em.bad { color: var(--danger); font-size: 17px; }
+.mw-x, .mw-grip { flex: none; width: 36px; height: 44px; display: grid; place-items: center; color: var(--dim); font-size: 16px; }
+.mw-grip { margin-right: -8px; font-size: 18px; touch-action: none; cursor: grab; }
+.mv-card.moving .mw-place { transition: transform .15s; }
+.mv-card.moving .mw-place.held { transition: none; position: relative; z-index: 2; background: var(--sel); box-shadow: 0 8px 24px rgb(0 0 0 / .5); }
+
+.mw-tools { display: flex; align-items: center; gap: 8px; margin: 8px 0 10px; }
+.mw-tools .pill { gap: 8px; }
+.mw-tools .spacer { flex: 1; }
+.mw-modes { display: flex; padding: 2px; border-radius: 22px; background: var(--hover); }
+.mw-modes button { width: 46px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--dim); font-size: 18px; }
+.mw-modes button[aria-pressed="true"] { background: var(--sel); color: var(--accent); }
+
+:is(.mw-way, .mw-fold, .mw-jam) { display: flex; align-items: center; gap: 10px; width: calc(100% + 20px); min-height: 44px; margin: 2px -10px; padding: 6px 10px; border-radius: 10px; text-align: left;
+  color: var(--text); font-size: var(--fs-text); font-variant-numeric: tabular-nums; }
+.mw-way b { flex: none; font-weight: 500; }
+.mw-way span { flex: 1; min-width: 0; color: var(--dim); font-size: var(--fs-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw-way.on { background: var(--sel); }
+.mw-way.on b { font-weight: 600; color: var(--title); }
+:is(.mw-fold, .mw-jam) > .g:first-child { flex: none; width: 22px; text-align: center; font-size: 18px; color: var(--dim); }
+:is(.mw-fold, .mw-jam) > span { flex: 1; min-width: 0; }
+.mw-turn { color: var(--dim); font-size: 16px; }
+.mw-jam b { font-weight: 500; }
+.mw-jam small { display: block; color: var(--dim); font-size: var(--fs-body); overflow-wrap: anywhere; }
+.mw-jam.danger > .g:first-child { color: var(--danger); }
+.mw-jam.warning > .g:first-child { color: var(--caution); }
+.mw-line { display: flex; gap: 12px; margin: 6px 0; font-size: var(--fs-body); line-height: 1.45; color: var(--text); }
+.mw-line .g { flex: none; width: 22px; text-align: center; font-size: 18px; color: var(--dim); }
+.mw-line small { color: var(--dim); font-size: inherit; }
+.mw-line.warn .g { color: var(--caution); }
+.mw-line.bad, .mw-line.bad .g { color: var(--danger); }
+.mw-line button { padding: 8px 0; margin: -8px 0; color: var(--accent); font: inherit; }
+.mw-said { margin: 4px 0 8px; color: var(--dim); font-size: var(--fs-body); }
+.mw-said.bad { color: var(--danger); }
+
+/* Over the search's places while one is asked for */
+.mw-ask { position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; padding: 2px 6px 2px 18px; background: var(--card); }
+.mw-ask b { flex: 1; font-size: var(--fs-text); font-weight: 600; color: var(--title); }
+
+.mv-body.wide .mv-card.way { max-height: calc(100% - 92px); }
+.mv-body.wide .mv-card.way.folded .mw-rest { display: block; }

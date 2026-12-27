@@ -24,7 +24,7 @@ import server
 CHROMIUM = next((shutil.which(b) for b in ("chromium-browser", "chromium", "google-chrome") if shutil.which(b)), None)
 NODE, OPENSSL = shutil.which("node"), shutil.which("openssl")
 SLOW = float(os.environ.get("MAPS_SLOW") or 0)
-TILES, SEARCH, PLACES, CHARGING = HOSTS = ("tiles.openfreemap.org", "photon.komoot.io", "nominatim.openstreetmap.org", "afir.digitraffic.fi")
+TILES, SEARCH, PLACES, CHARGING, WAYS = HOSTS = ("tiles.openfreemap.org", "photon.komoot.io", "nominatim.openstreetmap.org", "afir.digitraffic.fi", "valhalla1.openstreetmap.de")
 
 FOUND = {"features": [{"geometry": {"coordinates": [24.94, 60.17]}, "properties": {
     "osm_type": "N", "osm_id": 7, "osm_key": "amenity", "osm_value": "cafe", "name": "Testikahvila", "street": "Test Street", "housenumber": "4",
@@ -44,7 +44,7 @@ class Service(BaseHTTPRequestHandler):
         # Fintraffic's whole files are a store that refuses the question
         self.send_response(403 if self.headers["Host"].startswith(CHARGING) and self.path.endswith("/all") else 204)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "user-agent, digitraffic-user")
+        self.send_header("Access-Control-Allow-Headers", "user-agent, digitraffic-user, x-client-id")
         self.end_headers()
 
     def do_GET(self):

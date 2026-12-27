@@ -10,7 +10,7 @@ WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
 # taskpics.js, #4416): only its own script makes one.
 # But the Maps view's (#6020): the map services, which its sandboxed frame asks (web/mapsnet.js; a frame made in the page
 # is under the page's policy), the one script that frame runs, by its hash, and MapLibre's worker, a blob: of the page's own
-MAP_SERVICES = "https://tiles.openfreemap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://afir.digitraffic.fi"
+MAP_SERVICES = "https://tiles.openfreemap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://afir.digitraffic.fi https://valhalla1.openstreetmap.de"
 
 
 def _script_hash(name):
