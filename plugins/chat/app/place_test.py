@@ -105,6 +105,7 @@ class Channel(Data, placeapp.Case):
         self.assertEqual(self.asked(), [])
         self.ipc("act")
         self.assertTrue(until(lambda: self.read()["unread"] == 0), self.read())
+        until(self.asked)       # the window has it read at once; chatd writes the request down in its own time (#6164)
         self.assertEqual([(e["cmd"], e["target"], e["time"]) for e in self.asked()], [("seen", "#two", at(109))])
 
     def test_the_demo_leaves_the_place(self):
