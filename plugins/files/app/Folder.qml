@@ -30,6 +30,7 @@ Item {
     // A drive that hasn't answered for a moment: EmptyNote says so
     readonly property bool waiting: drive !== "" && !ready && slow
     property bool slow: false
+    onWaitingChanged: if (waiting) rebuild()     // the folder before's rows aren't this one's
     Timer { interval: 1500; running: root.drive !== "" && !root.ready; onRunningChanged: if (running) root.slow = false; onTriggered: root.slow = true }
     readonly property bool ready: raw ? extraPath === path : model.status === FolderListModel.Ready
     readonly property bool loading: (raw ? !ready : model.status === FolderListModel.Loading || missing() && extraPath !== path) || later.running

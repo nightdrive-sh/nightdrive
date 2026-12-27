@@ -40,10 +40,10 @@ ShellRoot {
         [() => names() === "a.txt|sub/" || names() === "sub/|a.txt", () => console.warn("STOP")],
         [() => Date.now() - since > 1500, () => f.reread()],
         [() => Date.now() - since > 500, () => f.path = "%(mnt)s/sub"],
-        [() => f.waiting, () => { console.warn("WAITING " + f.drive); f.path = "%(local)s" }],
+        [() => f.waiting && !f.rows.length, () => { console.warn("WAITING " + f.drive); f.path = "%(local)s" }],
         [() => names() === "mine", () => { console.warn("LOCAL"); f.path = "%(root)s" }],
         [() => names().indexOf("mnt/") >= 0, () => { console.warn("PARENT"); f.path = "%(mnt)s/sub" }],
-        [() => f.waiting, () => console.warn("GO")],
+        [() => f.waiting && !f.rows.length, () => console.warn("GO")],
         [() => names() === "b.txt", () => { console.warn("BACK, still for " + worst + " ms"); Qt.quit() }],
     ]
     Timer {
