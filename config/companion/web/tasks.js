@@ -19,13 +19,14 @@ import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { ARCHIVED, archivedHtml, sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
-import { dropPages, marks, popPage, pushPage, underPage } from "./pageslide.js";
+import { dropPages, keepLook, marks, popPage, pushPage, underPage } from "./pageslide.js";
 import { pageSteps } from "./taskstep.js";
 import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
 import { tasksReturn } from "./taskreturn.js";
-import { app, goHome, onApp, openApp } from "./home.js";
+import { app, goHome, onApp, openApp, overPicture, reveal, slideOver, slidOff } from "./home.js";
+import { hold } from "./viewcover.js";
 import { homeButton, linkTrouble, syncTrouble } from "./viewhead.js";
 
 const KEEP_VIEW = "nightdrive.tasks.view";    // needs, running, today, upcoming, done or a list's id
@@ -59,15 +60,14 @@ const page = taskPage(box.querySelector(".tk-page"), {
   reload: () => look(),
   model: () => model(),
   leave: steps.back, step: steps.follow,
-  // Opened from the Today view: Back goes on there, not to a list it wasn't opened from. Home hears it closed (onApp)
-  // (goHome); then what the task was opened from is opened again, once that step back is through too
+  // Opened from the Today view or a session's: Back goes on there, not to a list it wasn't opened from. That one opens
+  // under Tasks once the step back is through, and Tasks slides off it (home.js goHome). Home hears it closed (onApp)
   away: () => {
     if (!from) return false;
-    const then = reopen;
-    if (then) addEventListener("popstate", () => setTimeout(then, 0), { once: true });
-    goHome();
+    if (reopen) goHome(reopen, reopen.pic); else goHome();
     return true;
   },
+  reveal: then => reveal(then, then.pic),
 });
 const pm = pmPage(box.querySelector(".tk-pm"), { back: () => render(), leave: steps.back, step: steps.follow,
   openNumber: n => openNumber(n) });
@@ -283,16 +283,18 @@ async function quickTap(id, done) {
 
 // The view's name for the page's Back (the desktop's backTo): a project's, or Needs you, Today …
 // again: opens what it was opened from again after Back; with cameFrom that is over the view it goes home from
-function openPage(t, cameFrom = "", again = null) {
+// here: from Tasks itself, or a session's view over it
+function openPage(t, cameFrom = "", again = null, here = !!again) {
   const m = model();
   if (!m) return;
   // over a page that is open already, that one's way back stays as it was
   if (!page.isOpen()) { from = cameFrom; reopen = cameFrom ? again : null; }
   const name = first ? "Tasks" : view.kind === "list" ? m.lists.find(l => l.id === view.id)?.name : sources(m, fold).find(s => s.kind === view.kind)?.name;
-  // A run's tile opens its task over the PM's page: one page at a time. Not where Back comes here again
-  const over = again && !cameFrom && pm.isOpen() ? pm.hold() : null;
+  // An added task's card opens it over the PM's page it is on, as a #N there does
+  const over = here && !cameFrom && pm.isOpen() ? pm.hold() : null;
   if (!over) pm.close();
-  page.open(t.uid, from || name || "Tasks", m, { over, then: cameFrom ? null : again });
+  page.open(t.uid, from || name || "Tasks", m, { over, then: cameFrom ? null : again,
+                                               view: again?.pic || (cameFrom ? overPicture() : null) });
 }
 
 // Task n, or null once a toast has said why not, as on the desktop
@@ -319,6 +321,17 @@ async function openNumber(n) {
   page.open(t.uid, pm.name(), m, { over: pm.hold() });
 }
 
+// A view over the whole screen still open (a task's notification tapped with Notes open) goes as the top bar's ← takes
+// it, or Tasks would open unseen under it. Not Today, whose step stays for Back (todayview.js)
+async function closeViews() {
+  const top = () => [...document.querySelectorAll("body > .detail:not(.leaving, .today)")].at(-1);
+  for (let v = top(), i = 0; v && i < 40; v = top(), i++) {
+    if (!i) v.dispatchEvent(new CustomEvent("leave"));
+    await new Promise(r => setTimeout(r, 25));
+    if (v !== top()) i = -1;
+  }
+}
+
 // A Tasks run's tile in the sessions' snapshot (snapshot.js, #4073): its task, opened here. The copy is read first
 // when the task isn't in it yet (the app opened with the computer off a moment ago, or a run started after the last
 // look), so the tap doesn't fall through to snapshot.js's "#N is in Tasks" (#4192)
@@ -329,22 +342,25 @@ addEventListener("nightdrive:open-task", async e => {
   // A #N in a session's view: one there isn't leaves the view as it is
   const known = e.detail.again && await taskOf(n);
   if (e.detail.again && (!known || !history.state?.detail)) return;       // (or closed meanwhile)
+  // It stays in sight, closed as it is next, till Tasks has slid in over it (viewcover.js, #6135)
+  const pic = hold();
   // From a card in a session's view: that goes first, or the task would open unseen under it
   if (history.state?.detail) {
     await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); history.back(); });
   }
+  await closeViews();
   // again: from a session's view (detail.js), opened again on Back, over the view it was opened from
   const was = app(), again = e.detail.again && Object.assign(
-    () => { if (was !== "tasks" && was !== "home") openApp(was); e.detail.again(); }, { session: e.detail.session, over: was });
+    () => { if (was !== "tasks" && was !== "home") openApp(was); e.detail.again(); }, { session: e.detail.session, over: was, pic });
   // from the home (or Inbox over it) the first page is under the task, not the list last open
   if (was !== "tasks") {
     enter();
     // Beside the list a page left open stays: under this one, Back would come to it instead of what opened this
     if (e.detail.from) { page.close(); pm.close(); }
-  }
+  } else if (pic) slideOver();
   // at once where it is known: a tap opens its page in the same turn
   const t = known || numbered(n) || await taskOf(n);
-  if (t) openPage(t, was === "tasks" && again ? "" : e.detail.from, again);
+  if (t) openPage(t, was === "tasks" && again ? "" : e.detail.from, again, was === "tasks");
 });
 
 // The home's Tasks tile, away from its rows (tiletasks.js, #4283): narrow, the first page (#6030); with the sidebar
@@ -388,7 +404,7 @@ subscribe(() => {
   if (pm.isOpen()) pm.render();
 });
 onApp(id => {
-  if (id === "home" && from) { from = ""; page.close(); }     // back in the view it was opened from
+  if (id === "home" && from) { from = ""; keepLook(main, () => page.close(), slidOff()); }     // back in the view it was opened from
   if (id === "tasks" || id === "home") look();
 });
 render();

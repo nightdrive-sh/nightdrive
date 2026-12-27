@@ -41,9 +41,10 @@ function stayed(el) {
 // this press is the swipe's at all (not one in a view open over it); start(): the swipe has begun, el is .swiping (the
 // home puts its scroll back under it, home.js); also(): more that slides with el (Sessions' head on a phone);
 // under(): what el covers, moving in from the left as it goes (a view over the whole screen: what viewslide.js's
-// below() says)
+// below() says); page(): what in el, or el over another picture, moves instead (pageslide.js deepPage)
 export function edgeSwipe(el, back, { from = el, when = () => true, start = () => {}, also = () => [],
-                                      under = () => el.classList.contains("detail") ? below(el) : null } = {}) {
+                                      under = () => el.classList.contains("detail") ? below(el) : null,
+                                      page: deep = () => deepPage(el) } = {}) {
   if (!swipeOn) return;
   let t = null;    // { x, y, at, on, pts: [[x, at]] } while a press is followed
   const all = (f, x) => { for (const e of x) f(e); };
@@ -87,10 +88,10 @@ export function edgeSwipe(el, back, { from = el, when = () => true, start = () =
       const selected = !!getSelection()?.toString();
       if (dx <= Math.abs(dy) || e.timeStamp - t.at > HOLD_MS || selected) { t = null; return; }
       t.on = true;
-      const page = deepPage(el), u = under();
-      t2 = page || { els: [el, ...also()].filter(Boolean), under: (Array.isArray(u) ? u : [u]).filter(Boolean) };
+      const page = deep(), u = page ? [] : under(), els = [el, ...also()].filter(Boolean);
+      t2 = !page ? { els, under: (Array.isArray(u) ? u : [u]).filter(Boolean) } : page.whole ? { ...page, els } : page;
       page?.show(true);
-      if (!page) all(e => e.classList.add("swiping"), t2.els);
+      if (!page || page.whole) all(e => e.classList.add("swiping"), t2.els);
       start();
     }
     e.preventDefault();       // not the log's scroll under it, nor a selection

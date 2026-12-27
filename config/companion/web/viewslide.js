@@ -103,10 +103,11 @@ export function push(els, under) {
 }
 
 // Slides els off to the right, under coming back; then() once they are gone (at once if nothing moves). A view the
-// swipe already took off (its transform still set, swipe.js), or the browser's own (uaSlid), goes at once
-export function pop(els, under, then = () => {}) {
+// swipe already took off (its transform still set, swipe.js), or the browser's own (uaSlid; now: said by the caller), goes
+// at once
+export function pop(els, under, then = () => {}, now = false) {
   els = list(els);
-  if (!moves() || !els.length || uaSlid() || els.some(el => !el.isConnected || el.style.transform)) {
+  if (!moves() || !els.length || now || uaSlid() || els.some(el => !el.isConnected || el.style.transform)) {
     for (const x of [...els, ...list(under)]) for (const a of x.getAnimations()) a.finish();
     then();
     return;
@@ -124,19 +125,21 @@ export function pop(els, under, then = () => {}) {
   });
 }
 
-// A view over the whole screen opened: in over what it covers
-export function enter(el) {
-  return push(el, below(el));
+// A view over the whole screen opened: in over what it covers. over: the one it takes the place of, closed already
+// (leave() with under), which goes once it is covered
+export function enter(el, over = null) {
+  if (!over) return push(el, below(el));
+  return push(el, over).then(() => over.remove());
 }
 
 // A view over the whole screen closed: off to the right, then out of the page. Marked .leaving at once, so nothing
-// takes it for the view on top while it goes (viewbar.js's ←, the next view's below()); now: gone without a slide (a
-// view replaced by the next one, detail.js)
-export function leave(el, { now = false } = {}) {
+// takes it for the view on top while it goes (viewbar.js's ←, the next view's below()); under: it stays till what comes has slid in over it, as does one held for that
+// (.covered, viewcover.js, #6135): going forward nothing goes off to the right
+export function leave(el, { under: stay = false } = {}) {
   if (!el?.isConnected) return;
+  if (stay || el.classList.contains("covered")) { el.classList.add("leaving"); el.inert = true; return; }
   const under = below(el);
   el.classList.add("leaving");
-  if (now) return el.remove();
   pop(el, under, () => el.remove());
 }
 

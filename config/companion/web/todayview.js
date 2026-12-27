@@ -13,7 +13,7 @@ import { rewrite } from "./keepplace.js";
 import { pageTo } from "./pageslide.js";
 import { twelveHour } from "./region.js";
 import { edgeSwipe } from "./swipe.js";
-import { enter, leave, moves } from "./viewslide.js";
+import { enter, leave } from "./viewslide.js";
 import { overviewHtml, partHtml } from "./todaycards.js";
 import { dayName } from "./todaydata.js";
 import { onDay, today, watch } from "./todaydesk.js";
@@ -22,7 +22,6 @@ import { done, pickDay, suggested, toToday } from "./todaytask.js";
 import { returning } from "./returnto.js";
 
 const NARROW_PX = 900;          // the frame narrower than this: the sidebar a drawer, so an upright iPad has two cards beside
-const FADE_MS = 180;
 const ALL = "all";
 let view = null;                // { el, part, drawer, html, side, day: what is drawn }
 let place = { top: 0, all: 0 }; // the scroll it was left at for a task, and Overview's under a part
@@ -103,10 +102,7 @@ function away(id) {
   if (view.part === ALL) place.all = place.top;
   view = null;
   watch(false);
-  el.classList.add("leaving");
-  el.inert = true;
-  if (!moves()) return el.remove();
-  el.animate({ opacity: [1, 0] }, { duration: FADE_MS, fill: "forwards" }).finished.finally(() => el.remove());
+  leave(el);        // stays under what opened till that has slid in over it (viewcover.js)
 }
 
 // A part whole is a step in the history over Overview

@@ -41,13 +41,16 @@ let view = null;           // { id, el, timer, log, logSig, headSig, footSig, op
 export function openDetail(id, was = null) {
   // one step in the history however many views open one after another (a tile's Show over another's)
   if (history.state?.detail) history.replaceState({ detail: id }, ""); else history.pushState({ detail: id }, "");
-  shut({ now: true });      // the one it takes the place of goes at once, the new one slides in over the page
+  const before = view?.el;
+  shut({ under: true });    // the one it takes the place of stays till the new one has slid in over it (#6135)
   const el = document.createElement("div");
   el.className = "detail";
   el.setAttribute("role", "dialog");
   el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><div class="dbottom"><footer class="dfoot"></footer></div>';
   document.body.append(el);
-  if (!was) enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
+  // slides in from the right, as an iPhone app's page (viewslide.js, #5480); opened again it is what slides off that
+  // brings it back into sight (viewcover.js)
+  if (!was) enter(el, before); else before?.remove();
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "",
            open: new Set(was?.open), at: was?.top ?? null, kept: keptLines() };
   view.kept.put(was?.kept);
@@ -109,10 +112,10 @@ returning("session", {
   },
 });
 
-function shut({ now = false } = {}) {
+function shut({ under = false } = {}) {
   if (!view) return;
   clearInterval(view.timer);
-  leave(view.el, { now });
+  leave(view.el, { under });
   view = null;
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.querySelector(".scrim")) close(); });

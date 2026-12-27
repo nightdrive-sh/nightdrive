@@ -161,7 +161,8 @@ export function taskPage(box, on) {
   // slide them off again (pageslide.js, #5480)
   const main = () => box.closest(".af-main");
 
-  function open(id, from, m, { over = null, then = null } = {}) {
+  // view: the picture of the session's view or Today it is opened from, for the swipe back (viewcover.js)
+  function open(id, from, m, { over = null, then = null, view = null } = {}) {
     const go = () => {
       // back to it the note or the conversation shows where it was read (#6058)
       // (then: a #N of its own in a session's view over it, whose Back is that view again)
@@ -178,7 +179,7 @@ export function taskPage(box, on) {
       render(m);
     };
     if (id === uid && !then) { go(); return on.step(); }     // left open as Tasks was: its step went with the way home
-    pushPage(main(), go, { back: on.leave, owner: box, pop: () => back(on.model()) });
+    pushPage(main(), go, { back: on.leave, owner: box, view, pop: () => back(on.model()) });
     on.step();
   }
 
@@ -197,9 +198,9 @@ export function taskPage(box, on) {
     const prev = stack.pop();
     if (!prev && on.away?.()) return;
     const then = again;
-    // once the step back is through: what it opens is a step of its own
-    if (then) setTimeout(then, 0);
-    if (!prev) return popPage(main(), () => { close(); on.back(); });
+    // The session's view it was opened from comes back under all of Tasks, which slides off it (home.js reveal, #6135)
+    const until = then ? on.reveal(then) : null;
+    if (!prev) return popPage(main(), () => { close(); on.back(); }, { until });
     popPage(main(), () => {
       uid = prev.uid;
       again = prev.again;
@@ -208,7 +209,7 @@ export function taskPage(box, on) {
       render(m);
       scrollTo(prev.place);
       thread.back(prev.thread);
-    });
+    }, { until });
   }
 
   // Over the page's own Reload (taskreturn.js): the pages open, the one that shows last; put there once each is open again

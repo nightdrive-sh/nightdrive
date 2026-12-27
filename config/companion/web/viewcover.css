@@ -1,0 +1,16 @@
+/* A view over the whole screen (.detail) that the column's is sliding over, or off (viewcover.js, #6135): under the
+   column, and nothing of the home behind the two */
+body:has(.left > .swiping) > .detail.covered { z-index: 0; }
+body:has(> .covered) section.home, .left:has(> .covered) > section.home { visibility: hidden; }
+/* The column's ground goes on over the page's padding, which shows the view under it, not the page's own ground */
+html:has(.covered) { overflow-x: hidden; }
+body:has(> .covered) .left:has(> .swiping) { overflow-x: visible; }
+body:has(> .covered) .left > .swiping {
+  --edge: max(16px, env(safe-area-inset-left));
+  box-shadow: 0 var(--foot) 0 var(--bg), calc(-1 * var(--edge)) 0 0 var(--bg), calc(-1 * var(--edge)) var(--foot) 0 var(--bg),
+              calc(-12px - var(--edge)) 0 32px rgba(0, 0, 0, .5); }
+/* A phone's top bar is the home's: it stays away, and the column where it is without it */
+@media (max-width: 600px) {
+  body:has(.covered):not(#_) .top { display: none; }
+  body:has(.covered) .left > .swiping:not(.swiping ~ .swiping) { margin-top: 0; }
+}

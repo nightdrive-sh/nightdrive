@@ -27,7 +27,9 @@ import { over, place } from "./homelayout.js";
 import { lowHtml, put } from "./tile.js";
 import { faceOf, onWaited } from "./tilewait.js";
 import { keepPlace } from "./keepplace.js";
-import { push, pop, PHONE } from "./viewslide.js";
+import { push, pop, PHONE, uaSlid } from "./viewslide.js";
+import { deepPage } from "./pageslide.js";
+import { cleared, coverColumn, coverWith, swiped, uncover } from "./viewcover.js";
 import { returning, returningToo } from "./returnto.js";
 
 export { needCount };
@@ -176,14 +178,25 @@ function show(id) {
   current = id;
   if (leaving) for (const el of viewEls(leaving)) for (const a of el.getAnimations()) a.finish();
   document.body.classList.toggle("at-home", id === "home");
-  if (id === "home") {
+  if (way) {
+    if (id === "home") { origin = null; restore(); }        // arrive() slides the view off
+  } else if (id === "home") {
+    origin = null;
     // displayed before its class goes: the view in the column over the home, sliding off (home.css .swiping)
     leaving = was;
     pop(viewEls(was), under(), () => { if (leaving === was) settle(current); });
     restore(); requestAnimationFrame(restore);
   } else {
-    settle(id);
-    if (was === "home") { push(viewEls(id), under()); restore(); }
+    const before = was === "home" ? null : viewEls(was);
+    const shown = () => { settle(id); return viewEls(id); };
+    // over a view over the whole screen (viewcover.js), the home, or the column's view before it
+    if (document.querySelector("body > .detail")) {
+      const els = shown(), pic = coverWith(els);
+      if (origin) origin.pic = pic;
+      if (!pic && !before) push(els, under());
+    } else if (before) coverColumn(before, shown);
+    else push(shown(), under());
+    restore();
   }
   for (const fn of listeners) fn(id);
 }
@@ -192,12 +205,71 @@ export function openApp(id) {
   const own = TILES.find(t => t.app === id)?.open;
   if (own) return own();
   if (id === current) return;
-  if (history.state?.app) history.replaceState({ app: id }, ""); else history.pushState({ app: id }, "");
+  if (history.state?.app) history.replaceState({ app: id }, "");
+  else {
+    origin = history.state?.today ? { pic: null } : null;
+    history.pushState({ app: id }, "");
+  }
   show(id);
 }
 
-// ← and the swipe: home at once, then the history's step taken back (popstate then finds home already shown)
-export function goHome() {
+// The view in the column in over what viewcover.js's hold() keeps, when it was in the column already
+export const slideOver = () => coverWith(viewEls(current));
+
+// Back to a view over the whole screen the column's was opened from (#6135): that shows under it first, then the column
+// slides off it to the right. What was opened from Today has Today's step under its own, which opens it by itself (origin);
+// a session's view is opened by open() (tasks.js), once the column's step is taken back
+let origin = null;       // { pic: Today's picture, for the swipe back }
+let way = null;          // a way back begun, till the slide does: { open, els, quick, stay }
+
+// stay: the column's view stays as the current one, under what comes back (a task's page over another in Tasks)
+function begin(open, pic, stay = false) {
+  const els = viewEls(current);
+  way = { open, els, stay, pic, quick: uaSlid() || swiped(els) };
+  way.gone = new Promise(done => { way.done = done; });
+  // the browser's own swipe has it off the screen: not back for the moment the steps take
+  if (uaSlid() && pic?.ready()) pic.show(true, true);
+  for (const el of els) el.classList.add("swiping");       // over what opens (viewcover.css)
+  if (!stay) document.body.classList.add("at-home");       // Tasks' steps are over (taskstep.js)
+  return way.gone;
+}
+
+function arrive() {
+  if (!way) return;
+  const { open, els, stay, pic, quick, done } = way, was = current;
+  if (!stay) show("home");
+  open?.();
+  const off = () => {
+    cleared(els);
+    pic?.show(false);
+    if (!stay && leaving === was) settle(current);
+    done();
+  };
+  if (!stay) leaving = was;
+  if (!uncover(els, off, quick)) { if (stay) off(); else pop(els, under(), off, quick); }
+  way = null;
+}
+
+// For what the view shows while it slides off as it was (pageslide.js keepLook): over once it is gone
+export const slidOff = () => way?.gone || Promise.resolve();
+export const overPicture = () => origin?.pic || null;
+
+// A session's view opened again under the column's, which slides off it and stays under it then
+export function reveal(open, pic) {
+  const gone = begin(open, pic, true);
+  setTimeout(arrive, 0);       // once the step back is through: what opens has a step of its own
+  return gone;
+}
+
+// ← and the swipe: home at once, then the history's step taken back (popstate then finds home already shown). Opened
+// from a view over the whole screen, back to it: open() opens it, once the step is taken back; pic: its picture
+export function goHome(open = null, pic = overPicture()) {
+  if (way) return;
+  if (open || origin) {
+    begin(open, pic);
+    if (history.state?.app) history.go(-1 - (history.state.at || 0)); else setTimeout(arrive, 0);
+    return;
+  }
   show("home");
   // with the steps of the pages open in Tasks (taskstep.js)
   if (history.state?.app) history.go(-1 - (history.state.at || 0));
@@ -226,10 +298,13 @@ box.addEventListener("keydown", e => {
   if (!e.target.closest("a") && e.target.closest("[data-app]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tapped(e); }
 });
 addEventListener("popstate", () => {
+  if (way) return void (way.stay || setTimeout(arrive, 0));      // once every view has heard it
   // a session's view or the Inbox closing leaves the app's step: its view stays
   if (history.state?.detail || history.state?.inbox || history.state?.notes || history.state?.ask || history.state?.studio
       || history.state?.reader || history.state?.forge || history.state?.recorder || history.state?.podcasts
       || history.state?.maps) return;
+  // the browser's own Back from what Today opened
+  if (origin && current !== "home" && !history.state?.app) { begin(null, origin.pic); return void setTimeout(arrive, 0); }
   show(history.state?.app || "home");
 });
 
@@ -244,8 +319,10 @@ returningToo("home", { now: () => current === "home" ? 0 : kept, after: true, op
 // What covers the home moves with it as on iOS (viewslide.js, #5480): Sessions' head on a phone, and what is under
 const swipe = (el, id, also = () => true) => {
   const head = () => viewEls(id).filter(x => x !== el);
-  edgeSwipe(el, () => { goHome(); for (const x of [el, ...head()]) x.style.transform = x.style.clipPath = ""; },
-    { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim"), start: restore,
+  // Opened from Today it goes off its picture (viewcover.js)
+  const page = () => deepPage(el) || (origin?.pic?.ready() ? { whole: true, under: [origin.pic.el], show: on => origin.pic.show(on) } : null);
+  edgeSwipe(el, () => { goHome(); if (!way) for (const x of [el, ...head()]) x.style.transform = x.style.clipPath = ""; },
+    { page, from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim"), start: restore,
       also: head, under });
 };
 const snapped = () => document.body.classList.contains("has-snap");

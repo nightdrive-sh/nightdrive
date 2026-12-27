@@ -7,6 +7,7 @@
 import { esc, sheet, store, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { commandLine, elsewhere, LOCAL, press } from "./inboxdata.js";
+import { hold, letGo } from "./viewcover.js";
 
 const GLYPHS = { open: "folder-open", url: "external-link", run: "square-terminal", session: "bot", task: "list-checks",
                  try: "flask-conical", land: "git-merge" };
@@ -57,9 +58,10 @@ export function buttonsHTML(msg) {
 
 // A task opened in the page's Tasks view (tasks.js takes the event), the Inbox closed first: it is over the page
 export async function openTask(n, close) {
+  hold();        // it stays in sight till Tasks has slid in over it (viewcover.js)
   await close();
   const ev = new CustomEvent("nightdrive:open-task", { detail: { number: Number(n) }, cancelable: true });
-  if (window.dispatchEvent(ev)) toast(`#${n} is in Tasks`);
+  if (window.dispatchEvent(ev)) { letGo(); toast(`#${n} is in Tasks`); }
 }
 
 // A tap in the message: true when it was a button's. close: the Inbox view's own (a promise), for a task
