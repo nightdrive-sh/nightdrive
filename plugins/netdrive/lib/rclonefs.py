@@ -20,7 +20,7 @@ import time
 
 FSTYPE = "fuse.rclone"
 DEVICE = "netdrive:"         # our drives' mount source (rclone's --devname, mountcmd.argv)
-WAIT = 20                    # s: uploads this close to done are waited for: a small folder just copied, then renamed
+WAIT = 10                    # s: uploads this close to done are waited for: a small folder just copied, then renamed
 QUEUE_TIMEOUT = 15           # s: vfs/queue of 80 000 files is ~15 MB of JSON
 
 

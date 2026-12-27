@@ -495,8 +495,8 @@ def new(folder, name, is_dir):
 
 def move_back(pairs):
     """The undo of a move or rename: each [new, old] back to old, if it is still at new and old is free.
-    {moved: [[old, new], …], left: [names not moved back]}."""
-    moved, left = [], []
+    {moved: [[old, new], …], left: [names not moved back]}, and why when one is still uploading."""
+    moved, left, why = [], [], ""
     for new_path, old in reversed(pairs):
         new_path, old = Path(new_path), Path(old)
         if not os.path.lexists(new_path) or os.path.lexists(old) or not old.parent.is_dir():
@@ -504,7 +504,8 @@ def move_back(pairs):
             continue
         try:
             shift(new_path, old)
-        except Refused:
+        except Refused as e:
+            why = why or str(e)
             left.append(new_path.name)
             continue
         except OSError as e:
@@ -530,4 +531,4 @@ def move_back(pairs):
             except OSError:
                 pass                          # back at old, whole; what is left at new is the user's to see
         moved.append([str(old), str(new_path)])
-    return {"moved": moved, "left": left}
+    return {"moved": moved, "left": left, **({"why": why} if why else {})}

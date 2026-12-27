@@ -42,7 +42,9 @@ QtObject {
     // A change done: what it says, its Undo, and the window told (which picks what it made and reads the places again)
     function change(args, said, label, about) {
         run(args, (d, why) => {
-            if (!d) { app.say(why, true); app.changed(null); return }
+            const at = about ? about.to || about.at : ""
+            if (at && uploads && (!d || d.error)) uploads.notWhole(at)
+            if (!d) { app.say(why, true); app.changed(null); if (at && uploads) uploads.changedIn(at); return }
             // Stopped before anything was done: there is nothing to say done, nor to undo
             const s = d.stopped && !d.undo ? "Stopped" : typeof said === "function" ? said(d) : said
             // Failed partway (fsops.copy, move, trash): the error is said, with Undo for what was done before it
@@ -51,7 +53,7 @@ QtObject {
             else if (d.undo) remember({ undo: d.undo }, d.stopped ? "Stopped: " + s : s)
             else app.say(s)
             app.changed(d)
-            if (about && uploads) uploads.changedIn(about.to || about.at)
+            if (at && uploads) uploads.changedIn(at)
         }, label, null, about)
     }
     function remember(step, said, danger) {
@@ -64,7 +66,7 @@ QtObject {
         undos = undos.filter(x => x !== step)
         run(step.undo, (d, why) => {
             const left = d && d.left && d.left.length ? d.left : []
-            app.say(!d ? why : left.length ? "Not undone: " + left.join(", ") + " has changed since" : "Undone", !d || left.length > 0)
+            app.say(!d ? why : left.length && d.why ? d.why : left.length ? "Not undone: " + left.join(", ") + " has changed since" : "Undone", !d || left.length > 0)
             app.changed(d)
         })
     }

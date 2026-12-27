@@ -52,7 +52,7 @@ archive-list, member-peek) come so, as a search hit's Latin-1 name lost its byte
 The JSON is ASCII (\\uXXXX): such a byte is Python's lone surrogate (surrogateescape), which UTF-8 can't carry and
 the window's JSON.parse keeps, so the name goes there and back whole.
 """
-import argparse, json, os, signal, sys, time
+import argparse, json, os, signal, subprocess, sys, time
 from pathlib import Path
 from urllib.parse import unquote_to_bytes
 
@@ -333,15 +333,37 @@ def main(argv=None):
 def answer(a):
     """The command run, its result printed; the exit code"""
     try:
-        emit(run(a))
+        result = run(a)
     except Refused as e:
-        print(str(e), file=sys.stderr)
-        return 1
+        return failed(a, str(e))
     except OSError as e:
         name = os.path.basename(e.filename) if e.filename else ""
-        print(f"{name}: {e.strerror}" if name else str(e.strerror or e), file=sys.stderr)
-        return 1
+        return failed(a, f"{name}: {e.strerror}" if name else str(e.strerror or e))
+    emit(result)
+    if isinstance(result, dict) and result.get("error"):
+        untold(a, result["error"])
     return 0
+
+
+def failed(a, why):
+    print(why, file=sys.stderr)
+    progress(0, 0, "")                         # finds out whether anyone still reads (emit)
+    untold(a, why)
+    return 1
+
+
+def untold(a, why):
+    """A copy or move that failed after its window was closed, or Files loaded again: nobody reads its error, so a
+    notification says it, or the user takes a copy that isn't whole for done (#6171)"""
+    if a.verb not in ("copy", "move", "drop"):
+        return
+    if _gone:
+        try:
+            subprocess.run(["notify-send", "-a", "Files", "-u", "critical", "--",
+                            "Not copied whole" if a.verb == "copy" else "Not moved whole" if a.verb == "move"
+                            else "Not dropped whole", why], stdin=subprocess.DEVNULL, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
 
 
 if __name__ == "__main__":

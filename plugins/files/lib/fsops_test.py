@@ -423,6 +423,31 @@ class Killed(unittest.TestCase):
             self.assertEqual(names(t / "dst"), ["video.mkv"])
             self.assertEqual((t / "dst" / "video.mkv").read_bytes(), data)
 
+    def test_a_failure_after_its_window_closed_is_notified(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "src/a").mkdir(parents=True); (t / "dst").mkdir(); (t / "bin").mkdir()
+            (t / "src/a/1").write_bytes(b"x" * 4096 * 60)
+            os.mkfifo(t / "src/a/2")                            # can't be copied: it fails at its end
+            (t / "bin/notify-send").write_text(f'#!/bin/bash\nprintf "%s|" "$@" > "{t}/told.tmp"; mv "{t}/told.tmp" "{t}/told"\n')
+            (t / "bin/notify-send").chmod(0o755)
+            (t / "slow.py").write_text(SLOW.format(lib=str(HERE), cli=str(HERE / "cli.py")))
+            env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+            env.update(HOME=str(t), PATH=f"{t}/bin:{env['PATH']}")
+            cmd = [sys.executable, "-I", str(t / "slow.py"), "copy", "--into", str(t / "dst"), str(t / "src/a")]
+            run = subprocess.run(cmd, capture_output=True, env=env, text=True)
+            self.assertEqual((run.returncode, run.stderr), (1, "2 isn't a file or a folder: it isn't copied.\n"))
+            self.assertFalse((t / "told").exists())             # the window read it
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
+            self.assertIn(b"progress", p.stdout.readline())
+            p.send_signal(signal.SIGKILL)
+            p.stdout.close()
+            p.wait()
+            deadline = time.monotonic() + 20
+            while not (t / "told").exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertIn("Not copied whole|2 isn't a file or a folder: it isn't copied.|", (t / "told").read_text())
+
     def test_stop_reaches_the_detached_copy(self):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)

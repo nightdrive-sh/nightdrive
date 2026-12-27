@@ -4,6 +4,7 @@ The real app offscreen (kit/draftapp.py) with the real cli.py, only slowed down,
 two rows, a Stop ends its own, no toast while they go, a short one shows nothing, and a copy into a network drive (made up)
 is followed by its uploads. And what becomes of a copy when Files reloads or its window is closed."""
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -145,6 +146,22 @@ class Ops(draftapp.Base):
         queue(0)
         self.rows(0)
         self.assertEqual(self.read()["toast"], "All uploaded to Files")
+        self.clean()
+
+    def test_a_copy_not_whole_is_never_all_uploaded(self):
+        def queue(n):
+            self.drives.write_text(json.dumps([{"name": "Files", "path": str(self.one), "left": n}]))
+        a = self.photos("A", 2)
+        os.mkfifo(a / "z-pipe")                # what can't be copied: the copy fails at its end
+        queue(0)
+        self.start()
+        self.ipc("copy", str(a), str(self.one))
+        self.assertTrue(until(lambda: "isn't copied" in self.read()["toast"], 20), self.read())
+        queue(5)
+        self.assertTrue(until(lambda: [r["title"] for r in self.read()["rows"]] == ["Uploading to Files"], 25), self.read())
+        queue(0)
+        self.rows(0)
+        self.assertEqual(self.read()["toast"], "Uploaded to Files, but not everything was copied there")
         self.clean()
 
     def whole(self, a):
