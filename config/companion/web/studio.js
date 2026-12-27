@@ -15,6 +15,7 @@ import { linkTrouble } from "./viewhead.js";
 import { clock } from "./region.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
+import { returning, until } from "./returnto.js";
 
 const LOOK_MS = 30000;          // how often the open view asks again: a song exported meanwhile shows within this
 export const data = { loaded: false, songs: [], hosts: 0, control: false, error: "" };
@@ -113,7 +114,17 @@ addEventListener("popstate", () => {
   if (!history.state?.studio) return shut();
   if (!history.state.control) closeControl(); else if (Control) openControl();
 });
-if (history.state?.studio) history.replaceState(null, "");    // a reload opens the page, not the view
+
+// Over the page's own Reload (returnto.js)
+returning("studio", {
+  on: s => !!s.studio,
+  now: () => view && ({ host: view.host, page: view.control ? Control.pageShown() : "" }),
+  async open({ host, page }) {
+    openStudio();
+    if (host && await until(() => data.loaded) && view && data.songs.some(s => s.host === host)) { view.host = host; render(); }
+    if (page && await until(() => Control && data.loaded) && view && data.control) { Control.pageShown(page); openControl(); }
+  },
+});
 
 function shut() {
   if (!view) return;

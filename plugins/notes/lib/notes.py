@@ -52,11 +52,14 @@ import tempfile
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
+import aliases
 import folders
 import note_chat
 import rename as renaming
 import pictures
+import reach
 import signal_emit
 import store
 import tags as tagging
@@ -116,7 +119,7 @@ def read(who):
     p = store.find(who)
     whole = p.read_bytes().decode("utf-8", "replace")
     text = whole.replace("\r\n", "\n").replace("\r", "\n")     # as a text file is read
-    return dict(store.brief(p, text), path=str(p), text=text, rev=rev(p, whole))
+    return dict(store.brief(p, text), path=str(p), text=store.as_read(text), rev=rev(p, whole))
 
 
 def create(title, text, untitled=False, folder="", once=False):
@@ -144,6 +147,7 @@ def create(title, text, untitled=False, folder="", once=False):
             break
         except FileExistsError:
             continue
+    aliases.follow(None, store.note_id(p))
     # The text too: the window's editor starts from it, and its first save is checked against it (write --expect)
     return dict(store.brief(p), path=str(p), text=p.read_text(encoding="utf-8"))
 
@@ -194,7 +198,7 @@ def write(nid, text, expect=None, md5=None):
     target = p.resolve()     # a symlink inside the folder (store.inside) keeps pointing at the note it names
     # As bytes: Python's text mode would turn \r\n into \n, which the window's text still has
     if expect is not None and digest(target.read_bytes().decode("utf-8", "replace")) not in (expect, digest(text)):
-        raise Conflict(f"{nid} was saved elsewhere since you began writing: your text wasn't written over it.")
+        raise Conflict(f"{store.shown_id(store.note_id(p))} was saved elsewhere since you began writing: your text wasn't written over it.")
     fd, tmp = tempfile.mkstemp(prefix=".", suffix=".tmp", dir=target.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
@@ -216,7 +220,7 @@ def unappend(who, before, after, expect):
     with open(p, "r+b") as f:
         data = f.read()
         if len(data) != after or file_digest(data) != expect:
-            raise NoteError(f"{who} has changed since the text was added, so it's left as it is (Apostrophe can "
+            raise NoteError(f"{store.shown_id(store.note_id(p))} has changed since the text was added, so it's left as it is (Apostrophe can "
                             "take the text out).")
         f.truncate(before)
     return store.brief(p)
@@ -246,8 +250,48 @@ def trash(who):
     done = subprocess.run([str(NIGHTDRIVE), "files", "trash", "--json", "--", str(p), *map(str, pics)],
                           capture_output=True, text=True, env=env)
     if done.returncode != 0:
-        raise NoteError(done.stderr.strip() or "The note couldn't be moved to the trash.")
-    return dict(json.loads(done.stdout), id=note["id"], title=note["title"], pictures=[store.note_id(x) for x in pics])
+        # What files says names the file, which Claude may not have by its name
+        said = done.stderr.strip() if store.shown_id(note["id"]) == note["id"] else ""
+        raise NoteError(said or "The note couldn't be moved to the trash.")
+    done = json.loads(done.stdout)
+    aliases.follow(note["id"], aliases.TRASH + (done.get("names") or [p.name])[0])
+    return dict(done, id=note["id"], title=note["title"], pictures=[store.note_id(x) for x in pics])
+
+
+def restore(names):
+    """Back from the trash, as `nightdrive files restore` does it. For Claude, whose undo or trash it takes back, a note whose
+    name another has now comes back with a number: a refusal would tell that the name of the new one, a guess of Claude's
+    at a code, is right. Nor does it hear what files says, which names the file."""
+    hides, back, renamed = store.hiding() is not None, {}, {}
+    for name in names:
+        try:
+            was = reach.trashed_from(name)
+            if was.suffix != store.SUFFIX or not was.is_relative_to(store.ROOT):
+                continue
+            if hides and os.path.lexists(was):
+                info = reach.trash_info(name)
+                renamed[info] = info.read_text(encoding="utf-8")
+                was = store.free_path(was.parent, was.stem, was.suffix)
+                info.write_text(sent_to(renamed[info], was.resolve()), encoding="utf-8")
+            back[name] = store.note_id(was)
+        except (OSError, ValueError, KeyError, reach.configparser.Error):
+            pass        # files says what is wrong with it
+    done = subprocess.run([str(NIGHTDRIVE), "files", "restore", *names], capture_output=hides, text=True)
+    for name, nid in back.items():
+        if (store.ROOT / nid).is_file() and not reach.trash_info(name).exists():
+            aliases.follow(aliases.TRASH + name, nid)
+    if done.returncode != 0:
+        for info, text in renamed.items():      # those still there go back to where they were, once that is free
+            if info.is_file():
+                info.write_text(text, encoding="utf-8")
+        if hides:
+            print("It couldn't be put back: it may not be in the trash any more, or something else has its place.", file=sys.stderr)
+        sys.exit(done.returncode)
+
+
+def sent_to(info, path):
+    """A .trashinfo's text with another place to go back to"""
+    return "\n".join(f"Path={quote(str(path), safe='/')}" if ln.startswith("Path=") else ln for ln in info.splitlines()) + "\n"
 
 
 # --- the terminal's text ----------------------------------------------------------------------------------------------
@@ -274,6 +318,7 @@ def text_search(result):
 
 
 def output(result, as_json, text):
+    result = store.for_reader(result)
     print(json.dumps(result, ensure_ascii=False) if as_json else text(result))
 
 
@@ -367,6 +412,7 @@ def signalled(command):
         # Claude's conversation beside the note goes on with it under its new name (note_chat.follow)
         if result.get("old_id") and result["old_id"] != result.get("id"):
             note_chat.follow(result["old_id"], result["id"])
+            aliases.follow(result["old_id"], result["id"])
         output(result, as_json, text)
         try:
             signal_emit.after(command, result)
@@ -383,8 +429,11 @@ def main(argv):
     if command == "chat":
         return note_chat.main(rest)
     if command == "within":
-        import reach        # here: only the MCP server asks
         return reach.main(rest, stdin_text)
+    if command == "restore":
+        return restore(rest)
+    if command == "card":
+        return aliases.card(rest)
     if command in ("current", "change", "correct", "unchange"):
         import note_edit    # here: it needs config/mcp's mask, which the other commands don't
         return note_edit.main(command, rest, output if command == "current" else signalled("write"))
@@ -461,3 +510,9 @@ if __name__ == "__main__":
     except NoteError as e:
         print(e, file=sys.stderr)
         sys.exit(getattr(e, "status", 1))
+    except OSError as e:
+        if store.hiding() is None:
+            raise
+        # A traceback would name the file, whose name may be one Claude doesn't get
+        print(f"That didn't work: {e.strerror or type(e).__name__}.", file=sys.stderr)
+        sys.exit(1)

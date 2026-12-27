@@ -75,7 +75,7 @@ def staged(folder, text, mode):
 def movable(nid):
     p = store.path_of(nid)
     if p.is_symlink():
-        raise NoteError(f"{nid} is a link to a note elsewhere: rename it in Files.")
+        raise NoteError(f"{store.shown_id(nid)} is a link to a note elsewhere: rename it in Files.")
     return p
 
 
@@ -112,9 +112,10 @@ def unrename(nid, old_id, old_head, expect):
     """rename's undo: the old heading line (or none) and the old name back, only while the note is still the text
     rename wrote and the old name is free."""
     p = movable(nid)
+    now = store.note_id(p)
     text = p.read_bytes().decode("utf-8", "replace")
     if store.digest(text) != expect:
-        raise NoteError(f"{nid} has changed since it was renamed, so it's left as it is (rename it again instead).")
+        raise NoteError(f"{store.shown_id(now)} has changed since it was renamed, so it's left as it is (rename it again instead).")
     back, mode = with_head(text, old_head.rstrip("\r")), p.stat().st_mode & 0o7777
     old = store.ROOT / old_id
     if old == p:
@@ -123,14 +124,14 @@ def unrename(nid, old_id, old_head, expect):
         return dict(store.brief(p), restored=True)
     rel = old.relative_to(store.ROOT) if old.is_relative_to(store.ROOT) else None
     if not rel or ".." in rel.parts or not store.visible(rel) or rel.suffix != store.SUFFIX or old.parent != p.parent:
-        raise NoteError(f"{old_id!r} isn't where {nid} was renamed from.")
+        raise NoteError(f"{old_id!r} isn't where {store.shown_id(now)} was renamed from.")
     with staged(p.parent, back, mode) as tmp:
         try:
             os.link(tmp, old)
         except FileExistsError:
-            raise NoteError(f"There's a note named {old_id} again, so {nid} keeps its name.")
+            raise NoteError(f"There's a note named {store.shown_id(old_id)} again, so {store.shown_id(now)} keeps its name.")
     p.unlink()
-    return dict(store.brief(old), restored=True)
+    return dict(store.brief(old), old_id=now, restored=True)
 
 
 def refile(nid, was):

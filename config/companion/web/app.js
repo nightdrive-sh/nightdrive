@@ -1,7 +1,9 @@
 // The page: the bar at the top (← home in an app's view, the computer in the middle, at it or away, the usage's icon
-// and the side panel's button, #4201), a new version's pill over it and the theme's colours. What needs you and what works is the Sessions card's
-// (home.js, #4189); Inbox and its unread count are a card of the home's too (#4200).
+// and the side panel's button, #4201) and the theme's colours; a new version is newversion.js's to say. What needs
+// you and what works is the Sessions card's (home.js, #4189); Inbox and its unread count are a card of the home's too
+// (#4200).
 // The home, the tiles, dictation and actions are their own files; each listens to the state.
+import "./stepbase.js";       // first: its popstate is heard before the views'
 import { connect, esc, store, subscribe } from "./api.js";
 import "./sessions.js";
 import "./snapshot.js";
@@ -22,8 +24,8 @@ import { barBack } from "./viewbar.js";
 import { appInfo, keptState } from "./off.js";
 import { setRegion } from "./region.js";
 import "./totop.js";
-import { beforeReload } from "./notepage.js";
-import { reloadPage } from "./reload.js";
+import { offer } from "./newversion.js";
+import { openPlace } from "./returnto.js";
 import { cover } from "./front.js";
 
 const top = document.querySelector(".top");
@@ -40,14 +42,6 @@ top.addEventListener("click", e => {
   const p = e.target.closest(".presence");
   if (p) togglePresence(p);
 });
-// A new version's pill: at the top centre over every view, not in the bar, which a phone's views hide and whose
-// buttons moved it about (#4377). body.stale makes room for it above the bar and a view's head (app.css).
-const update = document.createElement("button");
-update.className = "update";
-update.innerHTML = '<span>New version<span class="long"> available</span></span><b>Reload</b>';
-update.hidden = true;
-update.addEventListener("click", async () => { await beforeReload(); reloadPage(computerWeb); });
-document.body.append(update);
 const ROLES = ["primary", "accent", "sel", "hover", "card", "border", "text", "muted", "dim", "soft"];
 
 function theme(t) {
@@ -85,8 +79,7 @@ function render(state) {
     <div class="top-r">${editing() ? '<button class="pill arrange-done">Done</button>' : `${presenceButton(state)}
       <button class="usage-btn" aria-label="Usage">${icon("gauge", 22)}</button>
       <button class="side-btn${sideShown() ? " on" : ""}" aria-label="Dictate and Actions" aria-pressed="${sideShown()}">${icon("panel-right", 22)}</button>`}</div>`;
-  update.hidden = !stale;
-  document.body.classList.toggle("stale", !!stale);
+  offer(!!stale, computerWeb);
   theme(state?.theme);
   offline(!store.online);
   document.title = need ? `(${need}) Nightdrive` : "Nightdrive";
@@ -101,3 +94,4 @@ store.state = keptState();
 setRegion(store.state?.region);
 for (const fn of store.listeners) fn(store.state);
 connect();
+openPlace();       // where the page's own Reload was pressed

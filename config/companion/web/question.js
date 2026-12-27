@@ -11,6 +11,7 @@ import { compose } from "./compose.js";
 import { liftCommands, markdown } from "./markdown.js";
 import { namedHTML } from "./namedpics.js";
 import { linked } from "./taskrefs.js";
+import { returningToo } from "./returnto.js";
 
 // What was picked, per request (so a redraw of the view keeps it): question index → { labels: Set, own: "" }
 const picks = new Map();
@@ -29,6 +30,12 @@ function picked(q) {
   if (!picks.has(q.request)) picks.set(q.request, q.questions.map(() => ({ labels: new Set(), own: "" })));
   return picks.get(q.request);
 }
+
+// Over the page's own Reload (returnto.js): the choices picked and the answers written, not sent yet
+returningToo("picks", {
+  now: () => [...picks].filter(([, p]) => p.some(x => x.labels.size || x.own)).map(([k, p]) => [k, p.map(x => ({ labels: [...x.labels], own: x.own }))]),
+  open: kept => { for (const [k, p] of kept) picks.set(k, p.map(x => ({ labels: new Set(x.labels), own: x.own }))); },
+});
 
 // One question, one choice: no Send, the tap answers
 function atOnce(q) {

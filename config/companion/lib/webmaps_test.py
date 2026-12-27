@@ -44,7 +44,7 @@ await shot("card");
 await click('[data-do="directions"]');
 out.apps = await ev(`JSON.stringify([...document.querySelectorAll(".mv-app")].map(a => a.href))`);
 await ev(`addEventListener("click", e => { if (e.target.closest("a")) e.preventDefault(); }, true); document.querySelector('.mv-app[data-app-key="google"]').click()`);
-out.chosen = await until(`/google/.test(document.querySelector(".mv-acts a.main")?.href || "")`);
+out.chosen = await until(`/google/.test(document.querySelector(".mv-acts a.pill")?.href || "")`);
 
 // Saved here
 const save = async (name, note = "") => {
@@ -148,7 +148,7 @@ class MapsPageTest(MapsPage):
         self.assertEqual(0, s["early"], "Maps' files or services asked for before Maps was opened")
         self.assertTrue(s["map"])
         self.assertEqual(["Home", "Work"], json.loads(s["marks"]))
-        self.assertEqual(["Home", "Work"], json.loads(s["side"]))
+        self.assertEqual(["Home", "Work", "New route"], json.loads(s["side"]))
         self.assertTrue(s["found"])
         self.assertTrue(s["card"])
         self.assertTrue(s["open"], "the search came over the card Enter opened")

@@ -69,9 +69,14 @@ export function toggle() {
   read();
 }
 
+// Those on an open route (mapsway.js), whose answer has them too: they open where the map's own are hidden, or not known
+let lent = null;
+export function lend(given) { lent = given; }
+
 const items = () => on() ? Info.current(known.items, came, Date.now()) : [];
-export const find = id => items().find(i => i.id === id) || null;
-const kindOf = i => known.kinds.find(k => k.id === i.kind) || { label: "", glyph: "info", tone: "quiet" };
+export const find = id => items().find(i => i.id === id) || lent?.items.find(i => i.id === id) || null;
+const kindsOf = () => [...(known?.kinds || []), ...(lent?.kinds || [])], sourceOf = i => [...(known?.sources || []), ...(lent?.sources || [])].find(s => s.id === i.source);
+export const kindOf = i => kindsOf().find(k => k.id === i.kind) || { label: "", glyph: "info", tone: "quiet" };
 const markOf = i => ({ id: i.id, kind: i.kind, at: i.at, lines: i.lines });
 function push(name, given, key) {
   if (pushed[name] === key) return;
@@ -80,7 +85,7 @@ function push(name, given, key) {
 }
 // To the map; → the open one as it is now, null when it is over
 export function draw(open) {
-  const all = items(), one = open && all.find(i => i.id === open.id) || null;
+  const all = items(), one = open && find(open.id);
   push("traffic", all.length ? { kinds: Object.fromEntries(known.kinds.map(k => [k.id, { glyph: glyphText(k.glyph), tone: k.tone }])), marks: all.map(markOf) } : null, all.length ? `${stamp} ${all.length}` : "");
   push("incident", one && markOf(one), one ? `${stamp} ${one.id}` : "");
   return one;
@@ -93,7 +98,7 @@ export const creditHtml = () => { const of = host && M.map.view && items().lengt
 const form = { time: clock, day: (d, year) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year && { year: "numeric" }) }) };
 const fact = (g, html) => html ? `<div class="mv-fact">${glyph(g)}<span>${html}</span></div>` : "";
 export function cardHtml(i) {
-  const kind = kindOf(i), source = known.sources.find(s => s.id === i.source), lang = i.language ? ` lang="${esc(i.language)}"` : "";
+  const kind = kindOf(i), source = sourceOf(i), lang = i.language ? ` lang="${esc(i.language)}"` : "";
   return `<div class="mv-grip"></div>
     <div class="mv-top"><div><h3${lang}>${esc(i.title)}</h3><p class="mv-kind ${esc(kind.tone)}">${glyph(kind.glyph)}${esc(kind.label)}</p></div>
       <button class="af-tool" data-do="close" aria-label="Close">${glyph("x")}</button></div>

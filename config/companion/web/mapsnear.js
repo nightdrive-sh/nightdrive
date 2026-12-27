@@ -130,8 +130,16 @@ function push(name, given) {
   pushed[name] = key;
   M.layer(name, given);
 }
+// The open route's suggested stops (mapssuggest.js), while there is no list: { services, service, chargers, charger, at: the picked one } or null
+let lent = null;
+export function lend(given) { lent = given; }
 // → whether the picked place has a mark of its own among these
 export function draw(place) {
+  if (!n && lent) {
+    for (const k of ["services", "service", "charger"]) push(k, lent[k]);
+    push("chargers", lent.chargers);
+    return !!place && place.lat === lent.at.lat && place.lng === lent.at.lng;
+  }
   const all = n && !charging() ? places() : [], one = place?.id && all.length ? n.found.find(p => p.id === place.id) : null;
   const service = one ? markOf(all.find(p => p.id === one.id) || one) : null, charger = charging() ? C.markOf(place) : null;
   push("services", n && !charging() ? { glyph: glyphText(n.kind.glyph), marks: all.map(markOf) } : null);

@@ -138,7 +138,7 @@ export const PAGES = { shelf, curated, radio, history, search, queue, artist, al
 // The page's title and the line under it
 export function heading(v) {
   if (v.kind === "artist") return [v.name, v.shelf ? "On your shelf" : "On Spotify"];
-  if (v.kind === "album") return [albums.get(v.uri)?.name || "Album", ""];
+  if (v.kind === "album") return [(albums.get(v.uri) || v.album)?.name || "Album", ""];
   const lib = data.library;
   if (v.kind === "curated") return ["Curated", lib?.curated?.albums?.length ? `${lib.curated.albums.length} albums picked for you this week` : ""];
   if (v.kind === "radio") return ["Radio", "A radio for each genre, your favourites first"];

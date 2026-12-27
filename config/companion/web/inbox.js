@@ -37,6 +37,7 @@ import { buttonClick, buttonsHTML } from "./inboxbuttons.js";
 import { openPictures, viewerPop } from "./lightbox.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
 import { searchHtml, wireSearch } from "./floatsearch.js";
+import { returning, until } from "./returnto.js";
 
 const NARROW_PX = 1100;  // the frame narrower than this: the sidebar a drawer (the list and the message beside it need the rest)
 const DAY_MS = 864e5;
@@ -49,7 +50,7 @@ const VIEWS = [
   { key: "archive", glyph: "archive", label: "Archive" },
 ];
 let view = null;        // { el, msg: the one open, whole, or null, scope: inbox|unread|archive, drawer: open(on) }
-let lastLook = 0;
+let lastLook = 0, lastAsked = null;
 
 // The list and what is open side by side: a landscape iPad with the side panel closed (sidepanel.js)
 const wide = viewsWide;
@@ -144,7 +145,6 @@ addEventListener("popstate", () => {
   if (!history.state.msg && !wide() && view.msg?.id && view.msg.id === view.straight) return history.back();
   if (!history.state.msg && !wide() && view.msg) { view.msg = null; renderList(); renderMsg(); }
 });
-if (history.state?.inbox) history.replaceState(null, "");    // a reload opens the page, not the view
 // Side by side no more (the side panel opened, Away, the screen turned) with a message open: the step Back takes to
 // the list by, as one opened there has; side by side again, that step goes, so Back leaves the view at once as there
 onPanes(wide => {
@@ -153,6 +153,18 @@ onPanes(wide => {
   else if (wide && history.state?.msg) history.back();
   // the message a page over the list now, or beside it no more: the swipe back follows (pageslide.js)
   pageTo(view.el.querySelector(".af-main"), true, () => {}, { swap: !wide });
+});
+
+// Over the page's own Reload (returnto.js); straight: the message is one opened from the Today view
+returning("inbox", {
+  on: s => !!s.inbox,
+  now: () => view && ({ scope: view.scope, msg: view.msg?.id, straight: !!view.msg && view.msg.id === view.straight }),
+  async open({ scope, msg, straight }) {
+    openInbox();
+    pick(scope);
+    if (msg && straight) view.straight = msg;
+    if (msg) await open(msg);
+  },
 });
 
 // Out of the view for something else to open (a task in Tasks): resolves once it is gone and its steps are undone
@@ -174,9 +186,10 @@ function shut() {
 async function load(scope) {
   if (!view) return;
   const v = view;
+  const mine = lastAsked = {};
   lastLook = Date.now();
   await loadList(scope);
-  if (view !== v) return;
+  if (view !== v || mine !== lastAsked) return;      // a newer look, for another list: this one brought nothing (inboxdata.js)
   renderSide();
   renderList();
   // Nothing opens by itself, wide either: opening marks a message read, and only a look should. One the search left

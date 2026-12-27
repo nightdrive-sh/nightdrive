@@ -85,6 +85,7 @@ class Hold(unittest.TestCase):
         self.assertEqual(len(held["parts"]), valhalla.STOPS + 1)
         self.assertGreater(len(self.asked), 2, "in more than one request")
         self.assertTrue(all(len(a) <= valhalla.LOCATIONS for a in self.asked))
+        self.assertEqual(self.asked.clients, [valhalla.CLIENT] * len(self.asked), "each names the app")
         self.assertEqual([p["point"] for p in held["parts"]], sorted({p["point"] for p in held["parts"]}))
         for (lat, lng), part in zip(stops, held["parts"][1:]):
             self.assertAlmostEqual(held["line"][part["point"]][1], lat, 4)

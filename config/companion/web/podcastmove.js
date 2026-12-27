@@ -1,11 +1,12 @@
-// Up Next moved by its rows' grips (podcasts.js, #5741): the row follows the finger, the others make room, and let go
+// A list's rows moved by their grips: Up Next's (podcasts.js, #5741), a route's places (mapswayview.js, #6114). The row follows the finger, the others make room, and let go
 // it is where it was dropped. done(id, place): place 1 is the first. settled(): nothing moved, and the
 // list, left alone meanwhile, is to be drawn as it is now.
 const EDGE = 60, STEP = 9;      // px from the list's end where it scrolls by itself, and how far at a time
 
-export function moveRows(root, done, settled) {
+// of: the list that scrolls, its rows, their grips, and the name of a row's id among its data-
+export function moveRows(root, done, settled, of = { list: ".pd-list", row: ".pd-row", grip: ".pd-grip", id: "ep" }) {
   let m = null;                 // { row, rows, from, to, y, h, list, top, timer }
-  const rowsOf = list => [...list.querySelectorAll(".pd-row")];
+  const rowsOf = list => [...list.querySelectorAll(of.row)];
 
   function follow(y) {
     m.y = y;
@@ -36,13 +37,13 @@ export function moveRows(root, done, settled) {
     if (!keep || to === from || !row.isConnected) return settled();
     // In its new place at once; the answer's list then finds it there (podcastrows.js patch)
     if (to > from) rows[to].after(row); else rows[to].before(row);
-    done(row.dataset.ep, to + 1);
+    done(row.dataset[of.id], to + 1);
   }
   root.addEventListener("pointerdown", e => {
-    const grip = e.target.closest(".pd-grip");
+    const grip = e.target.closest(of.grip);
     if (!grip || m) return;
     e.preventDefault();
-    const row = grip.closest(".pd-row"), list = row.closest(".pd-list"), rows = rowsOf(list), from = rows.indexOf(row);
+    const row = grip.closest(of.row), list = row.closest(of.list), rows = rowsOf(list), from = rows.indexOf(row);
     const next = rows[from + 1] || rows[from - 1];
     m = { row, rows, from, to: from, start: e.clientY, y: e.clientY, list, top: list.scrollTop,
           h: next ? Math.abs(next.offsetTop - row.offsetTop) : row.offsetHeight, timer: 0 };

@@ -13,8 +13,8 @@ const css = document.documentElement.style;
 // The views open over the page, the last one on top; not one sliding off (viewslide.js leave): ← is the next one's
 const views = () => [...document.querySelectorAll("body > .detail:not(.leaving)")];
 
-// The bar's bottom edge, where a view starts (--bar): its height and the page's padding over it (the safe area, a new
-// version's pill), the same whether the bar is in the page or held at the top (viewbar.css, #4994); its height alone is
+// The bar's bottom edge, where a view starts (--bar): its height and the page's padding over it (the safe
+// area), the same whether the bar is in the page or held at the top (viewbar.css, #4994); its height alone is
 // --barh. Hidden (a phone's view) it keeps the last, which viewbar.css doesn't use there.
 function measure() {
   const h = bar.getBoundingClientRect().height;
@@ -24,7 +24,7 @@ function measure() {
 }
 const sizes = new ResizeObserver(measure);
 sizes.observe(bar);
-sizes.observe(document.body);      // body.stale's padding moves the bar down without resizing it
+sizes.observe(document.body);      // a turned screen's padding moves the bar without resizing it
 
 // body.in-view while a view is open: the bar's ← shows on the home too, as it has something to close
 // (one sliding off too: the bar keeps its place till it has gone)

@@ -8,8 +8,7 @@
 // Its steps (tool calls) are kept quiet: a turn's work up to its newest text is one line that a tap opens (steps.js).
 // The view is a step in the browser's history, so Back (Android's, Safari's edge gesture in a tab) closes it; in the
 // app on the home screen a swipe from the left edge does (swipe.js).
-import { esc, get, store, subscribe } from "./api.js";
-import { rewrite } from "./keepplace.js";
+import { esc, get, sessionsKnown, store, subscribe } from "./api.js";
 import { letGo } from "./keepselection.js";
 import { icon } from "./icons.js";
 import { act, ASKS } from "./act.js";
@@ -19,6 +18,7 @@ import { line, taskLine } from "./threadline.js";
 import { isRun, refAt } from "./taskrefs.js";
 import { toEnd } from "./toend.js";
 import { logHTML } from "./steps.js";
+import { keptLines } from "./keptlines.js";
 import { questionClick } from "./question.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
@@ -30,8 +30,9 @@ import { onViewport } from "./keyboard.js";
 import { fetchTask, isDone, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
-import { workingLine } from "./working.js";
+import { workingHTML } from "./working.js";
 import { inFront } from "./front.js";
+import { returning, until } from "./returnto.js";
 
 const REFRESH_MS = 2000;
 let view = null;           // { id, el, timer, log, logSig, headSig, footSig, open: runs of steps opened, bar }
@@ -48,13 +49,14 @@ export function openDetail(id, was = null) {
   document.body.append(el);
   if (!was) enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "",
-           open: new Set(was?.open), at: was?.top ?? null };
+           open: new Set(was?.open), at: was?.top ?? null, kept: keptLines() };
+  view.kept.put(was?.kept);
   const box = el.querySelector(".log");
   // the round ↓ while you read back (#4952), and the following: at the end, the log stays there through lines,
   // pictures, folds and a keyboard, and lets go only when scrolled up (#4992)
   const te = view.te = toEnd(box);
-  view.working = workingLine(box.parentElement);
   view.bar = writeBar(el.querySelector(".dbottom"), id, { atEnd: te.following, toEnd: te.pin });
+  box.addEventListener("nightdrive:unkept", () => { if (view?.el === el && view.logSig) draw(false, false, false); });
   el.addEventListener("click", e => {
     if (e.target.closest(".dhead [data-back]")) return close();
     const n = refAt(e);
@@ -81,10 +83,10 @@ export function openDetail(id, was = null) {
 
 // A #N tapped in a run's conversation: its task in Tasks (tasks.js), whose Back opens this view again where it was (#6058)
 function openRef(n) {
-  const { id, log, open, el } = view, s = store.state?.sessions?.find(x => x.id === id);
-  const was = { log, open: [...open], top: el.querySelector(".log").scrollTop };
+  const { id, log, open, el, kept } = view, s = store.state?.sessions?.find(x => x.id === id);
+  const was = { log, open: [...open], kept: kept.now(), top: el.querySelector(".log").scrollTop };
   dispatchEvent(new CustomEvent("nightdrive:open-task", { cancelable: true, detail: {
-    number: n, from: s?.task ? "#" + s.task : s?.name || "Session", again: () => openDetail(id, was) } }));
+    number: n, from: s?.task ? "#" + s.task : s?.name || "Session", again: () => openDetail(id, was), session: id } }));
 }
 
 // ←, Esc, End and the swipe go back in the history; popstate then shuts the view, as it does for the browser's Back
@@ -92,8 +94,20 @@ function close() {
   if (history.state?.detail) history.back(); else shut();
 }
 addEventListener("popstate", () => { if (!history.state?.detail) shut(); });
-// a reload with the view's step in the history opens the list: the step is left as nothing to go back to
-if (history.state?.detail) history.replaceState(null, "");
+
+// Over the page's own Reload (returnto.js), its steps unfolded as they were. One that ended meanwhile goes
+// once the computer says which there are: to what it was opened over, or from the home to Sessions
+returning("session", {
+  on: s => !!s.detail,
+  now: () => view && ({ id: view.id, open: [...view.open] }),
+  async open({ id, open }) {
+    openDetail(id, { log: [], open });
+    await until(() => sessionsKnown(store.state) || store.failed);
+    if (view?.id !== id || !sessionsKnown(store.state) || store.state.sessions.some(s => s.id === id)) return;
+    close();
+    if (await until(() => !view) && !history.state) (await import("./home.js")).openApp("sessions");
+  },
+});
 
 function shut({ now = false } = {}) {
   if (!view) return;
@@ -127,23 +141,29 @@ function live() {
   return s?.state === "working" || s?.state === "permission";
 }
 
-function draw(first) {
-  const box = view.el.querySelector(".log");
+// Whether Working is the log's last line (working.js): not while it asks
+function working() {
+  const s = store.state?.sessions?.find(x => x.id === view.id);
+  return s?.state === "working" && !s.question;
+}
+
+// first: from its end, or where it was read (view.at); still: a fold opened in place; reading: what shows stays (keptlines.js)
+function draw(first, still = false, reading = !first && view.te.reading()) {
+  const box = view.el.querySelector(".log"), back = first && view.at !== null;
   view.live = live();
+  view.working = working();
   const sent = pendingHTML(view.id);       // your words on their way, after all the log has
-  rewrite(box, (logHTML(view.log, { live: view.live, open: view.open, text: isRun(view.id) ? taskLine : line }) + sent)
-    || '<div class="msg tool">Nothing said yet</div>');
-  if (first && view.at !== null) { box.scrollTop = view.at; view.at = null; view.te.moved(); }
-  else if (first) view.te.follow(); else view.te.pin();
+  const { log, held } = view.kept.of(view.log, back || reading);
+  view.te.write(((logHTML(log, { live: view.live, open: view.open, held, text: isRun(view.id) ? taskLine : line }) + sent)
+    || '<div class="msg tool">Nothing said yet</div>') + (view.working ? workingHTML() : ""), { still: first || still });
+  if (back) { box.scrollTop = view.at; view.at = null; view.te.moved(); }
+  else if (first) view.te.follow();
 }
 
 // A tap on a run's line opens its steps, another closes them; the log stays where it was scrolled
 function toggle(k) {
   if (view.open.has(k)) view.open.delete(k); else view.open.add(k);
-  const box = view.el.querySelector(".log"), top = box.scrollTop;
-  draw(false);
-  box.scrollTop = top;
-  view.te.moved();
+  draw(false, true);
 }
 
 function label(s) {
@@ -187,15 +207,14 @@ function frame(state) {
     <div class="af-count">${under}</div></div>
     ${s?.run ? taskButtonHTML(s.task, "dtask") : s ? END : ""}`;      // a Tasks run has no window to close (#3919)
   const foot = s ? asked(s) : "";
-  view.working(s?.state === "working" && !s.question);
   view.bar.shown(free);
   view.bar.hint(messageHint({ pm: !!s?.pm, done: !!s?.run && isDone(s.task) }));
   view.bar.tools(free ? tools(s) : "");
   // Gone, and its conversation with it (none came): said, as an empty box looks broken
-  if (state && !s && !view.logSig) view.el.querySelector(".log").innerHTML =
-    '<div class="msg tool">No longer running on the computer</div>';
+  if (state && !s && !view.logSig) view.te.write('<div class="msg tool">No longer running on the computer</div>');
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
-  if (view.logSig && live() !== view.live) draw(false);     // done now: its newest step goes into its run
+  // done now: its newest step goes into its run, and Working goes
+  if (view.logSig && (live() !== view.live || working() !== view.working)) draw(false);
   if (foot === view.footSig) return;
   view.footSig = foot;
   drawAsk(view.el.querySelector(".dfoot"), foot);

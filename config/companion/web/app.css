@@ -39,7 +39,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-text)/1.45 var(--font); }
 /* At the bottom (--foot) only what the home indicator needs beyond the sides' 16 px: it takes a swipe, not a tap */
 body { --foot: max(16px, calc(env(safe-area-inset-bottom) - 8px));
-       padding: calc(max(16px, env(safe-area-inset-top)) + var(--stale, 0px)) max(16px, env(safe-area-inset-right))
+       padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
        var(--foot) max(16px, env(safe-area-inset-left));
        -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
 button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; touch-action: manipulation; }
@@ -74,16 +74,18 @@ body.at-home .home-btn { visibility: hidden; }
 .usage-btn:active { filter: brightness(1.4); }
 .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .bar > div { height: 100%; border-radius: 3px; background: var(--primary); }
-/* A new version (app.js): a pill at the top centre over every view, on one line at any width; body.stale (--stale)
-   moves the page and a session's view (.detail) down by its height, so it hides nothing (#4377) */
-.update { position: fixed; z-index: 11; top: calc(var(--vtop, 0px) + max(16px, env(safe-area-inset-top))); left: 50%; transform: translateX(-50%);
+/* A new version (newversion.js): a pill floating over every view at the top centre, on one line at any width (#4377),
+   its colours and shadow the toast's and the floating search's. Nothing moves for it: newversion.js takes it down under the
+   bars there (--down, from the screen's safe top) */
+.update { position: fixed; z-index: 11; top: calc(var(--vtop, 0px) + max(16px, env(safe-area-inset-top))); left: 50%;
+          transform: translate(-50%, var(--down, 0px)); transition: transform .2s ease-out;
           height: 40px; border-radius: 20px; background: var(--sel); color: var(--text); padding: 0 5px 0 16px;
           display: flex; align-items: center; gap: 12px; font-size: var(--fs-body); white-space: nowrap;
-          box-shadow: 0 4px 16px rgba(0, 0, 0, .4); }
-.update[hidden] { display: none; }
+          box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
+.update[hidden], body:has(> .scrim:not(.askscrim)) .update, html.kb-low .update,
+body.side-over:not(:has(> .detail:not(.leaving))) .update { display: none; }
 .update b { font-weight: 500; color: var(--bg); background: var(--primary); border-radius: 15px; padding: 5px 12px; }
 .update:active { filter: brightness(1.4); }
-body.stale { --stale: 52px; }
 .demo { color: var(--caution); font-size: var(--fs-small); border: 1px solid var(--caution); border-radius: 6px; padding: 3px 9px; flex: none; }
 
 body.offline .sessions, body.offline .actions { opacity: .45; transition: opacity .3s; }
@@ -202,7 +204,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 
 /* A session's own view (detail.js): the whole screen, under the sheets (Answer opens one over it) */
 .detail { position: fixed; inset: 0; z-index: 9; background: var(--bg); display: flex; flex-direction: column; gap: 14px;
-          padding: calc(max(16px, env(safe-area-inset-top)) + var(--stale, 0px)) max(16px, env(safe-area-inset-right))
+          padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
                    max(16px, calc(env(safe-area-inset-bottom) - 8px)) max(16px, env(safe-area-inset-left)); }
 /* Swiped from the left edge (swipe.js): its edge's shadow over the list it uncovers */
 .detail.swiping { box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
@@ -234,10 +236,9 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
          transform: translateY(6px); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s .18s; }
 .te-go.on { opacity: .94; visibility: visible; transform: none; transition: opacity .18s ease-out, transform .18s ease-out; }
 .te-go.on:hover, .te-go.on:active { opacity: 1; background: var(--hover); color: var(--title); }
-/* Working, a conversation's last line while Claude's turn runs (working.js, #5765; the desktop's kit/ClaudeWorking.qml) */
-.cworking { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px 6px; color: var(--primary);
+/* Working, the log's last line while Claude's turn runs (working.js, #5765, #6131; the desktop's kit/ClaudeWorking.qml) */
+.cworking { flex: none; display: flex; align-items: center; gap: 8px; color: var(--primary);
             font-size: var(--fs-body); font-weight: 500; }
-.cworking[hidden] { display: none; }
 .cworking .g { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
 .cworking .turn { animation: spin 1s linear infinite; }
 .msg { font-size: var(--msg-size); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }

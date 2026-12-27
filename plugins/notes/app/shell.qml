@@ -85,7 +85,8 @@ ShellRoot {
         function openNote(who) {
             const want = who.toLowerCase()
             const n = store.notes.find(n => n.id === who) || store.notes.find(n => n.title.toLowerCase() === want || n.id.toLowerCase() === want + ".md")
-            if (!n) { toast.show("That note isn't here any more"); return }
+            if (!n) return store.meant(who, id => id && store.notes.some(n => n.id === id) ? openNote(id)
+                                       : toast.show("That note isn't here any more"))
             if (!store.shown.some(s => s.id === n.id)) {
                 if (!view.leave()) return
                 list.field.text = ""; search.query = ""

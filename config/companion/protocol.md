@@ -22,7 +22,7 @@ name the device for the signal bus, `companion.connected` / `.disconnected` afte
 
 The demo (`companion demo`) is on `127.0.0.1:8746`, answers only that Host, and does nothing on the desktop.
 
-Pages carry a Content-Security-Policy of their own files only (and the four map services of [Maps](#maps)), and can't be framed.
+Pages carry a Content-Security-Policy of their own files only (and the five map services of [Maps](#maps)), and can't be framed.
 
 Every `POST` needs the header `X-Companion: 1`: a web page elsewhere can't send one without asking first (CORS), and the
 server never says yes, so a page open in a browser here can't press the buttons.
@@ -596,17 +596,36 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 | `POST /api/maps/remove` | `{ key }` |
 | `POST /api/maps/address`, `noaddress` | `{ which: home \| work, lat, lng, address, move }`: Home's or Work's; `{ which }` takes it away |
 | `POST /api/maps/back` | `{ undo }`: what the two above answered, undone |
+| `POST /api/maps/route` | `{ places: [{ lat, lng } …], mode: car \| bike \| foot, hold, now }`: a route's ways, by `maps route` (`lib/mapsroute.py`): `{ mode, routes, held, car, traffic }`, a way its `line`, times, `parts` and `hold` (what a picked one is kept to by, sent back with the next request), `traffic` what is on each. `now`: a place is the device's, and the route service's answer isn't kept on the disk |
+| `POST /api/maps/suggest` | the route, and `{ kind, charges, lang, plug }`, `at` with `before` or `after` (seconds of driving; Earlier, Later), or `want`, one of the others to be weighed alone: `{ kind, place, others, trouble }` (`suggest.py`; `kind` one of `maps/suggest.json`'s) |
+| `POST /api/maps/chargeplan` | the route and `{ wish }`: the stops the car's charge needs, `{ stops, seconds, charging, metres, end, guessed, trouble, dropped }` (`chargeplan.py`) |
+| `POST /api/maps/chargeswap` | the route and `{ wish, current, stops, seconds }`: the other chargers for one of those, `{ others }`, each with the `wish` that takes it (`chargeswap.py`) |
+| `POST /api/maps/saveroute`, `removeroute` | a route in `routestore.py`'s shape, its `key` made by the page, or `{ key, name }` to rename; `{ key }`. → `{ ok, routes, saved \| removed }`. Not queued: they need the computer |
 
 - A change answers `{ ok, places, saved \| removed \| undo }`. `400` (and the recorded demo's `409`) is a refusal, which the page tells and drops; `502` or no
   answer is tried again, five times at most for a `502`. Each has `op`, the change's id: one sent again after its answer
   was lost gets the same answer and isn't done twice (`lib/mapsview.py` remembers the last 200).
 - The state's `maps` is a stamp of the places' and the settings' files: when it changes, the page asks for them again.
-- **Saved routes** (`web/mapsroutes.js`, #6083) come with the places as `routes` (`plugins/maps/lib/routestore.py`'s shape) and only show: the page
-  makes, changes and finds none. Directions gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so
-  they guide from where the phone is; neither's links take a way to keep to.
+- **A route** (#6114): `web/mapsway.js` its state and rules (the desktop's `Route.qml`, `RoutePick.qml` and `RouteKeep.qml`), `mapswaycard.js` its card,
+  `mapswayview.js` the taps and the map, `mapswayask.js` who finds it. The order of the stops and the charge's sums are the desktop's own code (`shared/Stops.js`,
+  `Charge.js`). The computer finds the ways; when it doesn't answer (45 s, 4 s for one that seemed off already) the device asks FOSSGIS's Valhalla itself
+  (`mapsvalhalla.js`; `maps_route_same_test.py` holds it to `valhalla.py`), which allows any page: one request a second at most, answers kept for a day,
+  the app named in `X-Client-Id`. That has the ways and nothing of the car, the traffic or keeping to a way picked, and the card says so.
+- **A suggested stop** (#6115): `web/mapssuggest.js` its state and rules (the desktop's `SuggestStops.qml`, `ChargePlan.qml` and `ChargeStops.qml`), `mapssuggestcard.js` the buttons and its card; the
+  words and which part of the way is asked about are the desktop's own code (`shared/Suggest.js`). *The route* in the three requests is `{ places: [{ lat, lng, to }], way, hold, mode, car, now }`:
+  `to` what is charged to there, `way` which of the ways, `car` the one `route` told, with the charge and winter it is counted with. All that is needed is in the request, and nothing in it or in the answer is the
+  computer's own, so another that has Maps' code can answer the same. The plan is asked for when a button is pressed, not with the route. With `now` nothing looked up is kept on the disk.
+- An open route is in memory only. One from where the device is (`now`) can't be saved, its answer is kept neither on the device nor on the computer, and its
+  places are in the body of the request to the computer, not in its address, so no log there has them. A tap on its mark looks nothing up. Valhalla takes them
+  in the address, and its answers come without cache headers, so the browser has nothing to use again.
+- **Saved routes** (`web/mapsroutes.js`, #6083) come with the places as `routes` (`plugins/maps/lib/routestore.py`'s shape); one opened is found anew.
+  Directions gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so they guide from where the phone is;
+  neither's links take a way to keep to.
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
   OpenStreetMap's tags are called), `maps/kinds.json` (the kinds of service) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
   the page loads them (1.5 MB) as the view opens. A new module of the map's goes in `mapsfiles.FILES`.
+- **Whose data shows** is behind the © button (`web/mapscredit.js`, #6132) in the lower right corner of what shows of the map, as in the window (`MapFoot.qml`): open for
+  five seconds at first and with a new source. A new source's line goes there.
 - **The traffic's disturbances** (`web/mapstraffic.js`, #6064) come through the computer, unlike the rest: each country has a source and a shape of its own, and those stay in one place
   (`plugins/maps/README.md` › Adding a traffic source). The page knows no country, kind or licence by name: they come with the answer. It asks as Maps opens, every 2 minutes in
   sight, and when the map goes where no source has been asked. With the computer off the last ones show for half an hour, then none.
@@ -628,7 +647,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   `Digitraffic-User` it asks for. The filter is the computer's until another is chosen on the device, which keeps it.
 - **Where the device is** (`web/mapshere.js`, #6022): only the iOS app tells it (`here`, The app), once for each press of the
   button, which isn't there without it. The dot and its circle are the map's own (`maps.here`), off after 10 minutes or as the
-  view closes; the distances are from it while the map shows it. It goes to no request and isn't kept, nor is the view that shows it, and a tap on the dot looks nothing up.
+  view closes; the distances are from it while the map shows it. It goes to no request but a route's started from it (`now`, above), and isn't kept, nor is the view that shows it, and a tap on the dot looks nothing up.
   The services learn what they do anywhere else on the map: the tiles, the search's middle (to a kilometre), the ids of the 50 services
   nearest whose hours are asked, and a point the user taps beside the dot.
 - **With the computer off** the page has the last list and a queue of changes in `localStorage` (`web/mapsdata.js`), sent in
@@ -1062,8 +1081,11 @@ computer's offers to reload. The app fetches only the files whose hash changed, 
 meanwhile: the next look fetches it). It looks when it opens, when it is back in front, when the page loads (its own
 Reload: bridge 4) and while the computer is off, every 10 s while the page asks for it. An app before bridge 4 doesn't
 look on a reload, so there the page's Reload, while its copy (`/app/info`'s `web`) is still older than the state's,
-opens the computer's own page instead (`https://<host>:<port>/`, from its origin; web/reload.js, #4214). A computer without the manifest (404: a Nightdrive before it) has its page
-opened from itself, as before.
+opens the computer's own page instead (`https://<host>:<port>/`, from its origin; web/reload.js, #4214). The place to
+come back to is in the tab's sessionStorage over the load (web/returnto.js, #6129), and on that way, as the other
+origin has a storage of its own, in the address's fragment (`#return=…`), which no request carries and the page takes
+away as it reads it. A computer without the manifest (404: a Nightdrive before it) has its page opened from itself, as
+before.
 
 The page's address in the app is `nightdrive://<host>-<port>/` (an origin per computer, so each keeps its own storage):
 - its files come from the copy, with the manifest's headers, so the Content-Security-Policy holds there too;

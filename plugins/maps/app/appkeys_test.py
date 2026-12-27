@@ -25,7 +25,7 @@ class Maps(appkeys_case.Case):
     # With the second of Recents picked: its card shows, and the sidebar's keys have a row before it and one after
     # (1 and 2 are Home and Work, without an address)
     PLACES = {"map": ["4"], "sidebar": ["4", "Tab"], "narrow map": ["4"], "narrow sidebar": ["4", "Tab"]}
-    ENV = {"QS_WEBENGINE": "", "MAPS_TRAFFIC": "", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"}
+    ENV = {"QS_WEBENGINE": "", "MAPS_TESTS": "1", "MAPS_TRAFFIC": "", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"}
 
     @classmethod
     def fill(cls, home, env):
@@ -46,6 +46,14 @@ class Maps(appkeys_case.Case):
 
     def count(self, s):             # the only rows are the sidebar's
         return len(s["nav"])
+
+    def fresh(self):
+        app = super().fresh()
+        # Whose data the map shows folds by itself after five seconds, which would look like a key's doing
+        if self.where(app)["credits"]["open"]:
+            app.call("maps", "creditsPress")
+        app.until(lambda s: not self.where(app)["credits"]["open"])
+        return app
 
     def where(self, app):
         return json.loads(app.call("maps", "where"))

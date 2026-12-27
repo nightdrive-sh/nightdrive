@@ -55,11 +55,12 @@ def imperial():
 
 
 def shown():
-    """What Companion's Maps shows by too (config/companion/lib/mapsview.py): which charging points, the car's plug, and miles"""
+    """What Companion's Maps shows by too (config/companion/lib/mapsview.py): which charging points, the car's plug, miles, and the way of
+    travel a route begins with, "" for the one used last"""
     now, own = _read(), car()
     plug, power = now.get("chargerPlug"), now.get("chargerPower")
     return {"power": power if power in POWERS and not isinstance(power, bool) else 0, "plug": plug if plug in PLUGS else "",
-            "car": own["plug"] if own else "", "imperial": imperial()}
+            "car": own["plug"] if own else "", "imperial": imperial(), "mode": now.get("mode") if now.get("mode") in MODES else ""}
 
 
 if __name__ == "__main__":

@@ -74,8 +74,9 @@ Item {
     // The buttons at the top right: what they take from the right edge, with a gap to what is beside them, and where they end
     readonly property real toolsRoom: tools.width + 28
     readonly property real toolsFoot: tools.y + tools.height
-    // How far up from the foot the credits go, with a gap: what lies over the map's foot begins above them
+    // How far up from the foot the © button and what it opens go, with a gap: what lies over the map's foot begins above them
     readonly property real creditRoom: foot.creditRoom
+    readonly property alias foot: foot
     property real wordsTop: 68              // where its own words show: under the search, and what else is there
 
     signal lightAsked()
@@ -122,8 +123,8 @@ Item {
         return true
     }
     // On from where the move under way goes, so a held key goes on evenly
-    function pan(dx, dy) { if (view) goTo(M.pan(target || view, dx * 90, dy * 90), 260) }
-    function zoomBy(d) { if (view) goTo(M.zoom(target || view, d), 280) }
+    function pan(dx, dy) { foot.shut(); if (view) goTo(M.pan(target || view, dx * 90, dy * 90), 260) }
+    function zoomBy(d) { foot.shut(); if (view) goTo(M.zoom(target || view, d), 280) }
     // A view with its middle where the card isn't
     function beside(v) { return M.pan(v, -coverLeft / 2, coverFoot / 2) }
     // To a found place (Lookup.qml's)
@@ -206,7 +207,10 @@ Item {
             if (!m.by) target = null                    // the user's hand took over
             else if (m.still && m.by === moves) target = null
             view = m.view
+            foot.moved(view, !m.by)
         }
+        // A click on the map is one beside its credits
+        if (m.asked || m.mark || m.charger || m.service || m.traffic || m.way !== undefined) foot.shut()
         if (m.asked) asked(m.asked)
         if (m.mark) markAsked(m.mark, m.menu || null)
         if (m.charger) chargerAsked(m.charger, m.menu || null)
@@ -285,5 +289,5 @@ Item {
             Tool { glyph: root.light ? "moon" : "sun"; tip: root.light ? "Dark map" : "Light map"; keys: "t"; onClicked: root.lightAsked() }
         }
     }
-    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: root.chargerCredits; traffic: root.trafficCredits; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+    MapFoot { id: foot; c: root.c; light: root.light; view: root.view; routed: !!root.way; charging: root.chargerCredits; traffic: root.trafficCredits; drawn: root.visible && (root.canDraw && !root.broken ? root.drawn : !!root.view); anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
 }

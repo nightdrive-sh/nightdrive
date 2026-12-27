@@ -53,11 +53,15 @@ def flag(rest, name):
     return rest[rest.index(name) + 1] if name in rest[:-1] else ""
 
 
+def trash_info(name):
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    return data / "Trash/info" / f"{name}.trashinfo"
+
+
 def trashed_from(name):
     """Where a thing in the trash was, by its .trashinfo (config/hypr/scripts/files › trashed_at)."""
-    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     info = configparser.ConfigParser(interpolation=None, strict=False)
-    info.read_string((data / "Trash/info" / f"{name}.trashinfo").read_text(encoding="utf-8"))
+    info.read_string(trash_info(name).read_text(encoding="utf-8"))
     path = Path(unquote(info["Trash Info"]["Path"]))
     # files writes the real path: ~/Notes may be a link to a folder a sync keeps
     top = store.ROOT.resolve()

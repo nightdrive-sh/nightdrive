@@ -31,8 +31,9 @@ export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     "region.js": "export const clock = () => '';",
     "steps.js": "export const logHTML = () => '';",
     "threadline.js": "export const taskLine = () => '', taskWords = String;",
-    "toend.js": "export const toEnd = () => ({ check() {}, follow() {}, pin() {}, moved() {}, following: () => true });",
-    "working.js": "export const workingLine = () => () => {};",
+    "toend.js": "export const toEnd = () => ({ check() {}, follow() {}, pin() {}, moved() {}, write() {}, following: () => true, reading: () => false });",
+    "working.js": "export const workingHTML = () => '';",
+    "returnto.js": "export const returning = () => {}, returningToo = () => {};",
     "askcard.js": "export const asksHere = () => false; export const askCard = () => () => {};",
     "speech.js": "export const Recognition = undefined; export const lang = () => 'en';",
     "keepselection.js": "export const holds = () => false, selecting = () => false, letGo = () => {};",
@@ -179,7 +180,7 @@ class MessagePictures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("msgpics.js", "sentpics.js", "taskthread.js", "keepplace.js", "writebar.js", "messagehint.js", "writerow.js", "fieldmic.js"):
+            for name in ("msgpics.js", "sentpics.js", "taskthread.js", "keptlines.js", "keepplace.js", "writebar.js", "messagehint.js", "writerow.js", "fieldmic.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             for name, text in STUBS.items():
                 with open(os.path.join(d, name), "w") as f:

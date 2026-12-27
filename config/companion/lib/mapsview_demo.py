@@ -4,6 +4,8 @@ import hashlib
 import json
 import time
 
+import mapsroute_demo
+import mapssuggest_demo
 import mapsview
 
 AT = "2026-12-01T12:00:00.000+00:00"
@@ -68,16 +70,35 @@ class Demo(mapsview.Computer):
     def __init__(self):
         super().__init__()
         self.list = [dict(p) for p in PLACES]
+        self.saved = {r["key"]: r for r in ROUTES}
         self.count = 0
 
     def places(self):
         return sorted(self.list, key=lambda p: (["home", "work", ""].index(p["which"]), p.get("order", len(self.list)), p["name"].casefold()))
 
     def routes(self):
-        return [dict(r) for r in ROUTES]
+        return sorted((dict(r) for r in self.saved.values()), key=lambda r: r["name"].casefold())
+
+    def ways(self, args):
+        return mapsroute_demo.ways(args, self.traffic(""))
+
+    def stops(self, what, given):
+        return mapssuggest_demo.answer(what, given)
+
+    def keep(self, args, given):
+        self.count += 1
+        if args[0] == "remove":
+            return {"removed": self.saved.pop(args[1], None), "all": self.routes()}
+        old = self.saved.get(given.get("key"))
+        if not old and "places" not in given:
+            raise mapsview.Refused("This route has been removed.")
+        saved = {"pick": None, "start": None, "winter": None, "way": None, "enough": None, "created": AT, **(old or {}), **given, "updated": AT}
+        saved.setdefault("key", hashlib.sha256(str(self.count).encode()).hexdigest()[:16])
+        self.saved[saved["key"]] = saved
+        return {"saved": saved, "all": self.routes()}
 
     def settings(self):
-        return {"power": 0, "plug": "", "car": "ccs", "imperial": False}
+        return {"power": 0, "plug": "", "car": "ccs", "imperial": False, "mode": ""}
 
     def traffic(self, box):
         kinds = json.loads(mapsview.TRAFFIC.with_name("traffic.json").read_text())

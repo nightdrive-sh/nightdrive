@@ -391,6 +391,9 @@ there comes with these hidden, before it leaves your computer. Turn it on for an
 - **A reply Claude drafts** comes back with its quote hidden the same way. The card that sends it shows `[code hidden]`
   where the mail has the code, and a line on it (*Hidden from Claude*) says what goes out so: the draft goes out whole.
   Such a reply goes only to you and those on the mail it answers (to anyone else, send it from Mail).
+- **A note named after a code** ("Gate PIN 4821") is `hidden-….md` to Claude instead of its file's name, which stays as it
+  is; it can still read, correct and move it, and the card says which note it is. Not hidden: a folder's name, and the file's
+  name where another tool gives it (the newest files, signals, a file's versions in the backup). Such a code is better in the text.
 - **It goes by patterns**, so a code written in an unusual way may get through, and now and then a number that isn't
   one is hidden.
 

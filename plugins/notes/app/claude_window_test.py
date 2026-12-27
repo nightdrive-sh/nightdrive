@@ -107,6 +107,19 @@ class ClaudeBeside(unittest.TestCase):
         ''')
         self.assertEqual(out, {"folder": "", "still": "Work/Plan.md"})
 
+    def test_a_link_by_claudes_own_id_of_a_note(self):
+        """A note whose name tells a code has another id for Claude (lib/aliases.py), which its links have"""
+        out, _ = self.play('''
+            then(() => true, () => {
+                sh("sh", "-c", 'mkdir -p "$1"; printf %s "$2" > "$1/aliases.json"', "sh",
+                   Quickshell.env("HOME") + "/.local/state/nightdrive/notes/claude",
+                   JSON.stringify({ "hidden-abcdefghijkl": "Gate PIN 4821.md" }))
+                win.openNote("Work/hidden-pppppppppppp.md"); out.still = ed.fileId })
+            then(() => still, () => { win.openNote("hidden-abcdefghijkl.md") })
+            then(() => ed.fileId === "Gate PIN 4821.md", () => { out.opened = true })
+        ''', {**FILES, "Gate PIN 4821.md": "# Gate PIN 4821\n"})
+        self.assertEqual(out, {"still": "Work/Plan.md", "opened": True})
+
     def test_the_list_makes_way(self):
         # 900 px, Notes' own width: the list makes way for Claude, and the search brings it back in Claude's place
         out, _ = self.play('''

@@ -73,6 +73,8 @@ class Route(unittest.TestCase):
         self.assertEqual(asked["locations"], [{"lat": 60.1709, "lon": 24.9414}, {"lat": 60.1868, "lon": 24.9271}])
         self.ask(FROM, TO)
         self.assertEqual(len(self.asked), 3, "the same again from the disk")
+        self.ask(FROM, TO, "--via", "60.18,24.93")
+        self.assertEqual(self.asked.clients, ["nightdrive.sh"] * 4, "the app's name, by stops too")
         self.assertEqual(valhalla.GAP, 1.1, "a request a second at most, on the public server")
 
     def test_refused(self):

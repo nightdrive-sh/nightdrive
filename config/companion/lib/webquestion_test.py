@@ -24,6 +24,7 @@ export const esc = String, toast = () => {}, sheet = () => {}, subscribe = () =>
     "compose.js": "export const compose = () => {};",
     "namedpics.js": "export const namedHTML = () => '';",
     "taskrefs.js": "export const linked = String;",
+    "returnto.js": "export const returning = () => {}, returningToo = () => {};",
     "markdown.js": "export const markdown = String, liftCommands = String;",
     "package.json": '{"type": "module"}',
 }

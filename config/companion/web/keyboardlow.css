@@ -15,7 +15,8 @@ html.kb-low .tk-app:is(.pmed, .paged) :is(.tk-pm, .tk-page).pm-kb {
 html.kb-low .pm-kb::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); }
 html.kb-low .pm-kb :is(.tp-bar, .tp-head, .tp-left, .tt-ask) { display: none; }
 html.kb-low .pm-kb .tp-right { padding-bottom: 0; gap: 6px; }
-/* The conversation gets what the field leaves: a line or two, or nothing. Not display: none, which would lose its place */
+/* The conversation gets what the field leaves: a line or two, or nothing. Not display: none, which would lose its place.
+   Working, its last line, would be all of it in place of the words */
 html.kb-low :is(.detail, .askview, .pm-kb) :is(.log, .tt-log) { padding-block: 0; border: 0; border-radius: 0; background: none; }
 html.kb-low :is(.detail, .askview, .pm-kb) :is(.cworking, .te-go) { display: none; }
 /* three lines at most; Picture first, as in a field untouched (writerow.css .rest) */

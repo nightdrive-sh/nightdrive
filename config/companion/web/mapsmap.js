@@ -152,15 +152,18 @@ export const marks = list => maps?.marks(list.map(p => ({ key: p.key, name: p.na
 export const layer = (name, given) => maps?.[name](given);
 export const go = view => maps?.go(view, 400, 1);
 export const picked = key => maps?.picked(key || "");
-// To a place, its middle where the card isn't: `cover` is what lies over the map, px { left, foot }
+// To a place, its middle where the card isn't: `cover` is what lies over the map, px { left, foot, top }
 export function toPlace(p, { wide, high }, cover, ms = 1200) {
   const v = M.placeView(p, Math.max(120, wide - cover.left - 60), Math.max(120, high - cover.foot - 120), map.view);
   if (v) maps?.go(beside(v, cover), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms, 1);
 }
-// To the whole of a box [west, south, east, north]
-export function toBox(box, { wide, high }, cover) {
-  const v = M.boxView(box, Math.max(120, wide - cover.left - 90), Math.max(120, high - cover.foot - 140));
-  if (v) maps?.go(beside({ ...v, zoom: Math.min(v.zoom, 16) }, cover), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1200, 1);
+// To the whole of a box [west, south, east, north]. here: where the device is, when that is in it: then the view isn't kept, as toHere's
+export function toBox(box, { wide, high }, cover, here = null) {
+  const v = M.boxView(box, Math.max(120, wide - cover.left - 90), Math.max(120, high - cover.foot - (cover.top || 0) - 110));
+  if (!v) return;
+  if (here && unkept) keepView();
+  maps?.go(beside({ ...v, zoom: Math.min(v.zoom, 16) }, cover), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1200, 1);
+  if (here) { went = here; size = { wide, high }; }
 }
 // To where the device is, the whole of what it is sure of in sight, as the desktop's MapView.toHere; → the view there.
 // most: no closer than this
@@ -175,7 +178,7 @@ export function toHere(at, { wide, high }, cover, most) {
   size = { wide, high };
   return to;
 }
-const beside = (v, cover) => M.pan(v, -cover.left / 2, cover.foot / 2);
+const beside = (v, cover) => M.pan(v, -cover.left / 2, (cover.foot - (cover.top || 0)) / 2);
 // A point tapped stays where it is, unless the card comes over it, or it is a list's and the map has been moved off it
 export function clear(at, { wide, high }, cover) {
   const o = M.offset(map.view, at.lng, at.lat);

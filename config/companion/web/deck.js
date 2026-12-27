@@ -18,6 +18,7 @@ import { onOff } from "./off.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
+import { returning } from "./returnto.js";
 
 const SECTIONS = [
   { id: "now", name: "Now playing", glyph: "audio-lines" },
@@ -95,7 +96,21 @@ addEventListener("popstate", () => {
   if (steps === 1) popPage(main, apply);
   else { if (steps > 1) dropPages(main); apply(); }
 });
-if (history.state?.deck) history.replaceState(null, "");    // a reload opens the page, not the view
+
+// Over the page's own Reload (returnto.js): the section and what is open over it. query: Search's, asked again
+returning("deck", {
+  on: s => !!s.deck,
+  now: () => view && ({ query: view.query, stack: view.stack.map(({ kind, albums, uri, album, id, name, shelf }) =>
+    ({ kind, uri, album, id, name, shelf, by: albums === true })) }),
+  open({ query, stack: [first, ...over] }) {
+    openDeck();
+    if (SECTIONS.some(s => s.id === first.kind)) view.stack = [{ kind: first.kind, albums: first.by }];
+    if (first.kind === "search") view.query = query;
+    render(true);
+    if (first.kind === "search" && query) find(query);
+    for (const p of over) p.kind === "album" ? openAlbum(p.uri, p.album) : openArtist(p.id, p.name, p.shelf);
+  },
+});
 
 function pick(id) {
   // a section's own page: the steps opened in the one before are let go of
@@ -118,12 +133,13 @@ function push(page) {
   });
 }
 
-async function openAlbum(uri) {
-  const page = { kind: "album", uri, album: albums.get(uri) || null, tracks: null };
+// was: what is known of it already, over a reload, when the library hasn't come yet
+async function openAlbum(uri, was = null) {
+  const page = { kind: "album", uri, album: albums.get(uri) || was, tracks: null };
   push(page);
   try {
     const got = await spotify("album", uri);
-    page.album = { ...got.album, ...albums.get(uri) };
+    page.album = { ...got.album, ...(albums.get(uri) || was) };
     page.tracks = got.tracks || [];
   } catch (e) { page.error = e.message; }
   render();

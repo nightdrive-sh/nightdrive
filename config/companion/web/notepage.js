@@ -73,10 +73,15 @@ async function again() {
 }
 again();
 
-// Before a reload the page itself asks for (app.js): the open note saved, if the computer answers soon
+// Before a reload the page itself asks for (newversion.js): the open note saved, if the computer answers soon
 export const beforeReload = () => Promise.race([save(), new Promise(done => setTimeout(done, 3000))]);
 
 export const current = () => cur;
+// A new note's words not saved anywhere yet, for the page's own Reload (notes.js)
+export function unsaved() {
+  const words = written(cur);
+  return wordless(words) ? {} : { key: cur.key, folder: cur.folder, words };
+}
 export const busy = () => !!cur && (cur.editing || cur.dirty || !!cur.conflict);
 
 export async function openNote(id) {
@@ -215,7 +220,10 @@ function state(text, bad = false) {
   if (el) { el.textContent = text; el.classList.toggle("bad", bad); }
 }
 
-function edit(on) {
+// Written in again, after the page's own Reload (notes.js). No keyboard comes up: only a tap brings iOS's
+export const editOn = () => edit(true, false);
+
+function edit(on, focus = true) {
   if (!cur) return;
   if (!on && cur.editing) {
     cur.text = pane.querySelector(".ntext").value;
@@ -228,7 +236,7 @@ function edit(on) {
   }
   cur.editing = on;
   render();
-  if (on) {
+  if (on && focus) {
     const ta = pane.querySelector(".ntext");
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);

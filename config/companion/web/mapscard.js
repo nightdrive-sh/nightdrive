@@ -3,7 +3,6 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { hhmm } from "./region.js";
-import { directionsHtml } from "./mapsdirections.js";
 import * as H from "./shared/Hours.js";
 
 const time = t => hhmm(t === "24:00" ? "00:00" : t);
@@ -30,8 +29,9 @@ const WHEEL = { yes: "Wheelchair accessible", limited: "Partly wheelchair access
 export const titled = (p, mine) => !mine || mine.name === p.name ? p : { ...p, name: mine.name, address: p.full?.length ? p.full : p.address };
 export const addressOf = p => (p.full?.length ? p.full : p.address || []).join(", ") || `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
 
-// mine: the saved one or the Location it is, or null; state: { busy, trouble, hours (the week shows) }; extra: more of its facts, as HTML
-export function cardHtml(found, mine, { busy, trouble, hours }, extra = "") {
+// mine: the saved one or the Location it is, or null; state: { busy, trouble, hours (the week shows) }; extra: more of its facts, acts: its first
+// buttons (mapswayview.js placeActs), both as HTML
+export function cardHtml(found, mine, { busy, trouble, hours }, extra = "", acts = "") {
   const p = titled(found, mine), d = found.details || {}, saved = !!mine?.saved, home = !saved && !!mine?.which;
   const kind = [saved && "Favourite", p.kind || (busy ? "Loading…" : ""), d.cuisine].filter(Boolean).join(" · ");
   const site = d.website || "";
@@ -41,8 +41,8 @@ export function cardHtml(found, mine, { busy, trouble, hours }, extra = "") {
   return `<div class="mv-grip"></div>
     <div class="mv-top"><div><h3>${esc(p.name)}</h3><p>${saved ? glyph("star") : ""}${esc(kind)}</p></div>
       <button class="af-tool" data-do="close" aria-label="Close">${glyph("x")}</button></div>
-    <div class="mv-acts">${directionsHtml(p)}
-      <button class="pill" data-do="${edit[0]}"${wait ? " disabled" : ""}>${glyph(edit[1])}<span>${edit[2]}</span></button></div>
+    <div class="mv-acts">${acts}
+      <button class="pill mv-which" data-do="${edit[0]}" aria-label="${edit[2]}"${wait ? " disabled" : ""}>${glyph(edit[1])}<span>${edit[2]}</span></button></div>
     <div class="mv-facts">
       ${trouble ? `<p class="mv-trouble">${esc(trouble)}</p>` : ""}
       ${fact("pencil-line", saved ? mine.note : "")}

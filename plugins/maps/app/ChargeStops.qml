@@ -2,6 +2,7 @@ import QtQuick
 import qs.kit
 import "MapMath.js" as M
 import "Stops.js" as Stops
+import "Suggest.js" as Suggest
 
 // The route's charging stops as the user takes them (#6060): the one whose tile is open on the map (ChargeTile, made with the first
 // one), and the proposed ones (ChargePlan) put on the route, all or one alone. The route's places are changed through Route, its Undo is RouteHands'.
@@ -72,8 +73,7 @@ Item {
         const wish = plan.wish, places = plan.places, before = route.places, trip = route.trip
         return () => { const run = hands.back(trip, before, () => otherwise(before)); return { action: "Undo", run: () => { run(); if (plan) plan.restore(wish, places) } } }
     }
-    // A place taken with a stop: by its name, or where both have the same one (ABC), by what it is
-    function words(near, s) { return near.name === s.name ? "its " + (near.what || "other place") : near.name }
+    function words(near, s) { return Suggest.named(near, s) }
     function accept() { if (proposed && ready) take(proposed) }
     function take(s, near) {
         const back = undo(before => s.old ? null : hands.dropNear(s, s.place, before))

@@ -17,6 +17,7 @@ UA = "NightdriveMaps/0.1 (+https://nightdrive.sh)"      # the app, never who use
 TIMEOUT = 10            # seconds
 LIMIT = 4 * 1024 * 1024
 KEEP = 400              # answers on the disk; past it the oldest quarter goes
+keeps = True            # off: what is asked has in it where the user's phone is (cli.py --unkept, `unkept` of suggest.py's and chargeplan.py's), and no answer goes to the disk, nor a part of the map read for it
 
 
 class Error(Exception):
@@ -41,6 +42,8 @@ def _read(path, age):
 
 
 def _write(path, data):
+    if not keeps:
+        return
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)      # what was searched for is the user's own
         part = path.with_suffix(f".{os.getpid()}")
@@ -95,9 +98,9 @@ def raw(url, service="map service"):
         raise Error(f"Can't connect to the {service}.") from e
 
 
-def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOUT, refused=None):
+def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOUT, refused=None, headers=None):
     """The JSON at base/path?params, from the disk when it is younger than `age` seconds. Without a network an older one
-    does too. refused(answer) gives the words for what the service says no to, None for the usual ones."""
+    does too. refused(answer) gives the words for what the service says no to, None for the usual ones. headers: more of them, beside the User-Agent."""
     url = f"{base.rstrip('/')}/{path}?{urlencode(params)}"
     kept = folder() / (hashlib.sha1(url.encode()).hexdigest() + ".json")
     data = _read(kept, age)
@@ -106,7 +109,7 @@ def get(base, path, params, age, gap=0, service="search service", timeout=TIMEOU
     if gap:
         _turn(base, gap)
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=timeout) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={**(headers or {}), "User-Agent": UA}), timeout=timeout) as r:
             data = json.loads(r.read(LIMIT))
     except urllib.error.HTTPError as e:
         if e.code == 429:

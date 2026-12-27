@@ -17,7 +17,9 @@ export function answerStart(log) {
     // first, so none is passed by unread. A log out of sight (another pane shows) is looked at once it is back
     look() {
       if (!log.clientHeight) return null;
-      const most = log.clientHeight - pad("paddingTop") - pad("paddingBottom"), old = [...(known || [])];
+      // Working under it (working.js) takes its part of what is in sight: the end would hide the first line for it
+      const foot = log.querySelector(".cworking")?.offsetHeight, under = foot ? foot + pad("rowGap") : 0;
+      const most = log.clientHeight - pad("paddingTop") - pad("paddingBottom") - under, old = [...(known || [])];
       // a log of another width (an iPad's panel, a phone turned) lays every message out anew: none of them came
       const learn = !known || log.offsetWidth !== width;
       let tall = null;

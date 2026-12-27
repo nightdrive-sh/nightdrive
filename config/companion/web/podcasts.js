@@ -20,6 +20,7 @@ import { episodePage, podcastPage, searchPage, settingsPage } from "./podcastpag
 import { askFor, forYouPage, lastAsked, onSuggested, playSuggested, suggestedEpisode, suggestedPodcast } from "./podcastsuggest.js";
 import { barHtml, letGo, nowHtml, playerAct, seekTo, seeking, tickPlayer } from "./podcastplayer.js";
 import { moveRows } from "./podcastmove.js";
+import { returning, until } from "./returnto.js";
 
 const LOOK_MS = 60000;          // the open view asks again this often; the app says itself when something changed
 const COMING_MS = 1500;         // … and while downloads or new episodes come
@@ -71,7 +72,25 @@ addEventListener("popstate", () => {
     popPage(main(), () => { view.stack.length = deep; section(); if (!current(open())) loadSoon(); });
   }
 });
-if (history.state?.podcasts) history.replaceState(null, "");    // a reload opens the page, not the view
+
+// Over the page's own Reload (returnto.js); found: words searched with Enter (one being written is returnscroll.js's)
+returning("podcasts", {
+  on: s => !!s.podcasts,
+  now: () => view && ({ section: view.section, stack: view.stack.map(p => p.podcast ? { podcast: p.podcast, all: p.all } : p),
+                playing: view.now, found: view.section === "search" && find.found ? find.words : "" }),
+  async open({ section: name, stack, playing, found }) {
+    openPodcasts();
+    if (name in NAMES) pick(name);
+    if (found) searchFor(found);
+    if (!await until(() => data.loaded) || !view) return;
+    for (const p of stack) {
+      if (p.episode) { openEpisode(p.episode); continue; }
+      openPodcast(p.podcast);
+      if (p.all) { top().all = true; render(); }
+    }
+    if (playing && data.now) openNow();
+  },
+});
 
 function shut() {
   if (!view) return;
@@ -140,6 +159,11 @@ function pick(name) {
   view.drawer(false);
   // Out of the pages in one step; popstate finds them closed already
   if (deep && history.state?.pod) history.go(-deep);
+}
+
+function openNow() {
+  history.pushState({ podcasts: true, pod: view.stack.length, playing: true }, "");
+  showNow(true);
 }
 
 function showNow(on) {
@@ -238,12 +262,16 @@ onPlace(() => { if (view) { tickPlayer(view.el); tickRows(view.el); } });
 
 const undo = (text, fn) => toast(text, false, { label: "Undo", run: fn });
 
-async function submit(e) {
+function submit(e) {
   e.preventDefault();
   const words = e.target.elements.q.value.trim();
   e.target.elements.q.blur();
   if (!words) return;
   if (e.target.matches(".pd-say")) return askFor(words);
+  searchFor(words);
+}
+
+async function searchFor(words) {
   // An address is a podcast's own, or Apple's page of one: read, and its page opened
   const address = /^(https?|feed|podcast|pcast):\/\//i.test(words) || /^[\w-]+(\.[\w-]+)+\/\S+$/.test(words);
   Object.assign(find, { words, busy: true, error: "", found: null });
@@ -277,7 +305,7 @@ function pressed(what, e, el) {
     if (what === "sug-unsubscribe") return unsubscribe(sug);
   }
   const p = top()?.podcast && pages.get(top().podcast);
-  if (what === "open-now") { history.pushState({ podcasts: true, pod: view.stack.length, playing: true }, ""); return showNow(true); }
+  if (what === "open-now") return openNow();
   if (what === "close-now") return back();
   if (what === "now-queue") { back(); return addEventListener("popstate", () => setTimeout(() => view && pick("queue")), { once: true }); }
   if (what === "now-episode") return openEpisode(data.now);

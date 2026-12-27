@@ -281,7 +281,8 @@ def environment(tool):
     """The server's environment, with the tool's commands first in PATH: the plugin's bin/ and this checkout's, so a
     worktree's server runs the worktree's commands; ~/.local/bin last, which a client may start us without."""
     env = dict(os.environ)
-    env.pop("NIGHTDRIVE_MCP_WITHIN", None)
+    for own in ("NIGHTDRIVE_MCP_WITHIN", "NIGHTDRIVE_MCP_LOGGED"):    # this call's alone, set below
+        env.pop(own, None)
     path = [p for p in env.get("PATH", "/usr/bin:/bin").split(os.pathsep) if p]
     first = [str(d) for d in (tool.dir / "bin", REPO / "bin") if d.is_dir()]
     local = str(Path.home() / ".local/bin")
@@ -301,6 +302,9 @@ def environment(tool):
     # named or changed, whatever its arguments have come to mean since they were weighed
     if getattr(tool, "inside", None):
         env["NIGHTDRIVE_MCP_WITHIN"] = json.dumps(tool.inside, ensure_ascii=False)
+    # An undo's or redo's command (undo.runnable): its words are the log's, a change's that was made, not a new call's
+    if getattr(tool, "logged", False):
+        env["NIGHTDRIVE_MCP_LOGGED"] = "1"
     # What its `card` command said for this call (confirm.facts), for the command to check it acts on that (#1866)
     said = getattr(tool, "said", None)
     if isinstance(said, dict):

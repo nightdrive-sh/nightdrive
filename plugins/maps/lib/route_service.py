@@ -29,13 +29,14 @@ def answer(places=2):
 
 
 def start(test):
-    """Runs until the test ends: its address, and what it was asked, [(path, request, User-Agent)]. asked.refuse: (HTTP
-    status, body) it says instead, asked.slow: seconds a way takes. It is Nominatim's address of any point too, which waits while asked.hold is cleared."""
+    """Runs until the test ends: its address, and what it was asked, [(path, request, User-Agent)]. asked.clients: each one's
+    X-Client-Id. asked.refuse: (HTTP status, body) it says instead, asked.slow: seconds a way takes. It is Nominatim's address of any point too, which waits while asked.hold is cleared."""
     class Asked(list):
         refuse = None
         slow = 0
         hold = threading.Event()
     asked = Asked()
+    asked.clients = []
     asked.hold.set()
 
     class Service(BaseHTTPRequestHandler):
@@ -46,6 +47,7 @@ def start(test):
                 self.say(200, ADDRESS)
                 return
             time.sleep(asked.slow)
+            asked.clients.append(self.headers["X-Client-Id"])
             asked.append((url.path, json.loads(parse_qs(url.query)["json"][0]), self.headers["User-Agent"]))
             self.say(*(asked.refuse or (200, answer(len(asked[-1][1]["locations"])))))
 

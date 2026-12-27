@@ -14,17 +14,29 @@ const NAMES = 4;          // tools named on a line before "…"
 
 // The log's lines as HTML: texts by text(e), steps gathered. live: the session is at work (or asks for a permission).
 // open: the keys of the folds you opened, kept by the view across its refreshes (detail.js), so one stays open as the
-// log moves on.
-export function logHTML(log, { live, open, text }) {
-  const out = [];
+// log moves on. held: the texts that showed, which aren't folded while one reads back (keptlines.js); this draw's newest
+// are added to it.
+export function logHTML(log, { live, open, text, held = new Set() }) {
+  const out = [], names = textNames(log);
   for (let i = 0; i < log.length;) {
     if (isPrompt(log[i])) { out.push(text(log[i])); i++; continue; }
     let j = i;
     while (j < log.length && !isPrompt(log[j])) j++;
-    out.push(turn(log, i, j, { live: live && j === log.length, open, text }));
+    out.push(turn(log, i, j, { live: live && j === log.length, open, text, held, names }));
     i = j;
   }
   return out.join("");
+}
+
+// Each text of Claude's as held knows it: the words, and which one of those alike
+function textNames(log) {
+  const count = new Map();
+  return log.map(e => {
+    if (e.kind === "tool") return "";
+    const n = (count.get(e.text) || 0) + 1;
+    count.set(e.text, n);
+    return `${n}|${e.text}`;
+  });
 }
 
 // An added card (addedcard.js, #4484) stands between turns as another session's message does, not folded into one: the
@@ -32,14 +44,22 @@ export function logHTML(log, { live, open, text }) {
 const isPrompt = e => (e.role === "user" && e.kind !== "tool") || e.kind === "added";
 
 // log[i..j): one turn. Everything before its newest text is folded; that text shows, and the steps after it as a run.
-function turn(log, i, j, { live, open, text }) {
+// Each text held shows too, with what came between two of them as it was: steps a run, those with a note among them folded.
+function turn(log, i, j, { live, open, text, held, names }) {
   let t = j - 1;
   while (t >= i && log[t].kind === "tool") t--;
-  const before = log.slice(i, Math.max(t, i));
   const out = [];
-  if (before.some(e => e.kind === "tool") && before.length > 1) out.push(fold(before, key(log, i), open, text));
-  else out.push(...before.map(e => e.kind === "tool" ? step(e, false) : text(e)));
-  if (t >= i) out.push(text(log[t]));
+  let from = i;
+  for (let k = i; k <= t; k++) {
+    if (k < t && !held.has(names[k])) continue;
+    const before = log.slice(from, k), steps = before.filter(e => e.kind === "tool").length;
+    if (from > i && steps && steps === before.length) out.push(run(before, key(log, from), { now: false, open }));
+    else if (steps && before.length > 1) out.push(fold(before, key(log, from), open, text));
+    else out.push(...before.map(e => e.kind === "tool" ? step(e, false) : text(e)));
+    out.push(text(log[k]));
+    held.add(names[k]);
+    from = k + 1;
+  }
   if (t + 1 < j) out.push(run(log.slice(t + 1, j), key(log, t + 1), { now: live, open }));
   return out.join("");
 }

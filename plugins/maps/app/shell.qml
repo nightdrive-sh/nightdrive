@@ -330,7 +330,7 @@ ShellRoot {
                 c: win.look
                 light: win.light
                 home: favourites.usual("home"); homeKnown: favourites.known
-                // The card at the left, or in a narrow window at the foot, over the map's credit
+                // The card at the left, or in a narrow window at the foot, over the map's © button
                 readonly property bool slim: width < 640
                 // The picked place's own mark is highlighted, a charging point's or a favourite's; the pin is for one that has none
                 pin: chargers.mark || services.mark || picked ? null : lookup.place
@@ -467,7 +467,7 @@ ShellRoot {
                     c: win.look
                     route: route; ideas: stops.ideas
                     visible: route.open && !keys.navShown && !(map.slim && card.visible)
-                    x: map.slim ? 12 : 16; y: map.height - (map.slim ? Math.max(60, map.creditRoom) : 60) - height
+                    x: map.slim ? 12 : 16; y: map.height - Math.max(60, map.creditRoom) - height
                     room: map.width - x - map.toolsRoom       // a low window has the buttons down to it
                     onOpened: keys.toSidebar()
                     onAddAsked: win.askStop(); onReturnAsked: stops.goBack(); onChargingAsked: charge.addAll()
@@ -643,10 +643,12 @@ ShellRoot {
             route.begin(route.pointAt({ lat: toLat, lng: toLng }))
             route.name(route.from)
         }
+        function creditsPress(): void { if (tests) { if (map.foot.open) map.foot.shut(); else map.foot.show(true) } }     // the © button's click
+        function handMove(lat: real, lng: real): void { if (tests) map.heard({ view: { lat: lat, lng: lng, zoom: map.view.zoom }, by: 0 }) }
         function back(): void { stops.goBack() }         // Return to start's click
         // Where it is and what it shows, as JSON
         function where(): string {
-            return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place,
+            return JSON.stringify(Object.assign({ drawn: map.drawn, credits: { open: map.foot.open, lines: map.foot.lines.length, room: map.creditRoom }, light: win.light, place: lookup.place,
                                                   chargers: { on: chargers.on, count: chargers.sites ? chargers.sites.length : -1, power: Prefs.power, plug: Prefs.plug, abroad: note.abroad, credits: chargers.credits.map(t => t.text), mark: chargers.mark, marks: tests ? (chargers.marks || []).slice(0, 20) : null,
                                                       trouble: chargers.trouble, card: chargers.card, beside: chargers.listed ? chargers.listed.map(p => [p.name, p.metres]) : null }, busy: lookup.busy,
                                                   favourite: win.favourite ? win.favourite.name : "", picked: map.picked, pin: !!map.pin, marks: map.marks.map(m => m.name), favourites: favourites.list.map(f => f.name),

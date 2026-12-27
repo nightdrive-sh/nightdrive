@@ -17,10 +17,12 @@ import os
 import re
 import secrets
 import sys
+import unicodedata
 from pathlib import Path
 
 import note_chat
-from store import NoteError
+from rename import split_head
+from store import NoteError, named_after, title_of
 
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config/mcp"))
 import mask  # noqa: E402  (after the path above)
@@ -29,15 +31,24 @@ MARKS = re.compile("|".join(re.escape(m) for m in (mask.CODE, mask.PASSWORD, mas
                                                    mask.EXPIRY, mask.SECRET, "[hidden]")) + r"|•••• ?\d*")
 FIRST, LAST = 0x100000, 0x10FFFD     # plane 16's private use: the held places
 OWN = re.compile(f"[{chr(FIRST)}-{chr(LAST)}]")
+TITLE = re.compile(r"(#{1,6}\s+)(.+?)(\s*#*\s*)")       # store.title_of's
+PIN = re.compile(r"(?<!\w)pin(?!\w)", re.I)
+WORD = re.compile(r"\w{3,}")
 BESIDE = 4          # characters on each side, on its line, that stay: digits joined to a number could show its end
 
 
 def shows_secrets():
-    """Whether Access gives Claude codes and passwords as they are (run.environment's choices)"""
-    try:
-        return json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS") or "{}").get("secrets") is True
-    except (ValueError, AttributeError):
-        return False
+    """Whether Access gives Claude the notes' codes and passwords as they are (run.environment's choices): Notes' own
+    tools have that choice as their area's, notes_open from Notes (its options_from), being of another area"""
+    def on(variable, *keys):
+        try:
+            value = json.loads(os.environ.get(variable) or "{}")
+            for k in keys:
+                value = value.get(k)
+        except (ValueError, AttributeError):
+            return False
+        return value is True
+    return on("NIGHTDRIVE_MCP_OPTIONS", "secrets") or on("NIGHTDRIVE_MCP_OPTIONS_FROM", "notes", "secrets")
 
 
 def rev(path, text, salt=None):
@@ -53,6 +64,14 @@ def rev(path, text, salt=None):
 
 def is_rev(given, path, text):
     return len(given) > 16 and hmac.compare_digest(given.encode(), rev(path, text, given[:16]).encode())
+
+
+def summed(text):
+    """A name for a text that Claude gets, though the text may have what is hidden from it in it"""
+    try:
+        return hmac.new(key(), text.encode(), hashlib.sha256).hexdigest()
+    except OSError:
+        return ""
 
 
 def key():
@@ -112,6 +131,42 @@ def spans(text):
         if wide[0] < wide[1] and shown[slice(*wide)] != m:
             out.append((m, *((where[a], where[b - 1] + 1) if a < b else (where[wide[0]],) * 2 for a, b in (wide, sure))))
     return out
+
+
+def name_as_read(name, number=True):
+    """A title or a file's name as Claude may read it alone. The number a taken name gets is put aside first, as "PIN
+    4821 2" doesn't look like a code; number False leaves it out of a name with something hidden"""
+    name = unicodedata.normalize("NFC", name)
+    said = mask.mask(name)
+    first, given = re.fullmatch(r"(.*?)( \d{1,3})?", name, re.S).groups()
+    if said != mask.visible(name) or not given:
+        return said
+    first = mask.mask(first)
+    return first if not number and first != mask.visible(name[:-len(given)]) else first + given
+
+
+def name_hides(name):
+    """Whether a title or a file's name has something hidden from Claude when read alone"""
+    return name_as_read(name) != mask.visible(unicodedata.normalize("NFC", name))
+
+
+def name_tells(name):
+    """Whether a file's name (without .md) is one Claude doesn't get. "pin" is PIN here, though not in a text: names that
+    differ by case are one (store.names_in), so "Gate pin 4821" would be numbered after a hidden "Gate PIN 4821" and tell
+    that a guess is right"""
+    return name_hides(name) or name_hides(PIN.sub("PIN", name))
+
+
+def titled(path, text, masked):
+    """(the note's title as Claude may read it, whether the file's name tells what is hidden: by itself, or having what the
+    title hides). masked: the text as read_as gives it, since the text may tell that a title is a code"""
+    # The number of a file named after a code would tell that another note has the same: one made with a guess, say
+    title = name_as_read(title_of(path, masked), number=title_of(path, masked) != path.stem)
+    real = mask.visible(unicodedata.normalize("NFC", title_of(path, mask.visible(text))))
+    if title == real or name_tells(path.stem):
+        return title, name_tells(path.stem)
+    name = unicodedata.normalize("NFC", path.stem)
+    return title, named_after(path, title_of(path, text)) or any(w in name for w in {*WORD.findall(real)} - {*WORD.findall(title)})
 
 
 class Hidden:
@@ -181,12 +236,19 @@ class Hidden:
 def findable(text):
     """What of the note's text a search of Claude's may find: the marks out too, as words of theirs ("hidden") would be
     found where the code has them and not elsewhere"""
-    if shows_secrets():
-        return text
-    words, marks = mask.pieces(text)
-    return "".join(w + MARKS.sub("\n", m) for w, m in zip(words, [*marks, ""]))
+    return text if shows_secrets() else MARKS.sub("\n", read_as(text))
 
 
 def read_as(text):
-    """A note's text as Claude may read it: whole, as what is a code is often told by the words before it."""
-    return text if shows_secrets() else mask.mask(text)
+    """A note's text as Claude may read it: whole, as what is a code is often told by the words before it, and its title
+    alone too, as the listing gives it"""
+    return text if shows_secrets() else with_title(mask.mask(text), name_as_read)
+
+
+def with_title(text, how):
+    """The text with its heading's words put through how, when they alone tell something hidden"""
+    lead, head, cr, rest = split_head(text)
+    m = TITLE.fullmatch(head)
+    if not m or not name_hides(m.group(2)):
+        return text
+    return f"{lead}{m.group(1)}{how(m.group(2))}{m.group(3)}{chr(13) if cr else ''}\n{rest}"

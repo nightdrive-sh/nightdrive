@@ -1,6 +1,6 @@
-"""What a session does now shows where its conversation goes on, as on the desktop (#5765): Working is the last line,
-between the log and the message field, not under the title, and goes when the turn ends; what it asks (a question, a
-permission) is a card in the same place, answered there. On a project manager's page, a task's Claude pane and a
+"""What a session does now shows where its conversation goes on, as on the desktop (#5765): Working is the log's last
+line, not under the title, scrolls with it (#6131) and goes when the turn ends, the view staying where it was; what it
+asks (a question, a permission) is a card between the log and the message field, answered there. On a project manager's page, a task's Claude pane and a
 session's own view, the demo's server in WebKit at a phone's size (WebKitGTK on Broadway, as webhomescroll_test.py).
 
     .github/ci/check.py --test config/companion/lib/webworking_test.py
@@ -76,14 +76,41 @@ SCRIPT = r"""
     area.blur(); area.dispatchEvent(new Event("blur"));
     return row;
   };
-  // root's Working line or card (what), between its log and its field, all on the screen
+  // root's Working, the log's last line, or its card (what) under the log, over its field, all on the screen
   const look = async (root, what, below) => {
     await drawn();
     const r = q => $(`${root} ${q}`).getBoundingClientRect(), log = r(".te-box"), it = r(what), under = r(below);
     const last = [...$(root).querySelectorAll(".te-box .msg, .te-box .steps")].pop()?.getBoundingClientRect();
-    return { order: log.bottom <= it.top + 1 && it.bottom <= under.top + 1, gap: Math.round(under.top - it.bottom),
+    const inLog = $(`${root} ${what}`) === $(`${root} .te-box`).firstElementChild.lastElementChild;
+    return { order: (inLog ? it.bottom : log.bottom) <= (inLog ? log.bottom : it.top) + 1 && it.bottom <= under.top + 1, inLog,
+             under: Math.round(under.top - log.bottom), gap: Math.round(inLog ? it.top - (last?.bottom ?? 0) : under.top - it.bottom),
              last: !!last && last.bottom <= it.top + 1 && last.bottom > log.top, log: Math.round(log.height),
              row: writing(root), fits: under.bottom <= innerHeight + 1, words: $(`${root} ${what}`).textContent.trim() };
+  };
+  // Scrolled up in root's log, then the turn ends (and goes on again): where the log is meanwhile
+  const readingBack = async root => {
+    const box = $(`${root} .te-box`).firstElementChild, gap = () => box.scrollHeight - box.scrollTop - box.clientHeight;
+    const by = { end: gap(), room: box.scrollHeight - box.clientHeight };
+    box.style.flex = "none"; box.style.height = "90px";      // the demo's thread is short: a log it doesn't fit in
+    await drawn(); await drawn();
+    by.short = gap();
+    box.scrollTop -= 100;      // more than the turn's end takes (Working, a step folded) and toend.js AT_END_PX
+    await drawn(); await drawn();
+    const was = box.scrollTop, there = () => box.querySelector(".cworking");
+    by.sight = there().getBoundingClientRect().top < box.getBoundingClientRect().bottom;
+    await now("ended"); await until("the end, read back", () => !there()); await drawn();
+    by.ended = box.scrollTop - was;
+    await now("working"); await until("Working, read back", there); await drawn();
+    by.working = box.scrollTop - was;
+    // at the end again: it stays there as Working goes and comes
+    box.scrollTop = box.scrollHeight;
+    await drawn(); await drawn();
+    await now("ended"); await until("the end, at the end", () => !there()); await drawn();
+    by.endedAtEnd = gap();
+    await now("working"); await until("Working, at the end", there); await drawn();
+    by.workingAtEnd = gap();
+    box.style.flex = box.style.height = "";
+    return by;
   };
   const out = {};
   await until("the home", () => $('[data-app="tasks"]') && $('[data-act="open"][data-id]'));
@@ -99,6 +126,7 @@ SCRIPT = r"""
   await until("its thread", () => $(`${pm} .tt-log .msg`));
   await until("Working", () => seen($(line)));
   out.pm = { ...await look(pm, ".cworking", ".wrow"), head: $(`${pm} .pm-head`).textContent, stop: seen($(`${pm} .tp-stop`)) };
+  out.pmBack = await readingBack(pm);
   await now("ended");
   await until("the turn's end", () => !seen($(line)));
   out.pmEnded = { stop: seen($(`${pm} .tp-stop`)), card: seen($(card)) };
@@ -136,6 +164,7 @@ SCRIPT = r"""
   await until("the session", () => $("body > .detail .log .msg"));
   await until("the session's Working", () => seen($("body > .detail .cworking")));
   out.session = { ...await look("body > .detail", ".cworking", ".dbottom"), head: $("body > .detail .dhead").textContent };
+  out.sessionBack = await readingBack("body > .detail");
   // The project manager's conversation opened from Sessions, not from Tasks
   dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "run-demo-pm" }, cancelable: true }));
   await until("the manager's session", () => $("body > .detail:not(.leaving) .dhead").textContent.includes("PM") && seen($("body > .detail:not(.leaving) .wrow")));
@@ -232,9 +261,9 @@ class WorkingLineTest(unittest.TestCase):
         return in_webkit(cls.port, SCRIPT)
 
     def under_the_log(self, s):
-        self.assertTrue(s["order"], s)              # the log, then it, then the field
+        self.assertTrue(s["order"], s)              # it, then the field
         self.assertTrue(s["last"], s)               # the newest line in sight right over it
-        self.assertLess(s["gap"], 30, s)
+        self.assertLess(s["gap"], 30, s)            # Working from the last message, a card from the field
         self.assertTrue(s["fits"], s)
         self.assertNotIn("Working", s["head"], s)
 
@@ -242,8 +271,18 @@ class WorkingLineTest(unittest.TestCase):
         for where in ("pm", "task", "session"):
             with self.subTest(where):
                 self.under_the_log(self.seen[where])
+                self.assertTrue(self.seen[where]["inLog"], self.seen[where])
+                self.assertLess(self.seen[where]["under"], 20, self.seen[where])       # no room kept for it over the field
                 self.assertTrue(self.seen[where]["words"].endswith("Working"))     # after its glyph
         self.assertTrue(self.seen["pm"]["stop"])
+
+    def test_it_scrolls_with_the_conversation(self):
+        for where in ("pmBack", "sessionBack"):
+            with self.subTest(where):
+                s = self.seen[where]
+                self.assertFalse(s["sight"], s)
+                for k in ("ended", "working", "short", "endedAtEnd", "workingAtEnd"):
+                    self.assertLess(abs(s[k]), 2, (k, s))
 
     def test_the_buttons_are_under_the_words(self):
         for where in ("pm", "task", "session"):

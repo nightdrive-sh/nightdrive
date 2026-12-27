@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 import "Stops.js" as Stops
+import "Suggest.js" as Suggest
 
 // A stop suggested on the open route (#6062): a press of Charge, Food or Cafe (lib/suggest.json) in AddStop's menu asks lib/suggest.py for one good
 // place and a few others, and it opens on the map as a charging stop does (SuggestTile). Nothing goes on the route before Accept. A place beside
@@ -73,20 +74,8 @@ Item {
     }
     onPlanChanged: if (waits) go()
 
-    // Where among the route's places a stop of the plan is that is on it already
-    function placeOf(s) { return s.place - plan.stops.filter(o => !o.old && o.place < s.place).length }
-    // The stops to charge at, as suggest.py's Trip takes them: the plan's, or those on the route
-    function charges() {
-        if (!plan || !route.charge) return []
-        if (plan.found) return plan.stops.map(s => ({ lat: s.lat, lng: s.lng, name: s.name, at: s.by.at, metres: s.metres, seconds: s.seconds, place: s.old ? placeOf(s) : null, to: s.leave, kw: s.kw }))
-        const there = route.charge.there || [], out = []
-        let at = 0, metres = 0
-        route.places.forEach((p, i) => {
-            if (i) { at += route.way.parts[i - 1].seconds; metres += route.way.parts[i - 1].metres }
-            if (p.charge && there[i]) out.push(Object.assign({ name: p.name, at: at, metres: metres, seconds: there[i].seconds, place: i, to: p.charge.to, kw: p.charge.kw }, hands.chargers.spot(p)))
-        })
-        return out
-    }
+    // The stops to charge at, as suggest.py's Trip takes them
+    function charges() { return !plan || !route.charge ? [] : Suggest.charges(plan.found ? plan.stops : null, route.places, route.way.parts, route.charge.there) }
     function asked(more) {
         return [JSON.stringify(Object.assign({ kind: kind.id, places: route.places.map(p => ({ lat: p.lat, lng: p.lng })), way: route.index, hold: route.picked.hold, mode: route.mode, charges: charges(), lang: hands.lookup.lang,
                                                values: route.charged ? Prefs.carValues : undefined, connector: Prefs.car ? "" : Prefs.plug }, more))]
@@ -106,9 +95,8 @@ Item {
     // Earlier (-1) or later (1) on the way than the open one
     function shift(d) {
         if (!place || busy) return false
-        const step = Math.max(600, Math.min(2700, route.way.seconds * 0.12)), gap = Math.max(300, route.way.seconds * 0.03)
         turn = d
-        ask(d < 0 ? { at: Math.max(0, place.at - step), before: place.at - gap } : { at: place.at + step, after: place.at + gap })
+        ask(Suggest.shifted(place, route.way.seconds, d))
         return true
     }
     // One of the others in the open one's place. It was told as thought: what it really adds is asked now
@@ -128,7 +116,7 @@ Item {
     function pickId(id) { const row = [place].concat(others).find(p => p && p.id === id); if (row) pick(row); return !!row }
     function change() { if (!place) return false; tile.made().change(); return true }
 
-    function bare(p) { const q = {}; for (const k of ["id", "name", "kind", "glyph", "lat", "lng", "address", "full", "brief", "cc", "zoom", "box"]) q[k] = p[k]; return q }
+    function bare(p) { return Suggest.bare(p) }
     function accept() {
         const p = place
         if (!p || !ready) return
@@ -143,7 +131,7 @@ Item {
     // With the charging stop it is beside: proposed yet, that is what goes on the route
     function along(p) {
         const near = Object.assign(bare(p), { glyph: kind.glyph, what: kind.one, metres: p.charge.metres }), at = p.charge
-        const s = plan && plan.found ? plan.stops.find(s => route.same(s, at) && (s.old ? placeOf(s) === at.place : at.place === null && s.by.at === p.at)) : null
+        const s = plan && plan.found ? plan.stops.find(s => route.same(s, at) && (s.old ? Suggest.placeOf(plan.stops, s) === at.place : at.place === null && s.by.at === p.at)) : null
         drop()
         if (s) { charge.take(s, near); return }
         const trip = route.trip, before = route.places
