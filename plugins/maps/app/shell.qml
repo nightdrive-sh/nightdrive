@@ -11,7 +11,7 @@ import "Stops.js" as Stops
 // WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar
 // (its rows SideRows, each list a FoldList: Favourites, kept by Favourites and saved with FavouritePanel, first of them Home and Work, asked for with HomeWorkCard; and Recents; their right click's menu PlaceMenu; a route's places, ways and steps, from Route, the way picked of them kept by RoutePick, changed by RouteHands, listed by RouteRows, what is under the ways by RouteFolds);
 // the electric car CarPanel, what is left in it on a route Charge.js, where to charge ChargePlan (shown by ChargeProposal, its stops taken by ChargeStops, one opened on the map ChargeTile); a stop suggested SuggestStops, made by RouteHands;
-// where this computer is Here (asked for by HereAsk, its words HereCard); ⌘K's menu PlaceJump; services of a kind in view Services (their list ServiceList, over the map ServiceBar);
+// the routes saved SavedRoutes (the open one of them RouteKeep, named in RouteNamePanel, what has changed on it RouteNews); where this computer is Here (asked for by HereAsk, its words HereCard); ⌘K's menu PlaceJump; services of a kind in view Services (their list ServiceList, over the map ServiceBar);
 // the charging points Chargers (their choices ChargerFilter, their words ChargerNote); the traffic's disturbances Traffic (one opened TrafficTile, a route's RouteTraffic); this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
@@ -49,10 +49,10 @@ ShellRoot {
 
         // Favourites -------------------------------------------------------------------------------------------------
         readonly property var favourite: rows.favourite
-        readonly property SideRows rows: SideRows { favourites: favourites; lookup: lookup; route: route; blank: win.blank }
+        readonly property SideRows rows: SideRows { favourites: favourites; lookup: lookup; route: route; trips: trips; blank: win.blank }
         readonly property Item finder: address.visible ? address.finder : search      // the search in use
         property string blank: ""           // "home" or "work" without an address, whose row the keys are on: ⏎ asks for it
-        Connections { target: lookup; function onPlaceChanged() { if (lookup.place) win.blank = "" } }
+        Connections { target: lookup; function onPlaceChanged() { if (lookup.place) win.blank = win.rows.trip = "" } }
         property int pointed: -1            // while a route's end is picked: the row the keys are on, given by ⏎
         readonly property int navCount: services.on ? services.list.length : nav.steps ? stops.rows.count : rows.count
         readonly property int navIndex: {
@@ -68,7 +68,8 @@ ShellRoot {
             if (route.open) { stops.rows.go(i); return }
             rows.stood = row && !p ? row.list.name : ""
             blank = p && p.empty ? p.which : ""
-            if (blank) lookup.close()
+            rows.trip = p && p.places ? p.key : ""
+            if (blank || rows.trip) lookup.close()
             else if (p && row.list === rows.saved) goFavourite(p)
             else if (p) lookup.pick(p, true)
         }
@@ -153,8 +154,13 @@ ShellRoot {
             else { lookup.set(p); lookup.read() }
             if (clicked) map.clear(p); else map.toPlace(lookup.place)
         }
-        // Save, or a saved one's name, icon and note
+        // The saved route the keys are on in the sidebar, or null
+        readonly property var onTrip: !route.open && !lookup.place && rows.trip ? trips.list.find(d => d.key === rows.trip) || null : null
+        function openTrip(d) { rows.trip = blank = ""; keep.open(d) }
+        // Save, or a saved one's name, icon and note; with no place on the card, the open route or the saved one the keys are on
         function keepPlace() {
+            if (onTrip) { keep.ask(onTrip); return }
+            if (!lookup.place && route.open && !route.picking && !services.on) { keep.ask(null); return }
             if (!lookup.place && blank && !route.open) { askAddress(blank); return }
             if (!lookup.place) return keys.pass
             if (favourite && !favourite.saved && favourite.which) { askAddress(favourite.which); return }
@@ -187,6 +193,7 @@ ShellRoot {
         }
         // A row of the sidebar's: a favourite has a key
         function drop(p) {
+            if (p.places) { keep.remove(p); return }
             if (p.key) { unsave(p); return }
             const at = lookup.recents.findIndex(r => lookup.same(r, p))
             if (at >= 0) forget([at], "Removed from Recents")
@@ -213,6 +220,12 @@ ShellRoot {
         }
         Lookup { id: lookup; onShown: p => map.toPlace(p) }
         Favourites { id: favourites; lookup: lookup; onFailed: why => toast.show(why, { danger: true }) }
+        SavedRoutes { id: trips; favourites: favourites; onFailed: why => toast.show(why, { danger: true }) }
+        RouteKeep {
+            id: keep
+            route: route; saved: trips; hands: stops; toast: toast; under: content.parent; look: win.look; behind: content
+            onClosed: if (keys.navShown && !keys.listShown) nav.forceActiveFocus(); else map.forceActiveFocus()
+        }
         Route {
             id: route
             lookup: lookup
@@ -259,7 +272,7 @@ ShellRoot {
                 })
                 navDoes: ({
                     "delete": i => win.dropRow(i), views: i => keys.does.views(i), rename: () => win.rows.onMore ? keys.pass : win.keepPlace(),
-                    open: i => { if (nav.steps && stops.rows.enter()) return; if (nav.own && !route.open && win.rows.onMore) { win.enterMore(); return } if (win.blank && !route.open) { win.askAddress(win.blank); return } if (!route.picking || win.pointed < 0) return keys.pass; win.goNav(win.pointed) }
+                    open: i => { if (nav.steps && stops.rows.enter()) return; if (win.onTrip) { win.openTrip(win.onTrip); return } if (nav.own && !route.open && win.rows.onMore) { win.enterMore(); return } if (win.blank && !route.open) { win.askAddress(win.blank); return } if (!route.picking || win.pointed < 0) return keys.pass; win.goNav(win.pointed) }
                 })
                 own: Object.assign({
                     f: () => win.keepPlace(),
@@ -287,7 +300,7 @@ ShellRoot {
                     "⇧C": () => { if (!chargers.on) return keys.pass; chargers.turnPlug() }
                 }, stops.suggestKeys)
                 // The route's two in the sidebar too, where its switch and button are
-                navOwn: Object.assign({ "⌥↑": () => stops.move(-1) || nav.own && win.rows.step(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) || nav.own && win.rows.step(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], "⇧X": own["⇧X"], e: own.e, "⇧S": own["⇧S"], "⇧T": own["⇧T"], "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] }, stops.suggestKeys)
+                navOwn: Object.assign({ f: own.f, "⌥↑": () => stops.move(-1) || nav.own && win.rows.step(-1) ? undefined : keys.pass, "⌥↓": () => stops.move(1) || nav.own && win.rows.step(1) ? undefined : keys.pass, "⇧H": own["⇧H"], "⇧L": own["⇧L"], m: own.m, b: own.b, "<": own["<"], ">": own[">"], "⇧W": own["⇧W"], "⇧N": own["⇧N"], "⇧X": own["⇧X"], e: own.e, "⇧S": own["⇧S"], "⇧T": own["⇧T"], "⇧P": own["⇧P"], "⇧C": own["⇧C"], a: own.a, "⇧O": own["⇧O"] }, stops.suggestKeys)
                 ownRepeats: ["+", "=", "-", "⌘+", "⌘=", "⌘-"]
             }
 
@@ -298,11 +311,12 @@ ShellRoot {
                 Layout.fillWidth: keys.onePane
                 z: 1
                 c: win.look
-                favourites: favourites; rows: win.rows; route: route; index: win.navIndex
+                favourites: favourites; rows: win.rows; route: route; keep: keep; index: win.navIndex
+                onSaveAsked: keep.ask(null)
                 onFocusChanged: if (!focus) win.rows.stood = ""
                 chargers: chargers; routeRows: stops.rows; services: services; ideas: stops.ideas; traffic: traffic
                 onRoutePicked: (kind, i) => { stops.rows.click(kind, i); if (keys.onePane) keys.toList() }
-                onPicked: i => { win.goNav(i); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
+                onPicked: i => { win.goNav(i); if (win.onTrip) win.openTrip(win.onTrip); if (services.on && lookup.place) lookup.remember(lookup.place); if (win.blank && !route.open) win.askAddress(win.blank); else if (keys.onePane) keys.toList() }
                 onStopRemoved: i => stops.remove(i); onStopAsked: win.askStop(); onReturnAsked: stops.goBack(); onChargingAsked: charge.addAll()
                 onTurned: list => { win.rows.stood = ""; win.rows.turn(list) }
                 onMenuAsked: (p, recent, at) => menu.made().openFor(p, recent, nav, nav.mapFromItem(null, at.x, at.y))
@@ -470,13 +484,14 @@ ShellRoot {
                     routes: !route.open
                     offers: route.picking ? (route.picking === "from" ? [{ name: "My location", kind: "", brief: "", glyph: "locate-fixed", here: true, lat: 0, lng: 0 }] : []).concat(favourites.list.filter(f => f.which && !route.unfit(f))) : []
                     kinds: route.picking ? [] : services.kinds; kindsOf: route.picking ? null : services.named; kindUse: kindUse
+                    tripsOf: route.picking ? null : trips.named; onTripPicked: d => { keys.toList(); win.openTrip(d) }
                     onKindPicked: kind => { kindUse.count(kind); win.startServices(kind) }
                     onRouteAsked: stops.start(null)
                     onPicked: place => { if (route.picking) { stops.give(place); return } keys.toList(); if (place.key) win.goFavourite(place); else lookup.pick(place) }
                 }
             }
         }
-        PlaceJump { id: jump; c: win.look; win: win; keys: keys; search: search; favourites: favourites; services: services; kindUse: kindUse; route: route }
+        PlaceJump { id: jump; c: win.look; win: win; keys: keys; search: search; favourites: favourites; trips: trips; services: services; kindUse: kindUse; route: route }
         // Made when first opened: hidden at the start, they would only hold up the first frame
         AppLater {
             id: menu
@@ -484,7 +499,8 @@ ShellRoot {
             PlaceMenu {
                 c: win.look
                 onAddressAsked: which => win.askAddress(which)
-                onEdited: f => panel.made().begin(f)
+                onEdited: f => f.places ? keep.ask(f) : panel.made().begin(f)
+                onOpened: d => win.openTrip(d)
                 onPlaceAsked: f => win.makePlace(f)
                 onRemoved: p => win.drop(p)
                 onCleared: win.forget(lookup.recents.map((r, i) => i), "Recents cleared")
@@ -549,7 +565,7 @@ ShellRoot {
         id: place
         name: "maps"
         readonly property var closed: ({ view: map.told, shade: win.shade, mode: route.mode, chargers: chargers.everywhere, traffic: traffic.on })
-        state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept, side: stops.rows.side, service: services.on ? services.kind.id : "" }, closed)
+        state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null, route: route.kept, saved: keep.key, side: stops.rows.side, service: services.on ? services.kind.id : "" }, closed)
         rest: closed
         onLoaded: kept => {
             if (kept) {
@@ -561,6 +577,7 @@ ShellRoot {
             map.place(kept ? kept.view : null)
             traffic.ready = true
             if (kept) route.restore(kept.route)
+            if (route.open && typeof kept.saved === "string") keep.key = kept.saved
             if (route.open && stops.rows.sides.includes(kept.side)) stops.rows.side = kept.side
             if (kept && kept.service && !route.picking) Qt.callLater(() => services.begin(kept.service))
             if (kept && kept.place) { lookup.set(kept.place); lookup.read() }
@@ -594,6 +611,8 @@ ShellRoot {
             // Until favourites.py has answered the list is the last time's, and p is newer: the Launcher has just read it
             if (p.key) win.goFavourite(favourites.loaded && favourites.list.find(f => f.key === p.key) || p); else lookup.pick(p)
         }
+        // `maps routes open NAME`: a saved route, by its name or key
+        function trip(which: string): void { if (route.picking) route.cancel(); keys.toList(); keep.openNamed(which) }
         function openSettings(): void { settings.made().open() }
         // The panel of the user's electric car
         function openCar(): void { car.made().begin() }
@@ -635,7 +654,7 @@ ShellRoot {
                                                   services: services.told(tests), traffic: traffic.told(tests),
                                                   // Where the user is never comes out here, only what is said of it; nor the view that shows it (map.told)
                                                   here: { busy: here.busy, asks: here.service, words: here.words, shown: !!here.spot, place: here.spot ? here.spot.place : "" }, found: win.finder.open ? win.finder.shown.map(p => p.name) : [], index: win.finder.index,
-                                                  route: route.open ? stops.told() : null }, tests ? map.view : map.told))
+                                                  route: route.open ? stops.told() : null, saved: route.open ? keep.told() : null, routes: trips.list.map(d => d.name) }, tests ? map.view : map.told))
         }
     }
     AppReload {}

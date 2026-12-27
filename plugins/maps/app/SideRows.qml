@@ -1,12 +1,14 @@
 import QtQuick
 
-// The sidebar's places as one list to the keys: Favourites, then Recents, each folded when it is long (FoldList). The keys only pass
+// The sidebar's places as one list to the keys: Favourites, the saved routes, then Recents, each folded when it is long (FoldList). The keys only pass
 // over a list's More…, and ⏎ opens it.
 QtObject {
     id: root
     required property QtObject favourites
     required property QtObject lookup
     required property QtObject route
+    required property QtObject trips    // SavedRoutes
+    property string trip: ""            // the key of the saved route the keys are on: going past one doesn't open it
     property string blank: ""           // shell.qml's: Home or Work without an address, which the keys are on
 
     readonly property var favourite: favourites.of(lookup.place)
@@ -18,6 +20,13 @@ QtObject {
         all: root.route.open ? root.favourites.list : root.favourites.rows
         current: root.blank && !root.lookup.place ? all.findIndex(f => f.empty && f.which === root.blank) : root.favourite ? all.indexOf(root.favourite) : -1
     }
+    // Not over an open route: one of its places is picked from the rows then
+    readonly property FoldList routes: FoldList {
+        name: "routes"
+        most: 5
+        all: root.route.open ? [] : root.trips.list
+        current: root.trip && !root.lookup.place ? all.findIndex(d => d.key === root.trip) : -1
+    }
     // Without those that are favourites, which have their row over them
     readonly property FoldList late: FoldList {
         name: "recents"
@@ -25,7 +34,7 @@ QtObject {
         all: root.lookup.recents.filter(r => !root.favourites.of(r))
         current: root.lookup.place && !root.favourite ? all.findIndex(r => root.lookup.same(r, root.lookup.place)) : -1
     }
-    readonly property var lists: [saved, late]
+    readonly property var lists: [saved, routes, late]
     readonly property int count: lists.reduce((n, l) => n + l.count, 0)
     property string stood: ""           // the list whose More… the keys went to, and onMore while that row is there: a sync may take it
     readonly property string onMore: lists.some(l => l.name === stood && l.more) ? stood : ""

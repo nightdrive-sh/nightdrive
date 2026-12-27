@@ -160,7 +160,7 @@ class ChargeStops(unittest.TestCase):
             self.asked.states[p] = ["CHARGING", 60]
         app.proc.kill()
         app.proc.wait()
-        for f in (app.home / ".cache/nightdrive/maps/chargers").glob("states.json"):
+        for f in (app.home / ".cache/nightdrive/maps/chargers").glob("*states.json"):
             f.unlink()
         app.start()
         app.until(lambda s: (self.route(app) or {}).get("plan") and self.route(app)["plan"]["stops"])

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// Beside the map: Favourites (the places saved, and your Places), and under them the places looked up last that aren't among
+// Beside the map: Favourites (the places saved, and your Places), the routes saved, and under them the places looked up last that aren't among
 // them. Each row goes there; a long list folds, and a favourite is dragged to its place. What the rows are is SideRows'. With a route open its places are
 // on top (RoutePane), and while services are searched for they have the sidebar (ServiceList); its places, ways and what is under them are the rows then (RouteRows),
 // but while a place is picked, when these give one.
@@ -21,6 +21,8 @@ AppSidebar {
     readonly property bool serving: services.on
     readonly property bool steps: route.open && !route.picking && !serving
     readonly property bool own: !steps && !serving      // Favourites and Recents show
+    property QtObject keep: null        // RouteKeep
+    signal saveAsked()                  // the open route
     property int index: -1              // the row picked, in both
     signal stopRemoved(int index)       // one of the route's places
     signal stopAsked()                  // another is wanted
@@ -32,7 +34,16 @@ AppSidebar {
     title: "Maps"
     headed: !route.open || serving                 // a route's ends are no heading
     titleRightMargin: 1 + c.inset
-    titleItems: AppIconButton { visible: root.route.open && !root.serving; c: root.c; glyph: "x"; tip: "Close route"; keys: "Esc"; tipAlign: "right"; onClicked: root.route.close() }
+    titleItems: [
+        AppIconButton {
+            readonly property bool same: !!root.keep && root.keep.doc !== null && !root.keep.altered
+            visible: root.steps
+            c: root.c; glyph: same ? "bookmark-check" : "bookmark"; tip: same ? "Rename or remove the saved route" : root.keep && root.keep.doc ? "Save the changes" : "Save route"
+            keys: "f"; tipAlign: "right"
+            onClicked: root.saveAsked()
+        },
+        AppIconButton { visible: root.route.open && !root.serving; c: root.c; glyph: "x"; tip: "Close route"; keys: "Esc"; tipAlign: "right"; onClicked: root.route.close() }
+    ]
 
     component Row: ColumnLayout {
         id: entry
@@ -151,7 +162,7 @@ AppSidebar {
     Part {
         shows: root.route.open && !root.serving
         sourceComponent: RoutePane {
-            c: root.c; route: root.route; ideas: root.ideas; traffic: root.traffic; chargers: root.chargers; rows: root.routeRows
+            c: root.c; route: root.route; ideas: root.ideas; traffic: root.traffic; chargers: root.chargers; rows: root.routeRows; keep: root.keep
             active: root.activeFocus; wide: root.width > 400
             onShown: (kind, i) => root.routePicked(kind, i)
             onTurned: which => root.routeRows.turn(which)
@@ -173,6 +184,12 @@ AppSidebar {
         title: "No favourites yet."
         text: "Save a place with f to see it here."
     }
+    AppNavSection { visible: root.own && root.rows.routes.all.length > 0; c: root.c; text: "Routes" }
+    Repeater {
+        model: root.own ? root.rows.routes.rows : []
+        delegate: Row { list: root.rows.routes }
+    }
+    More { list: root.rows.routes }
     AppNavSection { visible: root.own; c: root.c; text: "Recents" }
     Repeater {
         model: root.own ? root.rows.late.rows : []

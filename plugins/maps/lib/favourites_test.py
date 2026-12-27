@@ -127,7 +127,10 @@ class Command(Home):
         self.addCleanup(p.stdout.close)
         self.addCleanup(p.wait)
         self.addCleanup(p.kill)
-        names = lambda: [f["name"] for f in json.loads(p.stdout.readline())]     # noqa: E731
+
+        def names():        # the saved routes' line is savedroutes_test.py's
+            told = json.loads(p.stdout.readline())
+            return [f["name"] for f in told] if isinstance(told, list) else names()
         self.assertEqual(names(), [])
         f = self.ask("save", given=CAFE)["saved"]       # its folder is made only now
         self.assertEqual(names(), ["Café Å"])

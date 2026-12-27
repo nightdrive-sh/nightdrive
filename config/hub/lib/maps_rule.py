@@ -6,6 +6,8 @@
   the other (favstore.merge). Notes too long for one: the Hub's stays, this side is put aside (the default).
 - order.json is the order the user has put them in (plugins/maps/lib/favorder.py): the later one, with what only the other
   has in it.
+- route-KEY.json is a saved route (plugins/maps/lib/routestore.py), by a key made up when it was saved. Its name and the route
+  itself are merged apart, each the side's that changed it, or the later one's.
 - The sync reads and writes under Maps' own lock, and the files are private (mode 600).
 - A file that isn't a favourite (cut off, edited by hand) is neither sent nor taken: `nightdrive hub status` says so.
 - One removed on another computer goes to the Hub's trash here (the default). The last one removed empties the folder on
@@ -23,6 +25,7 @@ REPO = Path(__file__).resolve().parents[3]       # resolve(): ~/.config/hub is a
 PLUGINS_ON = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive/plugins"
 
 favorder = apps.plugin_module(REPO / "plugins/maps/lib", "favorder")
+routestore = apps.plugin_module(REPO / "plugins/maps/lib", "routestore")
 store = favorder.store
 file_lock = apps.plugin_module(REPO / "plugins/tasks/lib", "file_lock")
 
@@ -36,8 +39,11 @@ def wanted():
     return store.root().is_dir()
 
 
-def key_of(path):
-    return path.removesuffix(".json")
+def of(path):
+    """(the module whose file it is, favstore or routestore, its key), None for no file of theirs"""
+    route = routestore.NAME.fullmatch(path)
+    key = route[1] if route else path.removesuffix(".json")
+    return (routestore if route else store, key) if route or path.endswith(".json") and store.KEY.fullmatch(key) else None
 
 
 class MapsRule(apps.Rule):
@@ -51,7 +57,7 @@ class MapsRule(apps.Rule):
         return str(store.root())
 
     def accept(self, path):
-        return path == favorder.NAME or path.endswith(".json") and bool(store.KEY.fullmatch(key_of(path)))
+        return path == favorder.NAME or of(path) is not None
 
     def keeps_base(self, path):
         return self.accept(path)
@@ -63,13 +69,13 @@ class MapsRule(apps.Rule):
                 return mine if m else None
             both = favorder.merge(m, t)
             return theirs if both == t else favorder.dump(both).encode("utf-8")
-        key = key_of(path)
-        m, t = store.parse(mine, key), store.parse(theirs, key)
+        kind, key = of(path)
+        m, t = kind.parse(mine, key), kind.parse(theirs, key)
         if m and not t:
-            return mine     # the Hub's isn't a favourite (refuses): this side's goes over it, as the Hub keeps every version
+            return mine     # the Hub's isn't one (refuses): this side's goes over it, as the Hub keeps every version
         if not m:
             return None
-        both = store.merge(store.parse(base, key) if base is not None else None, m, t)
+        both = kind.merge(kind.parse(base, key) if base is not None else None, m, t)
         if not both:
             return None
         return theirs if both == t else store.dump(both).encode("utf-8")
@@ -77,7 +83,8 @@ class MapsRule(apps.Rule):
     def refuses(self, path, data):
         if path == favorder.NAME:
             return None if favorder.parse(data) else "it isn't an order Maps can read"
-        return None if store.parse(data, key_of(path)) else "it isn't a place Maps can read"
+        kind, key = of(path)
+        return None if kind.parse(data, key) else "it isn't a %s Maps can read" % ("route" if kind is routestore else "place")
 
     def locked(self):
         # Maps' own flock (favstore.locked), here counted when taken again inside. The folder first, as Maps makes it: the

@@ -13,7 +13,8 @@ list. The window reads and changes them through this; `maps favourites` (bin/map
   favourites address home|work  gives it the address in the JSON {lat, lng, address, move} (homework.py). → {undo, all}
   favourites noaddress home|work      takes it away. → {undo, all}
   favourites back               either undone, undo given as JSON → {all}
-  favourites watch              the list as a line of JSON, now and after each change, by the Hub's sync too
+  favourites watch              the list as a line of JSON, now and after each change, by the Hub's sync too; and the saved routes
+                                (routestore.py), which are in the same folder, as {routes}
 
 A favourite is favstore.py's file with saved: true, and place: the name of the Place it is as well, "" for none. A Place that
 isn't a favourite has saved: false and the key place:NAME; it is changed in Settings › Network › Locations. Home and Work come
@@ -30,6 +31,7 @@ from pathlib import Path
 
 import favorder
 import favstore as store
+import routestore
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPTS = REPO / "config/hypr/scripts"
@@ -166,10 +168,10 @@ def make_place(key):
     return before
 
 
-def keep(line):
+def keep(line, name="favourites.json"):
     """The list as it is, for the window's first frame the next time (Favourites.qml): in a file of the user's alone, as the
     favourites themselves are. Without it the window only waits for the list."""
-    path = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "maps/favourites.json"
+    path = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "maps" / name
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists() or path.read_text(encoding="utf-8") != line:
@@ -182,13 +184,14 @@ def watch():
     folderwatch.end_with_parent()
     trees = [folderwatch.Tree(store.root()), folderwatch.Tree(Path(places.path()).parent)]
     there = [t.setup() for t in trees]
-    said = None
+    said = {}
     while True:
-        line = json.dumps(every(), ensure_ascii=False)
-        if line != said:
-            print(line, flush=True)
-            said = line
-            keep(line)
+        for name, tell in (("favourites.json", every), ("routes.json", lambda: {"routes": routestore.every()})):
+            line = json.dumps(tell(), ensure_ascii=False)
+            if line != said.get(name):
+                print(line, flush=True)
+                said[name] = line
+                keep(line, name)
         wait = None
         while True:
             ready = select.select([t.fd for t in trees], [], [], wait)[0]

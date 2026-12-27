@@ -74,14 +74,15 @@ def _metres(gone, seconds):
 
 
 def rows(points, mine):
-    """The chargers at points as they are now, by the car's plug: [a charger as a list has it, or None where there is none]"""
+    """The chargers at points as they are now, by the car's plug: [a charger as a list has it, or None where there is none]. failed: some
+    source couldn't be read, so None may only mean that"""
     if not points:
         return {"rows": []}
     now, out = source.known(source.around([[p["lng"], p["lat"]] for p in points], chargers.NEAR)), []
     for p in points:
         site = min(now["sites"], key=lambda s: source.metres(p, s), default=None)
         out.append(chargers.told(site, now["states"], now["tariffs"], *chargeplan.fitting(mine)) if site and source.metres(p, site) <= chargers.NEAR else None)
-    return {"rows": out}
+    return {"rows": out, "failed": bool(now["failed"])}
 
 
 def main():

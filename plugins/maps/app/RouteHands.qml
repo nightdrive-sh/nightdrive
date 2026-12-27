@@ -63,6 +63,9 @@ Item {
         else if (!route.picking) { search.field.text = ""; keys.toList() }
     }
 
+    // The window made clear for a route
+    function clear() { search.field.text = ""; lookup.close(); closeTile(); services.close() }
+
     // The place on the card where it lengthens the way least, or without one, one asked for, last before the end
     readonly property bool open: route.open && !route.picking
     readonly property bool addable: open && !!lookup.place && route.fits(lookup.place)

@@ -33,6 +33,7 @@ Usage: maps [command]
                    route [--route FROM TO [--via STOP]…]; [--limit N] [--json]
   where            this computer's location, once you have allowed it in Maps [--json]
   favourites       your favourites, with home and work [--json]
+  routes           your saved routes [--json]; routes open NAME opens one
   address home     set your home address; address work sets your work address
   settings         open Maps' settings (⌘,)
   at LAT,LNG[,ZOOM]  open it at these coordinates (60.17,24.94; ZOOM from 2, the world, to 20, a street)
@@ -68,6 +69,8 @@ case ${1:-open} in
   at)             at "${2:-}" ;;
   search|place|here|route|suggest|chargers|traffic|where) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
   favourites)     exec python3 "$APP_DIR/lib/favourites.py" "${@:2}" ;;
+  routes)         if [[ ${2:-} == open ]]; then [[ -n ${3:-} ]] || { usage >&2; exit 2; }; open_ipc trip "${*:3}"
+                  else exec python3 "$APP_DIR/lib/savedroutes.py" "${@:2}"; fi ;;
   claude)         exec python3 "$APP_DIR/lib/claude.py" "${@:2}" ;;     # Claude's tools (mcp.json)
   address)        [[ ${2:-} == home || ${2:-} == work ]] || { usage >&2; exit 2; }; open_ipc address "$2" ;;
   open)           if (($# > 1)); then shift; find_or_link "$*"; else app_command open; fi ;;

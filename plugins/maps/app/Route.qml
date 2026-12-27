@@ -45,6 +45,7 @@ Item {
     signal found()                      // the way there, to be shown whole
     signal pick()                       // an end is to be picked
     signal refused(string why)          // what was asked can't be done to the places
+    signal begun()                      // to a place of its own: no longer the saved route it was (RouteKeep)
 
     // To a place, or with none, to one picked first; from `start`, or the end there was, if any
     function begin(p, start) {
@@ -54,7 +55,7 @@ Item {
         }
         open = true
         if (start) { from = start; stops = []; trip++ }     // a route of its own
-        if (p) { to = whole(p); name(to) }
+        if (p) { to = whole(p); name(to); begun() }
         const left = Stops.joined(places)               // the new end was the stop before it, or the start alone
         if (left.length > 1) stops = left.slice(1, -1); else { from = null; stops = [] }
         ask()
@@ -201,6 +202,13 @@ Item {
         from = bare(k.from); to = bare(k.to); stops = Array.isArray(k.stops) ? k.stops.filter(whole).slice(0, most).map(bare) : []; open = true
         picker.restore(k.pick)
         ask(true)
+    }
+    // A saved one (lib/routestore.py), in the stead of what was open: shown whole
+    function reopen(d) {
+        close()
+        if (modes.includes(d.mode)) mode = d.mode
+        restore({ from: d.places[0], to: d.places[d.places.length - 1], stops: d.places.slice(1, -1), pick: d.pick })
+        still = false
     }
     Ask { id: asker; command: root.lookup.command }
     RoutePick { id: picker; route: root }

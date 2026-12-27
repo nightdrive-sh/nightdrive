@@ -18,6 +18,7 @@ Item {
     property string last: ""            // the key of the one picked last: two may be at one point
 
     signal failed(string why)
+    signal routesRead(var routes)       // the saved routes, which the same watch tells (SavedRoutes)
 
     // Home and Work (lib/homework.py), or null while they have no address; the sidebar's rows have one to give it by then
     function usual(which) { return list.find(f => f.which === which) || null }
@@ -110,7 +111,7 @@ Item {
         id: watch
         running: true
         command: root.command.concat(["watch"])
-        stdout: SplitParser { onRead: line => { try { root.take(JSON.parse(line)) } catch (e) { console.warn("Maps: favourites: " + e) } } }
+        stdout: SplitParser { onRead: line => { try { const d = JSON.parse(line); if (Array.isArray(d)) root.take(d); else root.routesRead(d.routes) } catch (e) { console.warn("Maps: favourites: " + e) } } }
         onExited: { root.known = true; again.restart() }
     }
     Timer { id: again; interval: 5000; onTriggered: watch.running = true }

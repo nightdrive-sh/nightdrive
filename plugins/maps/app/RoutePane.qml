@@ -13,6 +13,7 @@ ColumnLayout {
     required property QtObject traffic
     required property QtObject chargers
     required property QtObject rows     // RouteRows
+    property QtObject keep: null        // RouteKeep
     property bool active: false         // the keys are on its rows
     property bool wide: false           // the narrow window's, as wide as that: room for the words of how it is gone
     readonly property bool found: !route.picking && !!route.way
@@ -31,6 +32,15 @@ ColumnLayout {
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         font.family: root.c.font; font.pixelSize: Theme.size.body
+    }
+    Text {      // the name it is saved by
+        visible: !!root.keep && root.keep.doc !== null && !root.route.picking
+        Layout.fillWidth: true
+        Layout.leftMargin: root.c.inset + 12; Layout.rightMargin: root.c.inset + 12; Layout.bottomMargin: 8
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: visible ? root.keep.doc.name + (root.keep.altered ? "  ·  changed" : "") : ""
+        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
     }
     RoutePlaces {
         Layout.leftMargin: root.c.inset; Layout.rightMargin: root.c.inset
@@ -86,6 +96,11 @@ ColumnLayout {
             onShown: (kind, i) => root.shown(kind, i)
             onTurned: which => root.turned(which)
         }
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: root.found && !!root.keep && root.keep.news.length > 0; visible: active
+        sourceComponent: RouteNews { c: root.c; keep: root.keep }
     }
     Loader {
         Layout.fillWidth: true

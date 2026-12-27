@@ -19,6 +19,7 @@ Item {
     property var offers: []             // the places an empty field shows: Home and Work for a route's end
     property var kinds: []              // the services it offers (Services), as buttons while the field is empty
     property var kindsOf: null          // function(text): those a text names, offered over what is found
+    property var tripsOf: null          // function(text): the saved routes with it in their names, offered among what is found
     property var kindUse: null          // their order, by use (KindUse)
     property var ordered: []            // … as it was when they came into sight: it holds until they go
     property bool given: false          // the words are an address given to the app, not a kind
@@ -41,6 +42,7 @@ Item {
 
     signal picked(var place)
     signal kindPicked(var kind)
+    signal tripPicked(var trip)
     signal routeAsked()
 
     // An address given to the app (`maps open`): its first find is gone to. near: where a link says to look
@@ -53,7 +55,9 @@ Item {
         asker.ask(lookup.args("search", ...near, "--", asked), (places, error) => {
             // An address given to the app is that address, not a favourite with it in its name
             const mine = favourites.named(asked, given), others = (places || []).filter(p => !mine.some(f => lookup.same(f, p)))
-            found = mine.concat(others)
+            // Under the best place found: a route's name has its ends' in it, and ⏎ after a town's means the town
+            const trips = tripsOf && !given ? tripsOf(asked).map(d => ({ name: d.name, kind: d.kind, brief: d.brief, glyph: d.glyph, trip: d })) : []
+            found = mine.concat(others.slice(0, 1), trips, others.slice(1))
             foundFor = error && !found.length ? "" : asked       // favourites are found offline too, and picked from as they are
             trouble = error
             index = 0
@@ -65,7 +69,7 @@ Item {
     function go(i) {
         if (!shown[i]) return
         index = i
-        if (shown[i].service) kindPicked(shown[i].service); else picked(shown[i])
+        if (shown[i].service) kindPicked(shown[i].service); else if (shown[i].trip) tripPicked(shown[i].trip); else picked(shown[i])
     }
     function enter() { if (chips) { if (buttons.index >= 0) buttons.press(buttons.index) } else if (answered || !words || index < named.length) go(index); else { first = true; ask() } }
 

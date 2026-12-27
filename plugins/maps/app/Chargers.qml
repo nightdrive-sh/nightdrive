@@ -82,13 +82,19 @@ Item {
     property var rows: ({})
     function key(p) { return p.lat.toFixed(5) + "," + p.lng.toFixed(5) }
     function now(p) { return rows[key(p)] || null }
+    property var gone: []               // the points of the route's accepted ones where there is none any more
+    function isGone(p) { return gone.includes(key(p)) }
     function learn(list) { const all = Object.assign({}, rows); for (const p of list) if (p && p.state) all[key(p)] = root.told(p); rows = all }
     function told(p) { const q = {}; for (const k of ["lat", "lng", "kw", "kw_free", "state", "free", "total", "operators", "price", "credit"]) q[k] = p[k]; return q }
     onProposedChanged: learn(proposed)
     onPointsChanged: if (accepted.some(p => !now(p))) readOwn()
     function readOwn() {
         const of = accepted.concat(proposed)
-        if (of.length) rower.ask([JSON.stringify({ points: of.map(p => ({ lat: p.lat, lng: p.lng })), values: Prefs.carValues })], d => { if (d) learn(d.rows) })
+        if (of.length) rower.ask([JSON.stringify({ points: of.map(p => ({ lat: p.lat, lng: p.lng })), values: Prefs.carValues })], d => {
+            if (!d) return
+            learn(d.rows)
+            if (!d.failed) gone = of.filter((p, i) => !d.rows[i]).map(key)
+        })
         else rower.drop()
     }
     property var opened: null           // the one whose tile is open (ChargeStops), { lat, lng }
