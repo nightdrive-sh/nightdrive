@@ -294,6 +294,17 @@ class OnTheBus(unittest.TestCase):
             time.sleep(0.01)
         self.assertEqual(sorted(asked), ["a", "b", "b", "b"])
 
+    def test_hears_soon_after_the_bus_restarts(self):
+        self.bus.down()
+        self.bus.start()
+        seen, end = self.watch.seen, time.time() + 4        # it waited 5 s, and what came meanwhile was never pushed
+        while self.watch.seen == seen and time.time() < end:
+            self.emit("dnd", {"on": False}, kind="state")
+            time.sleep(0.02)
+        self.assertGreater(self.watch.seen, seen, "not back in 4 s")
+        self.asking()
+        self.assertEqual(len(self.relay.wait(1)), 1)
+
     def test_a_reminder_reaches_every_device(self):
         other = Phone()
         sub = {**other.subscription(), "device": "other-ipad", "name": "iPad"}

@@ -32,6 +32,7 @@ import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last: none of its names hide ours
+import follow  # noqa: E402  config/signals
 import phones  # noqa: E402
 import remind_hub  # noqa: E402  config/signals
 import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
@@ -39,7 +40,6 @@ import stuckpush  # noqa: E402  it needs wire
 
 TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
           "forge.print.failed", stuckpush.TOPIC, "dnd"]
-RETRY = 5          # seconds before the watch tries the bus again
 UNIT = "nightdrive-companion.service"
 
 
@@ -192,6 +192,7 @@ class Watch:
         self.dnd = False
         self.seen = 0           # signals handled: the tests wait on it
         self.connect = connect or bus
+        self.wait = follow.FIRST_S      # s before the next try of the bus, as follow.py's
         self.stuck = stuckpush.Stuck(pusher)
         pusher.dnd = lambda: self.dnd
 
@@ -210,6 +211,7 @@ class Watch:
     def once(self):
         """One connection: the states now, then each signal until the bus goes"""
         with self.connect() as s, s.makefile("rwb") as f:
+            self.wait = follow.FIRST_S
             self.dnd = ask_dnd(f)
             self.stuck.handle(ask(f, stuckpush.TOPIC))
             f.write(json.dumps({"op": "watch", "patterns": TOPICS}).encode() + b"\n")
@@ -230,4 +232,6 @@ class Watch:
                 self.once()
             except (OSError, ValueError):     # no bus yet, or it restarted
                 pass
-            time.sleep(RETRY)
+            # Soon at first: what is sent before the watch is back never reaches the phone (#6100)
+            time.sleep(self.wait)
+            self.wait = min(self.wait * 2, follow.MAX_S)
