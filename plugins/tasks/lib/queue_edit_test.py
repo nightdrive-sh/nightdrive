@@ -65,6 +65,13 @@ class QueueEdit(unittest.TestCase):
         runs.say(SID, "Hello there")
         self.assertFalse(runs.replace_queued(SID, "Hello", "Hi"))
 
+    def test_a_long_one_with_a_picture(self):
+        # The thread keeps the picture's mark past the cut (#6110), so what it shows isn't the message's beginning
+        mark = "[Image: /tmp/a.png]"
+        runs.say(SID, "x" * (runs.CUT + 50) + "\n\n" + mark)
+        self.assertTrue(runs.replace_queued(SID, "x" * runs.CUT + "\n\n" + mark, "Short"))
+        self.assertEqual(self.queue(), ["Short"])
+
     def test_taken_already(self):
         self.assertFalse(runs.replace_queued(SID, "Gone", "New"))      # no queue at all
         runs.say(SID, "Gone")

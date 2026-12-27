@@ -17,6 +17,7 @@ import threading
 from collections import OrderedDict
 
 import permission
+import transcript
 
 HOME = os.path.expanduser("~")
 # Where link.sh links it, not only PATH: a service's PATH may lack ~/.local/bin (#3891)
@@ -27,7 +28,7 @@ SHOWN = 160                        # characters of what a permission request run
 KEYS = ("command", "file_path", "notebook_path", "url", "pattern", "query", "description", "prompt", "skill")
 QUICK = {"command", "description", "timeout"}   # a Bash request with no more than these shows all it allows
 ASK = "AskUserQuestion"
-LONG = 6000                        # characters of one text in its view, as transcript.LONG
+LONG = transcript.LONG             # characters of one text in its view
 UNDO_MAX = 100                     # undos in one added card's Undo (a run adds a few dozen at most)
 THREADS_KEPT = 16                  # runs' threads kept for the view, the most recently asked (one can be long)
 MAX_INPUT = 200_000                # characters of an input shown for Review: past it, Deny alone (runs_bar.MAX_ASK)
@@ -188,8 +189,10 @@ def mark(n, done, anyway=False):
 
 
 def _cut(lines):
-    """A thread's lines as the page takes them: dicts only, each text at most LONG characters"""
-    return [dict(l, text=l["text"][:LONG]) if len(l.get("text", "")) > LONG else l
+    """A thread's lines as the page takes them: dicts only, each text at most LONG characters (yours keeps the marks of its
+    files past them, transcript.cut)"""
+    return [dict(l, text=transcript.cut(l["text"]) if l.get("role") == "user" else l["text"][:LONG])
+            if len(l.get("text", "")) > LONG else l
             for l in lines or [] if isinstance(l, dict)]
 
 

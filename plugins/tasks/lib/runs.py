@@ -326,11 +326,13 @@ def taking(sid):
 
 def replace_queued(sid, old, new):
     """Your message still waiting in the queue, changed in its place (#4052: ↑ in an empty field edits it): the last
-    one that is old (or begins with it: the thread shows a long one cut, transcript.LONG) becomes new, or goes when
+    one that is old (or shows as it: the thread has a long one cut, transcript.cut) becomes new, or goes when
     new is empty. False when it isn't there any more: the turn took it, or it was never queued. A PM's line of what
     the user did (pm_news, #4370) before it isn't what the thread shows: matched without it, and kept before the new
     one, or given back to be told on the next turn when the message goes"""
     import pm_news
+    import work     # here: it imports this file
+    cut = work.reader().cut
     old, new = (old or "").strip(), (new or "").strip()
     gone, done = [], []
 
@@ -338,8 +340,8 @@ def replace_queued(sid, old, new):
         split = [pm_news.split(t) for t in was]         # (the news before it, what was written)
         said = [t.strip() for _, t in split]
         at = next((i for i in reversed(range(len(said))) if said[i] == old), None)
-        if at is None and len(old) >= CUT:
-            at = next((i for i in reversed(range(len(said))) if said[i].startswith(old)), None)
+        if at is None:
+            at = next((i for i in reversed(range(len(said))) if len(said[i]) > CUT and cut(said[i]).strip() == old), None)
         if at is None:
             return None
         done.append(at)

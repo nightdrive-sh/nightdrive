@@ -138,6 +138,23 @@ class RecentTest(unittest.TestCase):
         self.assertEqual(transcript.said_lines(news), [])
         self.assertEqual([l["text"] for l in transcript.said_lines(news + " glued")], [news + " glued"])
 
+    def test_a_long_message_keeps_its_pictures(self):
+        """#6110: the words are cut, the marks of the files after them aren't"""
+        a, b = "[Image: /tmp/a b.png]", "[File: /tmp/notes.pdf]"
+        most = transcript.LONG
+        for words, shown in (("x" * (most + 500), "x" * most),              # the marks past the cut
+                             ("x" * (most - 10), "x" * (most - 10)),        # the cut inside the first one
+                             ("x" * (most - 2 - len(a)), "x" * (most - 2 - len(a)))):   # between the two
+            got = transcript.said_line(f"{words}\n\n{a}\n\n{b}")["text"]
+            self.assertEqual(got, f"{shown}\n\n{a}\n\n{b}")
+            self.assertEqual(transcript.cut(got), got)
+        got = transcript.said_line(f"[From another Claude session.]\n\n{'x' * (most + 1)} {a}")
+        self.assertEqual((got["text"], got["from"]), ("x" * most + "\n\n" + a, {"kind": "session"}))
+        self.assertEqual(transcript.cut("x" * (most + 1)), "x" * most)
+        self.assertEqual(transcript.cut("x" * (most - 5) + "[Image: not a path"), "x" * (most - 5) + "[Imag")
+        self.assertLessEqual(len(transcript.cut((a + "\n") * 5000)), 3 * most)    # nor without end
+
+
 def call(cid, name, **inp):
     return claude({"type": "tool_use", "id": cid, "name": name, "input": inp})
 

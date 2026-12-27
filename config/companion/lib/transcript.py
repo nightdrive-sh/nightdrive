@@ -20,6 +20,8 @@ SAID = 1200           # characters of a text: the tile shows the whole lines it 
 RECENT = 60           # things said and done the session's own view shows
 RECENT_TAIL = 1024 * 1024   # bytes read for it
 LONG = 6000           # characters of one text in it
+# A file sent with a message, named in it (kit/ClaudePasted.js, pictures.MARK); a path is at most PATH_MAX long
+MARK = re.compile(r"\[(?:Image|File): /[^\]\n]{1,4096}\]")
 ASK = "AskUserQuestion"   # a question with choices: whole() shows it, and its answer, as said (#3917)
 # The input key that says what a tool call does, by tool
 KEYS = ("command", "file_path", "notebook_path", "url", "pattern", "query", "description", "prompt", "skill", "to")
@@ -126,6 +128,25 @@ def _from_file(path):
     return ""
 
 
+def cut(text):
+    """A message of yours at most LONG characters long, but with the marks of the files sent with it, which come last
+    (#6110): without them the bubble had no pictures, or a piece of a mark the cut fell inside. Cut again it stays the
+    same (taskruns._cut). The marks have a limit too, as anything may be pasted"""
+    if len(text) <= LONG:
+        return text
+    head, marks, room = text[:LONG], [], LONG
+    for m in MARK.finditer(text):
+        if m.end() <= LONG:
+            continue
+        if m.start() < LONG:
+            head = text[:m.start()]
+        room -= len(m[0])
+        if room < 0:
+            break
+        marks.append(m[0])
+    return "\n\n".join(([head.rstrip()] if head.strip() else []) + marks) if marks else head
+
+
 def said_line(text):
     """A text of the user's turn as its line: yours, or with "from" ({kind: task|pm|session, task, title, project,
     name}) another session's message without the line before it, which only Claude needs (#3938); Tasks' first prompt
@@ -134,14 +155,14 @@ def said_line(text):
         m = head.match(text)
         if m and (m.end() == len(text) or text[m.end():m.end() + 1] == "\n"):
             who = {k: (int(v) if k == "task" else v) for k, v in m.groupdict().items() if v}
-            return {"role": "user", "kind": "text", "text": text[m.end():].strip()[:LONG], "from": dict(who, kind=kind)}
+            return {"role": "user", "kind": "text", "text": cut(text[m.end():].strip()), "from": dict(who, kind=kind)}
     m = PROMPT.match(text)
     if m:
         note = m.group("note").strip()
-        return {"role": "user", "kind": "text", "text": text[:LONG],
+        return {"role": "user", "kind": "text", "text": cut(text),
                 "from": {"kind": "prompt", "verb": m.group("verb"), "task": int(m.group("task")),
                          "title": m.group("title"), "note": note[:PROMPT_NOTE]}}
-    return {"role": "user", "kind": "text", "text": text[:LONG]}
+    return {"role": "user", "kind": "text", "text": cut(text)}
 
 
 def said_lines(text):
@@ -235,8 +256,7 @@ def _said(entries, asks, stamps=False):
                 continue
             text = str(item.get("text") or "").strip()
             if item.get("type") == "text" and text and not (role == "user" and text.startswith("<")):
-                said = [{"role": role, "kind": "text", "text": text[:LONG]}]
-                out.extend(said_lines(text) if role == "user" else said)
+                out.extend(said_lines(text) if role == "user" else [{"role": role, "kind": "text", "text": text[:LONG]}])
             elif item.get("type") == "tool_use" and role == "assistant":
                 out.append({"role": role, "kind": "tool", "text": _describe(item), "status": "running"})
                 if item.get("id"):
@@ -288,7 +308,7 @@ def _answered(entry, result):
         if isinstance(said, list):
             said = " ".join(str(c.get("text") or "") for c in said if isinstance(c, dict))
         lines = re.findall(r'"=\"(.*?)\"(?:, \"|\. You can)', str(said or "")) or [str(said or "").strip()]
-    return [{"role": "user", "kind": "text", "text": "\n".join(lines)[:LONG]}]
+    return [{"role": "user", "kind": "text", "text": cut("\n".join(lines))}]
 
 
 def _outcome(line, result):
