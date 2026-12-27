@@ -5,6 +5,9 @@
 #   and a lid-close sleep woke unlocked (#4743).
 # - one that has unlocked (lock.qml logs "nightdrive-lock: unlocked") and quits a second later: a lock asked for in
 #   that second (the lid closed right after the password) did nothing either.
+# - the lock's own child while it checks a password (1-2 s): Quickshell's PamContext forks the lock without an exec, so
+#   the child has its argv and environment. Taken for a lock, one that crashed just then wasn't started again, as
+#   another seemed to be up: the session stayed on Hyprland's "lockscreen app died" screen (#6161).
 # Only this session's (--ns $$): a container's (nightdrive sandbox) runs as the same user.
 LOCK_PATTERN='[q]s -p .*/greeter/lock\.qml'
 LOCK_RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$UID}
@@ -20,11 +23,26 @@ lock_real() {
   vars=$(tr '\0' '\n' < "$LOCK_PROC/$1/environ" 2>/dev/null) || return 1
   grep -q '^NIGHTDRIVE_LOCK_PAM=' <<<"$vars" && ! grep -qx 'NIGHTDRIVE_LOCK_PREVIEW=1' <<<"$vars"
 }
-# The pids of the locks up now: real and not unlocking, one per line
+# A lock's password check, not a lock: PID, then the pids of all that look like locks. Its parent is one of those, or
+# was: an orphan has another parent, and never a Quickshell log of its own. A lock just started has none yet either, but
+# hypr/scripts/lock is its parent.
+lock_check() {
+  local pid=$1 key value parent=
+  shift
+  while read -r key value; do
+    [[ $key == PPid: ]] && { parent=$value; break; }
+  done 2>/dev/null < "$LOCK_PROC/$pid/status"
+  [[ -n $parent ]] || return 1
+  [[ " $* " == *" $parent "* ]] && return 0
+  [[ -e $LOCK_RUNTIME/quickshell/by-pid/$pid ]] && return 1
+  [[ $(tr '\0' ' ' 2>/dev/null < "$LOCK_PROC/$parent/cmdline") != *hypr/scripts/lock\ * ]]
+}
+# The pids of the locks up now: real, not a password check and not unlocking, one per line
 locks_up() {
-  local p
-  for p in $(pgrep --ns $$ --nslist pid -u "$UID" -f "$LOCK_PATTERN"); do
-    lock_real "$p" && ! lock_unlocked "$p" && echo "$p"
+  local p all
+  mapfile -t all < <(pgrep --ns $$ --nslist pid -u "$UID" -f "$LOCK_PATTERN")
+  for p in "${all[@]}"; do
+    lock_real "$p" && ! lock_check "$p" "${all[@]}" && ! lock_unlocked "$p" && echo "$p"
   done
   return 0
 }

@@ -1,5 +1,5 @@
 """Tests for hypr/scripts/lock: which lock counts as up, the restarts and their limit, hyprlock's fallback and --replace
-(#2342, #2899, #4743).
+(#2342, #2899, #4743, #6161).
 
 lock runs against fakes on PATH: pgrep lists the locks from a file (-P: the fake qs's own pid, -x hyprlock: a file),
 qs plays a lock that exits with the codes listed in a file and writes down its environment, hyprlock, hyprctl,
@@ -99,10 +99,11 @@ class LockTest(unittest.TestCase):
         except FileNotFoundError:
             return ""
 
-    def up(self, kind="lock", secure=True, unlocked=False):
+    def up(self, kind="lock", secure=True, unlocked=False, parent=None, log=True):
         """A process that pgrep lists as a lock: a real one (a sleep), so a kill reaches only it. Its pid. Not the
         test's child, whose zombie kill -0 would still find, but a shell's that waits for it: left to process 1, a
-        container's may never reap it (GitHub's is a tail)."""
+        container's may never reap it (GitHub's is a tail). parent: its parent's pid in /proc; log=False: it has no
+        Quickshell log."""
         sh = subprocess.Popen(["sh", "-c", "/usr/bin/sleep 60 >/dev/null 2>&1 & echo $!; wait"],
                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         self.addCleanup(sh.wait)
@@ -115,6 +116,10 @@ class LockTest(unittest.TestCase):
         os.makedirs(d)
         with open(os.path.join(d, "environ"), "wb") as f:
             f.write(b"NIGHTDRIVE_LOCK_PREVIEW=1\0" if kind == "preview" else b"NIGHTDRIVE_LOCK_PAM=login\0")
+        if parent is not None:
+            with open(os.path.join(d, "status"), "w") as f:
+                f.write(f"Name:\tqs\nPid:\t{pid}\nPPid:\t{parent}\nUid:\t1000\n")
+        if not log: return pid
         d = os.path.join(self.run_dir, "quickshell", "by-pid", str(pid))
         os.makedirs(d)
         with open(os.path.join(d, "log.log"), "w") as f:
@@ -155,6 +160,42 @@ class LockTest(unittest.TestCase):
         self.up(unlocked=True)
         self.lock()
         self.assertEqual(len(self.starts()), 1)
+
+    # Its password check: a child with the lock's own argv and environment, for a second or two (#6161)
+    def process(self, pid, cmdline):
+        d = os.path.join(self.fake, "proc", str(pid))
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "cmdline"), "w") as f:
+            f.write("\0".join(cmdline) + "\0")
+
+    def locks_up(self):
+        out = subprocess.run(["bash", "-c", f'. "{SCRIPT}s.sh"; locks_up'], env=self.env, capture_output=True, text=True)
+        self.assertEqual(out.stderr, "")
+        return [int(p) for p in out.stdout.split()]
+
+    def test_a_password_check_is_no_second_lock(self):
+        lock = self.up()
+        self.up(parent=lock, log=False)
+        self.assertEqual(self.locks_up(), [lock])
+
+    def test_a_lock_that_dies_checking_a_password_starts_again(self):
+        # The check outlives it, as systemd's or process 1's child
+        self.process(1, ["/usr/lib/systemd/systemd", "--user"])
+        self.up(parent=1, log=False)
+        self.write("exits", "139\n")
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.starts()), 2)
+        self.assertIn("the lock died (exit 139), starting it again", self.read("log"))
+
+    def test_a_lock_just_started_is_one_before_its_log(self):
+        self.process(4242, ["/bin/bash", "/home/me/.config/hypr/scripts/lock", "--boot"])
+        lock = self.up(parent=4242, log=False)
+        self.assertEqual(self.locks_up(), [lock])
+
+    def test_a_lock_whose_script_is_gone_is_still_one(self):
+        self.process(1, ["/usr/lib/systemd/systemd", "--user"])
+        lock = self.up(parent=1)
+        self.assertEqual(self.locks_up(), [lock])
 
     def test_hyprlock_up_stays_alone(self):
         self.write("hyprlock", "4242\n")
