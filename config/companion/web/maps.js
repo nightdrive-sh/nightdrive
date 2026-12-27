@@ -167,7 +167,6 @@ function heard(said) {
 const back = () => { if (history.state?.maps) history.back(); else end(); };
 onViewport(() => view?.shape());
 addEventListener("popstate", () => { if (view && !history.state?.maps) end(); });
-if (history.state?.maps) history.replaceState(null, "");       // a reload opens the page, not the view
 function end() {
   if (!view) return;
   const { el, stop } = view;
