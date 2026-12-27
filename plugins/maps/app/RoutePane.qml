@@ -80,7 +80,7 @@ ColumnLayout {
     }
     Loader {
         Layout.fillWidth: true
-        active: root.route.pick.folded; visible: active
+        active: root.route.picked.folded; visible: active
         sourceComponent: RouteOthers {
             c: root.c; route: root.route; rows: root.rows; active: root.active
             onShown: (kind, i) => root.shown(kind, i)

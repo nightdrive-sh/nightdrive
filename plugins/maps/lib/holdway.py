@@ -3,12 +3,13 @@ finds the best one anew by each new stop, so the picked one is known by some poi
 route's places are asked to be gone through there (valhalla.py). They are no stops: nothing tells of them to the user.
 
 A hold is [[lat, lng, heading or None] …], SAMPLES even ones along the way: by them it is known where on it a stop is. Those with a
-heading are its pins, the points gone through, where no other way found with it goes. The heading keeps one off the other
+heading are its pins, the points gone through, where some other way found with it doesn't go, and for each of the others one at least where that
+one doesn't. The heading keeps one off the other
 carriageway and off a road that crosses there."""
 import math
 
 SAMPLES = 64
-PINS = 5                # with a stop or three they still fit in one request (valhalla.LOCATIONS)
+PINS, MORE = 5, 3       # spread along it, and for stretches these miss: with both ends they fit in one request (valhalla.LOCATIONS)
 CELL = 0.0015           # degrees of latitude, some 170 m: as near another way, it is the same road
 AT = 50                 # metres: a way found again goes this near each pin
 CLEAR = 500             # metres from a stop, or a twentieth of a short way, where no pin is: it would only ask for a turn back
@@ -84,16 +85,23 @@ def mark(ways):
         samples, others = _samples(way), [c for i, c in enumerate(cells) if i != n]
         inner = [0 < i < len(samples) - 1 and s[3] for i, s in enumerate(samples)]
 
-        def own(s, others=others):
+        def away(s, c):
             y, x = _cell(s[0], s[1])
-            return any(not any((y + j, x + k) in c for j in (-1, 0, 1) for k in (-1, 0, 1)) for c in others)
-        runs = _runs([fine and own(s) for s, fine in zip(samples, inner)]) or _runs(inner)
+            return not any((y + j, x + k) in c for j in (-1, 0, 1) for k in (-1, 0, 1))
+        off = [[fine and away(s, c) for s, fine in zip(samples, inner)] for c in others]
+        runs = _runs([any(v) for v in zip(*off)]) or _runs(inner)
         # The next one always where the longest piece is still free of them
         many = [0] * len(runs)
         for _ in range(PINS if runs else 0):
             k = max(range(len(runs)), key=lambda k: (runs[k][1] - runs[k][0] + 1) / (many[k] + 1))
             many[k] += 1
         pins = {round(a + (b - a) * (j + 1) / (m + 1)) for (a, b), m in zip(runs, many) for j in range(m)}
+        # A way far off all along makes one long stretch of it all, where a short one beside another way would be missed: the longest
+        # such of each other way first
+        short = sorted(((k > 0, a - b, a, b) for v in off for k, (a, b) in enumerate(sorted(_runs(v), key=lambda r: r[0] - r[1]))))
+        for _, _, a, b in short:
+            if len(pins) < PINS + MORE and not any(a <= i <= b for i in pins):
+                pins.add((a + b) // 2)
         way["hold"] = [[lat, lng, heading if i in pins else None] for i, (lat, lng, heading, _) in enumerate(samples)]
     return ways
 

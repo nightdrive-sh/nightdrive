@@ -123,23 +123,27 @@ def _held(places, mode, pins):
 
 def route(places, mode="car", hold=None):
     """The ways through two or more points, (lat, lng) each, the best first, each with its hold (holdway.py); with stops between the
-    ends there is only one, as Valhalla has other ways between two points alone. hold: the way picked, which that one keeps to"""
+    ends there is only one, as Valhalla has other ways between two points alone. hold: the way picked, which that one keeps to;
+    free: it couldn't"""
     if len(places) > STOPS + 2:
         raise fetch.Error(f"Too many stops: at most {STOPS}.")
     if any(round(a, 5) == round(c, 5) and round(b, 5) == round(d, 5) for (a, b), (c, d) in zip(places, places[1:])):
         raise fetch.Error("The same place is twice in a row.")
     pins, d = holdway.between(hold, places) if hold and len(places) > 2 else [], None
+    lost = False
     try:
         if any(pins):
             try:
                 d = {"trip": _held(places, mode, pins)}
             except fetch.Refused:       # a road closed since, maybe: the best way there is, then
-                pass
+                lost = True
         d = d or _ask([_point(*p) for p in places], mode, OTHERS if len(places) == 2 else 0)
         routes = [_route(t["trip"]) for t in [d, *(d.get("alternates") or [])]]
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as e:
         raise fetch.Error("The route service sent an unexpected answer.") from e
     # Each by the street it goes the longest on that no way before it was named by
+    if lost:
+        routes[0]["free"] = True
     named = set()
     for r in routes:
         r["via"] = next((s for s in r["via"] if s not in named), "")

@@ -20,7 +20,7 @@ Item {
     function open(anchor) {
         if (!stops.ready || busy) return
         const s = stops.stop, own = stops.place >= 0, plan = route.plan
-        const asked = { places: plan.given(own ? without() : route.places), way: own ? 0 : route.index, hold: route.pick.hold, values: Prefs.carValues, wish: plan.wish || undefined,
+        const asked = { places: plan.given(own ? without() : route.places), way: own ? 0 : route.index, hold: route.picked.hold, values: Prefs.carValues, wish: plan.wish || undefined,
                         current: own ? { lat: s.lat, lng: s.lng, leg: stops.place - 1 } : { lat: s.lat, lng: s.lng, at: s.by.at },
                         stops: plan.stops.filter(o => !o.old).map(o => ({ lat: o.lat, lng: o.lng, by: o.by })),
                         seconds: plan.found ? plan.found.seconds : route.way.seconds + (route.charge.charging || 0) }
@@ -40,7 +40,7 @@ Item {
         if (stops.place < 0) return
         // On the route already: not before it is known to get there
         const before = route.places
-        maker.ask([JSON.stringify({ places: route.plan.given(without()), way: 0, hold: route.pick.hold, values: Prefs.carValues, wish: r.wish })], (d, error) => {
+        maker.ask([JSON.stringify({ places: route.plan.given(without()), way: 0, hold: route.picked.hold, values: Prefs.carValues, wish: r.wish })], (d, error) => {
             const same = route.places.length === before.length && route.places.every((p, i) => p && before[i] && route.same(p, before[i]))
             if (!same || stops.place < 0) stops.toast.show("The route changed meanwhile. Choose the charger again")
             else if (error || d.trouble || d.dropped) stops.toast.show(error || d.trouble || r.name + " doesn't get you there. The stop is as before")

@@ -48,7 +48,7 @@ def _trip(legs):
     return {"trip": {"legs": legs, "summary": {k: sum(leg["summary"][k] for leg in legs) for k in ("length", "time")}}}
 
 
-def answer(locations):
+def answer(locations, roads=((WEST, "West Road"), (EAST, "East Road"))):
     legs = [[]]
     for p in locations:
         legs[-1].append((p["lat"], p["lon"]))
@@ -58,21 +58,22 @@ def answer(locations):
     if len(locations) == 2:
         a, b = legs[1]
         trip["alternates"] = [_trip([_leg([a, (LOW, side), (HIGH, side), b] if a[0] < b[0] else [a, (HIGH, side), (LOW, side), b], name)])
-                              for side, name in ((WEST, "West Road"), (EAST, "East Road"))]
+                              for side, name in roads]
     return trip
 
 
 def start(test):
-    """Runs until the test ends: its address, and the locations it was asked, [[{ lat, lon … } …] …]. asked.refuse: it has no road by the points to go through"""
+    """Runs until the test ends: its address, and the locations it was asked, [[{ lat, lon … } …] …]. asked.refuse: it has no road by the points to go through.
+    asked.gone: the west one is closed"""
     class Asked(list):
-        refuse = False
+        refuse = gone = False
     asked = Asked()
 
     class Service(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlsplit(self.path)
             places = json.loads(parse_qs(url.query)["json"][0])["locations"] if url.path == "/route" else []
-            status, body = (200, answer(places)) if places else (404, {})
+            status, body = (200, answer(places, ((EAST, "East Road"),)) if asked.gone else answer(places)) if places else (404, {})
             if places:
                 asked.append(places)
             if len(places) > 10:

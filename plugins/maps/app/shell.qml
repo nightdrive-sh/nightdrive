@@ -321,7 +321,7 @@ ShellRoot {
                 // The picked place's own mark is highlighted, a charging point's or a favourite's; the pin is for one that has none
                 pin: chargers.mark || services.mark || picked ? null : lookup.place
                 picked: win.favourite && (win.favourite === win.herePlace ? !here.spot.rough : marks.some(m => m.key === win.favourite.key)) ? win.favourite.key : ""
-                way: route.way && !route.picking ? { lines: route.routes.concat(route.pick.shown ? route.pick.others.map(o => o.way) : []).map(r => r.line), index: route.index } : null
+                way: route.way && !route.picking ? { lines: route.routes.concat(route.picked.shown ? route.picked.others.map(o => o.way) : []).map(r => r.line), index: route.index } : null
                 ends: route.open ? Stops.marks(route.places).map(m => ({ lng: m.place.lng, lat: m.place.lat, letter: m.letter, end: m.end,
                     // Clear of the mark the place has of its own: a charging point's is the higher
                     beside: chargers.marked(m.place) ? 33 : favourites.of(m.place) ? 29 : 0 })) : null

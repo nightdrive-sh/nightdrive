@@ -90,8 +90,10 @@ class Hold(unittest.TestCase):
             self.assertAlmostEqual(held["line"][part["point"]][1], lat, 4)
 
     def test_a_road_closed_since(self):
+        self.assertNotIn("free", valhalla.route([FROM, (60.31, 25.0), TO], hold=self.west["hold"])[0])
         self.asked.refuse = True
         free, = valhalla.route([FROM, STOP, TO], hold=self.west["hold"])
+        self.assertTrue(free["free"], "and it is told")
         self.assertGreater(side(free, lat=60.44), 25.06, "the straight road")
 
     def test_which_it_is(self):
@@ -99,6 +101,20 @@ class Hold(unittest.TestCase):
         self.assertEqual([holdway.which(ways, w["hold"]) for w in ways], [0, 1, 2])
         self.assertIsNone(holdway.which([self.best, self.east], self.west["hold"]))
         self.assertIs(valhalla.one([FROM, TO], hold=self.west["hold"])["seconds"] == self.west["seconds"], True, "whatever its number")
+
+    def test_a_short_stretch_of_its_own(self):
+        """Beside a way far off all along, what parts it from the nearer one is still told"""
+        def made(*corners):
+            line = [[lng + (lng2 - lng) * i / 40, lat + (lat2 - lat) * i / 40] for (lat, lng), (lat2, lng2) in zip(corners, corners[1:]) for i in range(40)]
+            return {"line": [*line, [corners[-1][1], corners[-1][0]]], "steps": []}
+        far = made((60, 25), (60.05, 26), (60.95, 26), (61, 25))
+        for wide in (0.05, 0.08, 0.12):
+            for n in range(2, int((0.98 - wide) * 100)):
+                at = 60 + n / 100
+                aside = made((60, 25), (at, 25), (at + 0.002, 25.04), (at + wide - 0.002, 25.04), (at + wide, 25), (61, 25))
+                ways = holdway.mark([made((60, 25), (61, 25)), aside, far])
+                self.assertEqual([holdway.which(ways, w["hold"]) for w in ways], [0, 1, 2], (wide, at))
+                self.assertLessEqual(len(self.pins(aside["hold"])), valhalla.LOCATIONS - 2)
 
     def test_the_only_way_and_a_ferry(self):
         alone = holdway.mark([{**self.west}])[0]["hold"]

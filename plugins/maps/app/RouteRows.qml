@@ -19,7 +19,7 @@ QtObject {
     readonly property bool charging: side === "chargers" && route.charged && !route.trouble
     readonly property bool inCharging: side === "charging" || side === "chargers"
     function turn(which) {
-        if (which === "ways") { route.pick.turn(); if (route.spot < 0) stand("fold", which); return }       // beside what is open under the way
+        if (which === "ways") { route.picked.turn(); if (route.spot < 0) stand("fold", which); return }       // beside what is open under the way
         side = which === "charging" && inCharging ? "" : side !== which ? which : which === "chargers" ? "charging" : ""
         // What was looked at there is no row any more, nor a step's mark on the map; the keys stay on the row turned
         route.step = -1
@@ -50,7 +50,7 @@ QtObject {
     readonly property var places: route.planned.concat(chargers.listed || [])       // the chargers among the rows, open or not
     readonly property var all: {
         const many = (kind, n) => Array.from({ length: n }, (_, i) => ({ kind: kind, i: i })), fold = id => [{ kind: "fold", i: id }]
-        const top = many("place", route.places.length).concat(many("way", route.routes.length)), way = route.way, pick = route.pick
+        const top = many("place", route.places.length).concat(many("way", route.routes.length)), way = route.way, pick = route.picked
         if (!way) return top
         return top.concat(!pick.folded ? [] : fold("ways").concat(pick.shown ? many("other", pick.others.length) : []), !route.charged ? [] : fold("charging").concat(!inCharging ? [] : many("stop", route.planned.length).concat(fold("chargers"), charging ? many("charger", (chargers.listed || []).length) : [])),
             !traffic.rows.length ? [] : fold("traffic").concat(side === "traffic" ? many("jam", traffic.count) : []),
@@ -103,16 +103,16 @@ QtObject {
     // A way of them picked: a click, ⏎ or its number. The numbers go on to the others of a route with stops while they show, as do the map's lines
     function pick(i) {
         const n = i - route.routes.length
-        if (n >= 0) { if (route.pick.shown) route.pick.take(n); return }
+        if (n >= 0) { if (route.picked.shown) route.picked.take(n); return }
         show("way", i); held = null; route.show(i)
     }
-    function click(kind, i) { if (kind === "way") pick(i); else if (kind === "other") route.pick.take(i); else show(kind, i) }
+    function click(kind, i) { if (kind === "way") pick(i); else if (kind === "other") route.picked.take(i); else show(kind, i) }
     // ⏎ on the row the keys are on: whether it did something there, or it is the way back to the map
     function enter() {
         if (row.kind === "place") { route.choosePlace(row.i); return true }
         if (row.kind === "fold") { turn(row.i); return true }
         if (row.kind === "way" && row.i !== route.index) { pick(row.i); return true }
-        if (row.kind === "other") { route.pick.take(row.i); return true }
+        if (row.kind === "other") { route.picked.take(row.i); return true }
         return row.kind === "jam" && traffic.unfold()
     }
 }

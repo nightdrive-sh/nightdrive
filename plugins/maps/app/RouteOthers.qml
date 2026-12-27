@@ -12,7 +12,7 @@ ColumnLayout {
     required property QtObject route
     required property QtObject rows     // RouteRows
     property bool active: false
-    readonly property QtObject pick: route.pick
+    readonly property QtObject pick: route.picked
     signal shown(string kind, int index)
     signal turned(string which)
     spacing: 2

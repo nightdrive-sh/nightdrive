@@ -3,6 +3,7 @@
 folded under it, another can still be taken, and it is there after an Undo and in a window opened again. Offscreen and without
 QtWebEngine, against stand-ins (lib/hold_service.py, charge_service.py)."""
 import json
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -164,6 +165,49 @@ class Pick(unittest.TestCase):
         app.press("Escape")
         app.call("maps", "way", *HERE, *THERE, "car")
         self.assertEqual(self.found(app, 3)["held"], False, "a route of its own")
+
+    def test_a_way_there_is_no_more(self):
+        app = self.open()
+        app.press("2")
+        self.again(app, lambda r: r.get("pick"))
+        self.found(app, 3)
+        self.asked.gone = True
+        shutil.rmtree(app.home / ".cache/nightdrive/maps", ignore_errors=True)
+        app.press("m")
+        self.found(app, 2)
+        app.press("m", "m")
+        r = self.found(app, 2)
+        self.assertEqual((r["index"], r["held"]), (0, False))
+        self.assertTrue(any("isn't available any more" in t for t in app.state()["texts"]))
+
+    def test_no_road_by_it_to_a_stop(self):
+        app = self.open()
+        app.press("2")
+        self.asked.refuse = True
+        self.stop(app, hold_service.WEST + 0.01)
+        r = self.found(app)
+        self.assertFalse(r["held"])
+        self.assertEqual([m for m, _ in r["others"][1]], [self.west, self.east])
+
+    def test_other_ways_stay_open_over_a_change(self):
+        app = self.open()
+        self.stop(app, 25.11)
+        self.on(app, self.straight)
+        self.fold(app)
+        app.press("m")
+        app.until(lambda s: self.route(app)["ways"] and self.route(app)["others"][1])
+        r = self.route(app)
+        self.assertEqual((r["mode"], r["others"][0], len(r["others"][1])), ("bike", True, 2), "asked for by bike too")
+
+    def test_back_to_the_start_by_a_charging_stop(self):
+        app = self.open(car=CAR, carStart=75)
+        self.assertFalse(self.route(app)["held"])
+        app.call("maps", "back")
+        self.found(app)
+        app.until(lambda s: (self.route(app)["plan"] or {}).get("stops"))
+        app.press("N")
+        app.until(lambda s: len(self.route(app)["stops"]) > 1 and self.route(app)["ways"])
+        self.assertEqual([m for m, _ in self.route(app)["others"][1]], [self.west, self.east], "to the user's own destination, not the charger")
 
     def again(self, app, ready):
         """Its window opened anew, once what is to be in it is on the disk. Once a test: after two short ones the kit opens it empty"""

@@ -52,13 +52,13 @@ Item {
         target: root.route
         function onTripChanged() { root.wish = null; root.last = null; root.held = [] }
     }
-    Connections { target: root.route.pick; function onTurned() { root.wish = null; root.last = null } }
+    Connections { target: root.route.picked; function onTurned() { root.wish = null; root.last = null } }
 
     // Asked anew after a trouble (⌘R)
     function again() { if (trouble && asked) { trouble = ""; wait.restart() } }
     function given(places) { return places.map(p => ({ lat: p.lat, lng: p.lng, to: p.charge ? p.charge.to : undefined })) }
     // The settings go along: their file may not have the charge just changed yet
-    readonly property string asked: needed ? JSON.stringify({ places: given(route.places), way: route.index, hold: route.pick.hold, values: Prefs.carValues, wish: wish || undefined }) : ""
+    readonly property string asked: needed ? JSON.stringify({ places: given(route.places), way: route.index, hold: route.picked.hold, values: Prefs.carValues, wish: wish || undefined }) : ""
     onAskedChanged: { found = null; trouble = ""; asker.drop(); if (asked) wait.restart(); else wait.stop() }
     Component.onCompleted: if (asked) wait.restart()
     // Once the hand has rested: the charge at the start is changed by fives, and each plan asks the public service for a way or more

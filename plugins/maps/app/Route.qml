@@ -26,7 +26,7 @@ Item {
 
     property var routes: []             // [{ seconds, metres, via, toll, ferry, line, box, steps }], Valhalla's best first
     property int index: 0               // the one picked, and how it is kept to (RoutePick)
-    readonly property QtObject pick: picker
+    readonly property QtObject picked: picker
     property int step: -1               // the step of it looked at, -1: the whole way
     property string trouble: ""
     readonly property bool busy: wait.running || asker.busy

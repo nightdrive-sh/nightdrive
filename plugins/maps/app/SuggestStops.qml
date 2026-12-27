@@ -29,7 +29,7 @@ Item {
     readonly property bool ready: hands.open && !!route.way
 
     // The route it is asked for: another one has no use of it
-    readonly property string around: hands.open && route.from && route.to ? JSON.stringify([route.places.map(route.at), route.mode, route.index, route.pick.hold]) : ""
+    readonly property string around: hands.open && route.from && route.to ? JSON.stringify([route.places.map(route.at), route.mode, route.index, route.picked.hold]) : ""
     onAroundChanged: { drop(); trouble = "" }
     // What the charging goes by: with another charge at the start or another plan, what was found by it or is being asked isn't so
     readonly property string charged: plan ? plan.asked + plan.valued : ""
@@ -88,7 +88,7 @@ Item {
         return out
     }
     function asked(more) {
-        return [JSON.stringify(Object.assign({ kind: kind.id, places: route.places.map(p => ({ lat: p.lat, lng: p.lng })), way: route.index, hold: route.pick.hold, mode: route.mode, charges: charges(), lang: hands.lookup.lang,
+        return [JSON.stringify(Object.assign({ kind: kind.id, places: route.places.map(p => ({ lat: p.lat, lng: p.lng })), way: route.index, hold: route.picked.hold, mode: route.mode, charges: charges(), lang: hands.lookup.lang,
                                                values: route.charged ? Prefs.carValues : undefined, connector: Prefs.car ? "" : Prefs.plug }, more))]
     }
     function ask(more) {

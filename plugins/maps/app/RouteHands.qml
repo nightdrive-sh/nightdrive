@@ -91,7 +91,7 @@ Item {
     // The route for the IPC's where()
     function told() {
         return { from: route.from && route.from.name, to: route.to && route.to.name, stops: route.stops.map(p => p.name), marks: Stops.marks(route.places).map(m => m.letter), spot: route.spot, picking: route.picking, mode: route.mode, side: rows.side, row: [rows.row.kind, rows.row.i],
-                 busy: route.busy, trouble: route.trouble, index: route.index, held: !!route.pick.held, others: !route.pick.folded ? null : [route.pick.open, route.pick.others.map(o => [o.way.metres, o.more])], step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge,
+                 busy: route.busy, trouble: route.trouble, index: route.index, held: !!route.picked.held, others: !route.picked.folded ? null : [route.picked.open, route.picked.others.map(o => [o.way.metres, o.more])], step: route.step, ways: route.routes.map(r => [r.metres, r.steps.length]), charge: route.charge,
                  plan: !route.plan || !route.plan.needed ? null : { trouble: route.plan.trouble, end: route.plan.found ? route.plan.found.end : null, wish: route.plan.wish, stops: route.planned.map(s => [s.name, s.arrive, s.leave]) },
                  tile: !charge.stop ? null : { name: charge.stop.name, kw: charge.stop.kw, state: charge.stop.state, arrive: charge.stop.arrive, leave: charge.stop.leave, place: charge.place, ready: charge.ready },
                  suggested: ideas ? ideas.told() : null, nears: route.places.filter(p => p && p.near).map(p => [p.name, p.near.name, p.near.metres]) }
@@ -140,12 +140,13 @@ Item {
     }
     // Another way taken on a route with stops: told when it took the charging stops with it
     Connections {
-        target: root.route.pick
+        target: root.route.picked
+        function onLost() { root.toast.show("The way you picked isn't available any more. This is the best one") }
         function onSwapped(before, was, charges) {
             const trip = root.route.trip, places = root.back(trip, before, () => root.route.ask())
             root.toast.show(charges ? "Way changed. Charging is planned anew" : "Way changed", { action: "Undo", run: () => {
                 if (root.route.trip !== trip) return
-                root.route.pick.back(was)
+                root.route.picked.back(was)
                 places()
             } })
         }
