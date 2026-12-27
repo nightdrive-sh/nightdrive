@@ -19,6 +19,8 @@ require("verify-mode")   -- Hyprland --verify-config makes no timers, or it segf
 require("path")     -- ~/.local/bin in PATH for what starts here: path.lua
 require("region")   -- LC_TIME of Settings › Region for what starts here: region.lua
 
+require("window-raise")   -- NIGHTDRIVE_RAISE, a window brought up: before the parts, scripts call it whatever fails below: window-raise.lua
+
 -- Each part is a file of its own beside this one; the order below is the order they ran in when they were one file.
 require("display")({ scale = MONITOR_SCALE, builtin = BUILTIN_DISPLAY })   -- screens, the lid, workspaces: display.lua
 require("aurora-cursor")   -- the pointer on an external display on Aurora: aurora-cursor.lua
@@ -95,7 +97,7 @@ local function raise_from_background()
     local target = "address:" .. win.address
     hl.dispatch(hl.dsp.window.move({ workspace = ws.id, follow = false, window = target }))
     hl.dispatch(hl.dsp.workspace.toggle_special("bg"))
-    hl.dispatch(hl.dsp.focus({ window = target }))
+    hl.dispatch(NIGHTDRIVE_RAISE(target))
 end
 hl.on("window.active", function ()
     local special = hl.get_active_special_workspace()

@@ -233,7 +233,7 @@ Item {
         else if (a.kind === "session") {
             if (a.task) Quickshell.execDetached([bin("tasks"), "task", String(a.task)])
             // Only an address: the window comes from the bus, and a quote would end the Lua string (#4796)
-            else if (/^0x[0-9a-fA-F]+$/.test(a.window || "")) Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:' + a.window + '" })'])
+            else if (/^0x[0-9a-fA-F]+$/.test(a.window || "")) Quickshell.execDetached(["hyprctl", "dispatch", 'NIGHTDRIVE_RAISE("address:' + a.window + '")'])
             else Quickshell.execDetached([bin("tasks")])   // a project manager's (window task-…) lives in Tasks
         }
     }

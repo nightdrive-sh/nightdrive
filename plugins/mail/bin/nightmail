@@ -218,7 +218,7 @@ writing() {
   command -v hyprctl >/dev/null || return 0
   addr=$(hyprctl -j clients | jq -r --argjson pid "$(pid)" --arg t "$title" \
            '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty')
-  [[ -z $addr ]] || hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+  [[ -z $addr ]] || hyprctl dispatch "NIGHTDRIVE_RAISE(\"address:$addr\")" >/dev/null
 }
 
 usage() {

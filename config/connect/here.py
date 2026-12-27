@@ -154,7 +154,7 @@ def focus(rec):
     if not isinstance(view, int) or view <= 0 or not rec.get("pid") or _parent(view) != rec["pid"]:
         return False   # still connecting: no window yet
     try:
-        r = subprocess.run(["hyprctl", "dispatch", f'hl.dsp.focus({{ window = "pid:{view}" }})'],
+        r = subprocess.run(["hyprctl", "dispatch", f'NIGHTDRIVE_RAISE("pid:{view}")'],
                            capture_output=True, text=True, timeout=5)
         return r.returncode == 0 and "ok" in r.stdout
     except (OSError, subprocess.SubprocessError):

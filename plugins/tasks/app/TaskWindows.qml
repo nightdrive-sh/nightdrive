@@ -46,7 +46,7 @@ Item {
         if (Quickshell.env("NIGHTDRIVE_TESTWIN")) return      // a test's, on a screen out of sight: never the user's keys
         Quickshell.execDetached(["sh", "-c",
             'a=$(hyprctl -j clients | jq -r --arg t "$1" --argjson p "$2" \'[.[] | select(.pid == $p and .title == $t)] | first | .address // empty\'); '
-            + '[ -n "$a" ] && hyprctl dispatch "hl.dsp.focus({ window = \\"address:$a\\" })"', "sh", app.title, String(pid.value)])
+            + '[ -n "$a" ] && hyprctl dispatch "NIGHTDRIVE_RAISE(\\"address:$a\\")"', "sh", app.title, String(pid.value)])
     }
     // Quickshell's pid: the shell a Process starts is its child
     Process {
@@ -56,11 +56,11 @@ Item {
         command: ["sh", "-c", "echo $PPID"]
         stdout: StdioCollector { onStreamFinished: pid.value = parseInt(text) || 0 }
     }
-    // Hyprland's focus on it, found by its title among Quickshell's windows (kit/app.sh's app_raise)
+    // Brought up (hypr/window-raise.lua), found by its title among Quickshell's windows (kit/app.sh's app_raise)
     function raise(title) {
         Quickshell.execDetached(["sh", "-c",
             'a=$(hyprctl -j clients | jq -r --arg t "$1" \'[.[] | select(.class == "org.quickshell" and .title == $t)] | first | .address // empty\'); '
-            + '[ -n "$a" ] && hyprctl dispatch "hl.dsp.focus({ window = \\"address:$a\\" })"', "sh", title])
+            + '[ -n "$a" ] && hyprctl dispatch "NIGHTDRIVE_RAISE(\\"address:$a\\")"', "sh", title])
     }
     // By its file, so it isn't compiled before one is opened (#6050)
     property Component maker: null

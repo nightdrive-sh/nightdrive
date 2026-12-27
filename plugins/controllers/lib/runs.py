@@ -57,7 +57,7 @@ class Runs:
         run inside Tasks has none, and a terminal's #42 may be some other tracker's number"""
         run = self.runs.get(self.pads.get(control)) or {}
         if WINDOW.fullmatch(str(run.get("window") or "")):
-            return ["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:%s" })' % run["window"]]
+            return ["hyprctl", "dispatch", 'NIGHTDRIVE_RAISE("address:%s")' % run["window"]]
         if run.get("task"):
             return ["tasks", "task", str(int(run["task"]))]
         return None

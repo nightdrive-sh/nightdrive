@@ -46,7 +46,7 @@ focus() {
   command -v hyprctl >/dev/null || return 1
   local addr
   addr=$(hyprctl -j clients | jq -r --arg c "$CLASS_PREFIX$1" '[.[] | select(.class | endswith($c))] | first | .address // empty')
-  [[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+  [[ -n $addr ]] && hyprctl dispatch "NIGHTDRIVE_RAISE(\"address:$addr\")" >/dev/null
 }
 
 rules() {

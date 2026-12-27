@@ -22,7 +22,7 @@ hl.bind(p.mod .. " + comma", function ()
             if other.workspace and other.workspace.name == "special:bg" and w.workspace then
                 hl.dispatch(hl.dsp.window.move({ workspace = w.workspace.id, window = "address:" .. other.address }))
             end
-            hl.dispatch(hl.dsp.focus({ window = "address:" .. other.address }))
+            hl.dispatch(NIGHTDRIVE_RAISE("address:" .. other.address))
             return
         end
     end

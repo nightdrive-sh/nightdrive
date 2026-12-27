@@ -128,7 +128,7 @@ idf="$state/${addr:-none}"
 close() { [[ -n ${1:-} ]] && gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
             --method org.freedesktop.Notifications.CloseNotification "$1" >/dev/null 2>&1; }
 close "$(cat "$idf" 2>/dev/null)"
-focus() { [[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null; }
+focus() { [[ -n $addr ]] && hyprctl dispatch "NIGHTDRIVE_RAISE(\"address:$addr\")" >/dev/null; }
 
 if [[ $event == PermissionRequest ]]; then
   # What it wants: the command, the file (a search's folder too), or the tool's name
@@ -249,6 +249,6 @@ msg=$(jq -r '.message // "Claude is waiting for your input"' <<<"$in")
 setsid bash -c '
   notify-send -a Claude -i "$1" -p -h string:x-nightdrive-group:sessions -A default=Open -A show="Show session" -w "$2" "$3" | {
     read -r id && echo "$id" > "$4"
-    read -r action && [[ ( $action == default || $action == show ) && -n $5 ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$5\" })"
+    read -r action && [[ ( $action == default || $action == show ) && -n $5 ]] && hyprctl dispatch "NIGHTDRIVE_RAISE(\"address:$5\")"
   }' _ "$icon" "$topic" "${msg%.}${project:+ · $project}" "$idf" "$addr" >/dev/null 2>&1 < /dev/null &
 exit 0

@@ -284,7 +284,7 @@ display() {
     cmds+=("dispatch hl.dsp.window.move({ workspace = $ws_id, window = \"address:$addr\" })"
            "dispatch hl.dsp.window.float({ action = \"disable\", window = \"address:$addr\" })")
   fi
-  cmds+=("dispatch hl.dsp.focus({ window = \"address:$addr\" })")
+  cmds+=("dispatch NIGHTDRIVE_RAISE(\"address:$addr\")")
   # One batch, so the window doesn't show floating at its old spot before it is tiled
   local IFS=';'
   hyprctl --batch "${cmds[*]}" >/dev/null

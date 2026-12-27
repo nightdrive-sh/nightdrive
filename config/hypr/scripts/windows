@@ -248,7 +248,7 @@ def show(c):
     """Focuses a window; one in the background comes to this workspace first, as its key brings it (launch-or-focus)."""
     if c["workspace"]["name"] == BACKGROUND:
         subprocess.run([LAUNCH, "^" + re.escape(c["class"]) + "$", "true"], capture_output=True, timeout=10)
-    dispatch(f'hl.dsp.focus({{ window = "address:{c["address"]}" }})')
+    dispatch(f'NIGHTDRIVE_RAISE("address:{c["address"]}")')
 
 
 def cmd_focus(a):

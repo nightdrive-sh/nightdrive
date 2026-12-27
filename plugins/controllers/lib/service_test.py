@@ -275,7 +275,7 @@ class ServiceTest(unittest.TestCase):
         with mock.patch.object(self.one, "desk", mock.Mock(open=lambda: True, locked=False)):
             self.go(0.2)
         self.assertEqual(self.started, [["tasks", "task", "102"],
-                                        ["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0xabc" })']])
+                                        ["hyprctl", "dispatch", 'NIGHTDRIVE_RAISE("address:0xabc")']])
 
     def test_the_pads_are_painted_anew_in_a_layout_picked_on_the_device(self):
         self.held()

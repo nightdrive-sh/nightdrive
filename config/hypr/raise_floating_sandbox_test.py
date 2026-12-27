@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""An app brought up comes over the other floating windows (#6148), in the sandbox only:
+"""A window brought up comes over the other floating windows (#6148, #6158), in the sandbox only:
 
     nightdrive sandbox exec python3 nightdrive/config/hypr/raise_floating_sandbox_test.py
 
 A floating app (the probe, a background app as 1Password is) lies under another floating window. The launcher's row, a
 click on its notification (scripts/focus-app) and its key (scripts/launch-or-focus) bring it over that window, from the
-workspace and from special:bg. Tiled windows stay where they were and only get the focus. Before #6148 the probe got
-the keyboard but stayed under. SHOTS=DIR leaves a picture of each case there.
+workspace and from special:bg. So do the other ways up, which share hypr/window-raise.lua: one of Nightdrive's own apps
+by its command (kit/app.sh, with Inbox), a click on a Claude session's notification (scripts/claude-notify) and
+`nightdrive windows focus`. Tiled windows stay where they were and only get the focus. Before, the window got the
+keyboard but stayed under. SHOTS=DIR leaves a picture of each case there.
 
 It opens real windows and the launcher, so it runs only inside the sandbox's container, never on a desktop someone
 uses: elsewhere (CI, check.py without a desktop, your own Hyprland) it skips itself.
@@ -23,6 +25,8 @@ import unittest
 IN_SANDBOX = os.path.exists("/run/.containerenv") and bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
 SCRIPTS = os.path.expanduser("~/.config/hypr/scripts")
 ENTRY = os.path.expanduser("~/.local/share/applications/raise-probe.desktop")
+REPO = os.path.realpath(os.path.join(SCRIPTS, "../../.."))
+INBOX = os.path.join(REPO, "plugins/inbox/bin/inbox")
 NAME = "Raise Probe"          # the app in the launcher and in background-apps
 PROBE, OTHER = "raise-probe", "raise-other"      # window classes
 SHOTS = os.environ.get("SHOTS")
@@ -96,9 +100,15 @@ class RaiseFloating(unittest.TestCase):
         with open(os.path.join(conf, "shell.qml"), "w") as f:
             f.write(WINDOW % (cls, cls, colour, cls))
         env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "NIGHTDRIVE_TESTWIN")}
-        proc = subprocess.Popen(["qs", "-p", conf], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
+        return self.start(["qs", "-p", conf], cls, floating, env)
+
+    def start(self, cmd, cls, floating, env=None):
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
         self.addCleanup(proc.wait, 10)
         self.addCleanup(proc.terminate)
+        return self.place(cls, floating)
+
+    def place(self, cls, floating):
         w = wait(lambda: window(cls))
         self.assertTrue(w, f"{cls} didn't open")
         at = f'window = "address:{w["address"]}"'
@@ -113,25 +123,28 @@ class RaiseFloating(unittest.TestCase):
     def under(self):
         """The probe open and floating, the other one floating over it with the focus."""
         self.probe = self.open(PROBE, "#a03050", True)
+        self.cover()
+
+    def cover(self, cls=PROBE):
         other = self.open(OTHER, "#205080", True)
         dispatch(f"hl.dsp.window.move({{ x = 120, y = 90, relative = true, {other} }})")
         dispatch(f"hl.dsp.focus({{ {other} }})")
         dispatch(f'hl.dsp.window.alter_zorder({{ mode = "top", {other} }})')
         time.sleep(SETTLE)
-        self.assertEqual(self.order(), [PROBE, OTHER])
+        self.assertEqual(self.order(cls), [cls, OTHER])
 
-    def order(self):
-        return [c["class"] for c in clients() if c["class"] in (PROBE, OTHER)]
+    def order(self, cls=PROBE):
+        return [c["class"] for c in clients() if c["class"] in (cls, OTHER)]
 
     def shot(self):
         if SHOTS:
             run("grim", os.path.join(SHOTS, self.id().rpartition(".")[2] + ".png"))
 
-    def check_on_top(self):
+    def check_on_top(self, cls=PROBE):
         time.sleep(SETTLE)
         self.shot()
-        self.assertEqual(json.loads(run("hyprctl", "-j", "activewindow").stdout)["class"], PROBE)
-        self.assertEqual(self.order(), [OTHER, PROBE], "the app brought up stayed under the other window")
+        self.assertEqual(json.loads(run("hyprctl", "-j", "activewindow").stdout)["class"], cls)
+        self.assertEqual(self.order(cls), [OTHER, cls], "the app brought up stayed under the other window")
 
     def launcher(self):
         """Its row in the launcher, opened as Enter does."""
@@ -170,6 +183,49 @@ class RaiseFloating(unittest.TestCase):
         run(f"{SCRIPTS}/launch-or-focus", f"^{PROBE}$", "true")
         self.check_on_top()
         self.assertNotEqual(window(PROBE)["workspace"]["name"], "special:bg")
+
+    def test_windows_focus(self):
+        self.under()
+        said = run(f"{SCRIPTS}/windows", "focus", PROBE)
+        self.assertEqual(said.returncode, 0, said.stderr)
+        self.check_on_top()
+
+    def test_nightdrive_app(self):
+        self.addCleanup(run, INBOX, "quit")
+        run(INBOX)
+        self.place("org.quickshell", True)
+        self.cover("org.quickshell")
+        run(INBOX)
+        self.check_on_top("org.quickshell")
+
+    def test_claude_notification(self):
+        """The hook runs under the session's terminal, whose window it finds by its parents; the click is made up."""
+        stubs = os.path.join(self.tmp, "stubs")
+        os.makedirs(stubs)
+        for name, text in (("notify-send", "echo 7; echo default"), ("qs", "exit 1")):   # qs: no sessions bar to say it
+            with open(os.path.join(stubs, name), "w") as f:
+                f.write(f"#!/bin/bash\n{text}\n")
+            os.chmod(f.name, 0o755)
+        go = os.path.join(self.tmp, "go")
+        hook = f"""until [[ -e {go} ]]; do sleep 0.1; done
+            echo '{{"hook_event_name": "Notification", "cwd": "/tmp", "message": "Claude is waiting"}}' |
+              PATH={stubs}:$PATH {SCRIPTS}/claude-notify; sleep 60"""
+        self.start(["kitty", "--class", PROBE, "bash", "-c", hook], PROBE, True)
+        self.cover()
+        open(go, "w").close()
+        self.check_on_top()
+
+    def test_no_such_window(self):
+        """A window that has closed meanwhile: Hyprland's own answer, as a plain focus gives (companion's control.py reads it)."""
+        said = run("hyprctl", "dispatch", 'NIGHTDRIVE_RAISE("address:0xdead")').stdout
+        self.assertEqual(said, run("hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0xdead" })').stdout)
+        self.assertIn("window not found", said)
+
+    def test_by_pid(self):
+        """Connect's viewer is found by its pid (config/connect/here.py)."""
+        self.under()
+        dispatch(f'NIGHTDRIVE_RAISE("pid:{window(PROBE)["pid"]}")')
+        self.check_on_top()
 
     def test_tiled_stay(self):
         self.open(PROBE, "#a03050", False)

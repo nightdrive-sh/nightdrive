@@ -75,7 +75,7 @@ app_window() {
   hyprctl -j clients | jq -r --argjson pid "$1" --arg t "$APP_TITLE" \
     '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty'
 }
-app_raise() { hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null; }
+app_raise() { hyprctl dispatch "NIGHTDRIVE_RAISE(\"address:$1\")" >/dev/null; }   # hypr/window-raise.lua
 
 # An app whose closing only hides its window (Tasks, #3967; Mail's writing window alone) shows it again over IPC: its
 # `reveal` answers "shown". An app without one answers nothing, and is started again.

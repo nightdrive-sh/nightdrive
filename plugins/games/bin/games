@@ -28,7 +28,7 @@ tv() {
              '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty')
     [[ -n $addr ]] && break; sleep 0.05
   done
-  [[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+  [[ -n $addr ]] && hyprctl dispatch "NIGHTDRIVE_RAISE(\"address:$addr\")" >/dev/null
   return 0
 }
 

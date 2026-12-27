@@ -36,13 +36,13 @@ Scope {
         save()
         return true
     }
-    // Hyprland's focus on the window, found by its title among Quickshell's (TaskWindows.raise, kit/app.sh's app_raise)
+    // The window brought up (hypr/window-raise.lua), found by its title among Quickshell's (TaskWindows.raise, kit/app.sh's app_raise)
     function raise(id) {
         const w = find(id)
         if (!w) return false
         Quickshell.execDetached(["sh", "-c",
             'a=$(hyprctl -j clients | jq -r --arg t "$1" \'[.[] | select(.class == "org.quickshell" and .title == $t)] | first | .address // empty\'); '
-            + '[ -n "$a" ] && hyprctl dispatch "hl.dsp.focus({ window = \\"address:$a\\" })"', "sh", w.title])
+            + '[ -n "$a" ] && hyprctl dispatch "NIGHTDRIVE_RAISE(\\"address:$a\\")"', "sh", w.title])
         return true
     }
 

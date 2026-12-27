@@ -249,7 +249,7 @@ def resume(sid):
         return 1
     addr = running().get(sid)
     if addr:
-        subprocess.run(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:%s" })' % addr], capture_output=True)
+        subprocess.run(["hyprctl", "dispatch", 'NIGHTDRIVE_RAISE("address:%s")' % addr], capture_output=True)
         return 0
     if not os.path.isdir(s["dir"]):
         print("Its folder is gone: %s" % s["dir"], file=sys.stderr)

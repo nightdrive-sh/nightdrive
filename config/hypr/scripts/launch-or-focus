@@ -35,10 +35,7 @@ show() {  # $1 = address, $2 = workspace
       [[ $floating == true ]] && cmds+=("dispatch hl.dsp.window.center({ window = \"address:$a\" })")
     done < <(hyprctl -j clients | jq -r --arg re "$pattern" '.[] | select((.class | test($re)) and .workspace.name == "special:bg") | "\(.address) \(.floating)"')
   fi
-  cmds+=("dispatch hl.dsp.focus({ window = \"address:$1\" })")
-  # Focus alone leaves a floating window under the other floating ones (#6148); a tiled one has nothing to rise over
-  floating=$(hyprctl -j clients | jq -r --arg a "$1" '.[] | select(.address == $a) | .floating')
-  [[ $floating == true ]] && cmds+=("dispatch hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:$1\" })")
+  cmds+=("dispatch NIGHTDRIVE_RAISE(\"address:$1\")")   # hypr/window-raise.lua
   # One batch, so the move and the centring land in the same frame: one by one, the window flashes at its old spot first
   local IFS=';'
   hyprctl --batch "${cmds[*]}" >/dev/null

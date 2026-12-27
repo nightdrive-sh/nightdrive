@@ -75,6 +75,8 @@ WebEngine page) runs under `nightdrive gpu run -- CMD`. Three sandboxes at most;
 - A new file that `link.sh` links (a unit, a command) isn't on this machine until `link.sh` runs: `nightdrive update` runs
   it for users, but a commit in this tree doesn't. Run `./link.sh` after adding one (#3313's unit missed it, #3364).
 - Hyprland's config is Lua: `hyprctl dispatch 'hl.dsp.…'`.
+- To bring a window up, `hyprctl dispatch 'NIGHTDRIVE_RAISE("address:0x…")'` (`hypr/window-raise.lua`), never a bare `hl.dsp.focus`:
+  that leaves a floating window under the others. `window_raise_test.py` holds to it.
 - Quickshell reloads once the files under `config/quickshell` have been quiet for a second (`kit/AppReload.qml`, #6088), so
   wait ~3 s before looking. It doesn't reload for a plugin's menu: restart it to test a change there with
   `~/.local/bin/nightdrive restart`, never `qs kill; setsid -f qs`: it runs under a supervisor that starts

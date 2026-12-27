@@ -82,7 +82,7 @@ FloatingWindow {
     // address, as Hyprland ignores Qt's requestActivate here and a title alone could match another app's window
     function raise() {
         const t = Hyprland.toplevels.values.find(t => t.title === win.title && t.wayland && t.wayland.appId === "org.quickshell")
-        if (t) Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ window = "address:0x${t.address}" })`])
+        if (t) Quickshell.execDetached(["hyprctl", "dispatch", `NIGHTDRIVE_RAISE("address:0x${t.address}")`])
         prompt.input.forceActiveFocus()
     }
     readonly property bool inFront: prompt.input.Window.active

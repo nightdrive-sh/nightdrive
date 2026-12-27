@@ -388,9 +388,7 @@ local function cycle_app_windows(step)
     for i, o in ipairs(list) do
         if o.address == w.address then
             local target = list[(i - 1 + step) % #list + 1]
-            hl.dispatch(hl.dsp.focus({ window = "address:" .. target.address }))
-            -- Focus alone leaves a floating window under the others: raise it too
-            hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:" .. target.address }))
+            hl.dispatch(NIGHTDRIVE_RAISE("address:" .. target.address))   -- window-raise.lua
             return
         end
     end
@@ -521,7 +519,7 @@ function NIGHTDRIVE_PLACE(win, o, target)
         hl.dispatch(hl.dsp.window.resize({ x = o.w, y = o.h, exact = true, window = win }))
         hl.dispatch(hl.dsp.window.move({ x = o.x, y = o.y, exact = true, window = win }))
     end
-    return hl.dsp.focus({ window = win })
+    return NIGHTDRIVE_RAISE(win)
 end
 local function drawer_return(w)
     local o = drawerOrigin[w.address]

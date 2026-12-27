@@ -96,7 +96,7 @@ def free_keyboard():
 def focus(addr):
     if not re.fullmatch(r"0x[0-9a-f]+", addr):
         raise ValueError("Not a window")
-    _hypr(f'hl.dsp.focus({{ window = "address:{addr}" }})')
+    _hypr(f'NIGHTDRIVE_RAISE("address:{addr}")')
 
 
 def bring_up(addr):

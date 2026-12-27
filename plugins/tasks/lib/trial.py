@@ -171,7 +171,7 @@ def focus(pid):
     p = subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, text=True, timeout=10)
     for c in json.loads(p.stdout or "[]"):
         if str(c.get("pid")) == pid:
-            subprocess.run(["hyprctl", "dispatch", f'hl.dsp.focus({{ window = "address:{c["address"]}" }})'],
+            subprocess.run(["hyprctl", "dispatch", f'NIGHTDRIVE_RAISE("address:{c["address"]}")'],
                            capture_output=True, timeout=10)
             return True
     return False

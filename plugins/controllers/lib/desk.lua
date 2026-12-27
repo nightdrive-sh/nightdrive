@@ -35,9 +35,7 @@ function M.window(step)
     for i, o in ipairs(list) do if active and o.w.address == active.address then at = i end end
     local target = list[(at - 1 + step) % #list + 1].w
     if active and target.address == active.address then return end
-    hl.dispatch(hl.dsp.focus({ window = "address:" .. target.address }))
-    -- Focus alone leaves a floating window under the others
-    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = "address:" .. target.address }))
+    hl.dispatch(NIGHTDRIVE_RAISE("address:" .. target.address))   -- hypr/window-raise.lua
 end
 
 -- The pointer into the window in use, before a stick scrolls: a wheel goes to what is under the pointer

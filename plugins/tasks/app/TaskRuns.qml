@@ -50,7 +50,7 @@ Item {
             return
         }
         if (kind === "do" && st.address) {
-            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window="address:${st.address}"})`])
+            Quickshell.execDetached(["hyprctl", "dispatch", `NIGHTDRIVE_RAISE("address:${st.address}")`])
             return
         }
         // A session outside Tasks working on it (a terminal's, #3994): the first press says so instead of starting a
@@ -168,7 +168,7 @@ Item {
     function showOutside(t) {
         const out = t ? Status.outside(t, app.sessions) : null
         if (!out || !out.address) { toast.show("Its terminal isn't open."); return }
-        Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({window="address:${out.address}"})`])
+        Quickshell.execDetached(["hyprctl", "dispatch", `NIGHTDRIVE_RAISE("address:${out.address}")`])
     }
     // The task's session in a terminal of its own (resumed there), for what the window doesn't do
     function terminal(t) {

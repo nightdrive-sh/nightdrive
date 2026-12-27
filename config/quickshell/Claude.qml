@@ -321,7 +321,7 @@ Singleton {
             Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/tasks"].concat(s.task ? ["task", String(s.task)] : ["project", s.pmOf]))
             return
         }
-        Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0x' + s.address + '" })'])
+        Quickshell.execDetached(["hyprctl", "dispatch", 'NIGHTDRIVE_RAISE("address:0x' + s.address + '")'])
     }
     // A new session in ~/Projects, in the terminal chosen in Default apps (hypr/scripts/terminal-or-claude); on the
     // account of that name, or without one the default
