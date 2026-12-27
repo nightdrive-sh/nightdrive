@@ -35,6 +35,8 @@ mic_file="$run/dictate-mic"            # the microphone that listens with the li
 bt_mark="$run/dictate-bt"              # dictation switched headphones to headset mode: back to music mode when quiet
 BT_IDLE=30                             # seconds after the last dictation before they go back to music mode
 
+BUILTIN_WAIT=10                        # seconds the daemon looks for the Mac's own mic at login (Aurora)
+
 # With the lid closed: the first microphone of dictate-mic's order that can listen. Sets lid_how: remote (the app
 # listens), local (Voxtype records, its stream moved to lid_node, named lid_label) or "" (the key was let go
 # meanwhile); 1 when none can. The loop's own commands get no stdin: it is the list.
@@ -166,6 +168,11 @@ case $1 in
       else cat "$HOME/.config/voxtype/config.toml"; fi
       printf '\n[output.post_process]\ncommand = "%s post-process"\ntimeout_ms = 3000\n' "$HOME/.config/hypr/scripts/dictate"
     } > "$run/voxtype-config.toml"
+    # Aurora: the Mac's own mic, whichever is the default one (config/alsa/asoundrc.aurora, #6155). None found: the default
+    if [[ $("$scripts/platform" remix) == aurora ]]; then
+      NIGHTDRIVE_BUILTIN_MIC=$("$mic" builtin "$BUILTIN_WAIT")
+      export NIGHTDRIVE_BUILTIN_MIC
+    fi
     exec "$vt" -c "$run/voxtype-config.toml" daemon ;;
   restart)
     # A new daemon, e.g. after Accurate Dictation is turned on or off: once no dictation is recording or being

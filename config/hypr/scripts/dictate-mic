@@ -22,6 +22,8 @@ A kind that is off is never used. The choice is kept in ~/.config/nightdrive/dic
                                for the stream to appear. Its first moments come from the built-in mic, which hears
                                nothing then. WirePlumber doesn't remember the move: the next recording is Voxtype's own
                                again.
+  dictate-mic builtin [WAIT]   for `dictate daemon` on Aurora: the node name of the Mac's own mic (#6155), 1 when there
+                               is none. Looks for WAIT seconds: at login PipeWire's filters may still be coming.
 `nightdrive dictation …` runs this.
 """
 import json
@@ -43,6 +45,8 @@ LID = os.path.join(RUNTIME, "nightdrive-lid") if RUNTIME else ""
 CAMERA = re.compile(r"webcam|camera|\bcam\b|facecam|brio|\bc9\d\d\b|kiyo|display|monitor|ultrafine", re.I)
 STREAM = re.compile(r"^alsa_capture\.voxtype")   # Voxtype's recording, as PipeWire's ALSA plugin names it
 ROUTE_WAIT = 2.0
+# Aurora's filter over the Mac's mics, sgv2.mic.<model>, and the raw mics under it. Not its inner end, sgv2.mic.<model>.in
+AURORA_MIC = re.compile(r"^sgv2\.mic\.(?:raw\.)?(?!raw$)([^.]+)$")
 
 
 # ---- settings ----
@@ -223,8 +227,29 @@ def route(node):
     return 1
 
 
+# ---- the Mac's own mic on Aurora ----
+def builtin(objs):
+    """Its node's name, or "". With the lid closed Aurora takes the filter away and only the raw mics stay, so the model
+    is read from either: the daemon may start in a dock, and the lid be opened later."""
+    for o in objs:
+        m = AURORA_MIC.match(str(props(o).get("node.name", "")))
+        if m and o.get("type") == "PipeWire:Interface:Node":
+            return "sgv2.mic." + m.group(1)
+    return ""
+
+
+def print_builtin(wait):
+    end = time.monotonic() + wait
+    while not (name := builtin(dump())):
+        if time.monotonic() >= end:
+            return 1
+        time.sleep(0.5)
+    print(name)
+    return 0
+
+
 def usage():
-    print("usage: dictate-mic mics [--json] | order KIND… | on|off|toggle KIND | move KIND -1|1 | pick | route NODE\n"
+    print("usage: dictate-mic mics [--json] | order KIND… | on|off|toggle KIND | move KIND -1|1 | pick | route NODE | builtin [WAIT]\n"
           f"kinds: {' '.join(KINDS)}", file=sys.stderr)
     return 2
 
@@ -246,6 +271,8 @@ def main(argv):
         for c in candidates(load(), devices(dump())):
             print(f"{c['how']}\t{c['id']}\t{c['label']}")
         return 0
+    if cmd == "builtin" and (not args or (len(args) == 1 and args[0].isdigit())):
+        return print_builtin(int(args[0]) if args else 0)
     if cmd == "route" and len(args) == 1:
         return route(args[0])
     s = load()

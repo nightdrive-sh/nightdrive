@@ -36,7 +36,9 @@ voxtype-onnx setup --download --model parakeet-tdt-0.6b-v3-int8
 
 The settings are in `config/voxtype/config.toml`, which `link.sh` links into `~/.config/voxtype/`. `hypr/scripts/dictate`
 starts the daemon with the best model installed, and handles the keys and the muted-mic check. The mic is the MacBook's
-own on a Mac, and the default one elsewhere; with the lid closed, the next one there (below).
+own on a Mac (Asahi and Aurora), whichever is the default one, and the default one elsewhere; with the lid closed, the
+next one there (below). On Aurora its name is read when the daemon starts: if dictation listens to another microphone,
+`~/.config/hypr/scripts/dictate restart` looks for it again, and without it the default one is used.
 
 ## While you dictate
 

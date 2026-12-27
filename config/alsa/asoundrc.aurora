@@ -1,0 +1,12 @@
+# Dictation (voxtype, F5) on a Mac with Aurora (link.sh picks this file): always the Mac's own mic, as asoundrc on Asahi.
+# Its filter's name ends in the Mac's model (sgv2.mic.<model>), so `dictate daemon` reads it from PipeWire and gives it here;
+# "-1" is the ALSA plugin's own word for none: the default mic. PipeWire takes the default one too when the filter is gone.
+pcm.macbook_mic {
+    type pipewire
+    capture_node {
+        @func getenv
+        vars [ NIGHTDRIVE_BUILTIN_MIC ]
+        default "-1"
+    }
+    hint { show on description "MacBook microphone (always)" }
+}

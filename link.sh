@@ -107,9 +107,13 @@ link "$repo/config/applications/nm-connection-editor.desktop" "$HOME/.local/shar
 "$repo/bin/settings" install
 # slack:, zoommtg: … links of apps with no Linux version: a notification instead of the portal's "No Apps available"
 link "$repo/config/applications/nightdrive-app-link.desktop" "$HOME/.local/share/applications/nightdrive-app-link.desktop"
-# macbook_mic alias for dictation (voxtype): the MacBook's mic on Asahi, by its filter's name there; the default mic
-# elsewhere, Aurora too, which has another filter (sgv2)
-if [[ $("$repo/config/hypr/scripts/platform" remix) == asahi ]]; then asound=asoundrc; else asound=asoundrc.generic; fi
+# macbook_mic alias for dictation (voxtype): the MacBook's mic on Asahi, by its filter's name there, and on Aurora, whose
+# filter's name `dictate daemon` reads (#6155); the default mic elsewhere
+case $("$repo/config/hypr/scripts/platform" remix) in
+  asahi) asound=asoundrc ;;
+  aurora) asound=asoundrc.aurora ;;
+  *) asound=asoundrc.generic ;;
+esac
 link "$repo/config/alsa/$asound" "$HOME/.config/alsa/asoundrc"
 # Mac Keyboard Shortcuts plugin (plugins/keyd): keyd-application-mapper's per-app keys (the link from before the folder,
 # config/keyd, went with the dead links above). The mapper dies when its app.conf goes for a moment (a branch switch
