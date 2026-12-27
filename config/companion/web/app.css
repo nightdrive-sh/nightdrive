@@ -75,16 +75,17 @@ body.at-home .home-btn { visibility: hidden; }
 .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .bar > div { height: 100%; border-radius: 3px; background: var(--primary); }
 /* A new version (newversion.js): a pill floating over every view at the top centre, on one line at any width (#4377),
-   its colours and shadow the toast's and the floating search's. Nothing moves for it: newversion.js takes it down under the
-   bars there (--down, from the screen's safe top) */
+   its colours and shadow the toast's and the floating search's. Nothing moves for it: it lies on the bar there, as high
+   as its buttons (#6145), with a rim of the page's colour between it and those it half covers */
 .update { position: fixed; z-index: 11; top: calc(var(--vtop, 0px) + max(16px, env(safe-area-inset-top))); left: 50%;
-          transform: translate(-50%, var(--down, 0px)); transition: transform .2s ease-out;
-          height: 40px; border-radius: 20px; background: var(--sel); color: var(--text); padding: 0 5px 0 16px;
-          display: flex; align-items: center; gap: 12px; font-size: var(--fs-body); white-space: nowrap;
-          box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
+          transform: translateX(-50%);
+          height: 44px; border-radius: 22px; background: var(--sel); color: var(--text); padding: 0 4px 0 18px;
+          display: flex; align-items: center; gap: 14px; font-size: var(--fs-text); white-space: nowrap;
+          box-shadow: 0 0 0 4px var(--bg), 0 6px 20px rgb(0 0 0 / .5); }
+.update::after { content: ""; position: absolute; inset: -8px; border-radius: 30px; }   /* a near miss is its too, not the button's under it */
 .update[hidden], body:has(> .scrim:not(.askscrim)) .update, html.kb-low .update,
 body.side-over:not(:has(> .detail:not(.leaving))) .update { display: none; }
-.update b { font-weight: 500; color: var(--bg); background: var(--primary); border-radius: 15px; padding: 5px 12px; }
+.update b { height: 36px; display: flex; align-items: center; font-weight: 500; color: var(--bg); background: var(--primary); border-radius: 18px; padding: 0 18px; }
 .update:active { filter: brightness(1.4); }
 .demo { color: var(--caution); font-size: var(--fs-small); border: 1px solid var(--caution); border-radius: 6px; padding: 3px 9px; flex: none; }
 

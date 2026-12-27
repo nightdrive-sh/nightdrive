@@ -214,7 +214,7 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
 
 ## A new version
 
-When the page on the computer has changed, *New version available · Reload* floats at the top, over the page. *Reload*
+When the page on the computer has changed, *New version available · Reload* lies on the bar at the top. A tap on it
 loads it and comes back to where you were: the same view with the same thing open, scrolled to the same place, what you
 had half written still there. If that is gone by then, its list opens. Opening Companion otherwise starts at the home,
 as always. The place stays on the device, for two minutes at most.

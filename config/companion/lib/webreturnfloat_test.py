@@ -1,5 +1,6 @@
-"""The new version's pill floats (#6129, web/newversion.js): nothing on the page moves as it comes, it covers no bar and no
-name, on a phone with a notch and on an iPad, and it isn't over an open sheet. And the edges of its Reload's way back
+"""The new version's pill floats (#6129, web/newversion.js): nothing on the page moves as it comes, it lies on the
+bar at the top (#6145), under the notch and over nothing below the bar, on a phone and on an iPad, all of it and a little
+around it is its own to tap, and it isn't over an open sheet. And the edges of its Reload's way back
 (web/returnto.js): what isn't there any more leaves its list, a view that doesn't open the home, an old place too, and
 the place in the address, for the app before bridge 4, is opened once.
 
@@ -66,10 +67,15 @@ await cmd("Emulation.setSafeAreaInsetsOverride", { insets: PHONE ? { top: 59, bo
 const RECTS = `JSON.stringify([...document.querySelectorAll(".top, .left, .detail, .af-head, .af-list, .log, .tp-bar, .nbody, .ibody, .dhead")]
   .filter(e => e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return [e.className, r.top, r.left, r.width, r.height].join(" "); }))`;
 const OVER = `(() => {
-  const p = document.querySelector(".update").getBoundingClientRect(), hit = r => r.width && r.height && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
-  const bars = [...document.querySelectorAll(".top, .af-head, .dhead, .tp-bar, .nhead, .ihead, .ra-bar, .rc-head")].filter(e => e.checkVisibility() && !e.closest(".vs-ghost")
-    && (e.closest("body > .detail") || !document.querySelector("body > .detail") || e.matches(".top")));
-  return { over: bars.filter(e => hit(e.getBoundingClientRect())).map(e => e.className), top: p.top, left: p.left, right: innerWidth - p.right, h: p.height };
+  const pill = document.querySelector(".update"), p = pill.getBoundingClientRect();
+  const hit = r => r.width && r.height && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top;
+  const top = [...document.querySelectorAll("body > .detail:not(.leaving)")].at(-1) || document.querySelector(".left");
+  const content = [...top.querySelectorAll(".tile, .af-list, .log, .nbody, .ibody, .ra-scroll, .rc-text, .tp-title, .tp-cols, .mv-body")];
+  // its middle, its words, its button, and a finger's miss under it and beside it
+  const y = p.top + p.height / 2, spots = [[p.left + p.width / 2, y], [p.left + 20, y], [p.right - 20, y], [p.left + 40, p.top + 1], [p.left + 40, p.bottom + 6], [p.left - 6, y], [p.right + 6, y]];
+  return { over: content.filter(e => e.checkVisibility() && !e.closest(".vs-ghost") && hit(e.getBoundingClientRect())).map(e => e.className), some: content.length > 0,
+    missed: spots.filter(([x, y]) => document.elementFromPoint(x, y)?.closest(".update") !== pill),
+    top: p.top, left: p.left, right: innerWidth - p.right, h: p.height };
 })()`;
 out.float = {};
 for (const name of ["home", "tasks", "task", "session", "notes", "inbox", "reader", "recorder", "deck", "maps", "sessions"]) {
@@ -112,14 +118,18 @@ class FloatTest(base.Return):
             with self.subTest(name, width=width):
                 self.assertFalse(got["moved"])
                 self.assertEqual(got["over"], [])
-                self.assertGreaterEqual(got["top"], safe)
-                self.assertLess(got["top"], height / 2)
-                self.assertGreaterEqual(min(got["left"], got["right"]), 0)
-                self.assertEqual(got["h"], 40)
+                self.assertTrue(got["some"])
+                self.assertEqual(got["missed"], [])
+                self.assertEqual((got["top"], got["h"]), (safe, 44))       # the bar's own place and height
+                self.assertAlmostEqual(got["left"], got["right"], delta=1)
+                self.assertGreaterEqual(got["left"], 8)
         self.assertEqual((s["overSheet"], s["after"]), (False, True))
 
     def test_floats_phone(self):
         self.floats(390, 844, 59)
+
+    def test_floats_narrowest(self):
+        self.floats(320, 693, 59)
 
     def test_floats_ipad(self):
         self.floats(820, 1180, 24)
