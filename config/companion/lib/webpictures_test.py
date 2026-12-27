@@ -77,6 +77,8 @@ const box1 = { w: 220, h: 180, min: 44 };
 out.fit = [[1200, 900], [100, 80], [300, 7000], [4000, 100], [16, 16], [undefined, undefined]].map(([w, h]) => S.fit(w, h, box1));
 S.keepSent("/k/own.png", { url: "blob:own", w: 600, h: 400 });
 out.own = M.messageHTML("[Image: /k/own.png]", A.esc, []);
+S.keepSent("/k/own.png", { url: "blob:newer", w: 600, h: 400 });      // its path used again (Ask Claude's goes once sent)
+out.again = M.messageHTML("[Image: /k/own.png]", A.esc, []);
 out.inline = M.messageHTML("one line [Image: /k/a.jpg] typed");
 
 // The file input messagePictures made: the last element created whose change is listened to
@@ -219,6 +221,10 @@ class MessagePictures(unittest.TestCase):
         self.assertIn('src="blob:own"', self.got["own"])
         self.assertIn('data-big="blob:own"', self.got["own"])
         self.assertIn('style="width:220px;height:147px"', self.got["own"])
+
+    def test_a_path_used_again_shows_the_newer_picture(self):
+        self.assertIn('src="blob:newer"', self.got["again"])
+        self.assertNotIn("blob:own", self.got["again"])
 
     def test_another_task_opened_during_the_upload_gets_nothing(self):
         self.assertTrue(self.got["taskWaits"])

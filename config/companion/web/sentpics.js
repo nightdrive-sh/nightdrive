@@ -15,9 +15,13 @@ const OWN = 10;                                 // the device's copies kept: a m
 const failed = new Map();                       // its address → when
 const own = new Map();                          // path → { url (a blob's), w, h }, the oldest first
 
-// The device's copy of a picture sent: its blob's address is this file's from here on
+// The device's copy of a picture sent: its blob's address is this file's from here on. A path is used again once its
+// file has gone (Ask Claude's is removed when its conversation has a copy, and a pasted one is always "Picture.png"):
+// the newer picture is the one there
 export function keepSent(path, { url, w, h }) {
-  if (own.has(path)) return;
+  const was = own.get(path);
+  if (was && was.url !== url) URL.revokeObjectURL(was.url);
+  own.delete(path);           // to the newest place
   own.set(path, { url, w, h });
   while (own.size > OWN) {
     const [old, p] = own.entries().next().value;
