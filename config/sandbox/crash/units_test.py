@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from unittest import mock
 from pathlib import Path
 
@@ -76,6 +77,18 @@ class UnitsTest(unittest.TestCase):
         self.assertEqual(self.killed({"NRestarts": "1", "MainPID": "11"}), ("ok", "runs"))
         self.assertEqual(self.killed({"NRestarts": "4", "MainPID": "14"})[0], "FAIL")
         self.assertEqual(self.killed({"NRestarts": "1", "SubState": "auto-restart", "ActiveState": "activating"})[0], "FAIL")
+
+    def test_a_lost_listener_is_named(self):
+        bar, phone = "qs (alarm.raised)", "companion (session.status)"
+        state = {("user.crashtest", ""): {"value": "kept"}}
+        looks = [Counter([bar, bar, phone, "python3 (only sends)"]), Counter([bar, bar, phone]),    # before: a command came and went
+                 Counter([bar]), Counter([bar, bar, phone])]
+        probe = probes.Broker()
+        with mock.patch.multiple(probes.bus, ask=mock.DEFAULT, states=lambda: state, clients=lambda: looks.pop(0)), \
+                mock.patch.object(probes.time, "sleep"):
+            probe.before()
+            self.assertEqual(probe.after(), f"didn't connect again: {phone}, {bar}")
+            self.assertEqual(probe.after(), "")
 
     def test_reads_what_the_session_starts(self):
         names = session.missing(REPO, [session.Daemon("nightdrive-daemon-lid.service")])

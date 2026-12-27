@@ -438,4 +438,4 @@ mute or replace.
 A sender inside Nightdrive calls `~/.config/hypr/scripts/signals emit …`, or sends a datagram itself to
 `$XDG_RUNTIME_DIR/nightdrive/emit.sock` (one JSON signal; missing fields are filled in). The stream socket
 `signals.sock` takes one JSON command a line, `{"op": "emit" | "watch" | "recent" | "state" | "request" | "decide" |
-"held" | "alarm" | "alarms" | "ack", …}` (`config/signals/broker.py` has the details).
+"held" | "alarm" | "alarms" | "ack" | "clients", …}` (`config/signals/broker.py` has the details).

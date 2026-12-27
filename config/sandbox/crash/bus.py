@@ -2,7 +2,8 @@
 import json
 import os
 import socket
-import subprocess
+from collections import Counter
+from pathlib import Path
 
 # Without XDG_RUNTIME_DIR a path that is never there, not one relative to the current folder: that could be a real bus's
 SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent", "nightdrive", "signals.sock")
@@ -31,6 +32,13 @@ def came(topics, since):
 
 
 def clients():
-    """How many programs are connected to the bus: the bar, the sensors, Companion."""
-    out = subprocess.run(["ss", "-xH", "state", "connected"], capture_output=True, text=True).stdout
-    return sum(SOCK in line for line in out.splitlines())
+    """Counter of who is connected to the bus, each by its program and what it listens to: "qs (alarm.raised,
+    alarm.acked)", "companion (session.status)"."""
+    return Counter(f"{program(c['pid'])} ({', '.join(c['patterns'] or ['only sends'])})" for c in ask("clients").get("clients", []))
+
+
+def program(pid):
+    try:
+        return Path(f"/proc/{pid}/comm").read_text().strip()
+    except OSError:
+        return f"pid {pid}"

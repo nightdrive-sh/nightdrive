@@ -15,7 +15,6 @@ Without the Deck plugin on (the plugins file `nightdrive plugins installed` writ
 import hashlib
 import json
 import os
-import socket
 import subprocess
 import sys
 import threading
@@ -27,7 +26,7 @@ from urllib.parse import urlsplit
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "config/signals"))
-import wire  # noqa: E402  (the bus's paths, with no /run/user fallback: #3816)
+import follow  # noqa: E402  (the bus, with no /run/user fallback: #3816)
 
 PLUGINS = Path(os.path.expanduser("~/.cache/nightdrive/plugins"))
 DECK = "deck"
@@ -39,7 +38,6 @@ CONTROLS = ("toggle", "next", "previous", "like")   # all the page may send: not
 CUT = ("title", "artist", "album", "playing", "position_ms", "duration_ms", "liked", "running")
 MAX_AGE = 60            # seconds an answer is kept with the bus heard (a seek sends no signal)
 NO_BUS_AGE = 5          # … and without it
-RETRY = 30              # seconds between tries to reach a bus that isn't there
 TIMEOUT = 10            # seconds for a `deck` command
 AFTER_CONTROL = 1.0     # seconds after a control the state is asked again
 COVERS = 16             # covers kept in memory
@@ -186,23 +184,15 @@ class Computer:
             self.listener.start()
 
     def _follow(self):
-        """deck.track|state|liked from now on; with no bus (or it went away), a try every RETRY"""
-        while True:
-            try:
-                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-                    s.connect(wire.stream_path())
-                    with s.makefile("rwb") as f:
-                        f.write(json.dumps({"op": "watch", "patterns": TOPICS}).encode() + b"\n")
-                        f.flush()
-                        self.heard = True
-                        self.changed()      # what came while it wasn't heard
-                        for line in f:
-                            if line.strip():
-                                self.changed()
-            except (OSError, ValueError):
-                pass
-            self.heard = False
-            time.sleep(RETRY)
+        """deck.track|state|liked from now on, over the bus's restarts too"""
+        follow.follow(TOPICS, self._up, self.changed, self._down)
+
+    def _up(self):
+        self.heard = True
+        self.changed()      # what came while it wasn't heard
+
+    def _down(self):
+        self.heard = False
 
 
 # The server's side (server.py): (status, body[, type]) for /api/deck/…

@@ -3,36 +3,16 @@ on the Hub (snapshot.py) has it within seconds with no page open: a lid close le
 Looking oftener would cost ~0.3 s of CPU each time; this costs a look only when something changed. With no bus the look
 once a minute (state.py) remains.
 """
-import json
 import os
-import socket
 import sys
 import threading
-import time
 
 sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
-import wire  # noqa: E402
+import follow  # noqa: E402
 
 TOPIC = "session.status"    # passes for a new session and an ended one too
-RETRY = 30                  # seconds between tries to reach a bus that isn't there
 
 
 def start(changed):
-    """changed(): called at each change, in a thread of its own"""
-    threading.Thread(target=_follow, args=(changed,), daemon=True, name="session-signals").start()
-
-
-def _follow(changed):
-    while True:
-        try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-                s.connect(wire.stream_path())
-                with s.makefile("rwb") as f:
-                    f.write(json.dumps({"op": "watch", "patterns": [TOPIC]}).encode() + b"\n")
-                    f.flush()
-                    for line in f:
-                        if line.strip():
-                            changed()
-        except (OSError, ValueError):
-            pass
-        time.sleep(RETRY)
+    """changed(): called at each change, and when the bus is back, as one may have been missed; in a thread of its own"""
+    threading.Thread(target=follow.follow, args=([TOPIC], changed, changed), daemon=True, name="session-signals").start()

@@ -17,6 +17,8 @@ wait. The sockets (wire.py) and what goes over the stream, one JSON command per 
   {"op": "alarms"}                            {"ok": true, "alarms": [the alarms up, oldest first]}
   {"op": "ack", "id": ID | "all"}             acknowledges; {"ok": true, "acked": […]}
   {"op": "unack", "ids": [ID, …]}             the undo of an ack: up again as they were
+  {"op": "clients"}                           {"ok": true, "clients": [{"pid", "patterns"}]}: who else is connected;
+                                              patterns null for one that doesn't watch (sandbox crash names a lost one)
   {"op": "reload"}                            the catalogue and the rules read again; {"ok": true}
 A bad line gets {"ok": false, "error": …} and the connection stays. So does one whose handling fails in a way nobody
 foresaw: each command, datagram and tick runs in guard(), which tells the journal and goes on, as the bus ending would
@@ -27,7 +29,7 @@ the rest is dropped; a state is coalesced instead, never dropped, its latest val
 that doesn't read gets MAX_OUT bytes queued and is then let go; a line over wire.MAX_DATAGRAM ends its connection. Requests aren't limited: each
 waits for its answer.
 """
-import argparse, errno, json, os, selectors, signal, socket, sys, time
+import argparse, errno, json, os, selectors, signal, socket, struct, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import wire  # noqa: E402
@@ -62,7 +64,12 @@ class Client:
         self.inbuf = b""
         self.out = bytearray()
         self.watch = None       # a matcher once it watches
+        self.patterns = None    # … and what it was made of
         self.shows = ()         # the cards it shows: ("hold",) for Quickshell's HoldCard
+
+    def pid(self):
+        """The process that connected"""
+        return struct.unpack("3i", self.sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
 
 
 class Broker:
@@ -296,7 +303,7 @@ class Broker:
         if op == "emit":
             self.publish(cmd.get("msg"), reply=c)
         elif op == "watch":
-            c.watch = wire.matcher(pats)
+            c.watch, c.patterns = wire.matcher(pats), pats
             shows = cmd.get("shows") or ()
             c.shows = tuple(x for x in shows if isinstance(x, str)) if isinstance(shows, list) else ()
         elif op == "recent":
@@ -312,6 +319,9 @@ class Broker:
             self.send(c, dumps({"ok": True} if why is None else {"ok": False, "error": why}))
         elif op == "held":
             self.send(c, dumps({"ok": True, "held": self.holds.pending()}))
+        elif op == "clients":
+            others = [x for x in self.clients.values() if x is not c]
+            self.send(c, dumps({"ok": True, "clients": [{"pid": x.pid(), "patterns": x.patterns} for x in others]}))
         elif op == "alarms":
             self.send(c, dumps({"ok": True, "alarms": self.alarms.up}))
         elif op == "alarm":

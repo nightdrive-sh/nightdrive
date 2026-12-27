@@ -19,7 +19,7 @@ import sessionsignals  # noqa: E402
 class SignalsTest(unittest.TestCase):
     def test_each_change_is_told_and_a_bus_that_comes_back_is_heard(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": d}), \
-                mock.patch.object(sessionsignals, "RETRY", 0.05):
+                mock.patch.object(sessionsignals.follow, "FIRST_S", 0.05):
             told = queue.Queue()
             sessionsignals.start(lambda: told.put(1))       # no bus yet
             os.mkdir(f"{d}/nightdrive")
@@ -31,6 +31,7 @@ class SignalsTest(unittest.TestCase):
                     conn, _ = bus.accept()
                     with conn, conn.makefile("rwb") as f:
                         self.assertEqual(json.loads(f.readline()), {"op": "watch", "patterns": ["session.status"]})
+                        told.get(timeout=10)            # connected: a change may have been missed
                         f.write(b'{"t": "session.status", "data": {"status": "waiting"}}\n')
                         f.flush()
                         told.get(timeout=10)

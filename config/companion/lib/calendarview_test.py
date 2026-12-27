@@ -113,9 +113,9 @@ class View(unittest.TestCase):
 
     def test_no_bus_without_runtime_dir(self):
         # The listener finds the bus only through XDG_RUNTIME_DIR (#3816): without it, nothing is reached
-        with mock.patch.dict(os.environ), mock.patch.object(calendarview.time, "sleep", side_effect=SystemExit):
+        with mock.patch.dict(os.environ), mock.patch.object(calendarview.follow.time, "sleep", side_effect=SystemExit):
             os.environ.pop("XDG_RUNTIME_DIR", None)
-            with mock.patch.object(calendarview.socket.socket, "connect") as connect:
+            with mock.patch.object(calendarview.follow.socket.socket, "connect") as connect:
                 with self.assertRaises(SystemExit):
                     self.view._follow()
                 connect.assert_not_called()

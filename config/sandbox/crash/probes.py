@@ -101,8 +101,10 @@ class Broker(Probe):
 
     def before(self):
         bus.ask("emit", msg={"t": "user.crashtest", "kind": "state", "data": {"value": "kept"}})
+        first = bus.clients()
         time.sleep(1.5)                       # it saves at most once a second (states_file.SAVE_S)
-        self.states, self.clients = bus.states(), bus.clients()
+        # Those there at both looks: a command that asked something and went isn't a listener
+        self.states, self.clients = bus.states(), bus.clients() & first
 
     def after(self):
         now = bus.states()
@@ -111,8 +113,8 @@ class Broker(Probe):
             return "states lost: " + ", ".join(lost)
         if now.get(("user.crashtest", "")) != {"value": "kept"}:
             return "a state came back with another value"
-        n = bus.clients()
-        return "" if n >= self.clients else f"{self.clients - n} of {self.clients} listeners didn't connect again"
+        lost = self.clients - bus.clients()
+        return f"didn't connect again: {', '.join(sorted(lost.elements()))}" if lost else ""
 
 
 class Http(Probe):
