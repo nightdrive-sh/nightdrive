@@ -14,6 +14,7 @@ import units
 HOME = Path.home()
 STATE = [HOME / p for p in (".local/state/nightdrive", ".config/nightdrive", ".local/share/nightdrive")]
 ANSWER_S = 3            # s in which the desktop has to answer: more is a hang to whoever sits at it
+ONE_SHELL_S = 5         # s an old Quickshell has to end beside the new one before the two count as a finding
 LOG_LINES = 12          # of a service's log with a finding
 # What the container hasn't got, and says so whenever it is asked for
 LACKS = ("bluez", "obex", "xdg-desktop-portal")
@@ -95,6 +96,16 @@ def sizes(names):
     return out
 
 
+def lasting_shells(procs):
+    """The pids of the desktop's Quickshells; of more than one, those there are once the extra ones have had their time to
+    end. Two that stay are two bars on the screen."""
+    end = time.monotonic() + ONE_SHELL_S
+    while len(shells := session.shells(procs)) > 1 and time.monotonic() < end:
+        time.sleep(0.2)
+        procs = session.processes()
+    return [p.pid for p in shells]
+
+
 class Look:
     """How things are now: what runs (by pid and by systemd's count of its restarts), which units have failed."""
 
@@ -105,7 +116,7 @@ class Look:
         self.restarts = {u.name: int(states.get(u.name, {}).get("NRestarts") or 0) for u in us}
         procs = session.processes()
         self.desk = {p.comm: p.pid for p in procs.values() if p.comm in ("Hyprland", "kwin_wayland")}
-        self.shells = [p.pid for p in session.shells(procs)]
+        self.shells = lasting_shells(procs)
         self.count = len(procs)
         r = run("systemctl", "--user", "list-units", "--failed", "--output=json")
         self.failed = {u["unit"] for u in json.loads(r.stdout or "[]")} if r else set()

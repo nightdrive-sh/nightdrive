@@ -109,6 +109,14 @@ class UnitsTest(unittest.TestCase):
         self.assertEqual(len(session.not_one_each([udev], procs(shell, (9, 1, "udevadm", udev)))), 1, "only the old one")
         self.assertEqual(len(session.not_one_each([udev], procs(shell))), 1, "none")
 
+    def test_what_looks_like_a_shell_for_a_moment(self):
+        def shells(*rows):
+            return [p.pid for p in session.shells({pid: session.Proc(pid, ppid, 0, "qs", args) for pid, ppid, args in rows})]
+        self.assertEqual(shells((10, 1, "qs"), (11, 10, "qs"), (12, 11, "qs")), [10], "forked, not yet the script it is for")
+        self.assertEqual(shells((10, 5, "qs"), (11, 7, "[qs]")), [10], "a qs ipc call as it ends")
+        self.assertEqual(shells((10, 5, "qs"), (11, 1, "qs")), [10, 11], "a real second one")
+        self.assertEqual(shells((10, 5, "qs"), (20, 1, "qs -p /x/app")), [10], "an app's")
+
 
 if __name__ == "__main__":
     unittest.main()

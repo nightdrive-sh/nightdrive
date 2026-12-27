@@ -105,8 +105,12 @@ def helpers(parents, procs=None):
 
 
 def shells(procs):
-    """The desktop's own Quickshell, not an app's (`qs -p …`)."""
-    return [p for p in procs.values() if p.comm == "qs" and len(p.args.split()) == 1]
+    """The desktop's own Quickshell, not an app's (`qs -p …`). Nor what looks like it for a moment (#6101):
+    - a child it has just forked, which has its name and command line until it becomes the program it is for (the bar's
+      status scripts, many times a minute). A second desktop shell is never the first one's child
+    - a `qs ipc …` that is ending: its command line is gone before it is, and ps gives its name in brackets"""
+    named = {p.pid: p for p in procs.values() if p.comm == "qs" and len(p.args.split()) == 1 and p.args != "[qs]"}
+    return [p for p in named.values() if p.ppid not in named]
 
 
 def watchers(procs=None):

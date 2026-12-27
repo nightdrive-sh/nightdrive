@@ -388,6 +388,20 @@ class HealthTest(Folder):
         self.assertNotIn("b", dict(health.compare(before, now, {"b"})), "the cycle itself restarted it")
         self.assertIn("c", dict(health.compare(before, now, {"c"})), "restarted by the cycle, but not up")
 
+    def test_two_shells_count_once_they_last(self):
+        def procs(*pids):
+            return {p: health.session.Proc(p, 1, 9, "qs", "qs") for p in pids}
+
+        def lasting(first, *later):
+            clock = iter(range(100))
+            with mock.patch.object(health.session, "processes", side_effect=[*later, *[later[-1]] * 50] if later else []), \
+                    mock.patch.object(health.time, "sleep"), mock.patch.object(health.time, "monotonic", lambda: next(clock)):
+                return health.lasting_shells(first)
+        self.assertEqual(lasting(procs(10)), [10], "one is not waited for")
+        self.assertEqual(lasting(procs()), [], "nor none")
+        self.assertEqual(lasting(procs(10, 20), procs(10, 20), procs(20)), [20], "the old one was on its way out")
+        self.assertEqual(lasting(procs(10, 20), procs(10, 20)), [10, 20], "both stay")
+
     def test_the_same_line_again(self):
         a, b = ("2026-12-26T19:05:%s+02:00 nightdrive python3[%s]: OSError: 0x%s at %s" % x
                 for x in (("01", 12, "aff", 7), ("44", 9912, "b00", 12)))
