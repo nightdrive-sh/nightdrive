@@ -3,13 +3,14 @@
 so often, until a condition is met or a limit comes. `nightdrive followup …` runs this; Claude's followup_add tool
 (config/mcp/tools/schedule.json) adds one.
 
-  followup add [--at WHEN] [--every SPAN] [--until TEXT] [--max N] [--for SPAN] [--notify notification|inbox]
+  followup add [--at WHEN] [--every SPAN] [--until TEXT] [--max N] [--for SPAN] [--notify notification|phone|inbox]
                [--conv ID] [--json|--card] [--] PROMPT
       WHEN: a time of day (09:00: the next one), minutes or a span (30, 90m, 2h, 1d12h; up to MAX_DAYS). SPAN: 30m,
       1h, 1d, hourly, daily (at least MIN_EVERY minutes). Without --at the first round comes after one --every; with
       neither, refused. --until: when it is over, in words Claude judges each round ("the print is done"). --max: at most
       so many rounds (one without --every; DEFAULT_MAX with it); --for: it ends after that long (DEFAULT_FOR with
-      --every, up to MAX_DAYS). --notify inbox: news goes to Nightdrive Inbox instead of a notification. --conv: the Ask
+      --every, up to MAX_DAYS). --notify inbox: news goes to Nightdrive Inbox instead of a notification; phone:
+      a notification here and on the phone (signals/phone_notify.py), refused when no phone gets them. --conv: the Ask
       Claude conversation its rounds go on in (Claude's tool gives its own, NIGHTDRIVE_ASK_ID); without, the first
       round starts one. --card: what Claude's card shows, as JSON; adds nothing.
   followup list [--json]          those waiting, by their next round, as `schedule list --json` rows (kind followup)
@@ -30,6 +31,8 @@ import argparse, datetime, json, math, os, re, secrets, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import timers  # noqa: E402  the transient systemd timers shared with remind and schedule
+sys.path.append(os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals")))
+import phone_notify  # noqa: E402
 
 STATE = os.path.expanduser("~/.local/state/nightdrive/followups.json")
 CANCELLED = os.path.expanduser("~/.local/state/nightdrive/followups-cancelled.json")   # for uncancel, the last KEEP
@@ -114,6 +117,8 @@ def build(a, now):
     conv = a.conv or os.environ.get("NIGHTDRIVE_ASK_ID") or None
     if conv and not SID.match(conv):
         raise Refused("--conv: an Ask Claude conversation's id")
+    if a.notify == "phone" and (why := phone_notify.missing()):
+        raise Refused(why)
     r = {"id": secrets.token_hex(4), "prompt": prompt, "at": at, "every": every, "until": until, "max": rounds,
          "runs": 0, "ends": int(ends), "conv": conv, "notify": a.notify or "notification",
          "by": "claude" if os.environ.get("NIGHTDRIVE_MCP") == "1" else "user", "created": now}
@@ -143,6 +148,10 @@ def how_often(r):
     return f"every {span_text(r['every'])}, at most {r['max']} rounds, until {day_clock(r['ends'], time.time())}"
 
 
+NEWS = {"inbox": "to Inbox", "notification": "as a notification",
+        "phone": "as a notification on your phone (not in Do Not Disturb) and on this computer"}
+
+
 def card(r, now):
     """What Claude's card shows above the arguments (followup_add): when and how often, said in full, where it runs and
     where its news goes, so the user allows what will happen, not only the words Claude gave."""
@@ -153,7 +162,7 @@ def card(r, now):
     out["What happens"] = ("Claude runs the prompt in the background with Nightdrive's tools only, as Ask Claude does, "
                            "also while the screen is locked; " +
                            ("in this conversation" if r.get("conv") else "in a new Ask Claude conversation") +
-                           ". News comes " + ("to Inbox" if r["notify"] == "inbox" else "as a notification") +
+                           ". News comes " + NEWS[r["notify"]] +
                            "; a round with nothing new says nothing")
     return out
 
@@ -336,7 +345,7 @@ def parser():
     add.add_argument("--until")
     add.add_argument("--max", type=int)
     add.add_argument("--for", dest="for_")
-    add.add_argument("--notify", choices=("notification", "inbox"))
+    add.add_argument("--notify", choices=("notification", "phone", "inbox"))
     add.add_argument("--conv")
     add.add_argument("--json", action="store_true")
     add.add_argument("--card", action="store_true")

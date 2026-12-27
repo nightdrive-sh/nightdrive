@@ -27,6 +27,7 @@ started without waiting for them.
 import json, os, subprocess, sys, time
 
 import actions
+import phone_notify
 import rules_match
 import rules_defaults
 import rules_store
@@ -36,7 +37,7 @@ from rules_time import Clock, Durations
 
 FIRST_S = 60.0            # s after the bus starts in which a state's first value is how things stand, not a change
 UNKNOWN = object()        # on_signal's prev when the caller can't tell (a test's): the state counts as changed
-QUIET = ("rule.fired", "rule.wait.started", "rule.wait.cancelled")   # the rules' own: they fire nothing (no loop)
+QUIET = ("rule.fired", "rule.wait.started", "rule.wait.cancelled", phone_notify.TOPIC)   # the rules' own: they fire nothing (no loop)
 STAT_EVERY = 1.0          # s between looks at the rules file's time
 RUNNER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "actions.py")
 
@@ -259,7 +260,11 @@ class Engine:
             if why == "fired" and rule["do"] and actions.broker_may_send(rule):
                 for a in rule["do"]:
                     cause = actions.cause_of(a, rule, msg)
-                    self.spawn(actions.notify_of(actions.named(actions.filled(a, msg), rule), cause), {})
+                    a = actions.named(actions.filled(a, msg), rule)
+                    self.spawn(actions.notify_of(a, cause), {})
+                    if a.get("phone"):
+                        self.deliver({"t": phone_notify.TOPIC, "kind": "event", "src": "signals",
+                                      "data": phone_notify.data(a["title"], a.get("body", ""), "rule", rule["id"])})
                 return
             env = {"NIGHTDRIVE_RULE_JOB": job(rule, msg, why)}
             if self.direct:

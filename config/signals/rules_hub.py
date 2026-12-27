@@ -47,6 +47,16 @@ def marked(rule):
     return {**r, "hub": True, **({"zone": z} if rule.get("on") == "clock" and z else {})}
 
 
+def there(rule):
+    """The rule as the Hub has it: its notifications go to the phone, so an action's "phone" says nothing there, and
+    the Hub's own check doesn't know it (#6165). Kept here, it goes to the phone still when moved back."""
+    acts = rule.get("do")
+    if not isinstance(acts, list):
+        return rule
+    return {**rule, "do": [{k: v for k, v in a.items() if k != "phone"} if isinstance(a, dict) and a.get("type") == "notify"
+                           else a for a in acts]}
+
+
 def where():
     s = remind_hub.service().get("setup")
     w = s.get("where") if isinstance(s, dict) else None
@@ -110,7 +120,7 @@ def mirror(rules):
     rows = {r["id"]: r for r in rules if wants(r)} if remind_hub.on() else {}
     changed = False
     for rid, r in rows.items():
-        changed |= phones.write(remind_hub.file("rules", rid), r)
+        changed |= phones.write(remind_hub.file("rules", rid), there(r))
     for rid in remind_hub.ids("rules"):
         if rid not in rows:
             changed |= remind_hub.drop("rules", rid)
@@ -218,7 +228,7 @@ def listed(rule):
     is what offers the mark in Settings and the launcher: not one that can't move, nor any without the Hub's service."""
     if rule.get("hub"):
         return {**rule, "on_hub": seen(rule)}
-    if not remind_hub.on() or rule.get("hidden") or check.problems(rule):
+    if not remind_hub.on() or rule.get("hidden") or check.problems(there(rule)):
         return rule
     why = missing(rule)
     return {**rule, "could_hub": {"missing": why} if why else {}}

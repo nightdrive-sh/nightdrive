@@ -68,6 +68,8 @@ class View:
             gone = ("text", "note")
         elif t.startswith("rule.") and self.closed(str(data.get("rule", ""))):
             gone = ("label",)
+        elif t == "phone.notify" and data.get("by") == "rule":     # filled from what, it doesn't say
+            gone = ("title", "body")
         return {**msg, "data": {k: v for k, v in data.items() if k not in gone}} if gone else msg
 
     def signals(self, msgs):

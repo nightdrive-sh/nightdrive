@@ -12,6 +12,8 @@ The speech model (Parakeet) writes what it hears, so expect its usual mistakes a
 - No punctuation, or punctuation in odd places, and numbers as words ("viisitoista" is 15).
 Where they want it:
 - "muistuta …", "remind me …": a reminder, with remind_add, at the time said.
+- "lähetä ilmoitus puhelimeeni, kun …", "notify my phone when …": a rule with rules_add whose notification has phone:
+  true, not a reminder.
 - "idea …", "idea: …": an idea, kept for later with tasks_add in the Tasks list of ideas, named Ideas in the request's
   language (Ideat in Finnish). If there is no such list yet, make it with tasks_list_new.
 - Anything else: do what it asks with your tools, as with a typed request.

@@ -5,6 +5,8 @@ the rule's JSON under them too.
 """
 import datetime, json, re
 
+import phone_notify
+import rules_hub
 import rules_hub_check
 import rules_time
 
@@ -49,7 +51,8 @@ def when(rule, catalogue):
 def action(a, tools):
     t = a["type"]
     if t == "notify":
-        return f"Notification: {a['title']}" + (f" — {a['body']}" if a.get("body") else "")
+        where = " on your phone and on this computer" if a.get("phone") else ""
+        return f"Notification{where}: {a['title']}" + (f" — {a['body']}" if a.get("body") else "")
     if t == "alarm":
         return f"Alarm (a card and a sound until acknowledged): {a.get('title', '') + ': ' if a.get('title') else ''}" \
                f"{a['text']}"
@@ -90,6 +93,7 @@ def doors(rule):
 
 def rows(rule, catalogue, tools=None, now=None):
     """The card's rows for a rule (made whole by rules_store.normalise): label → text."""
+    rule = rules_hub.there(rule) if rule.get("hub") else rule
     out = {"Name": rule.get("label") or rule["on"], "When": when(rule, catalogue)}
     if rule.get("if"):
         out["Only if"] = "\n".join(condition(c) for c in rule["if"])
@@ -104,6 +108,9 @@ def rows(rule, catalogue, tools=None, now=None):
                          "{fields} are the first signal's")
     out["Does"] = "\n".join(f"{i}. {action(a, tools)}" for i, a in enumerate(rule["do"], 1)) + (
         f"\n(only after {span(rule['unless']['within'])} without it)" if rule.get("unless") else "")
+    if phone_notify.wanted(rule):
+        out["On your phone"] = ("Also while you are at the computer, but not while it sleeps or is off, nor in Do Not "
+                                "Disturb")
     if rule.get("instead"):
         out["Instead"] = ("The request doesn't happen: these do instead" if rule["on"].endswith(".request") else
                           "Nightdrive's own notification for it doesn't show")

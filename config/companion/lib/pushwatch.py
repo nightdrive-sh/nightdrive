@@ -1,6 +1,6 @@
 """What goes to the phone (#4361): the signals of Nightdrive's own notifications, watched on the signal bus
 (docs/signals.md), each made the push's plaintext (protocol.md › Push) and handed to push.Pusher, which sends it while
-Do not disturb is off: a reminder and a stopped desktop always, the rest only while nobody is at the computer.
+Do not disturb is off: a reminder, a stopped desktop and one asked for on the phone always, the rest only while nobody is at the computer.
 
   task.asking          a Tasks run asks: a question, or Allow / Deny (plugins/tasks/lib/permit.py)  → tasks, its task
   task.ready           Claude says a task is done (tasks_done)                                   → tasks, its task
@@ -11,6 +11,7 @@ Do not disturb is off: a reminder and a stopped desktop always, the rest only wh
                        not again after the unlock, nor one the Hub told (told_by)
   forge.print.done     a 3D print is ready (plugins/forge/lib/watch.py)                         → forge
   forge.print.failed   a 3D print stopped or failed; not `lost`, which may still be printing     → forge
+  phone.notify         one asked for on the phone: a rule's, Claude's, a command's (askedpush.py) → desktop or claude
   graphics.stuck       the GPU stopped and Hyprland doesn't answer; a state, tried until it goes (stuckpush.py) → desktop
 
 A device with that conversation in front, its page says when asked (front.py), gets no notification of it (#6092).
@@ -28,21 +29,21 @@ other's done or failed then say told_by, and go only to the devices not in their
 import json
 import os
 import socket
-import subprocess
 import sys
 import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last: none of its names hide ours
 import follow  # noqa: E402  config/signals
+import askedpush  # noqa: E402  it needs phone_notify
 import phones  # noqa: E402
 import remind_hub  # noqa: E402  config/signals
 import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
 import stuckpush  # noqa: E402  it needs wire
+from phone_notify import server_on  # noqa: E402  config/signals
 
 TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
-          "forge.print.failed", stuckpush.TOPIC, "dnd"]
-UNIT = "nightdrive-companion.service"
+          "forge.print.failed", stuckpush.TOPIC, askedpush.TOPIC, "dnd"]
 
 
 def _name(d, fallback):
@@ -170,15 +171,6 @@ def dnd_now(connect=bus):
         return False
 
 
-def server_on():
-    """Whether Companion is on here (`companion on`): `companion off` keeps the subscriptions, but nothing may go"""
-    try:
-        return subprocess.run(["systemctl", "--user", "is-active", "--quiet", UNIT], stdin=subprocess.DEVNULL,
-                              timeout=10).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 class Outside:
     """A signal pushed by a service outside the server, as the watch would push it, when it can't count on its bus: Forge's
     awake service, for a print's end that the computer it was set on sleeps through (#4981). why_not() says whether it
@@ -212,6 +204,7 @@ class Watch:
         self.connect = connect or bus
         self.wait = follow.FIRST_S      # s before the next try of the bus, as follow.py's
         self.stuck = stuckpush.Stuck(pusher)
+        self.asked = askedpush.Asked(pusher)
         pusher.dnd = lambda: self.dnd
 
     def handle(self, msg):
@@ -223,6 +216,8 @@ class Watch:
         if msg.get("t") == stuckpush.TOPIC:
             self.stuck.handle(msg.get("data") or {})
             return 0
+        if msg.get("t") == askedpush.TOPIC:
+            return self.asked.handle(msg.get("data") or {})
         p = payload(msg)
         return self.pusher.push(p, front=shows(msg)) if p else 0
 

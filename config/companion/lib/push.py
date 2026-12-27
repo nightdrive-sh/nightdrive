@@ -7,7 +7,8 @@ per device (the same device again replaces its own), DELETE {device} to drop it.
 
 What goes there is pushwatch.py's: only Nightdrive's own (Tasks, Claude, Remind, Forge, a stopped desktop), never another app's (Mail, the
 browser: the phone has its own apps for those), Tasks', Claude's and Forge's only while nobody is at the computer (away(): the
-screen locked, or no input for a minute, as Ferry's idle), Remind's and the desktop's always (ALWAYS), none in Do not disturb. A relay's 404 or 410 drops the subscription.
+screen locked, or no input for a minute, as Ferry's idle), Remind's, the desktop's (ALWAYS) and one asked for on the phone
+(askedpush.py: p's `asked`) always, none in Do not disturb. A relay's 404 or 410 drops the subscription.
 """
 import json
 import os
@@ -146,7 +147,7 @@ class Pusher:
             return "not Nightdrive's own"
         if self.dnd():
             return "do not disturb"
-        if p["app"] not in ALWAYS and not self.away():
+        if p["app"] not in ALWAYS and not p.get("asked") and not self.away():
             return "someone is at the computer"
         return ""
 

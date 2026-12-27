@@ -132,6 +132,7 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | `--for TIME` | Fires once its conditions have held that long (`90s`, `10m`, `2h`), counted for each session or app on its own. A restart of the bus doesn't reset the count |
 | `--unless 'TOPIC [FIELD OP VALUE]' --within TIME` | Fires only when that signal doesn't come within TIME (`3d`) after its own (below). `{field}` in VALUE is its own signal's |
 | `--notify TITLE [--body TEXT]` | A notification. `{field}` in any text is the signal's value |
+| `--phone` | After a `--notify`: on your phone too ([below](#on-your-phone)) |
 | `--remind TEXT` | The Remind banner, open until its Done (`remind open`); each firing replaces the rule's last one still open |
 | `--claude TEXT [--to SESSION]` | A message to a Claude session, or a new one, as `nightdrive schedule` sends one |
 | `--run 'COMMAND ARGS'` | A command, without a shell; the signal is in `$NIGHTDRIVE_SIGNAL` as JSON |
@@ -167,6 +168,21 @@ it already was. A `--for` count starts from that first value all the same.
 
 With `--login` the first value fires too: `nightdrive rules add place.current --if 'place eq work' --login --run
 'systemctl --user start lan-mouse.service'` starts Lan Mouse on getting to work and on logging in there.
+
+### On your phone
+
+"Send a notification to my phone when Matti replies" makes a rule whose notification comes to your phone and to the
+computer; `--phone` after `--notify` does it from a terminal:
+
+```sh
+nightdrive rules add mail.new --if 'from contains matti' --notify 'Matti replied' --body '{subject}' --phone
+```
+
+- It needs [Companion's notifications](companion.md#away-and-notifications) on a phone; without them the rule isn't
+  made, and you are told what to turn on.
+- It comes also while you are at the computer, but not in Do Not Disturb, nor while the computer sleeps or is off. What
+  must come then runs on the Hub (below).
+- The phone gets at most 10 an hour from one rule; the rest show on the computer only.
 
 ### On the Hub
 
@@ -354,6 +370,7 @@ Devices pass as they change, never by polling:
   waking.
 - `network.portal` (a sign-in page wants you), `vpn.up` and `.down`, `tailscale.up` and `.down`, and the state
   `wifi.ssid`.
+- `phone.notify` (`title`, `body`, `by`): a notification asked for on the phone. It fires no rule.
 - Companion: `companion.connected` and `.disconnected` (`device` its Tailscale name: ipad, iphone) and the state
   `companion.active` (`on`) per device. A device back within 2 minutes of a drop (a network change, the app in the
   background) was never away, and one never seen before (`new`) shows a notification.

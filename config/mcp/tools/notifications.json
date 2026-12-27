@@ -20,17 +20,18 @@
     {
       "name": "notifications_send",
       "title": "Send a notification",
-      "description": "Show the user a notification on this desktop, from Claude: a reminder or a result they should see when they look up (\"tell me when the build is done\"). It stays in the notification history; the same text again replaces it instead of adding another. Do Not Disturb hides the popup but not the row.",
+      "description": "Show the user a notification on this desktop, from Claude: a reminder or a result they should see when they look up (\"tell me when the build is done\"). It stays in the notification history; the same text again replaces it instead of adding another. Do Not Disturb hides the popup but not the row. phone: true sends it to the user's phone too, also with them at the computer: for \"send a notification to my phone when this is done\", called once it is done, rather than a reminder, which stays open until marked done. Then the answer has phone: true, or false with phone_missing: why it didn't go and what to turn on, which you tell the user. For something that happens later without you, make a rule on its signal or a follow-up instead.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "summary": {"type": "string", "description": "The title line, short"},
-          "body": {"type": "string", "description": "The text under it, a sentence or two"}
+          "body": {"type": "string", "description": "The text under it, a sentence or two"},
+          "phone": {"type": "boolean", "title": "On the phone too", "description": "Also on the user's phone, when they ask for it there"}
         },
         "required": ["summary"],
         "additionalProperties": false
       },
-      "command": ["nightdrive", "notifications", "send", "--app", "Claude", "--icon", "lucide:bot", "--json", "--",
+      "command": ["nightdrive", "notifications", "send", "--app", "Claude", "--icon", "lucide:bot", "--json", ["--phone", "{phone}"], "--",
                   "{summary}", ["{body}"]],
       "class": "change",
       "undo": ["nightdrive", "notifications", "remove", "--app", "Claude", "{tag}"],

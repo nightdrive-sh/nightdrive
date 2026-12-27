@@ -23,7 +23,6 @@ import os, time
 
 import actions
 from rules_file import Unreadable, locked, parse, write  # noqa: F401  (the store's, as its users call them)
-import rules_hub_check
 import rules_match
 import rules_time
 import rules_wait
@@ -137,7 +136,8 @@ def problems(rule, now=None, tools=None):
     if not isinstance(rule.get("zone", ""), str):
         out.append("zone: a time zone's name")
     if rule.get("hub") is True and not out:         # its form is right, which that check takes for granted
-        out += rules_hub_check.problems(rule)
+        import rules_hub
+        out += rules_hub.check.problems(rules_hub.there(rule))
     return out
 
 

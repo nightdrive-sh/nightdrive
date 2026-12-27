@@ -4,6 +4,7 @@
 An action is one of
   {"type": "notify", "title": "Matti replied", "body": "{subject}", "icon": "lucide:mail", "urgency": "normal",
    "actions": [{"label": "Open", "run": ["nightdrive", "mail", "{thread}"]}]}   buttons: their command runs on a click
+   "phone": true: on the phone too, as a plain notification (phone_notify.py, #6165)
   {"type": "remind", "text": "Take the laundry out", "note": "…"}      the Remind banner (quickshell/RemindToast.qml)
   {"type": "claude", "text": "Summarise Matti's mail", "to": "SESSION"} a message to a Claude session, or a new one
                                                                        (schedule_claude.deliver, as schedule sends one)
@@ -40,10 +41,11 @@ REPO = os.path.realpath(os.path.join(HERE, "../.."))
 SCRIPTS = os.path.join(REPO, "config/hypr/scripts")
 MCP = os.path.join(REPO, "config/mcp")
 sys.path.insert(0, HERE)
+import phone_notify  # noqa: E402
 from fill import fill, present  # noqa: E402
 
 NOTIFY_LOOK = ("app", "tag", "desktop_entry", "glyph")    # how a source's notification looked before the bus (catalog.py)
-TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", "clear", *NOTIFY_LOOK}), "remind": ({"text"}, {"note"}),
+TYPES = {"notify": ({"title"}, {"body", "icon", "urgency", "actions", "clear", "phone", *NOTIFY_LOOK}), "remind": ({"text"}, {"note"}),
          "claude": ({"text"}, {"to"}), "run": ({"argv"}, set()), "tool": ({"tool"}, {"args"}),
          "hold": ({"text"}, set()), "alarm": ({"text"}, {"title"})}
 WAITS_FOR_UNLOCK = ("remind", "claude", "run")
@@ -71,6 +73,8 @@ def problems(a, tools=None):
             out.append(f"{t}: {k} is text, at most {TEXT_MAX} characters")
     if a.get("urgency", "normal") not in URGENCY:
         out.append(f"notify: urgency {' / '.join(URGENCY)}")
+    if not isinstance(a.get("phone", False), bool):
+        out.append("notify: phone is true or false")
     if t == "notify" and ("actions" in a or "clear" in a):
         import catalog
         out += catalog.notify_problems({"title": "-", **{k: a[k] for k in ("actions", "clear") if k in a}}, "event", False)
@@ -326,11 +330,15 @@ def tool(a, rule):
 def perform(a, rule, msg, cause={}):   # noqa: B006 (only read)
     t = a["type"]
     if t == "notify":
+        # Before the card: with buttons it is waited on. Without a bus it goes nowhere, which is told once the card is up
+        lost = a.get("phone") and not phone_notify.send(a["title"], a.get("body", ""), "rule", rule["id"])
         p = subprocess.run(notify_of(a, cause), capture_output=True, text=True)
         key = p.stdout.strip()
         pressed = [b for i, b in enumerate(a.get("actions", ())) if button_key(i, b) == key]
         if pressed:
             run_argv({"argv": pressed[0]["run"]}, msg)
+        if lost:
+            raise RuntimeError("the signal bus didn't take it to the phone")
     elif t == "remind":
         remind(a, rule, cause)
     elif t == "claude":

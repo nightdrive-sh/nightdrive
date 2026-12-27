@@ -64,7 +64,7 @@ Scope {
     // An action in a few words, as rules_words.py says it on Claude's card, shorter
     function act(a) {
         switch (a.type) {
-        case "notify": return "Notify: " + a.title
+        case "notify": return (a.phone ? "Notify your phone: " : "Notify: ") + a.title
         case "alarm": return "Alarm: " + a.text
         case "remind": return "Remind: " + a.text
         case "claude": return "Ask Claude" + (a.to ? " (" + a.to + ")" : "") + ": " + a.text
@@ -90,7 +90,7 @@ Scope {
     function flags(x) {
         return [x.by === "claude" ? "by Claude" : "", x.once ? "once" : "", x.instead ? "instead" : "",
                 !x.hub ? "" : hubWrong(x) ? "on the Hub: not working" : "on the Hub",
-                x.login ? "at login too" : "", x.expires ? "until " + day(x.expires) : ""].filter(s => s).join(" · ")
+                x.phone_missing ? "your phone gets none now" : "", x.login ? "at login too" : "", x.expires ? "until " + day(x.expires) : ""].filter(s => s).join(" · ")
     }
     function glyph(x) { return x.by === "claude" ? "bot" : "zap" }
     // A default notification by its title, or where that is filled in as it is sent ("{name} crashed"), by the start of

@@ -9,6 +9,8 @@ Dashboard #3752). hypr/scripts/rules runs it.
         its own (rules_wait.py); a {field} in VALUE is its own signal's. Several --unless: more conditions, one topic.
         --instead: when it fires, the default notification for that signal doesn't (rules list shows them).
         --login: a rule on a state fires on its first value at login too (rules_engine.py; otherwise only a change).
+        --phone after a --notify: it goes to the phone too, as a plain notification, while this computer is awake
+        (phone_notify.py); an --on-expire's then as well
         --hub: the Hub's machine runs it, with this computer off, and this one doesn't (rules_hub.py): a time or a
         Home Assistant entity, --notify (to the phone) and Home Assistant's devices alone; no lock or door is opened
         ACTION, one or more, in order: --notify TITLE [--body TEXT], --remind TEXT, --claude TEXT [--to SESSION],
@@ -39,8 +41,9 @@ Dashboard #3752). hypr/scripts/rules runs it.
 
 After a change the bus is told to read the rules again; with no bus running, they wait in the file for it.
 """
-import argparse, datetime, json, os, re, shlex, sys, time
+import argparse, datetime, functools, json, os, re, shlex, sys, time
 
+import phone_notify
 import rules_defaults
 import rules_hub
 import rules_match
@@ -126,13 +129,13 @@ def condition(text, kind):
 
 
 class Act(argparse.Action):
-    """Each action flag adds to one list, in the order given; --body, --to and --args complete the last of theirs."""
+    """Each action flag adds to one list, in the order given; --body, --phone, --to and --args complete the last of theirs."""
 
     def __call__(self, parser, ns, value, option=None):
         do = ns.do = ns.do or []
         kind = option.lstrip("-")
-        if kind in ("body", "to", "args"):
-            owner = {"body": "notify", "to": "claude", "args": "tool"}[kind]
+        if kind in ("body", "phone", "to", "args"):
+            owner = {"body": "notify", "phone": "notify", "to": "claude", "args": "tool"}[kind]
             last = next((a for a in reversed(do) if a["type"] == owner), None)
             if last is None:
                 parser.error(f"--{kind} goes after a --{owner}")
@@ -141,7 +144,7 @@ class Act(argparse.Action):
                     value = json.loads(value)
                 except ValueError as e:
                     parser.error(f"--args: not JSON: {e}")
-            last[kind] = value
+            last[kind] = True if kind == "phone" else value
         elif kind == "notify":
             do.append({"type": "notify", "title": value})
         elif kind in ("remind", "claude", "hold", "alarm"):
@@ -179,7 +182,13 @@ def describe_act(a):
     what = {"notify": a.get("title"), "remind": a.get("text"), "claude": a.get("text"), "hold": a.get("text"), "alarm": a.get("text"),
             "run": " ".join(a.get("argv", [])), "tool": a.get("tool", "") + " " +
             json.dumps(a.get("args", {}), ensure_ascii=False)}[t]
-    return f"{t}: {what}"
+    return f"{t}{' (your phone too)' if a.get('phone') else ''}: {what}"
+
+
+@functools.cache
+def phone_missing():
+    """phone_notify.missing, asked once for a list of rules."""
+    return phone_notify.missing()
 
 
 def describe(r, now=None):
@@ -210,6 +219,8 @@ def describe(r, now=None):
     lines += [f"    at expiry → {describe_act(a)}" for a in r.get("on_expire", [])]
     if r.get("hub"):
         lines.append("    " + rules_hub.said(r))
+    elif phone_notify.wanted(r) and (why := phone_missing()):
+        lines.append("    not on the phone now. " + why)
     return "\n".join(lines)
 
 
@@ -258,7 +269,8 @@ def cmd_add(a):
         if a.unless or a.within:
             rule["unless"] = unless(a.unless, a.within)
         if a.on_expire:
-            rule["on_expire"] = [{"type": "notify", "title": a.on_expire, "body": a.label or a.on}]
+            rule["on_expire"] = [{"type": "notify", "title": a.on_expire, "body": a.label or a.on,
+                                  **({"phone": True} if phone_notify.wanted(rule) else {})}]
     if a.by:
         rule["by"] = a.by
     # Made whole first: a --rule may give one action as an object ("do": {…}), as rules_store accepts (#4690)
@@ -271,6 +283,8 @@ def cmd_add(a):
     # Asked of a new one alone: one kept waits for a Hub that is set up again
     if rule.get("hub") is True and not rules_store.problems(rule, now, tools) and rules_hub.missing(rule):
         fail("rules add: hub: " + rules_hub.missing(rule), 2)
+    if phone_notify.wanted(rule) and not rules_store.problems(rule, now, tools) and phone_missing():
+        fail("rules add: phone: " + phone_missing(), 2)
     if a.card:
         import catalog
         import rules_words
@@ -364,7 +378,8 @@ def cmd_list(a):
     left_out = []
     rows, (_, defs) = seen(a, rules_store.read(left_out=left_out)), defaults()
     if a.json:
-        rows = [rules_hub.listed(r) for r in rows]
+        rows = [{**r, "phone_missing": phone_missing()} if phone_notify.wanted(r) and phone_missing() else r
+                for r in map(rules_hub.listed, rows)]
         return out({"rules": rows, "defaults": defs, "left_out": left_out}, True, "")
     print("\n".join(describe(r) for r in rows) or "No rules of your own.")
     if left_out:
@@ -472,6 +487,7 @@ def run():
     p.add_argument("--while", dest="during", action="append", default=[], metavar="'TOPIC[@KEY] FIELD OP VALUE'")
     for flag in ("notify", "body", "remind", "claude", "to", "run", "tool", "args", "hold", "alarm"):
         p.add_argument("--" + flag, action=Act, dest="do", default=None)
+    p.add_argument("--phone", action=Act, dest="do", default=None, nargs=0)
     p.add_argument("--at", metavar="HH:MM")
     p.add_argument("--days", metavar="mon,fri")
     p.add_argument("--for", dest="duration", metavar="TIME")

@@ -114,6 +114,16 @@ class Build(unittest.TestCase):
         self.assertEqual(followup.card(self.build(at="1h"), self.now)["How often"], "once")
 
 
+    def test_news_on_the_phone(self):
+        """#6165: refused with what to turn on when no phone gets it, else the card says it goes there"""
+        with mock.patch.object(followup.phone_notify, "missing", return_value="Turn Notifications on"):
+            with self.assertRaisesRegex(followup.Refused, "Turn Notifications on"):
+                followup.build(args(every="1h", notify="phone"), self.now)
+        with mock.patch.object(followup.phone_notify, "missing", return_value=""):
+            r = followup.build(args(every="1h", notify="phone"), self.now)
+        self.assertIn("on your phone", followup.card(r, self.now)["What happens"])
+
+
 class Rows(Base):
     def test_add_list_cancel_uncancel(self):
         row = self.add(every="1h", until="done")
@@ -301,6 +311,15 @@ class Notice(unittest.TestCase):
         self.assertLess(script.index("-w"), script.index('"$@"'))
         self.assertEqual(rest[0], Round.conv)
         self.assertEqual(rest[-3:], ["--", "T", "B"])
+
+
+    def test_phone_only_when_asked(self):
+        for notify, sent in (("phone", [mock.call("T", "B", "claude", src="followup")]), ("notification", [])):
+            with mock.patch.object(followup_round.subprocess, "run") as run, \
+                    mock.patch.object(followup_round.phone_notify, "send", return_value=True) as send:
+                followup_round.tell({"id": "0a1b2c3d", "notify": notify}, None, "T", "B")
+            self.assertEqual(send.call_args_list, sent)
+            self.assertEqual(run.call_args[0][0][0], "notify-send")       # and here, either way
 
 
 class Outcome(unittest.TestCase):

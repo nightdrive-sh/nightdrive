@@ -10,10 +10,11 @@
                                                asks the signal bus first (dnd.request {on, by}, #3759): a rule may
                                                hold or cancel it (exit 1). WHO: key (F6), menu, companion, claude,
                                                command (default)
-  notifications send [--app NAME] [--icon ICON] [--tag TAG] [--json] SUMMARY [BODY]
+  notifications send [--app NAME] [--icon ICON] [--tag TAG] [--phone] [--json] SUMMARY [BODY]
                                                a notification (notify-send). Its stack tag (default: from the app and
                                                the text) lets `remove` take it away again; --json prints {tag, app,
-                                               summary}
+                                               summary}. --phone: on the phone too (signals/phone_notify.py);
+                                               --json then has phone: true, or false and phone_missing: why not
   notifications remove [--app NAME] TAG        takes away what that app sent with that stack tag: its popup and its row
 
 For Claude's tools (NIGHTDRIVE_MCP=1) the list leaves out what Access hides (Dashboard #1789): the apps on Access ›
@@ -24,7 +25,7 @@ filled from a signal Claude may not see whole (its cause, signals/claude_view.py
 import argparse, datetime, hashlib, json, os, subprocess, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
-import request, wire  # noqa: E402
+import phone_notify, request, wire  # noqa: E402
 
 APP = "Nightdrive"   # send's and remove's app name when none is given
 
@@ -171,7 +172,22 @@ def cmd_send(a):
         die(f"notify-send didn't run: {e}")
     if p.returncode != 0:
         die(p.stderr.strip() or "notify-send failed")
-    print(json.dumps({"tag": tag, "app": a.app, "summary": a.summary}, ensure_ascii=False) if a.json else tag)
+    out = {"tag": tag, "app": a.app, "summary": a.summary}
+    if a.phone:
+        why = phone_why_not() or ("" if phone_notify.send(a.summary, a.body, "claude" if by_claude() else "command",
+                                                          src="notifications") else "The signal bus isn't running")
+        out.update({"phone": not why, **({"phone_missing": why} if why else {})})
+        if why and not a.json:
+            print("Not on the phone. " + why, file=sys.stderr)
+    print(json.dumps(out, ensure_ascii=False) if a.json else tag)
+
+
+def by_claude():
+    return os.environ.get("NIGHTDRIVE_MCP") == "1"     # its tools run so (config/mcp/run.py)
+
+
+def phone_why_not():
+    return phone_notify.missing() or ("Do Not Disturb is on, which stops the phone's too" if ipc("getDnd") == "true" else "")
 
 
 def cmd_remove(a):
@@ -197,6 +213,7 @@ def main():
     send.add_argument("--app", default=APP)
     send.add_argument("--icon", default="")
     send.add_argument("--tag", default="")
+    send.add_argument("--phone", action="store_true")
     send.add_argument("--json", action="store_true")
     send.add_argument("summary")
     send.add_argument("body", nargs="?", default="")

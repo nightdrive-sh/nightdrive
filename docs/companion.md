@@ -204,10 +204,11 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
 - **Notifications** (the iOS app, with *Notifications* on): the computer sends its own to the phone.
   - Always: Remind's reminders, with Done and Later (15 min, 1 h, Tomorrow 9:00), on an Apple Watch too, answered on the computer without opening the app. With the computer asleep or off they come from the [Hub](hub.md#reminders-on-the-hub), once that is set up, and the buttons answer through it.
   - Always: a Mac whose [graphics have stopped](mac.md#when-the-graphics-stop), as its own screen can't say it.
+  - Always: one you asked for on the phone, from Claude ("send a notification to my phone when Matti replies", "… when this is done") or [a rule](signals.md#on-your-phone). It has nothing to mark done. At most 10 an hour from each rule; the rest show on the computer.
   - While nobody is at the computer (locked, or no input for a minute): a Tasks run's question or Allow / Deny, Claude's card (its tool's name only), a task Claude says is ready, a Claude session's question, permission request or ✅, an Ask Claude answer, and a [Forge](../plugins/forge/README.md) print that is ready, failed or was stopped.
   - None on a device that has that conversation, or Claude's card, open in front: you see it there. Your other devices still get theirs.
   - A tap opens the task, session or conversation in Companion.
-  - Nothing from Mail, Calendar or other apps (the phone has its own), nothing in Do not disturb, and a permission's notification never shows the command.
+  - Nothing else from Mail, Calendar or other apps (the phone has its own), nothing in Do not disturb, and a permission's notification never shows the command.
   - They are end-to-end encrypted: the relay (`notify.nightdrive.sh`) can't read them.
   - A print's comes from the computer that started it, once it is awake to see the end. One the printer's computer began at its time comes from there when the other sleeps, if the phone has that computer in Companion too.
 - **On a phone** a view's head has only ← and its name while all is well. A crossed-out cloud after the name is red when the connection is lost or on an error, and amber when the sync of Tasks, Inbox or Notes needs a look (*Offline · 2 waiting*, *No Hub set*): tap it to see why.

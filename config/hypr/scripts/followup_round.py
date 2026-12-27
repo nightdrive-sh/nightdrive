@@ -5,7 +5,7 @@ The round is an Ask Claude turn of its own mode (ask-claude --round, ask-claude.
 the row's conversation, or a new one the row then keeps, and waited on here until its end line is in the
 conversation's events.jsonl. Claude begins its answer with a mark: DONE (the end it was told of has come, or there is
 nothing left to follow) or QUIET (nothing the user would want to hear); news has none. News, and the end, come as a
-notification whose Open shows the conversation in a window, or as an Inbox message (--notify inbox); a quiet round
+notification whose Open shows the conversation in a window (--notify phone: on the phone too), or as an Inbox message (--notify inbox); a quiet round
 says nothing, unless it was the last, which says the follow-up has ended. The marks are left out of what is shown
 (AskClaudeEvents.js reads the same two).
 
@@ -13,9 +13,12 @@ The row stays while its round runs (state due), so the list shows it and a cance
 re-arms it only if it is still there. A round runs however late its timer comes; only the next one is held to the end. A conversation busy with the user's own turn is tried again in RETRY minutes,
 without counting a round.
 """
-import json, os, subprocess, time
+import json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))
+import phone_notify  # noqa: E402
+
 ASK = os.path.join(HERE, "ask-claude")
 INBOX = os.path.join(HERE, "../../../bin/nightdrive")
 ASK_STATE = os.path.expanduser(os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state", "nightdrive/ask"))
@@ -114,6 +117,8 @@ def tell(r, conv, title, body):
         subprocess.run([INBOX, "inbox", "post", title, "--body", body + "\n\n(Ask Claude › its history)",
                         "--app", "Ask Claude"], capture_output=True, stdin=subprocess.DEVNULL)
         return
+    if r.get("notify") == "phone" and not phone_notify.send(title, body, "claude", src="followup"):
+        print("not on the phone: the signal bus didn't take it")
     if len(body) > SHOWN:
         body = body[:SHOWN] + "…"
     note = ["notify-send", "-a", APP, "-i", ICON, "-h", "string:x-dunst-stack-tag:followup-" + r["id"]]
