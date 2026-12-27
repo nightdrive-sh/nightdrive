@@ -98,6 +98,29 @@ class SyncSshdTest(unittest.TestCase):
         self.assertEqual(self.sync().returncode, 0)
         self.assertLinked()
 
+    def test_no_room_for_the_throwaway_key(self):
+        # Not a refusal: a computer with host keys of its own keeps its rules
+        open(self.root + "/etc/ssh/ssh_host_ecdsa_key", "w").close()
+        self.env["TMPDIR"] = os.path.join(self.dir, "missing")
+        self.assertEqual(self.sync().returncode, 0)
+        self.assertLinked()
+
+    def test_update_looks_at_the_link(self):
+        # update's own line, after dnf's sudo: a missing link is made though --check has nothing to say
+        with open(os.path.join(HERE, "../../bin/nightdrive.d/update.sh")) as f:
+            text = f.read()
+        line = next(l for l in text.splitlines() if "--linked" in l)
+        self.assertLess(text.index("sudo dnf upgrade"), text.index(line))
+        with open(os.path.join(self.dir, "bin/sudo"), "w") as f:
+            f.write('#!/bin/bash\n[[ $1 != -n ]] || shift\nexec "$@"\n')
+        self.sync()
+        os.remove(self.root + LINK)
+        self.assertEqual(self.sync("--check").returncode, 0)
+        script = 'repo=$1; as_root() { shift; "$@"; }\n' + line
+        subprocess.run(["bash", "-c", script, "-", os.path.join(HERE, "../..")], env=self.env, check=True,
+                       capture_output=True, stdin=subprocess.DEVNULL)
+        self.assertLinked()
+
     def test_no_sshd(self):
         shutil.rmtree(self.root + "/etc/ssh")
         self.assertEqual(self.sync().returncode, 0)

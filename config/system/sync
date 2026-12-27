@@ -54,12 +54,13 @@ sshd_linked() {
 
 # sshd -t, which also refuses a computer without host keys. sshd makes them when it first starts, so where Remote login
 # has never been on (Aurora) there are none, and that says nothing of the config (#6147): it gets a throwaway key here.
-# Not ssh-keygen -A, as the real ones are sshd's to make. ecdsa: FIPS mode has no ed25519
+# Not ssh-keygen -A, as the real ones are sshd's to make. ecdsa: FIPS mode has no ed25519. A key that can't be made (a
+# full /tmp) isn't a refusal either: sshd -t then goes by the computer's own keys
 sshd_accepts() {
-  local d rc
-  d=$(mktemp -d) || return 1
-  ssh-keygen -q -t ecdsa -N '' -C '' -f "$d/key" </dev/null && sudo sshd -t -h "$d/key"; rc=$?
-  rm -rf "$d"
+  local d rc key=()
+  d=$(mktemp -d) && ssh-keygen -q -t ecdsa -N '' -C '' -f "$d/key" </dev/null && key=(-h "$d/key")
+  sudo sshd -t "${key[@]}"; rc=$?
+  [[ -z $d ]] || rm -rf "$d"
   return "$rc"
 }
 

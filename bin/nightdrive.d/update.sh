@@ -130,9 +130,7 @@ update() {
   # the repo's version differs or is missing
   echo "==> System files"
   # Checked first without sudo: when nothing differs, an update without a terminal has no step to list as skipped
-  # sshd's link, which only root sees, is looked at when sudo doesn't have to ask (#6147)
-  if "$repo/config/system/sync" --check >/dev/null \
-    && { ! sudo -n true 2>/dev/null || "$repo/config/system/sync" --linked; }; then echo "    up to date"; else as_root "System files" "$repo/config/system/sync"; fi
+  if "$repo/config/system/sync" --check >/dev/null; then echo "    up to date"; else as_root "System files" "$repo/config/system/sync"; fi
   # The file the dnf hook touches; Quickshell watches it only if it exists when it starts (restarted below)
   [[ -e /var/lib/nightdrive/dnf-changed ]] || as_root "System files" sudo install -Dm644 /dev/null /var/lib/nightdrive/dnf-changed
 
@@ -179,6 +177,9 @@ update() {
 
   echo "==> System update"
   as_root "System update" sudo dnf upgrade --refresh -y
+  # sshd's link to its rules, which only root sees, so not among System files above: looked at here, where sudo has just
+  # been asked for, and only while it needn't ask again (#6147)
+  if sudo -n true 2>/dev/null && ! "$repo/config/system/sync" --linked; then as_root "System files" "$repo/config/system/sync"; fi
   # The kernel arguments Nightdrive sets (the notch, the splash's): a kernel installed with a line that had lost them
   # booted without the notch (#5566). Checked without sudo; fixed on every boot entry and for the kernels to come.
   # Exit 2, only this boot lacks one: added again too, as the entry that boots next may lack it and only root sees
