@@ -21,6 +21,7 @@ import unicodedata
 from pathlib import Path
 
 import note_chat
+from rename import split_head
 from store import NoteError, named_after, title_of
 
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config/mcp"))
@@ -30,6 +31,7 @@ MARKS = re.compile("|".join(re.escape(m) for m in (mask.CODE, mask.PASSWORD, mas
                                                    mask.EXPIRY, mask.SECRET, "[hidden]")) + r"|•••• ?\d*")
 FIRST, LAST = 0x100000, 0x10FFFD     # plane 16's private use: the held places
 OWN = re.compile(f"[{chr(FIRST)}-{chr(LAST)}]")
+TITLE = re.compile(r"(#{1,6}\s+)(.+?)(\s*#*\s*)")       # store.title_of's
 WORD = re.compile(r"\w{3,}")
 BESIDE = 4          # characters on each side, on its line, that stay: digits joined to a number could show its end
 
@@ -139,9 +141,16 @@ def name_as_read(name):
     return said if said != mask.visible(name) or not number else mask.mask(first) + number
 
 
-def name_tells(name):
-    """Whether a file's name (without .md) has in it what is hidden from Claude"""
+def name_hides(name):
+    """Whether a title or a file's name has something hidden from Claude when read alone"""
     return name_as_read(name) != mask.visible(unicodedata.normalize("NFC", name))
+
+
+def name_tells(name):
+    """Whether a file's name (without .md) is one Claude doesn't get. In capitals too, where "pin" is PIN: names that
+    differ by case are one here (store.names_in), so "Gate pin 4821" would be numbered after a hidden "Gate PIN 4821"
+    and tell that a guess is right"""
+    return name_hides(name) or name_hides(name.upper())
 
 
 def titled(path, text, masked):
@@ -225,9 +234,20 @@ def findable(text):
     if shows_secrets():
         return text
     words, marks = mask.pieces(text)
-    return "".join(w + MARKS.sub("\n", m) for w, m in zip(words, [*marks, ""]))
+    open_text = "".join(w + MARKS.sub("\n", m) for w, m in zip(words, [*marks, ""]))
+    return with_title(open_text, lambda title: MARKS.sub("\n", name_as_read(title)))
 
 
 def read_as(text):
-    """A note's text as Claude may read it: whole, as what is a code is often told by the words before it."""
-    return text if shows_secrets() else mask.mask(text)
+    """A note's text as Claude may read it: whole, as what is a code is often told by the words before it, and its title
+    alone too, as the listing gives it"""
+    return text if shows_secrets() else with_title(mask.mask(text), name_as_read)
+
+
+def with_title(text, how):
+    """The text with its heading's words put through how, when they alone tell something hidden"""
+    lead, head, cr, rest = split_head(text)
+    m = TITLE.fullmatch(head)
+    if not m or not name_hides(m.group(2)):
+        return text
+    return f"{lead}{m.group(1)}{how(m.group(2))}{m.group(3)}{chr(13) if cr else ''}\n{rest}"

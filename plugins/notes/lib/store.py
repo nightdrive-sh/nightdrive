@@ -116,14 +116,14 @@ def stamp(path):
 
 def meant(nid):
     """The id whoever runs this means by nid: an alias's note, else itself. "" when Claude names by its path a note whose
-    name it doesn't get: a guess at the code there is answered as any other name that isn't there. An undo's words are
-    this command's own, from when it had them."""
+    name it doesn't get: a guess at the code there is answered as any other name that isn't there. An undo's and a redo's
+    words are the log's, from when Claude had the name."""
     import aliases
     real = aliases.real(nid)
     if real is not None:
         return real
     rel = Path(nid.strip().lstrip("/"))
-    if os.environ.get("NIGHTDRIVE_MCP_UNDO") or not named(rel) or not (ROOT / rel).is_file() or not inside(ROOT / rel):
+    if os.environ.get("NIGHTDRIVE_MCP_LOGGED") or not named(rel) or not (ROOT / rel).is_file() or not inside(ROOT / rel):
         return nid          # path_of says what is wrong with it
     nid = note_id(ROOT / rel)
     return nid if shown_id(nid) == nid else ""

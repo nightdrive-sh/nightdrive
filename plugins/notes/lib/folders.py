@@ -63,6 +63,10 @@ def checked(folder, must_exist=True):
         raise NoteError(f"{folder!r} can't be a folder of notes: a path inside {store.home(store.ROOT)}, no part "
                         f"starting with a dot, each name at most {FOLDER_MAX} characters.")
     path = store.ROOT / rel
+    for part in [path, *path.parents][:len(rel.parts)]:
+        # Refused whether there is such a note or not, before anything else is said of it: Claude could try a name
+        if part.name.lower().endswith(store.SUFFIX) and (part.is_symlink() or not part.is_dir()):
+            raise NoteError(f"{folder!r} can't be a folder of notes: a name ending in {store.SUFFIX} is a note's.")
     # Every part, not only the last: with Link -> /elsewhere, "Link/new" isn't there yet and mkdir would make it outside
     for part in [path, *path.parents][:len(rel.parts)]:
         if part.is_symlink():

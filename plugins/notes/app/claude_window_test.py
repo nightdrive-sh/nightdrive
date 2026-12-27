@@ -113,9 +113,9 @@ class ClaudeBeside(unittest.TestCase):
             then(() => true, () => {
                 sh("sh", "-c", 'mkdir -p "$1"; printf %s "$2" > "$1/aliases.json"', "sh",
                    Quickshell.env("HOME") + "/.local/state/nightdrive/notes/claude",
-                   JSON.stringify({ "hidden-0123456789ab": "Gate PIN 4821.md" }))
-                win.openNote("Work/hidden-ffffffffffff.md"); out.still = ed.fileId })
-            then(() => still, () => { win.openNote("hidden-0123456789ab.md") })
+                   JSON.stringify({ "hidden-abcdefghijkl": "Gate PIN 4821.md" }))
+                win.openNote("Work/hidden-pppppppppppp.md"); out.still = ed.fileId })
+            then(() => still, () => { win.openNote("hidden-abcdefghijkl.md") })
             then(() => ed.fileId === "Gate PIN 4821.md", () => { out.opened = true })
         ''', {**FILES, "Gate PIN 4821.md": "# Gate PIN 4821\n"})
         self.assertEqual(out, {"still": "Work/Plan.md", "opened": True})

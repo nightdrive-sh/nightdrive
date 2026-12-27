@@ -52,12 +52,14 @@ import tempfile
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import aliases
 import folders
 import note_chat
 import rename as renaming
 import pictures
+import reach
 import signal_emit
 import store
 import tags as tagging
@@ -117,7 +119,7 @@ def read(who):
     p = store.find(who)
     whole = p.read_bytes().decode("utf-8", "replace")
     text = whole.replace("\r\n", "\n").replace("\r", "\n")     # as a text file is read
-    return dict(store.brief(p, text), path=str(p), text=text, rev=rev(p, whole))
+    return dict(store.brief(p, text), path=str(p), text=store.as_read(text), rev=rev(p, whole))
 
 
 def create(title, text, untitled=False, folder="", once=False):
@@ -252,6 +254,33 @@ def trash(who):
         said = done.stderr.strip() if store.shown_id(note["id"]) == note["id"] else ""
         raise NoteError(said or "The note couldn't be moved to the trash.")
     return dict(json.loads(done.stdout), id=note["id"], title=note["title"], pictures=[store.note_id(x) for x in pics])
+
+
+def restore(names):
+    """Back from the trash, as `nightdrive files restore` does it. For Claude, whose undo or trash it takes back, a note whose
+    name another has now comes back with a number: a refusal would tell that the name of the new one, a guess of Claude's
+    at a code, is right. Nor does it hear what files says, which names the file."""
+    hides = store.hiding() is not None
+    for name in names if hides else ():
+        info = reach.trash_info(name)
+        try:
+            was = reach.trashed_from(name)
+            if was.suffix == store.SUFFIX and was.is_relative_to(store.ROOT) and os.path.lexists(was):
+                rename_info(info, store.free_path(was.parent, was.stem, was.suffix).resolve())
+        except (OSError, ValueError, KeyError, reach.configparser.Error):
+            pass        # files says what is wrong with it
+    done = subprocess.run([str(NIGHTDRIVE), "files", "restore", *names], capture_output=hides, text=True)
+    if done.returncode != 0:
+        if hides:
+            print("It couldn't be put back: it may not be in the trash any more, or something else has its place.", file=sys.stderr)
+        sys.exit(done.returncode)
+
+
+def rename_info(info, path):
+    """Where a thing in the trash goes back to, changed"""
+    lines = [f"Path={quote(str(path), safe='/')}" if ln.startswith("Path=") else ln
+             for ln in info.read_text(encoding="utf-8").splitlines()]
+    info.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 # --- the terminal's text ----------------------------------------------------------------------------------------------
@@ -389,8 +418,9 @@ def main(argv):
     if command == "chat":
         return note_chat.main(rest)
     if command == "within":
-        import reach        # here: only the MCP server asks
         return reach.main(rest, stdin_text)
+    if command == "restore":
+        return restore(rest)
     if command == "card":
         return aliases.card(rest)
     if command in ("current", "change", "correct", "unchange"):

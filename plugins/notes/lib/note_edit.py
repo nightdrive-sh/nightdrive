@@ -24,7 +24,7 @@ import sys
 import note_chat
 import rename
 import store
-from hidden import OWN, Hidden, is_rev, mask, name_tells, rev, shows_secrets, summed, titled
+from hidden import OWN, Hidden, is_rev, mask, name_hides, rev, shows_secrets, summed, titled
 from store import NoteError
 
 BACKS = 100           # as many as the log of changes keeps (config/mcp/changes.py): the texts before the last changes, kept for their undo
@@ -180,11 +180,12 @@ def correct(asked):
 
 def title_kept(who, title):
     """Refuses a new title of Claude's that takes out a hidden place, or the word that told one in the text ("Bank PIN"); also
-    one that is in the file's name alone, as the file is named after the title"""
-    if not shows_secrets() and name_tells(store.find(who).stem):
+    one that only the title or the file's name read alone tells, as the file is named after the title"""
+    kept(who, lambda text, place: rename.titled(text, own_words(" ".join(title.split()), place))[0])
+    p = store.find(who)
+    if not shows_secrets() and (name_hides(p.stem) or name_hides(store.title_of(p))):
         raise NoteError("Nothing was changed: this note's name has a place hidden from you, which a new title would take out. "
                         "The user can rename it.")
-    kept(who, lambda text, place: rename.titled(text, own_words(" ".join(title.split()), place))[0])
 
 
 def end_kept(who, text):

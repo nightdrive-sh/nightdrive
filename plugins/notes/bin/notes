@@ -83,7 +83,7 @@ case ${1:-open} in
   edit)      edit "${@:2}" ;;
   list|search|read|folders|chat|current|within|card) python3 "$NOTES_PY" "$@" ;;
   create|append|unappend|change|correct|unchange|write|discard|rename|unrename|refile|trash|mkdir|rmdir|move) python3 "$NOTES_PY" "$@"; changed ;;
-  restore)   "$APP_DIR/../../bin/nightdrive" files restore "${@:2}"; changed ;;   # trash's undo: back from the trash
+  restore)   python3 "$NOTES_PY" "$@"; changed ;;   # trash's undo: back from the trash
   install)   install_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;

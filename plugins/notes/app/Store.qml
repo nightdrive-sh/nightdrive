@@ -69,7 +69,7 @@ Item {
     // The note an id of Claude's stands for: one whose name tells a code has an id of its own there (lib/aliases.py),
     // which its links have; then gets the note's own id, "" when there is none
     function meant(id, then) {
-        if (!/^(.*\/)?hidden-[0-9a-f]{12}\.md$/.test(id)) return then("")
+        if (!/^(.*\/)?hidden-[a-p]{12}\.md$/.test(id)) return then("")
         if (finder.running) { finder.next = [id, then]; return }
         finder.then = then
         finder.command = [command, "read", "--json", id]

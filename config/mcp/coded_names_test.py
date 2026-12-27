@@ -25,7 +25,7 @@ import undo  # noqa: E402
 from run import ToolError  # noqa: E402
 
 GATE = "# Gate PIN 4821\n\nBy the garage. ![x](gate.png)\nCall the janitor.\n"
-ALIAS = r"^(Work/)?hidden-[0-9a-f]{12}\.md$"
+ALIAS = r"^(Work/)?hidden-[a-p]{12}\.md$"
 
 
 class Case(base.Case):
@@ -70,7 +70,6 @@ class Case(base.Case):
 
 class Hidden(Case):
     def tearDown(self):
-        self.assertTrue(self.said)
         for text in self.said:
             self.assertNotIn("4821", text)
 
@@ -114,8 +113,17 @@ class Hidden(Case):
         made = self.call("notes_create", title="Door code 7391", text="x")
         self.assertEqual(made["id"], "Door code 7391.md")
         self.codes(False)
-        undo.perform(changes.read()[-1]["id"], "undo")
+        entry = changes.read()[-1]["id"]
+        undo.perform(entry, "undo")
         self.assertFalse((self.notes / "Door code 7391.md").exists())
+        self.codes(True)
+        self.call("notes_append", note="Work/Gate PIN 4821.md", text="More.")
+        entry = changes.read()[-1]["id"]
+        self.codes(False)
+        for action in ("undo", "redo"):
+            undo.perform(entry, action)
+        self.assertEqual((self.notes / "Work/Gate PIN 4821.md").read_text(), GATE + "More.\n")
+        self.said = [s for s in self.said if "hidden" in s]     # what it had with codes given
 
     def test_no_guess_is_told_right(self):
         def both(name, **arguments):
@@ -145,6 +153,56 @@ class Hidden(Case):
         self.call("notes_trash", note=nid)
         made = self.call("notes_create", title="Gate PIN 4821", text="x", folder="Private")["id"]
         self.assertNotEqual(made.rpartition("/")[2], nid.rpartition("/")[2])
+
+    def test_a_guess_by_another_case_or_as_a_folder(self):
+        def shape(nid):
+            return nid if "hidden-" not in nid else "hidden"
+        self.put("Mine.md", "# Mine\n")
+        for title in ("Gate pin", "gate pin", "GATE PIN"):
+            right, wrong = (self.call("notes_create", title=f"{title} {n}", text="x", folder="Work")["id"] for n in (4821, 4822))
+            self.assertEqual((shape(right), shape(wrong)), ("hidden", "hidden"))
+        for folder in ("Work/Gate PIN 4821.md", "Work/Gate PIN 4822.md", "Work/Gate PIN 4821.md/x", "Work/Gate PIN 4822.md/x"):
+            for name, more in (("notes_create", {"title": "Q", "text": "x"}), ("notes_move", {"note": "Mine.md"}), ("notes_list", {})):
+                self.assertIn("is a note's", self.error(name, folder=folder, **more))
+        self.assertFalse((self.notes / "Work/Gate PIN 4822.md").is_dir())
+        self.said = []      # the titles and folders were its own words
+
+    def test_undoing_a_trash_names_no_file(self):
+        nid = self.gate()["id"]
+        path = self.notes / "Work/Gate PIN 4821.md"
+        self.call("notes_trash", note=nid)
+        trash = changes.read()[-1]["id"]
+        self.call("notes_create", title="Gate PIN 4821", text="Another.", folder="Work")       # its place taken: a guess
+        undo.perform(trash, "undo")
+        self.assertIn("Another.", path.read_text())
+        self.assertEqual(path.with_name("Gate PIN 4821 2.md").read_text(), GATE)
+        self.call("notes_trash", note=next(n["id"] for n in self.call("notes_list", limit=0)["notes"] if "garage" in n["excerpt"]))
+        for f in (self.home / ".local/share/Trash/files").iterdir():
+            f.unlink()
+        for f in (self.home / ".local/share/Trash/info").iterdir():
+            f.unlink()
+        with self.assertRaises(ToolError) as e:
+            undo.perform(changes.read()[-1]["id"], "undo")
+        self.said.append(str(e.exception))
+        self.assertIn("couldn't be put back", self.said[-1])
+
+    def test_the_heading_in_its_text(self):
+        for name in ("Tr0ub4dor&3", "Door code 4821 2"):
+            self.put(f"{name}.md", f"# {name}\n\nBy the shed.\n")
+            row = self.call("notes_search", query="shed")["notes"][0]
+            self.assertRegex(row["id"], ALIAS)
+            text = self.call("notes_read", note=row["id"])["text"]
+            self.assertNotIn(name, text)
+            self.assertTrue(text.startswith("# ") and text.endswith("\n\nBy the shed.\n"), text)
+            self.assertEqual(self.call("notes_search", query=name)["count"], 0)
+            self.said = [s for s in self.said if '"query"' not in s]        # its own words back
+            self.assertIn("hidden from you", self.error("notes_rename", note=row["id"], title="Door"))
+            (self.notes / f"{name}.md").unlink()
+
+    def test_the_changes_log_gives_its_id(self):
+        nid = self.gate()["id"]
+        self.call("notes_append", note=nid, text="More.")
+        self.assertEqual(undo.recent_changes({})["changes"][0]["arguments"]["note"], nid)
 
     def test_a_name_that_tells_it_without_a_heading(self):
         for name in ("Door code 4821", "Door code 4821 2"):
@@ -177,6 +235,9 @@ class Hidden(Case):
         self.assertEqual(([r["text"] for r in rows], ask), (["Work/Gate PIN 4821.md"], True))
         for other in ("Top.md", "Gone.md", "Work/Gate PIN 4821.md", "Work/Gate PIN 4822.md"):
             self.assertEqual(confirm.facts(tools["notes_trash"], {"note": other}), ([], True))
+        self.codes(True)        # the older id goes on
+        self.assertEqual(len(confirm.facts(self.reg.visible()["notes_trash"], {"note": nid})[0]), 1)
+        self.codes(False)
         self.call("notes_move", note=nid, folder="Private")
         self.assertEqual(changes.read()[-1]["notice"], "Moved the note Gate PIN [code hidden] to Private")
         self.call("notes_move", note="Top.md", folder="Private")

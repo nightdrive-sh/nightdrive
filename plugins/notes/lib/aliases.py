@@ -1,5 +1,5 @@
 """The id Claude gets for a note whose name tells what is hidden from it (#6076): "Gate PIN 4821.md" is listed as
-"Gate PIN [code hidden]", so its path can't be its id. "hidden-3f9c2a7e01bd.md" is, in the note's own folder, and every
+"Gate PIN [code hidden]", so its path can't be its id. "hidden-dpjmckhoabln.md" is, in the note's own folder, and every
 command takes it (store.path_of). Which notes get one is told by store.shown_id, from hidden.py; the file's name stays.
 
 The id is made up and kept here, by the note's path. One worked out from the path could be tried against: Claude moves the
@@ -17,7 +17,8 @@ import secrets
 import note_chat
 import store
 
-ALIAS = re.compile(r"(?:.*/)?(hidden-[0-9a-f]{12})(?:\.md)?")
+ALIAS = re.compile(r"(?:.*/)?(hidden-[a-p]{12})(?:\.md)?")
+LETTERS = str.maketrans("0123456789abcdef", "abcdefghijklmnop")     # no digits: mask.py would take the id for a password
 KEPT = 2000           # past this many, those whose file is gone are let go (one in the trash may come back until then)
 
 
@@ -63,7 +64,7 @@ def of(nid):
     try:
         if alias is None:
             with changed() as kept:
-                alias = next((a for a, n in kept.items() if n == nid), None) or f"hidden-{secrets.token_hex(6)}"
+                alias = next((a for a, n in kept.items() if n == nid), None) or f"hidden-{secrets.token_hex(6).translate(LETTERS)}"
                 kept[alias] = nid
     except OSError:
         return ""
@@ -93,9 +94,11 @@ def follow(old, new):
 def card(rest):
     """`notes card -- NOTE`: what the confirmation card says of a note Claude names by its alias, which tells the user
     nothing: its own name. Nothing for any other, also one that isn't there: Claude would hear so without the card."""
+    said = rest[-1] if rest else ""
     try:
-        nid = store.note_id(store.find(rest[-1] if rest else ""))
-        rows = {"The note": nid} if store.shown_id(nid) != nid else {}
+        nid = store.note_id(store.find(said))
+        # An alias goes on when the name no longer tells a code, or Access gives codes
+        rows = {"The note": nid} if real(said) or store.shown_id(nid) != nid else {}
     except (store.NoteError, OSError):
         rows = {}
     print(json.dumps(rows, ensure_ascii=False))
