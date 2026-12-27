@@ -1,11 +1,11 @@
 #!/usr/bin/python3 -I
-"""The graphics have stopped (#5968): nightdrive-signals-graphics.service runs it, on a Mac (Asahi's driver) only.
+"""The graphics have stopped (#5968): nightdrive-signals-graphics.service runs it, on a Mac (Asahi's or Aurora's driver) only.
 
   graphics.py [--dir DIR]     DIR: the bus's sockets (wire.runtime_dir() unless given)
   graphics.py --print         no bus: prints the signal as a JSON line, until Ctrl+C
 
 On 25.12.2026 the GPU stopped at night and the user found a dark screen in the morning (#5958). Two signs are needed:
-  1. the kernel's "Job timed out on the DRM scheduler" (gpu_log.py). Until it comes this only waits for it
+  1. the kernel's "Job timed out on the DRM scheduler", or Aurora's word for it (gpu_log.py). Until it comes this only waits for it
   2. Hyprland, still running, leaves `hyprctl version` unanswered for ANSWER_S, MISSES times in a row, MISS_PAUSE_S
      apart. A heavy load alone makes it that slow now and then, so neither one miss nor misses without sign 1 count.
      That is also why there is no slow check of its own for a hang the kernel says nothing of: it couldn't be told

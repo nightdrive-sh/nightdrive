@@ -190,6 +190,11 @@ update() {
   elif (( kst == 2 && can_sudo )); then
     sudo "$repo/config/system/kernel-args" add $kargs || true
   fi
+  # The notch on Aurora, which has a switch of its own instead of the argument (#6126)
+  if [[ $("$scripts/platform" remix) == aurora ]] && ! "$repo/config/system/aurora-notch" check; then
+    echo "    notch: the display uses the full top edge"
+    as_root "Notch" "$repo/config/system/aurora-notch" on || true
+  fi
   # reboot.required on the signal bus (#3774), and a word here when a core package (the kernel, glibc…) came
   if [[ $("$repo/config/hypr/scripts/reboot-required" --emit 2>/dev/null) == on ]]; then
     echo "    restart the computer to use the new kernel, system libraries or kernel arguments"

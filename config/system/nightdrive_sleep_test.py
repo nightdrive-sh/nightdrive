@@ -84,6 +84,27 @@ class FailedSleep(unittest.TestCase):
         self.sleep(fails=True, dev="f01ac0000.cio", errno=-16)
         self.assertEqual(self.notified(), ["soc:display-subsystem|-22", "f01ac0000.cio|-16"])
 
+    def radios(self, compatible, mem_sleep):
+        """Whether the hook cuts the radios off, as its log says it"""
+        d = self.tmp.name
+        for name, text in (("compatible", compatible), ("mem_sleep", mem_sleep)):
+            with open(os.path.join(d, name), "w") as f:
+                f.write(text)
+        self.env.pop("NIGHTDRIVE_RADIOS", None)
+        self.env.update(NIGHTDRIVE_COMPATIBLE=os.path.join(d, "compatible"),
+                        NIGHTDRIVE_MEM_SLEEP=os.path.join(d, "mem_sleep"))
+        self.hook("pre")
+        with open(self.env["NIGHTDRIVE_SLEEP_LOG"]) as f:
+            return f.read().split()[-1]
+
+    def test_the_radios_only_in_a_mac_s_s2idle(self):
+        mac, pc = "apple,j716c\0apple,arm-platform\0", ""
+        self.assertEqual(self.radios(mac, "[s2idle]\n"), "radios=1")             # Asahi
+        self.assertEqual(self.radios(mac, "[s2idle] deep\n"), "radios=1")        # Aurora with deep sleep not chosen
+        self.assertEqual(self.radios(mac, "s2idle [deep]\n"), "radios=0")        # Aurora on an M5
+        self.assertEqual(self.radios(pc, "s2idle [deep]\n"), "radios=0")
+        self.assertEqual(self.radios(pc, "[s2idle]\n"), "radios=0")
+
     def test_without_suspend_stats_it_stays_quiet(self):
         self.env["NIGHTDRIVE_SUSPEND_STATS"] = os.path.join(self.tmp.name, "missing")
         self.sleep()

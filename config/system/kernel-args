@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""The kernel arguments Nightdrive sets (#5566): the notch on a Mac (appledrm.show_notch=1) and no text cursor under the
+"""The kernel arguments Nightdrive sets (#5566): the notch on an Asahi Mac (appledrm.show_notch=1) and no text cursor under the
 boot splash (vt.global_cursor_default=0), kept for the kernels to come too.
 
   kernel-args wanted              the arguments this machine should boot with, one per line
@@ -120,11 +120,11 @@ def grubby(add=(), remove=()):
     subprocess.run(["grubby", "--update-kernel=ALL", opt], check=True)
 
 
-def wanted(machine=None, plymouth=PLYMOUTH_CONF):
-    if machine is None:
-        machine = subprocess.run([os.path.join(HERE, "..", "hypr", "scripts", "platform"), "machine"],
-                                 capture_output=True, text=True).stdout.strip()
-    out = [NOTCH] if machine == "asahi" else []
+def wanted(remix=None, plymouth=PLYMOUTH_CONF):
+    if remix is None:       # Aurora's kernel doesn't know the notch's argument: config/system/aurora-notch there
+        remix = subprocess.run([os.path.join(HERE, "..", "hypr", "scripts", "platform"), "remix"],
+                               capture_output=True, text=True).stdout.strip()
+    out = [NOTCH] if remix == "asahi" else []
     # The boot splash's own (config/splash/install.sh); off, Plymouth's theme is Fedora's again
     if re.search(r"^Theme=nightdrive\s*$", read(plymouth) or "", re.M):
         out.append(NO_CURSOR)

@@ -23,7 +23,7 @@
 # They play only on personal outputs, never on speakers in the room: the Mac's own speakers, wired headphones or Bluetooth
 # headphones. The current output when it is one of those; otherwise (AirPlay, a Bluetooth speaker, a screen's HDMI audio,
 # EasyEffects' sink) Bluetooth headphones if connected, then wired headphones if plugged in, then the Mac's speakers.
-# A machine with none of these (no Asahi speakers) plays them on the current output.
+# A machine with none of these (not a Mac's speakers) plays them on the current output.
 set -euo pipefail
 dir="$HOME/.local/share/nightdrive/sounds"
 nd="$(dirname "$(realpath "$0")")/ndsettings.py"
@@ -51,6 +51,7 @@ default = subprocess.run(["pactl", "get-default-sink"], capture_output=True, tex
 def kind(s):
     p, name = s.get("properties", {}), s.get("name", "")
     if name.startswith("audio_effect.") and name.endswith("-convolver"): return "speakers"      # asahi-audio (j314, j414…)
+    if name.startswith("sgv2.voicing."): return "speakers"      # Aurora (speakerguardd, j716…); the other sgv2 nodes are inner ones
     if p.get("device.api") == "bluez5" and (p.get("device.form_factor") in ("headphone", "headset", "hands-free")
                                             or p.get("device.icon_name", "").startswith(("audio-headphones", "audio-headset"))):
         return "bluetooth"

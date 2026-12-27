@@ -54,6 +54,23 @@ class Sounds(unittest.TestCase):
                 self.assertEqual(a[a.index("-P") + 1], "{ state.restore-props = false }")
                 self.assertEqual(a[a.index("--volume") + 1], "1.0000")
 
+    def target(self, default, *names):
+        """The output a sound is sent to, None for the current one"""
+        path = os.path.join(self.tmp, "bin", "pactl")
+        with open(path, "w") as f:
+            f.write(f'#!/bin/bash\n[[ $1 == get-default-sink ]] && echo {default} || echo \'{json.dumps([{"name": n} for n in names])}\'\n')
+        a = self.played("event", "lock")
+        return a[a.index("--target") + 1] if "--target" in a else None
+
+    def test_a_mac_s_speakers(self):
+        room = "raop_sink.living-room"
+        for speakers in ("audio_effect.j414-convolver", "sgv2.voicing.j716"):       # Asahi's, Aurora's
+            with self.subTest(speakers):
+                self.assertEqual(self.target(room, room, speakers), speakers)
+                self.assertIsNone(self.target(speakers, room, speakers))
+        # Aurora's inner nodes aren't one to play on
+        self.assertIsNone(self.target(room, room, "sgv2.speaker.j716", "sgv2.hold.j716"))
+
     def test_level(self):
         self.assertEqual(self.sounds("level").stdout, "100\n")
         self.sounds("system", "on")

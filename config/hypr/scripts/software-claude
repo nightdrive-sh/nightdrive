@@ -6,7 +6,7 @@ Claude's calls come from Nightdrive's MCP server (NIGHTDRIVE_MCP=1), with the ar
 ({"any_source": false}; one that isn't there is off, as they only ever allow more). The launcher's and a terminal's
 own calls don't set it, so what the user does themselves is as it was.
   any_source           off: only Fedora's own repositories, Nightdrive's COPR (the desktop itself comes from it, and
-                       includepkgs keeps it to its own packages) and on a Mac Fedora Asahi Remix's, and Flathub apps
+                       includepkgs keeps it to its own packages) and on a Mac Fedora Asahi Remix's or Aurora's, and Flathub apps
                        whose publisher Flathub verified. Every row of the transaction counts, dependencies and upgrades
                        too: a Fedora package can't bring one from RPM Fusion along
   nightdrive_packages  off: no removal whose transaction takes a package Nightdrive installs (install.sh's lists)
@@ -26,6 +26,8 @@ NEEDED = ("packages.txt", "packages-hyprland.txt", "packages-pc.txt", "packages-
 FEDORA = {"fedora", "updates", "fedora-cisco-openh264", "copr:copr.fedorainfracloud.org:group_nightdrive:nightdrive"}
 # Fedora Asahi Remix's own, on a Mac: its kernel and mesa come from them, and many installs bring a mesa upgrade along
 ASAHI = re.compile(r"(copr:copr\.fedorainfracloud\.org:group_asahi:[\w.+-]+|fedora-asahi-remix-hotfixes)")
+# Aurora's (its aurora-repos package), only where the Mac runs Aurora: the same for its kernel, Mesa and forks
+AURORA = {"aurora"}
 # What the desktop needs that install.sh doesn't list: Fedora installs them, or they come as a dependency (#1879)
 SYSTEM = ("linux-firmware", "xorg-x11-server-Xwayland")
 APPSTREAM = "~/.local/share/flatpak/appstream/flathub/*/active/appstream.xml"
@@ -90,13 +92,14 @@ def group_members(group):
     return out
 
 
-def mac():
-    p = subprocess.run([os.path.join(HERE, "platform"), "name"], capture_output=True, text=True)
-    return p.stdout.strip() == "asahi"
+def remix():
+    """asahi, aurora, or "" on anything else than a Mac's Fedora"""
+    p = subprocess.run([os.path.join(HERE, "platform"), "remix"], capture_output=True, text=True)
+    return p.stdout.strip()
 
 
-def fedora_repo(repo, on_mac):
-    return repo in FEDORA or (on_mac and bool(ASAHI.fullmatch(repo)))
+def fedora_repo(repo, on):
+    return repo in FEDORA or (on == "asahi" and bool(ASAHI.fullmatch(repo))) or (on == "aurora" and repo in AURORA)
 
 
 def repo_name(repo):
@@ -149,8 +152,8 @@ def install_refusal(source, ident, packages):
             return None
         return (f"{ident} wasn't installed: Flathub hasn't verified its publisher, and {ACCESS} lets Claude install "
                 f"only Flathub's verified apps (and Fedora's own packages). {YOURSELF}")
-    on_mac = mac()
-    other = [f"{n} (from {r})" for n, r in rows(packages) if not fedora_repo(r, on_mac)]
+    on = remix()
+    other = [f"{n} (from {r})" for n, r in rows(packages) if not fedora_repo(r, on)]
     if not other:
         return None
     return (f"{ident} wasn't installed: {', '.join(other)} isn't from Fedora's own repositories, and {ACCESS} lets "
@@ -203,7 +206,7 @@ def marks(rows_):
     why. Nothing when this isn't Claude's call, or Access allows any source."""
     if allowed("any_source"):
         return rows_
-    on_mac = mac()
+    on = remix()
     dnf = sorted({r["id"] for r in rows_ if r["source"] == "dnf"})
     repos = {}
     if dnf:
@@ -220,7 +223,7 @@ def marks(rows_):
             continue
         if r["source"] == "dnf":
             repo = repos.get(r["id"], "")
-            if repo and not fedora_repo(repo, on_mac):
+            if repo and not fedora_repo(repo, on):
                 r.update(claude_can_install=False, why=f"from {repo}: the user installs it from the Launcher")
         elif not apps.get(r["id"]):
             r.update(claude_can_install=False, why="Flathub hasn't verified its publisher: the user installs it from the Launcher")

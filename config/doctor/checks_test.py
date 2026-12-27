@@ -138,7 +138,7 @@ class System(Patched):
         found = self.disks(root=(500 * GB, 1, 5 * GB), boot=(GB, 2, GB // 20))[0]
         self.assertEqual([f.level for f in found], ["warning", "error"])
         self.assertIn("5.0 GB of 500.0 GB", found[0].title)
-        self.assertEqual(found[1].command, "rpm -q kernel-core")
+        self.assertEqual(found[1].command, "rpm -qf /lib/modules/*/vmlinuz")
 
     def test_packages(self):
         available = "b\n"

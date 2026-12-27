@@ -277,6 +277,41 @@ class Timeout(Log):
         self.assertEqual([r["line"] for r in gpu_history.read() if r["event"] == "timeout"], [LINE])
 
 
+# From Aurora's public issues (aurora-silicon/linux), an M5's and its other driver's
+AURORA = (
+    "drm_aurora 582600000.gpu: watchdog gave up on a render command of asid 44 (QID 79): at the head 2006 ms, allowance 2000 ms",
+    "aurora 2300000000.gpu: G17: watchdog gave up on a render command of owner 70: allowance 2000 ms, at the head of its queue",
+    "aurora: asahi: G17: compute publication of owner 209 gave up after 30001 ms; ms by wait: sources=0 channel=30001",
+)
+LOST = "drm_aurora 582600000.gpu: GPU work of a client failed (ETIMEDOUT, asid 44, 9 commands in flight); the client sees a lost device"
+
+
+class Aurora(unittest.TestCase):
+    def test_its_lines(self):
+        log = gpu_timeout.gpu_log
+        for line in AURORA:
+            self.assertRegex(line, log.TIMED_OUT)
+            self.assertRegex(line, log.FAILED)
+        self.assertRegex(LOST, log.FAILED)
+        self.assertNotRegex(LOST, log.TIMED_OUT)
+        for line in ("drm_aurora 582600000.gpu: watchdog renewed a render command of asid 40 (QID 31): behind another VM's",
+                     "aurora: G17 capacity refusal LowerVa count=512 at g17/object.rs:97",
+                     "usb 1-1: watchdog gave up on a thing"):
+            self.assertNotRegex(line, log.FAILED)
+
+    def test_asahi_s_are_as_they_were(self):
+        log = gpu_timeout.gpu_log
+        job = "asahi 406400000.gpu: QueueJob 1: Job timed out on the DRM scheduler, things will probably break"
+        self.assertRegex(job, log.TIMED_OUT)
+        self.assertRegex(LINE, log.FAILED)
+        self.assertNotRegex(LINE, log.TIMED_OUT)
+        self.assertEqual(gpu_timeout.faults(KERNEL)[0], 2)
+
+    def test_faults(self):
+        n, said = gpu_timeout.faults("\n".join([*AURORA[:2], LOST]))
+        self.assertEqual((n, said), (2, ["gave up on a command of asid 44", "gave up on a command of owner 70"]))
+
+
 class Users(unittest.TestCase):
     def test_an_open_file_passed_on_is_its_openers(self):
         files = {"10": {"1"}, "11": {"1"}, "12": {"1", "2"}, "13": set(), "14": {""}}

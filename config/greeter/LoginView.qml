@@ -63,7 +63,7 @@ Item {
     onPromptShownChanged: if (promptShown && promptBeep) beep("prompt")
 
     // At boot the screen comes up before PipeWire has its outputs, and a sound started then went nowhere: the startup
-    // sound waits (at most 4 s) for the default output, on a Mac (asahi-audio) for the speakers' filter, the headphone jack
+    // sound waits (at most 4 s) for the default output, on a Mac (asahi-audio, Aurora's sgv2) for the speakers' filter, the headphone jack
     // or Bluetooth: the raw speakers come before the filter. The logo is timed to the sound, so it starts typing as the sound starts.
     property bool soundStarted: false
     Process {
@@ -72,7 +72,7 @@ Item {
             i=0
             while [ $i -lt 40 ]; do
                 case $(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/^.* node.name = "\\(.*\\)"$/\\1/p') in
-                    audio_effect.*|bluez_*|*Headphones*) break ;;
+                    audio_effect.*|sgv2.voicing.*|bluez_*|*Headphones*) break ;;
                     ?*) [ -d /usr/share/asahi-audio ] || break ;;
                 esac
                 sleep 0.1; i=$((i + 1))
