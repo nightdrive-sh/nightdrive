@@ -85,7 +85,14 @@ export function podcastsFace(at) {
       <div class="tf-btns">${has ? button("back", `Back ${back} seconds`, glyph("rotate-ccw")) : ""}${playButton(e)}${
         has ? button("on", `On ${on} seconds`, glyph("rotate-cw")) : ""}</div>
       <div class="tf-head"><span class="tf-at"></span><span class="tf-track"><i></i></span><span>${clock(secs(e))}</span></div></div></div>
-    ${more.length ? `<div class="tf-more"><div class="tf-sec">New episodes</div>${more.join("")}</div>` : ""}`;
+    ${at > 3 ? `<div class="tf-more">${more.length ? `<div class="tf-sec">New episodes</div>${more.join("")}` : ""}</div>` : ""}`;
+}
+// Before there is one, or with none (tilewait.js): the player's cover, still its icon, and beside it the name
+export function podcastsFrame(at, words, spin) {
+  if (!bridge && at > 2) return list("podcast", "Podcasts", "", [`<div class="tf-wait">${spin || `<span>${esc(words)}</span>`}</div>`]);
+  const side = `<b>Podcasts</b><span>${esc(words)}</span>`, wait = spin && `<div class="tf-wait">${spin}</div>`;
+  if (at === 2) return `<div class="tf-line">${picture("", "podcast", "tf-mid")}<div class="tf-words">${side}</div>${wait}</div>`;
+  return `<div class="tf-player">${picture("", "podcast", "tf-big")}<div class="tf-side">${side}${wait}</div></div>${at > 3 ? '<div class="tf-more"></div>' : ""}`;
 }
 
 // The playhead alone, twice a second while it plays: a button under a finger stays

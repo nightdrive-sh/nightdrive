@@ -119,6 +119,8 @@ an order the computer hasn't taken yet and sends it once it answers.
 `4x1`, `4x2`, `4x3` or (Tasks and Today) `4x6` in cells; there only once a tile has one, and without any the home is laid out as before them. The
 same `POST` takes them as `sizes`, the kind's whole; without it those there are stay. An app's content at each size is
 `web/tilefaces.js` (Now playing's `web/tiledeck.js`); a tile without one stops at `2x1`.
+Before that content comes (`web/tilewait.js`, #6089) the tile has its icon and name where they will be, and what it last
+showed that day, kept in `localStorage`, else a spinner; without an answer in 12 s, or with nothing to list, a few words.
 
 ## Sessions
 
@@ -1049,7 +1051,7 @@ The page's address in the app is `nightdrive://<host>-<port>/` (an origin per co
 With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions (its card too),
 Dictate, Actions and the bar's usage and Away, with no words over them: the home's badge says it with its red dot, a phone's view with a mark by its name (`web/off.js`,
 #4391). A tap on a dimmed home tile (Sessions, Now playing, Desktop) only says *<computer> is off* in a toast, and
-Tasks' and Today's tiles with nothing to show have their icon alone. It keeps the
+Tasks' and Today's tiles with nothing to show have their icon alone at their largest, *<computer> is off* at the smaller sizes. It keeps the
 last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
 
 ## The snapshot

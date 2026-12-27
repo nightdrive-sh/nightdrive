@@ -14,7 +14,16 @@ import * as T from "./todaydata.js";
 const ASK_MS = 5 * 60000;    // asked again this often while the page is open (the server's answer is kept 15 min at most)
 const TICK_MS = 30000;       // its listeners draw again this often: the chip, what has passed, the day
 
-let answer = null, askedAt = 0, error = "";     // the computer's last answer, when it came, or why it didn't
+const KEEP = "nightdrive.home.events";      // localStorage: { answer, cameAt }, shown as the page opens until the computer answers (#6089)
+
+let answer = null, cameAt = 0, askedAt = 0, error = "";     // the computer's last answer, when it came, or why it didn't
+try {
+  const k = JSON.parse(localStorage.getItem(KEEP) || "null");
+  if (k?.answer?.from && !T.stale(k.answer)) ({ answer, cameAt } = k);       // today's alone
+} catch { /* none kept */ }
+function keep() {
+  try { localStorage.setItem(KEEP, JSON.stringify({ answer, cameAt })); } catch { /* private mode, full: not kept */ }
+}
 let off = false, host = "", copy = null;        // the computer off: the Hub's copy ({ ...answer, at })
 const listeners = [];
 
@@ -27,7 +36,7 @@ async function ask() {
   try {
     const r = await fetch("/api/calendar/today");
     const a = await r.json().catch(() => ({}));
-    if (r.ok) { answer = a; error = ""; } else error = a.error || "Calendar didn't answer";
+    if (r.ok) { answer = a; cameAt = Date.now(); error = ""; keep(); } else error = a.error || "Calendar didn't answer";
   } catch {
     return;                  // no connection: off.js says so, and the last answer stays
   }
@@ -68,7 +77,7 @@ export const trouble = () => error;
 // What to show: the live answer, or with the computer off the newest of the Hub's copy and this page's last answer
 export function source() {
   if (!off) return answer && { ...answer, at: 0 };
-  const mine = answer?.installed ? { ...answer, at: askedAt } : null;
+  const mine = answer?.installed ? { ...answer, at: cameAt } : null;
   if (copy && (!mine || copy.at >= mine.at)) return { installed: true, ...copy };
   return mine;
 }

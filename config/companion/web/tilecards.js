@@ -19,7 +19,7 @@ import { bridge as podcastsBridge, data as podcasts, live as podcast, onPodcasts
 import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
 import { openMaps } from "./maps.js";
 import { data as maps, onMaps } from "./mapsdata.js";
-import { mapsFace, mapsTap, notesFace, podcastsFace, podcastsTap, podcastsTick, readerFace } from "./tilefaces.js";
+import { mapsFace, mapsTap, notesFace, podcastsFace, podcastsFrame, podcastsTap, podcastsTick, readerFace } from "./tilefaces.js";
 
 // What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
 // and not a PM (a project manager waits for you most of the time: it would always count). app.js's title counts it too.
@@ -87,12 +87,13 @@ function readerState() {
 
 // app: the view its tap opens; open: it opens over the page instead (Inbox, Notes)
 const card = (id, ic, name, state, more) => ({
-  id, name, size: "low", app: id, html: () => lowHtml(ic, name), render: el => put(el, ".tile-state", state()), ...more,
+  id, name, icon: ic, size: "low", app: id, html: () => lowHtml(ic, name), render: el => put(el, ".tile-state", state()), ...more,
 });
 
 export const sessions = card("sessions", "terminal", "Sessions", sessionsState, { computer: true });
 export const inboxCard = card("inbox", "inbox", "Inbox", inboxState, { open: openInbox, on: [onInbox] });
-export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes], face: notesFace });
+export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes], face: notesFace,
+  status: () => notes.loaded ? { empty: "No notes yet" } : { failed: notes.error }, keeps: () => true });
 // Studio's songs (#5328), Reader's card after it: on the computer (its Hub folder), so dimmed with it off; only with the plugin
 export const studioCard = card("studio", "keyboard-music", "Studio", studioState, {
   computer: true, plugin: "studio", open: openStudio, on: [onStudio],
@@ -109,6 +110,9 @@ if (store.state?.plugins?.includes("recorder") || !store.state) loadRecorder();
 // it dims only in a browser
 export const podcastsCard = card("podcasts", "podcast", "Podcasts", podcastsState, {
   computer: !podcastsBridge, plugin: "podcasts", open: openPodcasts, on: [onPodcasts],
+  // (not kept while it plays: opened anew it doesn't)
+  status: () => !podcasts.loaded ? {} : podcasts.error && !podcasts.podcasts.length ? { failed: true }
+    : { empty: podcasts.podcasts.length ? "Nothing new" : "Find a podcast" }, keeps: () => !podcast.playing, frame: podcastsFrame,
   face: podcastsFace, tick: podcastsTick, tap: podcastsTap,
 });
 if (store.state?.plugins?.includes("podcasts") || !store.state) loadPodcasts();
@@ -116,11 +120,13 @@ if (store.state?.plugins?.includes("podcasts") || !store.state) loadPodcasts();
 // shared (readerdata.js FeedOrder: not in a copy of Companion without them). reader.js looks for the card's numbers
 export const readerCard = card("reader", "bookmark", "Reader", readerState, {
   computer: true, plugin: "reader", when: () => !!FeedOrder, open: openReader, on: [onReader], face: readerFace,
+  status: () => !reader.loaded ? {} : reader.error ? { failed: true } : { empty: "All read" }, keeps: () => true,
 });
 // Maps (#6020): only with the plugin on the computer. The map and the search are the map services' own and the places kept here, so
 // it doesn't dim with the computer off
 const mapsState = () => { const n = maps.places.length; return maps.loaded ? `<span>${n ? `${n} place${n === 1 ? "" : "s"}` : "Find a place"}</span>` : ""; };
-export const mapsCard = card("maps", "map", "Maps", mapsState, { plugin: "maps", open: () => openMaps(), on: [onMaps], face: mapsFace, tap: mapsTap });
+export const mapsCard = card("maps", "map", "Maps", mapsState, { plugin: "maps", open: () => openMaps(), on: [onMaps], face: mapsFace, tap: mapsTap,
+  status: () => maps.loaded ? { empty: "Find a place" } : { failed: store.failed && !store.online }, oneLine: true });
 // Forge's print (#5499): only while there is one (the state's `forge`: printing, done on the bed or waiting for its
 // time, forgeview.py shown), first of the low cards after Now playing, its percent and time left live; it opens the
 // print's page (forge.js). On the computer, so dimmed with it off

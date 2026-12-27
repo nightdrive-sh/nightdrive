@@ -43,7 +43,9 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
              border-bottom: 1px solid var(--line); }
 .tile-title { font-size: var(--fs-caption); letter-spacing: .14em; text-transform: uppercase; font-weight: 600;
               color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile-chip:empty { display: none; }
+/* (empty it keeps its height, or the title went down a pixel as it came, #6089) */
+.tile-chip:empty { visibility: hidden; }
+.tile-chip:empty::before { content: "\00a0"; }
 .tile-chip { font-size: var(--fs-small); padding: 2px 8px; border-radius: 6px; background: var(--sel); color: var(--accent); }
 .tile-body { flex: 1; min-height: 0; overflow: hidden; }
 .tile-foot { font-size: var(--fs-small); color: var(--muted); padding: 8px 2px 0; }

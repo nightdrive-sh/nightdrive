@@ -36,6 +36,18 @@
 .tf-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .tf-pic:is(.tf-mid, .tf-big) { width: var(--ic); height: var(--ic); border-radius: 8px; }
 
+/* Its content on its way, none, or no answer (tilewait.js, #6089): the head as it will be, a quiet ring or a few words in
+   the middle. The ring fades in after a moment, so content that comes at once has none before it */
+.tf-cap em:empty { display: none; }
+.tf-wait { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+           font-size: var(--fs-body); color: var(--muted); }
+.tile-body > .tf-wait { height: 100%; min-height: 96px; }
+.tf-line .tf-wait, .tf-blank .tf-wait { position: absolute; inset: 0; }
+.tf-blank .tf-words b { font-weight: 400; color: var(--muted); }
+.tf-spin { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent);
+           animation: spin 1.1s linear infinite, tf-late .4s ease-out .5s backwards; }
+@keyframes tf-late { from { opacity: 0; } }
+
 /* A player: the cover (its size and room: hometiles.css), beside it what plays, its buttons and the playhead, level with
    its edges (#5997), and at 4×3 what else there is */
 .tile.low:not(.deck) > .tile-face:has(.tf-mid, .tf-player) { padding: var(--pad) 14px var(--pad) var(--pad); }

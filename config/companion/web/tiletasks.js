@@ -19,8 +19,10 @@ import { data as tasks, onTasks } from "./taskdata.js";
 import { model, needsRows, todayRows, onLive, Status } from "./taskstatus.js";
 import { taskRow } from "./taskrow.js";
 import { by, line, list, row } from "./tilefaces.js";
+import { came, recall, remember, waiting } from "./tilewait.js";
 
 const KEEP = "nightdrive.home.tasks";      // localStorage: "needs" or "today", the switch's last place
+const KEPT_ROWS = 12;                      // of the last look, for the next opening (tilewait.js): more than a tile has room for
 const VIEWS = { needs: { name: "Needs you", empty: "Nothing needs you" }, today: { name: "Today", empty: "Nothing due today" } };
 
 let mode = "needs";
@@ -39,21 +41,29 @@ function segs(counts) {
 
 // The body and the switch's counts
 function draw() {
-  if (!tasks.loaded || !Status) return { body: off() ? placeholder("list-checks") : "", counts: null };
+  if (!tasks.loaded || !Status) {
+    return recall(`tasks-${mode}`) ||
+      { body: off() ? placeholder("list-checks") : waiting("tasks", tasks.error || !Status), counts: null };
+  }
+  came("tasks");
   const m = model();
   const lists = { needs: needsRows(m), today: todayRows(m) };
   const counts = { needs: lists.needs.length, today: lists.today.length };
   const rows = lists[mode];
   if (!rows.length) {
     const quiet = off() && !counts.needs && !counts.today;
-    return { body: quiet ? placeholder("list-checks") : `<div class="nt-empty">${VIEWS[mode].empty}</div>`, counts };
+    const none = { body: `<div class="nt-empty">${VIEWS[mode].empty}</div>`, counts };
+    remember(`tasks-${mode}`, none);
+    return quiet ? { body: placeholder("list-checks"), counts } : none;
   }
   const byId = Object.fromEntries(m.lists.map(l => [l.id, l]));
   const now = Date.now();
   // kind "today" for Today's rows: a time alone for what is due today, the whole due for a late one (Status.dueText)
-  const body = `<div class="nt-rows">${rows.map(t => taskRow(t, m.states[t.id] || {},
-    { kind: mode, showList: true, list: byId[t.list_id], now, still: true })).join("")}</div>`;
-  return { body, counts };
+  const html = rows.map(t => taskRow(t, m.states[t.id] || {},
+    { kind: mode, showList: true, list: byId[t.list_id], now, still: true }));
+  const body = some => `<div class="nt-rows">${some.join("")}</div>`;
+  remember(`tasks-${mode}`, { body: body(html.slice(0, KEPT_ROWS)), counts });
+  return { body: body(html), counts };
 }
 
 // Smaller than its rows whole (#5960): what needs you, else what is due today, whichever has any; the switch isn't there
@@ -84,6 +94,8 @@ function face(at) {
   return list("list-checks", "Tasks", chip, s.rows.slice(0, at > 3 ? 4 : 3).map(t =>
     row("", t.title, under(t), "", ` data-uid="${esc(t.uid)}"`)));
 }
+
+const status = () => tasks.loaded && Status ? { empty: "Nothing due" } : { failed: tasks.error || !Status };
 
 // A tap on the switch: its view here, kept; on a row: its task's page in the Tasks view; a task no computer has
 // numbered yet, or the rest of the tile, opens the view the tile shows (false: home.js opens it)
@@ -124,7 +136,7 @@ let watched = null;
 const resized = new ResizeObserver(() => watched && fit(watched));
 
 export const tasksTile = {
-  id: "tasks", name: "Tasks", size: "tall", icon: "list-checks", app: "tasks", on: [onTasks, onLive], tap, brief, face,
+  id: "tasks", name: "Tasks", size: "tall", icon: "list-checks", app: "tasks", on: [onTasks, onLive], tap, brief, face, status, keeps: () => true,
   // tile.js tallHtml's head with the switch in the chip's place, and no foot
   html: () => `<div class="tile-head"><span class="tile-title">Tasks</span><span class="spacer"></span>
     <div class="nt-segs" role="tablist" aria-label="Tasks shown"></div></div><div class="tile-body"></div>`,

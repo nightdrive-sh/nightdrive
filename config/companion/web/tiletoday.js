@@ -12,6 +12,7 @@ import { tallHtml, put, placeholder } from "./tile.js";
 import { icon } from "./icons.js";
 import { onOff, when as seenAt } from "./off.js";
 import { line, list, row as smallRow } from "./tilefaces.js";
+import { came, waiting } from "./tilewait.js";
 import * as T from "./todaydata.js";
 import { askFirst as askDay, onDay, today } from "./todaydesk.js";
 import { askFirst, colour, eventRow, onEvents, openEvent, source, trouble } from "./todayevents.js";
@@ -27,7 +28,8 @@ let shown = [];                                 // the events drawn, by their ro
 const has = plugin => (store.state?.plugins || []).includes(plugin);
 
 // What the day has besides events, for a day with none
-const rest = () => esc(words(today().list.filter(p => p.key !== "events"))) || "Nothing today";
+const restWords = () => words(today().list.filter(p => p.key !== "events")) || "Nothing today";
+const rest = () => esc(restWords());
 
 let chip = "", foot = "";
 function body() {
@@ -37,7 +39,8 @@ function body() {
   shown = [];
   // (with Today and no Calendar there: the rest alone)
   if (src ? !src.installed : !has("calendar")) return `<div class="td-none">${rest()}</div>`;
-  if (!src) return off ? placeholder("calendar") : trouble() ? `<div class="td-empty">${esc(trouble())}</div>` : "";
+  if (!src) return off ? placeholder("calendar") : trouble() ? `<div class="td-empty">${esc(trouble())}</div>` : waiting("today");
+  came("today");
   const now = new Date(), d = T.day(src, now);
   if (d.next) chip = T.until(d.next.startAt, now);
   shown = [...d.today, ...d.tomorrow];
@@ -75,6 +78,9 @@ function face(at) {
       // the day goes on the second line as Tasks' (#5996), and at the end only where a row has none
       at <= 3 && later && left ? "Tomorrow" : "", ` data-i="${i}"`)));
 }
+
+const title = at => at > 2 ? `Today · ${T.dayName(new Date())}` : "Today";
+const status = () => source() || !has("calendar") ? { empty: restWords() } : { failed: off || trouble() };
 
 // Only whole rows. What goes first when they don't all fit: today's past ones from the earliest (what is on and to
 // come matters more), then from the end; a phone's tile grows with its rows, so there at most PHONE_ROWS show.
@@ -118,7 +124,7 @@ function wire(el) {
 }
 
 export const todayTile = {
-  id: "today", name: "Today", size: "tall", icon: "calendar", app: "today", open: () => openToday(), on: [onEvents, onDay], tap, brief, face,
+  id: "today", name: "Today", size: "tall", icon: "calendar", app: "today", open: () => openToday(), on: [onEvents, onDay], tap, brief, face, status, title,
   when: () => has("calendar") || has("today"),
   html: () => tallHtml("Today"),
   render: el => {

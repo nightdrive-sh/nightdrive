@@ -25,6 +25,7 @@ import { edgeSwipe } from "./swipe.js";
 import { arrange, doneEditing, editing, holding } from "./homeedit.js";
 import { over, place } from "./homelayout.js";
 import { lowHtml, put } from "./tile.js";
+import { faceOf, onWaited } from "./tilewait.js";
 import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE } from "./viewslide.js";
 
@@ -92,7 +93,7 @@ function fill(t) {
   t.render(el);
   if (t.brief) put(el, ".tile-state", t.brief());
   if (!t.face) return;
-  put(el, ".tile-face", at > 1 && at < 5 ? t.face(at) : "");
+  put(el, ".tile-face", at > 1 && at < 5 ? faceOf(t, at) : "");
   t.tick?.(el);
 }
 // The home wider or narrower (the side panel, the iPad turned) has other cells; while a tile is up it waits
@@ -247,5 +248,6 @@ if (snap) swipe(snap, "sessions", snapped);
 document.body.classList.add("at-home");
 subscribe(render);
 onOff(render);          // the computer gone or back: Tasks' and Today's quiet icon, after off.js has set body.machine-off
+onWaited(render);
 for (const on of new Set(TILES.flatMap(t => t.on || []))) on(render);
 render();
