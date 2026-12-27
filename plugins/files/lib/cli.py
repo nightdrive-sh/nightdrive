@@ -180,8 +180,10 @@ def moved_back(result):
     rest, left = result.pop("rest", []), result["left"]
     if rest:
         result["undo"] = ["move-back", "--"] + [p for pair in rest for p in pair]
-    elif left:
-        result["error"] = result.get("why") or "Not undone: " + (
+    if result.get("why"):
+        result["error"] = result["why"]
+    elif left and not rest:
+        result["error"] = "Not undone: " + (
             f"{left[0]} has" if len(left) == 1 else f"{len(left)} items have") + " changed since"
     return result
 
@@ -395,8 +397,8 @@ def over(a, result, why):
     window tells soon is a notification too, or the user takes a copy that isn't whole for done (#6171)"""
     if why and a.verb in ("copy", "move", "drop"):
         netdrives.not_whole(a.into)
-    elif why and a.verb == "move-back":
-        for folder in {os.path.dirname(p) for p in a.paths[1::2]}:
+    elif a.verb == "move-back":                # only where a copy failed: a rename's undo refused left the drive as it was
+        for folder in (result or {}).get("partly", []):
             netdrives.not_whole(folder)
     if not _job:
         return

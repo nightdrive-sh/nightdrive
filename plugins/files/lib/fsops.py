@@ -510,38 +510,44 @@ def _to_copy(pairs):
 
 
 def _copy_back(new_path, old, prog):
-    """One moved back to another disk: copied whole under a hidden name first, so a failed copy leaves nothing at old"""
+    """One moved back to another disk: copied whole under a hidden name first, so a failed copy leaves nothing at old.
+    (whether it is back, what the user is to know of it)"""
     back = _copy_in(new_path, old.parent, prog, old.name)
     if back != old:                            # old was taken meanwhile: the copy isn't where Undo meant it
         remove(back)
-        return False
+        return False, ""
     if changed(new_path, prog):                # saved into meanwhile: both stay, and Undo says it isn't undone
-        return False
+        return False, ""
     try:
         remove(new_path)
-    except OSError:
-        pass                                   # back at old, whole; what is left at new is the user's to see
-    return True
+    except OSError as e:                       # back at old, whole
+        return True, f"{old.name} was moved back, but not all of it could be removed from {new_path.parent} ({e.strerror})."
+    return True, ""
 
 
 def move_back(pairs, report=None):
     """The undo of a move or rename: each [new, old] back to old, if it is still at new and old is free.
     {moved: [[old, new], …], left: [names not moved back]}, and why when one is still uploading or couldn't be moved.
-    Stopped: {moved, left, stopped, rest: [the pairs not moved back]}."""
+    Stopped: {moved, left, stopped, rest: [the pairs not moved back]}, and why. partly: the folders a copy back failed in."""
     # The last first, across disks or not: one moved into a folder that was itself moved needs that order
     todo = [(Path(n), Path(o)) for n, o in reversed(pairs)]
     moved, left, why = [], [], ""
-    prog, sizes = None, {}
+    prog, sizes, partly = None, {}, []
+
+    def result(left, **more):
+        return {"moved": moved, "left": [n.name for n, _ in left], **more, **({"why": why} if why else {}),
+                **({"partly": partly} if partly else {})}
     for i, (new_path, old) in enumerate(todo):
         if stopping():
             break
         if not _can_go_back(new_path, old):
             left.append((new_path, old))
             continue
+        copying = False
         try:
             try:
                 shift(new_path, old)
-                ok = True
+                ok, said = True, ""
             except OSError as e:
                 if e.errno != errno.EXDEV:
                     raise
@@ -553,21 +559,24 @@ def move_back(pairs, report=None):
                     prog = Progress(sum(sizes.values()), report)
                 if new_path not in sizes:      # one disk, yet no rename (a bind mount)
                     prog.total += size_of(new_path)
-                ok = _copy_back(new_path, old, prog)
+                copying = True
+                ok, said = _copy_back(new_path, old, prog)
         except Stopped:
             break
         except (OSError, Refused) as e:
-            if stopping():                     # the wait for its uploads was cut by the stop
+            if stopping() and not copying:     # the wait for its uploads was cut by the stop
                 break
-            why = why or _why(new_path, e, "moved back")
-            ok = False
+            ok, said = False, _why(new_path, e, "moved back")
+            if copying:                        # a drive may keep some of it (drivecopy.py), stopped or not: said
+                partly.append(str(old.parent))
+        why = why or said
         if ok:
             moved.append([str(old), str(new_path)])
         else:
             left.append((new_path, old))
     else:
-        return {"moved": moved, "left": [n.name for n, _ in left], **({"why": why} if why else {})}
+        # All tried, also when the stop came in the last one
+        return result(left)
     # What couldn't go before the stop is in the rest too: the next try tells of it
     rest = left + todo[i:]
-    return {"moved": moved, "left": [n.name for n, _ in rest], "stopped": True,
-            "rest": [[str(n), str(o)] for n, o in reversed(rest)]}
+    return result(rest, stopped=True, rest=[[str(n), str(o)] for n, o in reversed(rest)])

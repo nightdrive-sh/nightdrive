@@ -179,6 +179,7 @@ class Cli(unittest.TestCase):
         self.assertEqual(back["left"], ["renamed.txt"])
         self.assertEqual(back["error"], "Not undone: renamed.txt has changed since")
         self.assertNotIn("undo", back)
+        self.assertNotIn("partly", back)       # nothing was copied: a network drive there has all it had
         self.assertEqual((self.a / "note.txt").read_text(), "new one in its place")
 
     def test_new_file_and_folder(self):
@@ -371,6 +372,7 @@ class Partway(unittest.TestCase):
                 back = fsops.move_back(r["moved"])
         self.assertEqual(back["left"], ["first.txt"])
         self.assertIn("Input/output error", back["why"])
+        self.assertEqual(back["partly"], [str(self.src)])
         self.assertEqual(names(self.src), [])
         self.assertEqual((self.dst / "first.txt").read_text(), "first")
 
@@ -394,6 +396,33 @@ class Partway(unittest.TestCase):
             self.assertEqual(fsops.move_back(back["rest"])["left"], [])
         self.assertEqual(names(self.src), ["first.txt", "second.txt", "third.txt"])
         self.assertEqual(names(self.dst), [])
+
+    def test_a_stop_that_leaves_something_says_so(self):
+        """drivecopy.py on a Stop, when what it wrote on the drive can't all be taken away"""
+        (self.src / "second.txt").write_text("second")
+        with other_disk(self.dst):
+            r = fsops.move([self.src / "first.txt", self.src / "second.txt"], self.dst)
+
+            def leaves(*a):
+                fsops._stop = True
+                raise fsops.Refused("second.txt wasn't copied whole.")
+            with mock.patch.object(fsops, "_copy_in", leaves):
+                back = fsops.move_back(r["moved"])
+        fsops._stop = False
+        self.assertTrue(back["stopped"])
+        self.assertEqual((back["why"], back["partly"]), ("second.txt wasn't copied whole.", [str(self.src)]))
+        self.assertEqual(back["rest"], r["moved"])
+        done = cli.moved_back(back)
+        self.assertEqual((done["error"], len(done["undo"])), ("second.txt wasn't copied whole.", 6))
+
+    def test_a_move_back_says_what_stays_behind(self):
+        with other_disk(self.dst):
+            r = fsops.move([self.src / "first.txt"], self.dst)
+            with mock.patch.object(fsops, "remove", side_effect=OSError(errno.EACCES, "Permission denied")):
+                back = cli.moved_back(fsops.move_back(r["moved"]))
+        self.assertEqual(back["left"], [])
+        self.assertIn("was moved back, but not all of it could be removed", back["error"])
+        self.assertEqual((self.src / "first.txt").read_text(), "first")
 
     def test_a_move_back_keeps_its_order_across_disks(self):
         """A folder renamed, then a file in it moved to another disk: the file has to be back before the folder's name is"""
