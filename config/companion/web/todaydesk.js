@@ -10,7 +10,7 @@ import { data as inbox, onInbox, seenHere, senderShort } from "./inboxdata.js";
 import { hostName, onOff } from "./off.js";
 import { data as tasks, edited, isoDay, onTasks } from "./taskdata.js";
 import { model, onLive, quickRows, Status } from "./taskstatus.js";
-import { onEvents, source as events, trouble } from "./todayevents.js";
+import { onEvents, onlyKept, source as events, trouble } from "./todayevents.js";
 import { day as dayOf } from "./todaydata.js";
 import * as P from "./todayparts.js";
 
@@ -77,7 +77,7 @@ function inboxNow() {
 // { list: the parts (todayparts.js), day: the events' (todaydata.js), or null, off, desk: the computer's own review, error,
 //   at: when each part was read, with the computer off (epoch ms), missing: names of the parts only the computer has }
 export function today() {
-  const src = events(), day = src?.installed ? dayOf(src, new Date()) : null;
+  const src = onlyKept() ? null : events(), day = src?.installed ? dayOf(src, new Date()) : null;
   const mine = ownTasks(), box = inboxNow();
   const desk = !off && answer?.installed && answer.date === isoDay(new Date());
   let review;

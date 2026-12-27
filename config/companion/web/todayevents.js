@@ -17,6 +17,7 @@ const TICK_MS = 30000;       // its listeners draw again this often: the chip, w
 const KEEP = "nightdrive.home.events";      // localStorage: { answer, cameAt }, shown as the page opens until the computer answers (#6089)
 
 let answer = null, cameAt = 0, askedAt = 0, error = "";     // the computer's last answer, when it came, or why it didn't
+let heard = false;                          // it has answered this load
 try {
   const k = JSON.parse(localStorage.getItem(KEEP) || "null");
   if (k?.answer?.from && !T.stale(k.answer)) ({ answer, cameAt } = k);       // today's alone
@@ -36,7 +37,7 @@ async function ask() {
   try {
     const r = await fetch("/api/calendar/today");
     const a = await r.json().catch(() => ({}));
-    if (r.ok) { answer = a; cameAt = Date.now(); error = ""; keep(); } else error = a.error || "Calendar didn't answer";
+    if (r.ok) { answer = a; cameAt = Date.now(); heard = true; error = ""; keep(); } else error = a.error || "Calendar didn't answer";
   } catch {
     return;                  // no connection: off.js says so, and the last answer stays
   }
@@ -73,6 +74,9 @@ setInterval(() => {
 // The first one drawn asks: a home without the tile (no Calendar) never does
 export const askFirst = () => { if (!askedAt && !off) ask(); };
 export const trouble = () => error;
+// The computer said it can't read them, and there are only those kept from the last opening: the tile shows them, the
+// Today view says so instead (todaydesk.js)
+export const onlyKept = () => !off && !!error && !heard;
 
 // What to show: the live answer, or with the computer off the newest of the Hub's copy and this page's last answer
 export function source() {
