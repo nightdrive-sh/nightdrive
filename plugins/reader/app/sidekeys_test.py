@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The keys between the page and the sidebar (#5664), the window itself (feedspage_test.py's harness): ← and h from the
 list, or from the left edge of the front page's first page, go to the sidebar, where j k open the row below or above
-and keep the keys, and → l come back; on a later page ← still turns back. A hidden sidebar takes no keys, a panel
+and keep the keys, and → l come back; on a later page ← still turns back. ↓ ↑ turn the front page too (#6102). A hidden sidebar takes no keys, a panel
 opened from the sidebar gives them back to it, and going through the feeds there marks no story read."""
 
 import json
@@ -69,6 +69,28 @@ class SideKeys(base.FeedsPage):
             self.assertTrue(p["side"], p)
             self.assertEqual(p["page"], 0)
             self.assertTrue(self.press("l")["front"])
+
+    def test_down_and_up_turn_the_page(self):
+        for down, up in (("Down", "Up"), ("j", "k")):
+            self.start(False)
+            last = self.settle(lambda p: p["pages"] > 1)["pages"] - 1
+            self.assertGreater(last, 0, "a second page to go to")
+            self.press("g", "g")
+            top = self.place()
+            self.assertEqual(self.press(up), top, "nothing over the first page's top row")
+            for _ in range(8):
+                p = self.press("held " + down)
+            self.assertEqual((p["page"], p["side"]), (0, False), "a held one stops at the bottom")
+            bottom = p["current"]
+            p = self.press(down)
+            self.assertEqual((p["page"], p["side"]), (1, False))
+            self.assertEqual(self.press("held " + up)["page"], 1, "and at the top")
+            p = self.press(up)
+            self.assertEqual((p["page"], p["current"]), (0, bottom), "back where it left")
+            for _ in range(8 * last + 8):
+                p = self.press(down)
+            self.assertEqual((p["page"], p["side"]), (last, False))
+            self.assertEqual(self.press(down), p, "nothing under the last page's bottom row")
 
     def test_tab_between_the_sidebar_and_the_page(self):
         for as_list in (True, False):

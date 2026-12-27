@@ -131,20 +131,21 @@ FocusScope {
         if (pages[p] && Layout.pageOf(pages, current) !== p) current = pages[p].slots[0].story
     }
     // The arrows and h j k l: the story that is that way on the page (FrontLayout.neighbour); from the page's right edge
-    // → goes on to the next page, coming in at its left edge in the same rows (← the other way). ↑ ↓ stop at the top and
-    // bottom. In the list, ↑ ↓ the row before or after. False when there is nothing that way: ← on the first page's left
-    // edge, or anywhere in the list, goes to the sidebar (#5664, FrontKeys.qml)
-    function move(dir) {
+    // → goes on to the next page, coming in at its left edge in the same rows (← the other way), and ↓ from its bottom
+    // row to the next one's top row, in the same columns (↑ the other way, #6102). stay: not off the page. In the list,
+    // ↑ ↓ the row before or after. False when there is nothing that way: ← on the first page's left edge, or anywhere in
+    // the list, goes to the sidebar (#5664, FrontKeys.qml)
+    function move(dir, stay) {
         if (listMode) { if (dir === "up" || dir === "down") { step(dir === "down" ? 1 : -1); return true } return false }
         const slots = (pages[page] || { slots: [] }).slots
         if (!Layout.slotOf(slots, current)) { if (slots.length) current = pageOrder(page)[0]; return slots.length > 0 }
         const n = Layout.neighbour(slots, current, dir)
         if (n >= 0) { current = n; return true }
-        const d = dir === "right" ? 1 : dir === "left" ? -1 : 0
-        if (!d || !pages[page + d]) return false
+        const d = dir === "right" || dir === "down" ? 1 : -1
+        if (stay || !pages[page + d]) return false
         const from = Layout.slotOf(slots, current)
         pager.currentIndex = page + d
-        current = Layout.edge(pages[page].slots, d > 0 ? "left" : "right", from)
+        current = Layout.edge(pages[page].slots, { right: "left", left: "right", down: "top", up: "bottom" }[dir], from)
         return true
     }
     // The list's row before or after

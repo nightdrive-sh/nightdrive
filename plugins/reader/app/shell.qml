@@ -30,7 +30,7 @@ ShellRoot {
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as the other apps' (#5898)
         Type { id: type; scale: win.settings.scale || 1.0 }
         KeyHelp { id: keyHelp }
-        FrontKeys { id: frontKeys; app: win; front: front }
+        FrontKeys { id: frontKeys; app: win; front: front; held: keys.held }
         readonly property QtObject look: c
         readonly property alias store: store
 
@@ -48,10 +48,12 @@ ShellRoot {
                 const k = named[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0)
                 keys.pressed({ key: k, text: name.length === 1 ? name : "", modifiers: Qt.NoModifier, accepted: false, isAutoRepeat: false })
             }
-            // A key where the keys are, the sidebar or the front page ("h", "Left"), as its handler takes it: a test's
-            function key(name: string): void {
+            // A key where the keys are, the sidebar or the front page ("h", "Left"), as its handler takes it: a test's.
+            // "held j": the repeat of one held down
+            function key(what: string): void {
+                const name = what.replace("held ", "")
                 const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Left: Qt.Key_Left, Right: Qt.Key_Right, Down: Qt.Key_Down, Up: Qt.Key_Up, Tab: Qt.Key_Tab }
-                const e = { key: named[name] || name.toUpperCase().charCodeAt(0), text: named[name] ? "" : name, modifiers: /^[A-Z]$/.test(name) ? Qt.ShiftModifier : Qt.NoModifier, accepted: false, isAutoRepeat: false }
+                const e = { key: named[name] || name.toUpperCase().charCodeAt(0), text: named[name] ? "" : name, modifiers: /^[A-Z]$/.test(name) ? Qt.ShiftModifier : Qt.NoModifier, accepted: false, isAutoRepeat: name !== what }
                 keys.pressed(e)
             }
             // Where the keys are, and on what: the sidebar's row, the front page's page and story

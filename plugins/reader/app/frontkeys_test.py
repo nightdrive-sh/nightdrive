@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The front page's keys (FrontLayout.js, #5400): an arrow goes to the story that is that way on the page, by the
 slots' places and not their order, every story of every template is reached with the arrows alone, and the page's
-edge is where → goes on to the next page (← to the one before), coming in at the slot of the same rows. A bigger window
+edge is where → goes on to the next page (← to the one before), coming in at the slot of the same rows, and ↓ (↑) at
+the slot of the same columns (#6102), but not while held. A bigger window
 gets more columns and rows of blocks, not bigger cards (#5419): every grid is tiled whole, the lead stays its biggest,
 and the keys work on those pages the same way. A low window has two rows, its stories side by side (#5583).
 
@@ -39,6 +40,8 @@ ShellRoot {
             const stories = []
             for (let i = 0; i < 12; i++) stories.push({ title: "Story " + i, image: i %% 3 ? { w: 1200, h: 800 } : null })
             const pages = Layout.pages(stories, 4, 1.4)
+            // A last page whose top row doesn't reach under the slot left
+            const short = [{ x: 0, y: 0, w: 1, h: 3, story: 0 }, { x: 1, y: 0, w: 1, h: 3, story: 1 }]
             // Bigger grids: the pages of 60 stories, each page's slots with their neighbours and edges as above
             const many = []
             for (let i = 0; i < 60; i++) many.push({ title: "Story " + i, image: i %% 4 ? { w: 1200, h: i %% 5 ? 800 : 1500 } : null })
@@ -46,14 +49,15 @@ ShellRoot {
                 const ps = Layout.pages(many, g[0], 1.3, g[1])
                 return { cols: g[0], rows: g[1], pages: ps.map(p => {
                     const slots = p.slots
-                    return { slots: slots, order: Layout.order(slots), nb: slots.map(s => dirs.map(d => Layout.neighbour(slots, s.story, d))),
+                    return { slots: slots, cols: Array.from({ length: g[0] }, (_, x) => [Layout.edge(slots, "top", { x: x, w: 1 }),
+                                                                                          Layout.edge(slots, "bottom", { x: x, w: 1 })]), order: Layout.order(slots), nb: slots.map(s => dirs.map(d => Layout.neighbour(slots, s.story, d))),
                              rows: Array.from({ length: g[1] }, (_, r) => [Layout.edge(slots, "left", { y: r, h: 1 }),
                                                                             Layout.edge(slots, "right", { y: r, h: 1 })]) }
                 }) }
             })
             console.warn("RESULT " + JSON.stringify({ wide: dump(Layout.WIDE), narrow: dump(Layout.NARROW),
                                                       pages: pages, same: JSON.stringify(Layout.pages(stories, 4, 1.4, 3)) === JSON.stringify(pages),
-                                                      grids: grids, slotOf: Layout.slotOf(pages[0].slots, pages[0].slots[1].story) }))
+                                                      nearest: Layout.edge(short, "top", { x: 3, w: 1 }), grids: grids, slotOf: Layout.slotOf(pages[0].slots, pages[0].slots[1].story) }))
             Qt.quit()
         }
     }
@@ -130,6 +134,18 @@ class FrontKeys(unittest.TestCase):
                 self.assertEqual(b["x"] + b["w"], cols, name)
                 self.assertTrue(a["y"] <= r < a["y"] + a["h"], "%s: row %d came in at %s" % (name, r, a))
                 self.assertTrue(b["y"] <= r < b["y"] + b["h"], "%s: row %d came in at %s" % (name, r, b))
+
+    def test_coming_in_at_the_same_columns(self):
+        for name, cols, rows, p, last in self.grid_pages():
+            if last:
+                continue
+            by = {s["story"]: s for s in p["slots"]}
+            for x, (top, bottom) in enumerate(p["cols"][:cols]):
+                a, b = by[top], by[bottom]
+                self.assertEqual((a["y"], b["y"] + b["h"]), (0, rows), name)
+                for s in (a, b):
+                    self.assertTrue(s["x"] <= x < s["x"] + s["w"], "%s: column %d came in at %s" % (name, x, s))
+        self.assertEqual(self.out["nearest"], 1, "nothing under it: the nearest")
 
     def test_a_story_not_on_the_page(self):
         for name, _, tpl in self.templates():

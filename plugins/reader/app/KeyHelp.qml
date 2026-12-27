@@ -7,7 +7,7 @@ QtObject {
     readonly property var groups: [
         { title: "Front page", keys: [
             ["← →  h l", "The story at the left, right; at the edge, the page before, after; ← on the first page, the sidebar"],
-            Shared.like("move", "↑ ↓  j k", "The story above, below; in the list, before, after"),
+            Shared.like("move", "↑ ↓  j k", "The story above, below; at the top, bottom, the page before, after; in the list, before, after"),
             Shared.like("back", "h  ←", "In the list: to the sidebar"),
             ["PgUp  PgDn  Space", "Turn the page"],
             Shared.line("ends", "The first story, the last"),

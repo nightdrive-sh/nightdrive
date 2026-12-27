@@ -176,7 +176,8 @@ WANT = {
         **FEED, **REMOVES, **each("h Left Home gg", {"at": 0}), **each("l Right Next Space", {"at": 4, "page": 1}),
         **each("j Down shift+Down", {"at": 2}), **each("End G", {"at": 37, "page": 9}), "Return": {"story": 1}, "shift+l": {"list": True}}),
     "front page, its left edge": ({"at": 0, "fromFeeds": True}, {
-        **FEED, **REMOVES, **each("h Left", {"side": True}), **each("l Right", {"at": 1}), **each("Next Space", {"at": 4, "page": 1}),
+        **FEED, **REMOVES, **each("h Left", {"side": True}), **each("l Right", {"at": 1}),
+        **each("j Down shift+Down Next Space", {"at": 4, "page": 1}),      # the lead is as high as the page
         **each("End G", {"at": 37, "page": 9}), "Return": {"story": 0}, "Escape": {"feeds": True}, "shift+l": {"list": True}}),
     "list": ({"list": True}, {
         **FEED, **REMOVES, **each("h Left", {"side": True}), **each("l Right", {"pane": True}), **each("k Up Home gg", {"at": 0}),

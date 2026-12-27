@@ -4,6 +4,7 @@ import QtQuick
 QtObject {
     required property var app        // the window
     required property var front      // Front
+    required property bool held     // the key being done is a held one's repeat (AppKeys.held)
     readonly property var story: app.stories[front.current]
 
     // From the left edge of the first page, or the list, on to the sidebar; a held one stops there
@@ -12,7 +13,8 @@ QtObject {
     function right() { if (front.listMode) front.enter(); else front.move("right") }
 
     readonly property var does: ({
-        move: d => front.move(d > 0 ? "down" : "up"),
+        // A held one stops at the page's top or bottom: down a page is a few cards, and it would run through them all
+        move: d => front.move(d > 0 ? "down" : "up", held),
         ends: last => last ? front.last() : front.first(),
         open: (row, i, t) => t === "o" ? app.openLink(story) : app.open(front.current),
         "delete": () => app.askRemove(app.source),

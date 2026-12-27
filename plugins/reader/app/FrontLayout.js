@@ -208,15 +208,18 @@ function less(a, b) {
     return false
 }
 
-// Coming onto a page from its side ("left": in at its left edge, from the page before), the slot at that edge that
-// shares the most rows with from (the slot left on the other page: { y, h }), the top one of equals
+// Coming onto a page from its side ("left": in at its left edge, from the page before; "top" and "bottom" as well,
+// #6102), the slot at that edge that shares the most rows (columns) with from (the slot left on the other page), then
+// the nearest to it (a last page's top row may not reach under it), the top (left) one of equals
 function edge(slots, side, from) {
     var best = -1, bestKey = null
     for (var i = 0; i < slots.length; i++) {
         var s = slots[i]
-        var at = side === "left" ? s.x : -(s.x + s.w)
-        var shared = from ? overlap(s.y, s.h, from.y, from.h) : 0
-        var key = [at, -shared, s.y]
+        var upright = side === "top" || side === "bottom"
+        var at = side === "left" ? s.x : side === "right" ? -(s.x + s.w) : side === "top" ? s.y : -(s.y + s.h)
+        var pos = upright ? s.x : s.y, size = upright ? s.w : s.h
+        var a = from ? (upright ? from.x : from.y) : 0, len = from ? (upright ? from.w : from.h) : 0
+        var key = [at, -overlap(pos, size, a, len), Math.max(0, pos - (a + len), a - (pos + size)), pos]
         if (!bestKey || less(key, bestKey)) { bestKey = key; best = s.story }
     }
     return best
