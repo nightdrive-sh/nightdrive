@@ -25,6 +25,13 @@ class Contacts(appkeys_case.Case):
         shown = next((i for i, n in enumerate(NAMES) if n + " Example" in s["texts"]), -1)
         return super().pick(s) if s["rows"] else shown
 
+    # The offscreen pointer rests at 8, 8, where the narrow card's back button comes: Qt 6.12 tells an item that appears
+    # under it (6.11 only once the pointer moves), and its tip shows half a second later, no key's doing
+    def same(self, a, b):
+        def told(s):
+            return {**s, "texts": [t for t in s["texts"] if t not in ("All of them", "esc")]}
+        return bool(a and b) and told(a) == told(b)
+
     def count(self, s):
         return len(NAMES)
 
