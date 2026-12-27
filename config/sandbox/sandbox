@@ -20,6 +20,7 @@
 #   nightdrive sandbox build       rebuilds the image with the COPR's newest packages (up says when it has newer ones, and
 #                                  builds by itself when the Containerfile or the package lists change)
 #   nightdrive sandbox --name ID … a container of its own (nightdrive-sandbox-ID), e.g. one per session
+#   nightdrive sandbox --fedora N … on that Fedora (44 without it), in an image of its own: with the up that starts it
 # Each checkout gets its own container: the main one nightdrive-sandbox, a worktree ~/dotfiles-ask nightdrive-sandbox-ask.
 # check, shot, ipc and exec start the sandbox first if it isn't up. The repo is mounted read-only: an edit in it reloads
 # in the sandbox right away, as on the desktop.
@@ -35,12 +36,13 @@ VNC_PORTS=50     # how far up from VNC_PORT to look for a free one
 MIN_FREE_MB=3000 # up warns below this much available memory: a sandbox takes ~1 GB
 END_S=12         # the longest its desktop is given to end before the container is removed (its steps: `end`)
 IMAGE=nightdrive-sandbox
+FEDORA=44         # --fedora N, or NIGHTDRIVE_SANDBOX_FEDORA, takes another
 
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive
 inside=/home/nd/nightdrive/config/sandbox/inside   # the same file as $here/inside, through the container's mount
-usage() { sed -n '4,25p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '4,26p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "nightdrive sandbox: $*" >&2; exit 2; }
 # This script again in a light turn on the GPU (gpu_turn.py: Apple Silicon Macs only), for the time of its start or crash's
 # run: a command with an underscore is the one that does it. It takes this one's place (exec), so a signal reaches it
@@ -58,7 +60,16 @@ checkout_id() {
   b=${repo##*/}; b=${b#dotfiles-}; b=${b,,}; echo "${b//[^a-z0-9_.-]/-}"
 }
 named=${NIGHTDRIVE_SANDBOX:-}
-[[ ${1:-} == --name ]] && { named=${2:-}; shift 2 || die "--name needs an ID"; }
+while [[ ${1:-} == --name || ${1:-} == --fedora ]]; do
+  # Exported: the start runs this script again, in its turn on the GPU
+  if [[ $1 == --name ]]; then named=${2:-}; else export NIGHTDRIVE_SANDBOX_FEDORA=${2:-}; fi
+  shift 2 || die "--name needs an ID, --fedora a version"
+done
+fedora=${NIGHTDRIVE_SANDBOX_FEDORA:-$FEDORA}
+[[ $fedora =~ ^[0-9]+$ ]] || die "a Fedora is its version's number (got: $fedora)"
+# RPMs of the Hyprland stack that aren't in the COPR (nightdrive-packages' out/fedora-45-aarch64/repo), taken before its own
+rpms=${NIGHTDRIVE_SANDBOX_RPMS:-}
+[[ -z $rpms || -f $rpms/repodata/repomd.xml ]] || die "NIGHTDRIVE_SANDBOX_RPMS: no repodata in $rpms (createrepo_c makes it)"
 [[ -z $named || $named =~ ^[a-z0-9][a-z0-9_.-]*$ ]] || die "a sandbox ID is lower-case letters, digits, . _ and - (got: $named)"
 id=${named:-$(checkout_id)}
 NAME=$IMAGE${id:+-$id}
@@ -76,15 +87,22 @@ in_box() { [[ -d $state ]] && : > "$state/used"; podman exec "${as[@]}" "$NAME" 
 
 # The image is tagged with a hash of what goes into it, so up rebuilds it only when one of them changed, and checkouts
 # with different Containerfiles (a branch that adds a package) each keep theirs instead of rebuilding over each other
-inputs() { cat "$here/Containerfile" "$repo/packages.txt" "$repo/packages-hyprland.txt" "$repo/setup-hyprland-repo.sh" | sha256sum | cut -c1-16; }
+# (the usual Fedora adds nothing, so its images from before --fedora are still its own).
+inputs() {
+  { cat "$here/Containerfile" "$repo/packages.txt" "$repo/packages-hyprland.txt" "$repo/setup-hyprland-repo.sh"
+    [[ $fedora == "$FEDORA" ]] || echo "fedora $fedora"
+    [[ -z $rpms ]] || cat "$rpms/repodata/repomd.xml"; } | sha256sum | cut -c1-16
+}
 build() {
-  local arch; arch=$(podman info --format '{{.Host.Arch}}') || die "podman info failed"
+  local arch local_rpms=(); arch=$(podman info --format '{{.Host.Arch}}') || die "podman info failed"
+  [[ -z $rpms ]] || local_rpms=(--security-opt label=disable -v "$rpms":/opt/nd-rpms:ro)
   mkdir -p "$state"
   echo "Building the image $IMAGE:$(inputs) (from scratch ~10 min and ~4.5 GB, KWin brings much of KDE): log in $state/build.log"
   # --platform: without it the base is whatever fedora:44 was last pulled here, also another architecture's (an amd64 one
   # for a CI test), which fails under emulation ten minutes in; with it one that doesn't match is pulled again (#5768)
   # FRESH: the COPR's newer packages are looked for each time, not taken from the cache (Containerfile)
-  podman build --platform "linux/$arch" --build-arg "FRESH=$(date +%s)" --label "nightdrive.inputs=$(inputs)" -t "$IMAGE:$(inputs)" -f "$here/Containerfile" "$repo" >"$state/build.log" 2>&1 \
+  podman build --platform "linux/$arch" --build-arg "FRESH=$(date +%s)" --build-arg "FEDORA=$fedora" "${local_rpms[@]}" \
+    --label "nightdrive.inputs=$(inputs)" -t "$IMAGE:$(inputs)" -f "$here/Containerfile" "$repo" >"$state/build.log" 2>&1 \
     || { tail -30 "$state/build.log"; die "the build failed (log: $state/build.log)"; }
 }
 # An image built from the same inputs under another tag (the old :latest) is tagged, not built again
