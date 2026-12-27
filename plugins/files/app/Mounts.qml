@@ -32,7 +32,13 @@ Singleton {
             if (f.length > 2 && remote.test(f[2])) out.push(f[1].replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8))))
         }
         out.sort()
-        if (JSON.stringify(out) !== JSON.stringify(drives)) { drives = out; links = {} }
+        if (JSON.stringify(out) !== JSON.stringify(drives)) {
+            // Another drive's coming or going leaves what is known of the others' links
+            const kept = {}
+            for (const l in links) if (out.indexOf(links[l]) >= 0) kept[l] = links[l]
+            links = kept
+            drives = out
+        }
     }
     readonly property FileView table: FileView {
         path: "/proc/self/mounts"
