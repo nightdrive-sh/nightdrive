@@ -15,7 +15,7 @@
 // the Tasks view on the tile's view.
 import { esc } from "./api.js";
 import { put } from "./tile.js";
-import { data as tasks, onTasks } from "./taskdata.js";
+import { load, data as tasks, onTasks } from "./taskdata.js";
 import { model, needsRows, todayRows, liveComing, liveKnown, onLive, Status } from "./taskstatus.js";
 import { taskRow } from "./taskrow.js";
 import { by, line, list, row } from "./tilefaces.js";
@@ -111,6 +111,11 @@ function tap(e) {
     return true;
   }
   const r = e.target.closest("[data-uid]");
+  // A row of the look kept from the last time, tapped before the tasks have come: its page once they have
+  if (r?.dataset.uid && !tasks.loaded && !e.waited) {
+    load().finally(() => tap({ target: r, waited: true }));
+    return true;
+  }
   const n = Number(tasks.tasks.find(t => t.uid === r?.dataset.uid)?.number);
   if (n) dispatchEvent(new CustomEvent("nightdrive:open-task", { detail: { number: n }, cancelable: true }));
   // (small it has no switch, and shows a list of its own choosing)

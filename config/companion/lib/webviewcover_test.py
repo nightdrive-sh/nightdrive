@@ -181,6 +181,11 @@ SCRIPT = r"""
   $('.tile[data-app="sessions"]').click(); await rest();
   await watch("sessions in", () => $(".left > .covered:last-child"), el(TASKS), () => tell("open-task", { number: 4102 }), onTask);
   await goHome();
+  // A row of the tile tapped before the tasks have come (the look kept from the last time): its page, not Tasks' first
+  const { data } = await import("/taskdata.js"), row = $("section.home .tk-row");
+  Object.assign(data, { loaded: false, tasks: [], version: "" });
+  row.click(); await until("its page", TITLE); await rest();
+  await goHome();
   out.end = { views: document.querySelectorAll(".detail").length, left: document.querySelectorAll(".swiping, .covered, .vs-ghost").length };
   return JSON.stringify(out);
 """
