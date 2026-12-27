@@ -433,11 +433,14 @@ class DeskLua(unittest.TestCase):
         gone.mapped = false
         two.group = { members = { two, three } }; three.group = two.group
         local active, focused = nil, {}
+        local function find(win) for _, o in ipairs({ one, two, three, four }) do if "address:" .. o.address == win then return o end end end
         hl = { get_active_special_workspace = function () end, get_active_workspace = function () return { id = 1 } end,
                get_active_window = function () return active end, get_workspace_windows = function () return { four, three, gone, two, one } end,
                dispatch = function (d) if d then active = d; focused[#focused + 1] = d.address end end,
-               dsp = { focus = function (t) for _, o in ipairs({ one, two, three, four }) do if "address:" .. o.address == t.window then return o end end end,
+               get_window = find,
+               dsp = { focus = function (t) return find(t.window) end,
                        window = { alter_zorder = function () end } } }
+        dofile(arg[2])   -- NIGHTDRIVE_RAISE, which Hyprland's config has loaded
         local desk = dofile(arg[1])
         for _ = 1, 5 do desk.window(1) end
         for _ = 1, 2 do desk.window(-1) end
@@ -446,7 +449,9 @@ class DeskLua(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".lua") as f:
             f.write(script)
             f.flush()
-            r = subprocess.run(["lua", f.name, os.path.join(os.path.dirname(os.path.realpath(__file__)), "desk.lua")], capture_output=True, text=True)
+            here = os.path.dirname(os.path.realpath(__file__))
+            r = subprocess.run(["lua", f.name, os.path.join(here, "desk.lua"), os.path.join(here, "../../../config/hypr/window-raise.lua")],
+                               capture_output=True, text=True)
         self.assertEqual((r.stdout.strip(), r.stderr), ("c b a d c d a", ""))
 
 

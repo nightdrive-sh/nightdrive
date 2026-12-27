@@ -30,6 +30,11 @@ update() {
     ND_UPDATE_AGAIN=1 ND_UPDATE_DECK=$deck ND_UPDATE_WAS=$was ND_UPDATE_LOCK_FD=$update_lockfd exec "$repo/bin/nightdrive" update
   fi
 
+  # The scripts and QML pulled are live at once, and bring windows up with a function of Hyprland's config, which is
+  # read again only at the end: loaded now, or no key or click reached a window for the whole update (#6158)
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] &&
+    hyprctl eval 'dofile(os.getenv("HOME") .. "/.config/hypr/window-raise.lua")' >/dev/null 2>&1
+
   # The installed plugins' packages (New packages, below), gathered before the first sudo: it runs each plugin's installed
   # test, an external one's code among them, which mustn't find root cached (plugins also drops it first, #4726)
   local plugin_pk; plugin_pk=$(plugin_packages)

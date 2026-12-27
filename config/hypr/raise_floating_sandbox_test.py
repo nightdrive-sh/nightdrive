@@ -221,6 +221,17 @@ class RaiseFloating(unittest.TestCase):
         self.assertEqual(said, run("hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0xdead" })').stdout)
         self.assertIn("window not found", said)
 
+    def test_loaded_by_update(self):
+        """A Hyprland still on the config from before has no such function: `nightdrive update` loads it after its pull."""
+        with open(os.path.join(REPO, "bin/nightdrive.d/update.sh")) as f:
+            line = next(x for x in f if "window-raise.lua" in x)
+        self.under()
+        self.addCleanup(run, "hyprctl", "reload")
+        run("hyprctl", "eval", "NIGHTDRIVE_RAISE = nil")
+        run("bash", "-c", line)
+        run(f"{SCRIPTS}/windows", "focus", PROBE)
+        self.check_on_top()
+
     def test_by_pid(self):
         """Connect's viewer is found by its pid (config/connect/here.py)."""
         self.under()
