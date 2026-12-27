@@ -25,13 +25,6 @@ Item {
     function changedIn(folder) {
         if (app.places.data.devices.some(d => d.path && (d.device || "").startsWith("netdrive:") && within(folder, d.path))) watch()
     }
-    // A copy into folder that wasn't whole (its error is said then): once the queue is empty, "All uploaded" would be
-    // taken for that copy too (#6171)
-    property var partly: []               // the drives with one
-    function notWhole(folder) {
-        const d = app.places.data.devices.find(d => d.path && (d.device || "").startsWith("netdrive:") && within(folder, d.path))
-        if (d && partly.indexOf(d.path) < 0) partly = partly.concat([d.path])
-    }
     readonly property bool told: app.places.data.devices.some(d => d.uploads > 0)
     onToldChanged: if (told) watch()
 
@@ -51,10 +44,11 @@ Item {
                 u.looks++; u.none = 0
                 if (u.looks >= looksToShow) u.shown = true
                 next.push(u)
-            } else if (++u.none < zeros || copying(u.path)) next.push(u)      // a copy still going puts more there
+            } else if (++u.none < zeros || copying(u.path) || d.filling) next.push(u)   // a copy still going, any window's, puts more there
             else if (u.shown) {
                 if (d.failed) app.say(d.failed + (d.failed === 1 ? " file" : " files") + " couldn't be uploaded to " + d.name, true)
-                else if (partly.indexOf(u.path) >= 0) app.say("Uploaded to " + d.name + ", but not everything was copied there", true)
+                // A copy there wasn't whole (its error was said then, maybe by another window): "All" would be taken for it too
+                else if (d.partly) app.say("Uploaded to " + d.name + ", but not everything was copied there", true)
                 else app.say("All uploaded to " + d.name)
             }
         }
@@ -62,7 +56,6 @@ Item {
         all = next
         gone.forEach(u => u.destroy())
         on = next.length > 0 || more > 0
-        if (!on && partly.length) partly = []
     }
     Process {
         id: reader

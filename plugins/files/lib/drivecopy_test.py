@@ -198,6 +198,28 @@ class DriveCopy(Mounted):
         self.assertEqual((self.served / "Big/b.bin").stat().st_size, 8_000_000)
         fsops.rename(self.mnt / "Big", "Mine")
 
+    def test_folder_a_file_is_copied_into_keeps_its_name(self):
+        big = self.tmp / "big.bin"
+        big.write_bytes(os.urandom(4_000_000))
+        said = []
+
+        def report(done, total, name):
+            if not said:
+                fsops.rename(self.mnt / "seen.txt", "seen2.txt")    # beside it: nothing to do with the copy
+                try:
+                    fsops.rename(self.mnt / "folder", "Mine")
+                except fsops.Refused as e:
+                    said.append(str(e))
+        fsops.copy([big], self.mnt / "folder", report)
+        self.assertEqual(said, ["folder is still being copied to mnt: it can be moved or renamed once that is done."])
+        self.uploaded()
+        self.assertEqual(self.leftovers(), [])
+
+    def test_a_drive_that_went_away_isnt_a_move(self):
+        with mock.patch.object(os, "lstat", side_effect=OSError(107, "Transport endpoint is not connected")):
+            self.assertFalse(drivecopy._gone(self.mnt / "x"))
+        self.assertTrue(drivecopy._gone(self.mnt / "x"))
+
     def test_folder_moved_by_another_is_said(self):
         src = self.folder(30)
 

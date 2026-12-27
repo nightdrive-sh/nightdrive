@@ -12,7 +12,8 @@ import os
 import subprocess
 import time
 
-import trash
+import trash                                     # and fsops with it, which finds rclonefs
+import rclonefs
 
 PREFIX = "netdrive:"
 MOUNT_WAIT = 30   # s: a drive's service checks its host, then rclone mounts it
@@ -52,16 +53,26 @@ def _drives():
         return None
 
 
+def not_whole(into):
+    """A copy into the folder into failed partway: a drive it is on isn't said to have it all (uploads' partly)"""
+    into = os.path.realpath(into)
+    for path, name in mounted().items():
+        if into == path or into.startswith(path + "/"):
+            rclonefs.not_whole(name)
+
+
 def uploads():
-    """[{name, path, left, failed}] of the mounted drives: how many files each has still to upload, from rclone's cache on
-    this disk to the drive (its whole queue, whoever put them there), and how many it couldn't. left is None when the
+    """[{name, path, left, failed, filling, partly}] of the mounted drives: how many files each has still to upload, from rclone's cache on
+    this disk to the drive (its whole queue, whoever put them there), and how many it couldn't; filling: a copy still writes
+    there, whichever window began it; partly: one there wasn't whole. left is None when the
     drive's rclone didn't say, and all of it None when Network Drives didn't: that isn't an empty queue"""
     drives = _drives()
     if drives is None:
         return None
     now = mounted()
     return [{"name": d["name"], "path": d["path"], "left": d.get("uploads", 0) if d.get("answers", True) else None,
-             "failed": d.get("failed_uploads", 0)}
+             "failed": d.get("failed_uploads", 0), "filling": rclonefs.being_filled(d["path"]),
+             "partly": rclonefs.partly(d["name"], d.get("uploads", 0) or not d.get("answers", True))}
             for d in drives if now.get(d.get("path", "")) == d.get("name")]
 
 

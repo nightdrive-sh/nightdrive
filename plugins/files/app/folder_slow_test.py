@@ -21,7 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "netdrive/lib"))
-from mounttest import fuse_usable  # noqa: E402
+from mounttest import NEEDS, NEEDS_FUSE, Mounted, fuse_usable  # noqa: E402
 
 STILL = 700            # ms the window may stand still at most: a hang is seconds long
 RUNNER = """
@@ -34,6 +34,7 @@ ShellRoot {
     property real worst: 0
     property int at: 0
     property real since: Date.now()
+    property real took: 0
     function names() { return f.readPath === f.path ? f.rows.map(r => r.name + (r.dir ? "/" : "")).join("|") : "-" }
     // [when, then]: each step waits for its when
     property var steps: [
@@ -57,6 +58,66 @@ ShellRoot {
     }
 }
 """
+
+# The server gone (mounttest's relay dark): rclone has taken the call and waits, and then not even SIGKILL ends the one
+# who asked. The drive comes through a link first, which its path doesn't tell
+DARK = """
+import QtQuick
+import Quickshell
+import "app" as A
+ShellRoot {
+    A.Folder { id: f; path: "%(root)s/link" }
+    property int at: 0
+    property real since: Date.now()
+    property real took: 0
+    property var steps: [
+        [() => f.readPath === f.path && f.drive === "mnt" && f.rows.length === 2, () => console.warn("DARK")],
+        [() => Date.now() - since > 2500, () => f.path = "%(root)s/link/folder"],
+        [() => f.waiting && !f.rows.length, () => f.path = "%(root)s"],
+        [() => f.readPath === f.path && f.rows.some(r => r.name === "mnt" && r.dir), () => {
+            console.warn("PARENT after " + took + " ms"); f.path = "%(root)s/mnt/folder" }],
+        [() => f.waiting, () => { console.warn("QUIT"); Qt.quit() }],
+    ]
+    Timer {
+        running: true; repeat: true; interval: 50
+        onTriggered: if (at < steps.length && steps[at][0]()) { took = Date.now() - since; since = Date.now(); steps[at++][1]() }
+    }
+}
+"""
+
+
+def shell_in(tmp, text):
+    """A Quickshell config with text, as Quickshell has the app: its singletons (Mounts) work, and ../lib is beside it"""
+    shell = tmp / "shell"
+    shell.mkdir()
+    (shell / "app").symlink_to(HERE)
+    (shell / "lib").symlink_to(HERE.parent / "lib")
+    (shell / "shell.qml").write_text(text)
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=str(tmp / "qs"))
+    return subprocess.Popen(["qs", "-p", str(shell)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
+@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
+@NEEDS
+@NEEDS_FUSE
+class ServerGone(Mounted):
+    def test_the_next_folder_waits_for_no_other(self):
+        (self.tmp / "link").symlink_to(self.mnt)
+        qs = shell_in(self.tmp, DARK % {"root": self.tmp})
+        over = threading.Timer(20, qs.kill)
+        over.start()
+        out, ended = "", None
+        for line in qs.stdout:
+            out += line
+            if "DARK" in line:
+                self.relay.dark()
+            elif "QUIT" in line:
+                ended = time.monotonic()
+        qs.wait()
+        over.cancel()
+        self.assertIn("QUIT", out)
+        self.assertLess(time.monotonic() - ended, 3, "the window's end waited for the drive")
+        self.assertLess(int(re.search(r"PARENT after (\d+) ms", out)[1]), 2500, out)
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
@@ -87,15 +148,7 @@ class Slow(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_window_goes_on(self):
-        shell = self.tmp / "shell"
-        shell.mkdir()
-        # As Quickshell has the app: its singletons (Mounts) work, and ../lib is beside it
-        (shell / "app").symlink_to(HERE)
-        (shell / "lib").symlink_to(HERE.parent / "lib")
-        (shell / "shell.qml").write_text(RUNNER % {"mnt": self.mnt, "local": self.tmp / "local",
-                                                   "root": self.tmp / "root"})
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=str(self.tmp / "qs"))
-        qs = subprocess.Popen(["qs", "-p", str(shell)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        qs = shell_in(self.tmp, RUNNER % {"mnt": self.mnt, "local": self.tmp / "local", "root": self.tmp / "root"})
         over = threading.Timer(25, qs.kill)
         over.start()
         out = ""

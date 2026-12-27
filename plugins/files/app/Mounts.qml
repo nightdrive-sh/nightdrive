@@ -18,8 +18,13 @@ Singleton {
     // whose listing asks the mount point too; "" for any other
     function driveOf(path) {
         const p = path.replace(/\/+$/, "") || "/"
+        for (const l in links) if (p === l || p.startsWith(l + "/")) return links[l]
         return drives.find(d => p === d || p.startsWith(d + "/")) || drives.find(d => d.slice(0, d.lastIndexOf("/")) === (p === "/" ? "" : p)) || ""
     }
+    // Folders that are on a drive through a link, which only a look at the disk tells: listing.py says so of each as it is
+    // first opened, and from then on it is read as the drive's others are
+    property var links: ({})              // path → mount point
+    function linked(path, drive) { links = Object.assign({}, links, { [path.replace(/\/+$/, "")]: drive }) }
     function look() {
         const out = []
         for (const line of table.text().split("\n")) {
@@ -27,7 +32,7 @@ Singleton {
             if (f.length > 2 && remote.test(f[2])) out.push(f[1].replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8))))
         }
         out.sort()
-        if (JSON.stringify(out) !== JSON.stringify(drives)) drives = out
+        if (JSON.stringify(out) !== JSON.stringify(drives)) { drives = out; links = {} }
     }
     readonly property FileView table: FileView {
         path: "/proc/self/mounts"

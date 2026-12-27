@@ -76,40 +76,54 @@ Item {
     // (#5823). The url is for a test, whose shell is elsewhere and imports this folder as file:
     readonly property string lister: Format.path(Qt.resolvedUrl("../lib/listing.py")) || Quickshell.shellDir + "/../lib/listing.py"
     onPathChanged: list()
-    // Mounted or unmounted under the folder on show: the other one reads it from here on, and the rows stay till then
-    onDriveChanged: if (path && extraPath === path) { extraPath = ""; list() }
+    // Mounted or unmounted under the folder on show, or found to be on a drive (Mounts.linked): the other one reads it from
+    // here on, and the rows stay till then
+    onDriveChanged: if (path && helper && helper.of === path && helper.whole !== byHelper(path)) { extraPath = ""; list() }
     Component.onCompleted: list()
+    // A helper for each folder, none used again: one whose drive has begun to answer can't be ended, not even by SIGKILL,
+    // until it has, and the next folder, on another disk maybe, would wait for it. It goes when it can
+    property var helper: null
     function list() {
-        listing.running = false
+        const old = helper
+        helper = null
+        if (old) { if (old.running) old.running = false; else old.destroy() }
         if (extraPath !== path) { extra = []; extraPath = ""; unmatched = {} }
         if (!path) return
-        // --wire: Qt drops such a byte from argv
         // byHelper here, not raw: in onPathChanged that binding still has the folder before's value (found in review)
-        listing.command = ["python3", "-I", lister, "--wire", Format.wire(path)].concat(byHelper(path) ? ["--all"] : [])
-        listing.running = true
+        const all = byHelper(path)
+        // --wire: Qt drops such a byte from argv
+        helper = helpers.createObject(root, { of: path, whole: all,
+            command: ["python3", "-I", lister, "--wire", Format.wire(path)].concat(all ? ["--all"] : []) })
+        helper.running = true
     }
-    Process {
-        id: listing
-        stdout: SplitParser {
-            onRead: line => {
-                let d
-                try { d = JSON.parse(line) } catch (e) { return }
-                if (d.folder !== root.path) return       // a line of the folder left
-                if (d.written) { root.written(d.written); return }
-                // A chmod, or any change with no inotify left: the model may not see it, so it reads again (#5848)
-                if (d.changed) { model.sortReversed = !model.sortReversed; return }
-                if (!d.rows) return
-                if (d.there && root.missing()) { root.whole = d.folder; root.list(); return }
-                // Nothing to add to the rows already built, as in nearly every folder. Not built yet: the model may say
-                // nothing more (back in the folder it had before a raw one), and this line is what builds them
-                const same = root.readPath === root.path && !d.rows.length && !root.extra.length && root.there === d.there
-                root.extra = d.rows.map(r => Object.assign(r, { modified: new Date(r.modified) }))
-                root.there = d.there
-                root.extraPath = d.folder
-                if (same) return
-                if (root.raw) root.rebuild(); else later.restart()
-            }
+    Component {
+        id: helpers
+        Process {
+            id: one
+            property string of: ""
+            property bool whole: false
+            stdout: SplitParser { onRead: line => { if (root.helper === one) root.listed(line) } }
+            onExited: if (root.helper !== one) destroy()
         }
+    }
+    function listed(line) {
+        let d
+        try { d = JSON.parse(line) } catch (e) { return }
+        if (d.folder !== path) return            // a line of the folder left
+        if (d.drive) { Mounts.linked(path, d.drive); return }
+        if (d.written) { written(d.written); return }
+        // A chmod, or any change with no inotify left: the model may not see it, so it reads again (#5848)
+        if (d.changed) { model.sortReversed = !model.sortReversed; return }
+        if (!d.rows) return
+        if (d.there && missing()) { whole = d.folder; list(); return }
+        // Nothing to add to the rows already built, as in nearly every folder. Not built yet: the model may say
+        // nothing more (back in the folder it had before a raw one), and this line is what builds them
+        const same = readPath === path && !d.rows.length && !extra.length && there === d.there
+        extra = d.rows.map(r => Object.assign(r, { modified: new Date(r.modified) }))
+        there = d.there
+        extraPath = d.folder
+        if (same) return
+        if (raw) rebuild(); else later.restart()
     }
     // Files written in place, which the model isn't told of: read again when a row's size or time is no longer the file's
     // (a new file's is mostly right already), so the grid draws a changed picture's thumbnail anew (#5785). Only the

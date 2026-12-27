@@ -25,12 +25,18 @@ seen that way, and a chmod or a touch always, is told for it to read the folder 
 
   {"folder": FOLDER, "changed": true}
 
+and before all else, for a folder that is on a network drive through a link, as its path doesn't tell (#6171):
+
+  {"folder": FOLDER, "drive": its mount point}
+
 Rows as Folder.qml's have them ("modified" in ms). The JSON is ASCII, a name's bytes as its lone surrogates (cli.py
 says why). Hidden names are listed too: the window leaves them out as its . says. It ends when the folder goes (a
 last line says so), on SIGTERM, and with the window (PR_SET_PDEATHSIG, and a closed stdout on the next print).
 """
+import errno
 import json
 import os
+import re
 import signal
 import stat
 import sys
@@ -48,8 +54,13 @@ BURST = 1.0         # but no longer than this after its first: a file written on
 MASK = folderwatch.Tree.MASK
 # The folder itself deleted or moved, or the watch dropped
 GONE = folderwatch.DELETE_SELF | folderwatch.MOVE_SELF | folderwatch.IGNORED
+# The file systems that ask a server or another program (Mounts.qml has the same)
+REMOTE = re.compile(r"(fuse\.(?!portal$).+|nfs4?|cifs|smb3|smbfs|9p|davfs|ceph|afs|autofs)$")
 POLL = 2.0          # seconds between two looks at a folder that can't be watched
 ANSWER = 0.5        # seconds a mount point in the folder has to answer: its row comes without its time otherwise
+AGAIN = 3.0         # seconds between two tries at a drive that gives an error
+# What a folder itself answers, not its drive: gone, no folder, not the user's to read; and a drive unmounted meanwhile
+ITS_OWN = (errno.ENOENT, errno.ENOTDIR, errno.EACCES, errno.EPERM, errno.ENOTCONN)
 REST_SHARE = 4      # after a slow read, a rest of this many times what it took (REST_MAX at most): a big folder on a
 REST_MAX = 30.0     # drive that a copy fills changes all the time
 POLL_SHARE = 20     # and at least this many times what a look took: a big or slow folder isn't read all the time
@@ -68,6 +79,12 @@ def mounted_in(folder):
     """The names in folder that are mount points, by the kernel's list"""
     here = os.path.realpath(folder)
     return {os.path.basename(p) for p in (os.fsencode(m[0]) for m in rclonefs.mounts()) if os.path.dirname(p) == here}
+
+
+def drive_of(folder):
+    """The network drive's mount point the folder is on, by way of a link too, or \"\""""
+    m = rclonefs.mount_of(os.path.realpath(os.fsdecode(folder)))
+    return m[0] if REMOTE.match(m[1]) else ""
 
 
 def answering(path):
@@ -107,11 +124,16 @@ def row(folder, name, mount=False):
 
 
 def rows(folder, everything):
-    """The folder's entries FolderListModel leaves out (all of them with everything), sorted for a stable compare"""
-    try:
-        names = os.listdir(folder)
-    except OSError:
-        return []
+    """The folder's entries FolderListModel leaves out (all of them with everything), sorted for a stable compare. A
+    drive that gives an error (its server is gone) is asked until it answers: an empty list would say "Empty folder\""""
+    while True:
+        try:
+            names = os.listdir(folder)
+            break
+        except OSError as e:
+            if not everything or e.errno in ITS_OWN:
+                return []
+            time.sleep(AGAIN)
     mounts = mounted_in(folder) if everything else ()
     out = [row(folder, n, n in mounts) for n in sorted(names) if everything or odd(n)]
     return [r for r in out if r]
@@ -203,6 +225,9 @@ def main(argv):
     folder = unquote_to_bytes(argv[1])
     everything = "--all" in argv[2:]
     folderwatch.end_with_parent()
+    drive = "" if everything else drive_of(folder)
+    if drive:
+        print(json.dumps({"folder": os.fsdecode(folder), "drive": drive}), flush=True)
     fd = watch(folder)
     seen = look(folder) if fd is None else None
     last = rows(folder, everything)
@@ -240,7 +265,7 @@ def main(argv):
 
 if __name__ == "__main__":
     # The signal's own end, not a handler: Python would run one only once a call on a drive that doesn't answer returns,
-    # and the window, which stops this one before it asks for the next folder, would wait for it (#6171)
+    # and it would stay for as long (#6171). One rclone has begun to answer stays all the same: Folder.qml waits for none
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
     try:
         sys.exit(main(sys.argv[1:]))

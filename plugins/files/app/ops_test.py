@@ -20,7 +20,7 @@ LIB = ROOT / "plugins/files/lib"
 SLOW = """
 import json, os, runpy, sys, time
 sys.path.insert(0, %(lib)r)
-import fsops, netdrives
+import fsops, netdrives, rclonefs
 fsops.CHUNK = 1 << 14
 add = fsops.Progress.add
 def slow(self, n, name):
@@ -32,7 +32,9 @@ def drives():
         return json.load(open(%(drives)r))
     except OSError:
         return []
-netdrives.uploads = lambda: None if drives() == "no answer" else [dict(d, failed=0) for d in drives()]
+netdrives.uploads = lambda: None if drives() == "no answer" else [
+    dict(d, failed=0, filling=rclonefs.being_filled(d["path"]), partly=rclonefs.partly(d["name"], d["left"])) for d in drives()]
+netdrives.mounted = lambda: {d["path"]: d["name"] for d in drives() if isinstance(d, dict)}
 netdrives.rows = lambda: [{"name": d["name"], "path": d["path"], "device": "netdrive:" + d["name"], "glyph": "server",
                            "unmount": True, "uploads": 0} for d in drives() if isinstance(d, dict)]
 runpy.run_path(%(lib)r + "/cli.py", run_name="__main__")

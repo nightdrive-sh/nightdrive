@@ -447,6 +447,27 @@ class Killed(unittest.TestCase):
             while not (t / "told").exists() and time.monotonic() < deadline:
                 time.sleep(0.05)
             self.assertIn("Not copied whole|2 isn't a file or a folder: it isn't copied.|", (t / "told").read_text())
+            # Closed while nothing is told (every file is looked up at the end): the failure is the first to find out
+            (t / "told").unlink()
+            (t / "late.py").write_text(f"""import runpy, sys, time
+sys.path.insert(0, {str(HERE)!r})
+import fsops
+def copy(paths, into, report):
+    report(1, 2, "x")
+    time.sleep(1)
+    raise fsops.Refused("1 of 2 files didn't arrive")
+fsops.copy = copy
+runpy.run_path({str(HERE / "cli.py")!r}, run_name="__main__")
+""")
+            p = subprocess.Popen([*cmd[:2], str(t / "late.py"), *cmd[3:]], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+            self.assertIn(b"progress", p.stdout.readline())
+            p.send_signal(signal.SIGKILL)
+            p.stdout.close(); p.stderr.close()
+            p.wait()
+            deadline = time.monotonic() + 10
+            while not (t / "told").exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertIn("1 of 2 files didn't arrive", (t / "told").read_text())
 
     def test_stop_reaches_the_detached_copy(self):
         with tempfile.TemporaryDirectory() as t:

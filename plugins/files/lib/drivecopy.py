@@ -53,8 +53,9 @@ def copy_in(src, into, prog, name, mount):
     made = _Copy(prog, early=mount[2].startswith(rclonefs.DEVICE))
     try:
         if not src.is_dir():
-            dst = made.file(src, into, lambda: into / free_name(into, name, False))
-            _arrived(made.files, into, name)
+            with rclonefs.copying(into / name):    # the folder it goes into isn't renamed meanwhile
+                dst = made.file(src, into, lambda: into / free_name(into, name, False))
+                _arrived(made.files, into, name)
             return dst
         while True:
             dst = into / free_name(into, name, True)
@@ -69,7 +70,7 @@ def copy_in(src, into, prog, name, mount):
             _arrived(made.files, into, name)
         return dst
     except BaseException:
-        if made.folders and not os.path.lexists(made.folders[0]):
+        if made.folders and _gone(made.folders[0]):
             raise Refused(f"{name} was moved or renamed in {into.name} while it was copied: what was copied by then "
                           "is where it went.")
         left = _take_back(made)
@@ -77,6 +78,17 @@ def copy_in(src, into, prog, name, mount):
             raise Refused(f"{name} wasn't copied whole. {left} of what is in {into.name} by its name stayed there: "
                           "changed or added since, or it couldn't be removed.")
         raise
+
+
+def _gone(path):
+    """Whether path isn't there. A drive that went away (ENOTCONN, EIO) says nothing of that."""
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
 
 
 def _arrived(files, into, name):

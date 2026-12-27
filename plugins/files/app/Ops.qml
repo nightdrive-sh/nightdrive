@@ -43,7 +43,6 @@ QtObject {
     function change(args, said, label, about) {
         run(args, (d, why) => {
             const at = about ? about.to || about.at : ""
-            if (at && uploads && (!d || d.error)) uploads.notWhole(at)
             if (!d) { app.say(why, true); app.changed(null); if (at && uploads) uploads.changedIn(at); return }
             // Stopped before anything was done: there is nothing to say done, nor to undo
             const s = d.stopped && !d.undo ? "Stopped" : typeof said === "function" ? said(d) : said

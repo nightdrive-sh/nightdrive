@@ -341,22 +341,24 @@ def answer(a):
         return failed(a, f"{name}: {e.strerror}" if name else str(e.strerror or e))
     emit(result)
     if isinstance(result, dict) and result.get("error"):
-        untold(a, result["error"])
+        not_whole(a, result["error"])
     return 0
 
 
 def failed(a, why):
+    progress(0, 0, "")                         # finds out whether anyone still reads (emit); after it stderr is safe too
     print(why, file=sys.stderr)
-    progress(0, 0, "")                         # finds out whether anyone still reads (emit)
-    untold(a, why)
+    not_whole(a, why)
     return 1
 
 
-def untold(a, why):
-    """A copy or move that failed after its window was closed, or Files loaded again: nobody reads its error, so a
-    notification says it, or the user takes a copy that isn't whole for done (#6171)"""
+def not_whole(a, why):
+    """A copy or move that failed: its drive's uploads don't end in "All uploaded" (netdrives.uploads). After its window
+    was closed, or Files loaded again, nobody reads its error: a notification says it, or the user takes a copy that
+    isn't whole for done (#6171)"""
     if a.verb not in ("copy", "move", "drop"):
         return
+    netdrives.not_whole(a.into)
     if _gone:
         try:
             subprocess.run(["notify-send", "-a", "Files", "-u", "critical", "--",

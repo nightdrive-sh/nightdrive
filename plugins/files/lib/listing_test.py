@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from urllib.parse import quote_from_bytes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -119,6 +120,22 @@ class Listing(unittest.TestCase):
         self.line(p)
         os.chmod(self.dir + b"/run.sh", 0o755)
         self.assertIs(self.line(p)["changed"], True)
+
+    def test_a_drive_that_gives_an_error_is_asked_again(self):
+        """Its server is gone: an empty list would say "Empty folder" of one that isn't (#6171)"""
+        sys.path.insert(0, HERE)
+        import listing
+        touch(os.path.join(self.dir, b"a"))
+        plain, tries = os.listdir, []
+
+        def flaky(path):
+            tries.append(path)
+            if len(tries) < 3:
+                raise OSError(5, "Input/output error")
+            return plain(path)
+        with mock.patch.object(os, "listdir", flaky), mock.patch.object(listing, "AGAIN", 0.01):
+            self.assertEqual([r["name"] for r in listing.rows(self.dir, True)], ["a"])
+        self.assertEqual(listing.rows(os.path.join(self.dir, b"none"), True), [])
 
     def test_ends_when_the_folder_goes(self):
         odd = self.dir + b"/gone"

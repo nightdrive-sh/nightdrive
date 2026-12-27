@@ -21,6 +21,7 @@ import time
 FSTYPE = "fuse.rclone"
 DEVICE = "netdrive:"         # our drives' mount source (rclone's --devname, mountcmd.argv)
 WAIT = 10                    # s: uploads this close to done are waited for: a small folder just copied, then renamed
+PARTLY_KEPT = 60             # s
 QUEUE_TIMEOUT = 15           # s: vfs/queue of 80 000 files is ~15 MB of JSON
 
 
@@ -117,6 +118,30 @@ def being_filled(path):
     return False
 
 
+def not_whole(drive):
+    """A copy into the drive failed partway: told by partly to every window of Files, one opened later too"""
+    folder = _notes()
+    if folder:
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        with open(os.path.join(folder, f"{drive}.partly"), "w"):
+            pass
+
+
+def partly(drive, left):
+    """Whether a copy into the drive wasn't whole. Forgotten a while after its queue (left: how many) is empty: the
+    windows have said it by then"""
+    note = os.path.join(_notes(), f"{drive}.partly")
+    try:
+        if left:
+            os.utime(note)
+        elif time.time() - os.stat(note).st_mtime > PARTLY_KEPT:
+            os.unlink(note)
+            return False
+        return True
+    except OSError:
+        return False
+
+
 def pending(path, mount):
     """How many files under path wait to upload or are uploading; None when rclone doesn't say (its remote control
     doesn't answer). A mount that isn't ours has none we know of: 0."""
@@ -151,11 +176,11 @@ def settle(path, wait=WAIT, stop=lambda: False):
     if not mount or os.path.islink(path) or not os.path.isdir(path):
         return                                 # one file rclone can rename: it stops its upload first
     name, drive = os.path.basename(path), os.path.basename(mount[0])
-    if being_filled(path):
-        raise Uploading(f"{name} is still being copied to {drive}: it can be moved or renamed once that is done.")
     end = time.monotonic() + wait
     none = 0
     while True:
+        if being_filled(path):                 # each time: a copy may begin while the uploads are waited for
+            raise Uploading(f"{name} is still being copied to {drive}: it can be moved or renamed once that is done.")
         n = pending(path, mount)
         none = none + 1 if n == 0 else 0
         if none == 2:                          # twice: a file closed this moment joins the queue a little later
