@@ -33,6 +33,8 @@ sed "s|@SWITCH@|${here/#$HOME/\~}/switch.sh|" "$here/greeter.sh" | sudo install 
 sed "s/@USER@/${SUDO_USER:-$USER}/" "$here/shell.qml" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter/shell.qml
 # A VM's screen follows its window at the login screen too (hyprland-greeter.lua)
 sudo install -m 0644 "$here/../hypr/vm-display.lua" "$here/../hypr/scripts/vm-display" /etc/greetd/
+# And the pointer is seen on an external display on Aurora
+sudo install -m 0644 "$here/../hypr/aurora-cursor.lua" /etc/greetd/
 sudo install -m 0644 "$here/LoginView.qml" "$here/NightdriveLogo.qml" "$here/FocusedScreen.qml" "$here/background.jpg" /etc/greetd/greeter/
 sudo install -m 0644 -D -t /etc/greetd/greeter/sounds "$here"/sounds/*.wav
 # greetd waits at boot for the graphics driver (NVIDIA's may load after it starts: wait-gpu.sh)
@@ -41,9 +43,9 @@ sudo install -D -m 0644 "$here/greetd-wait-gpu.conf" /etc/systemd/system/greetd.
 sudo systemctl daemon-reload
 # Last, once greeter.sh it runs is there
 (( text )) || sudo install -m 0644 "$here/config.toml" /etc/greetd/config.toml
-# What these files were installed from (the git tree of this directory, and the two of hypr's): `nightdrive update`
+# What these files were installed from (the git tree of this directory, and the three of hypr's): `nightdrive update`
 # installs them again when it changes
-git -C "$here" rev-parse HEAD:./ HEAD:../hypr/vm-display.lua HEAD:../hypr/scripts/vm-display 2>/dev/null | sudo install -m 0644 /dev/stdin /etc/greetd/greeter/version
+git -C "$here" rev-parse HEAD:./ HEAD:../hypr/vm-display.lua HEAD:../hypr/scripts/vm-display HEAD:../hypr/aurora-cursor.lua 2>/dev/null | sudo install -m 0644 /dev/stdin /etc/greetd/greeter/version
 sudo restorecon -R /etc/greetd 2>/dev/null || true
 if (( autologin )); then "$here/switch.sh" autologin; exit; fi
 if (( text )); then echo "Done. The text login stays the login screen; $here/switch.sh on (or autologin) switches to this one"; exit; fi

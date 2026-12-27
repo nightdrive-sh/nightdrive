@@ -3,6 +3,8 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 2.0 })
 -- In a Garage VM the login screen follows its window's size too, as the session does (hypr/vm-display.lua): without
 -- it a window resized while the VM boots stretches the login screen's first size. Installed beside this file
 dofile("/etc/greetd/vm-display.lua")({}, {})
+-- On Aurora the pointer isn't seen on an external display without this (hypr/aurora-cursor.lua)
+dofile("/etc/greetd/aurora-cursor.lua")
 
 -- The lid closed with an external display (logind: docked): the laptop's own screen is off, as in the session
 -- (hypr/display.lua), so the login screen and the keyboard are on the external one, not under the lid (#5393). Its

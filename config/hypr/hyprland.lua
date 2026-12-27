@@ -21,6 +21,7 @@ require("region")   -- LC_TIME of Settings › Region for what starts here: regi
 
 -- Each part is a file of its own beside this one; the order below is the order they ran in when they were one file.
 require("display")({ scale = MONITOR_SCALE, builtin = BUILTIN_DISPLAY })   -- screens, the lid, workspaces: display.lua
+require("aurora-cursor")   -- the pointer on an external display on Aurora: aurora-cursor.lua
 local session = require("autostart")   -- what starts with the session, the autologin start: autostart.lua
 
 -------------------------------

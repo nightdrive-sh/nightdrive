@@ -48,6 +48,9 @@ kernel, boot loader, graphics driver, battery service and speaker protection alo
   there yourself, on or off, your choice stays.
 - **Sleep.** Where Aurora has deep sleep, it looks after the radios and the lid itself, and Nightdrive leaves them alone.
 - **`--remove-unused`** keeps the firmware and the login parts Aurora needs, and `nightdrive minimal` refuses to run.
+- **The pointer on an external display.** With Aurora's hardware cursor it wasn't seen there on an M5 Max, so Hyprland
+  draws it itself while an external display is connected. To choose yourself, in `~/.config/hypr/local.lua`:
+  `hl.config({ cursor = { no_hardware_cursors = 0 } })` (0 the hardware's, 1 Hyprland's).
 - **Many displays on an M5 Max.** Aurora's driver gives one program a limited number of windows drawn on the GPU
   ([linux#7929](https://github.com/aurora-silicon/linux/issues/7929)), and with three displays Nightdrive's bar and menus
   may need more. If the driver refuses, they are drawn on the CPU until the Mac restarts. Apps aren't affected.
