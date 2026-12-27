@@ -124,7 +124,7 @@ class ToEndTest(unittest.TestCase):
         """Runs the page with real frames (Chromium's virtual time draws none, so no ResizeObserver): its load holds
         on /wait until the page has POSTed its results to /done, and --dump-dom then returns."""
         tmp = tempfile.mkdtemp()
-        for name in ("toend.js", "answerstart.js"):
+        for name in ("toend.js", "answerstart.js", "keeplines.js", "keepselection.js", "readback.js"):
             shutil.copy(os.path.join(WEB, name), tmp)
         with open(os.path.join(tmp, "icons.js"), "w") as f:
             f.write("export const icon = name => `<i>${name}</i>`;")

@@ -9,7 +9,6 @@
 // The view is a step in the browser's history, so Back (Android's, Safari's edge gesture in a tab) closes it; in the
 // app on the home screen a swipe from the left edge does (swipe.js).
 import { esc, get, sessionsKnown, store, subscribe } from "./api.js";
-import { rewrite } from "./keepplace.js";
 import { letGo } from "./keepselection.js";
 import { icon } from "./icons.js";
 import { act, ASKS } from "./act.js";
@@ -19,6 +18,7 @@ import { line, taskLine } from "./threadline.js";
 import { isRun, refAt } from "./taskrefs.js";
 import { toEnd } from "./toend.js";
 import { logHTML } from "./steps.js";
+import { keptLines } from "./keptlines.js";
 import { questionClick } from "./question.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
@@ -49,7 +49,8 @@ export function openDetail(id, was = null) {
   document.body.append(el);
   if (!was) enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "",
-           open: new Set(was?.open), at: was?.top ?? null };
+           open: new Set(was?.open), at: was?.top ?? null, kept: keptLines() };
+  view.kept.put(was?.kept);
   const box = el.querySelector(".log");
   // the round ↓ while you read back (#4952), and the following: at the end, the log stays there through lines,
   // pictures, folds and a keyboard, and lets go only when scrolled up (#4992)
@@ -81,8 +82,8 @@ export function openDetail(id, was = null) {
 
 // A #N tapped in a run's conversation: its task in Tasks (tasks.js), whose Back opens this view again where it was (#6058)
 function openRef(n) {
-  const { id, log, open, el } = view, s = store.state?.sessions?.find(x => x.id === id);
-  const was = { log, open: [...open], top: el.querySelector(".log").scrollTop };
+  const { id, log, open, el, kept } = view, s = store.state?.sessions?.find(x => x.id === id);
+  const was = { log, open: [...open], kept: kept.now(), top: el.querySelector(".log").scrollTop };
   dispatchEvent(new CustomEvent("nightdrive:open-task", { cancelable: true, detail: {
     number: n, from: s?.task ? "#" + s.task : s?.name || "Session", again: () => openDetail(id, was), session: id } }));
 }
@@ -145,24 +146,23 @@ function working() {
   return s?.state === "working" && !s.question;
 }
 
-function draw(first) {
-  const box = view.el.querySelector(".log");
+// first: from its end, or where it was read (view.at); still: a fold opened in place
+function draw(first, still = false) {
+  const box = view.el.querySelector(".log"), back = first && view.at !== null;
   view.live = live();
   view.working = working();
   const sent = pendingHTML(view.id);       // your words on their way, after all the log has
-  rewrite(box, ((logHTML(view.log, { live: view.live, open: view.open, text: isRun(view.id) ? taskLine : line }) + sent)
-    || '<div class="msg tool">Nothing said yet</div>') + (view.working ? workingHTML() : ""));
-  if (first && view.at !== null) { box.scrollTop = view.at; view.at = null; view.te.moved(); }
-  else if (first) view.te.follow(); else view.te.pin();
+  const { log, held } = view.kept.of(view.log, back || (!first && view.te.reading()));
+  view.te.write(((logHTML(log, { live: view.live, open: view.open, held, text: isRun(view.id) ? taskLine : line }) + sent)
+    || '<div class="msg tool">Nothing said yet</div>') + (view.working ? workingHTML() : ""), { still: first || still });
+  if (back) { box.scrollTop = view.at; view.at = null; view.te.moved(); }
+  else if (first) view.te.follow();
 }
 
 // A tap on a run's line opens its steps, another closes them; the log stays where it was scrolled
 function toggle(k) {
   if (view.open.has(k)) view.open.delete(k); else view.open.add(k);
-  const box = view.el.querySelector(".log"), top = box.scrollTop;
-  draw(false);
-  box.scrollTop = top;
-  view.te.moved();
+  draw(false, true);
 }
 
 function label(s) {
@@ -210,8 +210,7 @@ function frame(state) {
   view.bar.hint(messageHint({ pm: !!s?.pm, done: !!s?.run && isDone(s.task) }));
   view.bar.tools(free ? tools(s) : "");
   // Gone, and its conversation with it (none came): said, as an empty box looks broken
-  if (state && !s && !view.logSig) view.el.querySelector(".log").innerHTML =
-    '<div class="msg tool">No longer running on the computer</div>';
+  if (state && !s && !view.logSig) view.te.write('<div class="msg tool">No longer running on the computer</div>');
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
   // done now: its newest step goes into its run, and Working goes
   if (view.logSig && (live() !== view.live || working() !== view.working)) draw(false);

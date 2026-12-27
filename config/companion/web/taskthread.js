@@ -6,12 +6,12 @@
 // when it was read; a task never opened here while the computer was on says it is on the computer.
 // A project manager's page (taskpm.js, #4982) is the same view on another source (PM below): `tasks pm show|say`.
 import { esc, toast } from "./api.js";
-import { rewrite } from "./keepplace.js";
 import { letGo } from "./keepselection.js";
 import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
 import { clock } from "./region.js";
 import { logHTML } from "./steps.js";
+import { keptLines } from "./keptlines.js";
 import { withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
 import { messageHint } from "./messagehint.js";
@@ -86,6 +86,7 @@ export function threadView(el, src = TASK) {
   let reached = !inApp;
   const computerOn = () => reached;
   const open = new Set();          // the steps' folds opened
+  const read = keptLines();        // what shows while one reads back
   const sent = [];                 // your words on their way, until the thread has them
   // The field (writerow.js, #4990): what is written goes to the thread it was written for, or not at all
   const row = writeRow({ send: (words, files, ctx) => send(words, files, ctx), pictures: () => src.to(src.key(t)),
@@ -100,11 +101,14 @@ export function threadView(el, src = TASK) {
     return src.empty(t);
   }
 
-  function draw(force = false) {
+  // still: the log stays where it is scrolled, whatever changes in it (a fold opened in place)
+  function draw({ still = false, reading = te.reading() } = {}) {
     if (!t) return;
+    const first = !sig || (opening && te.following());
     const live = st.kind === "working" || st.kind === "permission";
     const mine = sent.map(w => `<div class="msg you sending">${taskWords(w)}</div>`).join("");
-    let html = lines?.length ? logHTML(lines, { live, open, text: taskLine }) : "";
+    const { log: all, held } = read.of(lines || [], reading && !first);
+    let html = all.length ? logHTML(all, { live, open, held, text: taskLine }) : "";
     if (!html) {
       const [a, b] = empty();
       html = `<div class="tt-empty">${a ? `<b>${esc(a)}</b>` : ""}${b ? `<span>${esc(b)}</span>` : ""}</div>`;
@@ -117,11 +121,10 @@ export function threadView(el, src = TASK) {
     ask(asks ? asker : null);
     el.classList.toggle("asks", asks);
     row.hint(src.hint(t));
-    if (html === sig && !force) return;
-    const first = !sig || (opening && te.following());
+    if (html === sig) return;
     sig = html;
-    rewrite(log, html);
-    if (first) te.follow(); else te.pin();
+    te.write(html, { still: still || first });
+    if (first) te.follow();
   }
 
   async function look() {
@@ -194,11 +197,9 @@ export function threadView(el, src = TASK) {
   el.addEventListener("click", e => {
     const b = e.target.closest("button[data-steps]");
     if (!b) return;
-    const k = b.dataset.steps, top = log.scrollTop;
+    const k = b.dataset.steps;
     open.has(k) ? open.delete(k) : open.add(k);
-    draw(true);
-    log.scrollTop = top;
-    te.moved();
+    draw({ still: true });
   });
 
   return {
@@ -209,7 +210,7 @@ export function threadView(el, src = TASK) {
       t = task; st = state || {}; asker = session;
       if (other) {
         letGo();
-        lines = null; sig = ""; opening = true; from = ""; open.clear(); sent.length = 0; row.clear(); lastLook = 0;
+        lines = null; sig = ""; opening = true; from = ""; open.clear(); read.put(null); sent.length = 0; row.clear(); lastLook = 0;
         const k = kept()[src.key(t)];
         if (k) { lines = k.lines; readAt = k.at; from = "kept"; }
         if (halfWritten.has(t.uid)) row.restore({ words: halfWritten.get(t.uid), pics: [] });
@@ -221,15 +222,16 @@ export function threadView(el, src = TASK) {
     },
     // Where it is read, for a task opened from it (a #N): the lines themselves, the steps opened, the scroll and the
     // words and pictures half written. back(), once the page shows the same thread again, puts them there (#6058)
-    place: () => ({ uid: t?.uid, lines, readAt, from, open: [...open], top: log.scrollTop, end: te.following(), draft: row.draft() }),
+    place: () => ({ uid: t?.uid, lines, readAt, from, open: [...open], kept: read.now(), top: log.scrollTop, end: te.following(), draft: row.draft() }),
     back(was) {
       if (!was || !t || was.uid !== t.uid) return;
       if (was.lines) { lines = was.lines; readAt = was.readAt; from = was.from; opening = false; }
       for (const k of was.open) open.add(k);
+      if (was.kept) read.put(was.kept);
       // the project manager's own is still there, as no other thread took its field
       const now = row.draft();
       if (!now.words && !now.pics.length) row.restore(was.draft);
-      draw(true);
+      draw({ still: true, reading: !was.end });
       log.scrollTop = was.top;
       te.moved();
     },

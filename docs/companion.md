@@ -52,7 +52,7 @@ A tile for each Claude Code session, in places that stay put: project managers' 
   - Another session's message (a task's report to its project manager) is a card, one line high until tapped.
   - What it did before its newest text is one line, *14 steps, 3 notes · Bash, Read, Edit*, that a tap opens. The newest step shows while it works; a failed or denied one is counted in red.
   - A new answer longer than the screen stops at its first line; the round ↓ goes to its end. The same in a task's, a project manager's and Ask Claude's conversation.
-  - Scrolled back, the ↓ glides to the newest and follows again.
+  - Scrolled back, what you read stays in its place as new lines come, and isn't folded into the steps; the ↓ glides to the newest and follows again.
 - **Writing:** the field is always under the conversation, with *Stop* inside it while Claude works; ⌘ or Ctrl + Enter sends from a keyboard. A question or a permission request takes its place until answered. Words you haven't sent wait there while the session is closed. *End*, at the top, closes the session's window on the computer.
 - **A field to Claude** (a session's, a task's, a project manager's, Ask Claude's) is one row until you tap it, then grows with your words, its buttons under them: *+* adds pictures, the round one at the right is the microphone while the field is empty and Send once it has words.
 - **The microphone in a field:** tap and talk, and the words come into the field to check; hold it, and they go when you let go. What you send shows at once, faded until the session has it; words that don't get there say why and have *Send again*.

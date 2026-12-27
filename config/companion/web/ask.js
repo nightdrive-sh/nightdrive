@@ -12,7 +12,6 @@
 // reaches only Tasks, Notes, Inbox and Podcasts there. The view shows the newer of the computer's and the Hub's conversations
 // (#5105): when it is the other machine's, a line says a request starts a new one where it goes.
 import { esc, store, subscribe, toast } from "./api.js";
-import { rewrite } from "./keepplace.js";
 import { letGo } from "./keepselection.js";
 import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
@@ -75,10 +74,10 @@ export function openAsk() {
   document.body.append(view.host);
   const box = view.el.querySelector(".log");
   if (view.conv !== conv.id) view.te.follow();      // another conversation since: from its end
-  const following = view.te.following(), top = view.top;
+  // where it was read, before what came since is drawn: that leaves it there
+  if (!view.te.following()) { box.scrollTop = view.top; view.te.moved(); }
   draw();
-  if (following) view.te.pin();
-  else { box.scrollTop = top; view.te.moved(); }
+  view.te.pin();
   rise(view.el, view.shade);
 }
 
@@ -180,7 +179,6 @@ function cardsHtml(list) {
 
 function draw() {
   if (!view) return;
-  const box = view.el.querySelector(".log");
   const look = conv.look();
   const parts = conv.entries.map(entry);
   // the answer that asks, or the error, outlined: the last of the latest turn's
@@ -203,8 +201,7 @@ function draw() {
   const sig = html;
   if (sig !== view.logSig) {
     view.logSig = sig;
-    rewrite(box, html);
-    view.te.pin();
+    view.te.write(html);
   }
   // a conversation read for the first time opens at its end; one your request started goes on being followed
   const key = `${conv.id}|${conv.loaded}`;
