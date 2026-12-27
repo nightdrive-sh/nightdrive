@@ -190,7 +190,7 @@ def matches(who):
             nid = shown_id(note_id(p))
         except OSError:     # gone since the walk (#4784)
             continue
-        if title.lower() == want or nid[:-len(SUFFIX)].lower() == want:
+        if title.lower() == want or os.environ.get("NIGHTDRIVE_MCP_LOGGED") and title_of(p).lower() == want or nid[:-len(SUFFIX)].lower() == want:
             yield p
 
 
@@ -275,6 +275,8 @@ def for_reader(result):
     for key in ("id", "note", "old_id"):
         nid = out.get(key)
         if isinstance(nid, str) and nid.endswith(SUFFIX):
+            if key == "old_id":
+                out["was_id"] = nid     # for the undo alone (mcp.json): not in the reply, so Claude doesn't get it
             out[key] = shown_id(nid)
             if key != "old_id" and out[key] != nid:
                 out.pop("path", None)

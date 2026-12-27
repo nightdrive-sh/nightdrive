@@ -253,34 +253,45 @@ def trash(who):
         # What files says names the file, which Claude may not have by its name
         said = done.stderr.strip() if store.shown_id(note["id"]) == note["id"] else ""
         raise NoteError(said or "The note couldn't be moved to the trash.")
-    return dict(json.loads(done.stdout), id=note["id"], title=note["title"], pictures=[store.note_id(x) for x in pics])
+    done = json.loads(done.stdout)
+    aliases.follow(note["id"], aliases.TRASH + (done.get("names") or [p.name])[0])
+    return dict(done, id=note["id"], title=note["title"], pictures=[store.note_id(x) for x in pics])
 
 
 def restore(names):
     """Back from the trash, as `nightdrive files restore` does it. For Claude, whose undo or trash it takes back, a note whose
     name another has now comes back with a number: a refusal would tell that the name of the new one, a guess of Claude's
     at a code, is right. Nor does it hear what files says, which names the file."""
-    hides = store.hiding() is not None
-    for name in names if hides else ():
-        info = reach.trash_info(name)
+    hides, back, renamed = store.hiding() is not None, {}, {}
+    for name in names:
         try:
             was = reach.trashed_from(name)
-            if was.suffix == store.SUFFIX and was.is_relative_to(store.ROOT) and os.path.lexists(was):
-                rename_info(info, store.free_path(was.parent, was.stem, was.suffix).resolve())
+            if was.suffix != store.SUFFIX or not was.is_relative_to(store.ROOT):
+                continue
+            if hides and os.path.lexists(was):
+                info = reach.trash_info(name)
+                renamed[info] = info.read_text(encoding="utf-8")
+                was = store.free_path(was.parent, was.stem, was.suffix)
+                info.write_text(sent_to(renamed[info], was.resolve()), encoding="utf-8")
+            back[name] = store.note_id(was)
         except (OSError, ValueError, KeyError, reach.configparser.Error):
             pass        # files says what is wrong with it
     done = subprocess.run([str(NIGHTDRIVE), "files", "restore", *names], capture_output=hides, text=True)
+    for name, nid in back.items():
+        if (store.ROOT / nid).is_file() and not reach.trash_info(name).exists():
+            aliases.follow(aliases.TRASH + name, nid)
     if done.returncode != 0:
+        for info, text in renamed.items():      # those still there go back to where they were, once that is free
+            if info.is_file():
+                info.write_text(text, encoding="utf-8")
         if hides:
             print("It couldn't be put back: it may not be in the trash any more, or something else has its place.", file=sys.stderr)
         sys.exit(done.returncode)
 
 
-def rename_info(info, path):
-    """Where a thing in the trash goes back to, changed"""
-    lines = [f"Path={quote(str(path), safe='/')}" if ln.startswith("Path=") else ln
-             for ln in info.read_text(encoding="utf-8").splitlines()]
-    info.write_text("\n".join(lines) + "\n", encoding="utf-8")
+def sent_to(info, path):
+    """A .trashinfo's text with another place to go back to"""
+    return "\n".join(f"Path={quote(str(path), safe='/')}" if ln.startswith("Path=") else ln for ln in info.splitlines()) + "\n"
 
 
 # --- the terminal's text ----------------------------------------------------------------------------------------------

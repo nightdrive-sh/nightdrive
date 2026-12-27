@@ -4,7 +4,8 @@ command takes it (store.path_of). Which notes get one is told by store.shown_id,
 
 The id is made up and kept here, by the note's path. One worked out from the path could be tried against: Claude moves the
 note away, writes one with a guess as its title where it was, and the same id again would say the guess is right. So a
-new file at a path never has the id of the one before it (follow), and a note keeps its own when renamed or moved here.
+new file at a path never has the id of the one before it (follow), and a note keeps its own when renamed or moved here, and in the trash,
+where it doesn't matter what has its place meanwhile.
 """
 
 import contextlib
@@ -19,6 +20,7 @@ import store
 
 ALIAS = re.compile(r"(?:.*/)?(hidden-[a-p]{12})(?:\.md)?")
 LETTERS = str.maketrans("0123456789abcdef", "abcdefghijklmnop")     # no digits: mask.py would take the id for a password
+TRASH = ".trash/"     # before its name there, a note in the trash: no note's id, as nothing hidden is a note
 KEPT = 2000           # past this many, those whose file is gone are let go (one in the trash may come back until then)
 
 
@@ -72,9 +74,10 @@ def of(nid):
 
 
 def real(said):
-    """The note's own id an alias stands for, whatever folder is written before it; None for anything else"""
+    """The note's own id an alias stands for, whatever folder is written before it; None for anything else, one in the trash too"""
     m = ALIAS.fullmatch(said.strip())
-    return read().get(m.group(1)) if m else None
+    nid = read().get(m.group(1)) if m else None
+    return None if nid is None or nid.startswith(TRASH) else nid
 
 
 def follow(old, new):

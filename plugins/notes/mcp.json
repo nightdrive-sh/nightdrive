@@ -199,7 +199,7 @@
       "card": ["notes", "card", "--", "{note}"],
       "mask": ["title"],
       "reply": ["id", "title", "folder", "old_id"],
-      "undo": ["notes", "unrename", "--json", "--expect", "{md5}", "--", "{id}", "{old_id}", "{old_head}"],
+      "undo": ["notes", "unrename", "--json", "--expect", "{md5}", "--", "{id}", "{was_id}", "{old_head}"],
       "notice": "Renamed the note to {title}",
       "within": ["notes", "within"],
       "class": "change",

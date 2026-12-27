@@ -117,7 +117,7 @@ class Hidden(Case):
         undo.perform(entry, "undo")
         self.assertFalse((self.notes / "Door code 7391.md").exists())
         self.codes(True)
-        self.call("notes_append", note="Work/Gate PIN 4821.md", text="More.")
+        self.call("notes_append", note="Gate PIN 4821", text="More.")
         entry = changes.read()[-1]["id"]
         self.codes(False)
         for action in ("undo", "redo"):
@@ -185,6 +185,61 @@ class Hidden(Case):
             undo.perform(changes.read()[-1]["id"], "undo")
         self.said.append(str(e.exception))
         self.assertIn("couldn't be put back", self.said[-1])
+
+    def test_a_rename_is_undone_and_redone(self):
+        """One whose name tells a code only as a file's: its title Claude has, so it may change it"""
+        self.put("Gate pin 7391.md", "# Gate pin 7391\n\nBy the shed.\n")
+        nid = self.call("notes_search", query="shed")["notes"][0]["id"]
+        self.assertRegex(nid, ALIAS)
+        self.assertRegex(self.call("notes_rename", note=nid, title="Front")["old_id"], ALIAS)
+        entry = changes.read()[-1]["id"]
+        for action, there, gone in (("undo", "Gate pin 7391.md", "Front.md"), ("redo", "Front.md", "Gate pin 7391.md"),
+                                    ("undo", "Gate pin 7391.md", "Front.md")):
+            undo.perform(entry, action)
+            self.assertEqual(((self.notes / there).is_file(), (self.notes / gone).exists()), (True, False), action)
+        self.assertEqual([p for p in self.notes.rglob("hidden-*")], [])
+        self.assertEqual(self.call("notes_read", note=nid)["id"], nid)
+
+    def test_a_guess_while_the_note_is_away(self):
+        """In the trash or elsewhere, a new note at its place with the right code or a wrong one: all is told alike"""
+        self.put("Work/Door code 7391.md", "By the shed.\n")
+        for name, more in (("notes_trash", {}), ("notes_move", {"folder": "Private"})):
+            told = []
+            for guess in ("7391", "7392"):
+                nid = next(n["id"] for n in self.call("notes_list", limit=0)["notes"] if "shed" in n["excerpt"])
+                self.call(name, note=nid, **more)
+                away = changes.read()[-1]["id"]
+                new = self.call("notes_create", title=f"Door code {guess}", text="x", folder="Work")["id"]
+                undo.perform(away, "undo")
+                row = self.call("notes_search", query="shed")["notes"][0]
+                told.append((row["title"], row["id"] == nid, self.call("notes_read", note=nid)["title"]))
+                self.call("notes_trash", note=new)
+                for p in (self.notes / "Work").glob("Door*"):
+                    p.rename(p.with_name("Door code 7391.md"))
+                self.call("notes_list")
+                (self.home / ".local/state/nightdrive/notes/claude/aliases.json").unlink()
+            self.assertEqual(told[0], told[1], name)
+            self.assertEqual(told[0], ("Door code [code hidden]", True, "Door code [code hidden]"))
+
+    def test_a_restore_that_fails_changes_nothing_in_the_trash(self):
+        self.put("Plan.md", "# Plan\n\n![p](p.png)\n")
+        picture = self.notes / "p.png"
+        picture.write_bytes(b"one")
+        self.call("notes_trash", note="Plan.md")
+        self.put("Plan.md", "# Plan\n\nNew.\n")
+        picture.write_bytes(b"two")
+        entry = changes.read()[-1]["id"]
+        with self.assertRaises(ToolError):
+            undo.perform(entry, "undo")
+        for f in (self.notes / "Plan.md", picture):
+            f.unlink()
+        undo.perform(entry, "undo")
+        self.assertTrue((self.notes / "Plan.md").is_file())
+        self.assertEqual(picture.read_bytes(), b"one")
+
+    def test_a_search_in_a_heading_of_two_codes(self):
+        self.put("Two.md", "# Alarm PIN 7391, door code 4821 2\n")
+        self.assertEqual([self.call("notes_search", query=q)["count"] for q in ("alarm", "48", "73")], [1, 0, 0])
 
     def test_the_heading_in_its_text(self):
         for name in ("Tr0ub4dor&3", "Door code 4821 2"):
@@ -268,8 +323,11 @@ class Hidden(Case):
 class Others(Case):
     def test_ids_are_paths(self):
         self.put("Work/Plan 2026.md", "# Plan 2026\n\nPIN: 4821\n")
+        plain = ["Claude code v2 notes", "Verification plan q3", "Pin x13 to taskbar", "Code for esp32", "Koodi m2 max"]
+        for name in plain:
+            self.put(f"{name}.md", "x\n")
         ids = {n["id"] for n in self.call("notes_list", limit=0)["notes"]}
-        self.assertTrue({"Top.md", "Work/Plan 2026.md", "Shared/Kernel.md"} <= ids)
+        self.assertTrue({"Top.md", "Work/Plan 2026.md", "Shared/Kernel.md", *(f"{n}.md" for n in plain)} <= ids)
         self.assertTrue(self.call("notes_read", note="Plan 2026")["path"].endswith("/Work/Plan 2026.md"))
 
     def test_a_name_that_doesnt_tell_the_titles_code(self):

@@ -32,6 +32,7 @@ MARKS = re.compile("|".join(re.escape(m) for m in (mask.CODE, mask.PASSWORD, mas
 FIRST, LAST = 0x100000, 0x10FFFD     # plane 16's private use: the held places
 OWN = re.compile(f"[{chr(FIRST)}-{chr(LAST)}]")
 TITLE = re.compile(r"(#{1,6}\s+)(.+?)(\s*#*\s*)")       # store.title_of's
+PIN = re.compile(r"(?<!\w)pin(?!\w)", re.I)
 WORD = re.compile(r"\w{3,}")
 BESIDE = 4          # characters on each side, on its line, that stay: digits joined to a number could show its end
 
@@ -132,13 +133,16 @@ def spans(text):
     return out
 
 
-def name_as_read(name):
+def name_as_read(name, number=True):
     """A title or a file's name as Claude may read it alone. The number a taken name gets is put aside first, as "PIN
-    4821 2" doesn't look like a code"""
+    4821 2" doesn't look like a code; number False leaves it out of a name with something hidden"""
     name = unicodedata.normalize("NFC", name)
     said = mask.mask(name)
-    first, number = re.fullmatch(r"(.*?)( \d{1,3})?", name, re.S).groups()
-    return said if said != mask.visible(name) or not number else mask.mask(first) + number
+    first, given = re.fullmatch(r"(.*?)( \d{1,3})?", name, re.S).groups()
+    if said != mask.visible(name) or not given:
+        return said
+    first = mask.mask(first)
+    return first if not number and first != mask.visible(name[:-len(given)]) else first + given
 
 
 def name_hides(name):
@@ -147,16 +151,17 @@ def name_hides(name):
 
 
 def name_tells(name):
-    """Whether a file's name (without .md) is one Claude doesn't get. In capitals too, where "pin" is PIN: names that
-    differ by case are one here (store.names_in), so "Gate pin 4821" would be numbered after a hidden "Gate PIN 4821"
-    and tell that a guess is right"""
-    return name_hides(name) or name_hides(name.upper())
+    """Whether a file's name (without .md) is one Claude doesn't get. "pin" is PIN here, though not in a text: names that
+    differ by case are one (store.names_in), so "Gate pin 4821" would be numbered after a hidden "Gate PIN 4821" and tell
+    that a guess is right"""
+    return name_hides(name) or name_hides(PIN.sub("PIN", name))
 
 
 def titled(path, text, masked):
     """(the note's title as Claude may read it, whether the file's name tells what is hidden: by itself, or having what the
     title hides). masked: the text as read_as gives it, since the text may tell that a title is a code"""
-    title = name_as_read(title_of(path, masked))
+    # The number of a file named after a code would tell that another note has the same: one made with a guess, say
+    title = name_as_read(title_of(path, masked), number=title_of(path, masked) != path.stem)
     real = mask.visible(unicodedata.normalize("NFC", title_of(path, mask.visible(text))))
     if title == real or name_tells(path.stem):
         return title, name_tells(path.stem)
@@ -231,11 +236,7 @@ class Hidden:
 def findable(text):
     """What of the note's text a search of Claude's may find: the marks out too, as words of theirs ("hidden") would be
     found where the code has them and not elsewhere"""
-    if shows_secrets():
-        return text
-    words, marks = mask.pieces(text)
-    open_text = "".join(w + MARKS.sub("\n", m) for w, m in zip(words, [*marks, ""]))
-    return with_title(open_text, lambda title: MARKS.sub("\n", name_as_read(title)))
+    return text if shows_secrets() else MARKS.sub("\n", read_as(text))
 
 
 def read_as(text):
