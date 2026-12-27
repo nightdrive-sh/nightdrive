@@ -94,7 +94,7 @@ onPanes(isWide => {
 // Over the page's own Reload (returnto.js); limit: the cards drawn, or the list would end before where it was scrolled
 returning("reader", {
   on: s => !!s.reader,
-  now: () => ({ source: view.source, story: view.open, limit: view.limit }),
+  now: () => view && ({ source: view.source, story: view.open, limit: view.limit }),
   async open({ source, story, limit }) {
     openReader();
     if (!await until(() => data.loaded) || !view) return;

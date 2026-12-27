@@ -97,7 +97,7 @@ addEventListener("popstate", () => { if (!history.state?.detail) shut(); });
 // once the computer says which there are: to what it was opened over, or from the home to Sessions
 returning("session", {
   on: s => !!s.detail,
-  now: () => ({ id: view.id, open: [...view.open] }),
+  now: () => view && ({ id: view.id, open: [...view.open] }),
   async open({ id, open }) {
     openDetail(id, { log: [], open });
     await until(() => sessionsKnown(store.state) || store.failed);

@@ -76,7 +76,7 @@ addEventListener("popstate", () => {
 // Over the page's own Reload (returnto.js); found: words searched with Enter (one being written is returnscroll.js's)
 returning("podcasts", {
   on: s => !!s.podcasts,
-  now: () => ({ section: view.section, stack: view.stack.map(p => p.podcast ? { podcast: p.podcast, all: p.all } : p),
+  now: () => view && ({ section: view.section, stack: view.stack.map(p => p.podcast ? { podcast: p.podcast, all: p.all } : p),
                 playing: view.now, found: view.section === "search" && find.found ? find.words : "" }),
   async open({ section: name, stack, playing, found }) {
     openPodcasts();

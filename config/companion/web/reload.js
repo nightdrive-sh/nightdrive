@@ -22,13 +22,14 @@ export function computerURL(origin = location) {
 // web: the computer's version (the state's `web`)
 export async function goReload(web) {
   // the home's step alone is left behind it, so no Back leads to a page of before the reload
-  const kept = await place();
+  let kept = null;
+  try { kept = await place(); } catch (e) { console.warn("The page's place:", e); }     // the new version all the same, at the home
   if (inApp && (window.nightdrive?.version || 0) < 4 && web) {
     const copy = (await appInfo())?.web;
     const there = copy !== web && computerURL();
     // replace: the app's back gesture doesn't lead to the old page
-    if (there) return location.replace(there + inAddress(kept));
+    if (there) return location.replace(there + (kept ? inAddress(kept) : ""));
   }
-  stow(kept);
+  if (kept) stow(kept);
   location.reload();
 }

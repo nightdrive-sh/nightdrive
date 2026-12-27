@@ -46,10 +46,13 @@ ADDRESS = r"""
 await load(); await OPEN.notes(); await sleep(300); out.was = await still();
 const kept = await ev(`import("/returnto.js").then(async m => m.inAddress(await m.place()))`);
 out.url = [];
+const at = path => cmd("Page.navigate", { url: "about:blank" }).then(() => cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/${path}${kept}` }));
+// In a browser any site's link could have one: nothing is opened by it
+await at(""); await need(`!!document.querySelector("html.ready .tile[data-app=tasks] .tk-row")`); await sleep(500);
+out.link = { ...await still(), at: await ev("location.href.slice(location.origin.length)") };
+await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `window.nightdrive = { app: "ios", version: 3 }` });
 for (const q of ["", "?retry=1"]) {
-  await cmd("Page.navigate", { url: "about:blank" });
-  await ev(`sessionStorage`).catch(() => {});
-  await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/${q}${kept}` });
+  await at(q);
   await need(`!!document.querySelector("html.ready .detail.notes")`);
   out.url.push({ now: await still(), at: await ev("location.href.slice(location.origin.length)") });
   await cmd("Page.reload"); await sleep(200); await need(`!!document.querySelector("html.ready .tile[data-app=tasks] .tk-row")`);
@@ -98,6 +101,7 @@ class FloatTest(base.Return):
 
     def test_address(self):
         s = self.drive(390, 400, [], ADDRESS)
+        self.assertEqual((s["link"]["app"], s["link"]["views"], s["link"]["at"]), ("at-home", [], "/"))
         for got in s["url"]:
             self.assertEqual((got["now"], got["at"]), (s["was"], "/"))
             self.assertEqual((got["once"]["app"], got["once"]["views"]), ("at-home", []))

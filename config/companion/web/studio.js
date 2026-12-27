@@ -118,7 +118,7 @@ addEventListener("popstate", () => {
 // Over the page's own Reload (returnto.js)
 returning("studio", {
   on: s => !!s.studio,
-  now: () => ({ host: view.host, page: view.control ? Control.pageShown() : "" }),
+  now: () => view && ({ host: view.host, page: view.control ? Control.pageShown() : "" }),
   async open({ host, page }) {
     openStudio();
     if (host && await until(() => data.loaded) && view && data.songs.some(s => s.host === host)) { view.host = host; render(); }

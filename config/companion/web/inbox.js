@@ -50,7 +50,7 @@ const VIEWS = [
   { key: "archive", glyph: "archive", label: "Archive" },
 ];
 let view = null;        // { el, msg: the one open, whole, or null, scope: inbox|unread|archive, drawer: open(on) }
-let lastLook = 0;
+let lastLook = 0, lastAsked = null;
 
 // The list and what is open side by side: a landscape iPad with the side panel closed (sidepanel.js)
 const wide = viewsWide;
@@ -158,7 +158,7 @@ onPanes(wide => {
 // Over the page's own Reload (returnto.js); straight: the message is one opened from the Today view
 returning("inbox", {
   on: s => !!s.inbox,
-  now: () => ({ scope: view.scope, msg: view.msg?.id, straight: !!view.msg && view.msg.id === view.straight }),
+  now: () => view && ({ scope: view.scope, msg: view.msg?.id, straight: !!view.msg && view.msg.id === view.straight }),
   async open({ scope, msg, straight }) {
     openInbox();
     pick(scope);
@@ -186,9 +186,10 @@ function shut() {
 async function load(scope) {
   if (!view) return;
   const v = view;
+  const mine = lastAsked = {};
   lastLook = Date.now();
   await loadList(scope);
-  if (view !== v) return;
+  if (view !== v || mine !== lastAsked) return;      // a newer look, for another list: this one brought nothing (inboxdata.js)
   renderSide();
   renderList();
   // Nothing opens by itself, wide either: opening marks a message read, and only a look should. One the search left

@@ -7,7 +7,7 @@
 import { esc, store } from "./api.js";
 import { backButton, frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
-import { onApp, openApp } from "./home.js";
+import { app, onApp, openApp } from "./home.js";
 import { openInbox } from "./inbox.js";
 import { rewrite } from "./keepplace.js";
 import { pageTo } from "./pageslide.js";
@@ -69,7 +69,7 @@ addEventListener("popstate", () => {
 // Over the page's own Reload (returnto.js). Gone for a task opened from it, only its steps are there: Back opens it
 returning("today", {
   on: s => !!s.today,
-  now: steps => ({ part: steps.at(-1).part || ALL, away: !view, top: place.top, all: view?.part === ALL ? list().scrollTop : place.all }),
+  now: steps => (view || app() !== "home") && ({ part: steps.at(-1).part || ALL, away: !view, top: place.top, all: view?.part === ALL ? list().scrollTop : place.all }),
   open({ part, away, top, all }) {
     if (away) {
       hear();

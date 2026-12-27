@@ -127,7 +127,7 @@ export const readerCard = card("reader", "bookmark", "Reader", readerState, {
 // it doesn't dim with the computer off
 const mapsState = () => { const n = maps.places.length; return maps.loaded ? `<span>${n ? `${n} place${n === 1 ? "" : "s"}` : "Find a place"}</span>` : ""; };
 // Over the page's own Reload (returnto.js): the view alone, as the place looked at or for isn't kept
-returning("maps", { on: s => !!s.maps, now: () => ({}), open: () => openMaps() });
+returning("maps", { on: s => !!s.maps, now: () => document.querySelector("body > .detail.maps:not(.leaving)") && {}, open: () => openMaps() });
 export const mapsCard = card("maps", "map", "Maps", mapsState, { plugin: "maps", open: () => openMaps(), on: [onMaps], face: mapsFace, tap: mapsTap,
   status: () => maps.loaded ? { empty: "Find a place" } : { failed: store.failed && !store.online }, oneLine: true });
 // Forge's print (#5499): only while there is one (the state's `forge`: printing, done on the bed or waiting for its

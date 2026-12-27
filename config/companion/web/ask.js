@@ -123,7 +123,7 @@ addEventListener("popstate", e => {
   if (mine) e.stopImmediatePropagation();
 }, true);
 
-returning("ask", { on: s => !!s.ask, now: () => ({}), open: () => openAsk() });      // over the page's own Reload; its words are writebar.js's
+returning("ask", { on: s => !!s.ask, now: () => view && {}, open: () => openAsk() });      // over the page's own Reload; its words are writebar.js's
 
 function shut({ now = false } = {}) {
   if (!view) return;

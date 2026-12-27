@@ -3,7 +3,7 @@
 // (#6129), as the page's toast does: nothing makes room for it or moves as it comes and goes. It is at the top, in the
 // middle of the view, under the bars there (the top bar, a view's head, an open message's) and a name under them, on
 // the narrowest phone too, so it covers none of their buttons and words. What scrolls goes under it.
-// Not while a sheet is open: what is written in one has no place to be kept in. The page comes back where it was
+// Not while a sheet is open: what is written in one has no place to be kept in; nor over a phone's side panel. The page comes back where it was
 // (returnto.js).
 import { beforeReload } from "./notepage.js";
 import { goReload } from "./reload.js";
@@ -22,9 +22,9 @@ pill.hidden = true;
 pill.addEventListener("click", async () => {
   if (pill.disabled) return;
   pill.disabled = true;             // one press: a second would find the page on its way, its history at the start
-  await beforeReload();
-  await goReload(web);
   setTimeout(() => { pill.disabled = false; }, STUCK_MS);
+  await beforeReload().catch(() => {});      // what wasn't saved is on the device (notedraft.js)
+  await goReload(web);
 });
 document.body.append(pill);
 

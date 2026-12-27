@@ -64,7 +64,7 @@ export function settle(scrolls, words, stop) {
     words = words.filter(w => {
       const el = find(w);
       if (!el || !shows(el)) return true;
-      if (!el.value) { el.value = w.value; el.dispatchEvent(new Event("input", { bubbles: true })); }
+      if (!el.value && el.matches(FIELDS)) { el.value = w.value; el.dispatchEvent(new Event("input", { bubbles: true })); }
       return false;
     });
     if ((boxes.length || words.length) && Date.now() < end) return void setTimeout(look, LOOK_MS);

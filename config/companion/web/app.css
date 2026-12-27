@@ -82,7 +82,8 @@ body.at-home .home-btn { visibility: hidden; }
           height: 40px; border-radius: 20px; background: var(--sel); color: var(--text); padding: 0 5px 0 16px;
           display: flex; align-items: center; gap: 12px; font-size: var(--fs-body); white-space: nowrap;
           box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
-.update[hidden], body:has(> .scrim:not(.askscrim)) .update, html.kb-low .update { display: none; }
+.update[hidden], body:has(> .scrim:not(.askscrim)) .update, html.kb-low .update,
+body.side-over:not(:has(> .detail:not(.leaving))) .update { display: none; }
 .update b { font-weight: 500; color: var(--bg); background: var(--primary); border-radius: 15px; padding: 5px 12px; }
 .update:active { filter: brightness(1.4); }
 .demo { color: var(--caution); font-size: var(--fs-small); border: 1px solid var(--caution); border-radius: 6px; padding: 3px 9px; flex: none; }

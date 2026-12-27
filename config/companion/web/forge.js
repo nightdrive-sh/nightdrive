@@ -109,7 +109,7 @@ function back() {
 }
 addEventListener("popstate", () => { if (view && !history.state?.forge) shut(); });
 
-returning("forge", { on: s => !!s.forge, now: () => ({}), open: () => openForge() });      // over the page's own Reload
+returning("forge", { on: s => !!s.forge, now: () => view && {}, open: () => openForge() });      // over the page's own Reload
 
 function shut() {
   if (!view) return;

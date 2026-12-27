@@ -14,7 +14,8 @@ import { frame, frameHtml, setHead } from "./appframe.js";
 import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { clock } from "./region.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
-import { busy, current, editOn, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
+import { busy, current, editOn, initNotePage, leave, newNote, openNote, render as renderNote, reread, unsaved } from "./notepage.js";
+import { isKept, made } from "./notedraft.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave as slideOff } from "./viewslide.js";
 import { pageTo } from "./pageslide.js";
@@ -92,20 +93,29 @@ returning("notes", {
   on: s => !!s.notes,
   now() {
     const c = current();
-    return { scope: view.scope, note: c && { id: c.id, editing: c.editing } };
+    return view && { scope: view.scope, note: c && { id: c.id, editing: c.editing, ...(c.id ? {} : unsaved()) } };
   },
   async open({ scope, note }) {
     openNotes();
-    if (scope.kind !== "all" && await until(() => data.loaded || data.error)) {
+    if (scope.kind !== "all") {
+      if (!await until(() => data.loaded || data.error)) return;
       const there = scope.kind === "folder" ? data.folders.some(f => f.path === scope.value) : data.tags.some(t => t.name === scope.value);
       if (there && view) pick(scope);
     }
     if (!note || !view) return;
-    if (!note.id) return startNew();
-    await show(note.id);
-    if (note.editing && current()?.id === note.id) editOn();
+    if (!note.id && !note.words) return startNew();
+    // one that had words and no answer to its save yet is saved by the new page first (notepage.js), then it has its id
+    const id = note.id || await savedNew(note);
+    if (!id || !view) return;
+    await show(id);
+    if (note.editing && current()?.id === id) editOn();
   },
 });
+
+async function savedNew({ key, folder, words }) {
+  if (!await until(() => !isKept({ key }))) return "";
+  try { return (await made(folder, [words]))?.id; } catch { return ""; }
+}
 
 async function shut() {
   if (!view) return;

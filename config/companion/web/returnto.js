@@ -3,7 +3,8 @@
 // Only after that button and only once: an opening, and a reload of any other kind, brings the home.
 // A view says two things here (returning), and nothing else in it knows of a reload:
 //   on(state)     whether a step in the history is this view's
-//   now(steps)    what is open in it, for JSON; steps: its own steps' states, the first first
+//   now(steps)    what is open in it, for JSON; steps: its own steps' states, the first first. null: it isn't open (the
+//                 browser's Forward goes to the step of a view closed since)
 //   open(saved)   opens the view there again; what isn't there any more is left at its list
 // The scrolls and the words in the fields are kept for every view alike (returnscroll.js).
 // The place stays on the device and for a moment: in sessionStorage, or, when the app before bridge 4 goes from its copy
@@ -34,15 +35,18 @@ export async function until(look, ms = STEP_MS) {
   return false;
 }
 
-// The place now, the page's history at its first step after it
+// The place now, the page's history at its first step after it. Asked for again, as the load didn't come, the steps are
+// gone while the views still show: those it passed the first time are still what is open
+let steps = [];
 export async function place() {
   const { scrolls, words } = spots();
-  const steps = await toBase();
+  steps = [...steps, ...await toBase()];
   const open = [];
   for (const s of steps) {
     for (const [name, v] of views) {
       if (!v.on(s) || open.some(o => o.name === name)) continue;
-      open.push({ name, saved: v.now(steps.filter(v.on)) || {} });
+      const saved = v.now(steps.filter(v.on));
+      if (saved) open.push({ name, saved });
     }
   }
   const more = {};
@@ -53,14 +57,17 @@ export async function place() {
 export const stow = kept => { try { sessionStorage.setItem(KEEP, JSON.stringify(kept)); } catch { /* the home then */ } };
 export const inAddress = kept => HASH + encodeURIComponent(JSON.stringify(kept));
 
-// The kept place, gone from where it was at once: it is opened once, whatever comes of it
+// The kept place, gone from where it was at once: it is opened once, whatever comes of it. One in the address counts
+// only in the app that puts it there: in a browser any site's link could have one, with words in the fields
+const hops = () => !!window.nightdrive && (window.nightdrive.version || 0) < 4;
 function taken() {
   let text = null;
   try { text = sessionStorage.getItem(KEEP); sessionStorage.removeItem(KEEP); } catch { /* none kept */ }
   try {
     if (location.hash.startsWith(HASH)) {
-      text = decodeURIComponent(location.hash.slice(HASH.length));
+      const there = location.hash.slice(HASH.length);
       history.replaceState(history.state, "", location.pathname + location.search);
+      if (hops()) text = decodeURIComponent(there);
     }
     const kept = JSON.parse(text);
     return kept && Math.abs(Date.now() - kept.at) < FRESH_MS ? kept : null;

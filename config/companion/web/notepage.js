@@ -77,6 +77,11 @@ again();
 export const beforeReload = () => Promise.race([save(), new Promise(done => setTimeout(done, 3000))]);
 
 export const current = () => cur;
+// A new note's words not saved anywhere yet, for the page's own Reload (notes.js)
+export function unsaved() {
+  const words = written(cur);
+  return wordless(words) ? {} : { key: cur.key, folder: cur.folder, words };
+}
 export const busy = () => !!cur && (cur.editing || cur.dirty || !!cur.conflict);
 
 export async function openNote(id) {

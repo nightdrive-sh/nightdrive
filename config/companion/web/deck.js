@@ -100,7 +100,7 @@ addEventListener("popstate", () => {
 // Over the page's own Reload (returnto.js): the section and what is open over it. query: Search's, asked again
 returning("deck", {
   on: s => !!s.deck,
-  now: () => ({ query: view.query, stack: view.stack.map(({ kind, albums, uri, album, id, name, shelf }) =>
+  now: () => view && ({ query: view.query, stack: view.stack.map(({ kind, albums, uri, album, id, name, shelf }) =>
     ({ kind, uri, album, id, name, shelf, by: albums === true })) }),
   open({ query, stack: [first, ...over] }) {
     openDeck();

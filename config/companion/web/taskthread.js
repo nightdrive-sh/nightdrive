@@ -65,6 +65,9 @@ function keep(n, lines) {
 // pictures; one read at its end is at its end then too
 export const keptThread = was => was && { uid: was.uid, open: was.open, top: was.end ? 1e9 : was.top, draft: { words: was.draft.words, pics: [] } };
 
+// Words half written before the page's own Reload, a task's or a project manager's uid → its: the field's as its thread shows
+export const halfWritten = new Map();
+
 // The thread inside el (an element of the page's), for the task t ({number, session, done, …}) and its state st
 export function threadView(el, src = TASK) {
   el.innerHTML = `<div class="tt-log"></div>
@@ -209,6 +212,8 @@ export function threadView(el, src = TASK) {
         lines = null; sig = ""; opening = true; from = ""; open.clear(); sent.length = 0; row.clear(); lastLook = 0;
         const k = kept()[src.key(t)];
         if (k) { lines = k.lines; readAt = k.at; from = "kept"; }
+        if (halfWritten.has(t.uid)) row.restore({ words: halfWritten.get(t.uid), pics: [] });
+        halfWritten.delete(t.uid);
       }
       draw();
       const every = ["working", "asking", "permission"].includes(st.kind) ? LIVE_MS : IDLE_MS;

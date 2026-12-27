@@ -59,7 +59,7 @@ addEventListener("popstate", () => {
 
 returning("recorder", {
   on: s => !!s.recorder,
-  now: () => ({ filter: view.filter, open: view.open }),
+  now: () => view && ({ filter: view.filter, open: view.open }),
   async open({ filter, open }) {
     openRecorder();
     view.filter = filter;
