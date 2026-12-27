@@ -3,6 +3,7 @@
 143 plugins/tasks/app/appkeys_test.py
 140 plugins/podcasts/app/appkeys_test.py
 131 config/settings/appkeys_test.py
+129 plugins/files/app/ops_test.py
 125 plugins/notes/app/ownkeys_test.py
 123 plugins/calendar/app/ownkeys_test.py
 115 plugins/photos/lib/cloud_browse_test.py
