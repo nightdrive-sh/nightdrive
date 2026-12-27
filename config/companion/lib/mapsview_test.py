@@ -50,6 +50,19 @@ class Requests(unittest.TestCase):
                 self.assertEqual(400, c.post(["save"], ["x"])[0])
                 self.assertEqual(404, c.get(["x"])[0])
 
+    def test_the_saved_routes(self):
+        import routestore
+        demo = mapsview_demo.Demo().get([])[1]["routes"]
+        self.assertTrue(demo and all(routestore.valid(r) for r in demo))
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home, "XDG_DATA_HOME": f"{home}/data", "NIGHTDRIVE_PLACES_WIFI": ""}):
+            os.environ.pop("XDG_CONFIG_HOME", None)
+            c = mapsview.Computer()
+            self.assertEqual([], c.get([])[1]["routes"])
+            before = c.stamp()
+            mapsview.run("save", given=demo[0], command=mapsview.ROUTES)
+            self.assertEqual([demo[0]["name"]], [r["name"] for r in c.get([])[1]["routes"]])
+            self.assertNotEqual(before, c.stamp())
+
     def test_the_traffic(self):
         """The layer of plugins/maps/lib/traffic.py's sources, and only that it is the same when it is"""
         import traffic_service

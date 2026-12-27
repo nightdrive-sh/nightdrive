@@ -4,7 +4,7 @@ A map of the world from [OpenStreetMap](https://www.openstreetmap.org)'s data, d
 
 It also finds [services near you](#services-nearby): restaurants, petrol stations, groceries and others, and which are open now.
 
-Your favourites are in the sidebar and on the map, each with its icon (Home a house, Work a briefcase), the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
+Your favourites are in the sidebar and on the map, each with its icon (Home a house, Work a briefcase), and under them the [routes you saved](#saved-routes), the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
 
 It is on your phone and iPad too, in [Companion](../../docs/companion.md#more-views): the map, the search, services nearby, charging points, road works and your places, with directions in Apple Maps or Google Maps.
 
@@ -28,12 +28,12 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 | Keys | |
 | --- | --- |
 | `/` ⌘F | Search: `↑` `↓` to choose, `⏎` to open; coordinates (`60.17, 24.94`) work too |
-| ⌘K | Go to Home, Work, a favourite, a recent place or a kind of [service](#services-nearby): type a few letters of its name, `Enter`. What nothing there matches is looked up in the search |
+| ⌘K | Go to Home, Work, a favourite, a [saved route](#saved-routes), a recent place or a kind of [service](#services-nearby): type a few letters of its name, `Enter`. What nothing there matches is looked up in the search |
 | Click | Show what's there |
 | Right click on a favourite, Home or Work, on the map or in the sidebar | Its menu: edit, change the address, use for reminders, remove. Elsewhere on the map as a click |
 | `c` | Copy the address |
 | `w` | Open the website |
-| `f` | Save to Favourites, with a name, an icon and a note of your own; on a saved one, edit them or remove it (`r` too) |
+| `f` | Save to Favourites, with a name, an icon and a note of your own; on a saved one, edit them or remove it (`r` too). With a route open and no card, [save the route](#saved-routes) |
 | `d` | Remove from Favourites (⌘Z undoes it) |
 | `a` | Search this area for the same [services](#services-nearby) |
 | `⇧O` | Only the services open now |
@@ -56,10 +56,11 @@ The first time, Maps asks where you live and where you work. `Esc` skips a quest
 - `maps at 60.17,24.94` opens it at a place; a third number is the zoom (2 the world, 14 a town's streets).
 - `maps open "Mannerheimintie 10, Helsinki"` opens it at an address or a place, and `geo:` links from other apps open in it, unless you chose another app for them (Settings › Apps › Default apps).
 - `maps search WORDS` lists what it finds, those near where Maps was left first (`--at LAT,LNG` near elsewhere, `--limit N`); `maps here LAT,LNG` tells what is there, and `maps place ID` all of one place. `--json` for scripts.
-- **The Launcher's search** (⌘Space) finds your favourites, and its last row, *Search Maps for “…”*, looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include Maps favourites turns them off.
+- **The Launcher's search** (⌘Space) finds your favourites and saved routes, and its last row, *Search Maps for “…”*, looks up what you typed; `Enter` opens a place here, and on that page `Shift+Enter` copies its address. Settings › Launcher › Include Maps favourites turns them off.
 - **Favourites** are found in the search by their names too. Your [Locations](../../docs/reminders.md#locations) that have a centre are among them. *Use for reminders* (a right click on a favourite) makes one a Location: Remind and Schedule can then use it, and your phone tells when you come and go. It is changed in Settings › Network › Locations.
 - `maps address home` (or `work`) opens the window and asks for that address.
 - `maps favourites` lists them as the sidebar has them, Home and Work first (`--json` for scripts). Each is a file in `~/.local/share/nightdrive/maps`, and your own order `order.json` there, readable by you alone.
+- `maps routes` lists your [saved routes](#saved-routes) (`--json`), and `maps routes open NAME` opens one.
 - `maps route FROM TO` gives the directions in the terminal ([Routes](#routes)).
 - **Open now** is told in the place's own time, from its opening hours in OpenStreetMap. Hours it can't be sure of are shown as they are written, and holidays may differ. What is missing or wrong anyone can fix at openstreetmap.org.
 - On a first start it opens at Home if you have given it, else at your time zone's city. Where you are is looked up only when [you ask](#where-you-are).
@@ -89,6 +90,7 @@ The empty search (`/`) has a button for each kind: restaurants, cafes, petrol st
 
 Claude finds places and their opening hours, the nearest of a kind ("which pharmacy near the station is open?"), charging points ("where can I charge at 150 kW on the way to Jyväskylä?"), and directions ("how long by bike from the station to the stadium?", "does my car get to Tampere on 60 %?", "where should I charge on the way to Rovaniemi?", "where could we eat on the way?"), tells of [accidents and road works](#accidents-and-road-works) ("is there anything on the road to Lahti?"), and saves a place in Favourites, with Undo.
 
+- Your saved routes it doesn't get.
 - Your favourites are kept from it until you turn on Settings › Claude › Access › Maps › Your favourites.
 - Where your Locations are (Home, Work) and their addresses it never gets, not by a route to one or a favourite saved at one either. Nor does it get where you are now: `maps where` refuses in its shell.
 
@@ -122,6 +124,17 @@ Claude finds places and their opening hours, the nearest of a kind ("which pharm
 - Times know nothing of the traffic, and there is no guidance as you go. [Accidents and road works](#accidents-and-road-works) on the way have a row under the routes.
 - **No public transport yet.**
 - The server is a free public one, for fair use: about 1500 km at most by car and 100 km on foot, as the crow flies.
+
+### Saved routes
+
+`f`, or the bookmark over an open route, saves it with a name for the day you go. The saved ones are in the sidebar under Favourites, in ⌘K, in the search and in the Launcher; a right click renames or removes one (`r`, `d`; ⌘Z brings it back).
+
+- **Kept:** the places in order, the stops and what each is charged to, how you go, the way you picked, and with [your electric car](#your-electric-car) the charge at the start and winter's extra, which are set again as it opens (Undo puts back what you had).
+- **Opened, it is found anew**, with today's [road works](#accidents-and-road-works). What is otherwise than when you saved it is told: a way that takes 5 minutes (or a twentieth) more or less, a charger that is out of order or gone, a charge that isn't enough any more. Nothing changes by itself: *Update* in *Charging* plans the stops again.
+- One you have changed says so by its name; `f` saves the changes, or makes a new one of it.
+- **In the car:** [Companion](../../docs/companion.md#more-views) has them on your phone and opens one with its stops in Apple Maps or Google Maps, which guide you. They go by the stops but find their own way between them.
+- A route from *My location* can't be saved: where you are isn't kept.
+- Each is a file beside your favourites, readable by you alone, and the same on all your computers with a [Hub](../../docs/hub.md#maps-favourites).
 
 ### Suggested stops
 

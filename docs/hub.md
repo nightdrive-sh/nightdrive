@@ -226,6 +226,8 @@ computer with Maps.
 - Your own order of them comes along. Moved on two computers before they synced, the later order stays.
 - One removed on another computer goes to `~/.local/state/nightdrive/hub/trash/maps` here.
 - The files stay readable by you alone, and the Hub's Ask Claude doesn't get them.
+- Your [saved routes](../plugins/maps/README.md#saved-routes) come along too. One renamed on one computer and changed on another gets both; changed
+  on two, the later one stays.
 - Your Locations among them come with [`nightdrive sync`](sync.md), not from here.
 
 ## Podcasts

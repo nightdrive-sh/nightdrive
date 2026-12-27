@@ -90,7 +90,8 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   `plugins/maps/lib/favstore.py`, under its lock and mode 600. A file's name comes from the place (its id in OpenStreetMap,
   else its point), so one saved on two computers meets in one file, merged field by field (`favstore.merge`), also without
   an agreed version. The user's own order is `order.json` beside them (`favorder.py`), Locations in it by a hash of their name:
-  the later one, with what only the other has in it. A file that is neither is neither sent nor taken (`Rule.refuses`).
+  the later one, with what only the other has in it. A saved route is
+  `route-KEY.json` (`routestore.py`), its name and the route itself merged apart. A file that is none of them is neither sent nor taken (`Rule.refuses`).
 - Podcasts (`lib/podcasts_rule.py`, its merge in `plugins/podcasts/lib/merge.py`): `~/.local/share/nightdrive/podcasts`,
   under the `podcasts` command's lock and mode 600. A place, a mark as heard and what plays go by the latest change (`at`), Up
   Next keeps what either side added and the later side's order, also without an agreed version. The feeds are fetched by

@@ -590,7 +590,7 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/maps` | `{ host, places, settings }`: Home, Work, then Favourites, as the window's sidebar has them (`favourites.py list --json`); `settings` `{ power, plug, car, imperial }`: the charging points' filter, the car's plug, miles (`prefs.py`) |
+| `GET /api/maps` | `{ host, places, routes, settings }`: Home, Work, then Favourites, as the window's sidebar has them (`favourites.py list --json`); `routes`: the saved ones, `null` when they can't be read; `settings` `{ power, plug, car, imperial }`: the charging points' filter, the car's plug, miles (`prefs.py`) |
 | `GET /api/maps/traffic?box=W,S,E,N` | the traffic's disturbances for the map, as `plugins/maps/lib/traffic.py`'s `layer` gives them for that box, and their `stamp`; `&seen=STAMP` answers only `{ same: true }` while they are the same |
 | `POST /api/maps/save` | a place as the search gives it, with `name` and `note`; or `{ key, name, note, address, was, whole }` changes one: `was` what the page had, so what changed elsewhere stays, `whole` the place, for one removed since |
 | `POST /api/maps/remove` | `{ key }` |
@@ -601,6 +601,9 @@ card is there with the Maps plugin on; it isn't dimmed with the computer off, as
   answer is tried again, five times at most for a `502`. Each has `op`, the change's id: one sent again after its answer
   was lost gets the same answer and isn't done twice (`lib/mapsview.py` remembers the last 200).
 - The state's `maps` is a stamp of the places' and the settings' files: when it changes, the page asks for them again.
+- **Saved routes** (`web/mapsroutes.js`, #6083) come with the places as `routes` (`plugins/maps/lib/routestore.py`'s shape) and only show: the page
+  makes, changes and finds none. Directions gives Apple Maps or Google Maps the stops and the destination as points, no names and no start, so
+  they guide from where the phone is; neither's links take a way to keep to.
 - **The map** is `plugins/maps/app/web`'s own, not a copy: `maps/map.js` and what it loads, `maps/osmwords.json` (what
   OpenStreetMap's tags are called), `maps/kinds.json` (the kinds of service) and `maps/zones.json` (`lib/mapsfiles.py`). They are in the manifest while Maps is on, and
   the page loads them (1.5 MB) as the view opens. A new module of the map's goes in `mapsfiles.FILES`.

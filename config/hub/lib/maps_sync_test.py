@@ -20,6 +20,7 @@ import testhub  # noqa: E402
 
 FAVOURITES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../plugins/maps/lib/favourites.py")
 CAFE = {"id": "N1", "name": "Café", "glyph": "coffee", "kind": "Café", "lat": 60.17, "lng": 24.94}
+ROUTE = {"name": "To the park", "mode": "car", "places": [{"name": "Home", "lat": 60.1, "lng": 24.8}, {"name": "Park", "lat": 60.2, "lng": 24.9}]}
 PARK = {"name": "Park", "glyph": "trees", "lat": 60.2, "lng": 24.9}
 
 
@@ -33,6 +34,13 @@ class Favourites:
                            input=None if given is None else json.dumps(given))
         if r.returncode:
             raise AssertionError("favourites %s failed: %s%s" % (" ".join(args), r.stdout, r.stderr))
+        return json.loads(r.stdout)
+
+    def route(self, *args, given=None):
+        r = subprocess.run([sys.executable, FAVOURITES.replace("favourites.py", "savedroutes.py"), *args], env=self.device.env, capture_output=True, text=True, timeout=30,
+                           input=None if given is None else json.dumps(given))
+        if r.returncode:
+            raise AssertionError("savedroutes %s failed: %s" % (" ".join(args), r.stderr))
         return json.loads(r.stdout)
 
     def save(self, place):
@@ -140,6 +148,23 @@ class Scenarios:
             self.assertEqual(self.fa.names(), self.fb.names())
         self.assertEqual([n for n in self.fb.names() if len(n) == 1], list("cdab"))
         self.assertEqual(sorted(self.fb.names()), ["a", "b", "c", "d", "from a", "from b"])
+
+    def test_a_saved_route_is_the_same_on_both(self):
+        key = self.fa.route("save", given=ROUTE)["saved"]["key"]
+        self.join()
+        self.assertEqual(self.fa.route("list", "--json"), self.fb.route("list", "--json"))
+        self.assertEqual(mode(self.fb.file("route-" + key)), 0o600)
+        # Renamed on one and its way of travel changed on the other: both
+        self.fa.route("save", given={"key": key, "name": "Picnic"})
+        self.fb.route("save", given={**ROUTE, "key": key, "mode": "bike"})
+        for _ in range(2):
+            self.round()
+            self.assertEqual([(r["name"], r["mode"]) for r in self.fa.route("list", "--json")], [("Picnic", "bike")])
+            self.assertEqual(self.fa.route("list", "--json"), self.fb.route("list", "--json"))
+        self.fb.route("remove", key)
+        self.round()
+        self.assertEqual(self.fa.route("list", "--json"), [])
+        self.assertEqual(self.fa.names(), [], "a route is no favourite")
 
     def test_what_isnt_a_favourite_is_neither_sent_nor_taken(self):
         key = self.fa.save(CAFE)

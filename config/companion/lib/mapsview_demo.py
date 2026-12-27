@@ -37,6 +37,16 @@ PLACES = (
 )
 
 
+def _stop(p, **more):
+    return {**{k: p[k] for k in ("id", "name", "glyph", "kind", "lat", "lng")}, **more}
+
+
+CHARGER = {"id": "", "name": "Example Charging, Lahti", "glyph": "ev-charger", "kind": "Charging point", "lat": 60.98267, "lng": 25.66151}
+ROUTES = ({"key": "d" * 16, "name": "Home → Jyväskylä", "mode": "car", "pick": None, "start": 80, "winter": True, "way": {"seconds": 12000, "metres": 271000}, "created": AT, "updated": AT,
+           "places": [_stop(PLACES[0]), _stop(CHARGER, charge={"to": 70, "kw": 150}, planned=True),
+                      _stop({**CHARGER, "name": "Jyväskylä station", "glyph": "train-front", "kind": "Train station", "lat": 62.24147, "lng": 25.75401})]},)
+
+
 AREA = [[24.5, 60.05], [25.5, 60.05], [25.5, 60.4], [24.5, 60.4]]
 CREDIT = {"text": "Example Roads", "url": "https://example.com/", "licence": "Example Licence", "licence_url": "https://example.com/licence"}
 
@@ -62,6 +72,9 @@ class Demo(mapsview.Computer):
 
     def places(self):
         return sorted(self.list, key=lambda p: (["home", "work", ""].index(p["which"]), p.get("order", len(self.list)), p["name"].casefold()))
+
+    def routes(self):
+        return [dict(r) for r in ROUTES]
 
     def settings(self):
         return {"power": 0, "plug": "", "car": "ccs", "imperial": False}

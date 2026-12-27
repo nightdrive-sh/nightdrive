@@ -157,6 +157,11 @@ export function toPlace(p, { wide, high }, cover, ms = 1200) {
   const v = M.placeView(p, Math.max(120, wide - cover.left - 60), Math.max(120, high - cover.foot - 120), map.view);
   if (v) maps?.go(beside(v, cover), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms, 1);
 }
+// To the whole of a box [west, south, east, north]
+export function toBox(box, { wide, high }, cover) {
+  const v = M.boxView(box, Math.max(120, wide - cover.left - 90), Math.max(120, high - cover.foot - 140));
+  if (v) maps?.go(beside({ ...v, zoom: Math.min(v.zoom, 16) }, cover), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1200, 1);
+}
 // To where the device is, the whole of what it is sure of in sight, as the desktop's MapView.toHere; → the view there.
 // most: no closer than this
 export function toHere(at, { wide, high }, cover, most) {

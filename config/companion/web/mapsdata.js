@@ -4,6 +4,7 @@
 // and goes when the computer answers. Shown is always the computer's list with the queue done on it, so an undo of one
 // that waits is only taking it out.
 // With the list come Maps' settings that hold here too: { power, plug, car (its plug), imperial }.
+// And the routes saved there (routes: lib/routestore.py's), which only show here.
 // Recents, the places looked up last, are the device's own, as they are each computer's.
 import { store, subscribe, timeout, toast } from "./api.js";
 import { keyOf } from "./mapskey.js";
@@ -28,7 +29,7 @@ const write = (key, value) => {
 
 const old = read(KEEP, {});
 let base = old.places || [], queue = old.queue || [], loaded = !!old.places;
-export const data = { settings: old.settings || null, places: [], loaded, waiting: 0, recents: read(RECENTS, []) };
+export const data = { settings: old.settings || null, routes: old.routes || [], places: [], loaded, waiting: 0, recents: read(RECENTS, []) };
 const listeners = [];
 export function onMaps(fn) { listeners.push(fn); }
 const tell = () => { for (const fn of listeners) fn(); };
@@ -69,7 +70,7 @@ function redo(keep = true) {
   if (keep) put();
   tell();
 }
-const put = () => { if (write(KEEP, { places: loaded ? base : undefined, queue, settings: data.settings || undefined })) for (const op of queue) stored.add(op.id); };
+const put = () => { if (write(KEEP, { places: loaded ? base : undefined, queue, settings: data.settings || undefined, routes: data.routes })) for (const op of queue) stored.add(op.id); };
 // Another window of the page has the same store: what it queued is taken along, and what it saw through is let go. Both may
 // send one: the computer knows it by its id, and does it once
 const stored = new Set(), over = new Set();       // ids: written to the store; seen through here, or dropped
@@ -162,7 +163,7 @@ export async function load() {
       got = r.ok ? await r.json() : null;
     } catch { got = null; /* off: the kept list shows */ }
     if (from !== turn || queue.length) { more = true; continue; }           // changed here meanwhile: that list is the old one
-    if (Array.isArray(got?.places)) { base = got.places; loaded = true; data.settings = got.settings || data.settings; redo(); }
+    if (Array.isArray(got?.places)) { base = got.places; loaded = true; data.settings = got.settings || data.settings; data.routes = got.routes || data.routes; redo(); }
   } while (more);
   asking = false;
   if (!Array.isArray(got?.places) && store.online) later = setTimeout(load, AGAIN_MS);

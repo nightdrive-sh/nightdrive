@@ -3,7 +3,7 @@ import Quickshell
 import qs
 
 // Maps' part of the launcher (plugin-parts lists it while the plugin is on): the root search finds your favourites by name and
-// address (rootRows), and a last row, Search Maps, takes what was typed to a page of its own, where places and addresses come
+// address and your saved routes by name (rootRows), and a last row, Search Maps, takes what was typed to a page of its own, where places and addresses come
 // as one types. Only there does anything go to the search service (Photon): the root search's words are seldom a place's, and
 // stay here. Enter opens a place in Maps' window. Settings › Launcher › Include Maps favourites turns both off in the root search.
 // Launcher.qml asks it like its own level files (levels, titles, parents, items, activate, footer, entered).
@@ -13,6 +13,7 @@ Item {
 
     readonly property string cmdPath: Qt.resolvedUrl("bin/maps").toString().replace(/^file:\/\//, "")
     property var favourites: []               // as `maps favourites --json` gives them
+    property var routes: []                   // as `maps routes --json` does
     property var found: null                  // the page's: { query, places, error }
     readonly property bool on: launcher !== null && launcher.prefs.maps !== false
 
@@ -20,7 +21,7 @@ Item {
     readonly property var titles: ({ mapsearch: "Maps › Search" })
     readonly property var parents: ({ mapsearch: "root" })
 
-    function opened() { found = null; if (on) favProc.running = true }
+    function opened() { found = null; if (on) { favProc.running = true; routeProc.running = true } }
     function entered(level) {}
     function footer(level, query) {
         return (launcher.results[launcher.selIndex] || {}).kind === "mapplace" ? "Enter: open in Maps  ·  Shift+Enter: copy the address" : ""
@@ -34,7 +35,8 @@ Item {
         const search = { item: { kind: "mapsearch", name: "Search Maps", glyph: "map", from: "Maps", chevron: true }, text: "Search Maps",
                          extra: "place address map find" }
         if (!on) return [search]
-        return [search].concat(favourites.map(f => ({ item: Object.assign(row(f), { from: "Maps", footer: "Enter: open in Maps" }), text: f.name, extra: (f.full || f.address || []).concat(f.words || []).join(" ") })))
+        return [search].concat(favourites.map(f => ({ item: Object.assign(row(f), { from: "Maps", footer: "Enter: open in Maps" }), text: f.name, extra: (f.full || f.address || []).concat(f.words || []).join(" ") })),
+            routes.map(r => ({ item: { kind: "maproute", name: r.name, glyph: "route", from: "Maps", sub: "Saved route", value: r.key, footer: "Enter: open the route in Maps" }, text: r.name, extra: "route directions" })))
     }
     function rootTail(q) {
         const typed = launcher.query.trim()
@@ -54,6 +56,11 @@ Item {
     function activate(it) {
         if (it.kind === "mapsearch") {
             if (it.value) launcher.search("mapsearch", it.value); else launcher.go("mapsearch")
+            return true
+        }
+        if (it.kind === "maproute") {
+            launcher.open = false
+            Quickshell.execDetached([cmdPath, "routes", "open", it.value])
             return true
         }
         if (it.kind !== "mapplace") return false
@@ -96,5 +103,10 @@ Item {
         id: favProc
         command: [m.cmdPath, "favourites", "--json"]
         onResult: text => { try { m.favourites = JSON.parse(text) } catch (e) { m.favourites = [] } }
+    }
+    Sh {
+        id: routeProc
+        command: [m.cmdPath, "routes", "--json"]
+        onResult: text => { try { m.routes = JSON.parse(text) } catch (e) { m.routes = [] } }
     }
 }

@@ -2,8 +2,9 @@
 (plugins/maps/lib/favourites.py), so the desktop's window, its rules and the Hub's sync see a change from the phone as
 one made at the desk.
 
-    GET  /api/maps                   {host, places, settings}: the list as the window's sidebar has it, Home and Work first, and those
-                                     of Maps' settings that hold on the page too (plugins/maps/lib/prefs.py)
+    GET  /api/maps                   {host, places, routes, settings}: the list as the window's sidebar has it, Home and Work first, and those
+                                     of Maps' settings that hold on the page too (plugins/maps/lib/prefs.py). routes: those saved
+                                     (plugins/maps/lib/savedroutes.py), null when they can't be read
     GET  /api/maps/traffic?box=W,S,E,N[&seen=STAMP]      the traffic's disturbances for the map (plugins/maps/lib/traffic.py's layer, #6064) and their `stamp`;
                                      only {same: true} when that is the one seen, as the page asks every other minute.
                                      The box is in the query as the recorded demo answers any by the path alone (demosnap.py)
@@ -34,6 +35,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 COMMAND = REPO / "plugins/maps/lib/favourites.py"
+ROUTES = REPO / "plugins/maps/lib/savedroutes.py"
 SETTINGS = REPO / "plugins/maps/lib/prefs.py"
 TRAFFIC = REPO / "plugins/maps/lib/traffic.py"
 BOX = re.compile(r"-?\d{1,3}(\.\d{1,6})?(,-?\d{1,3}(\.\d{1,6})?){3}")
@@ -90,6 +92,13 @@ class Computer:
     def places(self):
         return run("list", "--json")
 
+    def routes(self):
+        """The saved ones as the window has them, or None: the page then has those it had"""
+        try:
+            return run("list", "--json", command=ROUTES)
+        except (Refused, Failed):
+            return None
+
     def settings(self):
         """{power, plug, car, imperial}, or None when they can't be read: the page then has those it had"""
         try:
@@ -130,7 +139,7 @@ class Computer:
                 told = [got["items"], [{k: v for k, v in s.items() if k != "read"} for s in got["sources"]], got["kinds"]]
                 stamp = hashlib.sha256(json.dumps(told).encode()).hexdigest()[:16]
                 return 200, {"same": True} if seen == stamp else {**got, "stamp": stamp}
-            return 200, {"host": host(), "places": self.places(), "settings": self.settings()}
+            return 200, {"host": host(), "places": self.places(), "routes": self.routes(), "settings": self.settings()}
         except (Refused, Failed) as e:
             return 502, {"error": str(e)}
 

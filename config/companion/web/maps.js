@@ -22,6 +22,7 @@ import * as find from "./mapsfind.js";
 import * as H from "./mapshere.js";
 import * as M from "./mapsmap.js";
 import { creditHtml, factsHtml, isOne, need } from "./mapscharging.js";
+import * as R from "./mapsroutes.js";
 import * as near from "./mapsnear.js";
 import * as T from "./mapstraffic.js";
 import * as kinds from "./mapskinds.js";
@@ -35,7 +36,7 @@ const LOW_PX = 240, BESIDE_PX = 560;    // lower than this (a phone on its side,
 const STREET = 16, AROUND = 13;         // how close the map goes to where the device is: alone, and with services or charging points (a phone: 2 km across; the widest iPad still within a search's tiles)
 const HINT = "Search for a place or address";
 let closing = 0;
-let view = null;               // { el, body, place, incident (one of the traffic's), busy, trouble, hours, words, found, wrong, giving, stop, drawer, listTop }
+let view = null;               // { el, body, place, incident (one of the traffic's), route (a saved one), busy, trouble, hours, words, found, wrong, giving, stop, drawer, listTop }
 
 export function openMaps(place) {
   if (view) return;
@@ -133,6 +134,7 @@ async function start(place) {
     if (!shown || view !== mine) return;
     marks = "";
     near.forget();
+    R.forget();
     H.forget();
     T.begin({ render, size, trouble: words => toast(words) });
     render();
@@ -174,7 +176,7 @@ function end() {
 }
 addEventListener("online", () => {
   if (!view) return;
-  if (M.map.failed) { M.again(); marks = ""; near.forget(); T.forget(); H.forget(); render(); }
+  if (M.map.failed) { M.again(); marks = ""; near.forget(); R.forget(); T.forget(); H.forget(); render(); }
   near.again();
   T.again();
 });
@@ -211,7 +213,7 @@ function pick(p, { still = false, kept = false } = {}) {
 function set(p) {
   view.stop?.abort();
   if (p && H.looking()) H.clear();           // the user went elsewhere: the map isn't taken from there
-  Object.assign(view, { place: p, incident: null, trouble: "", busy: false, hours: view.body.classList.contains("wide") });
+  Object.assign(view, { place: p, incident: null, route: null, trouble: "", busy: false, hours: view.body.classList.contains("wide") });
   view.body.querySelector(".mv-card").scrollTop = 0;
   render();
 }
@@ -224,6 +226,18 @@ function incident(i) {
   view.incident = i;
   render();
   M.clear({ lng: i.at[0], lat: i.at[1] }, size(), cover());
+}
+// A saved route: its card, and the map shows the whole of it
+function openRoute(r) {
+  if (!r) return;
+  blur();
+  endSearch();
+  if (view.giving) giveDone();
+  view.drawer(false);
+  set(null);
+  view.route = r;
+  render();
+  M.toBox(R.box(r), size(), cover());
 }
 async function ask(work) {
   const mine = view, stop = mine.stop = new AbortController();
@@ -250,7 +264,7 @@ async function details(p) {
 // A tap on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
 async function tapped(at) {
   if (view.searching) { blur(); endSearch(); return render(); }        // beside the results: only puts them away
-  if ((view.place || view.incident) && !at.id) return shut();
+  if ((view.place || view.incident || view.route) && !at.id) return shut();
   if (!at.id && H.under(at)) return;           // the dot itself: looked up, where the user is would go out and be kept
   if (view.giving) giveDone();
   const near = { id: at.id || "", name: at.name || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`, kind: "", glyph: "map-pin", lat: at.lat, lng: at.lng,
@@ -343,16 +357,17 @@ const rowHtml = (p, at) => `<button class="af-item" ${at}>${glyph(p.glyph || "ma
 const kindRow = k => `<button class="af-item" data-kind="${k.id}">${glyph(k.glyph)}<span class="af-t"><b>${esc(k.label)}</b><span>Show on the map</span></span></button>`;
 function foundHtml() {
   if (!view.words) return view.giving ? "" : kinds.html(near.kinds) + data.places.map((p, i) => rowHtml(p, `data-own="${i}"`)).join("") + recents().map(p => rowHtml(p, `data-recent="${data.recents.indexOf(p)}"`)).join("");
-  return (view.giving ? [] : near.named(view.words)).map(kindRow).join("") + view.found.map((p, i) => rowHtml(p, `data-found="${i}"`)).join("") +
-    (view.wrong ? `<p class="mv-none">${esc(view.wrong)}</p>` : view.answered && !view.found.length ? '<p class="mv-none">Nothing found.</p>' : "");
+  const w = view.words.toLowerCase(), routes = view.giving ? "" : data.routes.map((r, i) => r.name.toLowerCase().includes(w) ? rowHtml(R.rowOf(r), `data-route="${i}"`) : "").join("");
+  return (view.giving ? [] : near.named(view.words)).map(kindRow).join("") + view.found.map((p, i) => rowHtml(p, `data-found="${i}"`)).join("") + routes +
+    (view.wrong ? `<p class="mv-none">${esc(view.wrong)}</p>` : view.answered && !view.found.length && !routes ? '<p class="mv-none">Nothing found.</p>' : "");
 }
 const recents = () => data.recents.filter(r => !data.places.some(f => same(f, r)));
 
 // A long list folds under a row that shows the rest, as in the window (FoldList.qml); the open card's place shows all the same
-const MOST = { own: 10, late: 5 };
+const MOST = { own: 10, routes: 5, late: 5 };
 const unfolded = new Set();
 function fold(name, rows, places) {
-  const most = MOST[name], picked = places.findIndex(p => p && view.place && same(p, view.place));
+  const most = MOST[name], picked = places.findIndex(p => p && (p.places ? p.key === view.route?.key : view.place && same(p, view.place)));
   if (rows.length <= most) return rows.join("");
   const more = (label, count = "") => `<button class="af-row mv-add" data-fold="${name}">${glyph(count ? "chevron-down" : "chevron-up")}<span>${label}</span>${count && `<b>${count}</b>`}</button>`;
   if (unfolded.has(name)) return rows.join("") + more("Show fewer");
@@ -371,7 +386,9 @@ function sideHtml() {
     `<button class="mv-forget" data-forget="${data.recents.indexOf(p)}" aria-label="Remove ${esc(p.name)} from Recents">${glyph("x")}</button>`)), recents());
   const none = data.loaded ? !data.places.length && '<p class="mv-hint">No favourites yet. Save a place to see it here.</p>'
     : '<p class="mv-hint">Your favourites come from the computer, once it is on.</p>';
+  const routes = fold("routes", data.routes.map((r, i) => `<div class="mv-row"><button class="af-row${r.key === view.route?.key ? " on" : ""}" data-route="${i}">${glyph("route")}<span>${esc(r.name)}</span></button></div>`), data.routes);
   return `<div class="af-sec">Favourites</div>${fold("own", all.map(([, h]) => h), all.map(([p]) => p))}${none || ""}
+    ${routes && `<div class="af-sec">Routes</div>${routes}`}
     <div class="af-sec">Recents</div>${late || '<p class="mv-hint">No recent places.</p>'}`;
 }
 
@@ -387,7 +404,8 @@ let marks = "", drawn = {};
 const put = (el, name, html) => { if (drawn[name] === html && el.childNodes.length) return; drawn[name] = html; rewrite(el, html); };
 function render() {
   if (!view) return;
-  const { el, body, place } = view, mine = savedAs(place), jam = view.incident = T.draw(view.incident), open = !!(place || jam);
+  const { el, body, place } = view, mine = savedAs(place), jam = view.incident = T.draw(view.incident), open = !!(place || jam || view.route);
+  if (view.route) view.route = data.routes.find(r => r.key === view.route.key) || view.route;
   setHead(el, "Maps", data.waiting ? `${data.waiting} waiting for the computer` : "");
   linkTrouble(el, data.waiting ? `${data.waiting} change${data.waiting === 1 ? "" : "s"} to your places waiting for the computer` : "");
   put(el.querySelector(".af-rows"), "side", sideHtml());
@@ -413,6 +431,8 @@ function render() {
   body.classList.toggle("carded", !card.hidden);
   if (place) put(card, "card", cardHtml(place, mine, view, factsHtml(place, view.hours)));
   if (jam) put(card, "card", T.cardHtml(jam));
+  if (view.route) put(card, "card", R.cardHtml(view.route));
+  R.draw(view.route);
   const list = body.querySelector(".mv-list"), area = body.querySelector(".mv-area"), ev = near.kindOf() === "charging";
   const hide = !near.on() || open || !!view.searching, back = list.hidden && !hide;
   if (hide && !list.hidden) view.listTop = list.scrollTop;         // out of sight it forgets where it was scrolled
@@ -472,9 +492,11 @@ function click(e) {
   if (at("own")) return pick(data.places[at("own")]);
   if (at("recent")) return pick(data.recents[at("recent")], { kept: true });
   if (at("found")) return result(+at("found"));
+  if (at("route")) return openRoute(data.routes[at("route")]);
   if (at("give")) return askAddress(at("give"));
   const p = view.place, what = at("do");
   if (what === "close") return shut();
+  if (what === "directions" && view.route) return choose(view.route, () => { drawn.card = ""; render(); });
   if (!p || !what) return;
   const mine = savedAs(p);
   if (what === "hours") { view.hours = !view.hours; render(); }
