@@ -60,11 +60,17 @@ PdfSearchModel {
     }
     // Qt moves currentPage (where the current match is drawn) only when currentResult changes: the first match of a new
     // search is often result 0 again, so the page is set too
+    property bool showing: false
     function show(r) {
+        showing = true
         currentResult = r
         currentPage = pageOf(r)
+        showing = false
         moved()
     }
+    // Fedora 45's QtPdf (6.140) sets it to 0 itself as a new search resets the model, after the handlers here: by then the
+    // pages in sight have asked for their matches and one is shown. It is found again
+    onCurrentResultChanged: if (landed && !showing) { landed = false; land(false) }
 
     function recount() {
         found = rowCount()
