@@ -3,7 +3,7 @@
 line. A copy, move, compress or extract prints {"progress": bytes, "total": bytes, "name": …} as it goes; the last
 line is the result.
 A change's result carries "undo": the command that takes it back, as the window runs it for Undo and ⌘Z. What can't be
-done exits 1 with the reason on stderr, in words for the toast. What takes long (a copy, move, compress, extract …: LONG)
+done exits 1 with the reason on stderr, in words for the toast. What takes long (a copy, move, its undo, compress, extract …: LONG)
 runs on in a session of its own when the window closes (detached), its state in a record any window reads (jobs.py),
 and one that fails partway has "error" beside what it did, and its undo.
 
@@ -20,7 +20,7 @@ and one that fails partway has "error" beside what it did, and its undo.
   member-clean --slot SLOT     the slot's members gone
   extract-members ARCHIVE --into FOLDER NAME…   only those members (a folder with all in it)   undo: trash them
   trash PATH…                  to the trash                                  undo: restore
-  move-back NEW OLD …          each NEW back to OLD
+  move-back NEW OLD …          each NEW back to OLD                          stopped: move-back, of the rest
   restore ID…                  back from the trash (ID: its info file, as trash and trash-list give it)
   trash-list | trash-empty | delete ID…
   peek PATH [--long]           what the preview shows (--long: more of a text, for the big preview)
@@ -175,6 +175,17 @@ def pairs(flat):
     return [flat[i:i + 2] for i in range(0, len(flat), 2)]
 
 
+def moved_back(result):
+    """An undo that was stopped has the rest of itself as its undo; one that didn't take all back has the reason"""
+    rest, left = result.pop("rest", []), result["left"]
+    if rest:
+        result["undo"] = ["move-back", "--"] + [p for pair in rest for p in pair]
+    elif left:
+        result["error"] = result.get("why") or "Not undone: " + (
+            f"{left[0]} has" if len(left) == 1 else f"{len(left)} items have") + " changed since"
+    return result
+
+
 def run(a):
     v = a.verb
     if v in ("copy", "move"):
@@ -223,7 +234,7 @@ def run(a):
         trash_signal.told(a.paths, result)      # files.trashed (trash_signal.py, #3774)
         return with_undo(result)
     if v == "move-back":
-        return fsops.move_back(pairs(a.paths))
+        return moved_back(fsops.move_back(pairs(a.paths), progress))
     if v in ("offer-accept", "offer-back"):
         import chat_apply                       # only here: it brings Claude's conversation in
         if v == "offer-back":
@@ -375,7 +386,7 @@ def failed(a, why):
 
 FAILED = {"copy": "Not copied whole", "move": "Not moved whole", "drop": "Not dropped whole", "compress": "Not compressed",
           "extract": "Not extracted", "extract-members": "Not all extracted", "version-restore": "Not restored",
-          "offer-accept": "Not all changed"}
+          "offer-accept": "Not all changed", "move-back": "Not all moved back"}
 
 
 def over(a, result, why):
@@ -384,6 +395,9 @@ def over(a, result, why):
     window tells soon is a notification too, or the user takes a copy that isn't whole for done (#6171)"""
     if why and a.verb in ("copy", "move", "drop"):
         netdrives.not_whole(a.into)
+    elif why and a.verb == "move-back":
+        for folder in {os.path.dirname(p) for p in a.paths[1::2]}:
+            netdrives.not_whole(folder)
     if not _job:
         return
     if not _gone:

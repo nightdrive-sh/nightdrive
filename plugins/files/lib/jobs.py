@@ -13,7 +13,7 @@ import json, os, re, signal, sys, threading, time
 from pathlib import Path
 
 LABELS = {"copy": "Copying", "move": "Moving", "drop": "Moving", "compress": "Compressing", "extract": "Extracting",
-          "extract-members": "Extracting", "version-restore": "Restoring", "offer-accept": "Converting"}
+          "extract-members": "Extracting", "version-restore": "Restoring", "offer-accept": "Converting", "move-back": "Moving back"}
 EVERY = 1.0                  # s between a record's writes
 YOUNG = 2.0                  # s: one younger than this isn't told of, as in its own window (OpRun's showAfter)
 LOOK = 0.5                   # s between follow's looks
@@ -28,6 +28,12 @@ def folder():
     return Path(base) / "nightdrive/files/running"
 
 
+def _folder(paths):
+    """The folder they are all in, "" when they come from many"""
+    parents = {os.path.dirname(p) for p in paths}
+    return parents.pop() if len(parents) == 1 else ""
+
+
 def about(a):
     """What the row says it is of, from cli.py's arguments: OpJob.qml's about"""
     v = a.verb
@@ -39,8 +45,11 @@ def about(a):
         return {"what": os.path.basename(a.archive), "at": os.path.abspath(a.into or os.path.dirname(a.archive))}
     if v == "extract-members":
         return {"to": os.path.abspath(a.into), "from": a.archive}
-    parents = {os.path.dirname(p) for p in a.paths}
-    out = {"from": parents.pop() if len(parents) == 1 else ""}
+    if v == "move-back":                       # NEW OLD …: as Ops.qml's undo says it
+        new, old = a.paths[::2], a.paths[1::2]
+        out = {"from": _folder(new), "to": _folder(old)}
+        return out if out["to"] else {**out, "what": f"{len(new)} items"}
+    out = {"from": _folder(a.paths)}
     if v == "compress":
         return {**out, "what": a.name, "at": os.path.abspath(a.into)}
     return {**out, "to": os.path.abspath(a.into)}

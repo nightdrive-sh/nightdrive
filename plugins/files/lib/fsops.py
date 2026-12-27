@@ -6,7 +6,7 @@ commands and the window runs those (Ops.qml).
   copy pasted into its own folder does; a rename to a taken name is refused.
 - A move is a rename where it can be (same disk): exact, and its undo too. Across disks it is a copy, then the
   original goes.
-- A copy or move reports its progress (progress()), so a big one shows how far it is, and stops cleanly on SIGTERM
+- A copy or move, and a move back, reports its progress (progress()), so a big one shows how far it is, and stops cleanly on SIGTERM
   (its row's Stop): the file it was writing is removed, what was done stays done and is in the result for Undo.
 - Each item is written under a hidden name (".NAME.….part") and renamed to its own only once whole, so a copy cut
   short in any way (killed, logged out, a full disk) leaves nothing that looks finished. One that fails is removed;
@@ -493,42 +493,81 @@ def new(folder, name, is_dir):
     return {"made": [str(dst)]}
 
 
-def move_back(pairs):
+def _can_go_back(new_path, old):
+    return os.path.lexists(new_path) and not os.path.lexists(old) and old.parent.is_dir()
+
+
+def _to_copy(pairs):
+    """{new: bytes} of the pairs whose two places are on different disks: what move_back has to copy"""
+    out = {}
+    for new_path, old in pairs:
+        try:
+            if _can_go_back(new_path, old) and os.lstat(new_path).st_dev != os.stat(old.parent).st_dev:
+                out[new_path] = size_of(new_path)
+        except OSError:
+            pass                               # its turn says what is wrong
+    return out
+
+
+def _copy_back(new_path, old, prog):
+    """One moved back to another disk: copied whole under a hidden name first, so a failed copy leaves nothing at old"""
+    back = _copy_in(new_path, old.parent, prog, old.name)
+    if back != old:                            # old was taken meanwhile: the copy isn't where Undo meant it
+        remove(back)
+        return False
+    if changed(new_path, prog):                # saved into meanwhile: both stay, and Undo says it isn't undone
+        return False
+    try:
+        remove(new_path)
+    except OSError:
+        pass                                   # back at old, whole; what is left at new is the user's to see
+    return True
+
+
+def move_back(pairs, report=None):
     """The undo of a move or rename: each [new, old] back to old, if it is still at new and old is free.
-    {moved: [[old, new], …], left: [names not moved back]}, and why when one is still uploading."""
+    {moved: [[old, new], …], left: [names not moved back]}, and why when one is still uploading or couldn't be moved.
+    Stopped: {moved, left, stopped, rest: [the pairs not moved back]}."""
+    # The last first, across disks or not: one moved into a folder that was itself moved needs that order
+    todo = [(Path(n), Path(o)) for n, o in reversed(pairs)]
     moved, left, why = [], [], ""
-    for new_path, old in reversed(pairs):
-        new_path, old = Path(new_path), Path(old)
-        if not os.path.lexists(new_path) or os.path.lexists(old) or not old.parent.is_dir():
-            left.append(new_path.name)
+    prog, sizes = None, {}
+    for i, (new_path, old) in enumerate(todo):
+        if stopping():
+            break
+        if not _can_go_back(new_path, old):
+            left.append((new_path, old))
             continue
         try:
-            shift(new_path, old)
-        except Refused as e:
-            why = why or str(e)
-            left.append(new_path.name)
-            continue
-        except OSError as e:
-            if e.errno != errno.EXDEV or _can_leave(new_path):
-                left.append(new_path.name)
-                continue
-            # Across disks: copied whole under a hidden name first, so a failed copy leaves nothing at old
-            prog = Progress(0, None)
             try:
-                back = _copy_in(new_path, old.parent, prog, old.name)
-            except (OSError, Refused, Stopped):
-                left.append(new_path.name)
-                continue
-            if back != old:                   # old was taken meanwhile: the copy isn't where Undo meant it
-                remove(back)
-                left.append(new_path.name)
-                continue
-            if changed(new_path, prog):       # saved into meanwhile: both stay, and Undo says it isn't undone
-                left.append(new_path.name)
-                continue
-            try:
-                remove(new_path)
-            except OSError:
-                pass                          # back at old, whole; what is left at new is the user's to see
-        moved.append([str(old), str(new_path)])
-    return {"moved": moved, "left": left, **({"why": why} if why else {})}
+                shift(new_path, old)
+                ok = True
+            except OSError as e:
+                if e.errno != errno.EXDEV:
+                    raise
+                no = _can_leave(new_path)
+                if no:
+                    raise Refused(no)
+                if prog is None:               # counted only now: most undos are renames, over at once
+                    sizes = _to_copy(todo[i:])
+                    prog = Progress(sum(sizes.values()), report)
+                if new_path not in sizes:      # one disk, yet no rename (a bind mount)
+                    prog.total += size_of(new_path)
+                ok = _copy_back(new_path, old, prog)
+        except Stopped:
+            break
+        except (OSError, Refused) as e:
+            if stopping():                     # the wait for its uploads was cut by the stop
+                break
+            why = why or _why(new_path, e, "moved back")
+            ok = False
+        if ok:
+            moved.append([str(old), str(new_path)])
+        else:
+            left.append((new_path, old))
+    else:
+        return {"moved": moved, "left": [n.name for n, _ in left], **({"why": why} if why else {})}
+    # What couldn't go before the stop is in the rest too: the next try tells of it
+    rest = left + todo[i:]
+    return {"moved": moved, "left": [n.name for n, _ in rest], "stopped": True,
+            "rest": [[str(n), str(o)] for n, o in reversed(rest)]}

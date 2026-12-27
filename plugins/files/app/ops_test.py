@@ -7,6 +7,7 @@ it goes on, its row, Stop, end and Undo are any other window's, and an end nobod
 import json
 import os
 import sys
+import tempfile
 import unittest
 import zipfile
 from pathlib import Path
@@ -60,6 +61,7 @@ class Ops(draftapp.Base):
                     side: w ? w.sidebarShown : false })
             }
             function copy(from: string, into: string): void { instances.instances[0].ops.copy([from], into) }
+            function move(from: string, into: string): void { instances.instances[0].ops.move([from], into) }
             function extract(path: string): void { instances.instances[0].ops.extract(path) }
             function window(): void { shell.open("", "") }
             // As while a c still takes the clipboard: Files stays with no window
@@ -262,6 +264,48 @@ class Ops(draftapp.Base):
         self.assertEqual(self.rows(1)[0]["title"], "Extracting a.zip")
         self.assertTrue(until(lambda: self.read()["toast"] == "Extracted Out", 25), self.read())
         self.assertEqual(len(list((self.home / "Out").iterdir())), 6)
+        self.clean()
+
+    def undo_shut_in_the_middle(self):
+        """A folder moved to another disk, its Undo begun and the window closed; the folder where it was, and is"""
+        shm = Path("/dev/shm")
+        if not os.access(shm, os.W_OK) or shm.stat().st_dev == self.home.stat().st_dev:
+            self.skipTest("no other disk to write to (/dev/shm)")
+        d = tempfile.TemporaryDirectory(dir=shm)
+        self.addCleanup(d.cleanup)
+        a, there = self.photos("A", 8), Path(d.name) / "A"
+        self.start()
+        self.ipc("move", str(a), d.name)
+        self.assertTrue(until(lambda: self.read()["toast"] == "Moved A", 25), self.read())
+        self.assertFalse(a.exists())
+        self.ipc("undo")
+        row = self.rows(1)[0]
+        self.assertEqual((row["title"], row["stop"]), ("Moving back to Home", True))
+        self.assertTrue(until(lambda: " %" in self.read()["rows"][0]["status"]), self.read())
+        self.ipc("shut")
+        self.proc.wait(10)
+        self.start()
+        self.assertEqual(self.rows(1)[0]["title"], "Moving back to Home")
+        return a, there
+
+    def test_an_undo_between_disks_goes_on_too(self):
+        a, there = self.undo_shut_in_the_middle()
+        self.assertTrue(until(lambda: self.read()["toast"] == "Undone: moved back A", 25), self.read())
+        self.assertEqual(len(list(a.iterdir())), 8)
+        self.assertFalse(there.exists())
+        self.assertEqual(self.records(), [])
+        self.clean()
+
+    def test_an_undo_stopped_by_the_next_window_can_go_on(self):
+        a, there = self.undo_shut_in_the_middle()
+        self.ipc("stop", "0")
+        self.assertTrue(until(lambda: self.read()["toast"] == "Stopped: A not moved back"), self.read())
+        self.assertFalse(a.exists())
+        self.assertEqual(len(list(there.iterdir())), 8)
+        self.ipc("undo")
+        self.assertTrue(until(lambda: self.read()["toast"] == "Undone", 25), self.read())
+        self.assertEqual(len(list(a.iterdir())), 8)
+        self.assertFalse(there.exists())
         self.clean()
 
     def test_the_other_windows_show_it_and_take_it_over(self):

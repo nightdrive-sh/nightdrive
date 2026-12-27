@@ -88,10 +88,17 @@ QtObject {
         undos = undos.concat([step]).slice(-undoDepth)
         app.offer(said, () => undo(step), danger)
     }
+    // What a move-back is of, as jobs.py's about: NEW OLD …
+    function backOf(pairs) {
+        const now = pairs.filter((p, i) => i % 2 === 0), to = from(pairs.filter((p, i) => i % 2 === 1))
+        return to ? { to: to, from: from(now) } : { what: now.length + " items", from: from(now) }
+    }
     function undo(which) {
         const step = which || undos[undos.length - 1]
         if (!step) { app.say("Nothing to undo"); return }
         undos = undos.filter(x => x !== step)
+        // Between disks it copies all back, which takes as long as the move did: a row, a Stop and an end as a move's (#6174)
+        if (step.undo[0] === "move-back") { change(step.undo, "Moving back", backOf(step.undo.slice(2)), "Undone"); return }
         run(step.undo, (d, why) => {
             const left = d && d.left && d.left.length ? d.left : []
             app.say(!d ? why : left.length && d.why ? d.why : left.length ? "Not undone: " + left.join(", ") + " has changed since" : "Undone", !d || left.length > 0)

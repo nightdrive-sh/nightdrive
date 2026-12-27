@@ -177,6 +177,8 @@ class Cli(unittest.TestCase):
         (self.a / "note.txt").write_text("new one in its place")
         back = self.cli(*d["undo"])
         self.assertEqual(back["left"], ["renamed.txt"])
+        self.assertEqual(back["error"], "Not undone: renamed.txt has changed since")
+        self.assertNotIn("undo", back)
         self.assertEqual((self.a / "note.txt").read_text(), "new one in its place")
 
     def test_new_file_and_folder(self):
@@ -368,8 +370,39 @@ class Partway(unittest.TestCase):
             with mock.patch.object(fsops, "_copy_file", broken):
                 back = fsops.move_back(r["moved"])
         self.assertEqual(back["left"], ["first.txt"])
+        self.assertIn("Input/output error", back["why"])
         self.assertEqual(names(self.src), [])
         self.assertEqual((self.dst / "first.txt").read_text(), "first")
+
+    def test_a_move_back_across_disks_tells_how_far_and_stops_with_the_rest(self):
+        for n in ("second.txt", "third.txt"):
+            (self.src / n).write_text(n)
+        with other_disk(self.dst), mock.patch.object(fsops, "TICK", 0):
+            r = fsops.move([self.src / n for n in ("first.txt", "second.txt", "third.txt")], self.dst)
+            told = []
+
+            def report(done, total, name):
+                told.append((done, total, name))
+                fsops._stop = name == "second.txt"
+            back = fsops.move_back(r["moved"], report)       # the last first: stopped in the second
+            fsops._stop = False
+            self.assertEqual([t[2] for t in told], ["third.txt", "second.txt"])
+            self.assertTrue(back["stopped"])
+            self.assertEqual(back["rest"], r["moved"][:2])
+            self.assertEqual(names(self.src), ["third.txt"])
+            self.assertEqual(names(self.dst), ["first.txt", "second.txt"])
+            self.assertEqual(fsops.move_back(back["rest"])["left"], [])
+        self.assertEqual(names(self.src), ["first.txt", "second.txt", "third.txt"])
+        self.assertEqual(names(self.dst), [])
+
+    def test_a_move_back_keeps_its_order_across_disks(self):
+        """A folder renamed, then a file in it moved to another disk: the file has to be back before the folder's name is"""
+        old, new = self.src / "old", self.src / "new"
+        old.mkdir(); (old / "f").write_text("f")
+        with other_disk(self.dst):
+            pairs = fsops.rename(old, "new")["moved"] + fsops.move([new / "f"], self.dst)["moved"]
+            self.assertEqual(fsops.move_back(pairs)["left"], [])
+        self.assertEqual((old / "f").read_text(), "f")
 
     def test_remove_takes_read_only_folders(self):
         t = self.src / "t"

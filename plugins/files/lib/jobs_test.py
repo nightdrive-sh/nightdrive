@@ -157,6 +157,9 @@ sys.exit(cli.main(sys.argv[1:]))
         self.assertEqual(of("extract-members", "/a/b.zip", "--into", "/x", "m"), {"to": "/x", "from": "/a/b.zip"})
         self.assertEqual(of("version-restore", "s", "/a/f"), {"what": "f", "at": "/a"})
         self.assertEqual(of("offer-accept", "i", "all"), {"what": "pictures", "count": "pictures"})
+        self.assertEqual(of("move-back", "--", "/x/1", "/a/1", "/x/2", "/a/2"), {"from": "/x", "to": "/a"})
+        self.assertEqual(of("move-back", "--", "/x/1", "/a/1", "/x/2", "/b/2"), {"from": "/x", "to": "", "what": "2 items"})
+        self.assertEqual(of("move-back", "--", "/x/1"), {"from": "/x", "to": "", "what": "1 items"})     # refused then, in words
         self.assertEqual(set(jobs.LABELS), set(cli.FAILED))
 
 
