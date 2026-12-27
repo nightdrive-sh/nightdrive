@@ -29,6 +29,15 @@ greetd_on() {
 greeter_files() {
   [[ -f /etc/greetd/greeter.sh && -f /etc/greetd/greeter/shell.qml ]] || "$here/install.sh" >/dev/null
 }
+# The lock's PAM service. On a Fedora whose login asks for a finger first (a PC with a reader; locks.sh: asks_finger), with
+# password-auth in login's place: the finger alone would open the first lock and leave the keyring closed. A substack, as
+# in login itself: included, its pam_unix would end the stack before the keyring
+lock_service() (
+  set +eu
+  . "$here/../hypr/scripts/locks.sh"
+  if asks_finger; then sed -E 's/^auth( +)include +login$/auth\1substack     password-auth/' "$here/nightdrive-lock.pam"
+  else cat "$here/nightdrive-lock.pam"; fi
+)
 text_login() {
   command -v agreety >/dev/null || { echo "greetd isn't installed: sudo dnf install greetd greetd-selinux" >&2; exit 1; }
   # The first comment line is how config/greeter/install.sh tells this config apart, and leaves it as it is.
@@ -53,7 +62,7 @@ case "${1:-}" in
        greeter_files
        greetd_on
        user=${SUDO_USER:-$USER}
-       sudo install -m 0644 "$here/nightdrive-lock.pam" "$PAM"
+       lock_service | sudo install -m 0644 /dev/stdin "$PAM"
        { cat "$here/config.toml"
          printf '\n# Autologin at boot (switch.sh autologin): the session starts locked (hypr/hyprland.lua, greeter/lock.qml)\n'
          # Output off the text console, as in greeter.sh

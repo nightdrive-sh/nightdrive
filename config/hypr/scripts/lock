@@ -60,7 +60,7 @@ close_once_secure() {
   done
 }
 (( ${#replaced[@]} )) && close_once_secure &
-pam=login; [[ -e /etc/pam.d/nightdrive-lock ]] && pam=nightdrive-lock   # it also opens the keyring (switch.sh autologin)
+pam=$(lock_pam)
 quick=1; [[ $1 == --boot ]] && quick=
 # A screensaver running as the lock comes (the idle lock): the lock goes on with the same one (lock.qml), by its style name
 saving=0
@@ -73,21 +73,29 @@ locked_hint() {
   timeout 2 busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session \
     SetLockedHint b "$1" >/dev/null 2>&1
 }
-# hyprlock with the finger too: its own config and the reader. Only when the reader answers at once and has tries left:
-# hyprlock asks for it on the thread that reads the keys, so a reader that hangs would hold the password up
+# Whether hyprlock takes the finger too. Only when the reader answers at once and there are no misses behind: hyprlock asks
+# for it on the thread that reads the keys, so a reader that hangs would hold the password up
 hyprlock_finger() {
-  local tries by
+  local tries
   finger_ready || return 1
   tries=$(cat "$LOCK_FINGER_TRIES" 2>/dev/null) && [[ $tries != 0 ]] && return 1
   timeout 2 busctl call net.reactivated.Fprint /net/reactivated/Fprint/Manager net.reactivated.Fprint.Manager \
-    GetDefaultDevice >/dev/null 2>&1 || return 1
-  by=$(finger_password)
-  cat > "$LOCK_RUNTIME/nightdrive-hyprlock.conf" <<CONF
+    GetDefaultDevice >/dev/null 2>&1
+}
+# Its own config, with a PAM service that doesn't ask for the finger before the password; with "finger" the reader too
+hyprlock_conf() {
+  local module=hyprlock; asks_finger && module=password-auth
+  cat <<CONF || return
 source = $HOME/.config/hypr/hyprlock.conf
 auth {
     pam {
-        module = ${by:-hyprlock}
+        module = $module
     }
+}
+CONF
+  [[ $1 == finger ]] || return 0
+  cat <<CONF
+auth {
     fingerprint {
         enabled = true
         ready_message = or $(finger_name)
@@ -116,8 +124,10 @@ fallback() {
   local was; was=$(loginctl show-session auto -p LockedHint --value 2>/dev/null)
   locked_hint true
   local st=1 opts=(--grace 0 --immediate-render --no-fade-in)   # no grace: a moved pointer must not unlock
-  if hyprlock_finger; then hyprlock "${opts[@]}" --config "$LOCK_RUNTIME/nightdrive-hyprlock.conf"; st=$?; fi
-  # Without the finger, or when it failed with it
+  local conf=$LOCK_RUNTIME/nightdrive-hyprlock.conf
+  if hyprlock_finger && hyprlock_conf finger > "$conf"; then hyprlock "${opts[@]}" --config "$conf"; st=$?; fi
+  # Without the finger, or when it failed with it; then with nothing of ours in the way
+  if (( st != 0 )) && asks_finger && hyprlock_conf > "$conf"; then hyprlock "${opts[@]}" --config "$conf"; st=$?; fi
   (( st == 0 )) || { hyprlock "${opts[@]}"; st=$?; }
   # Still locked only if a lock was secure before: with none, the desktop is open and mustn't be told to be locked
   (( st == 0 )) || [[ $was == yes ]] || locked_hint false
@@ -134,7 +144,7 @@ starts=()
 [[ -z $1 || ( $1 == --replace && ${#replaced[@]} -eq 0 ) ]] && { "$HOME/.config/hypr/scripts/sounds" event lock >/dev/null 2>&1 & }
 while :; do
   NIGHTDRIVE_LOCK_PAM=$pam NIGHTDRIVE_LOCK_QUICK=$quick NIGHTDRIVE_LOCK_SAVING=$saving \
-    NIGHTDRIVE_LOCK_FINGER=$(finger_name) NIGHTDRIVE_LOCK_FINGER_PASSWORD=$(finger_password) qs -p "$HOME/.config/greeter/lock.qml"
+    NIGHTDRIVE_LOCK_FINGER=$(finger_name) qs -p "$HOME/.config/greeter/lock.qml"
   status=$?
   saving=0
   # Unlocked: lock.qml quits once the compositor has it

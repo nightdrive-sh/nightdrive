@@ -119,7 +119,7 @@ class SleepTest(unittest.TestCase):
         finally:
             fp.time.clock_gettime, fp.time.sleep, fp.os.execv = real
         self.assertEqual(waits, [fp.SLEEP_POLL] * 2)
-        self.assertEqual(ran, [(sys.executable, [sys.executable, "-I", os.path.join(HERE, "fingerprint.py")])])
+        self.assertEqual(ran, [(sys.executable, [sys.executable, "-I", os.path.join(HERE, "fingerprint.py"), *sys.argv[1:]])])
 
 
 def pam_works():
@@ -171,8 +171,10 @@ class PamTest(unittest.TestCase):
         self.stack("exec sleep 30\n")
         child = (f"import sys; sys.path.insert(0, {HERE!r}); import fingerprint as f, functools; "
                  f"f.authenticate = functools.partial(f.authenticate, service='finger-test', confdir={self.dir!r}); f.main()")
+        gone = subprocess.run([sys.executable, "-c", child, "1"], timeout=5, env=dict(os.environ, XDG_RUNTIME_DIR=self.dir))
+        self.assertEqual(gone.returncode, 0)    # the lock had gone before it got to start
         lock = subprocess.Popen([sys.executable, "-c",
-                                 "import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', sys.argv[1]]); "
+                                 "import os, subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', sys.argv[1], str(os.getpid())]); "
                                  "print(p.pid, flush=True); time.sleep(60)", child],
                                 stdout=subprocess.PIPE, text=True, env=dict(os.environ, XDG_RUNTIME_DIR=self.dir))
         with lock.stdout:

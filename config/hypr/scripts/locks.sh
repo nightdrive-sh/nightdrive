@@ -41,14 +41,24 @@ finger_ready() {
   [[ -e $LOCK_RUNTIME/nightdrive-apps-started ]] || return 1
   grep -Eqs '^-?auth[[:space:]].*pam_fprintd\.so' "$LOCK_PAM_DIR/fingerprint-auth" && ! grep -Eqs '^-?auth[[:space:]].*pam_faillock\.so' "$LOCK_PAM_DIR/fingerprint-auth"
 }
-# The PAM service for the password while a finger is enrolled, where the lock's own would ask for the finger first: Fedora's
-# system-auth does, for up to 30 s with the password already typed. password-auth is the same without it. "" on Aurora,
-# whose system-auth keeps the finger to sudo and polkit, so the lock's own stays
-finger_password() {
-  finger_ready || return 0
-  grep -Eqs '^-?auth[[:space:]].*pam_fprintd\.so' "$LOCK_PAM_DIR/system-auth" || return 0
-  grep -Eqs '^-?auth[[:space:]].*pam_succeed_if\.so service notin ' "$LOCK_PAM_DIR/system-auth" && return 0
-  grep -Eqs '^-?auth[[:space:]].*pam_unix\.so' "$LOCK_PAM_DIR/password-auth" && echo password-auth
+# Fedora's system-auth asks for the finger itself, before it looks at the password: for up to 30 s with one enrolled, and
+# at the first lock too. Not Aurora's, which keeps the finger to sudo and polkit. A smart card's lines need system-auth
+asks_finger() {
+  local f=$LOCK_PAM_DIR/system-auth
+  grep -Eqs '^-?auth[[:space:]].*pam_fprintd\.so' "$f" || return 1
+  grep -Eqs '^-?auth[[:space:]].*(pam_succeed_if\.so service notin |pam_pkcs11|cert_auth)' "$f" && return 1
+  grep -Eqs '^-?auth[[:space:]].*pam_unix\.so' "$LOCK_PAM_DIR/password-auth"
+}
+# The PAM service that checks the lock's password: nightdrive-lock (greeter/switch.sh autologin), which opens the keyring
+# too, else login. Where that would ask for the finger first, password-auth, the same without it. An older nightdrive-lock
+# has login in it: at the first lock it stays, for the keyring, until `nightdrive update` puts the new one in
+lock_pam() {
+  local own=$LOCK_PAM_DIR/nightdrive-lock
+  if [[ ! -e $own ]]; then
+    if asks_finger; then echo password-auth; else echo login; fi
+  elif [[ -e $LOCK_RUNTIME/nightdrive-apps-started ]] && asks_finger && grep -Eqs '^auth[[:space:]]+include[[:space:]]+login' "$own"; then
+    echo password-auth
+  else echo nightdrive-lock; fi
 }
 # What the prompt calls the reader; "" when only the password opens the lock
 finger_name() {

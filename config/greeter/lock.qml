@@ -125,9 +125,6 @@ ShellRoot {
     function submit(pw) {
         if (busy) return
         busy = true; message = ""; pending = pw
-        // With a finger enrolled, Fedora's login asks for it itself, for up to 30 s before it looks at the password
-        // (locks.sh: finger_password). Here, as the service can't be changed while it runs
-        pam.config = (fingerAuth.enrolled && Quickshell.env("NIGHTDRIVE_LOCK_FINGER_PASSWORD")) || pamService
         if (!pam.start()) fail("Can't check the password")
     }
     function fail(msg) { busy = false; pending = ""; message = msg }
@@ -172,8 +169,11 @@ ShellRoot {
         wanted: !root.unlocked && !root.saving && (root.preview || lock.secure)
         onMatched: {
             pam.abort()
-            // Touching the reader is no input to Hyprland, which would leave a screen that is off dark
-            if (!root.preview) Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({action = "on"})'])
+            // Touching the reader is no input to Hyprland and hypridle, which would leave the screen off or dimmed
+            if (!root.preview) {
+                Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({action = "on"})'])
+                Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/brightness", "screen", "undim"])
+            }
             root.unlock()
         }
         onMissed: last => {

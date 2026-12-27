@@ -32,7 +32,8 @@ cat "$FAKE/$f"
     # The lock: its environment to $FAKE/qs, then the next exit code from $FAKE/exits (none left: 0, an unlock).
     # With $FAKE/secure it logs that it is secure and stays until $FAKE/until names a file that exists.
     "qs": r"""#!/bin/bash
-echo "PAM=${NIGHTDRIVE_LOCK_PAM:+set} QUICK=$NIGHTDRIVE_LOCK_QUICK SAVING=$NIGHTDRIVE_LOCK_SAVING${NIGHTDRIVE_LOCK_FINGER:+ FINGER=$NIGHTDRIVE_LOCK_FINGER}${NIGHTDRIVE_LOCK_FINGER_PASSWORD:+ BY=$NIGHTDRIVE_LOCK_FINGER_PASSWORD}" >> "$FAKE/qs"
+echo "$NIGHTDRIVE_LOCK_PAM" >> "$FAKE/pam"
+echo "PAM=${NIGHTDRIVE_LOCK_PAM:+set} QUICK=$NIGHTDRIVE_LOCK_QUICK SAVING=$NIGHTDRIVE_LOCK_SAVING${NIGHTDRIVE_LOCK_FINGER:+ FINGER=$NIGHTDRIVE_LOCK_FINGER}" >> "$FAKE/qs"
 echo $$ > "$FAKE/child"
 if [ -e "$FAKE/secure" ]; then
   mkdir -p "$XDG_RUNTIME_DIR/quickshell/by-pid/$$"
@@ -236,18 +237,61 @@ class LockTest(unittest.TestCase):
         self.lock()
         self.assertTrue(self.starts()[0].endswith(" FINGER=Fingerprint"))
 
-    def test_the_password_isnt_kept_waiting_for_the_finger(self):
-        # Fedora's system-auth asks for the finger first; Aurora's only for sudo and polkit
-        asks = "auth        sufficient     pam_fprintd.so\n"
-        guard = "auth        [success=1 default=ignore]    pam_succeed_if.so service notin sudo:sudo-i:polkit-1 quiet\n"
+    ASKS = "auth        sufficient     pam_fprintd.so\n"      # Fedora's system-auth asks for the finger first
+    GUARD = "auth        [success=1 default=ignore]    pam_succeed_if.so service notin sudo:sudo-i:polkit-1 quiet\n"  # Aurora's
+
+    def system(self, system_auth, own=None):
         self.write("password-auth", "auth        sufficient     pam_unix.so nullok\n")
-        for system, by in ((asks, " BY=password-auth"), (guard + asks, ""), ("auth sufficient pam_unix.so\n", "")):
-            with self.subTest(system=system):
-                self.write("qs", "")
-                self.write("system-auth", system)
-                self.finger()
+        self.write("system-auth", system_auth)
+        if own is not None: self.write("nightdrive-lock", own)
+
+    def test_the_password_isnt_kept_waiting_for_the_finger(self):
+        login, new = "auth       include      login\n", "auth       substack     password-auth\n"
+        for system, own, unlocked, service in (
+                (self.ASKS, None, True, "password-auth"), (self.GUARD + self.ASKS, None, True, "login"),
+                ("auth sufficient pam_unix.so\n", None, True, "login"),
+                ("auth sufficient pam_sss.so try_cert_auth\n" + self.ASKS, None, True, "login"),
+                (self.ASKS, login, True, "password-auth"), (self.ASKS, login, False, "nightdrive-lock"),
+                (self.ASKS, new, True, "nightdrive-lock"), (self.ASKS, new, False, "nightdrive-lock"),
+                (self.GUARD + self.ASKS, login, True, "nightdrive-lock")):
+            with self.subTest(system=system, own=own, unlocked=unlocked):
+                for f in (os.path.join(self.fake, "nightdrive-lock"), os.path.join(self.run_dir, "nightdrive-apps-started")):
+                    if os.path.exists(f): os.remove(f)
+                self.write("pam", "")
+                self.system(system, own)
+                self.finger("", unlocked=unlocked)      # with-faillock and the like: whether a finger may open or not
                 self.lock()
-                self.assertEqual(self.starts(), ["PAM=set QUICK=1 SAVING=0 FINGER=Touch ID" + by])
+                self.assertEqual(self.read("pam"), service + "\n")
+
+    def test_the_installed_service_opens_the_keyring_without_the_finger(self):
+        switch = os.path.join(os.path.dirname(SCRIPT), "../../greeter/switch.sh")
+        with open(switch) as f:
+            body = re.search(r"^lock_service\(\) \(.*?^\)$", f.read(), re.M | re.S).group()
+        with open(os.path.join(os.path.dirname(switch), "nightdrive-lock.pam")) as f:
+            shipped = f.read()
+        for system, same in ((self.ASKS, False), (self.GUARD + self.ASKS, True), ("auth sufficient pam_unix.so\n", True)):
+            with self.subTest(system=system):
+                self.system(system)
+                out = subprocess.run(["bash", "-euo", "pipefail", "-c", body + "\nlock_service"], capture_output=True,
+                                     text=True, env=dict(self.env, here=os.path.dirname(switch))).stdout
+                if same: self.assertEqual(out, shipped)
+                else:
+                    auth = [line.split()[1:3] for line in out.splitlines() if line.startswith("auth")]
+                    self.assertEqual(auth[0], ["substack", "password-auth"])
+                    self.assertIn("pam_gnome_keyring.so", out)
+
+    def test_hyprlock_doesnt_keep_the_password_waiting(self):
+        # After misses hyprlock comes without the reader, and its own PAM mustn't ask for the finger either
+        self.finger()
+        self.system(self.ASKS)
+        self.tries(5)
+        self.write("exits", "1\n" * 10)
+        self.assertEqual(self.lock(), 0)
+        with open(os.path.join(self.run_dir, "nightdrive-hyprlock.conf")) as f:
+            conf = f.read()
+        self.assertIn("module = password-auth", conf)
+        self.assertNotIn("fingerprint", conf)
+        self.assertEqual(len(self.read("hyprlock-ran").splitlines()), 1)
 
     def test_only_the_password_opens_an_autologin_start(self):
         # Its password opens the keyring. One that dies and is started again, too

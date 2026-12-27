@@ -15,9 +15,6 @@ Scope {
     readonly property bool listening: name !== "" && wanted
     // The reader waits for a finger now
     property bool ready: false
-    // There may be one to wait for: until the reader's side ends a wait without having asked for a finger
-    property bool enrolled: name !== ""
-    property bool asked: false
     signal matched()
     signal missed(bool last)    // last: too many, the password only until the unlock
 
@@ -25,13 +22,11 @@ Scope {
 
     Process {
         running: finger.listening
-        command: ["python3", "-I", Quickshell.shellDir + "/fingerprint.py"]
+        command: ["python3", "-I", Quickshell.shellDir + "/fingerprint.py", String(Quickshell.processId)]
         stdout: SplitParser {
             onRead: line => {
                 if (!finger.listening) return    // one said as it was being stopped
                 finger.ready = line === "wait" || (line === "miss" && finger.ready)
-                if (line === "wait") finger.asked = finger.enrolled = true
-                else if (line === "off" && !finger.asked) finger.enrolled = false
                 if (line === "match") finger.matched()
                 else if (line === "miss") finger.missed(false)
                 else if (line === "locked") finger.missed(true)

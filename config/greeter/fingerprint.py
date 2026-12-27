@@ -177,7 +177,7 @@ def watch_sleep():
     before = asleep()
     while asleep() - before < 1:
         time.sleep(SLEEP_POLL)
-    os.execv(sys.executable, [sys.executable, "-I", os.path.abspath(__file__)])
+    os.execv(sys.executable, [sys.executable, "-I", os.path.abspath(__file__), *sys.argv[1:]])
 
 
 def say(line):
@@ -185,10 +185,10 @@ def say(line):
 
 
 def main():
-    # The lock killed (hypr/scripts/lock --replace) or crashed: the reader is let go for the next one's
-    parent = os.getppid()
+    # The lock killed (hypr/scripts/lock --replace) or crashed: the reader is let go for the next one's. Its pid comes as
+    # the argument, as it may be gone by now: python was starting, or watch_sleep's exec had cleared the signal
     ctypes.CDLL(None).prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
-    if os.getppid() != parent or parent == 1:
+    if sys.argv[1:] != [str(os.getppid())]:
         return
     threading.Thread(target=watch_sleep, daemon=True).start()
     run(authenticate, Tries(), say, lambda: os._exit(0))
