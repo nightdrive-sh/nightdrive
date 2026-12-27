@@ -1,10 +1,10 @@
 # Nightdrive on a PC
 
-Nightdrive runs on an x86_64 PC with a minimal **Fedora 44**. The installer recognises the machine and prints it first,
+Nightdrive runs on an x86_64 PC with a minimal **Fedora 44 or 45**. The installer recognises the machine and prints it first,
 e.g. `Machine: PC (x86_64, graphics: nvidia, keyboard: fi)`.
 
-1. Download Fedora 44's **Everything netinstall** image for x86_64 from [fedoraproject.org/misc](https://fedoraproject.org/misc/)
-   (Fedora 44, because the Hyprland COPR builds for that release) and write it to a USB stick (Fedora Media Writer, or
+1. Download Fedora 45's (or 44's) **Everything netinstall** image for x86_64 from [fedoraproject.org/misc](https://fedoraproject.org/misc/)
+   (these two, because the Hyprland COPR builds for them) and write it to a USB stick (Fedora Media Writer, or
    `dd`).
 2. Boot it and, in the installer:
    - **Keyboard** and **Language**: the layout you pick is the one Nightdrive uses, also on its login screen; the
@@ -14,7 +14,7 @@ e.g. `Machine: PC (x86_64, graphics: nvidia, keyboard: fi)`.
    - **User Creation**: your user, with *Make this user administrator* ticked.
 3. Reboot, log in on the text console and install as in [Install](install.md).
 
-Fedora 44 KDE works too, KDE staying as a fallback.
+Fedora KDE works too, KDE staying as a fallback.
 
 ## What Nightdrive sets up on a PC
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sets up this environment on Fedora 44: Fedora Asahi Remix's Minimal image on an Apple Silicon Mac (aarch64), the
+# Sets up this environment on Fedora 44 or 45: Fedora Asahi Remix's Minimal image on an Apple Silicon Mac (aarch64), the
 # netinstall's "Fedora Custom Operating System" on a PC (x86_64) or in a virtual machine, or the KDE edition of
 # either (installs from before 25.10.2026: KDE stays, as a fallback session). Nightdrive adds what it needs
 # (packages.txt and the machine's packages-pc.txt or packages-asahi.txt) instead of removing a desktop's apps. Which
@@ -86,11 +86,11 @@ done
 
 # --- What would fail halfway, or go to the wrong home, stops here, before anything is changed ---
 (( EUID )) || die "Run this as your own user, not root: sudo asks for the password when it's needed."
-command -v dnf >/dev/null || die "Nightdrive installs on Fedora 44 (dnf not found)."
+command -v dnf >/dev/null || die "Nightdrive installs on Fedora 44 or 45 (dnf not found)."
 [[ ! -e /run/ostree-booted ]] || die "This is an atomic Fedora (Silverblue, Kinoite…): its system can't be changed the way Nightdrive needs." \
-  "Use a regular Fedora 44: https://nightdrive.sh"
+  "Use a regular Fedora 44 or 45: https://nightdrive.sh"
 os_name=$(. /etc/os-release; echo "$PRETTY_NAME"); wrong_version=0
-[[ $(. /etc/os-release; echo "$ID $VERSION_ID") == @(fedora|fedora-asahi-remix)" 44" ]] || wrong_version=1
+[[ $(. /etc/os-release; echo "$ID $VERSION_ID") == @(fedora|fedora-asahi-remix)" "@(44|45) ]] || wrong_version=1
 
 pkgs() { grep -vE '^\s*(#|$)' "$1" | tr '\n' ' '; }
 # packages.txt's for this machine (config/system/packages): without tuned-ppd where TLP or power-profiles-daemon has its

@@ -91,7 +91,7 @@ main() {
     if [[ $a == --dev ]]; then branch=dev; else args+=("$a"); fi
   done
   (( EUID )) || die "Run this as your own user, not root: sudo asks for the password when it's needed."
-  command -v dnf >/dev/null || die "Nightdrive installs on Fedora 44 (dnf not found)."
+  command -v dnf >/dev/null || die "Nightdrive installs on Fedora 44 or 45 (dnf not found)."
 
   # The pipe is curl's: install.sh asks its questions only when its input is a terminal, so give it the terminal.
   # Without one (a script, ssh without -t) it doesn't ask and installs the defaults, as install.sh does then.

@@ -5,7 +5,7 @@ On [a computer that fits](requirements.md): a PC, an Apple Silicon Mac or a virt
 
 ## The one-line install
 
-On a fresh Fedora 44, logged in as your user on its text console, with a network connection:
+On a fresh Fedora 44 or 45, logged in as your user on its text console, with a network connection:
 
 ```sh
 nmcli device wifi connect "Network name" --ask   # on Wi-Fi; a cable needs nothing

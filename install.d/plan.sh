@@ -25,7 +25,7 @@ show_plan() {
   else adds="no packages: they are all here already"; fi
   apps=$(chosen_names app); other=$(chosen_names other)
   printf '\n%sNightdrive installer%s: %s\n' "$c_head" "$c_0" "$machine_desc"
-  (( wrong_version )) && warn "Made for Fedora 44; this is $os_name. It may not work here."
+  (( wrong_version )) && warn "Made for Fedora 44 and 45; this is $os_name. It may not work here."
   title "What happens"
   row "Adds" "$adds" \
     ${apps:+"Nightdrive's apps: $apps"} ${other:+"and: $other"}

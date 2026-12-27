@@ -75,7 +75,7 @@ what Claude reads goes to Anthropic ([Claude and your desktop](docs/claude.md)).
 
 ## Install
 
-A PC, an Apple Silicon Mac or a virtual machine with a minimal Fedora 44 ([Requirements](docs/requirements.md)). Logged
+A PC, an Apple Silicon Mac or a virtual machine with a minimal Fedora 44 or 45 ([Requirements](docs/requirements.md)). Logged
 in on its text console, with a network connection:
 
 ```sh

@@ -1,9 +1,9 @@
 # Trying Nightdrive in a virtual machine
 
-The easiest way to try Nightdrive without touching your own system: install it in a Fedora 44 virtual machine on the
+The easiest way to try Nightdrive without touching your own system: install it in a Fedora 44 or 45 virtual machine on the
 computer you already have, Mac or PC.
 
-1. Download Fedora 44's **Everything netinstall** image from [fedoraproject.org/misc](https://fedoraproject.org/misc/):
+1. Download Fedora 45's (or 44's) **Everything netinstall** image from [fedoraproject.org/misc](https://fedoraproject.org/misc/):
    **aarch64** for an Apple Silicon Mac, **x86_64** for a PC.
 2. Make a VM with at least 4 GB of memory (8 GB is better) and **3D acceleration** on: Hyprland needs a GPU, and without
    one the desktop doesn't start.
