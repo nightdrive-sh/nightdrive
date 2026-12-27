@@ -145,6 +145,8 @@ FloatingWindow {
     readonly property var rows: pickBar.narrow(trashShown ? trashRows : inArchive ? archive.rows : searching ? search.rows : folder.rows)
     // The rows are the folder's on show: false for a moment after a step to another one, while it is read (ColumnView)
     readonly property bool fresh: trashShown || inArchive || searching || folder.readPath === path
+    readonly property bool waiting: !trashShown && !inArchive && !searching && folder.waiting  // its network drive doesn't answer
+    readonly property alias drive: folder.drive
     readonly property bool gone: !trashShown && !inArchive && !searching && folder.gone     // the folder isn't there (EmptyNote)
 
     property int current: -1

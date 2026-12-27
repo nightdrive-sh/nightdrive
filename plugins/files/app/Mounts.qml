@@ -5,19 +5,46 @@ import Quickshell.Io
 
 // Tells when something is mounted or unmounted (a stick, a network drive), so the sidebar's places are read again
 // (Places): one findmnt for all of Files' windows, which sleeps until the kernel says so, and ends with
-// Files however that ends (setpriv).
+// Files however that ends (setpriv). It also knows where the network drives are (driveOf), from the kernel's own list:
+// asking the folder itself is the call that waits when a drive doesn't answer (#6171).
 Singleton {
     id: root
     signal changed()
+    // The mount points whose every call may wait for a server or another program: FUSE's (rclone's, sshfs's, GVfs's;
+    // not the document portal's) and the kernel's network ones
+    property var drives: []
+    readonly property var remote: /^(fuse\.(?!portal$).+|nfs4?|cifs|smb3|smbfs|9p|davfs|ceph|afs|autofs)$/
+    // The drive's mount point when reading the folder path asks one: a folder on it, or the one the mount point is in,
+    // whose listing asks the mount point too; "" for any other
+    function driveOf(path) {
+        const p = path.replace(/\/+$/, "") || "/"
+        return drives.find(d => p === d || p.startsWith(d + "/")) || drives.find(d => d.slice(0, d.lastIndexOf("/")) === (p === "/" ? "" : p)) || ""
+    }
+    function look() {
+        const out = []
+        for (const line of table.text().split("\n")) {
+            const f = line.split(" ")
+            if (f.length > 2 && remote.test(f[2])) out.push(f[1].replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8))))
+        }
+        out.sort()
+        if (JSON.stringify(out) !== JSON.stringify(drives)) drives = out
+    }
+    readonly property FileView table: FileView {
+        path: "/proc/self/mounts"
+        blockAllReads: true                // the kernel's own memory: there before the first folder is asked for
+        printErrors: false
+        onLoaded: root.look()
+    }
+    Component.onCompleted: look()
 
     Process {
         id: poll
         running: true
         command: ["setpriv", "--pdeathsig", "TERM", "findmnt", "--poll", "--noheadings", "--output", "ACTION"]
-        stdout: SplitParser { onRead: settle.start() }
+        stdout: SplitParser { onRead: { root.table.reload(); settle.start() } }
         onExited: again.start()           // it never ends by itself
     }
     // A stick's or a drive's mounts come several at once: one read for them, and at most one a second
     Timer { id: settle; interval: 1000; onTriggered: root.changed() }
-    Timer { id: again; interval: 10000; onTriggered: { poll.running = true; root.changed() } }
+    Timer { id: again; interval: 10000; onTriggered: { poll.running = true; root.table.reload(); root.changed() } }
 }

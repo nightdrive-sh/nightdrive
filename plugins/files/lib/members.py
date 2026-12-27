@@ -328,7 +328,14 @@ def extract(path, names, into, report=None):
         for i, s in enumerate(sel):      # in the order picked, those that came
             top = tmp / str(i) / s[-1]
             if top.exists() or top.is_symlink():
-                dst = fsops.land(top, into, top.name, top.is_dir() and not top.is_symlink())
+                try:
+                    dst = fsops.land(top, into, top.name, top.is_dir() and not top.is_symlink())
+                except (OSError, Refused) as e:       # where it goes failed, not the archive: a full or lost drive
+                    why = str(e) if isinstance(e, Refused) else f"{top.name} couldn't be put in {into.name} ({e.strerror or e})."
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    if not made:
+                        raise Refused(why) from None
+                    return {"made": made, "skipped": skipped, "error": why}
                 made.append(str(dst))
         shutil.rmtree(tmp, ignore_errors=True)
         if not made:

@@ -335,6 +335,26 @@ class Partway(unittest.TestCase):
         self.assertEqual((mod / "ro" / "go.mod").read_text(), "module x")
         self.assertEqual(names(self.dst), [])
 
+    def test_an_original_changed_while_it_was_copied_stays(self):
+        """Saved into during a long move: neither the change nor a new file is in the copy (#6171)"""
+        work = self.src / "work"
+        work.mkdir(); (work / "a").write_text("1"); (work / "b").write_text("2"); (work / "link").symlink_to("a")
+
+        def saved(done, total, name):
+            if name == "b":
+                (work / "a").write_text("edited")
+                (work / "new").write_text("new")
+        with other_disk(self.dst), mock.patch.object(fsops, "TICK", 0):
+            with self.assertRaises(fsops.Refused) as e:
+                fsops.move([work], self.dst, saved)
+            self.assertIn("the original stays too: 2 files in it were changed", str(e.exception))
+            self.assertEqual(names(work), ["a", "b", "link", "new"])
+            self.assertEqual((work / "a").read_text(), "edited")
+            self.assertEqual((self.dst / "work/a").read_text(), "1")
+            r = fsops.move([work], self.dst)   # nobody saves: it goes
+        self.assertEqual(r["moved"], [[str(self.dst / "work (2)"), str(work)]])
+        self.assertFalse(work.exists())
+
     def test_a_failed_move_back_across_disks_leaves_nothing_at_the_old_place(self):
         with other_disk(self.dst):
             r = fsops.move([self.src / "first.txt"], self.dst)

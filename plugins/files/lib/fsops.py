@@ -13,8 +13,9 @@ commands and the window runs those (Ops.qml).
   those done before it stay in the result, with its "error", so Undo takes them back (as trash.trash does).
 - On a network drive (an rclone mount) no folder is renamed while files under it upload: rclone leaves some of them
   behind under the old name (netdrive's rclonefs.py says how, #6171). So a folder copied there gets its own name at
-  once and each file in it a hidden name of its own until it is whole (_copy_tree_there); afterwards every file is
+  once and each file in it a hidden name of its own until it is whole (drivecopy.py); afterwards every file is
   looked up under its final name, and only then does a move's original go.
+- A move's original goes only as it was copied: one with a file changed or added since stays, and is told of (changed).
 - What goes for good (a move's original) goes even where a folder in it is read-only (a Go module cache, an
   unpacked ISO): remove() gives such folders u+w first, as the user means them gone.
 - Unlike `nightdrive files` (Claude's rules), this is the user's own hand: hidden files and folders outside home are
@@ -109,11 +110,20 @@ def size_of(path):
     return total
 
 
+def _state(st):
+    return stat.S_IFMT(st.st_mode), st.st_size, st.st_mtime_ns
+
+
 class Progress:
     """Counts bytes written and calls report(done, total, name) at most every TICK seconds."""
 
     def __init__(self, total, report):
         self.total, self.done, self.report, self.last = total, 0, report, 0.0
+        self.seen = {}                         # each file and link read: path → what it was then (saw)
+
+    def saw(self, path, st=None):
+        """path is about to be read, or was as st says: a move looks whether it is still so before the original goes"""
+        self.seen[str(path)] = _state(st or os.lstat(path))
 
     def add(self, n, name):
         self.done += n
@@ -123,13 +133,19 @@ class Progress:
             self.report(self.done, self.total, name)
 
 
-def _copy_file(src, dst, prog, fo=None, name=None):
+def _copy_file(src, dst, prog, fo=None, name=None, early=False):
     """One regular file, in chunks, its mode and times kept; fo: dst already open (a part made by mkstemp).
     Stopped or failed midway, the part written is removed.
-    name: gives the path the part is renamed to while it is still open, for an rclone mount: it begins to upload a
-    file once closed, so the rename is over before there is an upload to meet. Returns where the file is."""
+    name: gives the path the part is renamed to once whole; early: while it is still open, for a network drive, which
+    begins to upload a file once closed, so the rename is over before there is an upload to meet. Returns where it is."""
+    def named():
+        shutil.copystat(src, dst)
+        final = name()
+        rename_noreplace(dst, final)
+        return final
     try:
         with open(src, "rb") as fi, (fo or open(dst, "xb")) as out:
+            prog.saw(src, os.fstat(fi.fileno()))
             while True:
                 if _stop:
                     raise Stopped()
@@ -138,14 +154,13 @@ def _copy_file(src, dst, prog, fo=None, name=None):
                     break
                 out.write(buf)
                 prog.add(len(buf), src.name)
-            if name:
+            if early:
                 out.flush()
-                shutil.copystat(src, dst)
-                final = name()
-                rename_noreplace(dst, final)
-                dst = final                    # a close that fails (a full cache) takes it away under this name
+                dst = named()                  # a close that fails (a full cache) takes it away under this name
         if not name:
             shutil.copystat(src, dst)
+        elif not early:
+            dst = named()
         return dst
     except BaseException:
         try:
@@ -158,6 +173,7 @@ def _copy_file(src, dst, prog, fo=None, name=None):
 def _copy_tree(src, dst, prog):
     """src (a file, a link or a folder) to dst, which doesn't exist yet. A link is copied as a link."""
     if src.is_symlink():
+        prog.saw(src)
         os.symlink(os.readlink(src), dst)
     elif src.is_dir():
         os.mkdir(dst)
@@ -182,112 +198,21 @@ def _part_file(folder, name):
     return os.fdopen(fd, "wb"), Path(part)
 
 
-def _copy_there(src, into, prog, name):
-    """_copy_in onto an rclone mount: nothing whose files may be uploading is ever renamed. Stopped or failed, what was
-    made goes, and only that: the folder is there to see, so another may have put something in it meanwhile."""
-    if not src.is_dir():
-        fo, part = _part_file(into, name)
-        before = prog.done
-        dst = _copy_file(src, part, prog, fo, lambda: into / free_name(into, name, False))
-        try:
-            _arrived([(dst, prog.done - before)], into, name)
-        except BaseException:
-            _take_back([], [dst])
-            raise
-        return dst
-    while True:
-        dst = into / free_name(into, name, True)
-        try:
-            os.mkdir(dst)
-            break
-        except FileExistsError:                # taken this very moment
-            continue
-    folders, files, links = [dst], [], []
-    try:
-        _copy_tree_there(src, dst, prog, folders, files, links)
-        _arrived(files, into, name)
-    except BaseException:
-        left = _take_back(folders, [f for f, _ in files] + links)
-        if left:
-            raise Refused(f"{name} wasn't copied whole, and {left} of what was made couldn't be removed: "
-                          f"look in {dst}.")
-        raise
-    return dst
-
-
-def _copy_tree_there(src, dst, prog, folders, files, links):
-    """What is in the folder src into dst, which is there. Made: folders, files ((path, size)) and links grow."""
-    for child in sorted(src.iterdir()):
-        to = dst / child.name
-        if child.is_symlink():
-            os.symlink(os.readlink(child), to)
-            links.append(to)
-        elif child.is_dir():
-            os.mkdir(to)
-            folders.append(to)
-            _copy_tree_there(child, to, prog, folders, files, links)
-        elif child.is_file():
-            fo, part = _part_file(dst, child.name)
-            before = prog.done
-            _copy_file(child, part, prog, fo, lambda: to)
-            files.append((to, prog.done - before))
-        else:
-            raise Refused(f"{child.name} isn't a file or a folder: it isn't copied.")
-    shutil.copystat(src, dst)
-
-
-def _arrived(files, into, name):
-    """Every file copied is there under its own name and size; Refused when not, so that nothing says done and a
-    move's original stays"""
-    missing = 0
-    for path, size in files:
-        if _stop:
-            raise Stopped()
-        try:
-            missing += os.lstat(path).st_size != size
-        except FileNotFoundError:
-            missing += 1
-    if missing:
-        raise Refused(f"{name}: {missing} of {len(files)} files didn't arrive in {into.name}.")
-
-
-def _take_back(folders, files):
-    """What a copy made, removed again, the folders from the innermost out and only empty ones; how many stayed"""
-    left = 0
-    for f in files:
-        try:
-            os.unlink(f)
-        except FileNotFoundError:
-            pass
-        except OSError:
-            left += 1
-    for d in reversed(folders):
-        for wait in (0.2, 1, 2, None):         # an upload just cancelled may have its .partial on the server a while
-            try:
-                os.rmdir(d)
-            except FileNotFoundError:
-                pass
-            except OSError:
-                if wait and not left:
-                    time.sleep(wait)
-                    continue
-                left += 1
-            break
-    return left
-
-
 def _copy_in(src, into, prog, name=None):
     """src copied into the folder into as name (src's own by default), " (2)" if taken there; its new path. It is written as a hidden part and
     renamed to its own name only once whole: stopped or failed, the part goes and nothing is left."""
     is_dir = src.is_dir() and not src.is_symlink()
     if src.is_symlink():                       # a link is made at once, whole or not at all
         dst = into / free_name(into, name or src.name)
+        prog.saw(src)
         os.symlink(os.readlink(src), dst)
         return dst
     if not is_dir and not src.is_file():
         raise Refused(f"{src.name} isn't a file or a folder: it isn't copied.")
-    if rclonefs.rclone_mount(into / "x"):      # in it: into itself may be the drive's mount point, or a link to it
-        return _copy_there(src, into, prog, name or src.name)
+    mount = rclonefs.rclone_mount(into / "x")  # in it: into itself may be the drive's mount point, or a link to it
+    if mount:
+        import drivecopy                       # here: it takes this module's own parts
+        return drivecopy.copy_in(src, into, prog, name or src.name, mount)
     if is_dir:
         part = Path(tempfile.mkdtemp(dir=into, prefix=_part_prefix(name or src.name), suffix=".part"))
     else:
@@ -375,6 +300,19 @@ def land(made, into, name, is_dir):
     dst = into / free_name(into, name, is_dir)
     os.rename(made, dst)
     return dst
+
+
+def changed(path, prog):
+    """How many files and links under path (or itself) aren't as prog saw them when they were copied, or are new"""
+    def differs(p):
+        try:
+            return prog.seen.get(str(p)) != _state(os.lstat(p))
+        except FileNotFoundError:
+            return False                       # gone from the original: the copy has it
+    if path.is_symlink() or not path.is_dir():
+        return int(differs(path))
+    return sum(differs(os.path.join(root, f)) for root, dirs, files in os.walk(path)
+               for f in files + [d for d in dirs if os.path.islink(os.path.join(root, d))])
 
 
 def _why(p, e, verb):
@@ -491,6 +429,12 @@ def move(paths, into, report=None):
                 return {"moved": moved, "stopped": True}
             except (OSError, Refused) as e:
                 return failed(_why(p, e, "moved"))
+            n = changed(p, prog)
+            if n:
+                return failed(f"{p.name} was copied to {into.name}, but the original stays too: {n} "
+                              f"file{' in it was' if n == 1 else 's in it were'} changed or added meanwhile."
+                              if p.is_dir() else f"{p.name} was copied to {into.name}, but it was changed meanwhile: "
+                                                 "the original stays too.")
             try:
                 remove(p)
             except OSError as e:
@@ -568,13 +512,17 @@ def move_back(pairs):
                 left.append(new_path.name)
                 continue
             # Across disks: copied whole under a hidden name first, so a failed copy leaves nothing at old
+            prog = Progress(0, None)
             try:
-                back = _copy_in(new_path, old.parent, Progress(0, None), old.name)
+                back = _copy_in(new_path, old.parent, prog, old.name)
             except (OSError, Refused, Stopped):
                 left.append(new_path.name)
                 continue
             if back != old:                   # old was taken meanwhile: the copy isn't where Undo meant it
                 remove(back)
+                left.append(new_path.name)
+                continue
+            if changed(new_path, prog):       # saved into meanwhile: both stay, and Undo says it isn't undone
                 left.append(new_path.name)
                 continue
             try:

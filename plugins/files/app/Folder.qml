@@ -11,6 +11,8 @@ import "Format.js" as Format
 // The model leaves out a name that isn't UTF-8 (Latin-1 from an old USB stick, a Windows zip), and can't open a
 // folder whose own path isn't: lib/listing.py lists and watches those (extra), and the rows have them too (#4900).
 // It also says whether the folder is there, which the model doesn't (missing, #5823).
+// A folder on a network drive is listing.py's whole: the model asks the disk in the window's own thread as well, and
+// holds a lock the window waits for while its thread reads, so a drive that didn't answer stopped the window (#6171).
 Item {
     id: root
     property string path: ""
@@ -20,8 +22,15 @@ Item {
     property string filter: ""              // words in the name, case left aside
     property var rows: []
     property int total: 0                   // before the filter
-    // The model can't read the folder (its path isn't UTF-8, Format.raw, or see whole), and listing.py lists all of it
-    readonly property bool raw: Format.raw(path) || path !== "" && whole === path
+    readonly property string drive: path ? Format.base(Mounts.driveOf(path)) : ""     // the network drive it asks, if any
+    // The model can't read the folder (its path isn't UTF-8, Format.raw, or see whole) or must not (drive), and
+    // listing.py lists all of it
+    readonly property bool raw: byHelper(path)
+    function byHelper(p) { return p !== "" && (Format.raw(p) || whole === p || Mounts.driveOf(p) !== "") }
+    // A drive that hasn't answered for a moment: EmptyNote says so
+    readonly property bool waiting: drive !== "" && !ready && slow
+    property bool slow: false
+    Timer { interval: 1500; running: root.drive !== "" && !root.ready; onRunningChanged: if (running) root.slow = false; onTriggered: root.slow = true }
     readonly property bool ready: raw ? extraPath === path : model.status === FolderListModel.Ready
     readonly property bool loading: (raw ? !ready : model.status === FolderListModel.Loading || missing() && extraPath !== path) || later.running
     // The folder isn't there (deleted, its disk unmounted): no rows, and EmptyNote says so
@@ -31,7 +40,9 @@ Item {
     signal read()                           // built from the folder read again, not only narrowed or put in order
 
     // What the model is asked for, as the url it gives back: the two compare the same, whatever QUrl does to a path
-    readonly property url wanted: path && !raw ? Format.url(path) : ""
+    // (byHelper here, not raw: that binding may still have the folder before's value, and one look by the model at a
+    // drive that doesn't answer is a hang)
+    readonly property url wanted: path && !byHelper(path) ? Format.url(path) : ""
     // The model found no such folder: it is Null; but one set first, before it starts, it swaps for the working
     // directory and says Ready, so that folder's files were listed under a path that isn't there (#5823). True for a
     // moment as a folder is entered, too, and for some that are there: one with a # or ? in its name, one made
@@ -64,14 +75,16 @@ Item {
     // (#5823). The url is for a test, whose shell is elsewhere and imports this folder as file:
     readonly property string lister: Format.path(Qt.resolvedUrl("../lib/listing.py")) || Quickshell.shellDir + "/../lib/listing.py"
     onPathChanged: list()
+    // Mounted or unmounted under the folder on show: the other one reads it from here on, and the rows stay till then
+    onDriveChanged: if (path && extraPath === path) { extraPath = ""; list() }
     Component.onCompleted: list()
     function list() {
         listing.running = false
         if (extraPath !== path) { extra = []; extraPath = ""; unmatched = {} }
         if (!path) return
         // --wire: Qt drops such a byte from argv
-        // Format.raw here, not raw: in onPathChanged that binding still has the folder before's value (found in review)
-        listing.command = ["python3", "-I", lister, "--wire", Format.wire(path)].concat(Format.raw(path) || whole === path ? ["--all"] : [])
+        // byHelper here, not raw: in onPathChanged that binding still has the folder before's value (found in review)
+        listing.command = ["python3", "-I", lister, "--wire", Format.wire(path)].concat(byHelper(path) ? ["--all"] : [])
         listing.running = true
     }
     Process {

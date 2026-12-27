@@ -30,7 +30,7 @@ RUNNER = """
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "file:%(app)s" as A
+import "app" as A
 ShellRoot {
     A.Folder {
         id: f
@@ -79,6 +79,9 @@ class Reread(unittest.TestCase):
             (folder / "f.bin").write_bytes(b"\0" * 5000)
             shell = Path(tmp) / "shell"
             shell.mkdir()
+            # As Quickshell has the app: its singletons (Mounts) work, and ../lib is beside it
+            (shell / "app").symlink_to(HERE)
+            (shell / "lib").symlink_to(HERE.parent / "lib")
             (shell / "shell.qml").write_text(RUNNER % {
                 "app": HERE, "dir": folder, "then": then, "grow": json.dumps([*grow, f"{folder}/f.bin"])})
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=tmp + "/cache")

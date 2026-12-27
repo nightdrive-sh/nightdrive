@@ -88,10 +88,10 @@ Item {
         // A right click below the window's own column's rows: the folder's menu (FileMenu, #4324)
         AppRightTap { enabled: root.own; onTapped: (pt) => root.app.fileMenu.atSpace(list, pt.scenePosition) }
 
-        // Only a filter that found nothing, a folder that isn't there, or an archive still read or unreadable, is worth words here: an empty
+        // Only a filter that found nothing, a folder that isn't there, a drive that doesn't answer, or an archive still read or unreadable, is worth words here: an empty
         // folder is an empty column
         EmptyNote {
-            visible: root.own && shown && (root.app.gone || root.app.filter !== "" || root.app.inArchive && (root.app.archive.loading || root.app.archive.error !== ""))
+            visible: root.own && shown && (root.app.gone || root.app.waiting || root.app.filter !== "" || root.app.inArchive && (root.app.archive.loading || root.app.archive.error !== ""))
             anchors.centerIn: parent; most: list.width - 16; c: root.c; app: root.app
         }
     }

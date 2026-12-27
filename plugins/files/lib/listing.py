@@ -6,7 +6,8 @@
 FOLDER comes as Format.wire writes it ("%25" a "%", "%XX" a byte that isn't UTF-8), as Qt drops such a byte from
 argv. FolderListModel decodes a name as UTF-8 and leaves out the file it then can't find: a Latin-1 name (an old USB
 stick, a Windows zip) wasn't in the folder view at all (#4900). Without --all only such names are listed; with --all
-(a folder whose own path isn't UTF-8, which FolderListModel can't open) every entry is.
+(a folder whose own path isn't UTF-8, which FolderListModel can't open, or one on a network drive or with one's
+mount point in it, where FolderListModel would hold up the window, #6171) every entry is.
 
 One JSON line now and another each time the list changes (inotify: a file made, removed, renamed or written):
 
@@ -33,11 +34,14 @@ import os
 import signal
 import stat
 import sys
+import threading
 import time
 from urllib.parse import unquote_to_bytes
 
-sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/quickshell/kit"))
+for _lib in ("../../../config/quickshell/kit", "../../netdrive/lib"):
+    sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), _lib))
 import folderwatch  # noqa: E402
+import rclonefs  # noqa: E402
 
 QUIET = 0.15        # seconds without an event before the folder is read again: one read for a burst (a copy)
 BURST = 1.0         # but no longer than this after its first: a file written on and on still shows as it grows
@@ -45,6 +49,9 @@ MASK = folderwatch.Tree.MASK
 # The folder itself deleted or moved, or the watch dropped
 GONE = folderwatch.DELETE_SELF | folderwatch.MOVE_SELF | folderwatch.IGNORED
 POLL = 2.0          # seconds between two looks at a folder that can't be watched
+ANSWER = 0.5        # seconds a mount point in the folder has to answer: its row comes without its time otherwise
+REST_SHARE = 4      # after a slow read, a rest of this many times what it took (REST_MAX at most): a big folder on a
+REST_MAX = 30.0     # drive that a copy fills changes all the time
 POLL_SHARE = 20     # and at least this many times what a look took: a big or slow folder isn't read all the time
 
 
@@ -57,9 +64,36 @@ def odd(name):
         return True
 
 
-def row(folder, name):
-    """One entry as the window's row: what it points to for a link, as FolderListModel's QFileInfo has it"""
+def mounted_in(folder):
+    """The names in folder that are mount points, by the kernel's list"""
+    here = os.path.realpath(folder)
+    return {os.path.basename(p) for p in (os.fsencode(m[0]) for m in rclonefs.mounts()) if os.path.dirname(p) == here}
+
+
+def answering(path):
+    """The stat of a mount point, or None when what is mounted there doesn't answer: the folder it is in is still listed"""
+    got = []
+
+    def ask():
+        try:
+            got.append(os.stat(path))
+        except OSError:
+            pass
+    t = threading.Thread(target=ask, daemon=True)
+    t.start()
+    t.join(ANSWER)
+    return got[0] if got else None
+
+
+def row(folder, name, mount=False):
+    """One entry as the window's row: what it points to for a link, as FolderListModel's QFileInfo has it; mount: it is
+    a mount point"""
     path = os.path.join(folder, name)
+    if mount:
+        st = answering(path)
+        return {"name": os.fsdecode(name), "path": os.fsdecode(path), "dir": st is None or stat.S_ISDIR(st.st_mode),
+                "size": 0 if st is None or stat.S_ISDIR(st.st_mode) else st.st_size,
+                "modified": int((time.time() if st is None else st.st_mtime) * 1000)}
     try:
         st = os.stat(path)
     except OSError:
@@ -78,7 +112,8 @@ def rows(folder, everything):
         names = os.listdir(folder)
     except OSError:
         return []
-    out = [row(folder, n) for n in sorted(names) if everything or odd(n)]
+    mounts = mounted_in(folder) if everything else ()
+    out = [row(folder, n, n in mounts) for n in sorted(names) if everything or odd(n)]
     return [r for r in out if r]
 
 
@@ -186,7 +221,9 @@ def main(argv):
         if gone:
             emit(folder, [])
             return 0
+        start = time.monotonic()
         now = rows(folder, everything)
+        took = time.monotonic() - start
         # With everything, any change is told, as the model tells it: a chmod is in no row, but the preview shows it
         if everything or now != last:
             emit(folder, now)
@@ -197,10 +234,14 @@ def main(argv):
                 emit(folder, found, "written")
             if touched:
                 emit(folder, True, "changed")
+        elif took > ANSWER:
+            time.sleep(min(took * REST_SHARE, REST_MAX))
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    # The signal's own end, not a handler: Python would run one only once a call on a drive that doesn't answer returns,
+    # and the window, which stops this one before it asks for the next folder, would wait for it (#6171)
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
     try:
         sys.exit(main(sys.argv[1:]))
     except (BrokenPipeError, KeyboardInterrupt):

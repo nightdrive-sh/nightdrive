@@ -51,7 +51,7 @@ RUNNER = """
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "file:%(app)s" as A
+import "app" as A
 ShellRoot {
     A.Folder { id: f; path: "%(dir)s/late 100%%25 #1" }
     Process { id: make; command: ["sh", "-c", 'mkdir "$0" && : > "$0/new"', f.path] }
@@ -102,7 +102,10 @@ class Gone(unittest.TestCase):
                 (Path(tmp) / d / file).write_text("x")
             shell = Path(tmp) / "shell"
             shell.mkdir()
-            (shell / "shell.qml").write_text(RUNNER % {"app": HERE, "dir": tmp, "cwd": tmp + "/cwd",
+            # As Quickshell has the app: its singletons (Mounts) work, and ../lib is beside it
+            (shell / "app").symlink_to(HERE)
+            (shell / "lib").symlink_to(HERE.parent / "lib")
+            (shell / "shell.qml").write_text(RUNNER % {"dir": tmp, "cwd": tmp + "/cwd",
                                                        "wanted": json.dumps(STEPS)})
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=tmp + "/cache")
             run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=60, cwd=tmp + "/cwd")

@@ -11,12 +11,15 @@ import sys
 import tarfile
 import time
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import drivecopy  # noqa: E402
 import fsops  # noqa: E402
+import members  # noqa: E402
 import rclonefs  # noqa: E402
 import state  # noqa: E402
 import trash  # noqa: E402
@@ -100,12 +103,12 @@ class DriveCopy(Mounted):
     def test_missing_file_is_said_and_the_original_stays(self):
         src = self.folder(30)
         want = self.files(src)
-        plain = fsops._arrived
+        plain = drivecopy._arrived
 
         def lose(files, *a):
             os.unlink(files[3][0])
             plain(files, *a)
-        with mock.patch.object(fsops, "_arrived", lose), self.assertRaises(fsops.Refused) as e:
+        with mock.patch.object(drivecopy, "_arrived", lose), self.assertRaises(fsops.Refused) as e:
             fsops.move([src], self.mnt)
         self.assertIn("1 of 30 files didn't arrive in mnt", str(e.exception))
         self.assertEqual(self.files(src), want)
@@ -117,12 +120,14 @@ class DriveCopy(Mounted):
         def report(done, total, name):
             if done > total / 2 and not fsops._stop:
                 (self.mnt / "Album/theirs.txt").write_text("another program's\n")
+                (self.mnt / "Album/d0/f1.bin").write_text("edited there meanwhile\n")
                 fsops._stop = True
         with self.slowly(), self.assertRaises(fsops.Refused) as e:
             fsops.copy([src], self.mnt, report)
-        self.assertIn("couldn't be removed", str(e.exception))
+        self.assertIn("wasn't copied whole", str(e.exception))
         self.uploaded()
-        self.assertEqual(list(self.files(self.served / "Album")), ["theirs.txt"])
+        self.assertEqual(sorted(self.files(self.served / "Album")), ["d0/f1.bin", "theirs.txt"])
+        self.assertEqual((self.served / "Album/d0/f1.bin").read_text(), "edited there meanwhile\n")
 
     def test_stop_leaves_nothing(self):
         src = self.folder()
@@ -172,6 +177,62 @@ class DriveCopy(Mounted):
         self.uploaded()
         self.assertEqual(self.files(self.served / "Album"), want)
         self.assertEqual(list((self.tmp / "cache/nightdrive/files").iterdir()), [])
+
+    def test_folder_being_filled_keeps_its_name(self):
+        """While its one big file is written the drive has nothing to upload, but the copy goes on"""
+        src = self.tmp / "Big"
+        src.mkdir()
+        (src / "b.bin").write_bytes(os.urandom(8_000_000))
+        said = []
+
+        def report(done, total, name):
+            if not said:
+                try:
+                    fsops.rename(self.mnt / "Big", "Mine")
+                    said.append("renamed")
+                except fsops.Refused as e:
+                    said.append(str(e))
+        fsops.copy([src], self.mnt, report)
+        self.assertEqual(said, ["Big is still being copied to mnt: it can be moved or renamed once that is done."])
+        self.uploaded()
+        self.assertEqual((self.served / "Big/b.bin").stat().st_size, 8_000_000)
+        fsops.rename(self.mnt / "Big", "Mine")
+
+    def test_folder_moved_by_another_is_said(self):
+        src = self.folder(30)
+
+        def report(done, total, name):
+            if os.path.lexists(self.mnt / "Album"):
+                os.rename(self.mnt / "Album", self.mnt / "Theirs")
+        with self.assertRaises(fsops.Refused) as e:
+            fsops.move([src], self.mnt, report)
+        self.assertIn("was moved or renamed in mnt while it was copied", str(e.exception))
+        self.assertEqual(len(self.files(src)), 30)
+
+    def test_a_name_that_isnt_utf8(self):
+        """rclone's queue tells such a name with its bytes replaced: the drive's whole queue counts then"""
+        odd = os.fsencode(self.mnt) + b"/caf\xe9"
+        os.mkdir(odd)
+        with open(odd + b"/a", "wb") as f:
+            f.write(b"x")
+        self.wait(lambda: self.queue() > 0, 5, "nothing queued")
+        path = os.fsdecode(odd)
+        self.assertGreater(rclonefs.pending(path, rclonefs.rclone_mount(path)), 0)
+
+    def test_picked_members_landed_before_a_failure_are_told(self):
+        with zipfile.ZipFile(self.tmp / "x.zip", "w") as z:
+            z.writestr("one.txt", "1")
+            z.writestr("two.txt", "2")
+        plain = fsops.land
+
+        def land(made, into, name, is_dir):
+            if name == "two.txt":
+                raise OSError(28, "No space left on device")
+            return plain(made, into, name, is_dir)
+        with mock.patch.object(fsops, "land", land):
+            d = members.extract(self.tmp / "x.zip", ["one.txt", "two.txt"], self.mnt)
+        self.assertEqual(d["made"], [str(self.mnt / "one.txt")])
+        self.assertEqual(d["error"], "two.txt couldn't be put in mnt (No space left on device).")
 
     def test_rclone_splits(self):
         """Why: a plain rename of the same folder, its files uploading"""

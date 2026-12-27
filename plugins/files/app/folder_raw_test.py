@@ -22,7 +22,7 @@ RUNNER = """
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "file:%(app)s" as A
+import "app" as A
 ShellRoot {
     function names(f) {
         return f.rows.map(r => r.name.replace(/[\\uDC80-\\uDCFF]/g, c => "<" + c.charCodeAt(0).toString(16) + ">")).join("|")
@@ -86,7 +86,10 @@ class RawNames(unittest.TestCase):
             (other / "x.txt").write_bytes(b"")
             shell = Path(tmp) / "shell"
             shell.mkdir()
-            (shell / "shell.qml").write_text(RUNNER % {"app": HERE, "plain": plain, "parent": tmp, "other": other})
+            # As Quickshell has the app: its singletons (Mounts) work, and ../lib is beside it
+            (shell / "app").symlink_to(HERE)
+            (shell / "lib").symlink_to(HERE.parent / "lib")
+            (shell / "shell.qml").write_text(RUNNER % {"plain": plain, "parent": tmp, "other": other})
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=tmp + "/cache")
             run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=60)
             out = run.stdout + run.stderr

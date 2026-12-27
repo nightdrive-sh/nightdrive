@@ -6,9 +6,13 @@ and then its cache's files one by one (~500/s), and goes on uploading meanwhile,
 in a folder of the old name on the server, while the rename says it went well. A copy of 89 550 files left 7 947 in
 its hidden .part folder so, and a move had then removed its original (#6171; seen again with a made-up drive in
 plugins/files/lib/drivecopy_test.py). The mount answers nobody else for as long as the rename takes, either.
-So a copy there writes each file under its final folder (fsops.py), and a folder is renamed only once nothing under it
-waits (settle).
+So a copy there writes each file under its final folder (Files' drivecopy.py), and a folder is renamed only once nothing
+under it waits (settle) and no copy fills it (copying).
+Only our own drives say what they have to upload: on an rclone mount the user made themselves a folder still uploading
+is renamed as by any other program.
 """
+import contextlib
+import fcntl
 import os
 import re
 import sys
@@ -56,8 +60,61 @@ def rclone_mount(path):
     if not any(m[1] == FSTYPE for m in table):
         return None                            # nearly everyone's every call: not a folder looked at
     path = os.path.abspath(path)
-    m = mount_of(os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)), table)
+    m = mount_of(_real(path), table)
     return m if m[1] == FSTYPE else None
+
+
+def _real(path):
+    """path with the links before its last part followed: the thing itself, not what it leads to"""
+    return os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
+
+
+def _notes():
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    return os.path.join(base, "nightdrive-copying") if base else ""
+
+
+@contextlib.contextmanager
+def copying(path):
+    """While a copy fills the folder path: said to the other programs that ask settle, in a file locked for as long as
+    this process lives. A file being written is in no queue yet, so rclone doesn't tell of it."""
+    folder = _notes()
+    if not folder:
+        yield
+        return
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    note = os.path.join(folder, f"{os.getpid()}-{time.monotonic_ns()}")
+    with open(note, "wb") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.write(os.fsencode(_real(os.path.abspath(path))))
+        f.flush()
+        try:
+            yield
+        finally:
+            os.unlink(note)
+
+
+def being_filled(path):
+    """Whether a copy is filling the folder path, one in it or one it is in"""
+    path = _real(path)
+    folder = _notes()
+    try:
+        notes = os.listdir(folder) if folder else []
+    except OSError:
+        return False
+    for n in notes:
+        try:
+            with open(os.path.join(folder, n), "rb") as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    continue                   # nobody holds it: its copy was killed
+                except BlockingIOError:
+                    to = os.fsdecode(f.read())
+        except OSError:
+            continue                           # over this moment
+        if to and (to == path or to.startswith(path + "/") or path.startswith(to + "/")):
+            return True
+    return False
 
 
 def pending(path, mount):
@@ -78,8 +135,11 @@ def pending(path, mount):
     queue = state.rc(d, "vfs/queue", timeout=QUEUE_TIMEOUT)
     if queue is None:                          # an rclone before 1.68 has no such call: any of the drive's may be here
         return waiting
-    real = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path))
-    under = os.path.relpath(real, mount[0]) + "/"
+    under = os.path.relpath(_real(path), mount[0]) + "/"
+    try:
+        under.encode()
+    except UnicodeEncodeError:                 # not UTF-8, and JSON has U+FFFD for such a byte: any of the drive's again
+        return waiting
     return sum(q.get("name", "").startswith(under) for q in queue.get("queue") or [])
 
 
@@ -90,6 +150,9 @@ def settle(path, wait=WAIT, stop=lambda: False):
     mount = rclone_mount(path)
     if not mount or os.path.islink(path) or not os.path.isdir(path):
         return                                 # one file rclone can rename: it stops its upload first
+    name, drive = os.path.basename(path), os.path.basename(mount[0])
+    if being_filled(path):
+        raise Uploading(f"{name} is still being copied to {drive}: it can be moved or renamed once that is done.")
     end = time.monotonic() + wait
     none = 0
     while True:
@@ -103,7 +166,6 @@ def settle(path, wait=WAIT, stop=lambda: False):
         if time.monotonic() >= end or stop():
             break
         time.sleep(0.5)
-    name, drive = os.path.basename(path), os.path.basename(mount[0])
     if n is None:
         raise Uploading(f"{name} can't be moved or renamed now: {drive} doesn't say what it is still uploading.")
     raise Uploading(f"{name} is still uploading to {drive} ({n} file{'' if n == 1 else 's'} left): "
