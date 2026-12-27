@@ -81,9 +81,13 @@ class Builtin(unittest.TestCase):
         return r.stdout.strip()
 
     def test_the_daemon_gets_it_on_aurora_only(self):
+        kept = self.dir + "/run/dictate-builtin"   # start's mute check reads it (#6160)
         self.assertEqual(self.daemon(objs=OPEN), "mic=sgv2.mic.j999")
+        with open(kept) as f:
+            self.assertEqual(f.read(), "sgv2.mic.j999")
         for remix in ("asahi", ""):
             self.assertEqual(self.daemon(objs=OPEN, remix=remix), "mic=unset", remix)
+            self.assertFalse(os.path.exists(kept))
 
     def test_the_daemon_starts_without_one(self):
         # Empty is the default mic to asoundrc.aurora (getenv's default). The wait is cut short: it is the login's

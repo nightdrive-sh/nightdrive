@@ -40,6 +40,10 @@ own on a Mac (Asahi and Aurora), whichever is the default one, and the default o
 next one there (below). On Aurora its name is read when the daemon starts: if dictation listens to another microphone,
 `~/.config/hypr/scripts/dictate restart` looks for it again, and without it the default one is used.
 
+Only the microphone that records counts as muted: ⌘F5 mutes the default one, so with a webcam as the default the Mac's
+own still hears you. When the one that records is muted, a card says so and nothing is recorded; to unmute the Mac's own,
+pick it as the input in the Sound menu and press ⌘F5.
+
 ## While you dictate
 
 While the key is held, what plays pauses (Deck, a video in the browser, any player the media keys reach), and after you

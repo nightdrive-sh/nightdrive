@@ -1,5 +1,5 @@
 #!/bin/bash
-# dictate <start|stop>: F5 (speech to text). If the mic is muted, don't start recording; show a "MIC MUTED" toast instead.
+# dictate <start|stop>: F5 (speech to text). If the mic it would record is muted, don't start; a toast says so instead.
 # dictate daemon: started at login (autostart.lua) with config.toml's Parakeet model (int8), or Accurate Dictation's
 #   server while that plugin is on (#3817). dictate restart: a new daemon, once no dictation is going on.
 # dictate <fn-down|fn-up>: Fn held. Starts only after 0.3 s so that Fn combos (Fn+arrows, Fn+Backspace …) don't trigger dictation.
@@ -33,6 +33,7 @@ companion="$scripts/../../../bin/companion"
 mic="$scripts/dictate-mic"
 mic_file="$run/dictate-mic"            # the microphone that listens with the lid closed, named on the card
 bt_mark="$run/dictate-bt"              # dictation switched headphones to headset mode: back to music mode when quiet
+builtin_file="$run/dictate-builtin"    # the Mac's own mic the running daemon was given (Aurora)
 BT_IDLE=30                             # seconds after the last dictation before they go back to music mode
 
 BUILTIN_WAIT=10                        # seconds the daemon looks for the Mac's own mic at login (Aurora)
@@ -60,6 +61,33 @@ lid_pick() {
     esac
   done < <("$mic" pick 2>/dev/null)
   return 1
+}
+
+# The microphone Voxtype records, by its PipeWire name: the one taken with the lid closed, else the Mac's own, as its
+# ALSA alias has it (config/alsa: a name on Asahi, the daemon's on Aurora). "" is the default one.
+recorded_mic() {
+  local name=$lid_node
+  [[ -n $name ]] || name=$(sed -n 's/^ *capture_node "\(.*\)".*/\1/p' "$HOME/.config/alsa/asoundrc" 2>/dev/null)
+  [[ -n $name ]] || name=$(cat "$builtin_file" 2>/dev/null)
+  printf '%s' "$name"
+}
+
+# Whether that microphone is muted, said on a card. Only the one that records counts (#6160): the mute key acts on the
+# default one, and a muted webcam in the dock doesn't keep the Mac's own from hearing. When the muted one isn't the
+# default, the card names it, as the Sound menu shows another mic, on.
+mic_muted() {
+  local name state
+  name=$(recorded_mic)
+  # Not there (its filter is gone): PipeWire records the default one, so that one is asked
+  [[ -n $name ]] && state=$(LC_ALL=C pactl get-source-mute "$name" 2>/dev/null) || name=""
+  [[ -n $name ]] || state=$(LC_ALL=C pactl get-source-mute @DEFAULT_SOURCE@ 2>/dev/null)
+  [[ $state == *yes* ]] || return 1
+  if [[ -z $name || $name == "$(pactl get-default-source 2>/dev/null)" ]]; then qs ipc call osd micblocked
+  else
+    [[ -n $lid_node ]] && name=$lid_label || name="the Mac's own mic"
+    qs ipc call osd micnone "Unable to listen - $name muted"
+  fi
+  return 0   # muted, also when Quickshell isn't there to say it
 }
 
 # Ask Claude gets the text (⌘⌥), and says itself when Claude Code or the tools are missing (#4568). A terminal's Claude
@@ -169,8 +197,10 @@ case $1 in
       printf '\n[output.post_process]\ncommand = "%s post-process"\ntimeout_ms = 3000\n' "$HOME/.config/hypr/scripts/dictate"
     } > "$run/voxtype-config.toml"
     # Aurora: the Mac's own mic, whichever is the default one (config/alsa/asoundrc.aurora, #6155). None found: the default
+    rm -f "$builtin_file"
     if [[ $("$scripts/platform" remix) == aurora ]]; then
       NIGHTDRIVE_BUILTIN_MIC=$("$mic" builtin "$BUILTIN_WAIT")
+      printf '%s' "$NIGHTDRIVE_BUILTIN_MIC" >"$builtin_file"   # for start's check of its mute
       export NIGHTDRIVE_BUILTIN_MIC
     fi
     exec "$vt" -c "$run/voxtype-config.toml" daemon ;;
@@ -209,7 +239,7 @@ case $1 in
     [[ -e $bt_mark ]] && touch "$bt_mark"   # a dictation now: the headphones' way back to music mode waits again
     # Without Claude Code it's plain dictation: there's nothing else the text could go to
     file=(); [[ $1 == claude-start && -x $HOME/.local/bin/claude ]] && { : >"$claude_txt"; file=(--file="$claude_txt"); }
-    lid_how="" lid_node=""
+    lid_how="" lid_node="" lid_label=""
     [[ $(cat "$run/nightdrive-lid" 2>/dev/null) == closed ]] && { lid_pick || lid_how=none; }
     if [[ $lid_how == remote ]]; then
       media hold
@@ -222,8 +252,7 @@ case $1 in
       # Rather than a recording of silence: said at once, and the stop has nothing to stop
       qs ipc call osd micnone "No microphone hears you: lid closed"
       touch "$run/dictate-blocked"
-    elif wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; then
-      qs ipc call osd micblocked
+    elif mic_muted; then
       touch "$run/dictate-blocked"
     else
       rm -f "$run/dictate-blocked"
