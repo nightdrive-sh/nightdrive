@@ -58,6 +58,17 @@ ShellRoot {
                          out.offerMenu = w.menuOf(-1); w.capture().takeOffer() }],
             [900, () => { out.taken = w.look(); p.attach(w.dir + "/pic") }],
             [900, () => { out.takenThenAbout = w.look() }],
+            // A file you dropped, and the same one chosen as the window's selected file: yours stays both times
+            [10, () => { p.pieces.files = []; p.dropFiles([w.dir + "/own.png"]) }],
+            [500, () => { p.attach(w.dir + "/files") }],
+            [700, () => { w.capture().take("files", 1) }],
+            [700, () => { out.twice = w.look(); p.attach(w.dir + "/files") }],
+            [700, () => { out.twiceAgain = w.look(); w.capture().take("files", 1) }],
+            [700, () => { w.capture().take("clipboard", 1) }],
+            [700, () => { out.twiceInstead = w.look()
+                          // The folder has another window's by now, which never reached here
+                          w.capture().dir = w.dir + "/b"; out.stale = w.capture().current(1) }],
+            [100, () => { out.staleRow = w.look() }],
         ]
         property int at: 0
         Timer {
@@ -78,14 +89,15 @@ ShellRoot {
 '''
 
 
-def gathering(folder, addr, title, shot=True, clip="text"):
-    """What send-capture leaves for a window, with something on the clipboard."""
+def gathering(folder, wid, title, shot=True, clip="text"):
+    """What send-capture leaves for a window, with something on the clipboard. All at one address: a closed
+    window's goes to a new one, so it doesn't tell them apart (id does)."""
     folder.mkdir()
     if shot:
         (folder / "window.png").write_bytes(b"\x89PNG " + title.encode())
     (folder / ("clipboard.txt" if clip == "text" else "clipboard.png")).write_text("copied words")
     (folder / "meta.json").write_text(json.dumps(
-        {"addr": addr, "class": "app", "title": title, "files": 0, "primary": 0, "clip": clip, "clipChars": 12, "shot": shot}))
+        {"addr": "abc", "id": wid, "class": "app", "title": title, "files": 0, "primary": 0, "clip": clip, "clipChars": 12, "shot": shot}))
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
@@ -100,6 +112,10 @@ class AskClaudeAboutThisWindow(unittest.TestCase):
             gathering(tmp / "b", "b2", "Notes")
             gathering(tmp / "none", "c3", "Maps", shot=False)
             gathering(tmp / "pic", "d4", "Deck", clip="image")
+            gathering(tmp / "files", "e5", "Files")
+            meta = json.loads((tmp / "files/meta.json").read_text())
+            (tmp / "files/meta.json").write_text(json.dumps({**meta, "files": 1}))
+            (tmp / "files/files").write_text(f"{tmp}/own.png\n")
             (tmp / "own.png").write_bytes(b"\x89PNG own")
             # The session's script is ask-claude: only its draft is needed here
             script = tmp / "ask-claude"
@@ -169,6 +185,15 @@ class AskClaudeAboutThisWindow(unittest.TestCase):
         self.assertEqual(self.r["noPicture"], "ok")   # the menu has the rest
         self.assertEqual(self.labels("afterNoPicture"), ["own.png", "Mail", "Notes"])
         self.assertIn("no picture of Maps", self.said)
+
+    def test_a_file_you_attached_stays_though_the_window_has_it_too(self):
+        self.assertEqual(self.labels("twice"), ["own.png", "own.png"])
+        self.assertEqual(self.labels("twiceAgain"), ["own.png", "Files"])
+        self.assertEqual(self.labels("twiceInstead"), ["own.png", "Clipboard · 12 characters"])
+
+    def test_another_windows_parts_never_go_under_this_ones_name(self):
+        self.assertFalse(self.r["stale"])
+        self.assertFalse(self.r["staleRow"][1]["menu"])
 
     def test_hyper_space_offers_as_before(self):
         self.assertEqual((self.r["offer"], self.r["offerText"]), ("ok", "Attach the picture on the clipboard"))

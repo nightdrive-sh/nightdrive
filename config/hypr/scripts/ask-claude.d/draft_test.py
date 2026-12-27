@@ -103,6 +103,9 @@ class Draft(unittest.TestCase):
         # The window's title names it, in the field and for Claude (#6104)
         self.assertEqual(shot["label"], "Files")
         self.assertRegex(shot["name"], r"^Files \d{4}-\d\d-\d\d-\d{6}\.png$")
+        wide = self.capture({"title": "𝗕" * 70}, window_png=PNG)
+        [long] = self.draft_cmd("capture", "--", str(wide), "screenshot")["pasted"]
+        self.assertTrue(Path(long["path"]).is_file())
         # Kept apart from the capture, which the next one empties
         subprocess.run(["rm", "-rf", str(d)])
         self.assertTrue(Path(shot["path"]).is_file())

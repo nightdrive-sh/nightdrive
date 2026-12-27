@@ -53,7 +53,7 @@ class AboutThisWindow(unittest.TestCase):
 
     def test_the_picture_is_the_windows_own(self):
         meta = self.run_it()
-        self.assertEqual((meta["shot"], meta["title"], meta["addr"]), (True, "Notes", "abc"))
+        self.assertEqual((meta["shot"], meta["title"], meta["addr"], meta["id"]), (True, "Notes", "abc", "18000001"))
         self.assertTrue((self.work / "window.png").is_file())
         self.assertIn("-T 18000001", self.log("grim"))
         self.assertNotIn("-g", self.log("grim"))

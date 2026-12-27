@@ -23,6 +23,7 @@ TITLE_MAX = 60                   # characters of a window's title in a text piec
 TYPES = (("image/png", ".png"), ("image/jpeg", ".jpg"), ("image/webp", ".webp"), ("image/gif", ".gif"))
 SECRET_HINT = "x-kde-passwordManagerHint"   # a password manager's copy: never read (send-capture's rule)
 PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg"}
+STEM_BYTES = 200                 # of a title in a picture's file name, with room for the time after it
 UNSAFE = re.compile(r"[\x00-\x1f\x7f/\\]")
 
 
@@ -142,7 +143,9 @@ def cmd_capture(d, kind):
         # The window's title names it for Claude and in the field. The time keeps a newer picture of the same window
         # apart from the one it replaces (#6104), which is still there while this one is kept
         where = title_name(title or "Window")
-        return [piece(keep(f"{where} {stamp()}.png", read("window.png")), label=where)]
+        # A file's name is at most 255 bytes, and 60 emoji alone are 240
+        stem = where.encode()[:STEM_BYTES].decode(errors="ignore")
+        return [piece(keep(f"{stem} {stamp()}.png", read("window.png")), label=where)]
     die(f"capture: unknown kind {kind!r}", 2)
 
 

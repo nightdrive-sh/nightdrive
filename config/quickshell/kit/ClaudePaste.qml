@@ -80,7 +80,7 @@ Flow {
             readonly property bool image: Pasted.isPicture(modelData)
             readonly property bool labelled: image && !!modelData.label
             // The room its × and ▾ take at the right
-            readonly property int buttons: (modelData.menu === true ? 2 : 1) * (box.buttonSize + 4) + 2
+            readonly property int buttons: (modelData.menu === true ? 2 : 1) * (box.buttonSize + 4) + (labelled ? 6 : 2)
             readonly property real thumbW: thumb.status === Image.Ready ? thumb.paintedWidth + 8 : box.thumbHeight
             width: !image ? chip.width : thumbW + (labelled ? caption.width + 6 + buttons : 0)
             height: !image ? chip.height : thumb.status === Image.Ready ? thumb.paintedHeight + 8 : box.thumbHeight
@@ -150,6 +150,7 @@ Flow {
                 id: xButton
                 anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: pic.image && !pic.labelled ? 6 : (pic.height - height) / 2
+                anchors.rightMargin: pic.image ? 6 : anchors.margins   // a labelled picture is taller: its × keeps to the edge
                 width: box.buttonSize; height: width; radius: width / 2
                 color: xHover.hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.6)
                 Text {

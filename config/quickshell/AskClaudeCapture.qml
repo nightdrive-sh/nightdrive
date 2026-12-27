@@ -31,12 +31,16 @@ Item {
     // open for the clipboard's text or the window's screenshot was noise; those are in the ▾, and the
     // screenshot is what About this window attaches (Launcher › Tools)
     readonly property string offered: offering ? sources.find(x => x === "files" || x === "selection" || x === "image") || "" : ""
+    // Which window it is, for telling its pieces from another's: not the address, which a new window may get once this
+    // one is closed
+    readonly property string windowId: String(meta.id || meta.addr || "")
     readonly property string windowName: meta.title || meta.class || "the window"
     readonly property string offerText: offered === "files" ? (fileCount === 1 ? "Attach " + firstFile.replace(/^.*\//, "") : "Attach " + fileCount + " files")
         : offered === "selection" ? "Attach the selected text"
         : offered === "image" ? "Attach the picture on the clipboard" : ""
     readonly property string offerGlyph: offered !== "" ? info[offered].glyph : "paperclip"
     property int fileCount: 0
+    property int lastKey: 0             // each piece's own: two may be the same file (dropped, and selected in Files)
     property string firstFile: ""
 
     // Each part: its row's name and glyph, and its kind
@@ -57,8 +61,8 @@ Item {
         metaFile.path = ""; metaFile.path = dir + "/meta.json"
         try { meta = JSON.parse(metaFile.text()) } catch (e) { meta = {} }
         // The folder has one window's parts at a time: a piece from an earlier one has nothing left to change to
-        if (pieces.files.some(f => f.menu && f.addr !== meta.addr))
-            pieces.files = pieces.files.map(f => f.menu && f.addr !== meta.addr ? Object.assign({}, f, { menu: false }) : f)
+        if (pieces.files.some(f => f.menu && f.window !== windowId))
+            pieces.files = pieces.files.map(f => f.menu && f.window !== windowId ? Object.assign({}, f, { menu: false }) : f)
         const files = meta.files > 0 ? read("files").split("\n").filter(f => f !== "") : []
         fileCount = files.length
         firstFile = files.length ? files[0] : ""
@@ -103,18 +107,18 @@ Item {
     // takes the place of that window's earlier one; a piece keeps the mark when another part is chosen instead of it.
     // What you attached yourself (⌘V, a drop, +, Hyper Space's offer) has no mark, so it stays
     function take(id, i, about) {
-        const addr = meta.addr
+        const win = windowId
         const old = i >= 0 ? pieces.files[i] : null
         const mark = about === true || (old && old.about === true)
         cli.run(["capture", "--json", "--", dir, info[id].kind], (d, err) => {
             taking = false
             if (!d) { notice.show(err); return }
-            const got = d.pasted.map(f => Object.assign({}, f, { menu: addr === meta.addr, addr: addr, part: id, about: mark }))
+            const got = d.pasted.map(f => Object.assign({}, f, { menu: win === windowId, window: win, part: id, about: mark, key: ++lastKey }))
             offering = false            // taken: the piece is there now, with its own ▾
-            // By path, as the row may have changed meanwhile
-            const gone = pieces.files.filter(f => about === true ? f.about && f.addr === addr : old && f.path === old.path)
+            // By key, as the row may have changed meanwhile
+            const gone = pieces.files.filter(f => about === true ? f.about && f.window === win : old && f.key === old.key)
             const at = gone.length ? pieces.files.indexOf(gone[0]) : -1
-            for (const g of gone) pieces.remove(pieces.files.findIndex(f => f.path === g.path))
+            for (const g of gone) pieces.remove(pieces.files.findIndex(f => f.key === g.key))
             if (at >= 0) { pieces.files = pieces.files.slice(0, at).concat(got, pieces.files.slice(at)); pieces.pasted() }
             else pieces.take(got)
         })
@@ -124,8 +128,17 @@ Item {
         const own = i >= 0 && pieces.files[i] ? pieces.files[i].part : offered
         return sources.filter(x => x !== own).map(x => ({ id: x, text: info[x].name, glyph: info[x].glyph, section: "Instead" }))
     }
+    // Whether piece i's other parts are still there: a gathering that never reached here (Hyper Space, closed at once)
+    // may have put another window's in the folder, and they mustn't go under this one's name (review)
+    function current(i) {
+        load()
+        if (pieces.files[i] && pieces.files[i].menu) return true
+        notice.show("The other parts of that window are gone: another window has been read since.")
+        return false
+    }
     // The menu over piece i (its ▾ or a right click: ClaudePaste.menuRequested), or over anchor with no piece yet (i < 0)
     function openMenu(i, anchor) {
+        if (i >= 0 && !current(i)) return
         const rows = others(i)
         if (!rows.length) return
         menu.title = i < 0 && !offering ? "No picture of " + windowName + ": attach instead" : ""
@@ -141,6 +154,6 @@ Item {
         property int replacing: -1
         c: cap.look
         search: false
-        onPicked: item => cap.take(item.id, replacing)
+        onPicked: item => { if (replacing < 0 || cap.current(replacing)) cap.take(item.id, replacing) }
     }
 }
