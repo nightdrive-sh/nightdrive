@@ -35,6 +35,7 @@ locks_up() {
 # password opens the keyring, or at a login with one. Whether a finger is enrolled the reader's side tells.
 # Not with pam_faillock (with-faillock): it counts a wait nobody answers as a wrong try, and the password would be locked.
 LOCK_PAM_DIR=${NIGHTDRIVE_LOCK_PAM_DIR:-/etc/pam.d}   # replaced in tests
+# shellcheck disable=SC2034  # hypr/scripts/lock reads it
 LOCK_FINGER_TRIES=$LOCK_RUNTIME/nightdrive-finger-tries   # the misses since the last unlock (fingerprint.py)
 finger_ready() {
   [[ -e $LOCK_RUNTIME/nightdrive-apps-started ]] || return 1
