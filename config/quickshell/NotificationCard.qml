@@ -340,7 +340,7 @@ Rectangle {
                 onTapped: (point, button) => {
                     if (tapCount === 2 && shotImg.status === Image.Ready) {   // and Qt read it as a picture
                         previewClick.stop()
-                        Quickshell.execDetached(["xdg-open", card.filePath])
+                        Quickshell.execDetached(AppEnv.of(["xdg-open", card.filePath]))
                         card.viewed()
                     } else previewClick.restart()
                 }

@@ -51,6 +51,8 @@ inside() {
   want=$(/nd/config/system/packages /nd/packages-remove-asahi.txt)
   # shellcheck disable=SC2086
   LC_ALL=C "${d[@]}" remove --assumeno $want > /tmp/remove.log 2>&1 || true
+  grep -qE '^Transaction Summary|^(Nothing to do|No packages to remove)' /tmp/remove.log ||
+    { tail -20 /tmp/remove.log; echo "dnf didn't say what --remove-unused would take"; return 1; }
   if grep -iE '^ (kernel|aura|aurora|speakerguardd|mesa|upower|uboot|update-aura)[^ ]* ' /tmp/remove.log; then
     echo "--remove-unused would take these of Aurora's"; return 1
   fi

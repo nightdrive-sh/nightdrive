@@ -65,8 +65,9 @@ killed_by_ipc() {
 # start_qs: $crashed and $aurora are supervise's. Sets pid.
 # 9>&-: the lock is the supervisor's, a qs left behind mustn't hold it. NIGHTDRIVE_QS_CRASHED: ShellNotices.qml's popup
 # says the bar crashed (notify-send here would wait for the notification service, which is qs itself).
-# NIGHTDRIVE_SHELL_SOFTWARE tells what the shell starts that QT_QUICK_BACKEND is the shell's alone: Launcher.qml and
-# kit/app.sh take both out again, as every app opened from it would otherwise be drawn without the GPU too
+# NIGHTDRIVE_SHELL_SOFTWARE tells what the shell starts that QT_QUICK_BACKEND is the shell's alone, as every app opened
+# from it would otherwise be drawn without the GPU too. Taken out again by AppEnv.qml (what the shell opens itself),
+# kit/app.sh, and the scripts that open programs for it: terminal, focus-app, launch-or-focus, the screensaver's start
 start_qs() {
   if (( ! aurora )); then NIGHTDRIVE_QS_CRASHED=$crashed qs 9>&- &
   elif [[ -e $SOFTWARE ]]; then
@@ -75,12 +76,18 @@ start_qs() {
   fi
   pid=$!
 }
-# Passes qs's errors on to the journal, and counts the driver's refusals (Mesa's line)
+# Passes qs's errors on to the journal, and counts the driver's refusals: Mesa's line, whose reason is libc's text for
+# ENOSPC in the session's language (Qt sets the locale for the whole of qs)
 watch_gpu() {
-  local line n=0
+  local line n=0 full
+  full=$(python3 -Ic 'import errno, locale, os
+try: locale.setlocale(locale.LC_ALL, "")
+except locale.Error: pass
+print(os.strerror(errno.ENOSPC))' 2>/dev/null)
+  [[ -n $full ]] || full="No space left on device"
   while IFS= read -r line; do
     printf '%s\n' "$line" >&2
-    [[ $line == *DRM_IOCTL_ASAHI_SUBMIT*"No space left on device"* ]] || continue
+    [[ $line == *DRM_IOCTL_ASAHI_SUBMIT*"$full"* ]] || continue
     (( ++n == REFUSED )) || continue
     echo "desktop-shell: the GPU's driver refuses the shell's windows (aurora-silicon/linux#7929): drawing without it until a restart" >&2
     touch "$SOFTWARE" "$RESTART_FLAG"

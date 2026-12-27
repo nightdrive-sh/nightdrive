@@ -261,7 +261,7 @@ Flickable {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: { launcher.open = false; Quickshell.execDetached(["xdg-open", fact.modelData.t]) }
+                        onClicked: { launcher.open = false; Quickshell.execDetached(AppEnv.of(["xdg-open", fact.modelData.t])) }
                     }
                 }
             }

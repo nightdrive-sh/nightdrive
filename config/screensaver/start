@@ -9,6 +9,7 @@ pgrep --ns $$ --nslist pid -f '^qs -p .*/screensaver/(synthwave|rain|clock)$' >/
 # Not under the lock (hypridle's timer runs on while locked): the lock covers it, and it would outlive the unlock. The lock
 # shows the same faces itself after the same idle time (greeter/LockSaver.qml)
 pgrep --ns $$ --nslist pid -u "$UID" -f '[q]s -p .*/greeter/lock\.qml' >/dev/null && exit 0
+[[ -z ${NIGHTDRIVE_SHELL_SOFTWARE:-} ]] || unset QT_QUICK_BACKEND NIGHTDRIVE_SHELL_SOFTWARE   # the shell's alone (desktop-shell)
 dir=$(dirname "$(readlink -f "$0")")
 choice=${1:-$(python3 -I ~/.config/hypr/scripts/ndsettings.py get idle style 2>/dev/null)}
 case $choice in

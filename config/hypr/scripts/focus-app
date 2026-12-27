@@ -6,6 +6,7 @@
 # --background: only a background app's window (scripts/background-apps), and nothing launched. A click on a notification
 # with its own action (quickshell/Notifs.qml): the app raises itself through activation, which rules.lua ignores for
 # background apps (#5266), so this brings it up instead.
+[[ -z ${NIGHTDRIVE_SHELL_SOFTWARE:-} ]] || unset QT_QUICK_BACKEND NIGHTDRIVE_SHELL_SOFTWARE   # the shell's alone (desktop-shell)
 background=
 [[ ${1:-} == --background ]] && { background=1; shift; }
 app=${1:-}; entry=${2:-}; class=${3:-}

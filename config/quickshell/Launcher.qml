@@ -256,8 +256,6 @@ PanelWindow {
         if (extOf(target)) extOf(target).entered(target)
     }
 
-    // The shell drawn without the GPU, round its driver's fault (desktop-shell, #6126): what it opens isn't. Else nothing
-    readonly property var appEnv: Quickshell.env("NIGHTDRIVE_SHELL_SOFTWARE") ? ["env", "-u", "QT_QUICK_BACKEND", "-u", "NIGHTDRIVE_SHELL_SOFTWARE"] : []
     function activate(item) {
         if (!item) return
         if (item.switchBusy) { shake.restart(); return }   // its last change is still waiting (e.g. for the password)
@@ -266,12 +264,12 @@ PanelWindow {
         else if (item.kind === "app") {
             win.open = false
             // Background app: bring the hidden window back (no second instance)
-            const run = cmd => Quickshell.execDetached(appEnv.concat(cmd))
+            const run = cmd => Quickshell.execDetached(AppEnv.of(cmd))
             if (item.entry && appsPart.bgApps[item.name] !== undefined)
                 run([scripts + "/launch-or-focus", appsPart.bgApps[item.name], "gtk-launch", item.entry.id + ".desktop"])
             // An app that runs in a terminal (htop, aerc) in the chosen one: execute() would start it without any
             else if (item.entry && item.entry.runInTerminal) run([scripts + "/terminal", "--"].concat(item.entry.command))
-            else if (item.entry && appEnv.length) run(["gtk-launch", item.entry.id + ".desktop"])
+            else if (item.entry && AppEnv.software) run(["gtk-launch", item.entry.id + ".desktop"])
             else if (item.entry) item.entry.execute(); else run(["gio", "launch", item.path])
         }
         else if (item.kind === "stat" && item.copy !== undefined) copier.copyText(item.copy, item.sensitive === true)   // Public IP, Local IP, Router: as ⌘C
@@ -283,7 +281,7 @@ PanelWindow {
         else if (item.kind === "action") {
             if (item.confirm && armed !== item.name) { armed = item.name; disarm.restart(); return }
             armed = ""; win.open = false
-            Quickshell.execDetached(item.cmd)
+            Quickshell.execDetached(AppEnv.of(item.cmd))
         }
     }
     // Shift+Enter on an extension row; rows with armKey need a second press to confirm
