@@ -337,7 +337,7 @@ addEventListener("nightdrive:open-task", async e => {
   if (history.state?.detail) {
     await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); history.back(); });
   }
-  if (!await closeViews()) {
+  if (pic && !await closeViews()) {       // (none open: the page opens in the tap's own turn)
     letGo();
     return toast("Close the view that is open first", true);
   }
