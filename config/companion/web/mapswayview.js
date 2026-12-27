@@ -30,6 +30,7 @@ export function begin(given) {
   W.begin({ render: () => host?.render(), found: () => { if (!host) return; host.render(); showAll(); }, say: words => host && toast(words) });
 }
 export const load = () => S.load();
+export const powers = () => S.power();
 // The view closes. A route from where the device is isn't kept over that
 export function end() {
   if (want) { want = null; if (!W.whole()) W.close(); }

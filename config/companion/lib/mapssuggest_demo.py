@@ -66,7 +66,7 @@ def _plan(given, way):
     """One stop, or on a long way two. What is picked takes the nearest one's place; those on the route already stay"""
     wish, whole = given.get("wish") or {}, way["seconds"]
     new = [_stop(way, share, n) for n, share in enumerate((0.3, 0.62) if way["metres"] > 500000 else (0.45,))]
-    if wish.get("only") is not None:
+    if wish.get("only") is not None or sum(bool(p.get("to")) for p in given["places"]) > 1:       # two are enough, with more charge
         new = []
     picked = [{**_stop(way, min(0.98, p["at"] / whole), 1), "lat": p["lat"], "lng": p["lng"]} for p in (*(wish.get("want") or ()), *(wish.get("only") or ()))]
     for s in picked[:len(new)]:
@@ -75,7 +75,7 @@ def _plan(given, way):
     starts = [0]
     for part in way["parts"]:
         starts.append(starts[-1] + part["seconds"])
-    old = [{**_stop(way, starts[n] / whole, 0), "lat": p["lat"], "lng": p["lng"], "old": True, "leave": p["to"], "at": n} for n, p in enumerate(given["places"]) if p.get("to")]
+    old = [{**_stop(way, starts[n] / whole, 0), "lat": p["lat"], "lng": p["lng"], "old": True, "leave": max(80, p["to"]), "at": n} for n, p in enumerate(given["places"]) if p.get("to")]
     new = sorted(new, key=lambda s: s["by"]["at"])
     leg = lambda s: max(n for n, at in enumerate(starts[:-1]) if at <= s["by"]["at"])      # noqa: E731
     for i, s in enumerate(new):

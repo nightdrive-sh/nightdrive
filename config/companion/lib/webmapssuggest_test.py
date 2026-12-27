@@ -65,7 +65,7 @@ out.names = await names();
 out.cleared = (await given()).service;
 await click('.mv-card [data-do="directions"]');
 out.links = await ev(`[...document.querySelectorAll(".mv-app")].map(a => a.href).join(" ")`);
-await ev(`history.state, document.querySelector(".sheet")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+await ev(`(() => { const s = document.querySelector(".scrim"); s.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); s.click(); return !document.querySelector(".scrim"); })()`);
 await click(".toast-act");
 await until(`document.querySelectorAll(".mw-place").length === 2`);
 await found();
@@ -140,6 +140,15 @@ await card("/Stop 1 of 2/");
 await idea("change");
 await until(`document.querySelectorAll(".ms-others .mw-jam").length === 3`);
 await shot("charge-others");
+// Closed before it is known whether the picked one does: it isn't kept
+await idea("pick", 1);
+await idea("close");
+await press("charge");
+await card("/Stop 1 of 2/");
+out.unpicked = await text(".mv-card h3") === out.first;
+out.credit = await ev(`/Fintraffic/.test([...document.querySelectorAll(".mv-credits > span:not([hidden])")].map(e => e.textContent).join(" "))`);
+await idea("change");
+await until(`document.querySelectorAll(".ms-others .mw-jam").length === 3`);
 await idea("pick", 1);
 await free();
 out.changed = await text(".mv-card h3");
@@ -164,6 +173,22 @@ await idea("all");
 out.all = await toasted(/2 charging stops added/);
 await found();
 out.both = await way("W.stops().map(p => p.planned)");
+// Too little charge at those: more is enough, and no stop more
+await ev(`import("/mapsway.js").then(W => W.order(W.now().places.map(p => p.charge ? { ...p, charge: { ...p.charge, to: 30 } } : p)))`);
+await card("/Requires charging/"); await found();
+await press("charge");
+out.raise = await card("/Enough with more charge at your stops/");
+await shot("raise");
+await idea("all");
+out.raised = await toasted(/Charging updated/);
+await found();
+out.to = await way("W.stops().map(p => p.charge.to)");
+// The same places asked for again, as an Undo does: what is open goes with the way it was for
+await press("charge");
+await card("/Accept/");
+await ev(`import("/mapsway.js").then(W => W.ask())`);
+out.asked = await until(`!!document.querySelector(".mw-place")`);
+await found();
 // Another charge at a stop, or the route turned: what is open goes, as it was for the route before
 await press("food");
 await card("/Accept/");
@@ -228,13 +253,14 @@ class Suggested(MapsPage):
         self.steps = LONG
         s, _ = self.drive(390, 844)
         self.assertEqual([], s["errors"])
-        for k in ("ends", "second", "still", "all", "gone"):
+        for k in ("ends", "second", "still", "all", "gone", "unpicked", "credit", "raise", "raised", "asked"):
             self.assertTrue(s[k], (k, s))
         self.assertNotEqual(s["first"], s["changed"])
         self.assertEqual(1, len(s["one"]))
         self.assertFalse(s["left"][1], "one is left of the plan")
         self.assertEqual(2, len(s["two"]))
         self.assertEqual([True, True], s["both"])
+        self.assertEqual([80, 80], s["to"])
 
 
 if __name__ == "__main__":

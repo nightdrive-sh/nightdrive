@@ -468,7 +468,7 @@ function render() {
   put(area, "area", again);
   el.querySelector(".mv-ev").setAttribute("aria-pressed", ev);
   el.querySelector(".mv-jams").setAttribute("aria-pressed", T.on());
-  credit.draw({ ev, way: V.drawn(), traffic: T.creditHtml() });
+  credit.draw({ ev: ev || way && V.powers(), way: V.drawn(), traffic: T.creditHtml() });
   need(ev || isOne(place), render);
   say();
   // The map's: a mark for each, the picked one's lit, and a pin where there is none

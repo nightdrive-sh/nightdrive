@@ -18,10 +18,12 @@ export async function load() {
 }
 export const kinds = () => table.filter(k => !k.modes || k.modes.includes(W.now()?.mode));
 
-const none = () => ({ around: "", kind: null, place: null, others: [], stops: null, plan: null, listed: false, busy: "", trouble: "", end: null });
-// What is open: kind (suggest.json's), place and others (suggest.py's rows), stops: where to charge, of which place is one (chargeplan.py's), or null, plan: what it goes by, listed: Change shows,
+const none = () => ({ around: "", kind: null, place: null, others: [], stops: null, plan: null, raise: false, listed: false, busy: "", trouble: "", end: null });
+// What is open: kind (suggest.json's), place and others (suggest.py's rows), stops: where to charge, of which place is one (chargeplan.py's), or null, plan: what it goes by, raise: that needs no stop more, only
+// more charge at those there are, listed: Change shows,
 // busy: what is being asked for (find, earlier, later, change, pick), trouble: why there is none, or what isn't known. around: the route it is for
-let a = none(), plan = null, wish = null;        // plan: { key: what it was asked by, found }; wish: below
+const FRESH_MS = 60000;          // a plan is made again after this: it tells which chargers are free now
+let a = none(), plan = null, wish = null;        // plan: { key: what it was asked by, when, found }; wish: below
 let host = { render() {}, toast() {}, undo() {}, show() {} };
 export function begin(given) { host = given; }
 export function close() { a.end?.abort(); a = none(); }
@@ -29,7 +31,8 @@ export function close() { a.end?.abort(); a = none(); }
 const same = (p, q) => W.Stops.same(p, q);
 const wayKey = r => JSON.stringify([W.held()?.hold || null, r.mode]);
 const placesKey = r => JSON.stringify([r.places.map(p => [p.lat, p.lng, p.charge?.to]), r.start, r.winter]);
-const around = () => { const r = W.now(); return r && W.whole() ? `${r.trip} ${r.index} ${wayKey(r)} ${placesKey(r)}` : ""; };
+// "" while the route is being found, too: there is no way then to go by
+const around = () => { const r = W.now(); return r && W.whole() && r.routes.length ? `${r.trip} ${r.index} ${wayKey(r)} ${placesKey(r)}` : ""; };
 // What is open, while it is for the route as it is now: another one has no use of it
 export function now() { if (a.around && a.around !== around()) close(); return a; }
 
@@ -52,11 +55,11 @@ async function planned(signal, picked = false) {
   const r = W.now(), c = W.charge();
   if (!c || W.lasts(c)) return null;
   const body = { ...route(r), wish: wished(r) }, key = JSON.stringify(body);
-  if (plan?.key === key) return plan;
+  if (plan?.key === key && Date.now() - plan.when < FRESH_MS) return plan;
   const d = await told("chargeplan", body, signal);
   if (d.dropped && !picked) { wish = null; return planned(signal, true); }
   if (d.dropped || d.trouble) return { found: null, trouble: d.trouble };
-  return plan = { key, found: d, trouble: "" };
+  return plan = { key, when: Date.now(), found: d, trouble: "" };
 }
 const fresh = p => p?.found ? p.found.stops.filter(s => !s.old) : [];
 
@@ -97,11 +100,12 @@ export async function press(id) {
   const done = await run("find", async signal => {
     const p = id === "charge" ? await planned(signal) : null;
     if (p?.trouble) throw new Error(p.trouble);
-    return fresh(p).length ? { plan: p.found, stops: fresh(p) } : ask(signal);
+    return fresh(p).length ? { plan: p.found, stops: fresh(p) } : p?.found.stops.length ? { plan: p.found, raise: true } : ask(signal);
   });
   if (!done) return;
   const { got, why } = done;
   if (got?.stops) return show({ ...got, place: got.stops[0], others: [] });
+  if (got?.raise) { Object.assign(a, got); return host.render(); }
   if (got?.place) return show(row(got));
   Object.assign(a, { trouble: why || got.trouble, kind: null });
   host.render();
@@ -144,10 +148,11 @@ async function take(row) {
 async function swap(row) {
   if (a.busy) return;
   const { place, others, stops } = a, r = W.now(), before = wish;
-  wish = wishOf(r, row.wish);
+  const asked = wish = wishOf(r, row.wish);
   show({ place: row, stops: stops.map(s => s === place ? row : s), others: [] });
   const done = await run("pick", signal => planned(signal, true));
-  if (!done) return;
+  // Closed before it was known to do: what was picked before holds
+  if (!done) { if (wish === asked) wish = before; return; }
   const mine = fresh(done.got), at = mine.find(s => same(s, row));
   if (at) return show({ plan: done.got.found, stops: mine, place: at });
   wish = before;
@@ -190,15 +195,16 @@ function put(one, near) {
   const only = rest.map(s => ({ lat: s.lat, lng: s.lng, at: s.by.at }));
   wish = rest.length ? wishOf(W.now(), { want: (says?.want || []).filter(w => only.some(p => same(p, w))), not: says?.not || [], only, most: only.length }) : null;
   const back = host.undo(trip, before, () => gone.filter(s => !s.old).reverse().forEach(s => W.dropNear(s, s.place, before)));
-  host.toast(one ? `${one.name} added${near ? `, with ${Rules.named(near, one)}` : ""}` : `${gone.length} charging stops added`, false, { ...back, run: () => { back.run(); wish = had; } });
+  host.toast(one ? `${one.name} added${near ? `, with ${Rules.named(near, one)}` : ""}` : gone.length ? `${gone.length} charging stops added` : "Charging updated", false, { ...back, run: () => { back.run(); wish = had; } });
 }
-export function acceptAll() { if (now().stops && !a.busy) put(null); }
+export function acceptAll() { if ((now().stops || a.raise) && !a.busy) put(null); }
 
 // MARK: On the map
 
 export const details = () => Rules.bare(a.place);
 const markOf = p => [p.lng, p.lat, p.open === true ? "open" : "unknown", p.name, p.id];
 const shown = () => [a.place, ...(a.stops || []).filter(s => s !== a.place), ...a.others];
+export const power = () => now().place?.kw !== undefined;         // chargers show: whose data they are is told
 // As mapsnear.js lends them to the map; null when none is open
 export function marks() {
   const p = now().place;

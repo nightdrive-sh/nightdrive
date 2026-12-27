@@ -19,7 +19,9 @@ export function kindsHtml() {
   const button = k => { const on = a.busy && a.kind === k; return `<button class="pill" data-idea="kind" data-id="${esc(k.id)}" aria-label="${on ? "Stop looking" : `Suggest a ${esc(k.one)} on the way`}">${
     glyph(on ? "loader-circle" : k.glyph, on ? "turn" : "")}<span>${esc(k.label)}</span></button>`; };
   const words = a.busy ? `Looking for a ${a.kind.one} on the way…` : a.trouble;
-  return `<div class="ms-kinds" role="group" aria-label="Suggest a stop">${all.map(button).join("")}</div>${words ? `<p class="mw-said${a.busy ? "" : " bad"}" role="status">${esc(words)}</p>` : ""}`;
+  const raise = a.raise ? `<p class="mw-line">${glyph("ev-charger")}<span>Enough with more charge at your stops: ${
+    esc(a.plan.stops.map(s => `${s.name} to ${s.leave} %`).join(", "))}. <button data-idea="all">Update</button></span></p>` : "";
+  return `<div class="ms-kinds" role="group" aria-label="Suggest a stop">${all.map(button).join("")}</div>${words ? `<p class="mw-said${a.busy ? "" : " bad"}" role="status">${esc(words)}</p>` : ""}${raise}`;
 }
 
 const line = (text, cls = "") => text ? `<p class="ms-line ${cls}">${esc(text)}</p>` : "";
