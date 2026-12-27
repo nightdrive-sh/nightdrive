@@ -43,10 +43,10 @@ class Fold(MapsPage):
         s = {k: json.loads(v) if k in ("folded", "open", "picked", "late") else v for k, v in s.items()}
         self.assertEqual([], s["errors"])
         late = ["Recent %d" % i for i in range(8)]
-        self.assertEqual(["Home", "Work", *names[:8], "More…12", *late[:5], "More…3"], s["folded"])
-        self.assertEqual(["Home", "Work", *names, "Show fewer", *late[:5], "More…3"], s["open"])
+        self.assertEqual(["Home", "Work", *names[:8], "More…12", "New route", *late[:5], "More…3"], s["folded"])
+        self.assertEqual(["Home", "Work", *names, "Show fewer", "New route", *late[:5], "More…3"], s["open"])
         self.assertEqual(["Home", "Work", *names[:8], "Place 20", "More…11"], s["picked"][:12])
-        self.assertEqual([*late, "Show fewer"], s["late"][12:])
+        self.assertEqual([*late, "Show fewer"], s["late"][13:])
 
 
 if __name__ == "__main__":
