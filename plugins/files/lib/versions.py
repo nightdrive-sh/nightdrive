@@ -76,10 +76,10 @@ def restore(snapshot, path, replace=False, report=None):
     try:
         if os.path.lexists(path):          # its app saved it again this very moment
             raise OSError("it was written again meanwhile")
-        os.rename(made, path)
-    except OSError as e:
+        fsops.shift(made, path)
+    except (OSError, Refused) as e:
         trash.restore([item])
-        return {"made": [made], "error": f"Not replaced ({e.strerror or e}). {beside}"}
+        return {"made": [made], "error": f"Not replaced ({getattr(e, 'strerror', None) or e}). {beside}"}
     return {"made": [path], "replaced": item, "inode": trash._parts(item)[1].lstat().st_ino}
 
 

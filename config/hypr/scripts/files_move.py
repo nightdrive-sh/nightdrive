@@ -24,11 +24,14 @@
   files move-back [--made FOLDER] [-- NEW OLD …]
                                    each NEW back to OLD, then FOLDER removed if empty: the undo of all three
 """
-import json, os
+import json, os, sys
 from pathlib import Path
 
 from files_rules import (HOME, checked, claude_folders, count, destination, die, guarded, shown, valid_name,
                          what_goes, what_of, within)
+
+sys.path.append(str(Path(__file__).resolve().parents[3] / "plugins/netdrive/lib"))
+import rclonefs  # noqa: E402
 
 # A move asks on the card though Access allows it (apps-files.json's asks_if) when it takes a folder, more files than
 # this, or moves from one of Claude's folders into another: tidying a folder runs with Undo, reshaping home asks
@@ -44,6 +47,13 @@ def same_disk(path, folder):
 
 def rename_all(pairs, made=None):
     """Renames each (old, new), all or none: on a failure what moved goes back, the folder made goes, and it dies."""
+    try:
+        for old, _ in pairs:
+            rclonefs.settle(old)
+    except rclonefs.Uploading as e:
+        if made:
+            os.rmdir(made)
+        die(f"{e} Nothing was moved.")
     done = []
     for old, new in pairs:
         try:

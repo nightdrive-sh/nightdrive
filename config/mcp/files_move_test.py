@@ -27,6 +27,7 @@ class Move(unittest.TestCase):
         self.bin.mkdir()
         for name in ("files", "files_rules.py", "files_move.py"):
             shutil.copy(SCRIPTS / name, self.bin / name)
+        shutil.copy(HERE.parents[1] / "plugins/netdrive/lib/rclonefs.py", self.bin)    # files_move.py asks it (#6171)
         for f in ("Downloads/a.txt", "Downloads/b.pdf", "Downloads/sub/c.txt", "Documents/a.txt", "Documents/d.txt",
                   "Music/song.mp3", "Downloads/repo/.git/HEAD", "Downloads/repo/README", "Mail/acct/INBOX/cur/1",
                   "Mail/acct/INBOX/new/2", "Mail/acct/INBOX/tmp/3", ".ssh/id_rsa", "Notes/plan.md"):

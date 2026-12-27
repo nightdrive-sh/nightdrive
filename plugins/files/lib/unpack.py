@@ -9,7 +9,8 @@ Plain Python (zipfile, tarfile), as fsops.py is; cli.py's `extract` runs it, and
   through another of the archive's links ("out -> p/up/../x" with "p/up -> ../.."), or reach the top's siblings in
   the folder it lands in. Hard links, devices and fifos are left out; set-uid bits are dropped.
 - Nothing is overwritten: it all unpacks first into a hidden folder of its own beside where it goes, then is renamed
-  into place under a free name (fsops.free_name: " (2)"). Stopped (SIGTERM) or failed, the hidden folder goes.
+  into place under a free name (fsops.free_name: " (2)"). For a network drive that folder is in the cache on this
+  disk, and is copied from there (fsops.staging). Stopped (SIGTERM) or failed, the hidden folder goes.
 - One thing at the archive's top (a folder or a file) lands as itself; several land in a folder named after the archive,
   so they don't scatter among the folder's own files.
 - A compressed tar is read to its end, where gzip keeps its checksum (xz and bzip2 check theirs as they go): a damaged
@@ -240,9 +241,10 @@ def extract(path, into=None, report=None):
     arc, members, is_zip = _open(path)
     with arc:
         need = sum(m.size for m in members)
-        if need > shutil.disk_usage(into).free:
+        at = fsops.staging(into)
+        if need > min(shutil.disk_usage(into).free, shutil.disk_usage(at).free):
             raise Refused(f"{path.name} needs {need // 2**20} MB unpacked: there isn't room for it here.")
-        tmp = Path(tempfile.mkdtemp(dir=into, prefix=f".{stem(path.name)}.unpacking-"))
+        tmp = Path(tempfile.mkdtemp(dir=at, prefix=f".{stem(path.name)}.unpacking-"))
         try:
             skipped, links = _unpack_into(members, tmp, Progress(need, report), is_zip)
             drain(arc)
@@ -253,14 +255,12 @@ def extract(path, into=None, report=None):
                 raise Refused(f"There was nothing in {path.name} to unpack." if not skipped
                               else f"Nothing in {path.name} was safe to unpack.")
             if len(top) == 1:
-                dst = into / fsops.free_name(into, top[0].name)
-                os.rename(top[0], dst)
+                dst = fsops.land(top[0], into, top[0].name, top[0].is_dir() and not top[0].is_symlink())
                 tmp.rmdir()
             else:
                 umask = os.umask(0); os.umask(umask)
                 os.chmod(tmp, 0o777 & ~umask)                      # mkdtemp's is the owner's alone
-                dst = into / fsops.free_name(into, stem(path.name), is_dir=True)
-                os.rename(tmp, dst)
+                dst = fsops.land(tmp, into, stem(path.name), True)
         except Stopped:
             shutil.rmtree(tmp, ignore_errors=True)
             return {"made": [], "stopped": True}

@@ -10,7 +10,7 @@ import datetime, os
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
-from fsops import Refused, free_name, numbered, remove
+from fsops import Refused, free_name, numbered, remove, shift
 
 
 def home_trash():
@@ -121,7 +121,10 @@ def trash_one(path):
     else:
         raise Refused(f"The trash has too many named {path.name}.")
     try:
-        os.rename(path, files / name)
+        shift(path, files / name)              # refused for a folder still uploading to a network drive (#6171)
+    except Refused:
+        (info / f"{name}.trashinfo").unlink()
+        raise
     except OSError as e:
         (info / f"{name}.trashinfo").unlink()
         raise Refused(f"{path.name} couldn't go to the trash ({e.strerror}).")
@@ -182,7 +185,7 @@ def restore(ids):
             target.parent.mkdir(parents=True, exist_ok=True)
             if os.path.lexists(target):
                 target = target.parent / free_name(target.parent, target.name)
-            os.rename(files, target)
+            shift(files, target)
             info.unlink()
             restored.append(str(target))
         except (OSError, Refused):

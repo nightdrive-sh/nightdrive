@@ -86,20 +86,20 @@ def units(names):
 
 
 class _UnixHTTP(http.client.HTTPConnection):
-    def __init__(self, path):
-        super().__init__("localhost", timeout=RC_TIMEOUT)
+    def __init__(self, path, timeout):
+        super().__init__("localhost", timeout=timeout)
         self.path = path
 
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(RC_TIMEOUT)
+        self.sock.settimeout(self.timeout)
         self.sock.connect(self.path)
 
 
-def rc(d, method, params=None):
+def rc(d, method, params=None, timeout=RC_TIMEOUT):
     """rclone's remote control: the answer as a dict, None when it can't be reached"""
     try:
-        c = _UnixHTTP(mountcmd.rc_socket(d))
+        c = _UnixHTTP(mountcmd.rc_socket(d), timeout)
         c.request("POST", "/" + method, body=json.dumps(params or {}), headers={"Content-Type": "application/json"})
         r = c.getresponse()
         data = json.loads(r.read() or b"{}")

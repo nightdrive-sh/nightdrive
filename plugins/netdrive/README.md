@@ -54,6 +54,7 @@ A drive sends `netdrive.mounted` (`name`, `path`) when it is mounted and `netdri
 ## Troubleshooting
 
 - **Disconnected by another program:** Eject in Nautilus or another program disconnected the drive, and it stays so until Connect again or the next login.
+- **Don't rename or move a folder whose files are still uploading** in a terminal or another program: rclone leaves some of them on the server under the old name. Files waits for the uploads, or says to try later.
 - **A drive doesn't mount, as its folder isn't empty:** while a drive isn't mounted, its folder is an empty local folder. Something saved there keeps the drive from mounting, and the menu says so, rather than vanishing under the drive: move it away and Connect again.
 
 Homepage: https://rclone.org

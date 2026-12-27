@@ -313,9 +313,10 @@ def extract(path, names, into, report=None):
     picked = [_find(lst, "/".join(s)) for s in sel]
     dirs = any(e["dir"] for e in picked)
     need = sum(e["size"] for e in lst["entries"] if any(tuple(e["name"].split("/")[:len(s)]) == s for s in sel))
-    if need > shutil.disk_usage(into).free:
+    at = fsops.staging(into)
+    if need > min(shutil.disk_usage(into).free, shutil.disk_usage(at).free):
         raise Refused(f"They need {need // 2**20} MB unpacked: there isn't room for them here.")
-    tmp = Path(tempfile.mkdtemp(dir=into, prefix=f".{unpack.stem(path.name)}.unpacking-"))
+    tmp = Path(tempfile.mkdtemp(dir=at, prefix=f".{unpack.stem(path.name)}.unpacking-"))
     made = []
     try:
         with _Reader(path) as r:
@@ -327,8 +328,7 @@ def extract(path, names, into, report=None):
         for i, s in enumerate(sel):      # in the order picked, those that came
             top = tmp / str(i) / s[-1]
             if top.exists() or top.is_symlink():
-                dst = into / fsops.free_name(into, top.name, is_dir=top.is_dir() and not top.is_symlink())
-                os.rename(top, dst)
+                dst = fsops.land(top, into, top.name, top.is_dir() and not top.is_symlink())
                 made.append(str(dst))
         shutil.rmtree(tmp, ignore_errors=True)
         if not made:

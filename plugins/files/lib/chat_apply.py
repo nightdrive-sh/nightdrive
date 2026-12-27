@@ -29,7 +29,7 @@ import fsops
 import trash
 import trash_signal
 from files_chat import CHAT, ChatError
-from fsops import Refused, rename_noreplace
+from fsops import Refused, can_shift, rename_noreplace
 
 CARDS_MOST = 6          # cards of an accept's own things; past this, the files' folders instead
 
@@ -107,6 +107,7 @@ def one(item, done):
         return
     if item.get("makes"):
         make_folder(item["makes"], done["made"])
+    can_shift(item["path"], item["to"])
     try:
         rename_noreplace(item["path"], item["to"])
     except OSError as e:

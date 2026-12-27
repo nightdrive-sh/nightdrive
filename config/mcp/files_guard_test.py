@@ -29,6 +29,7 @@ class Guard(unittest.TestCase):
         self.bin.mkdir()
         for name in ("files", "files_rules.py", "files_move.py", "wallpaper"):
             shutil.copy(SCRIPTS / name, self.bin / name)
+        shutil.copy(HERE.parents[1] / "plugins/netdrive/lib/rclonefs.py", self.bin)    # files_move.py asks it (#6171)
         self.opened = root / "opened"
         windows = self.bin / "windows"
         windows.write_text(f"#!/bin/sh\necho \"$@\" >> {self.opened}\n")
