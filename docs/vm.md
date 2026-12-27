@@ -37,7 +37,7 @@ how it went in [Discussions](https://github.com/nightdrive-sh/nightdrive/discuss
 
 On a computer that already runs Nightdrive, [Garage](../plugins/garage/README.md), Nightdrive's own app for virtual
 machines, makes the VM for you: ⌘N and a
-ready-made Fedora 44 image, with no installer to click through. Start it, `ssh NAME` into it and install as above.
+ready-made Fedora 44 or 45 image, with no installer to click through. Start it, `ssh NAME` into it and install as above.
 Snapshots let you go back and try again.
 
 In a QEMU/KVM virtual machine (Garage, GNOME Boxes, virt-manager, UTM) the installer adds `qemu-guest-agent` (and

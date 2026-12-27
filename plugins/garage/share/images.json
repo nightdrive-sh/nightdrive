@@ -8,6 +8,15 @@
       "sha256": "aebf1cb693fbdbd45837980b3be6becbd34c321ff937c49e582244eaa2f48aaf",
       "size": 666886576,
       "minDisk": 6
+    },
+    {
+      "id": "fedora-45-minimal",
+      "name": "Fedora 45 Minimal",
+      "about": "No installer: ready at its first boot, with your user, ssh and the guest agent",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Spins/aarch64/images/Fedora-Minimal-45-1.4.aarch64.raw.xz",
+      "sha256": "85cd74fc507b42e0bdb3921f9a4396ba231596de49733492d4f4fc86a45d3841",
+      "size": 722655324,
+      "minDisk": 6
     }
   ],
   "x86_64": [
@@ -18,6 +27,15 @@
       "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-44-1.7.x86_64.qcow2",
       "sha256": "28680fe5b371a5a82ebf43a31926e086a168e59949d03969c5093e7071f90b7f",
       "size": 583729152,
+      "minDisk": 6
+    },
+    {
+      "id": "fedora-45-cloud",
+      "name": "Fedora 45 Cloud Base",
+      "about": "No installer: ready at its first boot, with your user, ssh and the guest agent",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2",
+      "sha256": "50bdc5e70f6a24f540932d15411c1c6ae9fcfa40fb990d876d83c5cc823b2ad0",
+      "size": 606732288,
       "minDisk": 6
     }
   ]
