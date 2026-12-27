@@ -29,6 +29,7 @@
   function loaded() {
     root.classList.add("ready");
     if (retried) {            // so the page's own Reload (a new version) starts with a try to spare again
+      url = new URL(location.href);      // app.js may have taken its own part off it (returnto.js)
       url.searchParams.delete(RETRY);
       history.replaceState(history.state, "", url.href);
     }

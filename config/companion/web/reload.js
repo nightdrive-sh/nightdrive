@@ -1,11 +1,13 @@
-// The bar's "New version available › Reload" (app.js): the page's files on the computer are newer than this page's.
+// "New version available › Reload" (newversion.js): the page's files on the computer are newer than this page's.
 // In a browser a reload brings them. In Nightdrive's iOS app the page is its copy's (nightdrive://, protocol.md › The
 // app's copy), and an app before bridge 4 (build 112) brings the computer's new files into the copy only when it opens
 // or comes back to the front, not on a reload: the reload showed the same old page and the offer again, for good
 // (#4214). So there, while the copy is still older than the computer's, the page opens from the computer itself, which
 // the app keeps in its window as the same computer's; the copy catches up the next time the app is in front, and the
 // next open is the copy's again. From bridge 4 the app brings the new files before it serves a reload.
+// Where the page was goes along (returnto.js, #6129): kept in this page's storage, or in the address of the computer's own.
 import { appInfo, inApp } from "./off.js";
+import { inAddress, place, stow } from "./returnto.js";
 
 // The computer's own address, from the copy's origin (nightdrive://<host>-<port>/, the app's Machine.appURL)
 export function computerURL(origin = location) {
@@ -18,12 +20,15 @@ export function computerURL(origin = location) {
 }
 
 // web: the computer's version (the state's `web`)
-export async function reloadPage(web) {
+export async function goReload(web) {
+  // the home's step alone is left behind it, so no Back leads to a page of before the reload
+  const kept = await place();
   if (inApp && (window.nightdrive?.version || 0) < 4 && web) {
     const copy = (await appInfo())?.web;
     const there = copy !== web && computerURL();
     // replace: the app's back gesture doesn't lead to the old page
-    if (there) return location.replace(there);
+    if (there) return location.replace(there + inAddress(kept));
   }
+  stow(kept);
   location.reload();
 }

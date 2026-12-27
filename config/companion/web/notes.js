@@ -14,11 +14,12 @@ import { frame, frameHtml, setHead } from "./appframe.js";
 import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { clock } from "./region.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
-import { busy, current, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
+import { busy, current, editOn, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave as slideOff } from "./viewslide.js";
 import { pageTo } from "./pageslide.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
+import { returning, until } from "./returnto.js";
 
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
 const SEARCH_MS = 250;
@@ -75,7 +76,6 @@ addEventListener("popstate", () => {
   if (!history.state?.notes) return shut();
   if (!history.state.note && !wide() && current()) closeNote({ step: false });
 });
-if (history.state?.notes) history.replaceState(null, "");    // a reload opens the page, not the view
 // Side by side no more (the side panel opened, Away, the screen turned) with a note open: the step Back closes it by,
 // as one opened there has; side by side again, that step goes, so Back leaves the view at once as there
 onPanes(wide => {
@@ -84,6 +84,27 @@ onPanes(wide => {
   else if (wide && history.state?.note) history.back();
   // the note a page over the list now, or beside it no more: the swipe back follows (pageslide.js)
   pageTo(view.el.querySelector(".af-main"), true, () => {}, { swap: !wide });
+});
+
+// Over the page's own Reload (returnto.js). What was being written is saved by then, or kept as its draft (notepage.js);
+// a new note with no words yet begins anew
+returning("notes", {
+  on: s => !!s.notes,
+  now() {
+    const c = current();
+    return { scope: view.scope, note: c && { id: c.id, editing: c.editing } };
+  },
+  async open({ scope, note }) {
+    openNotes();
+    if (scope.kind !== "all" && await until(() => data.loaded || data.error)) {
+      const there = scope.kind === "folder" ? data.folders.some(f => f.path === scope.value) : data.tags.some(t => t.name === scope.value);
+      if (there && view) pick(scope);
+    }
+    if (!note || !view) return;
+    if (!note.id) return startNew();
+    await show(note.id);
+    if (note.editing && current()?.id === note.id) editOn();
+  },
 });
 
 async function shut() {

@@ -8,7 +8,7 @@
 // Its steps (tool calls) are kept quiet: a turn's work up to its newest text is one line that a tap opens (steps.js).
 // The view is a step in the browser's history, so Back (Android's, Safari's edge gesture in a tab) closes it; in the
 // app on the home screen a swipe from the left edge does (swipe.js).
-import { esc, get, store, subscribe } from "./api.js";
+import { esc, get, sessionsKnown, store, subscribe } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { letGo } from "./keepselection.js";
 import { icon } from "./icons.js";
@@ -32,6 +32,7 @@ import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
 import { workingHTML } from "./working.js";
 import { inFront } from "./front.js";
+import { returning, until } from "./returnto.js";
 
 const REFRESH_MS = 2000;
 let view = null;           // { id, el, timer, log, logSig, headSig, footSig, open: runs of steps opened, bar }
@@ -83,7 +84,7 @@ function openRef(n) {
   const { id, log, open, el } = view, s = store.state?.sessions?.find(x => x.id === id);
   const was = { log, open: [...open], top: el.querySelector(".log").scrollTop };
   dispatchEvent(new CustomEvent("nightdrive:open-task", { cancelable: true, detail: {
-    number: n, from: s?.task ? "#" + s.task : s?.name || "Session", again: () => openDetail(id, was) } }));
+    number: n, from: s?.task ? "#" + s.task : s?.name || "Session", again: () => openDetail(id, was), session: id } }));
 }
 
 // ←, Esc, End and the swipe go back in the history; popstate then shuts the view, as it does for the browser's Back
@@ -91,8 +92,20 @@ function close() {
   if (history.state?.detail) history.back(); else shut();
 }
 addEventListener("popstate", () => { if (!history.state?.detail) shut(); });
-// a reload with the view's step in the history opens the list: the step is left as nothing to go back to
-if (history.state?.detail) history.replaceState(null, "");
+
+// Over the page's own Reload (returnto.js), its steps unfolded as they were. One that ended meanwhile goes
+// once the computer says which there are: to what it was opened over, or from the home to Sessions
+returning("session", {
+  on: s => !!s.detail,
+  now: () => ({ id: view.id, open: [...view.open] }),
+  async open({ id, open }) {
+    openDetail(id, { log: [], open });
+    await until(() => sessionsKnown(store.state) || store.failed);
+    if (view?.id !== id || !sessionsKnown(store.state) || store.state.sessions.some(s => s.id === id)) return;
+    close();
+    if (await until(() => !view) && !history.state) (await import("./home.js")).openApp("sessions");
+  },
+});
 
 function shut({ now = false } = {}) {
   if (!view) return;

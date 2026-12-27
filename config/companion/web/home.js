@@ -28,6 +28,7 @@ import { lowHtml, put } from "./tile.js";
 import { faceOf, onWaited } from "./tilewait.js";
 import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE } from "./viewslide.js";
+import { returning, returningToo } from "./returnto.js";
 
 export { needCount };
 
@@ -231,12 +232,11 @@ addEventListener("popstate", () => {
       || history.state?.maps) return;
   show(history.state?.app || "home");
 });
-// A reload opens the home, as opening the app does: the app's step is left as nothing to go back to
-if (history.state?.app) {
-  const pages = history.state.at || 0;       // Tasks' pages (taskstep.js) have a step each under this one
-  history.replaceState(null, "");
-  if (pages) history.go(-1 - pages);
-}
+
+// Over the page's own Reload (returnto.js): the view in the column (Tasks says its own, tasks.js), and where the home was
+// scrolled under it, which only this file knows while it is hidden
+returning("app", { on: s => !!s.app && s.app !== "tasks", now: () => ({ id: current }), open: ({ id }) => openApp(id) });
+returningToo("home", { now: () => current === "home" ? 0 : kept, after: true, open: top => { if (current !== "home") kept = top; } });
 
 // The swipe from the body's left edge slides the open app's view off its column, the cards under it (app.css .peek);
 // not one in a view or a box open over it, which has its own

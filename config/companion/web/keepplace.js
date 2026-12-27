@@ -65,7 +65,7 @@ export function keepPlace(box, held = () => false) {
   const hidden = () => !box.clientHeight;
 
   box.addEventListener("scroll", () => { if (!hidden()) look(); }, { passive: true });
-  // the home itself shorter: the new version's pill over the bar
+  // the home itself shorter: the screen turned
   new ResizeObserver(() => { if (!hidden() && !held() && end !== null) toEnd(); }).observe(box);
 
   return draw => {

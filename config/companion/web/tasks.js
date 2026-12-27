@@ -19,11 +19,12 @@ import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { ARCHIVED, archivedHtml, sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
-import { dropPages, popPage, pushPage, underPage } from "./pageslide.js";
+import { dropPages, marks, popPage, pushPage, underPage } from "./pageslide.js";
 import { pageSteps } from "./taskstep.js";
 import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
+import { tasksReturn } from "./taskreturn.js";
 import { app, goHome, onApp, openApp } from "./home.js";
 import { homeButton, linkTrouble, syncTrouble } from "./viewhead.js";
 
@@ -36,6 +37,7 @@ const SYNC_LOOK_MS = 1000;      // the copy alone, while the app's sync is at th
 const NARROW_PX = 720;          // under this the sidebar is a page of its own, the first
 const VIEWS = ["needs", "quick", "running", "today", "upcoming", "done"];
 const viewOf = id => id === ARCHIVED ? { kind: "archived" } : VIEWS.includes(id) ? { kind: id } : { kind: "list", id };
+const idOf = v => v.kind === "archived" ? ARCHIVED : v.kind === "list" ? v.id : v.kind;
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
 
 const box = document.querySelector("section.tasks");
@@ -110,7 +112,7 @@ function setView(id) {
   pm.close();
   if (narrow()) {
     const was = { first, view, top: (first ? firstBox : list).scrollTop };
-    pushPage(main, () => { setFirst(false); showView(id); render(); list.scrollTop = 0; }, { back: steps.back, owner: VIEW_PAGE,
+    pushPage(main, () => { setFirst(false); showView(id); render(); list.scrollTop = 0; }, { back: steps.back, owner: VIEW_PAGE, mark: first ? "" : idOf(view),
       pop: () => popPage(main, () => {
         view = was.view;
         places = [];
@@ -332,7 +334,8 @@ addEventListener("nightdrive:open-task", async e => {
     await new Promise(done => { addEventListener("popstate", () => setTimeout(done, 0), { once: true }); history.back(); });
   }
   // again: from a session's view (detail.js), opened again on Back, over the view it was opened from
-  const was = app(), again = e.detail.again && (() => { if (was !== "tasks" && was !== "home") openApp(was); e.detail.again(); });
+  const was = app(), again = e.detail.again && Object.assign(
+    () => { if (was !== "tasks" && was !== "home") openApp(was); e.detail.again(); }, { session: e.detail.session, over: was });
   // from the home (or Inbox over it) the first page is under the task, not the list last open
   if (was !== "tasks") {
     enter();
@@ -349,6 +352,14 @@ addEventListener("nightdrive:open-task", async e => {
 addEventListener("nightdrive:tasks-view", e => {
   enter();
   if (!narrow() || e.detail?.from) setView(e.detail?.view || "needs");
+});
+
+// Over the page's own Reload (taskreturn.js). views: the lists under one another, "" the first page
+tasksReturn({
+  page, pm, enter, setView, openPage, model,
+  now: () => ({ views: [...marks(main, VIEW_PAGE), first ? "" : idOf(view)], opened: Object.keys(opened), from,
+                session: reopen?.session, over: reopen?.over }),
+  unfold: ids => { for (const id of ids) opened[id] = true; },
 });
 
 // The tasks (from the copy in the app) and the computer's part of them, asked for together

@@ -32,6 +32,7 @@ import { askClaude, conv, elsewhere, fileUrl, fresh, latestAt, onAsk, onHub, sto
 import { players } from "./media.js";
 import { when } from "./off.js";
 import { inFront } from "./front.js";
+import { returning } from "./returnto.js";
 
 const Cards = await import("./shared/AskClaudeCards.js").catch(() => null);
 let view = null;           // the drawer while it is open: { host, el, shade, bar, logSig, headSig, te, top, drawn, asked: a request going, or its conversation }
@@ -121,7 +122,8 @@ addEventListener("popstate", e => {
   shut({ now: !!next || uaSlid() });
   if (mine) e.stopImmediatePropagation();
 }, true);
-if (history.state?.ask) history.replaceState(null, "");
+
+returning("ask", { on: s => !!s.ask, now: () => ({}), open: () => openAsk() });      // over the page's own Reload; its words are writebar.js's
 
 function shut({ now = false } = {}) {
   if (!view) return;

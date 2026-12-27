@@ -75,11 +75,12 @@ const busy = main => main.getAnimations().length > 0 || !!main.closest(".swiping
 
 // A page opened in main: apply() puts it there. back: the step back a swipe on it takes (else the view's own, as its
 // ← has: swipe.js). owner: whose page it is, where a view has several kinds (Tasks), so that one closing drops its own
-// alone (dropPages); pop: takes the page off, for a step back in the history (taskstep.js)
-export function pushPage(main, apply, { back = null, owner = null, pop = null } = {}) {
+// alone (dropPages); pop: takes the page off, for a step back in the history (taskstep.js); mark:
+// what the page lies over, in its owner's words (marks)
+export function pushPage(main, apply, { back = null, owner = null, pop = null, mark = null } = {}) {
   letGo();       // what was selected on the page before must not hold this one's words back
   if (!main?.isConnected || !main.offsetWidth) return apply();
-  const k = { ...snap(main), back, owner, pop };
+  const k = { ...snap(main), back, owner, pop, mark };
   apply();
   const stack = stacks.get(main) || [];
   stack.push(k);
@@ -129,6 +130,20 @@ export function pageTo(main, on, apply, { swap = true, was = on, back = null } =
   if (!on) dropPages(main);
   else if (!depth(main)) stacks.set(main, [{ g: null, scrolls: [], back }]);
 }
+
+// The scrolls of what the pages in main lie over, the topmost's first: [[main's own element, its scroll]] (returnscroll.js)
+export function scrollsUnder(main) {
+  const found = new Map();
+  for (const k of [...(stacks.get(main) || [])].reverse()) {
+    for (const [path, top] of k.scrolls) {
+      const el = path.reduce((n, i) => n?.children[i], main);
+      if (el && top && !found.has(el)) found.set(el, top);
+    }
+  }
+  return [...found];
+}
+
+export const marks = (main, owner) => (stacks.get(main) || []).filter(k => k.owner === owner).map(k => k.mark);
 
 export const depth = main => (stacks.get(main) || []).length;
 

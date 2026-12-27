@@ -15,7 +15,7 @@ import { openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
 import { openAdd } from "./tasknew.js";
 import { toggledBox } from "./notebox.js";
 import { noteSide } from "./tasknote.js";
-import { threadView } from "./taskthread.js";
+import { keptThread, threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { asksHere } from "./askcard.js";
 import { refAt } from "./taskrefs.js";
@@ -211,6 +211,18 @@ export function taskPage(box, on) {
     });
   }
 
+  // Over the page's own Reload (taskreturn.js): the pages open, the one that shows last; put there once each is open again
+  const now = () => !uid ? null : { from: backTo, pages: [...stack, { uid, number: row?.number, place: place(), pane, thread: thread.place(), again }]
+    .map(p => ({ uid: p.uid, number: p.number, place: p.place, pane: p.pane, thread: keptThread(p.thread), session: p.again?.session, over: p.again?.over })) };
+  function put(pages) {
+    const here = pages.at(-1);
+    pages.slice(0, -1).forEach((p, i) => { if (stack[i]?.uid === p.uid) Object.assign(stack[i], { place: p.place, pane: p.pane, thread: p.thread }); });
+    if (here.uid !== uid) return;
+    setPane(here.pane);
+    render(on.model());
+    thread.back(here.thread);
+  }
+
   const task = () => data.tasks.find(x => x.uid === uid) || old.find(x => x.uid === uid);
   box.addEventListener("click", async e => {
     const t = task();
@@ -259,5 +271,5 @@ export function taskPage(box, on) {
     ? { el: box, log: box.querySelector(".tt-log"),
         keys: ["task:" + row.number, ...(row.session ? ["session:run-" + row.session] : [])] } : null);
 
-  return { open, close, render, isOpen: () => !!uid, uid: () => uid };
+  return { open, close, render, now, put, isOpen: () => !!uid, uid: () => uid };
 }

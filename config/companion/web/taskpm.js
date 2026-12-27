@@ -9,7 +9,7 @@
 import { esc, post, store, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
-import { threadView, PM } from "./taskthread.js";
+import { keptThread, threadView, PM } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { asksHere } from "./askcard.js";
 import { refAt } from "./taskrefs.js";
@@ -128,5 +128,9 @@ export function pmPage(box, on) {
   inFront(() => pm?.session && thread.on()
     ? { el: box, log: box.querySelector(".tt-log"), keys: ["session:run-" + pm.session] } : null);
 
-  return { open, close, render, hold, isOpen: () => !!pm, name: () => pm?.name || "", list: () => pm?.list || "" };
+  // Over the page's own Reload (taskreturn.js): its list and its thread's place, put there once it is open again
+  const now = () => pm && { list: pm.list, thread: keptThread(thread.place()) };
+  const put = was => thread.back(was.thread);
+
+  return { open, close, render, hold, now, put, isOpen: () => !!pm, name: () => pm?.name || "", list: () => pm?.list || "" };
 }

@@ -1081,8 +1081,11 @@ computer's offers to reload. The app fetches only the files whose hash changed, 
 meanwhile: the next look fetches it). It looks when it opens, when it is back in front, when the page loads (its own
 Reload: bridge 4) and while the computer is off, every 10 s while the page asks for it. An app before bridge 4 doesn't
 look on a reload, so there the page's Reload, while its copy (`/app/info`'s `web`) is still older than the state's,
-opens the computer's own page instead (`https://<host>:<port>/`, from its origin; web/reload.js, #4214). A computer without the manifest (404: a Nightdrive before it) has its page
-opened from itself, as before.
+opens the computer's own page instead (`https://<host>:<port>/`, from its origin; web/reload.js, #4214). The place to
+come back to is in the tab's sessionStorage over the load (web/returnto.js, #6129), and on that way, as the other
+origin has a storage of its own, in the address's fragment (`#return=…`), which no request carries and the page takes
+away as it reads it. A computer without the manifest (404: a Nightdrive before it) has its page opened from itself, as
+before.
 
 The page's address in the app is `nightdrive://<host>-<port>/` (an origin per computer, so each keeps its own storage):
 - its files come from the copy, with the manifest's headers, so the Content-Security-Policy holds there too;

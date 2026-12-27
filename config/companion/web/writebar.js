@@ -7,8 +7,15 @@
 import { send } from "./compose.js";
 import { withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
+import { returningToo } from "./returnto.js";
 
 const drafts = new Map();     // session → { words, put } of its newest field, written and not sent
+
+// Over the page's own Reload (returnto.js): before the views, whose fields take their words as they open
+returningToo("words", {
+  now: () => [...drafts].filter(([, d]) => d.words.trim()).map(([id, d]) => [id, d.words]),
+  open: kept => { for (const [id, words] of kept) drafts.set(id, { words, put: () => {} }); },
+});
 
 // The bar at the end of the element el, for session id. atEnd() and toEnd() keep the conversation's end in sight as the
 // field grows and shrinks; to(words, pictures, dictated): where the words go instead of the session (Ask Claude's

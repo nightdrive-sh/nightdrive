@@ -20,6 +20,7 @@ import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
 import { pageTo } from "./pageslide.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
+import { returning, until } from "./returnto.js";
 import { data, feed, feedName, fetchNow, freshList, laterCount, leaveLater, load, newCount, onReader, opened, reset,
          savedCount, stale, stories } from "./readerdata.js";
 import { ago, articleClick, showArticle, stop } from "./readerart.js";
@@ -82,13 +83,26 @@ addEventListener("popstate", () => {
   if (!history.state?.reader) return shut();
   if (!history.state.story && view.open && full()) close();
 });
-if (history.state?.reader) history.replaceState(null, "");    // a reload opens the page, not the view
 // Side by side no more, or again, with a story open in the list: its step Back closes it by, as Inbox's message
 onPanes(isWide => {
   if (!view?.open || front()) return;
   if (!isWide && !history.state?.story) history.pushState({ reader: true, story: view.open }, "");
   else if (isWide && history.state?.story) history.back();
   render();
+});
+
+// Over the page's own Reload (returnto.js); limit: the cards drawn, or the list would end before where it was scrolled
+returning("reader", {
+  on: s => !!s.reader,
+  now: () => ({ source: view.source, story: view.open, limit: view.limit }),
+  async open({ source, story, limit }) {
+    openReader();
+    if (!await until(() => data.loaded) || !view) return;
+    if (source !== view.source && (SOURCES.some(s => s.key === source) || feed(source))) pick(source);
+    view.limit = limit;
+    render();
+    if (story && data.items.some(x => x.id === story)) open(story);
+  },
 });
 
 function shut() {

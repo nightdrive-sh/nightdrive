@@ -61,6 +61,10 @@ function keep(n, lines) {
   try { localStorage.setItem(KEEP, JSON.stringify(all)); } catch { /* full: the page goes on without it */ }
 }
 
+// A thread's place() for the page's own Reload (taskreturn.js), as JSON: not its lines, which are asked for again, nor its
+// pictures; one read at its end is at its end then too
+export const keptThread = was => was && { uid: was.uid, open: was.open, top: was.end ? 1e9 : was.top, draft: { words: was.draft.words, pics: [] } };
+
 // The thread inside el (an element of the page's), for the task t ({number, session, done, …}) and its state st
 export function threadView(el, src = TASK) {
   el.innerHTML = `<div class="tt-log"></div>
@@ -212,7 +216,7 @@ export function threadView(el, src = TASK) {
     },
     // Where it is read, for a task opened from it (a #N): the lines themselves, the steps opened, the scroll and the
     // words and pictures half written. back(), once the page shows the same thread again, puts them there (#6058)
-    place: () => ({ uid: t?.uid, lines, readAt, from, open: [...open], top: log.scrollTop, draft: row.draft() }),
+    place: () => ({ uid: t?.uid, lines, readAt, from, open: [...open], top: log.scrollTop, end: te.following(), draft: row.draft() }),
     back(was) {
       if (!was || !t || was.uid !== t.uid) return;
       if (was.lines) { lines = was.lines; readAt = was.readAt; from = was.from; opening = false; }

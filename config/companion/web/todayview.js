@@ -19,6 +19,7 @@ import { dayName } from "./todaydata.js";
 import { onDay, today, watch } from "./todaydesk.js";
 import { openEvent } from "./todayevents.js";
 import { done, pickDay, suggested, toToday } from "./todaytask.js";
+import { returning } from "./returnto.js";
 
 const NARROW_PX = 900;          // the frame narrower than this: the sidebar a drawer, so an upright iPad has two cards beside
 const FADE_MS = 180;
@@ -65,7 +66,22 @@ addEventListener("popstate", () => {
   if (s?.today) return view ? show(s.part || ALL) : openToday({ still: true, part: s.part || ALL });
   if (!s || s.app) end();         // another view's step over this one leaves it
 });
-if (history.state?.today) history.replaceState(null, "");       // a reload opens the page, not the view
+// Over the page's own Reload (returnto.js). Gone for a task opened from it, only its steps are there: Back opens it
+returning("today", {
+  on: s => !!s.today,
+  now: steps => ({ part: steps.at(-1).part || ALL, away: !view, top: place.top, all: view?.part === ALL ? list().scrollTop : place.all }),
+  open({ part, away, top, all }) {
+    if (away) {
+      hear();
+      history.pushState({ today: true }, "");
+      if (part !== ALL) history.pushState({ today: true, part }, "");
+    } else {
+      openToday();
+      if (part !== ALL) pick(part);
+    }
+    place = { top, all };
+  },
+});
 function end() {
   if (!view) return;
   leave(view.el);

@@ -15,6 +15,7 @@ import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
 import { edgeSwipe } from "./swipe.js";
 import { bridge, data, live, load, one, onRecorder, pending, length, when, STATES, paragraphs } from "./recorderdata.js";
+import { returning, until } from "./returnto.js";
 
 const SOON_MS = 5000;           // how often the open view asks again while something is on its way
 const LOOK_MS = 30000;          // and otherwise
@@ -55,7 +56,17 @@ addEventListener("popstate", () => {
   if (!history.state?.recorder) return shut();
   if (!history.state.rec && view.open) closeItem();
 });
-if (history.state?.recorder) history.replaceState(null, "");    // a reload opens the page, not the view
+
+returning("recorder", {
+  on: s => !!s.recorder,
+  now: () => ({ filter: view.filter, open: view.open }),
+  async open({ filter, open }) {
+    openRecorder();
+    view.filter = filter;
+    render();
+    if (open && await until(() => data.loaded) && view && data.recordings.some(r => r.name === open)) await openItem(open);
+  },
+});
 
 function shut() {
   if (!view) return;

@@ -12,6 +12,7 @@ import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
+import { returning } from "./returnto.js";
 
 const CAMERA_MS = 2000;         // between stills while the view is open
 const NO_CAMERA_MS = 30000;     // … and between asks of a printer that has none
@@ -107,7 +108,8 @@ function back() {
   if (history.state?.forge) history.back(); else shut();
 }
 addEventListener("popstate", () => { if (view && !history.state?.forge) shut(); });
-if (history.state?.forge) history.replaceState(null, "");    // a reload opens the page, not the view
+
+returning("forge", { on: s => !!s.forge, now: () => ({}), open: () => openForge() });      // over the page's own Reload
 
 function shut() {
   if (!view) return;

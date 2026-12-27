@@ -211,6 +211,13 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
   - A print's comes from the computer that started it, once it is awake to see the end. One the printer's computer began at its time comes from there when the other sleeps, if the phone has that computer in Companion too.
 - **On a phone** a view's head has only ← and its name while all is well. A crossed-out cloud after the name is red when the connection is lost or on an error, and amber when the sync of Tasks, Inbox or Notes needs a look (*Offline · 2 waiting*, *No Hub set*): tap it to see why.
 
+## A new version
+
+When the page on the computer has changed, *New version available · Reload* floats at the top, over the page. *Reload*
+loads it and comes back to where you were: the same view with the same thing open, scrolled to the same place, what you
+had half written still there. If that is gone by then, its list opens. Opening Companion otherwise starts at the home,
+as always. The place stays on the device, for two minutes at most.
+
 ## The app
 
 - **Microphone:** asked once and kept (the web app asks again now and then); dictation uses the device's own speech recognition.
@@ -218,7 +225,7 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
 - **Several computers:** it knows them all and shows one at a time. Tap the computer's name at the top (or *Change computer* when it can't reach it) to pick another, add one or set the [Hub](hub.md)'s address, each with whether it answers now. The addresses are kept in the device's Keychain.
 - **With a Hub,** it keeps its own copy of Tasks, Notes, Inbox and Podcasts and syncs them in the background. A change made without the Hub waits and goes when it answers.
 - **Offline:** it keeps a copy of the page, so it opens with the computer off. Sessions, Dictate and Actions are dimmed then. With a Hub, Sessions and Today show what the computer last wrote there (a session's new state or question within seconds, the rest at most once a minute, and before Sleep or a shutdown), dimmed and read only, with the time (a Tasks run's tile opens its task in Tasks).
-- **Updates:** a change to the page on the computer reaches the app the next time it opens (or *Reload*), with no update of the app.
+- **Updates:** a change to the page on the computer reaches the app the next time it opens (or *Reload*, [below](#a-new-version)), with no update of the app.
 - **Its code** is open, MIT-licensed: [nightdrive-sh/nightdrive-companion](https://github.com/nightdrive-sh/nightdrive-companion), with how to build it yourself.
 
 ## Limits

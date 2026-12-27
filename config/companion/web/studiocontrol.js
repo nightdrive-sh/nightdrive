@@ -35,6 +35,12 @@ const PRESS = {
 };
 const records = t => t.canRecord !== false;
 
+// The page shown, or to show from now on (studio.js, over the page's own Reload)
+export function pageShown(name) {
+  if (PAGES[name]) tab = name;
+  return tab;
+}
+
 // Into el (the Studio view's); back(): to the songs. Returns what closes it
 export function open(el, back) {
   const root = document.createElement("div");

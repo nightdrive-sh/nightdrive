@@ -10,9 +10,12 @@ export const EASE = "cubic-bezier(.32, .72, 0, 1)";   // iOS's: off quickly, a l
 const BACK = 0.33;                                    // how far what is under moves to the left, of its own width
 const DIM = 0.8;                                      // ... and its opacity there, the dark ground showing through
 
-const still = matchMedia("(prefers-reduced-motion: reduce)");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let held = false;
 export const PHONE = matchMedia("(max-width: 600px)");       // viewhead.css's: where a view hides the top bar too
-export const moves = () => !still.matches;
+export const moves = () => !reduced.matches && !held;
+// Nothing slides meanwhile: the page put back where it was after its Reload (returnto.js)
+export const still = on => { held = on; };
 
 // What is under at p: 0 in its place, 1 covered by the view on top
 export const underAt = p => ({ transform: p ? `translateX(${(-BACK * 100 * p).toFixed(2)}%)` : "none",
