@@ -88,7 +88,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
   answer it.
 - **A failed install** is named; the rest go on, and it is offered again with the next sync.
 - **Not here**: `skip` keeps one off this machine and on the list for the others: it is this machine's own value
-  (`machines/<machine>/programs.json`, the program's key set to `null`).
+  (`machines/<machine>/programs.json`, the program's key set to `null`). Uninstalling it here afterwards leaves it on the list too.
 - **Removed elsewhere**: a program removed on another machine leaves the list. A sync here, `sync status` and
   Settings › Hub say it is still installed until you remove it here yourself, if you want to. `sync programs forget`
   only takes it off the list: it stays installed where it is, and the other machines say nothing.

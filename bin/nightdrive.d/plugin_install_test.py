@@ -138,6 +138,14 @@ class PluginInstall(unittest.TestCase):
         self.nd("plugins", "install", "story")
         self.assertEqual(self.listed(), {"removed:plugin:story": {}})
 
+    def test_an_uninstall_of_one_skipped_here_leaves_it_to_the_others(self):
+        self.story("install")
+        self.nd("sync", "programs", "skip", "plugin", "story")
+        self.story("uninstall")
+        self.assertEqual(self.listed(), {"plugin:story": {}})
+        with open(os.path.join(self.home, ".config/nightdrive/settings/machines/desk/programs.json")) as f:
+            self.assertEqual(json.load(f), {"plugin:story": None})
+
     def test_the_installers_word_reaches_an_app(self):
         # A failed installer's app isn't listed: NIGHTDRIVE_INSTALLING leaves it to plugin_run
         with open(os.path.join(self.external, "one", "plugin.conf"), "w") as f:
