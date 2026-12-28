@@ -90,7 +90,6 @@ Column {
                 }
             }
         }
-        MenuNote { text: "A click brings its window forward." }
     }
 
     Column {
@@ -135,9 +134,5 @@ Column {
         label: "Stop all"
         danger: true
         onClicked: { m.viewers.forEach(v => m.stop(v.id)); if (m.companion) m.stopCompanion() }
-    }
-    MenuNote {
-        visible: m.sharing > 0
-        text: "A click on one stops it."
     }
 }
