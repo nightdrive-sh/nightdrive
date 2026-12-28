@@ -102,10 +102,10 @@ def confine(repo, home, runtime, socket):
         if path != home:
             mount(path, path, MS_BIND | MS_REC)
         mount(None, path, MS_REMOUNT | MS_BIND | MS_RDONLY | now[path])
+    if any(within(repo, path) for path in read):        # with what is mounted in it, covered next when a disk
+        mount(f"/proc/self/fd/{code}", repo, MS_BIND | MS_REC)
     for path in dict.fromkeys([*cover, *(p for p in PLACES if os.path.isdir(p) and not within(repo, p))]):
         empty(path)
-    if any(within(repo, path) for path in read):
-        mount(f"/proc/self/fd/{code}", repo, MS_BIND)
     if os.path.isdir(runtime):
         empty(runtime)
         if wayland is not None:
