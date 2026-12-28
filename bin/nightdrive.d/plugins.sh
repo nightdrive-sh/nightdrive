@@ -90,8 +90,12 @@ plugins_installed() {
 }
 # `nightdrive apps`: plugins' commands for Nightdrive's own apps (group=app) only; plugins will take others' too
 app_only() {
-  plugin_rows | awk -F'\x1f' -v n="${1,,}" 'n != "" && (tolower($1) == n || tolower($2) == n) && $8 == "app" { f = 1 } END { exit !f }' ||
-    { echo "Unknown app: ${1:-} (see: nightdrive apps)" >&2; exit 1; }
+  local n bad=0
+  for n in "${@:-}"; do
+    plugin_rows | awk -F'\x1f' -v n="${n,,}" 'n != "" && (tolower($1) == n || tolower($2) == n) && $8 == "app" { f = 1 } END { exit !f }' ||
+      { echo "Unknown app: $n (see: nightdrive apps)" >&2; bad=1; }
+  done
+  (( ! bad )) || exit 1
 }
 
 # A plugin.conf's value (conf_value FILE KEY), empty when it has none

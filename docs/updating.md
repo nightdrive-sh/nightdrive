@@ -25,7 +25,7 @@ The same command reaches the settings from a terminal. `nightdrive` alone lists 
 | `nightdrive theme color teal` | Changes the theme colour |
 | `nightdrive wallpaper set IMAGE` | Changes the wallpaper |
 | `nightdrive apps install garage` | Installs one of Nightdrive's apps |
-| `nightdrive plugins` | The optional parts; `plugins install ID` installs one, `plugins off ID` hides it |
+| `nightdrive plugins` | The optional parts; `plugins install ID…` installs one or several, `plugins off ID` hides it |
 | `nightdrive remind 15 "Tea"` | A reminder in 15 minutes |
 | `nightdrive schedule 14:45 "make"` | Runs a command later, once |
 | `nightdrive ask "Fix the clock"` | Claude Code in a new terminal, with that as its first message |

@@ -317,6 +317,40 @@ class ProgramsTest(unittest.TestCase):
         self.a.nsync()
         self.assertNotIn("webapp:clockify", self.a.get("programs"))     # not read again from what is installed
 
+    def picked_apps(self):
+        """a with two apps that come only when picked (bundled=no), and Mail, which comes with every install."""
+        has = json.loads(json.dumps(A_HAS))
+        for i in ("forge", "logs"):
+            has["plugins"][i] = {"group": "app", "bundled": False}
+            has["installed"].append("plugin:" + i)
+        has["plugins"]["mail"]["bundled"] = True
+        self.a.machine(has)
+
+    def test_the_seed_takes_the_apps_picked(self):
+        self.picked_apps()
+        self.a.nsync("join", "--name", "a")
+        got = self.a.get("programs")
+        self.assertIn("plugin:forge", got)
+        self.assertIn("plugin:logs", got)
+        self.assertNotIn("plugin:mail", got)
+
+    def test_a_machine_seeded_without_its_apps_reads_them_once(self):
+        # Seeded before #6186: no mark for the apps, and they aren't on the list
+        self.a.nsync("join", "--name", "a")
+        os.remove(os.path.join(self.a.env["HOME"], ".local/state/nightdrive/sync/programs-seeded-apps"))
+        self.programs(self.a, "forget", "webapp", "clockify")
+        self.picked_apps()
+        self.programs(self.a, "add", "plugin", "logs")
+        self.programs(self.a, "removed", "plugin", "logs")      # as another machine's removal leaves it
+        self.a.nsync()
+        got = self.a.get("programs")
+        self.assertIn("plugin:forge", got)
+        self.assertNotIn("plugin:logs", got)
+        self.assertNotIn("webapp:clockify", got)        # the rest isn't read again
+        self.programs(self.a, "forget", "plugin", "forge")
+        self.a.nsync()
+        self.assertNotIn("plugin:forge", self.a.get("programs"))
+
 
 def programs_here(m):
     try:

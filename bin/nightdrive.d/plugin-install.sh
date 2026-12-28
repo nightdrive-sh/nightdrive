@@ -3,13 +3,85 @@
 # Part of the nightdrive command (sourced by bin/nightdrive): what adds or takes away a plugin. `plugins install`
 # (and `apps install`, offer_apps), `plugins add` for an external one (linked when installed), `plugins remove`.
 
-# Runs a plugin's installer (by id or name) in its folder (the repo for plugins.txt), then refreshes the list. One that
-# is off is turned on first: installing it again means it's wanted (and its unit could not start while off).
-# Found in plugin_rows, not plugins: that would run every plugin's installed test, a just added external one's too.
+# plugins install NAME…: one as plugin_install does it; several in the order given, where a failure doesn't stop the rest.
+# An unknown name is said before anything is installed, and the end lists what came and what didn't (exit 1).
+# sudo asks once: its timestamp is kept alive while they install (as in install.sh), and the list of installed plugins is
+# made anew only after the last, as that drops the timestamp where an external plugin is installed (plugins). An
+# external one among these gets no such root: plugin_run drops it first, and nothing is kept alive (#4726).
+plugins_install() {
+  local n id name dir ids=() unknown=() came=() failed=() again=() keep="" ext=0 stopped=0 why rc
+  local -A names=() from=()
+  (( $# )) || { echo "usage: nightdrive plugins install NAME…" >&2; return 2; }
+  for n; do
+    IFS=$'\t' read -r id name dir < <(plugin_find "$n")
+    [[ -n ${id:-} ]] || { unknown+=("${n:-\"\"}"); continue; }
+    [[ -n ${names[$id]:-} ]] && continue      # named twice (by its id and its name)
+    ids+=("$id"); names[$id]=$name; from[$id]=$dir
+    [[ $dir == "$external/"* ]] && ext=1
+  done
+  if (( ${#unknown[@]} )); then
+    printf 'Unknown plugin: %s\n' "${unknown[@]}" >&2
+    echo "Nothing installed (see: nightdrive plugins)" >&2; return 1
+  fi
+  (( ${#ids[@]} > 1 )) || { plugin_install "${ids[0]}"; return; }
+  # Its output elsewhere: the sleep left after the kill would hold a caller's pipe open
+  if (( !ext )); then
+    while sleep 50; do kill -0 $$ 2>/dev/null || exit; sudo -n -v; done </dev/null >/dev/null 2>&1 &
+    keep=$!
+  fi
+  why=$(mktemp)      # an installer that knows why it failed says it here (#6181): its output has scrolled past by the end
+  trap 'stopped=1' INT      # Ctrl+C ends the one installing and the rest, but those that came are still taken into use
+  for id in "${ids[@]}"; do
+    if (( stopped )); then failed+=("${names[$id]}: not tried"); again+=("$id"); continue; fi
+    : > "$why"
+    if NIGHTDRIVE_INSTALL_WHY=$why plugin_run "$id"; then came+=("$id")
+    else
+      rc=$?; n=$(head -c 500 "$why" | tr -s '[:cntrl:][:space:]' ' ')
+      failed+=("${names[$id]}: ${n:-its installer failed (exit $rc)}"); again+=("$id")
+    fi
+  done
+  trap - INT
+  rm -f "$why"
+  [[ -z $keep ]] || kill "$keep" 2>/dev/null
+  plugins_refresh
+  for id in "${came[@]}"; do plugin_signal "$id" "${names[$id]}" "${from[$id]}"; done
+  echo
+  n=""; for id in "${came[@]}"; do n+="${n:+, }${names[$id]}"; done
+  [[ -z $n ]] || echo "Installed: $n."
+  (( ${#failed[@]} )) || return 0
+  printf 'Failed: %s\n' "${failed[@]}" >&2
+  echo "Run again: nightdrive plugins install ${again[*]}" >&2
+  (( stopped )) && return 130
+  return 1
+}
+
+# One plugin installed and taken into use (offer_apps too)
 plugin_install() {
-  local id name inst dir rc pk
-  IFS=$'\t' read -r id name inst dir < <(plugin_rows | awk -F'\x1f' -v n="$1" 'tolower($1) == tolower(n) || tolower($2) == tolower(n) { print $1 "\t" $2 "\t" $6 "\t" $9; exit }')
+  local id name dir rc
+  IFS=$'\t' read -r id name dir < <(plugin_find "$1")
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${1:-} (see: nightdrive plugins)" >&2; exit 1; }
+  plugin_run "$id"; rc=$?
+  plugins_refresh
+  (( rc == 0 )) && plugin_signal "$id" "$name" "$dir"
+  return $rc
+}
+# The desktop told of what was installed
+plugins_refresh() {
+  plugins_installed >/dev/null
+  bus_reload      # an external one's signals.json joins the catalogue only now, with $fresh gone (catalog.files)
+  qs ipc call bar refresh >/dev/null 2>&1 || true
+}
+plugin_signal() {      # ID NAME FOLDER
+  bus_signal plugin.installed plugins "name=$1" "title=$2" \
+    "source=$([[ $3 == "$external/"* ]] && echo external || echo nightdrive)"
+}
+
+# Runs a plugin's installer (by its id) in its folder (the repo for plugins.txt); plugins_refresh comes after. One
+# that is off is turned on first: installing it again means it's wanted (and its unit could not start while off).
+# Found in plugin_rows, not plugins: that would run every plugin's installed test, a just added external one's too.
+plugin_run() {
+  local id name inst dir rc pk
+  IFS=$'\t' read -r id name inst dir < <(plugin_rows | awk -F'\x1f' -v n="$1" '$1 == n { print $1 "\t" $2 "\t" $6 "\t" $9; exit }')
   # Off here: installing it is the user's word that they want it here. Off by the setting: on for this machine only
   # (another machine's off stays); only a marker left over: just the marker's state
   if [[ -e $off/$id ]]; then
@@ -23,6 +95,8 @@ plugin_install() {
   # otherwise leave an entry whose Exec isn't there yet after a pull without link.sh (9.11.2026). An external one's too:
   # plugins add links nothing
   [[ -f $dir/plugin.conf ]] && plugin_link "$dir"
+  # Code from another repo doesn't get the root an earlier sudo left cached: it asks for its own (as plugins' tests)
+  [[ $dir == "$external/"* ]] && sudo -k 2>/dev/null
   case $inst in
     "flatpak "*)
       flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -42,11 +116,6 @@ plugin_install() {
   fi
   # On sync's list of programs (docs/sync.md › Programs), unless install.sh or update installs it: those come everywhere
   (( rc == 0 )) && [[ -z ${NIGHTDRIVE_INSTALL:-} ]] && programs_note add plugin "$id"
-  plugins_installed >/dev/null
-  bus_reload      # an external one's signals.json joins the catalogue only now, with $fresh gone (catalog.files)
-  qs ipc call bar refresh >/dev/null 2>&1 || true
-  (( rc == 0 )) && bus_signal plugin.installed plugins "name=$id" "title=$name" \
-    "source=$([[ $dir == "$external/"* ]] && echo external || echo nightdrive)"
   return $rc
 }
 
@@ -133,7 +202,8 @@ plugin_add() {
 plugin_remove() {
   local force=0 id name dir u l
   [[ ${1:-} == --force ]] && { force=1; shift; }
-  [[ ${2:-} == --force ]] && force=1
+  [[ ${2:-} == --force ]] && { force=1; set -- "$1" "${@:3}"; }
+  (( $# == 1 )) || { echo "usage: nightdrive plugins remove NAME [--force] (one at a time; nothing removed)" >&2; return 2; }
   IFS=$'\t' read -r id name dir < <(plugin_find "${1:-}")
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${1:-} (see: nightdrive plugins)" >&2; return 1; }
   if [[ $dir != "$external/$id" ]]; then

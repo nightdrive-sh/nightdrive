@@ -57,6 +57,15 @@ def _loud(cmd, env=None):
         return 127
 
 
+def _unbundled(folder):
+    """An app that doesn't come with every install: bundled=no in its plugin.conf (Forge, Photos)."""
+    try:
+        with open(os.path.join(folder, "plugin.conf"), errors="replace") as f:
+            return any(line.strip() == "bundled=no" for line in f)
+    except OSError:
+        return False
+
+
 def nightdrive_flatpaks():
     """The Flatpak ids Nightdrive's own files install (plugins' installers, flatpaks.txt)."""
     import glob
@@ -79,7 +88,7 @@ class System:
         self.unasked = set()        # the kinds whose source unavailable() couldn't ask
 
     def plugins(self):
-        """{id: {name, default, install, installed, group, dir, external}} from `nightdrive plugins`."""
+        """{id: {name, default, install, installed, group, dir, external, bundled}} from `nightdrive plugins`."""
         if self._plugins is None:
             rc, out = _run([NIGHTDRIVE, "plugins"], timeout=180)
             if rc or not out.strip():
@@ -89,7 +98,8 @@ class System:
                 f = line.split("\t")
                 if len(f) >= 11:
                     self._plugins[f[0]] = {"name": f[1], "default": f[4], "install": f[5], "installed": f[6] == "1",
-                                           "group": f[7], "dir": f[8], "external": f[10] == "external"}
+                                           "group": f[7], "dir": f[8], "external": f[10] == "external",
+                                           "bundled": f[7] == "app" and not _unbundled(f[8])}
         return self._plugins
 
     def plugin_url(self, ident):
@@ -216,7 +226,7 @@ class Fake:
 
     def plugins(self):
         return {i: dict({"name": i, "default": "off", "install": "true", "installed": "plugin:" + i in
-                         self.d.get("installed", []), "group": "plugin", "dir": "", "external": False}, **p)
+                         self.d.get("installed", []), "group": "plugin", "dir": "", "external": False, "bundled": False}, **p)
                 for i, p in self.d.get("plugins", {}).items()}
 
     def plugin_url(self, ident):

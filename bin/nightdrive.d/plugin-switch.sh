@@ -41,12 +41,13 @@ units_known() {
 # is made to match (plugin_toggle); `plugins apply` does the same after a sync.
 plugin_switch() {
   local id name dir shared own here=""
+  (( $# <= 3 )) || { echo "usage: nightdrive plugins $1 NAME [--here] (one at a time; nothing changed)" >&2; return 2; }
   IFS=$'\t' read -r id name dir < <(plugin_find "${2:-}")
   [[ -n ${id:-} ]] || { echo "Unknown plugin: ${2:-} (see: nightdrive plugins)" >&2; return 1; }
   case ${3:-} in
     --here) here=1 ;;
     "") ;;
-    *) echo "usage: nightdrive plugins $1 NAME [--here]" >&2; return 2 ;;
+    *) echo "usage: nightdrive plugins $1 NAME [--here] (one at a time; nothing changed)" >&2; return 2 ;;
   esac
   # First, as reading it moves in the plugins turned off before #3360, which are this machine's own values
   shared=$(python3 -I "$scripts/ndsettings.py" get --shared plugins) || return 1

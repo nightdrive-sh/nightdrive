@@ -161,8 +161,8 @@ gets](claude.md#what-claude-never-gets)).
 
 | Command | What it does |
 |---|---|
-| `nightdrive apps` | Nightdrive's own apps and whether each is installed; `apps install garage` installs one |
-| `nightdrive plugins` | The optional parts; `plugins install home-assistant` runs one's installer |
+| `nightdrive apps` | Nightdrive's own apps and whether each is installed; `apps install garage` installs one, or several |
+| `nightdrive plugins` | The optional parts; `plugins install home-assistant` runs one's installer. Several at once (`plugins install photos podcasts forge`) install in that order, sudo asked once: one that fails doesn't stop the rest, and the end lists what came and what didn't (exit 1) |
 | `nightdrive plugins off ferry` | Hides an installed part and stops its services, for one that misbehaves; `on` brings it back (`apps off` too). On every machine that syncs its settings; `--here` on this one only |
 | `nightdrive plugins add GIT-URL` | Adds a plugin from someone else's repo, marked external, after asking (`--yes`); none of its code runs until `plugins install`; `nightdrive update` keeps it up to date, `plugins remove ID` deletes it |
 | `nightdrive software search gimp` | Fedora's packages and Flathub's apps; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more |

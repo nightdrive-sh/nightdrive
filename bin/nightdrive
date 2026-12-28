@@ -111,14 +111,14 @@ usage() {
   row "welcome"                  "Welcome to Nightdrive: set up Tailscale, Mail, Deck… with Claude or by hand"
   section "Apps"
   row "apps [list]"              "Nightdrive's own apps (Mail, Contacts, Deck, Ferry, Garage, Disk Usage), and which are installed"
-  row "apps install NAME"        "Install one, or again after removing it, e.g. nightdrive apps install garage"
+  row "apps install NAME…"       "Install one or several, or again after removing it, e.g. nightdrive apps install garage"
   row "apps off|on NAME"         "Hide an installed one from the desktop and stop its services, or bring it back"
   section "Software"
   row "software search QUERY"    "Fedora's packages and Flathub's apps; info dnf|flatpak|plugin ID, installed, plugins (--json)"
   row "software install SRC ID"  "Install a package (SRC dnf or flatpak; dnf asks for the password in the system's dialog); remove, preview install|remove"
   section "Plugins"
   row "plugins [list]"           "Optional parts, and which are installed, on or off"
-  row "plugins install NAME"     "Install one, e.g. nightdrive plugins install home-assistant"
+  row "plugins install NAME…"    "Install one or several, e.g. nightdrive plugins install photos podcasts; one that fails doesn't stop the rest"
   row "plugins off|on NAME [--here]" "Hide an installed one from the desktop and stop its services, or bring it back; on every machine that syncs, or --here on this one only"
   row "plugins apply"            "Turn plugins off and on to match the setting (a sync does it)"
   row "plugins add GIT-URL [ID]" "Add one from elsewhere (an external plugin; asks first, --yes; install it afterwards)"
@@ -162,8 +162,8 @@ case ${1:-} in
              list) if [[ -t 1 ]]; then plugins_table; else plugins; fi ;;
              installed) plugins_installed ;;
              packages) plugin_packages ;;
-             install) plugin_install "${3:-}" ;;
-             off|on) plugin_switch "$2" "${3:-}" "${4:-}" ;;
+             install) plugins_install "${@:3}" ;;
+             off|on) plugin_switch "$2" "${@:3}" ;;
              apply) plugins_apply ;;
              add) plugin_add "${@:3}" ;;
              remove) plugin_remove "${@:3}" ;;
@@ -172,8 +172,8 @@ case ${1:-} in
            esac ;;
   apps) case ${2:-list} in
           list) if [[ -t 1 ]]; then plugins_table app; else plugins | awk -F'\t' '$8 == "app"'; fi ;;
-          install) app_only "${3:-}"; plugin_install "$3" ;;
-          off|on) app_only "${3:-}"; plugin_switch "$2" "$3" "${4:-}" ;;
+          install) app_only "${@:3}"; plugins_install "${@:3}" ;;
+          off|on) app_only "${3:-}"; plugin_switch "$2" "${@:3}" ;;
           *) usage >&2; exit 1 ;;
         esac ;;
   plugin) case ${2:-} in

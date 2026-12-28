@@ -36,5 +36,15 @@ class PluginInstall(unittest.TestCase):
         self.assertIsNone(self.install('echo a warning > "$NIGHTDRIVE_INSTALL_WHY"\n'))
 
 
+class Bundled(unittest.TestCase):
+    def test_an_app_that_comes_only_when_picked(self):
+        root = os.path.join(ndsync_system.ROOT, "plugins")
+        rows = "".join("\t".join([i, i, "", "", "off", "", "1", group, os.path.join(root, i), "0", "repo"]) + "\n"
+                       for i, group in (("forge", "app"), ("mail", "app"), ("keyd", "plugin")))
+        with mock.patch.object(ndsync_system, "_run", lambda *a, **k: (0, rows)):
+            got = ndsync_system.System().plugins()
+        self.assertEqual({i: p["bundled"] for i, p in got.items()}, {"forge": False, "mail": True, "keyd": False})
+
+
 if __name__ == "__main__":
     unittest.main()

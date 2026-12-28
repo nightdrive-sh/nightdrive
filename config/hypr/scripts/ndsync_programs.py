@@ -217,11 +217,37 @@ def plugin_webapps():
 def seed(system=None):
     """Once on each machine: what was installed before the list kept track, added to it. Your own Flatpak apps (not
     those Nightdrive's plugins install), your web apps (a ready-made one as its plugin), and the plugins you installed
-    that aren't installed by default (an external one with its address). Returns the keys added."""
+    that don't come by default (an external one with its address). Returns the keys added.
+
+    Until #6186 it passed over every app of Nightdrive's, also those that come only when picked (bundled=no: Forge,
+    Garage, Logs), so another machine never got them: a machine seeded before that reads those once more."""
     mark = seeded_mark()
-    if os.path.exists(mark):
+    apps_mark = mark + "-apps"
+    first = not os.path.exists(mark)
+    if not first and os.path.exists(apps_mark):
         return []
     system = system or ndsync_system.system()
+    found = _seed_others(system) if first else {}
+    for i, p in system.plugins().items():
+        if not p["installed"] or p["bundled"] or not (p["external"] or p["default"] != "on"):
+            continue
+        if first or (p["group"] == "app" and not p["external"]):
+            url = system.plugin_url(i) if p["external"] else None
+            found["plugin:" + i] = {"url": url} if url else {}
+    shared = ndsettings._load(ndsettings.path(AREA))
+    # The second reading comes after the list was in use: one removed on another machine since stays off it
+    new = {k: v for k, v in found.items() if k not in shared and entry(k, v) and (first or MARK + k not in shared)}
+    if new:
+        ndsettings.update(AREA, dict(new, **{MARK + k: None for k in new}))
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    for path in ([mark] if first else []) + [apps_mark]:
+        with open(path, "w") as f:
+            f.write("\n".join(sorted(new)) + "\n")
+    return sorted(new)
+
+
+def _seed_others(system):
+    """The seed's Flatpak apps and web apps."""
     found = {}
     ours = ndsync_system.nightdrive_flatpaks()
     for app in system.user_flatpaks():
@@ -232,18 +258,7 @@ def seed(system=None):
         # A ready-made one is its plugin's, also with an address of your own (Slack's workspace): its file is the same
         if url not in ready.values() and slug not in ready:
             found["webapp:" + slug] = {"name": name, "url": url}
-    for i, p in system.plugins().items():
-        if p["installed"] and (p["external"] or (p["default"] != "on" and p["group"] != "app")):
-            url = system.plugin_url(i) if p["external"] else None
-            found["plugin:" + i] = {"url": url} if url else {}
-    shared = ndsettings._load(ndsettings.path(AREA))
-    new = {k: v for k, v in found.items() if k not in shared and entry(k, v)}
-    if new:
-        ndsettings.update(AREA, dict(new, **{MARK + k: None for k in new}))
-    os.makedirs(os.path.dirname(mark), exist_ok=True)
-    with open(mark, "w") as f:
-        f.write("\n".join(sorted(new)) + "\n")
-    return sorted(new)
+    return found
 
 
 def removed(old, new):
