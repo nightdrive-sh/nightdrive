@@ -157,7 +157,11 @@ case ${1:-status} in
     # Its unit stays enabled: a disabled one reads as not installed (plugin.conf's installed test), and the next sync would
     # offer the plugin back (#6202). Not installed: nothing to keep, only one started by hand to stop
     if systemctl --user -q is-enabled "$SERVICE" 2>/dev/null; then "$NIGHTDRIVE" plugins off airplay-receiver --here
-    else systemctl --user stop "$SERVICE" 2>/dev/null || true; fi ;;
+    else
+      err=$(systemctl --user stop "$SERVICE" 2>&1); rc=$?
+      # 5: not loaded. Any other: systemd can't be asked, and the receiver may still run
+      (( rc == 0 || rc == 5 )) || { echo "${err:-"Couldn't stop the receiver"}" >&2; exit 1; }
+    fi ;;
   status)
     # plugins off stops the unit but leaves it enabled (the installed test): enabled alone isn't on
     if [[ -e $OFF ]]; then echo "off (turned off: nightdrive plugins on airplay-receiver)"

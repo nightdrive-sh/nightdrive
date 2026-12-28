@@ -15,6 +15,7 @@ ND = os.path.join(ROOT, "bin/nightdrive")
 PROGRAMS = os.path.join(ROOT, "config/hypr/scripts/ndsync_programs.py")
 SETTINGS = os.path.join(ROOT, "config/hypr/scripts/ndsettings.py")
 SYSTEMCTL = """#!/bin/bash
+[[ ! -v NO_SYSTEMD ]] || { echo "Failed to connect to user scope bus" >&2; exit 1; }
 now="" quiet="" args=()
 for a; do case $a in --now) now=1 ;; -q) quiet=1 ;; -*) ;; *) args+=("$a") ;; esac; done
 u=${args[-1]:-}; u=${u##*/}      # show -p A -p B UNIT
@@ -22,7 +23,7 @@ case ${args[0]:-} in
   enable) touch "$STATE/enabled-$u"; [[ -z $now ]] || touch "$STATE/active-$u" ;;
   disable) rm -f "$STATE/enabled-$u"; [[ -z $now ]] || rm -f "$STATE/active-$u" ;;
   start) touch "$STATE/active-$u" ;;
-  stop) for u in "${args[@]:1}"; do rm -f "$STATE/active-$u"; done ;;
+  stop) for u in "${args[@]:1}"; do [[ -e $STATE/enabled-$u ]] || exit 5; rm -f "$STATE/active-$u"; done ;;
   is-enabled) [[ -e $STATE/enabled-$u ]] || exit 1; [[ -n $quiet ]] || echo enabled ;;
   is-active) [[ -e $STATE/active-$u ]] || exit 3 ;;
   show) if [[ -e $STATE/enabled-$u ]]; then printf 'LoadState=loaded\\nActiveState=active\\n'
@@ -95,6 +96,15 @@ class ReceiverSwitch(unittest.TestCase):
             with self.subTest(p):
                 self.command(p, "disable")
                 self.assertEqual(self.row(p), ("0", "0"))
+
+    def test_no_systemd_to_ask_is_said(self):
+        for p in PLUGINS:
+            with self.subTest(p):
+                self.command(p, "enable")
+                r = subprocess.run([os.path.join(ROOT, "plugins", p, "bin", p), "disable"], capture_output=True, text=True,
+                                   env={**self.env, "NO_SYSTEMD": "1"}, stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("Failed to connect", r.stderr)
 
 
 if __name__ == "__main__":
