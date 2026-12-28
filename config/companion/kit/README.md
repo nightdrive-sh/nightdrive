@@ -26,7 +26,7 @@ properties under the same names where the web has them (`title`, `label`, `glyph
 | `ClaudeWorking` | `working.js` | Working as the log's last line, scrolled with it, while the turn runs | a task's and a project manager's conversation, a session's view |
 | `ClaudePermit` | `askcard.js` (with question.js) | the card over the field: Deny, Allow, Allow for this session, a question's choices | a task's and a project manager's conversation, a session's view |
 | `ClaudePermit` | `permission.js` | a permission request whole, Allow for this session (`KIND_SAID`) | Sessions' tiles, a session's view |
-| `Markdown.js` | `markdown.js` | the same subset and rules (`liftCommands` for a question; `liftLines`, a command alone on its line, in every text) | Ask Claude, Inbox, Notes, a question, a task's note, conversations |
+| `Markdown.js` | `markdown.js` | the same subset and rules (`liftCommands` for a question; `liftLines`, a command alone on its line, in every text); a bare address by `weblinks.js`, which `threadline.js` (your own words) and Podcasts use too | Ask Claude, Inbox, Notes, a question, a task's note, conversations |
 | `ClaudePasted.js` | `msgpics.js` | a picture in a message, `[Image: PATH]` | every field to Claude |
 | `AppFileRefs` | `namedpics.js` | the pictures a text of Claude's names, thumbnails under it (the rule, `NamedPictures.js`, is shared); a tap opens `lightbox.js` | every conversation with Claude, a question |
 | `AppFileRefs` | `sentpics.js` | the files sent with a message of yours, in its bubble: pictures small, in a place kept for them, others chips; a tap opens `lightbox.js` | every conversation with Claude |

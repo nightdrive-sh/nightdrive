@@ -13,7 +13,7 @@ import unittest
 
 NODE = shutil.which("node")
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
-REAL = ("markdown.js", "notebox.js", "notemd.js", "tasknote.js", "taskrefs.js", "notepage.js", "notedraft.js", "notedata.js", "drafts.js",
+REAL = ("markdown.js", "weblinks.js", "notebox.js", "notemd.js", "tasknote.js", "taskrefs.js", "notepage.js", "notedraft.js", "notedata.js", "drafts.js",
         "taskdata.js", "synchold.js", "stepticks.js")
 STUBS = {
     "api.js": """

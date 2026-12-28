@@ -1,5 +1,6 @@
 """The page's Markdown (web/markdown.js), run in node: a link's address keeps its _ and *, which mark only its text
-and the words around it (#4781), and code spans stay as they are.
+and the words around it (#4781), a bare address is a link that ends where the address does (web/weblinks.js, #6205),
+and code spans stay as they are.
 
     .github/ci/check.py --test config/companion/lib/webmarkdown_test.py
 """
@@ -14,7 +15,7 @@ NODE = shutil.which("node")
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
 STUBS = {
     "api.js": 'export const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")'
-              '.replace(/>/g, "&gt;").replace(/"/g, "&quot;");',
+              '.replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\'/g, "&#39;");',
     "copy.js": "export const copyButton = () => '<button></button>';",
     "package.json": '{"type": "module"}',
 }
@@ -26,7 +27,8 @@ console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t => markdown(t))));
 
 def render(texts):
     with tempfile.TemporaryDirectory() as d:
-        shutil.copy(os.path.join(WEB, "markdown.js"), d)
+        for name in ("markdown.js", "weblinks.js"):
+            shutil.copy(os.path.join(WEB, name), d)
         for name, text in STUBS.items():
             with open(os.path.join(d, name), "w") as f:
                 f.write(text)
@@ -72,6 +74,68 @@ class Inline(unittest.TestCase):
             return render([text])[0]
         finally:
             PROG = was
+
+
+def link(url, words=None):
+    return f'<a href="{url}" target="_blank" rel="noopener noreferrer">{words or url}</a>'
+
+
+@unittest.skipUnless(NODE, "needs node to run the page's modules")
+class BareAddress(unittest.TestCase):
+    """#6205: an address written as it is"""
+    def is_link(self, text, url, before="", after=""):
+        self.assertEqual(render([text])[0], f"<p>{before}{link(url)}{after}</p>", text)
+
+    def test_a_list_of_sources(self):
+        urls = [f"https://example.com/{n}" for n in ("a", "b-c", "d/e.html")]
+        self.assertEqual(render(["Sources:\n" + "\n".join(urls)])[0], "<p>Sources:<br>" + "<br>".join(map(link, urls)) + "</p>")
+        self.assertEqual(render(["- " + urls[0]])[0], f"<ul><li>{link(urls[0])}</li></ul>")
+        self.assertIn(f"<td>{link(urls[0])}</td>", render([f"| a |\n| --- |\n| {urls[0]} |"])[0])
+
+    def test_the_sentence_keeps_its_marks(self):
+        for mark in (".", ",", ";", ":", "!", "?", "...", "?!", ")", ").", "]", "…"):
+            self.is_link("See https://a.b/c" + mark, "https://a.b/c", "See ", mark)
+        self.is_link('"https://a.b/c"', "https://a.b/c", "&quot;", "&quot;")
+        self.is_link("'https://a.b/c'", "https://a.b/c", "&#39;", "&#39;")
+        self.is_link("(https://a.b/c)", "https://a.b/c", "(", ")")
+
+    def test_its_own_brackets(self):
+        url = "https://en.wikipedia.org/wiki/Mercury_(planet)"
+        self.is_link(url, url)
+        self.is_link(f"(see {url}).", url, "(see ", ").")
+        self.assertEqual(render([f"[M]({url})"])[0], f"<p>{link(url, 'M')}</p>")
+
+    def test_its_own_characters(self):
+        self.is_link("https://a.b/?a=1&b=2", "https://a.b/?a=1&amp;b=2")
+        for url in ("https://a.b/_c_d_e", "https://a.b/_c_", "https://a.b/*c*d", "https://a.b/~c/#d", "http://a.b:80/", "https://a.b/ä"):
+            self.is_link(f"_x_ {url} _y_", url, "<i>x</i> ", " <i>y</i>")
+        self.is_link("https://a.b/it's", "https://a.b/it&#39;s")
+
+    def test_inside_bold_and_italic(self):
+        self.is_link("**https://a.b/c**", "https://a.b/c", "<b>", "</b>")
+        self.is_link("**See https://a.b/c_d.**", "https://a.b/c_d", "<b>See ", ".</b>")
+        self.is_link("_https://a.b/c_d_", "https://a.b/c_d", "<i>", "</i>")
+
+    def test_in_angle_brackets(self):
+        self.is_link("<https://a.b/c?d=1&e=2.>", "https://a.b/c?d=1&amp;e=2.")
+
+    def test_linked_once(self):
+        self.assertEqual(render(["[https://a.b](https://a.b)"])[0], f"<p>{link('https://a.b')}</p>")
+        self.assertEqual(render(["[see https://a.b now](https://c.d)"])[0], f"<p>{link('https://c.d', 'see https://a.b now')}</p>")
+
+    def test_code_stays(self):
+        for text in ("`https://a.b`", "```\nhttps://a.b\n```", "`curl -fsSL https://a.b/install.sh`"):
+            self.assertNotIn("<a ", render([text])[0], text)
+
+    def test_what_is_none(self):
+        for text in ("ftp://a.b", "file:///etc/passwd", "javascript:alert(1)", "xhttps://a.b", "https://", "https://.", "https:// a"):
+            self.assertNotIn("<a ", render([text])[0], text)
+
+    def test_nothing_gets_out_of_the_address(self):
+        (got,) = render(['https://a.b/"onclick="x https://a.b/<script>'])
+        self.assertEqual(got.count("<a "), 2)
+        self.assertNotIn("<script", got)
+        self.assertIn(link("https://a.b/") + "&quot;onclick=&quot;x", got)
 
 
 if __name__ == "__main__":

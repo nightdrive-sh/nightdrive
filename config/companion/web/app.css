@@ -318,7 +318,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .md th, .md td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
 .md th { color: var(--muted); font-weight: 500; }
 .md blockquote { border-left: 3px solid var(--border); padding-left: 12px; color: var(--muted); }
-.md a { color: var(--primary); }
+.md a, .msg.you a { color: var(--primary); }
 .md hr { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
 .msg code, .msg table { font-size: var(--msg-small); }
 @media (max-width: 719px) { .msg :is(h4, h5, h6) { font-size: var(--fs-lead); } .msg h3 { font-size: var(--fs-large); } }

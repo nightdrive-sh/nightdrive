@@ -36,8 +36,9 @@ STUBS = {
 }
 PROG = r"""
 const { markdown } = await import(process.argv[1] + "/markdown.js"), { linked } = await import(process.argv[1] + "/taskrefs.js");
+const { linkAddresses } = await import(process.argv[1] + "/weblinks.js");
 const { esc } = await import(process.argv[1] + "/api.js");
-console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t => [linked(markdown(t)), linked(esc(t))])));
+console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t => [linked(markdown(t)), linked(linkAddresses(esc(t)))])));
 """
 
 LONG = "\n\n".join(f"Paragraph {i} of a long report, with words enough to fill more than one line of a phone's screen."
@@ -240,7 +241,7 @@ class RuleTest(unittest.TestCase):
     def links(self, *texts):
         """For each text its links in Claude's Markdown and in your words"""
         with tempfile.TemporaryDirectory() as d:
-            for name in ("markdown.js", "taskrefs.js"):
+            for name in ("markdown.js", "weblinks.js", "taskrefs.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             os.mkdir(os.path.join(d, "shared"))
             with open(os.path.join(d, "shared", "TaskNumber.js"), "wb") as f:
@@ -267,6 +268,12 @@ class RuleTest(unittest.TestCase):
         # Code, in Claude's; your own words are plain on the desktop too, backticks and all
         for text in ("`#12`", "```\n#12\n```", "[#13](https://a.b/#14)"):
             self.assertEqual(self.links(text)[0][0], [], text)
+
+    def test_an_address_keeps_its_number(self):
+        """A bare address is a link of its own (#6205), and its #N no task's"""
+        self.assertEqual(self.links("https://a.b/#14 and #15")[0], [["15"], ["15"]])
+        self.assertIn('<a href="https://a.b/#14"', self.html[0][0])
+        self.assertIn('<a href="https://a.b/#14"', self.html[0][1])
 
     def test_the_rest_stays_as_it_was(self):
         self.links("<b> & 'x' #7 `a<b`")
