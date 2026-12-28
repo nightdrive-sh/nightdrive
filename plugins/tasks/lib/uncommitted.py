@@ -37,7 +37,7 @@ def of(task, last="", always=False):
     import track
     import work
     sid = task.get(work.SESSION)
-    if not sid or not (always or track.ready(task) or last.startswith("✅")):
+    if not sid or not (always or track.ready(task) or last.lstrip("*_ ").startswith("✅")):
         return None
     where = runs.settings(sid).get("dir", "")
     if not where or remote.parse(where) or worktree.ours(where) or not os.path.isdir(where):

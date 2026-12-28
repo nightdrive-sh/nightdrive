@@ -47,6 +47,41 @@ class Subline(unittest.TestCase):
         # A terminal's live line, newer than the task's: its line before isn't known, so the note
         self.assertEqual(subline("Something else", "before", live="✅ Valmis: #9"), "Heading")
 
+    def test_markdowns_marks_go(self):
+        # Rows as Claude ends them (#6200, Jari's picture of Companion's Needs you)
+        for text, plain in (
+                ("**Odottaa sinua:** vie muutos deviin (`1a2b3c`)", "Odottaa sinua: vie muutos deviin (1a2b3c)"),
+                ("- Anna sen jälkeen *lupa*", "Anna sen jälkeen lupa"), ("1. __Eka__ ja _toka_", "Eka ja toka"),
+                ("2) kaksi", "kaksi"), ("## Otsikko", "Otsikko"), ("> - **lainaus**", "lainaus"), ("- [ ] tee", "tee"),
+                ("***molemmat*** ja ~~pois~~", "molemmat ja pois"), ("**Tasks**in rivi", "Tasksin rivi"),
+                ("Katso [ohje](https://x.fi/a_(b)) ja <https://x.fi>", "Katso ohje ja https://x.fi"),
+                ("*a* *b* **c** **d**", "a b c d"), ("**`foo_bar`** ja ``a`b``", "foo_bar ja a`b"),
+                ("Aja `**kwargs` ja `__init__`", "Aja **kwargs ja __init__"), ("\\*ei\\*", "*ei*")):
+            self.assertEqual(subline(text), plain)
+            self.assertEqual(subline("✅ Valmis: #1", text), plain, "last_before")
+            self.assertEqual(subline("x", waiting=text), plain, "waiting")
+            self.assertEqual(subline("", note="\n" + text + "\nmore"), plain, "note")
+
+    def test_ordinary_text_stays(self):
+        for text in ("snake_case_name ja _yksityinen", "2 * 3 * 4 = 24", "2*3*4", "#6188 on devissä", "src/*.js ja lib/*.py",
+                     "config/*/x/*", "plugins/a_b/__init__.py", "__init__.py", "**/*.js", "28. joulukuuta 2026", "-5 astetta",
+                     "a > b, x[0] (y)", "~/dotfiles ja ~/Projects", ">= 3", "2 ** 3", "https://x.fi/a_b_c?d=*"):
+            self.assertEqual(subline(text), text)
+
+    def test_a_cut_lines_lone_mark_goes(self):
+        for text, plain in (("Muutin `tas…", "Muutin tas…"), ("**Odottaa sinua: vie…", "Odottaa sinua: vie…"),
+                            ("Katso [ohje](https://x.f…", "Katso ohje"), ("Katso [ohj…", "Katso ohj…"),
+                            ("ja *tärk…", "ja tärk…"), ("loppu **…", "loppu …"), ("alkoi edelliseltä riviltä**.", "alkoi edelliseltä riviltä."),
+                            ("```bash", "Heading"), ("---", "Heading"), ("***", "Heading")):
+            self.assertEqual(subline(text), plain)
+
+    def test_the_closing_line_in_bold(self):
+        for last in ("**✅ Valmis: #4295**", "✅ **Valmis: #4295**", "**✅ Valmis:** #4295", "✅ Valmis: `#4295`"):
+            self.assertEqual(subline(last, "- **Committed** `1a2b3c`"), "Committed 1a2b3c", last)
+            task = {"session": "s", "last": last, "done": False}
+            self.assertEqual(status([["state", task, [], {}, None, ""]])[0]["kind"], "done", last)
+        self.assertEqual(subline("**✅ #12 valmis:** viety deviin"), "Viety deviin")
+
     def test_waiting_first(self):
         self.assertEqual(subline("✅ Valmis: #1", "before", waiting="Commit it?"), "Commit it?")
 

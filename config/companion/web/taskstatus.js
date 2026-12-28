@@ -10,6 +10,8 @@ export const Status = await import("./shared/Status.js").catch(() => null);
 // Tasks inside others as rows under them, and the tasks' order: files of their own beside it (#6197)
 export const Nest = await import("./shared/Nest.js").catch(() => null);
 export const Order = await import("./shared/Order.js").catch(() => null);
+// A line's Markdown as plain words (#6200)
+export const PlainLine = await import("./shared/PlainLine.js").catch(() => null);
 export const Kinds = await import("./shared/Kinds.js").catch(() => null);
 
 // The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it), once

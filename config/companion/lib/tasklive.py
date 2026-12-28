@@ -94,7 +94,7 @@ def _uncommitted(tasks, said):
         if t["done"] or not t.get("session"):
             continue
         last = said.get(uid, ("", ""))[0]
-        if not (t.get("ready_at") or last.startswith("✅")):
+        if not (t.get("ready_at") or last.lstrip("*_ ").startswith("✅")):
             continue        # the cheap test first: of() reads the task's file only for these
         try:
             _, _, task = store.find(uid)

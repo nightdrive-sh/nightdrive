@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "kit/PlainLine.js" as PlainLine
 
 // What Today shows: the day's review from `today show --json` (lib/gather.py), read on opening, on ⌘R, every few
 // minutes while the window is open and after something here changed a task; Claude's suggestions from `today suggest
@@ -117,7 +118,7 @@ Item {
             title: t.title, detail: [t.list, numbered(t.number)].filter(x => x).join(" · "), act: taskAct(t) }))
         if (key === "needs") return (d.needs || []).map(t => ({
             title: t.title, tone: t.state === "waiting" ? "accent" : "",
-            detail: (t.state === "waiting" ? "Waits for you: " + t.why : t.state === "plan" ? "A plan to accept" : "Ready to look at")
+            detail: (t.state === "waiting" ? "Waits for you: " + PlainLine.line(t.why) : t.state === "plan" ? "A plan to accept" : "Ready to look at")
                     + (t.number ? " · #" + t.number : ""),
             act: taskAct(t) }))
         // Quick tasks (#4493): ⏎ opens the very thing (tasks quick open), which leaves it there. Its icon is the one the sessions bar shows (#4518)

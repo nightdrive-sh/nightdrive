@@ -4,6 +4,7 @@ import qs.kit
 import "Status.js" as Status
 import "FileUrl.js" as FileUrl
 import "Kinds.js" as Kinds
+import "PlainLine.js" as PlainLine
 
 // A task's own page (PLAN.md › The window): back to the list, the buttons, its title, number (a click copies it) and
 // what its session is doing; under them the user's steps, the note and the tasks inside it (NoteView) beside Claude's conversation
@@ -369,7 +370,7 @@ Item {
             }
             Text {
                 width: parent.width - waitsLabel.width - parent.spacing
-                text: page.task.waiting || ""
+                text: PlainLine.line(page.task.waiting)
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 font.family: page.c.font; font.pixelSize: Theme.size.body

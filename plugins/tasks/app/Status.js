@@ -1,6 +1,7 @@
 .pragma library
 .import "Nest.js" as Nest
 .import "Order.js" as Order
+.import "PlainLine.js" as PlainLine
 .import "Search.js" as Search
 
 // Companion's page imports this file as it is (config/companion/lib/sharedjs.py, #4198): plain JavaScript, no QML.
@@ -24,6 +25,7 @@
 // "Waiting for #N" where Review was, out of Needs you; Ready again once they are done (the row's list empties)
 // now (cli.py's "YYYY-MM-DDTHH:MM", optional): a task whose due is ahead and that would wait for the user gets
 // st.heldUntil, its due's words ("at 18:00", "tomorrow"), which its label says in place of its state (#4487)
+const DONE = /^[*_\s]*✅/      // its ✅, in bold too (#6200)
 function state(task, sessions, runs, counts, now) {
     const st = sessionState(task, sessions, runs)
     const idle = !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
@@ -108,7 +110,7 @@ function sessionState(task, sessions, runs) {
         return { kind: !run.ask ? "working" : run.ask.tool === "AskUserQuestion" ? "asking" : "permission", address: live ? live.address : "", last: last0,
                  running: true, queued: run.queued, ask: run.ask || null, since: run.started || 0 }
     if (!live) {
-        const kind = /^✅/.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
+        const kind = DONE.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
                    : run.status === "cancelled" ? "stopped" : run.status === "done" ? "replied" : "closed"
         // ended: when its last turn ended (ms; 0 when not known: a terminal's session that has closed), for seen()
         // background: what Claude, between turns, still runs for it (a local server it started, #4009)
@@ -120,7 +122,7 @@ function sessionState(task, sessions, runs) {
     // since: when it started working (claude-sessions' since is the status's change, in s), for Running's duration
     if (live.status === "busy") { kind = "working"; since = (live.since || 0) * 1000 }
     else if (live.status === "waiting") kind = live.waitingFor && live.waitingFor !== "input needed" ? "permission" : "asking"
-    else if (/^✅/.test(last)) kind = "done"
+    else if (DONE.test(last)) kind = "done"
     // A terminal's session ended its turn as its status last changed (claude-sessions' since, s)
     return { kind: kind, address: live.address, last: last, running: false, since: since,
              ended: kind === "working" ? 0 : (live.since || 0) * 1000 }
@@ -552,22 +554,27 @@ function days(today, day) { return Math.round((new Date(day + "T12:00") - new Da
 // A run's closing line (the user's CLAUDE.md asks for "✅ Valmis: #N" last; a run may write "✅ #N valmis: what's left")
 // says, in its mark, word and number, only what the row's state does (#4295): those go, and what is left of it shows,
 // else the line before it in that reply (list --json's last_before), else the note's. Only a line that begins with ✅
-// or Valmis is touched: "#12 is blocked" stays whole
+// or Valmis is touched: "#12 is blocked" stays whole. Whichever it is, it shows as plain words, its Markdown's marks
+// gone (kit/PlainLine.js, #6200)
 function said(line) {
-    const text = (line || "").trim()
+    const text = PlainLine.line(line)
     if (!/^(✅|valmis\b)/iu.test(text)) return text
     const rest = text.replace(/^✅?(?:[\s:.,;\u2013\u2014-]*(?:valmis\b|#\d+))*[\s:.,;\u2013\u2014-]*/iu, "")
     return rest.charAt(0).toUpperCase() + rest.slice(1)
 }
 function subline(task, st) {
-    if (task.waiting && !task.done) return task.waiting
+    if (task.waiting && !task.done) return PlainLine.line(task.waiting)
     if (st.kind === "uncommitted") return uncommittedWords(st.uncommitted)
     const last = said(st.last)
     if (last) return last
     // The line before is the same reply's only while st.last is task.last (a terminal's live line may be newer)
-    if (st.last && st.last === task.last && task.last_before) return task.last_before
-    const first = (task.note || "").split("\n").map(l => l.replace(/^[#>*\-\s]+|\[[ x]\]\s*/g, "").trim()).find(l => l)
-    return first || ""
+    const before = st.last && st.last === task.last ? PlainLine.line(task.last_before) : ""
+    if (before) return before
+    for (const l of (task.note || "").split("\n")) {
+        const words = PlainLine.line(l)
+        if (words) return words
+    }
+    return ""
 }
 
 // The due as a row shows it in a view (#3923): what the view already says isn't said again. In Today, and under a

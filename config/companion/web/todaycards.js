@@ -8,6 +8,7 @@ import { when } from "./inbox.js";
 import { when as seenAt } from "./off.js";
 import { data as tasks, dueLabel } from "./taskdata.js";
 import { eventRow } from "./todayevents.js";
+import { PlainLine } from "./taskstatus.js";
 import { suggested } from "./todaytask.js";
 
 const FEW = 5;          // rows a card shows (Store.qml overviewMax)
@@ -24,7 +25,7 @@ const tick = (part, i, t) => act("done", part, i, `Mark ${number(t) || t.title} 
 const taskRow = (part, i, t, sub) => line(tick(part, i, t) + open(part, i, text(t.title, sub)) +
   act("move", part, i, `Move ${number(t) || t.title} to another day`, glyph("calendar-clock"), "tv-act"), t.id);
 
-const NEEDS = { waiting: t => `<i class="tv-accent">${esc(`Waits for you: ${t.why}`)}</i>`, plan: () => "A plan to accept", ready: () => "Ready to look at" };
+const NEEDS = { waiting: t => `<i class="tv-accent">${esc(`Waits for you: ${PlainLine ? PlainLine.line(t.why) : t.why}`)}</i>`, plan: () => "A plan to accept", ready: () => "Ready to look at" };
 const SESSION = { asking: '<i class="tv-accent">Asks you something</i>', waiting: "Waiting for you", done: '<i class="tv-ok">Done</i>' };
 
 const ROW = {

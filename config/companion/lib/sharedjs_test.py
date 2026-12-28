@@ -105,7 +105,7 @@ class Module(unittest.TestCase):
         """The task page gave Status.duration the model's now, cli.py's "YYYY-MM-DDTHH:MM": "Working · NaN h" (#4988).
         A time that isn't ms gives "", and the page says only Working"""
         with tempfile.TemporaryDirectory() as d:
-            for name in ("Status.js", "Order.js", "Search.js", "Nest.js"):
+            for name in ("Status.js", "Order.js", "Search.js", "Nest.js", "PlainLine.js"):
                 with open(os.path.join(d, name), "wb") as f:
                     f.write(sharedjs.served("shared/" + name))
             with open(os.path.join(d, "package.json"), "w") as f:
