@@ -6,7 +6,7 @@ stick's trash goes with it.
 A trashed thing is named by its info file's full path (an id), which tells the trash and the name apart: restore and
 delete take those, and Undo keeps them. Nothing here follows a link: a link is trashed as the link.
 """
-import datetime, os
+import datetime, os, pwd
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
@@ -193,13 +193,25 @@ def restore(ids):
     return {"restored": restored, "left": left}
 
 
+def _own_home(home, uid):
+    """Whether home is the user's own, by the system's list, not only what HOME says"""
+    try:
+        return home == os.path.realpath(pwd.getpwuid(uid).pw_dir)
+    except KeyError:
+        return True         # not in the list (a container's user): HOME is all there is
+
+
 def _ours(mount, home, uid):
     """A disk whose trash we look into: where removable disks mount, anything under home (a network drive, #4720:
     trash_for puts a file trashed there in that disk's own trash), and a mount point the user owns. Not every mount:
     /proc, /sys and an autofs one would only cost a look, or wake up."""
-    if mount.startswith(("/run/media/", "/media/", "/mnt/")):
-        return True
     if mount == home or mount.startswith(home.rstrip("/") + "/"):
+        return True
+    # A throwaway home (a test's, testwin's) has no disks but those in it: a test's Empty emptied the trash of the
+    # user's own network drive (#6176)
+    if not _own_home(home, uid):
+        return False
+    if mount.startswith(("/run/media/", "/media/", "/mnt/")):
         return True
     try:
         return os.stat(mount).st_uid == uid

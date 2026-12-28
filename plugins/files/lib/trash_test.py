@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -145,6 +146,16 @@ class Trash(unittest.TestCase):
             self.assertFalse((drive / f".Trash-{uid}/files/x").exists())
         finally:
             os.environ["HOME"] = home
+
+    def test_a_throwaway_home_has_no_other_disks_trash(self):
+        # A test's Empty emptied the trash of the user's network drive, mounted meanwhile (#6176)
+        with tempfile.TemporaryDirectory() as disk, tempfile.TemporaryDirectory() as home, \
+                mock.patch.dict(os.environ, HOME=home):
+            there = Path(disk) / f".Trash-{os.getuid()}"
+            there.mkdir()
+            self.assertEqual(trash.trashes([disk]), [self.home / "data/Trash"])
+            with mock.patch.object(trash, "_own_home", return_value=True):
+                self.assertEqual(trash.trashes([disk]), [self.home / "data/Trash", there])
 
     def test_long_name(self):
         # 250 bytes: NAME.trashinfo wouldn't fit a file name. The trash's name is cut, the info keeps the whole one
