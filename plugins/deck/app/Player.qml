@@ -8,6 +8,7 @@ DeckState {
     required property var win
 
     deckBin: win.deckBin
+    windowBin: Quickshell.shellDir + "/../bin/deck-window"      // this checkout's, also in a window tried from a worktree
     settleTime: 1500
 
     readonly property var queue: info && info.queue ? info.queue : []
