@@ -114,7 +114,6 @@ class Listing(unittest.TestCase):
             while d.get("there"):       # a look midway through the delete
                 d = self.line(p)
             self.assertEqual((d["there"], d["rows"]), (False, []))
-            self.assertEqual(p.wait(5), 0)
 
     def test_watched_once_it_can_be(self):
         p = self.unwatched(self.dir, tries=2)
@@ -151,18 +150,22 @@ class Listing(unittest.TestCase):
             self.assertEqual([r["name"] for r in listing.rows(self.dir, True)], ["a"])
         self.assertEqual(listing.rows(os.path.join(self.dir, b"none"), True), [])
 
-    def test_ends_when_the_folder_goes(self):
+    def test_a_folder_that_goes_and_is_made_anew(self):
+        """Told as gone, then as at first, and followed again (#6176)"""
         odd = self.dir + b"/gone"
         os.mkdir(odd)
         touch(odd + b"/\xe0")
         p = self.start(odd)
         self.assertEqual(len(self.line(p)["rows"]), 1)
         shutil.rmtree(odd)
-        self.assertEqual(self.line(p)["rows"], [])
-        deadline = time.monotonic() + 5
-        while p.poll() is None and time.monotonic() < deadline:
-            time.sleep(0.05)
-        self.assertEqual(p.returncode, 0)
+        d = self.line(p)
+        self.assertEqual((d["there"], d["rows"]), (False, []))
+        os.mkdir(odd)
+        d = self.line(p)
+        self.assertEqual((d["there"], d["rows"]), (True, []))
+        self.assertIs(self.line(p)["changed"], True)
+        touch(odd + b"/b.txt")
+        self.assertEqual([r["name"] for r in self.line(p)["written"]], ["b.txt"])
 
 
 @unittest.skipUnless(shutil.which("fd") or shutil.which("fdfind"), "needs fd")

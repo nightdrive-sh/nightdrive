@@ -7,7 +7,8 @@ every change, tells the names that came and went, and Folder.qml reads again whe
 
 Folder.qml runs in Quickshell (offscreen), on one core and with the reading thread at the lowest priority: the window's
 own then always gets in between the two reads, which on the desk is a matter of luck. And a disk that goes and comes back
-under the folder on show (a tmpfs, in namespaces of the test's own) has its new files, and is watched again."""
+under the folder on show (a tmpfs, in namespaces of the test's own) has its new files, and is watched again, as a folder
+deleted and made anew is."""
 import os
 import shutil
 import subprocess
@@ -74,7 +75,8 @@ ShellRoot {
 }
 """
 
-DISK = """
+# [what the list has, then]
+STEPS = """
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -82,18 +84,11 @@ import "app" as A
 ShellRoot {
     id: root
     property int at: 0
-    A.Folder { id: f; path: "%(mnt)s" }
+    A.Folder { id: f; path: "%(first)s" }
     function names() { return f.readPath === f.path ? f.rows.map(r => r.name).join("|") : "-" }
     Process { id: act }
     function sh(line) { act.command = ["sh", "-ec", line]; act.running = true }
-    // [what the list has, then]: the disk goes, comes back with other files, and one more is made on it
-    property var steps: [
-        ["old", () => sh("umount '%(mnt)s'")],
-        ["under", () => sh("mount -t tmpfs none '%(mnt)s'; touch '%(mnt)s/new'")],
-        ["new", () => sh("sleep 1; touch '%(mnt)s/later'")],
-        ["later|new", () => sh("rm '%(mnt)s/new'")],
-        ["later", () => { console.warn("RIGHT"); Qt.quit() }],
-    ]
+    property var steps: [%(steps)s]
     Timer {
         running: true; repeat: true; interval: 50
         onTriggered: if (root.at < root.steps.length && !act.running && root.names() === root.steps[root.at][0]) root.steps[root.at++][1]()
@@ -101,6 +96,26 @@ ShellRoot {
     Timer { running: true; interval: 15000; onTriggered: { console.warn("WRONG at step " + root.at + ": " + root.names()); Qt.quit() } }
 }
 """
+END = """["%s", () => { console.warn("RIGHT"); Qt.quit() }],"""
+# The disk goes, comes back with other files, and one more is made on it; then one is mounted on a folder stepped into
+DISK = """
+        ["old", () => sh("umount '%(mnt)s'")],
+        ["under", () => sh("mount -t tmpfs none '%(mnt)s'; touch '%(mnt)s/new'")],
+        ["new", () => sh("sleep 1; touch '%(mnt)s/later'")],
+        ["later|new", () => sh("rm '%(mnt)s/new'")],
+        ["later", () => f.path = "%(top)s"],
+        ["mnt|plain", () => f.path = "%(top)s/plain"],
+        ["here", () => sh("mount -t tmpfs none '%(top)s/plain'; touch '%(top)s/plain/there'")],
+""" + END % "there"
+# Made anew by another program, as a build or a sync does: at once, by a rename, after a while, and with Files' own change
+ANEW = """
+        ["old", () => sh("rm -r '%(dir)s'; mkdir '%(dir)s'; touch '%(dir)s/new'")],
+        ["new", () => sh("mkdir '%(dir)s2'; touch '%(dir)s2/other'; mv '%(dir)s' '%(dir)s1'; mv '%(dir)s2' '%(dir)s'")],
+        ["other", () => sh("sleep 0.5; touch '%(dir)s/more'")],
+        ["more|other", () => sh("mv '%(dir)s' '%(dir)s3'")],
+        ["", () => sh("sleep 1; mv '%(dir)s3' '%(dir)s'")],
+        ["more|other", () => sh("rm '%(dir)s/other'")],
+""" + END % "more"
 IN_NAMESPACE = ["unshare", "-Urm", "sh", "-ec", 'touch "$0/under"; mount -t tmpfs none "$0"; touch "$0/old"; exec "$@"']
 
 
@@ -144,9 +159,17 @@ class Missed(unittest.TestCase):
 
     @unittest.skipUnless(namespaces(), "needs user namespaces (unshare -Urm)")
     def test_a_disk_that_goes_and_comes_back(self):
-        mnt = self.tmp / "mnt"
-        mnt.mkdir()
-        self.said(DISK % {"mnt": mnt}, [*IN_NAMESPACE, str(mnt)])
+        top = self.tmp / "top"
+        (top / "mnt").mkdir(parents=True)
+        (top / "plain").mkdir()
+        (top / "plain/here").touch()
+        self.said(STEPS % {"first": top / "mnt", "steps": DISK % {"mnt": top / "mnt", "top": top}}, [*IN_NAMESPACE, str(top / "mnt")])
+
+    def test_a_folder_made_anew(self):
+        folder = self.tmp / "d"
+        folder.mkdir()
+        (folder / "old").touch()
+        self.said(STEPS % {"first": folder, "steps": ANEW % {"dir": folder}})
 
 
 if __name__ == "__main__":

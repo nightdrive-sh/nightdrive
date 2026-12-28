@@ -33,8 +33,10 @@ and before all else, for a folder that is on a network drive through a link, as 
   {"folder": FOLDER, "drive": its mount point}
 
 Rows as Folder.qml's have them ("modified" in ms). The JSON is ASCII, a name's bytes as its lone surrogates (cli.py
-says why). Hidden names are listed too: the window leaves them out as its . says. It ends when the folder goes (a
-last line says so), on SIGTERM, and with the window (PR_SET_PDEATHSIG, and a closed stdout on the next print).
+says why). Hidden names are listed too: the window leaves them out as its . says. When the folder goes a line says so,
+and once one is there again (a build or a sync made it anew) it is told as at first, with "changed" for the model, whose
+watch was the old one's (#6176). It ends on SIGTERM and with the window (PR_SET_PDEATHSIG, and a closed stdout on the
+next print).
 """
 import errno
 import json
@@ -226,6 +228,16 @@ def poll(folder, everything, last, seen):
     return None, last
 
 
+def wait_for(folder):
+    """Until the folder is there and can be read"""
+    while True:
+        try:
+            os.scandir(folder).close()
+            return
+        except OSError:
+            time.sleep(POLL)
+
+
 def main(argv):
     if len(argv) < 2 or argv[0] != "--wire" or any(a not in ("--all",) for a in argv[2:]):
         print(__doc__.strip(), file=sys.stderr)
@@ -236,14 +248,24 @@ def main(argv):
     drive = "" if everything else drive_of(folder)
     if drive:
         print(json.dumps({"folder": os.fsdecode(folder), "drive": drive}), flush=True)
+    follow(folder, everything)
+    while True:
+        wait_for(folder)
+        follow(folder, everything, True)
+
+
+def follow(folder, everything, anew=False):
+    """Tells the folder's rows and its changes until it goes; anew: it has come back"""
     fd = watch(folder)
     seen = look(folder) if fd is None else None
     last = rows(folder, everything)
     emit(folder, last)
+    if anew and not everything:
+        emit(folder, True, "changed")
     if fd is None:
         fd, last = poll(folder, everything, last, seen)
     if fd is None:
-        return 0
+        return
     while True:
         named, touched = set(), set()
         hit, gone = events(fd, None, named, touched)
@@ -252,8 +274,9 @@ def main(argv):
         while hit and not gone and time.monotonic() < end:
             hit, gone = events(fd, QUIET, named, touched)
         if gone:
+            os.close(fd)
             emit(folder, [])
-            return 0
+            return
         start = time.monotonic()
         now = rows(folder, everything)
         took = time.monotonic() - start

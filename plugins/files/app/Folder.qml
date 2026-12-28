@@ -73,7 +73,15 @@ Item {
     function readModel() { model.sortReversed = !model.sortReversed }
     // After Files' own change in it (#6176): what it did shows whatever the watches say. listing.py goes on where its
     // rows aren't the list
-    function again() { if (raw) list(); else if (path) readModel() }
+    // A helper still at its first read (a slow drive, or one that doesn't answer) isn't begun anew for each change, which
+    // would never let it end: once more when it is through
+    function again() {
+        if (gone) reread()
+        else if (!raw) { if (path) readModel() }
+        else if (helper && !helper.answered) due = true
+        else list()
+    }
+    property bool due: false
 
     // listing.py's rows (their time as a Date) and the folder they are of: one line now and one at each change
     property var extra: []
@@ -82,21 +90,30 @@ Item {
     // In Files itself a url beside this file is Quickshell's own (qs:), not a path: "" there, and listing.py never ran
     // (#5823). The url is for a test, whose shell is elsewhere and imports this folder as file:
     readonly property string lister: Format.path(Qt.resolvedUrl("../lib/listing.py")) || Quickshell.shellDir + "/../lib/listing.py"
-    onPathChanged: list()
+    onPathChanged: { disk = Mounts.diskOf(path); list() }
     // Mounted or unmounted under the folder on show, or found to be on a drive (Mounts.linked): the other one reads it from
     // here on, and the rows stay till then
     onDriveChanged: if (path && helper && helper.of === path && helper.whole !== byHelper(path)) { extraPath = ""; list() }
-    Component.onCompleted: list()
+    Component.onCompleted: { disk = Mounts.diskOf(path); list() }
     // Another disk under the folder on show: its stick came back, or was mounted on it. The watches are the old one's (#6176)
-    readonly property string disk: Mounts.diskOf(path)
-    property string diskPath: ""            // the folder disk was of, as a step to another folder changes both
-    onDiskChanged: { if (diskPath === path && path) reread(); diskPath = path }
+    property string disk: ""
+    Connections {
+        target: Mounts
+        function onPointsChanged() {
+            const now = Mounts.diskOf(root.path)
+            if (now === root.disk) return
+            root.disk = now
+            // Not as autofs lets go of an idle share: the read would mount it again, each time
+            if (root.path && !now.endsWith(" autofs")) root.reread()
+        }
+    }
     // A helper for each folder, none used again: one whose drive has begun to answer can't be ended, not even by SIGKILL,
     // until it has, and the next folder, on another disk maybe, would wait for it. It goes when it can
     property var helper: null
     function list() {
         const old = helper
         helper = null
+        due = false
         if (old) { if (old.running) old.running = false; else old.destroy() }
         if (extraPath !== path) { extra = []; extraPath = ""; unmatched = {} }
         if (!path) return
@@ -113,6 +130,7 @@ Item {
             id: one
             property string of: ""
             property bool whole: false
+            property bool answered: false       // its first rows came
             stdout: SplitParser { onRead: line => { if (root.helper === one) root.listed(line) } }
             onExited: if (root.helper !== one) destroy()
         }
@@ -126,6 +144,8 @@ Item {
         // A chmod, or any change with no inotify left: the model may not see it, so it reads again (#5848)
         if (d.changed) { readModel(); return }
         if (!d.rows) return
+        if (helper) helper.answered = true
+        if (due) Qt.callLater(list)
         if (anew) { anew = false; readModel() }
         if (d.there && missing()) { whole = d.folder; list(); return }
         // Nothing to add to the rows already built, as in nearly every folder. Not built yet: the model may say
@@ -157,7 +177,7 @@ Item {
             const f = unmatched[n], r = have[n]
             if (!r || f.gone) return !r !== !!f.gone
             // A folder's time says nothing here: it changes with what is in it. 1 ms: Python's and Qt's rounding
-            return !r.dir && (f.size !== r.size || Math.abs(f.modified - r.modified) > 1)
+            return f.dir !== r.dir || !r.dir && (f.size !== r.size || Math.abs(f.modified - r.modified) > 1)
         })
         unmatched = {}
         if (stale) readModel()
