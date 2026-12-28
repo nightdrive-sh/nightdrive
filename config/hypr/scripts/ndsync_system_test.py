@@ -39,11 +39,13 @@ class PluginInstall(unittest.TestCase):
 class Bundled(unittest.TestCase):
     def test_an_app_that_comes_only_when_picked(self):
         root = os.path.join(ndsync_system.ROOT, "plugins")
-        rows = "".join("\t".join([i, i, "", "", "off", "", "1", group, os.path.join(root, i), "0", "repo"]) + "\n"
-                       for i, group in (("forge", "app"), ("mail", "app"), ("keyd", "plugin")))
+        rows = "".join("\t".join([i, i, "", "", "off", "", "1", group, os.path.join(root, i), "0", source]) + "\n"
+                       for i, group, source in (("forge", "app", "repo"), ("mail", "app", "repo"),
+                                                ("keyd", "plugin", "repo"), ("ext", "app", "external")))
         with mock.patch.object(ndsync_system, "_run", lambda *a, **k: (0, rows)):
             got = ndsync_system.System().plugins()
-        self.assertEqual({i: p["bundled"] for i, p in got.items()}, {"forge": False, "mail": True, "keyd": False})
+        self.assertEqual({i: p["bundled"] for i, p in got.items()}, {"forge": False, "mail": True, "keyd": False,
+                                                                   "ext": False})
 
 
 if __name__ == "__main__":

@@ -99,7 +99,8 @@ class System:
                 if len(f) >= 11:
                     self._plugins[f[0]] = {"name": f[1], "default": f[4], "install": f[5], "installed": f[6] == "1",
                                            "group": f[7], "dir": f[8], "external": f[10] == "external",
-                                           "bundled": f[7] == "app" and not _unbundled(f[8])}
+                                           "bundled": f[7] == "app" and f[10] != "external" and
+                                           not _unbundled(f[8])}
         return self._plugins
 
     def plugin_url(self, ident):

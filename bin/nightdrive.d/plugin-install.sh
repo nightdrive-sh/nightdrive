@@ -97,12 +97,13 @@ plugin_run() {
   [[ -f $dir/plugin.conf ]] && plugin_link "$dir"
   # Code from another repo doesn't get the root an earlier sudo left cached: it asks for its own (as plugins' tests)
   [[ $dir == "$external/"* ]] && sudo -k 2>/dev/null
+  # Each in a subshell, which Ctrl+C ends whole: plugins_install traps it in this one, and would go on to the next command
   case $inst in
     "flatpak "*)
-      flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-      flatpak install --user -y --noninteractive flathub ${inst#flatpak } && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; } ;;
+      (flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      flatpak install --user -y --noninteractive flathub ${inst#flatpak } && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; }) ;;
     "webapp "*)
-      NIGHTDRIVE_PROGRAMS=0 "$scripts/webapp-add" "$name" "${inst#webapp }" && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; } ;;
+      (NIGHTDRIVE_PROGRAMS=0 "$scripts/webapp-add" "$name" "${inst#webapp }" && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; }) ;;
     *)
       [[ -f $dir/${inst%% *} && ${inst%% *} != */* ]] && inst="./$inst"      # a plugin folder's script (install.sh)
       (cd "$dir" && bash -c "$inst") ;;

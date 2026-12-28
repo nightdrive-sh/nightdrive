@@ -235,7 +235,8 @@ def seed(system=None):
             url = system.plugin_url(i) if p["external"] else None
             found["plugin:" + i] = {"url": url} if url else {}
     shared = ndsettings._load(ndsettings.path(AREA))
-    # The second reading comes after the list was in use: one removed on another machine since stays off it
+    # The second reading comes after the list was in use: one removed on another machine since stays off it. One only
+    # taken off it (forget) left no mark to tell by, and comes back this once
     new = {k: v for k, v in found.items() if k not in shared and entry(k, v) and (first or MARK + k not in shared)}
     if new:
         ndsettings.update(AREA, dict(new, **{MARK + k: None for k in new}))

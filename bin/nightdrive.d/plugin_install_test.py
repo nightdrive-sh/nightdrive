@@ -3,7 +3,7 @@
 said before anything is installed, the summary and the exit status; and off, on and remove refuse a second name instead
 of passing over it. The plugins are external ones made here, in a throwaway HOME, with sudo and systemctl as stubs.
 Run through .github/ci/check.py --test bin/nightdrive.d/plugin_install_test.py."""
-import os, subprocess, tempfile, unittest
+import os, signal, subprocess, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ND = os.path.join(os.path.dirname(os.path.dirname(HERE)), "bin/nightdrive")
@@ -72,6 +72,25 @@ class PluginInstall(unittest.TestCase):
         self.nd("plugins", "install", "four", code=4)       # one alone: its installer's own exit status
         self.assertEqual(self.ran(), ["one", "four"])
         self.assertIn("usage:", self.nd("plugins", "install", code=2).stderr)
+
+    def test_ctrl_c_ends_a_flatpak_whole_and_the_rest(self):
+        # remote-add is interrupted: the install after it doesn't start, nor the next plugin
+        with open(os.path.join(self.external, "one", "plugin.conf"), "w") as f:
+            f.write("name=One Plugin\ninstall=flatpak org.example.One\ninstalled=false\n")
+        stub = os.path.join(self.env["PATH"].split(":")[0], "flatpak")
+        with open(stub, "w") as f: f.write(STUB + "exec sleep 20\n")
+        os.chmod(stub, 0o755)
+        p = subprocess.Popen([ND, "plugins", "install", "one", "three"], env=self.env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        end = time.time() + 20
+        while not any(l.startswith("flatpak remote-add") for l in self.logged()) and time.time() < end: time.sleep(0.05)
+        time.sleep(0.3)
+        os.killpg(p.pid, signal.SIGINT)
+        _, err = p.communicate(timeout=60)
+        self.assertEqual(p.returncode, 130, err)
+        self.assertFalse(any(l.startswith("flatpak install") for l in self.logged()))
+        self.assertEqual(self.ran(), [])
+        self.assertIn("Three Plugin: not tried", err)
 
     def test_no_cached_root_for_an_external_one(self):
         self.nd("plugins", "install", "one", "three")
