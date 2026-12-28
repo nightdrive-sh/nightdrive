@@ -171,10 +171,13 @@ class Sandbox(unittest.TestCase):
         self.assertIn("None is idle", self.said)
 
     def test_none_starts_after_a_failed_gpu(self):
-        (self.mac() / "kernel.log").write_text("asahi 1.gpu: ** GPU timeout **")
-        for cmd in ("up", "crash"):
-            self.assertEqual(self.run_(cmd, code=5), [])
-            self.assertIn("restart the Mac first", self.said)
+        log = self.mac() / "kernel.log"
+        for line in ("asahi 1.gpu: ** GPU timeout **",
+                     "drm_aurora 2302600000.gpu: watchdog gave up on a render command of asid 44 (QID 79): at the head 2006 ms"):
+            log.write_text(line)
+            for cmd in ("up", "crash"):
+                self.assertEqual(self.run_(cmd, code=5), [])
+                self.assertIn("restart the Mac first", self.said)
 
 
 if __name__ == "__main__":

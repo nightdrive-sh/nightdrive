@@ -282,6 +282,11 @@ AURORA = (
     "drm_aurora 582600000.gpu: watchdog gave up on a render command of asid 44 (QID 79): at the head 2006 ms, allowance 2000 ms",
     "aurora 2300000000.gpu: G17: watchdog gave up on a render command of owner 70: allowance 2000 ms, at the head of its queue",
     "aurora: asahi: G17: compute publication of owner 209 gave up after 30001 ms; ms by wait: sources=0 channel=30001",
+    # Put together from drm_aurora.ko's strings: never seen in a log
+    "drm_aurora 2302600000.gpu: Aurora GPU firmware crashed; aborting in-flight fences",
+    "drm_aurora 2302600000.gpu: GPU recovery failed (ETIMEDOUT); GPU unusable until reboot",
+    "drm_aurora 2302600000.gpu: Tier 3 recovery phase 3 timeout (phase=2)",
+    "drm_aurora 2302600000.gpu: GPU recovery timed out waiting for phase 3 (phase=2)",
 )
 LOST = "drm_aurora 582600000.gpu: GPU work of a client failed (ETIMEDOUT, asid 44, 9 commands in flight); the client sees a lost device"
 
@@ -296,6 +301,8 @@ class Aurora(unittest.TestCase):
         self.assertNotRegex(LOST, log.TIMED_OUT)
         for line in ("drm_aurora 582600000.gpu: watchdog renewed a render command of asid 40 (QID 31): behind another VM's",
                      "aurora: G17 capacity refusal LowerVa count=512 at g17/object.rs:97",
+                     # What each start of it says
+                     "drm_aurora 2302600000.gpu: Aurora GPU probe [5/5]: Apple G17C (M5 Max) ready (tier=3, hal=300, asids=5..=62)",
                      "usb 1-1: watchdog gave up on a thing"):
             self.assertNotRegex(line, log.FAILED)
 

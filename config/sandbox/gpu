@@ -7,22 +7,52 @@
 # driver has one too, but Mesa can't use it: it fell back to drawing on the CPU, whose buffers a render node refuses
 # (DRM_IOCTL_MODE_CREATE_DUMB: Permission denied), so Hyprland had no picture to show and never started the shell (#6054).
 # Its libraries must be of the very version of the kernel's module, so they come from the host, not from the image.
+# Aurora's drivers for Apple's GPUs fail the same way with the image's Mesa, as only Aurora's own knows them (#6194). It
+# changes with their kernel, so it comes from the host too: an image with it would be behind after the host's next update.
+# It is built for the host's Fedora: 45's loads on the image's 44, and `--fedora N` is there for when one no longer does.
 set -u
 root=${1:-}
 libdir=/usr/lib64      # Fedora's, on the host and in the image
 
-mesa=() nvidia=()
+mesa=() aurora=() nvidia=()
 for node in "$root"/dev/dri/renderD*; do
   [[ -e $node ]] || continue
   driver=$(readlink -f "$root/sys/class/drm/${node##*/}/device/driver")
-  if [[ ${driver##*/} == nvidia ]]; then nvidia+=("${node#"$root"}"); else mesa+=("${node#"$root"}"); fi
+  case ${driver##*/} in
+    nvidia) nvidia+=("${node#"$root"}") ;;
+    drm_aurora|aurora) aurora+=("${node#"$root"}") ;;
+    *) mesa+=("${node#"$root"}") ;;
+  esac
 done
-(( ${#mesa[@]} + ${#nvidia[@]} )) || { echo "needs a GPU render node (/dev/dri/renderD*): Hyprland crashes without one" >&2; exit 1; }
+(( ${#mesa[@]} + ${#aurora[@]} + ${#nvidia[@]} )) || { echo "needs a GPU render node (/dev/dri/renderD*): Hyprland crashes without one" >&2; exit 1; }
+
+# The host's files at the same paths, read only. Each under the name programs look for: a mount follows the link to the file
+mounts() {
+  local f
+  for f; do
+    [[ -e $f && $f != *.i686.json ]] || continue
+    printf -- '-v\n%s:%s:ro\n' "$(readlink -f "$f")" "${f#"$root"}"
+  done
+}
 
 # With another GPU beside it NVIDIA's stays out: Mesa's needs nothing of the host's, and two drivers would have to share
 # their pictures
 if (( ${#mesa[@]} )); then
   printf -- '--device\n%s\n' "${mesa[@]}"
+  exit
+fi
+
+if (( ${#aurora[@]} )); then
+  # Both of its packages: without the Vulkan driver Mesa's EGL works, but a program that draws with Vulkan gets the CPU
+  [[ -e $root$libdir/libvulkan_aurora.so && -e $root$libdir/gbm/dri_gbm.so ]] || {
+    echo "Aurora's driver runs the GPU, but its Mesa isn't in $libdir (libvulkan_aurora.so, gbm/dri_gbm.so: mesa-aurora-vulkan-drivers, mesa-aurora-dri-drivers): Hyprland can't draw without it" >&2
+    exit 1
+  }
+  printf -- '--device\n%s\n' "${aurora[@]}"
+  # EGL, GLX and GBM over the image's own, which all load the one libgallium of their version, and Vulkan's beside them
+  mounts "$root$libdir"/lib{EGL,GLX}_mesa.so.0 "$root$libdir"/libgallium-*.so "$root$libdir"/libgbm.so.1 \
+         "$root$libdir"/gbm/dri_gbm.so "$root$libdir"/libvulkan_aurora.so \
+         "$root"/usr/share/vulkan/icd.d/aurora_icd*.json "$root"/usr/share/drirc.d/*aurora*.conf
   exit
 fi
 
@@ -34,15 +64,11 @@ printf -- '--device\n%s\n' "${nvidia[@]}"
 for f in "$root"/dev/nvidiactl "$root"/dev/nvidia-modeset "$root"/dev/nvidia[0-9]*; do
   [[ -e $f ]] && printf -- '--device\n%s\n' "${f#"$root"}"
 done
-# Drawing's own (EGL, GL, GBM, Vulkan, Wayland's and X's side of them), not CUDA's or the video coders'. Each under the
-# name programs look for: a mount follows the link to the file
-for f in "$root$libdir"/lib{EGL,GLX,GLESv1_CM,GLESv2}_nvidia.so.* \
-         "$root$libdir"/libnvidia-{allocator,api,cfg,eglcore,glcore,glsi,glvkspirv,gpucomp,present,rtcore,tls}.so.* \
-         "$root$libdir"/libnvidia-egl-{gbm,wayland,wayland2,xcb,xlib}.so.* \
-         "$root$libdir"/gbm/nvidia-drm_gbm.so \
-         "$root"/usr/share/glvnd/egl_vendor.d/*nvidia*.json \
-         "$root"/usr/share/egl/egl_external_platform.d/*nvidia*.json \
-         "$root"/usr/share/vulkan/icd.d/nvidia_icd*.json; do
-  [[ -e $f && $f != *.i686.json ]] || continue
-  printf -- '-v\n%s:%s:ro\n' "$(readlink -f "$f")" "${f#"$root"}"
-done
+# Drawing's own (EGL, GL, GBM, Vulkan, Wayland's and X's side of them), not CUDA's or the video coders'
+mounts "$root$libdir"/lib{EGL,GLX,GLESv1_CM,GLESv2}_nvidia.so.* \
+       "$root$libdir"/libnvidia-{allocator,api,cfg,eglcore,glcore,glsi,glvkspirv,gpucomp,present,rtcore,tls}.so.* \
+       "$root$libdir"/libnvidia-egl-{gbm,wayland,wayland2,xcb,xlib}.so.* \
+       "$root$libdir"/gbm/nvidia-drm_gbm.so \
+       "$root"/usr/share/glvnd/egl_vendor.d/*nvidia*.json \
+       "$root"/usr/share/egl/egl_external_platform.d/*nvidia*.json \
+       "$root"/usr/share/vulkan/icd.d/nvidia_icd*.json

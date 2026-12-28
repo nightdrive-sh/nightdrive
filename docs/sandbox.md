@@ -5,8 +5,9 @@ screenshot of it on a machine without Hyprland (a build server, say), or without
 you're sitting at.
 
 - Needs Linux with rootless Podman and a GPU render node (`/dev/dri/renderD*`, readable by you): without one Hyprland crashes at start.
-- Tested on x86_64 (Rocky Linux 9, Intel GPU; Fedora 44, NVIDIA RTX 4070 SUPER) and aarch64 (Fedora Asahi Remix 44 on a 14" MacBook Pro, M2 Max).
+- Tested on x86_64 (Rocky Linux 9, Intel GPU; Fedora 44, NVIDIA RTX 4070 SUPER) and aarch64 (Fedora Asahi Remix 44 on a 14" MacBook Pro, M2 Max; Aurora Fedora Remix 45 on a 16" one, M5 Max).
 - With NVIDIA's own driver the container gets the host's NVIDIA libraries (`config/sandbox/gpu`), as they must match the kernel's module. With another GPU beside it, the sandbox uses that one.
+- With Aurora's driver (`drm_aurora`) it gets the host's Aurora Mesa, as Fedora's in the image doesn't know that GPU. The host's Fedora may be newer than the image's: if its Mesa one day doesn't load there, `--fedora N` with the host's version does.
 - Not on macOS, where Podman runs in a VM without a GPU.
 
 The first `up` builds the image (~10 min, ~4.5 GB: KWin brings much of KDE), then starts it:
@@ -188,7 +189,7 @@ whom they wait for. On other computers nothing changes.
 - `sandbox crash`, `sandbox soak`, `games check` and `verify`'s tests also wait while the load is over the number of cores.
 - After half an hour without a turn they give up. Exit code 5 (`verify` lists it as a finding).
 - Three sandboxes are up at most. A fourth isn't started: `up` names the one idle the longest and how to remove it (exit 2).
-- Once the kernel's log has a GPU timeout, none of them starts until the Mac is restarted.
+- Once the kernel's log has a GPU timeout (Asahi's or Aurora's words for one), none of them starts until the Mac is restarted.
 
 `nightdrive gpu` shows who has the turn and who waits (`--json`). A script of your own takes one with
 `nightdrive gpu run [--light] [--load] -- CMD`; without `--light` it is heavy, `--load` waits for the load too. `CMD` finds

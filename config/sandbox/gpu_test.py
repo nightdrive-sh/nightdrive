@@ -67,6 +67,35 @@ class Gpu(unittest.TestCase):
             "/usr/share/glvnd/egl_vendor.d/10_nvidia.json": "/usr/share/glvnd/egl_vendor.d/10_nvidia.json",
             "/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json": "/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json"}.items()})
 
+    def aurora(self, driver="drm_aurora"):
+        """Its files as Aurora's packages have them on an M5 Max (Fedora 45)."""
+        self.node("renderD128", driver)
+        self.file(f"{LIB}/libEGL_mesa.so.0.0.0", f"{LIB}/libGLX_mesa.so.0.0.0", f"{LIB}/libgallium-27.0.0-devel.so",
+                  f"{LIB}/libgbm.so.1.0.0", f"{LIB}/gbm/dri_gbm.so", f"{LIB}/libvulkan_aurora.so", f"{LIB}/libvulkan_radeon.so",
+                  "usr/share/glvnd/egl_vendor.d/50_mesa.json", "usr/share/vulkan/icd.d/aurora_icd.aarch64.json",
+                  "usr/share/vulkan/icd.d/radeon_icd.aarch64.json", "usr/share/drirc.d/00-aurora-defaults.conf",
+                  "usr/share/drirc.d/00-mesa-defaults.conf")
+        for name, to in (("libEGL_mesa.so.0", "libEGL_mesa.so.0.0.0"), ("libGLX_mesa.so.0", "libGLX_mesa.so.0.0.0"),
+                         ("libgbm.so.1", "libgbm.so.1.0.0")):
+            (self.root / LIB / name).symlink_to(to)
+
+    def test_auroras_comes_with_the_hosts_mesa(self):
+        self.aurora()
+        got = self.gpu()
+        self.assertEqual([v for k, v in got if k == "--device"], ["/dev/dri/renderD128"])
+        mounts = dict(v.removesuffix(":ro").split(":")[::-1] for k, v in got if k == "-v")
+        # Over the image's by the names programs look for; not the other GPUs' drivers, nor what the image has the same
+        same = (f"/{LIB}/libgallium-27.0.0-devel.so", f"/{LIB}/gbm/dri_gbm.so", f"/{LIB}/libvulkan_aurora.so",
+                "/usr/share/vulkan/icd.d/aurora_icd.aarch64.json", "/usr/share/drirc.d/00-aurora-defaults.conf")
+        self.assertEqual(mounts, {f"/{LIB}/libEGL_mesa.so.0": f"{self.root}/{LIB}/libEGL_mesa.so.0.0.0",
+                                  f"/{LIB}/libGLX_mesa.so.0": f"{self.root}/{LIB}/libGLX_mesa.so.0.0.0",
+                                  f"/{LIB}/libgbm.so.1": f"{self.root}/{LIB}/libgbm.so.1.0.0",
+                                  **{f: f"{self.root}{f}" for f in same}})
+
+    def test_auroras_other_driver_is_known_too(self):
+        self.aurora("aurora")
+        self.assertIn(("-v", f"{self.root}/{LIB}/libvulkan_aurora.so:/{LIB}/libvulkan_aurora.so:ro"), self.gpu())
+
     def test_another_gpu_beside_nvidias_is_the_one_used(self):
         self.nvidia()
         self.node("renderD129", "i915")
@@ -78,6 +107,11 @@ class Gpu(unittest.TestCase):
         self.node("renderD128", "nvidia")
         self.assertEqual(self.gpu(code=1), [])
         self.assertIn("libEGL_nvidia.so.0", self.said)
+
+    def test_aurora_without_its_mesa_is_said(self):
+        self.node("renderD128", "drm_aurora")
+        self.assertEqual(self.gpu(code=1), [])
+        self.assertIn("mesa-aurora-dri-drivers", self.said)
 
 
 @unittest.skipUnless(shutil.which("bash"), "needs bash")

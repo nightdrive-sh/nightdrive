@@ -191,9 +191,11 @@ class Refusals(Case):
         self.set(kernel_log="usb 1-1: new device\n")
         gpu_turn.take("heavy").release()
         for line in ("asahi 406400000.gpu: ** GPU timeout nya~!!!!! **",
-                     "asahi 406400000.gpu: QueueJob 2: Job timed out on the DRM scheduler, things will break"):
+                     "asahi 406400000.gpu: QueueJob 2: Job timed out on the DRM scheduler, things will break",
+                     "drm_aurora 2302600000.gpu: watchdog gave up on a render command of asid 44 (QID 79): at the head 2006 ms",
+                     "drm_aurora 2302600000.gpu: GPU work of a client failed (ETIMEDOUT, asid 44, 9 commands in flight)"):
             self.set(kernel_log=line + "\nlater\n")
-            with self.assertRaisesRegex(gpu_turn.NoTurn, "restart the Mac first.*asahi"):
+            with self.assertRaisesRegex(gpu_turn.NoTurn, "restart the Mac first.*" + line.split()[0]):
                 gpu_turn.take("light")
             p = self.start(sys.executable, "-I", SCRIPT, "run", "--", "touch", str(self.dir / "ran"))
             self.assertEqual(p.wait(10), gpu_turn.NO_TURN)

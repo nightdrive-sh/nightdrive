@@ -9,11 +9,13 @@ answer. Other drivers reset the GPU and have words of their own: not looked for.
 Aurora's (#6126) are drm_aurora, and on the M4 and M5 a module that is called aurora. They give a command up after a few seconds and
 say so: "drm_aurora 582600000.gpu: watchdog gave up on a render command of asid 44 …", "aurora: … compute publication
 of owner 18 gave up after 30000 ms". The program whose command it was loses the GPU ("GPU work of a client failed"),
-the others go on, unless the firmware went with it.
+the others go on, unless the firmware went with it: "Aurora GPU firmware crashed; aborting in-flight fences", "… GPU
+unusable until reboot", or a recovery that itself timed out (those from drm_aurora.ko's own strings, 7.4.0-aurora26, #6194).
 """
 AURORA = r"^(?:drm_)?aurora:? .*"
 TIMED_OUT = (r"^asahi .*Job timed out on the DRM scheduler|"
-             + AURORA + r"(?:Job timed out on the DRM scheduler|watchdog gave up on a|publication of owner \d+ gave up after)")
+             + AURORA + r"(?:Job timed out on the DRM scheduler|watchdog gave up on a|publication of owner \d+ gave up after|"
+                       r"GPU firmware crashed|GPU unusable until reboot|recovery phase \d+ timeout|GPU recovery timed out)")
 # -k: this boot's kernel lines alone, which only the kernel and root can write
 SAID = ["journalctl", "-k", "-q", "-o", "cat", "-n", "1", "-g", TIMED_OUT]
 
