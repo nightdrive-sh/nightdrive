@@ -22,8 +22,11 @@ MUTE = """
 import json, signal, sys
 from urllib.parse import unquote
 print(json.dumps({"folder": unquote(sys.argv[2]), "there": True, "rows": []}), flush=True)
+sys.path.append(%r)
+import folderwatch
+folderwatch.end_with_parent()       # not left behind as the test kills Files
 signal.pause()
-"""
+""" % str(ROOT / "config/quickshell/kit")
 # cli.py, a moment after each file trashed: the reads come in between, as on a busy desk
 SLOW = """
 import runpy, sys, time
