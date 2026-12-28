@@ -90,6 +90,39 @@ class Install(unittest.TestCase):
         self.assertIn("icon left out", r.stderr)
         self.assertTrue(os.path.exists(self.home + "/.local/share/applications/nightdrive-lan-mouse.desktop"))
 
+    def test_old_key_names_are_respelled(self):
+        """0.12.0 drops the whole config for one name it doesn't know"""
+        d = self.home + "/.config/lan-mouse"
+        os.makedirs(d)
+        os.makedirs(self.home + "/dots")
+        old = 'port = 4242\nrelease_bind = ["KeyRightalt", \'KeyPageup\', "KeyLeftCtrl"]\n[[clients]]\nhostname = "a"\n'
+        with open(self.home + "/dots/config.toml", "w") as f:
+            f.write(old)
+        os.symlink(self.home + "/dots/config.toml", d + "/config.toml")
+        for _ in range(2):
+            self.assertEqual(self.run_("install.sh").returncode, 0)
+        with open(d + "/config.toml") as f:
+            self.assertEqual(f.read(), old.replace("Rightalt", "RightAlt").replace("Pageup", "PageUp"))
+        self.assertTrue(os.path.islink(d + "/config.toml"))
+        with open(d + "/config.toml.before-0.12.0") as f:
+            self.assertEqual(f.read(), old)
+
+    def test_a_config_without_old_names_is_left_alone(self):
+        d = self.home + "/.config/lan-mouse"
+        os.makedirs(d)
+        with open(d + "/config.toml", "w") as f:
+            f.write('release_bind = ["KeyLeftCtrl", "KeyRightAlt"]\n')
+        self.assertEqual(self.run_("install.sh").returncode, 0)
+        self.assertEqual(os.listdir(d), ["config.toml"])
+
+    def test_a_failed_copy_isnt_installed(self):
+        os.makedirs(self.lib + "/lan-mouse.new")      # install can't write a file over a folder's name
+        os.makedirs(self.lib + "/lan-mouse.new/lan-mouse")
+        r = self.run_("install.sh")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("couldn't write", r.stderr)
+        self.assertFalse(os.path.exists(self.lib + "/tag"))
+
     def test_pin_takes_only_a_release(self):
         with open(self.plugin + "/release.conf") as f:
             before = f.read()

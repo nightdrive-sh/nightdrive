@@ -64,7 +64,9 @@ fetch "https://github.com/$repo/releases/download/$tag/$asset" lan-mouse || fail
 echo "$sum  lan-mouse" | (cd "$tmp" && sha256sum --status -c) \
   || fail "Lan Mouse $tag not installed: the download doesn't match the sha256 in $here/release.conf"
 mkdir -p "$lib"
-install -m 755 "$tmp/lan-mouse" "$lib/lan-mouse.new" && mv -f "$lib/lan-mouse.new" "$lib/lan-mouse"
+# With its own check: set -e doesn't stop at a failure inside an && list, and the tag below would call it installed
+{ install -m 755 "$tmp/lan-mouse" "$lib/lan-mouse.new" && mv -f "$lib/lan-mouse.new" "$lib/lan-mouse"; } \
+  || fail "Lan Mouse $tag not installed: couldn't write $lib/lan-mouse"
 echo "$tag" > "$lib/tag"
 # `lan-mouse` in a terminal too (lan-mouse cli …), unless the name is taken: an own build stays the user's
 [[ -e $HOME/.local/bin/lan-mouse && ! -L $HOME/.local/bin/lan-mouse ]] || ln -sfn "$lib/lan-mouse" "$HOME/.local/bin/lan-mouse"
@@ -112,6 +114,27 @@ if (( ! update )) && [[ -f $old_rule ]] && grep -q 'KERNEL=="uinput".*uaccess' "
     { sudo udevadm control --reload && sudo udevadm trigger --sysname-match=uinput; } 2>/dev/null || true
   else
     echo "  not removed: $old_rule still lets your programs make input devices; remove it with sudo" >&2
+  fi
+fi
+
+# 0.12.0 spells 44 of release_bind's keys with other capitals (KeyRightalt is KeyRightAlt). One old name and it reads
+# nothing of config.toml, and its next save writes the file without the computers and fingerprints: respelled before it
+# starts, the old file kept beside
+config=${XDG_CONFIG_HOME:-$HOME/.config}/lan-mouse/config.toml
+if [[ -f $config ]]; then
+  respell=()
+  for k in LeftBrace RightBrace NumLock KpPlus ZenkakuHankaku KatakanaHiragana KpSlash SysRq RightAlt PageUp PageDown \
+           KpEqual KpPlusMinus KpComma RightMeta WakeUp SendFile DeleteFile CycleWindows CloseCd EjectCd EjectCloseCd \
+           NextSong PlayPause PreviousSong StopCd HomePage ScrollUp ScrollDown KpLeftParen KpRightParen PlayCd PauseCd \
+           FastForward BassBoost AltErase BrightnessDown BrightnessUp SwitchVideoMode KbdIllumToggle KbdIllumDown \
+           KbdIllumUp ForwardMail MicMute; do
+    respell+=(-e "s/([\"'])Key$k\\1/\\1Key$k\\1/Ig")
+  done
+  sed -E "${respell[@]}" "$config" > "$tmp/config.toml"
+  if ! cmp -s "$config" "$tmp/config.toml"; then
+    cp -p --update=none "$config" "$config.before-0.12.0"
+    cat "$tmp/config.toml" > "$config"   # into the same file: it may be a link
+    echo "Respelled release_bind's keys for Lan Mouse 0.12 in $config (before: $config.before-0.12.0)"
   fi
 fi
 
