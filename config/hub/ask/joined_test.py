@@ -166,6 +166,38 @@ class JoinedTest(unittest.TestCase):
         # A service started again goes on from a copy that is there, without a first sync
         self.assertIsNone(self.runner(a.url, a.mem.server_id).copy.begin())
 
+    def test_a_change_beside_the_first_sync(self):
+        """What Claude changes in an app the first sync has gone through already reaches the Hub all the same, whether
+        the first sync ends within the turn's wait or after it"""
+        real = joined.ensure
+        for wait in (0.1, 30):
+            with self.subTest(wait=wait):
+                a = self.hub()
+                server.prepare(self.home)
+                runner = self.runner(a.url, a.mem.server_id)
+                through, gate = threading.Event(), threading.Event()
+                self.addCleanup(gate.set)
+
+                def slow(*args, **kw):
+                    why = real(*args, **kw)
+                    through.set()
+                    gate.wait(60)       # the later apps, still fetched
+                    return why
+                with mock.patch.object(joined, "ensure", slow), mock.patch.object(copysync, "FIRST_WAIT", wait):
+                    first = runner.copy.begin()
+                    self.assertTrue(through.wait(60))
+                    name = "Claude %s.md" % wait
+                    (self.home / "Notes").mkdir(exist_ok=True)
+                    (self.home / "Notes" / name).write_text("# Added\n")
+                    if wait > 1:
+                        threading.Timer(0.3, gate.set).start()
+                        self.assertIsNone(runner.sync())
+                    else:
+                        self.assertEqual(runner.sync(), copysync.FIRST)
+                        gate.set()
+                    first.join(60)
+                self.assertIn(name, a.live("notes"))
+
     def test_sync_failure(self):
         self.assertIsNone(copysync.sync_failure(0, json.dumps({"state": "ok"}), ""))
         self.assertIsNone(copysync.sync_failure(0, "", ""), "another sync held the lock")

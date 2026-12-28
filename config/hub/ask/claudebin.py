@@ -3,7 +3,8 @@
 The unit gives that folder, not ~/.local/bin/claude: that is a symlink to one version in it, and binding a file in the
 sandbox's empty home needs systemd to make a file there to mount on, which SELinux (EL9, Enforcing) doesn't let it do
 (226/NAMESPACE). A folder it may. The folder is looked at on every run, so an update of Claude Code there is taken by
-the next request, with the unit as it was.
+the next request, with the unit as it was. The link can't be seen from the sandbox, so going back to an older version
+there is followed only once the newer one's file is removed.
 """
 import os
 import re

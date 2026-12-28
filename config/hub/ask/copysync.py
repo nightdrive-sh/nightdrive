@@ -29,6 +29,8 @@ class Copy:
         self.lock = threading.Lock()
         self.first = None       # the first sync's thread
         self.first_why = None   # why it didn't go, once it ended
+        self.ended = False      # it takes no more turns' changes along
+        self.again = False      # a turn went on beside it: what Claude changed in an app already gone through is unsent
 
     def fetched(self):
         """Whether the first sync with the Hub `ask on` named went through."""
@@ -48,7 +50,7 @@ class Copy:
                 return self.first
             if not self.hub or self.fetched():
                 return None
-            self.first_why = None
+            self.first_why, self.ended, self.again = None, False, False
             self.first = threading.Thread(target=self._first, name="first-sync", daemon=True)
             self.first.start()
             return self.first
@@ -57,7 +59,13 @@ class Copy:
         why = joined.ensure(self.home, self.hub, self.hub_id, env=self.env(None))
         if not why and not self.fetched():      # the join's own sync broke off, or a restart did it
             why = self._run(None, joined.JOIN_WAIT)
-        self.first_why = why
+        while True:
+            with self.lock:
+                if why or not self.again:
+                    self.first_why, self.ended = why, True
+                    break
+                self.again = False
+            why = self._run(None, joined.JOIN_WAIT)
         print("The first sync with the Hub: %s" % (why or "done"), flush=True)
 
     def sync(self, cid=None):
@@ -66,7 +74,13 @@ class Copy:
         first = self.begin()
         if first:
             first.join(FIRST_WAIT)
-            return FIRST if first.is_alive() else self.first_why
+            with self.lock:
+                if not self.ended:
+                    self.again = True       # one more sync at its end: nothing else would send this turn's changes
+                    return FIRST
+                if self.first_why:
+                    return self.first_why
+            # It went, but maybe past an app before the turn changed it: a sync of the turn's own, as always
         return self._run(cid, SYNC_WAIT)
 
     def _run(self, cid, wait):
