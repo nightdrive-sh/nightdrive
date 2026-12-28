@@ -38,7 +38,7 @@ def fill(home, env):
     d["info"]["position_ms"] = 60000
     state.write_text(json.dumps(d))
     for f in home.parent.glob("tree/plugins/deck/bin/deck-window"):
-        if not f.is_symlink():
+        if f.resolve().is_relative_to(home.parent.resolve()):     # the stand-in, not the checkout's through a linked folder
             f.chmod(0o755)
 
 
