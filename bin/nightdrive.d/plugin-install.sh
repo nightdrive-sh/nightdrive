@@ -106,7 +106,8 @@ plugin_run() {
       (NIGHTDRIVE_PROGRAMS=0 "$scripts/webapp-add" "$name" "${inst#webapp }" && { "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true; }) ;;
     *)
       [[ -f $dir/${inst%% *} && ${inst%% *} != */* ]] && inst="./$inst"      # a plugin folder's script (install.sh)
-      (cd "$dir" && bash -c "$inst") ;;
+      # NIGHTDRIVE_INSTALLING: the app's own install (kit/app.sh) leaves sync's list to the line below
+      (cd "$dir" && NIGHTDRIVE_INSTALLING=$id bash -c "$inst") ;;
   esac
   rc=$?
   # Its packages= as wanted: one KDE (or another plugin) had already pulled in stays a dependency otherwise, and removing

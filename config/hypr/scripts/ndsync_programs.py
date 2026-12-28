@@ -13,7 +13,7 @@ off the list (`forget`) was removed nowhere, so nothing is said of it: a removal
 ("removed:dnf:htop": {}), in the same write, and only a key with one is said (#5031).
 
 The list follows what you install and remove: Launcher › Install and Remove, `nightdrive software`, Claude's tools,
-`nightdrive plugins install|remove`, webapp-add and webapp-remove call `add` and `removed`. What was installed before
+`nightdrive plugins install|remove`, an app's own install and uninstall (kit/app.sh), webapp-add and webapp-remove call `add` and `removed`. What was installed before
 that is read once on each machine (`seed`): your own Flatpak apps and web apps, and the plugins you installed that
 aren't installed by default. dnf packages from before aren't: Fedora's own and Nightdrive's would come along.
 

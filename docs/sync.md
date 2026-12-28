@@ -72,7 +72,8 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 ```
 
 - **The list follows you**: what you install or remove from the launcher (Install, Remove, Webapp), with
-  `nightdrive software`, Claude's tools or `nightdrive plugins install|remove` goes on it or off it.
+  `nightdrive software`, Claude's tools, `nightdrive plugins install|remove` or an app's own command (`garage install`,
+  `garage uninstall`) goes on it or off it.
 - **What a machine had before** is read once, at its first sync: your own Flatpak apps and web apps, and the plugins
   you installed that don't come by default, Nightdrive's own apps like Photos and Forge among them. dnf packages aren't (Fedora's and Nightdrive's own would come along), nor
   is one installed with `sudo dnf install` in a terminal: add those with `sync programs add dnf NAME`.

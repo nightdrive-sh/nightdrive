@@ -3,7 +3,7 @@
 said before anything is installed, the summary and the exit status; and off, on and remove refuse a second name instead
 of passing over it. The plugins are external ones made here, in a throwaway HOME, with sudo and systemctl as stubs.
 Run through .github/ci/check.py --test bin/nightdrive.d/plugin_install_test.py."""
-import os, signal, subprocess, tempfile, time, unittest
+import json, os, signal, subprocess, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ND = os.path.join(os.path.dirname(os.path.dirname(HERE)), "bin/nightdrive")
@@ -113,6 +113,38 @@ class PluginInstall(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.home, ".local/state/nightdrive/plugins-off/one")))
         self.nd("plugins", "remove", "one", "--force")
         self.assertFalse(os.path.exists(os.path.join(self.external, "one")))
+
+    def listed(self):
+        """sync's list of programs"""
+        try:
+            with open(os.path.join(self.home, ".config/nightdrive/settings/programs.json")) as f: return json.load(f)
+        except FileNotFoundError: return {}
+
+    def story(self, cmd):
+        tool = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins/story/bin/story")
+        r = subprocess.run([tool, cmd], env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_an_apps_own_install_and_uninstall_keep_syncs_list(self):
+        # #6196: one of Nightdrive's own, which `plugins remove` refuses, so its `uninstall` is what takes it off
+        self.story("install")
+        self.assertEqual(self.listed(), {"plugin:story": {}})
+        self.story("uninstall")
+        self.assertEqual(self.listed(), {"removed:plugin:story": {}})
+        self.nd("plugins", "install", "story")
+        self.assertEqual(self.listed(), {"plugin:story": {}})
+        self.story("uninstall")
+        self.env["NIGHTDRIVE_INSTALL"] = "1"       # as install.sh and update
+        self.nd("plugins", "install", "story")
+        self.assertEqual(self.listed(), {"removed:plugin:story": {}})
+
+    def test_the_installers_word_reaches_an_app(self):
+        # A failed installer's app isn't listed: NIGHTDRIVE_INSTALLING leaves it to plugin_run
+        with open(os.path.join(self.external, "one", "plugin.conf"), "w") as f:
+            f.write("name=One Plugin\ninstall=echo $NIGHTDRIVE_INSTALLING >> $LOG; exit 3\ninstalled=false\n")
+        self.nd("plugins", "install", "one", code=3)
+        self.assertEqual(self.ran(), ["one"])
+        self.assertEqual(self.listed(), {})
 
 
 if __name__ == "__main__":

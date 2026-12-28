@@ -174,7 +174,7 @@ its IPC `reveal`, which answers "shown", before anything starts it again; launch
 in `$XDG_RUNTIME_DIR/nightdrive`, and `stop` answers 1 while it still quits), and `app_command` does what every app's command does: open (the
 default), restart, quit, log and settings. The app's own commands come first in its case. `entry_add ID` puts the app
 among the desktop's apps (its `share/*.desktop` and icon, from `APP_DIR`, the plugin's folder), `entry_remove ID` takes
-it out.
+it out; both keep sync's list of programs (docs/sync.md).
 
 The apps share their keys, as vim and ranger have them (#4097), so a key learnt in one works in the next. The list is
 `SharedKeys.js` (#4245): each key's meaning, and the exceptions, each with why. In brief: j k (↑ ↓) move in a list, l ⏎ o

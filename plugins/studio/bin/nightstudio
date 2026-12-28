@@ -87,8 +87,9 @@ case ${1:-open} in
             exec "$(engine)" render "$2" "$3" ;;
   bench)    exec "$(engine)" bench "${@:2}" ;;   # the engine's speed: engine/docs/performance.md
   install)  move_over; ((MOVED_IN)) || install_app ;;
-  update)   move_over && update_app ;;
+  # NIGHTDRIVE_INSTALL: neither an update nor an opening puts Studio on sync's list of programs (kit/app.sh)
+  update)   export NIGHTDRIVE_INSTALL=1; move_over && update_app ;;
   uninstall) uninstall_app ;;
   help|-h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *)        [[ ${1:-open} != open ]] || move_over; app_command "$@"; rc=$?; ((rc == 2)) && { sed -n '2p' "$0" | sed 's/^# //' >&2; }; exit $rc ;;
+  *)        [[ ${1:-open} != open ]] || NIGHTDRIVE_INSTALL=1 move_over; app_command "$@"; rc=$?; ((rc == 2)) && { sed -n '2p' "$0" | sed 's/^# //' >&2; }; exit $rc ;;
 esac
