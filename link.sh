@@ -277,6 +277,8 @@ mapfile -t stale < <(python3 -I "$repo/config/signals/stale.py" 2>/dev/null)
     2>/dev/null || true; }
 # Controllers' service runs all the time with the code it started with; try: only where it is installed and on
 systemctl --user try-restart nightdrive-controllers.service 2>/dev/null || true
+# Companion's server, when its code is newer than its start and nothing started from the phone runs under it (#6197)
+python3 -I "$repo/config/companion/lib/stale_server.py" || true
 for u in "${reenable[@]}"; do
   [[ -e $HOME/.config/systemd/user/$u ]] && systemctl --user enable "$u" 2>/dev/null && echo "enabled     $u (again)"
 done
