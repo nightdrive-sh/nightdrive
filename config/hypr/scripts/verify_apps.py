@@ -113,12 +113,13 @@ def where(root, app, text):
     return WHERE.sub(repl, text)
 
 
-def offscreen(root, app, isolated, timeout=LOAD_TIMEOUT):
-    """(qs's output, loaded, still running at the timeout, exit code) of one app started offscreen."""
+def offscreen(root, app, isolated, guarded=lambda home: [], timeout=LOAD_TIMEOUT):
+    """(qs's output, loaded, still running at the timeout, exit code) of one app started offscreen.
+    guarded: the start of its command, which keeps the user's disks out of its reach (.github/ci/guard.py)."""
     with tempfile.TemporaryDirectory(prefix="verify-app-") as home:
         log = os.path.join(home, "qs.log")
         with open(log, "w+", encoding="utf-8", errors="replace") as out:
-            proc = subprocess.Popen(["qs", "--no-color", "-p", os.path.join(root, app, "shell.qml")], cwd=root,
+            proc = subprocess.Popen([*guarded(home), "qs", "--no-color", "-p", os.path.join(root, app, "shell.qml")], cwd=root,
                                     env=environment(home, isolated), stdout=out, stderr=subprocess.STDOUT,
                                     stdin=subprocess.DEVNULL, start_new_session=True)
             end, loaded = time.monotonic() + timeout, False
@@ -185,7 +186,7 @@ def needs_compositor(text):
     return "No PanelWindow backend loaded" in text
 
 
-def check(root, base, files, isolated, sandbox=True, name=None):
+def check(root, base, files, isolated, sandbox=True, name=None, guarded=lambda home: []):
     """(problems, the apps loaded, the apps left unloaded and why): every touched app, loaded side by side offscreen,
     and in the sandbox those that need a compositor (unless sandbox is False)."""
     todo = touched(root, files, deleted_files(root, base) if base else [])
@@ -194,7 +195,7 @@ def check(root, base, files, isolated, sandbox=True, name=None):
     if not shutil.which("qs"):
         return [], [], [(a, "qs is not installed") for a in todo]
     with concurrent.futures.ThreadPoolExecutor(min(6, len(todo))) as pool:
-        results = dict(zip(todo, pool.map(lambda a: offscreen(root, a, isolated), todo)))
+        results = dict(zip(todo, pool.map(lambda a: offscreen(root, a, isolated, guarded), todo)))
         later = [a for a, r in results.items() if not r[1] and needs_compositor(r[0])]
         if sandbox and later:
             results.update(zip(later, pool.map(lambda a: in_sandbox(root, a, name), later)))

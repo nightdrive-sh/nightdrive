@@ -277,7 +277,8 @@ def run_tests(root, todo, tests):
 
 def plugin_check(root, tests):
     with tempfile.TemporaryDirectory(prefix="verify-plugins-") as home:
-        r = subprocess.run([sys.executable, "-I", os.path.join(root, "config/hypr/scripts/plugin-check")], cwd=root,
+        r = subprocess.run([*tests.guard.command(root, home), sys.executable, "-I",
+                            os.path.join(root, "config/hypr/scripts/plugin-check")], cwd=root,
                            env=tests.isolated_env(home), capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if not r.returncode:
         return []
@@ -346,7 +347,7 @@ def windows(root, wanted, size, data, gpu_turn):
     return out, paths
 
 
-def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps, bench_budget):
+def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps, bench_budget, guarded=lambda home: []):
     """The sandbox check, the app loads, their budget and the shots, in a light turn on the GPU when there are any:
     (problems, pictures, apps loaded, apps not loaded). Taken here, as what a sandbox says of its wait isn't shown."""
     settings = set(files) & verify_apps.reach(root, "config/settings")[0]       # Settings' window isn't a plugin's
@@ -360,7 +361,7 @@ def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps
         return [f"no sandbox check, app loads or shots: {e}"], [], [], []
     with turn:
         checked = sandbox_check(root, args.name) if use_sandbox else []
-        problems, loaded, unloaded = verify_apps.check(root, base, files, isolated, not args.no_sandbox, args.name)
+        problems, loaded, unloaded = verify_apps.check(root, base, files, isolated, not args.no_sandbox, args.name, guarded)
         costly = {a.split("/")[1]: a for a in loaded}
         if settings:
             costly["settings"] = "config/settings"
@@ -423,7 +424,8 @@ def main():
         problems += plugin_check(root, tests)
     desktop = any(f.startswith(SANDBOX_PATHS) and f.endswith(SANDBOX_SUFFIXES) for f in files)
     use_sandbox = not args.no_sandbox and (args.sandbox or desktop or args.shot)
-    p, paths, loaded, unloaded = on_gpu(root, base, files, args, use_sandbox, tests.isolated_env, gpu_turn, verify_apps, bench_budget)
+    p, paths, loaded, unloaded = on_gpu(root, base, files, args, use_sandbox, tests.isolated_env, gpu_turn, verify_apps, bench_budget,
+                                       lambda home: guard.command(root, home))
     problems += p
     if args.win:
         p, got = windows(root, args.win, args.win_size, [a for c in args.win_copy for a in ("--copy", c)] +

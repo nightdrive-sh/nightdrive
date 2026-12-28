@@ -75,6 +75,7 @@ from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
 from testwin_proc import descendants, send, stat, test_name  # noqa: E402
 import gpu_turn  # noqa: E402
+import testwin_guard  # noqa: E402
 import testwin_home  # noqa: E402
 import testwin_proc  # noqa: E402
 import testwin_record  # noqa: E402
@@ -548,6 +549,8 @@ def start(name, cmd, env, w, h, timeout, turn=None):
     tells the log how it ended."""
     if not shutil.which(cmd[0], path=env.get("PATH")):
         die(f"{cmd[0]}: no such command")
+    if home_of(name):       # not with --real-home
+        cmd = testwin_guard.command(testwin_home.REPO, cmd)
     log = open(os.path.join(DIR, f"{name}.log"), "w")
     # Under testwin_proc.py, which keeps what it starts together, in a process group of its own, so close() ends it all
     proc = subprocess.Popen([sys.executable, "-I", testwin_proc.__file__, *cmd], env=turn.hand(env) if turn else env,

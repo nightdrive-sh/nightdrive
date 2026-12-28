@@ -20,6 +20,8 @@ The plugin check is `nightdrive plugin check` (config/hypr/scripts/plugin-check)
 plugins/README.md, such as a README's list items on one line each, which the launcher cuts at a line break (#3659).
 It runs with a throwaway home, as the tests do, so plugins installed outside the repo on a developer's machine are
 left out and the result is the same as in CI.
+
+The tests run where none of the user's files and disks are (guard.py, #6177), and guard_try.py sees here that they do.
 """
 import argparse
 import ast
@@ -32,11 +34,13 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # tests.py beside it, also under python3 -I
+import guard  # noqa: E402
 import tests  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "shellcheck-baseline.txt")
 PLUGIN_CHECK = os.path.join(ROOT, "config/hypr/scripts/plugin-check")
+GUARD_TRY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "guard_try.py")
 SHELLS = (b"bash", b"/sh", b" sh")
 
 
@@ -115,11 +119,16 @@ def write_baseline(found):
 def plugin_check():
     """nightdrive plugin check over the repo's plugins: its findings (file:line: …) and warnings, 1 if any finding."""
     with tempfile.TemporaryDirectory(prefix="ci-plugins-") as home:
-        r = subprocess.run([sys.executable, "-I", PLUGIN_CHECK], cwd=ROOT, env=tests.isolated_env(home),
+        r = subprocess.run([*guard.command(ROOT, home), sys.executable, "-I", PLUGIN_CHECK], cwd=ROOT, env=tests.isolated_env(home),
                            capture_output=True, text=True, stdin=subprocess.DEVNULL)
     for line in (r.stdout + r.stderr).splitlines():
         print(f"plugin check: {line}")
     return 1 if r.returncode else 0
+
+
+def guard_try():
+    """The tests' guard on a made-up disk: 1 when a test could reach it. From here, as CI's tests may not mount."""
+    return 1 if subprocess.run([sys.executable, "-I", GUARD_TRY], cwd=ROOT, stdin=subprocess.DEVNULL).returncode else 0
 
 
 def secrets():
@@ -180,6 +189,7 @@ def main():
         print(f"shellcheck: {fixed} baseline findings are gone: run --update-baseline to keep them out")
 
     bad += plugin_check()
+    bad += guard_try()
     if args.secrets:
         bad += secrets()
     if not args.no_tests:

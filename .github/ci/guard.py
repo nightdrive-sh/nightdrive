@@ -28,6 +28,7 @@ import tempfile
 
 # Only bwrap makes this: a user can't write in /run. What runs inside runs tests as they are, as they are guarded already
 MARK = "/run/nightdrive-test-guard"
+SHARED = MARK + "/processes"      # there when the processes are the machine's
 SYSTEM = ("/usr", "/etc", "/opt", "/var", "/sys", "/bin", "/sbin", "/lib", "/lib64")
 # The names' servers: /etc/resolv.conf leads there
 NAMES = "/run/systemd/resolve"
@@ -67,7 +68,7 @@ def as_a_user():
 def bwrap(root, home, fuse=False, processes=True):
     """bwrap's command line up to the program. processes: a process list of its own."""
     args = ["bwrap", "--die-with-parent", "--unshare-ipc", "--unshare-uts"]
-    args += ["--unshare-pid", "--proc", "/proc"] if processes else ["--bind", "/proc", "/proc"]
+    args += ["--unshare-pid", "--proc", "/proc"] if processes else ["--bind", "/proc", "/proc", "--dir", SHARED]
     for path in SYSTEM:
         if os.path.islink(path):       # /bin → usr/bin
             args += ["--symlink", os.readlink(path), path]

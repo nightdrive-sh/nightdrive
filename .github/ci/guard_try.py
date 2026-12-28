@@ -2,7 +2,7 @@
 """The guard on a made-up disk: a test that finds it in the list of mounts, as Files' trash did the user's network
 drive (#6176), and empties it. Never a real one: the disk is a tmpfs in a mount namespace of this script's own.
 
-  guard_try.py        exit 0 when the test's file is still there after it; check.py runs it before the unit tests in CI
+  guard_try.py        exit 0 when the test's file is still there after it (check.py runs it with its other checks)
   guard_try.py --bare the same with no guard, to see that the test does delete then: exit 1
 
 Run from outside the guard: as root with the right to mount (CI's container), or as a user with user namespaces."""

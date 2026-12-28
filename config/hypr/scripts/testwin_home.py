@@ -18,8 +18,9 @@ Nothing in it links to the user's data, as an app may follow a link and write th
 they are, by fontconfig's configuration and XDG_DATA_DIRS, which programs only read.
 
 More comes with --copy PATH (the user's own, copied to the same place) and --fill DIR (made-up data laid out as a home).
-What lets a program reach the Hub, Claude or another machine as the user is never copied (NEVER). What this can't hold:
-a full path inside copied data (a kept draft of /home/me/notes.txt) still leads to the original.
+What lets a program reach the Hub, Claude or another machine as the user is never copied (NEVER). A
+full path inside copied data (a kept draft of /home/me/notes.txt) still leads to the original, which can only be read:
+testwin_guard.py keeps the user's home from being written to, and their disks out of reach.
 """
 import os
 import shutil
