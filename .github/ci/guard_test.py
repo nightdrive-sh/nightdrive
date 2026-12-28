@@ -2,6 +2,8 @@
 
 This file runs in the guard itself, as every test does, so most of it only looks around. guard_try.py has the made-up
 disk a test tries to empty; it needs to make mounts, which CI's tests may not, so check.py runs it there."""
+import contextlib
+import io
 import os
 import pwd
 import subprocess
@@ -12,6 +14,7 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import check  # noqa: E402
 import guard  # noqa: E402
 import tests  # noqa: E402
 
@@ -57,8 +60,6 @@ class Inside(unittest.TestCase):
         """A list of processes of its own begins with the guard's: any other's number means nothing here."""
         with open("/proc/1/cmdline", "rb") as f:
             first = f.read().split(b"\0")[0]
-        if os.path.isdir(guard.SHARED):
-            self.skipTest("a container that allows no process list of the guard's own")
         self.assertEqual(first, b"bwrap")
 
 
@@ -72,14 +73,21 @@ class Holds(unittest.TestCase):
     def test_no_test_runs_without_one(self):
         with (tempfile.TemporaryDirectory() as root, mock.patch.object(guard, "inside", return_value=False),
               mock.patch.object(guard.shutil, "which", return_value=None)):
-            for cached in guard.check, guard.working:
-                cached.cache_clear()
-                self.addCleanup(cached.cache_clear)
+            guard.check.cache_clear()
+            self.addCleanup(guard.check.cache_clear)
             with self.assertRaises(guard.Refused):
                 tests.run_one(root, "a_test.py")
             with mock.patch.object(tests, "say") as say:
                 self.assertEqual(tests.run(root), 1)
             self.assertIn("no test was run: bwrap is not installed", say.call_args[0][0])
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                self.assertEqual(check.plugin_check(), 1)
+            self.assertIn("bwrap is not installed", said.getvalue())
+
+    def test_root_keeps_no_right_to_mount_for_want_of_setpriv(self):
+        with mock.patch.object(guard.os, "geteuid", return_value=0), mock.patch.object(guard.shutil, "which", return_value=None), \
+                self.assertRaises(guard.Refused):
+            guard.as_a_user()
 
     def test_the_fuse_tests_are_there(self):
         """A renamed one would lose its right to mount, and skip itself or fail."""

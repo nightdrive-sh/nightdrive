@@ -128,7 +128,7 @@ it changes nothing of yours.
 
 - It gets copies of the theme, the shared settings, the region and GTK's settings, your fonts and icons, and the commands you have installed, from the checkout testwin is in.
 - It has none of your data, signal or session bus, keyring, sound card, MIDI devices (ALSA has no configuration there), Hub or Claude.
-- Your disks are empty folders there (`/run/media`, `/mnt`, network drives), and your home can be read but not written, except the checkout testwin is in. The disks in Files' sidebar are the computer's: don't mount or unmount one.
+- Your disks are empty folders there (`/run/media`, `/mnt`, network drives), your home can be read but not written, except the checkout testwin is in, and no process of yours can be ended. The disks in Files' sidebar are the computer's: don't mount or unmount one.
 - A variable that leads into your home is dropped: give a test's own in CMD (`-- env NOTES_DIR=… qs -p …`).
 
 Data for a picture:

@@ -53,7 +53,7 @@ class OnGpuTest(unittest.TestCase):
     def on_gpu(self, take, use_sandbox=True):
         turns = types.SimpleNamespace(NoTurn=gpu_turn.NoTurn, take=take, weight=gpu_turn.weight)
         return verify.on_gpu("/r", "base", [], self.args, use_sandbox, None, turns, self.apps,
-                             mock.Mock(over=lambda *_: "deck costs"))
+                             mock.Mock(over=lambda *_, **__: "deck costs"))
 
     def test_all_in_one_turn(self):
         out = self.on_gpu(lambda kind: gpu_turn.Turn())

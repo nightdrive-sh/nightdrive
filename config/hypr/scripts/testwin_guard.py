@@ -4,13 +4,15 @@ A test window's throwaway home (testwin_home.py) says where its program should l
 user's network drives from /proc/self/mounts, and Disk Usage looks for trashes in /run/media and /mnt by name. So the
 program starts through this file, which gives it mounts of its own (a user and a mount namespace) and becomes it:
 
-  empty       every disk but the system's: /run/media, /media, /mnt, network drives, whatever else is mounted, and the
-              user's runtime folder but for Wayland's socket
-  read only   the user's home, so a full path in copied data (a kept draft of /home/me/notes.txt) can't be written to
+  empty       every disk: /run/media, /media, /mnt, network drives, whatever else is mounted, and the user's runtime
+              folder but for Wayland's socket
+  read only   the user's home, so a full path in copied data (a kept draft of /home/me/notes.txt) can't be written to;
+              the disk the checkout is on, and one mounted among the system's files (/var/mnt)
   as it is    the system, /tmp with the throwaway home, and the checkout whose code runs
 
-The processes and the system's bus stay the machine's: testwin and Hyprland know a window by its process, and a page of
-Settings shows the network. So a disk can still be asked of udisks (Unmount in Files' sidebar): don't press it.
+The list of processes stays the machine's, as testwin and Hyprland know a window by its process, but the program can send
+a signal only to those it started. The system's bus stays too, as a page of Settings shows the network: a disk can still
+be asked of udisks (Unmount in Files' sidebar), so don't press it.
 The unit tests need none of that and have a stricter one, .github/ci/guard.py.
 
     python3 -I testwin_guard.py REPO CMD [ARG…]      # by testwin, with the program's environment
@@ -19,15 +21,18 @@ import ctypes
 import os
 import pwd
 import signal
+import struct
 import sys
 
-MS_RDONLY, MS_REMOUNT, MS_BIND, MS_REC = 1, 32, 4096, 16384
-KEPT = os.ST_NOSUID | os.ST_NODEV | os.ST_NOEXEC      # a mount's own, which a user can't take off; the same bits as MS_*
+MS_RDONLY, MS_REMOUNT, MS_BIND, MS_REC, MS_PRIVATE = 1, 32, 4096, 16384, 1 << 18
+MS_NOSUID, MS_NODEV, MS_NOEXEC = 2, 4, 8
+KEPT = {"nosuid": MS_NOSUID, "nodev": MS_NODEV, "noexec": MS_NOEXEC}     # a mount's own, which a user can't take off
 PR_SET_PDEATHSIG = 1
-# Mounts of the system, by their place; any other is a disk
-SYSTEM = ("/usr", "/etc", "/opt", "/var", "/boot", "/proc", "/sys", "/dev", "/tmp", "/run")
+LANDLOCK_CREATE, LANDLOCK_RESTRICT, SCOPE_SIGNAL = 444, 446, 2     # linux/landlock.h, from Linux 6.12
+# Mounts by their place: the system's are left as they are, others among its files are only read, and the rest are disks
+SYSTEM = ("/proc", "/sys", "/dev", "/run", "/tmp", "/var/tmp")
+FILES = ("/usr", "/etc", "/opt", "/var", "/boot")
 PLACES = ("/run/media", "/media", "/mnt")
-CONTAINER = "/run/.containerenv"        # Podman's: the sandbox has none of the user's disks, and may allow no mounts
 LIBC = ctypes.CDLL(None, use_errno=True)
 
 
@@ -36,22 +41,30 @@ def within(path, folder):
 
 
 def mounts():
-    """Every mount's place, outermost first."""
+    """Every mount's place and its KEPT flags, outermost first. From the list: a look at a dead network drive hangs."""
+    out = []
     with open("/proc/self/mountinfo", errors="surrogateescape") as f:
-        places = [line.split()[4] for line in f]
-    for code, char in (("\\040", " "), ("\\011", "\t"), ("\\012", "\n"), ("\\134", "\\")):
-        places = [p.replace(code, char) for p in places]
-    return places
+        for line in f:
+            place, options = line.split()[4:6]
+            for code, char in (("\\040", " "), ("\\011", "\t"), ("\\012", "\n"), ("\\134", "\\")):
+                place = place.replace(code, char)
+            out.append((place, sum(flag for name, flag in KEPT.items() if name in options.split(","))))
+    return out
 
 
 def disks(places, needed):
-    """Those of the mounts that are the user's disks: not the system's, nor one that a needed path is on."""
-    out = []
-    for p in places:
-        system = any(within(p, s) for s in SYSTEM) and not any(within(p, d) for d in PLACES)
-        if not system and not any(within(n, p) for n in needed) and not any(within(p, o) for o in out):
-            out.append(p)
-    return out
+    """(to cover, to be read only) of the mounts: a disk is covered, but one that a needed path is on, or among the
+    system's files, can only be read."""
+    cover, read = [], []
+    for p in dict.fromkeys(places):
+        if p == "/" or p in SYSTEM or (any(within(p, s) for s in SYSTEM if s not in ("/tmp", "/var/tmp"))
+                                       and not any(within(p, d) for d in PLACES)):
+            continue
+        if any(within(n, p) for n in needed) or (any(within(p, f) for f in FILES) and not within(p, "/var/tmp")):
+            read.append(p)
+        elif not any(within(p, c) for c in cover):
+            cover.append(p)
+    return cover, read
 
 
 def mount(source, target, flags, kind=None, data=None):
@@ -62,7 +75,10 @@ def mount(source, target, flags, kind=None, data=None):
 
 
 def empty(path):
-    mount("none", path, KEPT & ~os.ST_NOEXEC, "tmpfs", "mode=0700")
+    try:
+        mount("none", path, MS_NOSUID | MS_NODEV, "tmpfs", "mode=0700")
+    except NotADirectoryError:      # a single file mounted
+        mount("/dev/null", path, MS_BIND)
 
 
 def confine(repo, home, runtime, socket):
@@ -73,17 +89,22 @@ def confine(repo, home, runtime, socket):
         with open(f"/proc/self/{name}", "w") as f:
             f.write(text)
     # Nothing goes back to the desk's mounts, nor comes from there
-    mount(None, "/", MS_REC | (1 << 18))        # MS_PRIVATE
+    mount(None, "/", MS_REC | MS_PRIVATE)
     # Opened before the covers: they are reached through these after
     code = os.open(repo, os.O_PATH)
     wayland = os.open(socket, os.O_PATH) if socket and within(socket, runtime) and os.path.exists(socket) else None
     if os.path.isdir(home):
-        mount(home, home, MS_BIND | MS_REC)
-        flags = os.statvfs(home).f_flag & KEPT
-        mount(None, home, MS_REMOUNT | MS_BIND | MS_RDONLY | flags)
-    for path in dict.fromkeys([*disks(mounts(), (home, repo, "/tmp")), *(p for p in PLACES if os.path.isdir(p))]):
+        mount(home, home, MS_BIND | MS_REC)     # a mount of its own, to be read only
+    now = dict(mounts())        # the last at a place is the one in sight
+    cover, read = disks(now, (home, repo))
+    for path in read:
+        # Bound over itself first: the checkout is taken from the one beneath, which stays as it was
+        if path != home:
+            mount(path, path, MS_BIND | MS_REC)
+        mount(None, path, MS_REMOUNT | MS_BIND | MS_RDONLY | now[path])
+    for path in dict.fromkeys([*cover, *(p for p in PLACES if os.path.isdir(p) and not within(repo, p))]):
         empty(path)
-    if within(repo, home):
+    if any(within(repo, path) for path in read):
         mount(f"/proc/self/fd/{code}", repo, MS_BIND)
     if os.path.isdir(runtime):
         empty(runtime)
@@ -93,6 +114,11 @@ def confine(repo, home, runtime, socket):
     os.close(code)
     if wayland is not None:
         os.close(wayland)
+    # What it starts can be sent a signal, nothing else of the user's. A kernel too old for that goes without
+    rules = LIBC.syscall(LANDLOCK_CREATE, struct.pack("QQQ", 0, 0, SCOPE_SIGNAL), ctypes.c_size_t(24), 0)
+    if rules >= 0:
+        LIBC.syscall(LANDLOCK_RESTRICT, rules, 0)
+        os.close(rules)
 
 
 def command(repo, cmd):
@@ -106,8 +132,7 @@ def main(repo, *cmd):
     try:
         confine(os.path.realpath(repo), os.path.realpath(user.pw_dir), f"/run/user/{user.pw_uid}", os.environ.get("WAYLAND_DISPLAY"))
     except OSError as e:
-        if not os.path.exists(CONTAINER):
-            sys.exit(f"testwin: your disks can't be kept from the program: {e}")
+        sys.exit(f"testwin: your disks can't be kept from the program: {e}")
     try:
         os.chdir(cwd)       # the folder as it is now, not as it was under the covers
     except OSError:

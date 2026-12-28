@@ -15,6 +15,7 @@ Nothing is chosen by its name, so what a test comes up with tomorrow isn't there
 tests serve on 127.0.0.1, and one that needs more goes in tests.py's SKIP.
 
 It fails closed: with no working bwrap no test runs (Refused), and check() tries the guard at the start of every run.
+A container that hides parts of /proc (Podman's, without --security-opt unmask=ALL) allows no process list, so none runs there.
 CI's container lets root make mounts for it (ci.yml's options); the tests themselves run without that right (DROPPED).
 guard_try.py is the whole of it on a made-up disk, and guard_test.py what a test sees.
 """
@@ -28,7 +29,6 @@ import tempfile
 
 # Only bwrap makes this: a user can't write in /run. What runs inside runs tests as they are, as they are guarded already
 MARK = "/run/nightdrive-test-guard"
-SHARED = MARK + "/processes"      # there when the processes are the machine's
 SYSTEM = ("/usr", "/etc", "/opt", "/var", "/sys", "/bin", "/sbin", "/lib", "/lib64")
 # The names' servers: /etc/resolv.conf leads there
 NAMES = "/run/systemd/resolve"
@@ -60,15 +60,16 @@ def git_folder(root):
 
 def as_a_user():
     """The start of a test's command where the tests run as root: without DROPPED."""
-    if os.geteuid() != 0 or not shutil.which("setpriv"):
+    if os.geteuid() != 0:
         return []
+    if not shutil.which("setpriv"):
+        raise Refused("setpriv is not installed (sudo dnf install util-linux)")
     return ["setpriv", "--bounding-set", DROPPED, "--inh-caps", DROPPED, "--"]
 
 
-def bwrap(root, home, fuse=False, processes=True):
-    """bwrap's command line up to the program. processes: a process list of its own."""
-    args = ["bwrap", "--die-with-parent", "--unshare-ipc", "--unshare-uts"]
-    args += ["--unshare-pid", "--proc", "/proc"] if processes else ["--bind", "/proc", "/proc", "--dir", SHARED]
+def bwrap(root, home, fuse=False):
+    """bwrap's command line up to the program."""
+    args = ["bwrap", "--die-with-parent", "--unshare-ipc", "--unshare-uts", "--unshare-pid", "--proc", "/proc"]
     for path in SYSTEM:
         if os.path.islink(path):       # /bin → usr/bin
             args += ["--symlink", os.readlink(path), path]
@@ -93,19 +94,6 @@ def bwrap(root, home, fuse=False, processes=True):
     return [*args, "unshare", "--mount", "--"] if fuse and os.geteuid() != 0 else args
 
 
-@functools.cache
-def working(root):
-    """The options bwrap works with here: a container that hides parts of /proc allows no new one, and the container's own
-    process list stays."""
-    if not shutil.which("bwrap"):
-        raise Refused("bwrap is not installed (sudo dnf install bubblewrap)")
-    for options in ({}, {"processes": False}):
-        r = subprocess.run([*bwrap(root, "/tmp/home", **options), "true"], capture_output=True, text=True)
-        if r.returncode == 0:
-            return options
-    raise Refused(f"bwrap doesn't work here: {r.stderr.strip()}")
-
-
 def command(root, home, f=None):
     """The start of a command that runs a test (f, its path from root) in the guard. Refused when there is none that
     holds."""
@@ -113,7 +101,7 @@ def command(root, home, f=None):
     if inside():
         return as_a_user()
     check(root)
-    return [*bwrap(root, home, f in FUSE, **working(root)), *as_a_user()]
+    return [*bwrap(root, home, f in FUSE), *as_a_user()]
 
 
 PROBE = """
@@ -138,7 +126,8 @@ def check(root):
     checkout, and nothing is mounted writable but the test's own."""
     if inside():
         return
-    options = working(root)
+    if not shutil.which("bwrap"):
+        raise Refused("bwrap is not installed (sudo dnf install bubblewrap)")
     files = []
     home = os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir)
     try:
@@ -149,7 +138,7 @@ def check(root):
                 continue
             os.close(fd)
             files.append(path)
-        r = subprocess.run([*bwrap(root, "/tmp/home", **options), *as_a_user(), sys.executable, "-I", "-c", PROBE, home, *files], capture_output=True, text=True)
+        r = subprocess.run([*bwrap(root, "/tmp/home"), *as_a_user(), sys.executable, "-I", "-c", PROBE, home, *files], capture_output=True, text=True)
         gone = [path for path in files if not os.path.exists(path)]
     finally:
         for path in files:

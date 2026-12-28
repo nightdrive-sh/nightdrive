@@ -28,8 +28,10 @@ class Disks(unittest.TestCase):
     def test_all_but_the_systems(self):
         places = ["/", "/usr", "/home", "/boot/efi", "/proc", "/run/user/1000/gvfs", "/tmp", "/home/me/Storage/Files",
                   "/home/me/Storage/Files/sub", "/run/media/me/STICK", "/mnt", "/srv/films", "/home/me/code", "/home/me/a b"]
-        self.assertEqual(tg.disks(places, ("/home/me", "/home/me/code/repo", "/tmp")),
-                         ["/home/me/Storage/Files", "/run/media/me/STICK", "/mnt", "/srv/films", "/home/me/a b"])
+        places += ["/var", "/var/mnt/nas", "/opt/games", "/var/tmp", "/tmp/sshfs"]
+        cover, read = tg.disks(places, ("/home/me", "/home/me/code/repo"))
+        self.assertEqual(cover, ["/home/me/Storage/Files", "/run/media/me/STICK", "/mnt", "/srv/films", "/home/me/a b", "/tmp/sshfs"])
+        self.assertEqual(read, ["/usr", "/home", "/boot/efi", "/home/me/code", "/var", "/var/mnt/nas", "/opt/games"])
 
 
 @unittest.skipUnless(namespaces("mount", "-t", "tmpfs", "none", "/mnt"), "needs user namespaces (unshare -Urm)")
@@ -51,6 +53,26 @@ class Program(unittest.TestCase):
             out = self.guarded(f'touch "{HOME}/x" 2>/dev/null || echo home; touch "{repo}/y" "{own}/z" && echo ours; id -u', repo)
             self.assertEqual(out, ["home", "ours", str(os.getuid())])
             self.assertEqual((os.listdir(repo), os.listdir(own)), (["y"], ["z"]))
+
+    def test_the_disk_the_checkout_is_on_can_only_be_read(self):
+        """And one among the system's files. $1 is where the disks are: a made-up /opt and the checkout's own."""
+        script = """mount -t tmpfs none /opt; mkdir /opt/nas; mount -t tmpfs none /opt/nas; mount -t tmpfs none /mnt
+mkdir -p /mnt/code/repo; touch /opt/nas/kept /mnt/code/trash
+"$1" -I "$0" /mnt/code/repo sh -c 'rm -f /opt/nas/kept /mnt/code/trash; touch /mnt/code/repo/new; ls /opt/nas' 2>/dev/null
+ls /opt/nas /mnt/code /mnt/code/repo"""
+        r = subprocess.run(["unshare", "--user", "--map-root-user", "--mount", "sh", "-c", script, GUARD, sys.executable],
+                           capture_output=True, text=True)
+        self.assertEqual(r.stdout.split(), ["kept", "/mnt/code:", "repo", "trash", "/mnt/code/repo:", "new", "/opt/nas:", "kept"], r.stderr)
+
+    def test_it_ends_only_what_it_started(self):
+        with tempfile.TemporaryDirectory() as repo, subprocess.Popen(["sleep", "60"]) as other:
+            self.addCleanup(other.kill)
+            out = self.guarded(f"kill {other.pid} 2>/dev/null || echo not; sleep 60 & kill $! && echo own", repo)
+            alive = other.poll() is None
+            other.kill()
+        if out[0] != "not" and tg.LIBC.syscall(tg.LANDLOCK_CREATE, None, 0, 1) < 6:
+            self.skipTest("the kernel's Landlock has no scope for signals (Linux 6.12)")
+        self.assertEqual((out, alive), (["not", "own"], True))
 
     def test_the_program_keeps_its_pid(self):
         """testwin and `qs ipc --pid` know the window by it."""

@@ -119,7 +119,12 @@ def write_baseline(found):
 def plugin_check():
     """nightdrive plugin check over the repo's plugins: its findings (file:line: …) and warnings, 1 if any finding."""
     with tempfile.TemporaryDirectory(prefix="ci-plugins-") as home:
-        r = subprocess.run([*guard.command(ROOT, home), sys.executable, "-I", PLUGIN_CHECK], cwd=ROOT, env=tests.isolated_env(home),
+        try:
+            guarded = guard.command(ROOT, home)
+        except guard.Refused as e:
+            print(f"plugin check: not run: {e}")
+            return 1
+        r = subprocess.run([*guarded, sys.executable, "-I", PLUGIN_CHECK], cwd=ROOT, env=tests.isolated_env(home),
                            capture_output=True, text=True, stdin=subprocess.DEVNULL)
     for line in (r.stdout + r.stderr).splitlines():
         print(f"plugin check: {line}")

@@ -123,6 +123,7 @@ class CutPaste(unittest.TestCase):
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", HOME=tmp)
             for k in [k for k in env if k.startswith("XDG_")]:
                 del env[k]
+            env["XDG_RUNTIME_DIR"] = tmp       # without one Quickshell takes the user's own, /run/user/UID
             try:
                 run = subprocess.run(["qs", "-p", str(app / "shell.qml")], env=env, capture_output=True, text=True, timeout=90)
             finally:

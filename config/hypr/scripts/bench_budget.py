@@ -111,8 +111,14 @@ def budgets():
         return json.load(f)
 
 
-def over(root, name, folder, may=None):
-    """None within the budget, else the finding's line."""
+def over(root, name, folder, may=None, guarded=None):
+    """None within the budget, else the finding's line. guarded: verify's, the start of a command that keeps the user's
+    disks from the app (.github/ci/guard.py): the whole measuring goes in there, as it does in CI."""
+    if guarded:
+        with tempfile.TemporaryDirectory(prefix="nd-budget-") as home:
+            r = subprocess.run([*guarded(home), sys.executable, "-I", os.path.realpath(__file__), root, name, folder],
+                               capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        return r.stdout.strip() or (f"{name}: its load couldn't be measured: {r.stderr.strip()[-300:]}" if r.returncode else None)
     may = (budgets() if may is None else may).get(name, DEFAULT)
     try:
         got = pairs(root, folder, ROUNDS)
@@ -145,3 +151,7 @@ def set_budgets(costs):
     with open(FILE, "w") as f:
         json.dump(dict(sorted(now.items())), f, indent=1)
         f.write("\n")
+
+
+if __name__ == "__main__":      # over()'s, in the guard
+    print(over(*sys.argv[1:]) or "")

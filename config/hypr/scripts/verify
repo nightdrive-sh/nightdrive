@@ -366,7 +366,7 @@ def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps
         if settings:
             costly["settings"] = "config/settings"
         if not problems and 0 < len(costly) <= BUDGETED:
-            problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a))]
+            problems += [f"budget: {line}" for n, a in costly.items() if (line := bench_budget.over(root, n, a, guarded=guarded))]
         failed, paths = shots(root, args.name, args.shot) if shoot else ([], [])
     return checked + problems + failed, paths, loaded, unloaded
 
@@ -411,20 +411,25 @@ def main():
     # new tests count before they are added to git, which discover() goes by
     all_tests = sorted(set(tests.discover(root)) | {f for f in files if f.endswith("_test.py")})
     todo = all_tests if args.all_tests else related_tests(root, files, all_tests)
+    runs = files        # what the runs in the guard go by: none without one
+    try:
+        guard.check(os.path.realpath(root))
+    except guard.Refused as e:
+        problems.append(f"no tests, plugin check, sandbox check or app loads: {e}")
+        todo, runs = [], []
     try:
         if todo:
-            guard.check(os.path.realpath(root))
             gpu_turn.wait_load()
-    except (gpu_turn.NoTurn, guard.Refused) as e:
+    except gpu_turn.NoTurn as e:
         problems.append(f"tests not run: {e}")
         todo = []
     failed, ran = run_tests(root, todo, tests) if todo else ([], 0)
     problems += failed
-    if any(f.startswith("plugins/") or f.startswith("config/hypr/scripts/plugin-") for f in files):
+    if any(f.startswith("plugins/") or f.startswith("config/hypr/scripts/plugin-") for f in runs):
         problems += plugin_check(root, tests)
-    desktop = any(f.startswith(SANDBOX_PATHS) and f.endswith(SANDBOX_SUFFIXES) for f in files)
+    desktop = any(f.startswith(SANDBOX_PATHS) and f.endswith(SANDBOX_SUFFIXES) for f in runs)
     use_sandbox = not args.no_sandbox and (args.sandbox or desktop or args.shot)
-    p, paths, loaded, unloaded = on_gpu(root, base, files, args, use_sandbox, tests.isolated_env, gpu_turn, verify_apps, bench_budget,
+    p, paths, loaded, unloaded = on_gpu(root, base if runs else None, runs, args, use_sandbox, tests.isolated_env, gpu_turn, verify_apps, bench_budget,
                                        lambda home: guard.command(root, home))
     problems += p
     if args.win:
