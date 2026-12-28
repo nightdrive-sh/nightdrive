@@ -212,6 +212,7 @@ QtObject {
             if (here) app.pick(here)
         }
         app.places.refresh()
+        app.filesChanged()
         if (app.trashShown) app.loadTrash()
     }
 }

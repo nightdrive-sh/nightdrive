@@ -21,15 +21,24 @@ Singleton {
         for (const l in links) if (p === l || p.startsWith(l + "/")) return links[l]
         return drives.find(d => p === d || p.startsWith(d + "/")) || drives.find(d => d.slice(0, d.lastIndexOf("/")) === (p === "/" ? "" : p)) || ""
     }
+    // The disk the folder path is on, as the kernel's list has it: another text once something else is mounted there
+    property var points: ({})             // mount point → what is mounted on it
+    function diskOf(path) {
+        for (let p = path; p; p = p === "/" ? "" : p.slice(0, p.lastIndexOf("/")) || "/") if (points[p]) return points[p]
+        return ""
+    }
     // Folders that are on a drive through a link, which only a look at the disk tells: listing.py says so of each as it is
     // first opened, and from then on it is read as the drive's others are
     property var links: ({})              // path → mount point
     function linked(path, drive) { links = Object.assign({}, links, { [path.replace(/\/+$/, "")]: drive }) }
     function look() {
-        const out = []
+        const out = [], on = {}
         for (const line of table.text().split("\n")) {
             const f = line.split(" ")
-            if (f.length > 2 && remote.test(f[2])) out.push(f[1].replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8))))
+            if (f.length < 3) continue
+            const point = f[1].replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8)))
+            on[point] = f.slice(0, 3).join(" ")
+            if (remote.test(f[2])) out.push(point)
         }
         out.sort()
         if (JSON.stringify(out) !== JSON.stringify(drives)) {
@@ -39,6 +48,7 @@ Singleton {
             links = kept
             drives = out
         }
+        points = on
     }
     readonly property FileView table: FileView {
         path: "/proc/self/mounts"

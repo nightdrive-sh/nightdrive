@@ -66,7 +66,14 @@ Item {
     // ⌘R: the folder read again. The model watches the folder's entries, not its files, so a file grown or touched
     // in place kept its old size and date, and setting the same folder again is a no-op. A change to its sort
     // (off all the same, see above) makes its thread list the folder anew, and the rows stay meanwhile (#4723).
-    function reread() { model.sortReversed = !model.sortReversed; list() }
+    // Read once more as the new helper has its watch: what changed since the first read, on a disk that has just come,
+    // nobody saw (#6176)
+    function reread() { readModel(); list(); anew = !raw }
+    property bool anew: false
+    function readModel() { model.sortReversed = !model.sortReversed }
+    // After Files' own change in it (#6176): what it did shows whatever the watches say. listing.py goes on where its
+    // rows aren't the list
+    function again() { if (raw) list(); else if (path) readModel() }
 
     // listing.py's rows (their time as a Date) and the folder they are of: one line now and one at each change
     property var extra: []
@@ -80,6 +87,10 @@ Item {
     // here on, and the rows stay till then
     onDriveChanged: if (path && helper && helper.of === path && helper.whole !== byHelper(path)) { extraPath = ""; list() }
     Component.onCompleted: list()
+    // Another disk under the folder on show: its stick came back, or was mounted on it. The watches are the old one's (#6176)
+    readonly property string disk: Mounts.diskOf(path)
+    property string diskPath: ""            // the folder disk was of, as a step to another folder changes both
+    onDiskChanged: { if (diskPath === path && path) reread(); diskPath = path }
     // A helper for each folder, none used again: one whose drive has begun to answer can't be ended, not even by SIGKILL,
     // until it has, and the next folder, on another disk maybe, would wait for it. It goes when it can
     property var helper: null
@@ -111,10 +122,11 @@ Item {
         try { d = JSON.parse(line) } catch (e) { return }
         if (d.folder !== path) return            // a line of the folder left
         if (d.drive) { Mounts.linked(path, d.drive); return }
-        if (d.written) { written(d.written); return }
+        if (d.written || d.gone) { told(d.written || d.gone.map(n => ({ name: n, gone: true }))); return }
         // A chmod, or any change with no inotify left: the model may not see it, so it reads again (#5848)
-        if (d.changed) { model.sortReversed = !model.sortReversed; return }
+        if (d.changed) { readModel(); return }
         if (!d.rows) return
+        if (anew) { anew = false; readModel() }
         if (d.there && missing()) { whole = d.folder; list(); return }
         // Nothing to add to the rows already built, as in nearly every folder. Not built yet: the model may say
         // nothing more (back in the folder it had before a raw one), and this line is what builds them
@@ -125,25 +137,30 @@ Item {
         if (same) return
         if (raw) rebuild(); else later.restart()
     }
-    // Files written in place, which the model isn't told of: read again when a row's size or time is no longer the file's
-    // (a new file's is mostly right already), so the grid draws a changed picture's thumbnail anew (#5785). Only the
-    // model: list() would start the helper that says so again. One whose row hasn't come yet (a slow drive) waits for
-    // it in unmatched; each is compared once, so a drive that gives odd times can't go round and round
-    property var unmatched: ({})            // name → listing.py's row
-    function written(files) {
+    // What listing.py saw come, go or be written, checked against the rows: read again when they don't have it so. The
+    // model isn't told of a file written in place (a changed picture kept its thumbnail, #5785), and loses a change that
+    // comes just as its thread ends a read: Qt's dirChanged() wakes it, but it isn't waiting yet, and nothing says that
+    // a read is due. Sixteen pictures trashed at once stayed in the list until Files was closed (#6176). A read asked
+    // for with its sort isn't lost. Only the model: list() would start the helper that says so again. What comes before
+    // the rows are read waits in unmatched; each is compared once, so a drive that gives odd times, or a kind of file
+    // the model doesn't list (a broken link), can't go round and round
+    property var unmatched: ({})            // name → listing.py's row, or { gone: true }
+    function told(files) {
         for (const f of files) unmatched[f.name] = f
-        if (ready && readPath === path) matchWritten()
+        if (ready && readPath === path && !later.running) matchTold()
     }
-    function matchWritten() {
-        let stale = false
-        for (const r of all) {
-            const f = unmatched[r.name]
-            if (!f) continue
-            delete unmatched[r.name]
-            // 1 ms: Python's and Qt's rounding of the file's time
-            if (f.size !== r.size || Math.abs(f.modified - r.modified) > 1) stale = true
-        }
-        if (stale) model.sortReversed = !model.sortReversed
+    function matchTold() {
+        const names = Object.keys(unmatched).filter(n => showHidden || !n.startsWith("."))
+        const have = {}
+        if (names.length) for (const r of all) if (unmatched[r.name]) have[r.name] = r
+        const stale = names.some(n => {
+            const f = unmatched[n], r = have[n]
+            if (!r || f.gone) return !r !== !!f.gone
+            // A folder's time says nothing here: it changes with what is in it. 1 ms: Python's and Qt's rounding
+            return !r.dir && (f.size !== r.size || Math.abs(f.modified - r.modified) > 1)
+        })
+        unmatched = {}
+        if (stale) readModel()
     }
     // Rows come and go one by one as a folder is read: one rebuild for the lot
     Timer { id: later; interval: 40; onTriggered: root.rebuild() }
@@ -188,7 +205,7 @@ Item {
         all = Format.order(out, sortBy, reversed)
         total = all.length
         narrow()
-        if (known) { matchWritten(); read() }
+        if (known) { matchTold(); read() }
     }
     // Another order or filter of the rows already read: the model isn't read again for them, nor for a letter in the
     // filter the rows sorted

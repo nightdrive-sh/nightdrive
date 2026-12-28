@@ -33,6 +33,7 @@ Item {
         reversed: root.app.reversed
         onRebuilt: root.refresh()
     }
+    Connections { target: root.app; function onFilesChanged() { folder.again() } }
     onPathChanged: refresh()
     onInArchiveChanged: refresh()
     Connections {

@@ -13,10 +13,13 @@ One JSON line now and another each time the list changes (inotify: a file made, 
 
   {"folder": FOLDER, "there": whether it is a folder that is there, "rows": [{"name", "path", "dir", "size", "modified"}, …]}
 
-and without --all, for the other files (whose rows are the model's, which watches the folder's entries, not what is
-written in them: a picture saved in place kept its old time and thumbnail, #5785), those written and closed since:
+and without --all, for the other files, whose rows are the model's, those made, moved in or written since, and the names
+no longer there. The model watches the folder's entries, not what is written in them (a picture saved in place kept its
+old time and thumbnail, #5785), and may lose a change that comes as it reads (sixteen pictures trashed at once stayed in
+the list, #6176), so Folder.qml checks its rows against these:
 
   {"folder": FOLDER, "written": [row, …]}
+  {"folder": FOLDER, "gone": [name, …]}
 
 With no inotify to be had (the user's instances or watches all taken: every app, sandbox and test shares them) the
 folder is compared every few seconds instead, until it can be watched. The model is as blind then (Qt's own fallback
@@ -52,6 +55,9 @@ import rclonefs  # noqa: E402
 QUIET = 0.15        # seconds without an event before the folder is read again: one read for a burst (a copy)
 BURST = 1.0         # but no longer than this after its first: a file written on and on still shows as it grows
 MASK = folderwatch.Tree.MASK
+# What may change a file's row, or whether it has one
+NAMED = (folderwatch.CLOSE_WRITE | folderwatch.CREATE | folderwatch.DELETE | folderwatch.MOVED_FROM
+         | folderwatch.MOVED_TO)
 # The folder itself deleted or moved, or the watch dropped
 GONE = folderwatch.DELETE_SELF | folderwatch.MOVE_SELF | folderwatch.IGNORED
 # The file systems that ask a server or another program (Mounts.qml has the same)
@@ -158,14 +164,16 @@ def watch(folder):
     return fd
 
 
-def events(fd, timeout, written, touched):
-    """(any event, the folder gone) within timeout seconds (None: wait for one); the names written go in written, those
-    whose mode or time was set in touched"""
+def events(fd, timeout, named, touched):
+    """(any event, the folder gone) within timeout seconds (None: wait for one); the names that came, went or were
+    written go in named, those whose mode or time was set in touched"""
     got = folderwatch.read(fd, timeout)
     for _, name, mask, _ in got:
-        for bit, names in ((folderwatch.CLOSE_WRITE, written), (folderwatch.ATTRIB, touched)):
-            if mask & bit and name:
+        for bits, names in ((NAMED, named), (folderwatch.ATTRIB, touched)):
+            if mask & bits and name:
                 names.add(name)
+        if mask & folderwatch.OVERFLOW:
+            touched.add(b"")        # some names weren't kept: the folder is read again whole
     return bool(got), any(mask & GONE for _, _, mask, _ in got)
 
 
@@ -237,12 +245,12 @@ def main(argv):
     if fd is None:
         return 0
     while True:
-        written, touched = set(), set()
-        hit, gone = events(fd, None, written, touched)
+        named, touched = set(), set()
+        hit, gone = events(fd, None, named, touched)
         # A burst (a copy, an unzip): read once it is quiet
         end = time.monotonic() + BURST
         while hit and not gone and time.monotonic() < end:
-            hit, gone = events(fd, QUIET, written, touched)
+            hit, gone = events(fd, QUIET, named, touched)
         if gone:
             emit(folder, [])
             return 0
@@ -254,9 +262,13 @@ def main(argv):
             emit(folder, now)
             last = now
         if not everything:
-            found = [r for r in (row(folder, n) for n in sorted(written) if not odd(n)) if r]
-            if found:
-                emit(folder, found, "written")
+            found = {n: row(folder, n) for n in sorted(named) if not odd(n)}
+            here = [r for r in found.values() if r]
+            left = [os.fsdecode(n) for n, r in found.items() if not r]
+            if here:
+                emit(folder, here, "written")
+            if left:
+                emit(folder, left, "gone")
             if touched:
                 emit(folder, True, "changed")
         elif took > ANSWER:

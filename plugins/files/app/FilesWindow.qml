@@ -398,6 +398,8 @@ FloatingWindow {
     readonly property alias mailFiles: mailFiles
     readonly property alias fileMenu: fileMenu
     function changed(d) { acts.changed(d) }
+    signal filesChanged()                // a change of this window's is done: its folders read again (Folder.again, #6176)
+    onFilesChanged: folder.again()
 
     // Tab moves the keys between the sidebar and the list
     property string pane: "list"

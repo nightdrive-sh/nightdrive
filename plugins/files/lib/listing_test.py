@@ -63,6 +63,20 @@ class Listing(unittest.TestCase):
         os.remove(self.dir + b"/caf\xe9.txt")
         self.assertEqual([r["name"] for r in self.line(p)["rows"]], ["na\udcefve"])
 
+    def test_what_came_and_went_is_told_once_it_is_quiet(self):
+        """For Folder.qml to check its rows against: the model may have lost a change (#6176)"""
+        for i in range(16):
+            touch(self.dir + b"/%d.png" % i)
+        away = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, away)
+        p = self.start(self.dir)
+        self.assertEqual(self.line(p)["rows"], [])
+        for i in range(16):
+            os.rename(self.dir + b"/%d.png" % i, os.fsencode(away) + b"/%d.png" % i)
+        os.mkdir(self.dir + b"/new")
+        self.assertEqual([(r["name"], r["dir"]) for r in self.line(p)["written"]], [("new", True)])
+        self.assertEqual(sorted(self.line(p)["gone"]), sorted(f"{i}.png" for i in range(16)))
+
     def test_all_of_a_folder_whose_path_isnt_utf8(self):
         odd = self.dir + b"/dir\xe9"
         os.mkdir(odd)
