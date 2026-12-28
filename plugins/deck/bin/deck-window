@@ -1,5 +1,5 @@
 #!/bin/bash
-# deck-window [search QUERY | player | setup | configured | chat … | restart | quit | log]: Deck's window (app/, a Quickshell config of its own) over
+# deck-window [search QUERY | player | signin | waits | setup | configured | chat … | restart | quit | log]: Deck's window (app/, a Quickshell config of its own) over
 # the player, `deck serve`, which is started first if no Deck runs. The window only talks to the player, so closing it
 # leaves the music playing. `deck` opens it (Deck hands over to a deck-window on PATH; `deck tui` is Deck's own screen in
 # the terminal), and so do the launcher, the bar, Hyper+M and F8 (hypr/scripts/media), as ~/.local/bin/deck-window.
@@ -12,6 +12,7 @@ RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$UID}/deck
 DECK_CONFIG=$HOME/.config/deck/config.toml
 DECK_KEYS=$HOME/.config/deck/keys.toml                  # its API keys since #3412; a Deck from before has them in config.toml
 SERVE_LOG=$HOME/.cache/deck/serve.log                   # what `deck serve` says before its own log (deck.log) opens
+START_LOCK=$RUNTIME/start.lock                           # held while start_player waits for the player (waits)
 START_WAIT=50                                           # × 0.2 s for the player to answer
 SPOTIFY_HOST=ap.spotify.com                             # what Deck signs in to: its name resolves once the network is up
 NET_WAIT=10                                             # s to wait for the network when the user starts Deck
@@ -40,6 +41,29 @@ player_running() {
   { [[ -e $RUNTIME/deck.lock ]] && ! flock -n "$RUNTIME/deck.lock" true; } || player_ready
 }
 
+# The address of the Spotify sign-in Deck waits for; fails when it waits for none. Deck signs in through the browser
+# before it has a state file or a control socket, so only its log tells: the address is its last line until it gets on.
+# That line stays in the log after the sign-in too, so the port the browser comes back to must be listened on as well.
+# It is looked up in /proc, as a connection would be taken for the browser's answer; and Deck's own lock isn't tried,
+# as this is asked over and over and a Deck starting at that moment would find it taken.
+signin_url() {
+  local line port
+  line=$(grep '[^[:space:]]' "$SERVE_LOG" 2>/dev/null | tail -n 1)
+  [[ $line == "Browse to: https://accounts.spotify.com/"* ]] || return 1
+  [[ $line =~ redirect_uri=http%3A%2F%2F127\.0\.0\.1%3A([0-9]+)%2F ]] || return 1
+  printf -v port '%04X' "${BASH_REMATCH[1]}"
+  # local address, any remote one, 0A = listening
+  grep -qE "^ *[0-9]+: 0100007F:$port [0-9A-F]+:[0-9A-F]+ 0A " /proc/net/tcp 2>/dev/null || return 1
+  printf '%s\n' "${line#Browse to: }"
+}
+
+# What a Deck that doesn't answer yet waits for (DeckState.qml): signin, starting, or nothing when none is on its way
+waits() {
+  if signin_url >/dev/null; then echo signin
+  elif [[ -e $START_LOCK ]] && ! flock -n "$START_LOCK" true; then echo starting
+  fi
+}
+
 online() { timeout 3 getent ahosts "$SPOTIFY_HOST" >/dev/null 2>&1; }
 
 # Deck signs in to Spotify once, as it starts, and ends if it can't. At login it got there a second before the Wi-Fi did
@@ -57,18 +81,30 @@ wait_online() {
 # signals (deck.track, deck.state…: lib/deck_signals.py) start with it, or with the window of a player that runs
 # without them; the script keeps to one at a time and ends with the player.
 start_player() {
+  player_ready && { start_signals; return 0; }
+  # Login's start may wait minutes for the network: a window opened meanwhile offers Start Deck
+  [[ -z ${LAUNCH_HIDDEN:-} ]] || { _start_player; return; }
+  (
+    mkdir -p "$RUNTIME" && exec {START_FD}>"$START_LOCK" && flock -s "$START_FD"
+    _start_player
+  )
+}
+# The start lock's descriptor is closed for what outlives the start, which would hold it
+start_signals() { ( [[ -z ${START_FD:-} ]] || exec {START_FD}>&-; setsid -f "$APP_DIR/lib/deck_signals.py" >/dev/null 2>&1 </dev/null ); }
+_start_player() {
   # Started even if the network didn't come: the name may only be blocked here, and Deck itself knows best
   player_running || wait_online
   if ! player_running; then
     mkdir -p "$(dirname "$SERVE_LOG")"
-    setsid -f "$DECK" serve >"$SERVE_LOG" 2>&1 </dev/null
+    ( [[ -z ${START_FD:-} ]] || exec {START_FD}>&-; setsid -f "$DECK" serve >"$SERVE_LOG" 2>&1 </dev/null )
   fi
-  setsid -f "$APP_DIR/lib/deck_signals.py" >/dev/null 2>&1 </dev/null
+  start_signals
   for _ in $(seq "$START_WAIT"); do
     player_ready && return 0
+    signin_url >/dev/null && return 0      # up to the user now: the window says so
     sleep 0.2
   done
-  # Still signing in (the first sign-in waits for the browser), or it stopped: then its last words say why. A Deck
+  # Still signing in, or it stopped: then its last words say why. A Deck
   # built before the lock shows only as a process.
   player_running && return 0
   pgrep -xf "$DECK serve" >/dev/null && return 0
@@ -134,15 +170,24 @@ Curated (⌘2) or ask that Claude for a list: it makes the first one in a few mi
   "$HOME/.config/hypr/scripts/claude-setup" deck Deck <<<"$prompt"
 }
 
-usage() { echo "usage: deck-window [search QUERY | player | setup | configured | chat can|show|say|stop|permit|new | restart | quit | log]" >&2; }
+usage() { echo "usage: deck-window [search QUERY | player | signin | waits | setup | configured | chat can|show|say|stop|permit|new | restart | quit | log]" >&2; }
 
 case ${1:-open} in
   open)
-    start_player || exit 1
     # Autostart's background apps start hidden: the player, not the window
-    [[ -n ${LAUNCH_HIDDEN:-} ]] || open_window
+    if [[ -n ${LAUNCH_HIDDEN:-} ]]; then start_player || exit 1; exit 0; fi
+    # The window doesn't wait for the player (seconds of signing in, 20 s offline): it says that Deck is starting
+    start_player & starting=$!
+    open_window
+    wait "$starting" || exit 1
     ;;
   player)   start_player ;;
+  # The Spotify sign-in Deck waits for, in the browser again: its tab may be long gone (#6189)
+  signin)
+    url=$(signin_url) || { echo "Deck isn't waiting for a Spotify sign-in." >&2; exit 1; }
+    setsid -f xdg-open "$url" >/dev/null 2>&1 </dev/null
+    ;;
+  waits)    waits ;;
   setup)    setup ;;
   configured) has_app && has_taste ;;
   # Claude beside the music (app/DeckClaude.qml, #5215): the taste, Curated on request, the queue

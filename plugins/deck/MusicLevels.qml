@@ -196,7 +196,8 @@ jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downc
     function topPress() { if (info === null) launchDeck(); else deck.togglePlay() }
     function launchDeck() {
         launcher.open = false
-        Quickshell.execDetached([bin + "/deck-window"])
+        if (deck.waits === "signin") deck.signIn()
+        else Quickshell.execDetached([bin + "/deck-window"])
     }
 
     // Play/pause, track, next, like. Not playing → play starts Deck
@@ -218,7 +219,8 @@ jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downc
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: m.info ? (m.info.title + "  —  " + m.info.artist)
-                         : (deck.alive ? "Deck — nothing playing" : "Deck — not running (press play to start)")
+                         : (deck.alive ? "Deck — nothing playing" : deck.waits === "starting" ? "Deck — starting…"
+                            : deck.waits === "signin" ? "Deck — waiting for Spotify sign-in (press play to sign in)" : "Deck — not running (press play to start)")
             color: m.info === null ? Theme.dim : (deck.playing ? Theme.accent : Theme.text)
             font { family: Theme.font; pixelSize: m.launcher.fontSize - 3; weight: m.launcher.fontWeight }
         }

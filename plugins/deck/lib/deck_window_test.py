@@ -18,12 +18,27 @@ DECK = """#!/bin/bash
 echo "$1" >> "$HOME/deck-calls"
 [[ $1 == serve ]] || exit 0
 [[ -e $HOME/online ]] || { echo "deck: could not connect to Spotify: failed to lookup address information" >&2; exit 1; }
+[[ -e $HOME/signin ]] && exec python3 -I "$HOME/signin.py"
 [[ -e $HOME/broken ]] && { echo "deck: Bad credentials" >&2; exit 1; }
 mkdir -p "$XDG_RUNTIME_DIR/deck"
 exec 9>"$XDG_RUNTIME_DIR/deck/deck.lock"; flock -n 9 || exit 1
 echo "{\\"pid\\": $$}" > "$XDG_RUNTIME_DIR/deck/state.json"
 exec sleep 20
 """
+# The first sign-in: Deck holds its lock, prints the address and listens for the browser, with no state file yet
+SIGNIN = """import fcntl, os, socket, time
+run = os.environ["XDG_RUNTIME_DIR"] + "/deck"
+os.makedirs(run, exist_ok=True)
+lock = open(run + "/deck.lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX)
+s = socket.create_server(("127.0.0.1", 0))
+open(os.environ["HOME"] + "/signin-pid", "w").write(str(os.getpid()))
+print("Sign in to Spotify in the browser that opens…")
+print("Browse to: https://accounts.spotify.com/authorize?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A"
+      + str(s.getsockname()[1]) + "%2Flogin&scope=streaming", flush=True)
+time.sleep(20)
+"""
+XDG_OPEN = '#!/bin/sh\nprintf "%s\\n" "$@" >> "$HOME/opened"\n'
 GETENT = '#!/bin/sh\n[ -e "$HOME/online" ]\n'
 NOTIFY = '#!/bin/sh\nprintf "%s\\n" "$@" >> "$HOME/notified"\n'
 
@@ -49,10 +64,11 @@ class Start(unittest.TestCase):
         self.window = plugin / "bin/deck-window"
         self.window.write_text(text)
         for path, script in ((self.window, None), (bin_ / "deck", DECK), (bin_ / "getent", GETENT),
-                             (bin_ / "notify-send", NOTIFY)):
+                             (bin_ / "notify-send", NOTIFY), (bin_ / "xdg-open", XDG_OPEN)):
             if script:
                 path.write_text(script)
             path.chmod(0o755)
+        (self.home / "signin.py").write_text(SIGNIN)
         run = self.home / "run"
         run.mkdir()
         self.env = {"HOME": str(self.home), "XDG_RUNTIME_DIR": str(run), "PATH": f"{bin_}:{os.environ['PATH']}"}
@@ -95,6 +111,48 @@ class Start(unittest.TestCase):
         self.assertEqual(self.start().wait(15), 1)
         self.assertIn("no network connection", self.read("notified"))
         self.assertNotIn("lookup", self.read("notified"))
+
+    def ask(self, command):
+        return subprocess.run([str(self.window), command], env=self.env, capture_output=True, text=True, timeout=10)
+
+    def end_signin(self):
+        pid = self.read("signin-pid")
+        if pid:
+            try:
+                os.kill(int(pid), 9)
+            except ProcessLookupError:
+                pass
+
+    def test_signin_is_told_and_opened_again(self):
+        (self.home / "online").touch()
+        (self.home / "signin").touch()
+        self.addCleanup(self.end_signin)
+        # Every start used to wait START_WAIT out for a player that waited for the user (#6189)
+        self.window.write_text(self.window.read_text().replace("START_WAIT=5 ", "START_WAIT=500 "))
+        self.assertEqual(self.start().wait(10), 0)
+        self.assertEqual(self.start().wait(5), 0)
+        self.assertEqual(self.read("deck-calls"), "serve\n")
+        self.assertEqual(self.ask("waits").stdout, "signin\n")
+        self.assertEqual(self.ask("signin").returncode, 0)
+        for _ in range(50):
+            if self.read("opened"):
+                break
+            time.sleep(0.1)
+        self.assertRegex(self.read("opened"), r"^https://accounts\.spotify\.com/authorize\?.*scope=streaming\n$")
+        # Its address stays the log's last line once it has ended, and is then no sign-in to wait for
+        self.end_signin()
+        time.sleep(0.3)
+        self.assertEqual(self.ask("waits").stdout, "")
+        self.assertEqual(self.ask("signin").returncode, 1)
+
+    def test_starting_only_while_it_starts(self):
+        p = self.start()            # offline: waits for the network first
+        time.sleep(0.5)
+        self.assertEqual(self.ask("waits").stdout, "starting\n")
+        (self.home / "online").touch()
+        self.assertEqual(p.wait(10), 0)
+        # Nothing the start left running holds its lock
+        self.assertEqual(self.ask("waits").stdout, "")
 
     def test_another_failure_keeps_decks_own_words(self):
         (self.home / "online").touch()

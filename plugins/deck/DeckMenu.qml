@@ -27,15 +27,15 @@ Column {
 
     // --- Deck not running / nothing playing ---
     MenuNote {
-        visible: deck.alive && m.info === null
-        text: "Nothing playing"
+        visible: m.info === null && (deck.alive || deck.waits !== "")
+        text: deck.alive ? "Nothing playing" : deck.waits === "signin" ? "Deck waits for you to sign in to Spotify in the browser" : "Starting Deck…"
     }
     MenuButton {
         visible: !deck.alive || m.info === null
         gap: 10   // no divider above it: the room sets it apart
         icon: "music"
-        label: deck.alive ? "Open Deck" : "Start Deck"
-        onClicked: m.openDeck()
+        label: deck.alive || deck.waits === "starting" ? "Open Deck" : deck.waits === "signin" ? "Sign in to Spotify" : "Start Deck"
+        onClicked: { if (deck.waits === "signin") { deck.signIn(); m.close() } else m.openDeck() }
     }
 
     // --- Playing: cover + info ---

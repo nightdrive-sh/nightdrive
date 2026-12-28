@@ -28,10 +28,10 @@ FloatingWindow {
     }
     readonly property int me: parseInt(Quickshell.env("LIVE_PID"))
     property var steps: [
-        () => { out.dead = [deck.alive, out.titles.slice()]; say(me, "One", true) },
+        () => { out.dead = [deck.alive, out.titles.slice()]; out.waits = [deck.known, deck.waits]; say(me, "One", true) },
         () => { out.one = [deck.alive, deck.info && deck.info.title, deck.playing, deck.position >= 100]; say(me, "One", true) },
         () => say(me, "Two", true),
-        () => { out.two = deck.info.title; deck.togglePlay(); deck.toggleLike(); out.pressed = [deck.playing, deck.liked] },
+        () => { out.two = deck.info.title; out.waits.push(deck.waits); deck.togglePlay(); deck.toggleLike(); out.pressed = [deck.playing, deck.liked] },
         () => { out.settled = [deck.playing, deck.liked]; say(1999999999, "Three", true) },
         () => { out.killed = [deck.alive, deck.info] },
         () => { deck.togglePlay(); deck.active = false; say(me, "Four", true) },
@@ -66,6 +66,9 @@ class DeckState(unittest.TestCase):
             deck = home / ".local/bin/deck"
             deck.write_text('#!/bin/sh\necho "$*" >> "$HOME/calls"\n')
             deck.chmod(0o755)
+            window = home / ".local/bin/deck-window"
+            window.write_text('#!/bin/sh\n[ "$1" = waits ] && echo signin\n')
+            window.chmod(0o755)
             # Left behind by a Deck that is gone
             (run / "deck/state.json").write_text(json.dumps({"pid": 1999999999, "updated_ms": 1, "info": {"title": "Ghost", "playing": True}}))
             env = dict(os.environ, HOME=str(home), XDG_RUNTIME_DIR=str(run), LIVE_PID=str(os.getpid()), QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
@@ -82,6 +85,9 @@ class DeckState(unittest.TestCase):
         self.assertNotIn("Ghost", self.r["titles"])
         self.assertNotIn("Three", self.r["titles"])
         self.assertEqual(self.r["killed"], [False, None])
+
+    def test_a_deck_that_doesnt_answer_tells_what_it_waits_for(self):
+        self.assertEqual(self.r["waits"], [True, "signin", ""], "and nothing once it answers")
 
     def test_it_follows_the_file(self):
         self.assertEqual(self.r["one"], [True, "One", True, True])

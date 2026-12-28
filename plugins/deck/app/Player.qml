@@ -45,5 +45,8 @@ DeckState {
                                  win.deckBin, String(index)])
         settle.restart()
     }
-    function startDeck() { Quickshell.execDetached([win.home + "/.local/bin/deck-window", "player"]) }
+    function startDeck() {
+        Quickshell.execDetached([windowBin, "player"])
+        waits = "starting"          // at once; the next look tells how it went
+    }
 }

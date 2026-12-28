@@ -50,7 +50,9 @@ Item {
             spacing: 3
             Text {
                 width: parent.width; elide: Text.ElideRight
-                text: root.player.info ? root.player.info.title : root.player.alive ? "Nothing playing" : "Deck isn't running"; textFormat: Text.PlainText
+                text: root.player.info ? root.player.info.title : root.player.alive ? "Nothing playing"
+                    : root.player.waits === "signin" ? "Waiting for Spotify sign-in" : root.player.waits === "starting" ? "Starting Deck…"
+                    : root.player.known ? "Deck isn't running" : ""; textFormat: Text.PlainText
                 color: root.player.info ? c.accent : c.dim; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
             }
             Row {
@@ -85,11 +87,11 @@ Item {
                 }
             }
             Text {
-                visible: !root.player.alive
-                text: "Start Deck"
+                visible: root.player.known && !root.player.alive && root.player.waits !== "starting"
+                text: root.player.waits === "signin" ? "Sign in to Spotify" : "Start Deck"
                 color: sth.hovered ? c.primary : c.text; font.family: c.font; font.pixelSize: Theme.size.small
                 HoverHandler { id: sth; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.player.startDeck() }
+                TapHandler { onTapped: root.player.waits === "signin" ? root.player.signIn() : root.player.startDeck() }
             }
         }
         // Controls over the playhead; a click or a drag on the bar jumps
