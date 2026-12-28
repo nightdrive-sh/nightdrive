@@ -4,6 +4,7 @@
 // become rows as Tasks' `list --json` has them, with what only the computer knows (GET /api/tasks/live: its sessions,
 // runs, replies read, branches to land, lib/tasklive.py) when it answers. With the computer off a task's own file
 // still says why it waits, that Claude said it's ready, or that its plan is: Needs you has those.
+import { acting } from "./taskbusy.js";
 import { data, dueLabel, isoDay, old, overdue, ticked } from "./taskdata.js";
 
 export const Status = await import("./shared/Status.js").catch(() => null);
@@ -31,13 +32,18 @@ export function onLive(fn) { liveListeners.push(fn); }
 // waited for past FIRST_MS. liveKnown: its last word holds
 const FIRST_MS = 12000;
 let tried = false;
+let asked = 0, drawn = 0;     // an answer overtaken by a newer look's says how it was before: Land came back with it (#6199)
 export const liveComing = () => !tried && performance.now() < FIRST_MS;
 export const liveKnown = () => live !== NONE;
 export async function loadLive() {
+  const mine = ++asked;
   try {
     const r = await fetch("/api/tasks/live");
     if (!r.ok) throw new Error(String(r.status));
-    live = { ...NONE, ...await r.json() };
+    const got = await r.json();
+    if (mine < drawn) return;
+    drawn = mine;
+    live = { ...NONE, ...got };
     liveAt = Date.now();
     failing = 0;
   } catch {
@@ -106,7 +112,11 @@ export function quickRows() {
 // (open: {id: true}). Needs you's keep their places while the view stays open (Status.keepPlaces, order: the ids)
 export function shown(m, view, open, order) {
   let rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);
-  if (view.kind === "needs") rs = Status.keepPlaces(rs, order);
+  if (view.kind === "needs") {
+    // One whose Done was pressed here needs the user no more, but says how that went before it leaves (#6199)
+    const going = m.rows.filter(r => order.includes(r.id) && acting(r.id, "done") && !rs.some(x => x.id === r.id));
+    rs = Status.keepPlaces([...rs, ...going], order);
+  }
   return Nest.nest(rs, view, m.rows, open);
 }
 

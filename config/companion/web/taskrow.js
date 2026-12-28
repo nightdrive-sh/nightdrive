@@ -7,7 +7,9 @@
 // The type's glyph left the mark (#4222's), the chip says the type. A task with tasks inside it has a ring of
 // segments, one per task inside, filled green as they are done (SegmentRing.qml, #4279): a tap only once all are done.
 import { esc } from "./api.js";
+import { busyPill } from "./busypill.js";
 import { glyph } from "./glyph.js";
+import { acting } from "./taskbusy.js";
 import { Kinds, Status } from "./taskstatus.js";
 
 // StatusMark.qml: what its session does, by its glyph and tint
@@ -112,6 +114,7 @@ function what(t, st, chip, now) {
   return `<span class="tk-what ${tint}">${esc(words.join("  ·  "))}</span>`;
 }
 
+const withDone = new Set();      // the rows last drawn with their Done
 // One row. kind: the view's (Status.dueText); showList: the view mixes projects; open: its inner tasks are shown;
 // still: drawn where a tap only opens the task (the home's Tasks tile, #4283): its mark isn't a tick, no Done
 export function taskRow(t, st, { kind, showList, open, list, now, still }) {
@@ -135,7 +138,10 @@ export function taskRow(t, st, { kind, showList, open, list, now, still }) {
     sub ? `<span class="tk-sub">${esc(sub)}</span>` : "",
   ].filter(x => x);
   const line = second.join('<span class="tk-sep">·</span>') + (second.length && tail.length ? '<span class="tk-sep">·</span>' : "") + tail.join("");
-  const done = !still && !t.shownDone && st.kind === "ready" ? `<button class="pill tint tk-done" aria-label="Done">${glyph("check")}<span>Done</span></button>` : "";
+  // Pressed, it says how that goes before it leaves (#6199); a row that had no Done gets none for its mark's tap
+  const act = !still && acting(t.id, "done"), ready = !still && !t.shownDone && st.kind === "ready";
+  if (!still && !act) withDone[ready ? "add" : "delete"](t.id);
+  const done = act ? (withDone.has(t.id) ? busyPill(act, "done", "tint tk-done") : "") : ready ? `<button class="pill tint tk-done" aria-label="Done">${glyph("check")}<span>Done</span></button>` : "";
   const flag = t.priority === "high" && !t.shownDone ? glyph("flag", "tk-flag") : "";
   return `<div class="tk-row${t.shownDone ? " done" : ""}${line ? "" : " one"}" style="--depth:${t.depth || 0}" data-uid="${esc(t.id)}">
     ${mark(t, st, still)}

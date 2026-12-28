@@ -5,8 +5,10 @@
 // (off.js) or when the message was left on another computer, where it works; a tap on a dimmed one says why.
 // A run button asks first on a card with its whole command and folder, as the window does; land shows its commits.
 import { esc, sheet, store, toast } from "./api.js";
+import { busyPill } from "./busypill.js";
 import { glyph } from "./glyph.js";
 import { commandLine, elsewhere, LOCAL, press } from "./inboxdata.js";
+import { acting, begin, drop, working } from "./taskbusy.js";
 import { hold, letGo } from "./viewcover.js";
 
 const GLYPHS = { open: "folder-open", url: "external-link", run: "square-terminal", session: "bot", task: "list-checks",
@@ -15,10 +17,22 @@ const GLYPHS = { open: "folder-open", url: "external-link", run: "square-termina
 const computer = () => store.state?.host || "The computer";
 const machineOff = () => document.body.classList.contains("machine-off");
 
+// A Land pressed here (#6199): on its way it says so (busypill.js), and landed it stays so, as the message was read
+// before that. Drawn in its place, the message around it as it is
+const landedHere = new Map();       // the button's key → the branch it landed in
+const keyOf = (msg, which) => `${msg.id}/${which}`;
+function paint(msg) {
+  const box = [...document.querySelectorAll(".ibuttons")].find(b => b.dataset.msg === msg.id);
+  if (box) box.outerHTML = buttonsHTML(msg);
+}
+
 // The buttons, [{kind, label, which, …}]: its actions by their place (press's N), then its sender's session
 function buttons(msg) {
   // seen: the button as show gave it, sent with the press so the computer refuses one that is another by now (#4815)
-  const out = (Array.isArray(msg.actions) ? msg.actions : []).map((a, i) => ({ ...a, which: String(i), seen: a }));
+  const out = (Array.isArray(msg.actions) ? msg.actions : []).map((a, i) => {
+    const base = landedHere.get(keyOf(msg, String(i)));
+    return { ...a, which: String(i), seen: a, ...(base ? { state: { state: "landed", base } } : {}) };
+  });
   const s = msg.from || {};
   if (s.kind === "claude" && s.session && !out.some(a => a.kind === "session" && a.session === s.session)) {
     out.push({ kind: "session", label: "Session", which: "session" });
@@ -43,7 +57,9 @@ function blocked(msg, a) {
 export function buttonsHTML(msg) {
   const list = buttons(msg);
   if (!list.length) return "";
-  return `<div class="ibuttons">${list.map((a, i) => {
+  return `<div class="ibuttons" data-msg="${esc(msg.id)}">${list.map((a, i) => {
+    const doing = a.kind === "land" && ["look", "land"].find(w => acting(keyOf(msg, a.which), w));
+    if (doing) return busyPill(acting(keyOf(msg, a.which), doing), doing, "ibtn");
     const why = blocked(msg, a);
     const label = landed(a) && a.kind === "land" ? `Landed in ${a.state.base || "its branch"}` : a.label || a.kind;
     const tip = why || (a.kind === "url" ? a.url : a.kind === "open" ? a.path : a.kind === "run" ? `Run: ${commandLine(a)}` : "");
@@ -81,10 +97,18 @@ export function buttonClick(e, msg, close) {
 
 async function go(msg, a, extra = {}) {
   let done;
+  const key = keyOf(msg, a.which), act = a.kind === "land" ? begin(key, "land") : null;
+  if (act) paint(msg);
   try {
     done = await press(msg.id, { which: a.which, ...(a.seen ? { seen: a.seen } : {}), ...extra });
   } catch (e) {
     return toast(e.status === 503 ? `${computer()} isn't on` : e.message, true);
+  } finally {
+    if (act) {
+      if (done?.landed || done?.already) landedHere.set(key, done.base || "its branch");
+      drop(key, "land", act);
+      paint(msg);
+    }
   }
   if (done.choose) return pick(msg, a, done.choose);       // try: one of several things, its card asks which
   toast(done.tried ? `${done.open ? "Open already" : "Opened"} on ${computer()}: ${done.tried}`
@@ -106,11 +130,19 @@ async function confirmRun(msg, a) {
 
 // What lands, as it is now (press without yes answers with it), then yes
 async function land(msg, a) {
+  const key = keyOf(msg, a.which);
+  if (working(key)) return;
+  const act = begin(key, "look");
+  paint(msg);
   let st;
   try {
     st = await press(msg.id, { which: a.which, ...(a.seen ? { seen: a.seen } : {}) });
   } catch (e) {
     return toast(e.status === 503 ? `${computer()} isn't on` : e.message, true);
+  } finally {
+    if (st?.already) landedHere.set(key, st.base || "its branch");
+    drop(key, "look", act);
+    paint(msg);
   }
   if (!st.ask) return toast(st.already ? `Landed in ${st.base} already` : `${a.label}: done`);
   const commits = (st.commits || []).map(c => typeof c === "string" ? c : c.subject || "").filter(Boolean);

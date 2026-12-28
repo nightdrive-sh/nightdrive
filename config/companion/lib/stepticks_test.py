@@ -64,7 +64,7 @@ console.log(JSON.stringify(out));
 class StepTicks(unittest.TestCase):
     def test_ticks(self):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("taskdata.js", "region.js", "synchold.js", "stepticks.js"):
+            for name in ("taskdata.js", "region.js", "synchold.js", "stepticks.js", "taskbusy.js"):
                 shutil.copy(WEB / name, d)
             (Path(d) / "package.json").write_text('{"type": "module"}')
             (Path(d) / "run.js").write_text(RUN)

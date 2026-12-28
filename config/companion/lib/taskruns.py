@@ -317,6 +317,8 @@ class Demo:
 
     def task_act(self, n, what):
         n = _number(n)
+        if self.view and what in ("land", "later", "accept"):
+            self.view.act(n, what)
         if what == "land":
             return {"number": n, "landed": True, "base": "dev", "commits": ["demo"]}
         if what == "later":

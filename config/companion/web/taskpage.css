@@ -41,7 +41,6 @@
 .tp-btns { display: flex; gap: 8px; }
 .tp-btns .pill { height: 44px; padding: 0 16px; gap: 8px; flex: none; }
 .tp-btns .g { font-size: 17px; }
-.tp-btns .turn { animation: spin 1.6s linear infinite; }
 /* What only the computer does, while it is off (taskpage.js): there, but not to be pressed */
 .tp-btns .pill.off { opacity: .38; cursor: default; }
 .tp-back { min-width: 0; } .tp-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -158,6 +157,10 @@ html.kb .tk-page.pm-kb:not(.wide) .tp-left { display: none; }
 .tk-app.narrow .tp-btns .pill { width: 44px; padding: 0; justify-content: center; border-radius: 10px; border-color: transparent; }
 .tk-app.narrow .tp-btns .pill.quiet { background: var(--card); }
 .tk-app.narrow .tp-btns .pill span { display: none; }
+/* The one at work says what it does here too: the back's words make way, its arrow stays */
+.tk-app.narrow .tp-btns .pill:is(.busy, .did) { width: auto; padding: 0 12px; }
+.tk-app.narrow .tp-btns .pill:is(.busy, .did) span { display: inline; }
+.tk-app.narrow .tp-bar:has(.tp-btns :is(.busy, .did)) .tp-back span { display: none; }
 .tk-sheet .tk-f-note { min-height: 240px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
                        font-size: 16px; line-height: 1.45; }
 .tk-sheet .tk-f-say { color: var(--caution, #e0af68); font-size: var(--fs-small); }

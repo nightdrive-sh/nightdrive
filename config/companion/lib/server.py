@@ -386,7 +386,11 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
                 if parts[2] == "do":
                     return self._send(200, self.state.tasks.task_do(parts[1]))
                 if parts[2] != "say":
-                    return self._send(200, self.state.tasks.task_act(parts[1], parts[2]))
+                    try:
+                        return self._send(200, self.state.tasks.task_act(parts[1], parts[2]))
+                    finally:
+                        if self.state.tasklive:
+                            self.state.tasklive.forget()
                 return self._send(200, self.state.tasks.task_say(parts[1], (body or {}).get("text", "")
                                                                  if isinstance(body, dict) else ""))
             except ValueError as e:

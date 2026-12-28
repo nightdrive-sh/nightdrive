@@ -161,6 +161,11 @@ class Live:
             self.kept = (time.monotonic(), got)
         return got
 
+    def forget(self):
+        """A task was landed, its plan accepted or its due moved from the page: the next look reads it. The answer kept
+        for the moment still had the branch waiting, and the page's Land came back with it (#6199)"""
+        self.kept = (0.0, None)
+
     def quick_done(self, qid):
         """POST /api/tasks/quick/ID/done, the view's ✓: `tasks quick done`, as the desktop's (its undo and signals are
         Tasks', a step's tick its task's). What the command answered"""
@@ -170,7 +175,7 @@ class Live:
         if not taskruns.TASKS:
             raise ValueError("Tasks isn't installed")
         got = taskruns._call([taskruns.TASKS, "quick", "done", "--json", "--", qid], timeout=20)
-        self.kept = (0.0, None)         # the next look reads it gone
+        self.forget()                   # the next look reads it gone
         return got if isinstance(got, dict) else {}
 
 
@@ -180,6 +185,9 @@ class Demo:
     def __init__(self, files):
         self.files = files
         self.cleared = set()        # quick tasks ✓ here: the computer's own untouched
+
+    def forget(self):
+        """Nothing is kept: each look reads the demo's files"""
 
     def quick_done(self, qid):
         self.cleared.add(str(qid))
@@ -203,6 +211,7 @@ class Demo:
         if 4104 in by:
             got["quick"].append({"id": "demo-q2", "kind": "step", "title": "Restart Quickshell", "app": "", "body": "",
                                  "task": {"number": 4104, "title": by[4104]["title"]}, "until": "", "icon": "terminal"})
+        if 4104 in by and 4104 not in self.files.landed:
             got["lands"]["4104"] = {"to_land": 2, "land_word": "Land", "land_at": now - 1_800_000, "to_try": True}
         got["quick"] = [q for q in got["quick"] if q["id"] not in self.cleared]
         return got

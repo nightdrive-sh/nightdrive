@@ -90,6 +90,7 @@ class Demo(Files):
             store.write(self.root / lid / f"{uid}.ics", "\r\n".join(lines) + "\r\n")
 
         self.befores = {}       # an edit's undo: the files as they were before it
+        self.landed = set()     # the numbers of the tasks landed here (tasklive.Demo)
 
     def path(self, uid):
         for f in self.root.glob("*/*.ics"):
@@ -186,6 +187,20 @@ class Demo(Files):
         task.set("X-NIGHTDRIVE-SESSION", f"demo-session-{n}")
         task.touch()
         store.write(f, str(task))
+
+    def act(self, n, what):
+        """The page's Land, Accept plan and Later (taskruns.Demo): their new state, which its buttons wait for (#6199)"""
+        f = self.numbered(n)
+        if what == "land":
+            self.landed.add(int(n))
+        elif f:
+            task = ics.Task(f.read_text(encoding="utf-8"))
+            if what == "accept":
+                task.remove("X-NIGHTDRIVE-PLAN")
+            else:
+                task.set_time("DUE", (datetime.now() + timedelta(hours=1)).replace(second=0, microsecond=0))
+            task.touch()
+            store.write(f, str(task))
 
     def forget(self, n):
         """An added card's Undo: the task gone, as `tasks restore` takes an added one away"""

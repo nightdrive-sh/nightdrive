@@ -15,6 +15,7 @@ import { clock } from "./region.js";
 import { data, edit, findTask, load, numbered, onTasks, ticked } from "./taskdata.js";
 import { loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
 import { askDone } from "./taskask.js";
+import { acting } from "./taskbusy.js";
 import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { ARCHIVED, archivedHtml, sideHtml } from "./taskside.js";
@@ -227,6 +228,7 @@ function render() {
 
 // Its mark or Done: ticked, it stays in the view struck through until that changes (taskdata.js ticked)
 async function tick(t) {
+  if (acting(t.uid, "done")?.did === false || acting(t.uid, "undone")) return;      // on its way: not back again by a second tap
   const change = t.done ? { done: false } : await askDone(t);
   if (!change) return;
   if (change.done) ticked.add(t.uid);

@@ -156,6 +156,11 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .pill.main.on { background: var(--primary); color: var(--bg); }   /* a tile's Answer held: listening */
 .pill:active, .slot:active, .tile.new:active { filter: brightness(1.4); }
 .pill[disabled] { opacity: .4; }
+/* Pressed, its action on its way, then gone through (busypill.js, #6199): seen as clearly as before */
+.pill:is(.busy, .did)[disabled] { opacity: 1; cursor: default; }
+.pill.did { color: var(--primary); }
+.pill:is(.busy, .did) .g { font-size: 17px; }
+.pill.busy .turn { animation: spin 1s linear infinite; }
 
 .dots span { display: inline-block; width: 5px; height: 5px; border-radius: 3px; background: var(--primary); margin-right: 4px;
              animation: nd 1.2s infinite ease-in-out; }

@@ -4,10 +4,12 @@
 // beside Claude's conversation (taskthread.js). Wide, the two are columns; narrower, they take turns under a switch,
 // as on the desktop. The title, the due and the note open their sheets (tasksheet.js); the type and the priority
 // show, as the app's copy can't change them. Drawn again from the view's model with every look, the thread apart.
-import { esc, post, store, toast } from "./api.js";
+import { esc, post, store, timeout, toast } from "./api.js";
 import { rewrite } from "./keepplace.js";
 import { holds, selecting } from "./keepselection.js";
+import { busyPill } from "./busypill.js";
 import { glyph } from "./glyph.js";
+import { acting, begin, drop, went, working } from "./taskbusy.js";
 import { data, edit, old, tickStep } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
 import { numberChip, projectTag } from "./taskrow.js";
@@ -24,6 +26,7 @@ import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
 import { inFront } from "./front.js";
 
+const ACT_MS = 130000;   // past the computer's own longest wait for a landing (taskruns.py task_act)
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
 
 // StatusMark.qml, as the rows' (taskrow.js); Working has none here, its line is the conversation's
@@ -97,40 +100,56 @@ export function taskPage(box, on) {
   // note); Later, as the notification's; Land in the project's word while its branch waits ("Land in dev"), strong
   // once the session has ended; Accept plan in Done's place while a plan is ready; Done, strong when Claude said it
   // is done, Open again once it is. Try stays on the computer. What only the computer does (Later, Land, Accept
-  // plan) is dimmed while it is off: the app's copy can't
+  // plan) is dimmed while it is off: the app's copy can't. One that was pressed says how that goes (busypill.js) till
+  // the new state is drawn, and the others that change the task are dimmed while it is on its way (#6199)
   function btnsHtml(t, st) {
-    const off = !thread.on() ? " off" : "", dis = off ? " disabled" : "";
-    const b = (cls, g, label, more = "") => `<button class="pill ${cls}"${more} aria-label="${esc(label)}">${glyph(g, g === "loader-circle" ? "turn" : "")}<span>${esc(label)}</span></button>`;
+    const at = what => acting(t.id, what), busy = working(t.id) || !!at("done");
+    const dim = no => no ? " off" : "", off = dim(!thread.on() || busy), dis = off ? " disabled" : "";
+    const b = (cls, g, label, more = "") => `<button class="pill ${cls}"${more} aria-label="${esc(label)}">${glyph(g)}<span>${esc(label)}</span></button>`;
+    // The others stay in their places till its Done, shown at once elsewhere, has gone through
+    const open = !t.shownDone && !at("undone") || !!at("done");
     const out = [];
     if (st.running && sessionId(t)) out.push(b("quiet tp-stop", "square", "Stop"));
     out.push(b("quiet tp-editall", "pencil", "Edit"));
-    if (!t.shownDone) out.push(b(`quiet tp-later${off}`, "alarm-clock", "Later", dis));
-    if (t.to_land > 0 && !t.shownDone)
-      out.push(b(`${st.kind === "land" ? "main" : "quiet"} tp-land${off}`, landing === t.id ? "loader-circle" : "git-merge",
+    if (at("later")) out.push(busyPill(at("later"), "later", "quiet tp-later"));
+    else if (open) out.push(b(`quiet tp-later${off}`, "alarm-clock", "Later", dis));
+    if (at("land")) out.push(busyPill(at("land"), "land", "main tp-land"));
+    else if (t.to_land > 0 && open)
+      out.push(b(`${st.kind === "land" ? "main" : "quiet"} tp-land${off}`, "git-merge",
                  t.land_word || "Land", dis + ` title="${t.to_land} commit${t.to_land === 1 ? "" : "s"} to land; then it is Ready"`));
-    if (t.plan_ready && !t.shownDone) out.push(b(`main tp-accept${off}`, "list-checks", "Accept plan", dis));
-    else out.push(b(`${st.kind === "ready" && !t.shownDone ? "main" : "quiet"} tp-done`, t.shownDone ? "rotate-ccw" : "check", t.shownDone ? "Open again" : "Done"));
+    const doing = ["done", "undone"].find(at);
+    if (at("accept")) out.push(busyPill(at("accept"), "accept", "main tp-accept"));
+    else if (doing) out.push(busyPill(at(doing), doing, "quiet tp-done"));
+    else if (t.plan_ready && !t.shownDone) out.push(b(`main tp-accept${off}`, "list-checks", "Accept plan", dis));
+    else out.push(b(`${st.kind === "ready" && !t.shownDone ? "main" : "quiet"} tp-done${dim(busy)}`, t.shownDone ? "rotate-ccw" : "check", t.shownDone ? "Open again" : "Done", busy ? " disabled" : ""));
     return out.join("");
   }
 
-  // Land, Accept plan and Later through the computer (POST /api/tasks/N/land|accept|later): the toast says what came
-  let landing = "";
+  // Land, Accept plan and Later through the computer (POST /api/tasks/N/land|accept|later): the toast says what came.
+  // The new state is there once the branch waits no more (or another of the task's does) or the plan does; Later's due
+  // may stay as it was, so its result is only read
+  const facts = { land: r => [r.to_land, r.land_word, r.land_at].join("|"), accept: r => String(r.plan_ready) };
   async function act(t, what) {
-    if (!t.number) return;
-    if (what === "land") { landing = t.uid; render(on.model()); }
+    if (!t.number || working(t.uid)) return;
+    const now = () => { const r = on.model()?.rows.find(x => x.id === t.uid); return r && facts[what] ? facts[what](r) : ""; };
+    const redraw = () => render(on.model()), was = now(), mine = begin(t.uid, what);
+    redraw();
     try {
       const r = await fetch(`/api/tasks/${t.number}/${what}`, { method: "POST", body: "{}",
-        headers: { "Content-Type": "application/json", "X-Companion": "1" } });
+        headers: { "Content-Type": "application/json", "X-Companion": "1" }, signal: timeout(ACT_MS) })
+        .catch(e => { throw new Error(e.name === "TimeoutError" ? "No answer from the computer" : "No connection to the computer"); });
       const got = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(got.error || `It didn't work (${r.status})`);
+      if (what === "land" && !got.landed) drop(t.uid, what, mine); else went(t.uid, what, mine, redraw, facts[what] && (() => now() !== was));
       toast(what === "accept" ? `Plan accepted: #${t.number}`
         : what === "later" ? `#${t.number} later: ${got.due_label || ""}`
         : got.landed ? `#${t.number} landed in ${got.base}: ${got.commits?.length || 0} commit${got.commits?.length === 1 ? "" : "s"}, ready for your Done`
         : got.reason || "It didn't land");
     } catch (e) {
+      drop(t.uid, what, mine);
       toast(e.message, true);
     } finally {
-      if (what === "land") landing = "";
+      redraw();
       on.reload();
     }
   }
@@ -174,6 +193,7 @@ export function taskPage(box, on) {
       if (id !== uid || then) again = then;
       if (!uid) backTo = from;
       uid = id;
+      if (acting(id, "done")?.did) drop(id, "done");       // read already where it was pressed: here Open again
       shown = { head: "", side: "", btns: "" };
       setPane(0);
       box.closest(".tk-app").classList.add("paged");

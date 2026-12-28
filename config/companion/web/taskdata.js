@@ -7,6 +7,7 @@
 
 import { hhmm } from "./region.js";
 import { holder } from "./synchold.js";
+import { begin, drop, went } from "./taskbusy.js";
 import { expired, find, forget, keep, keyOf, lay, saved } from "./stepticks.js";
 export const data = { tasks: [], lists: [], today: "", version: "", sync: null, source: "", error: "", loaded: false };
 const listeners = [];
@@ -20,9 +21,13 @@ export const ticked = new Set();
 // here until the computer's review has the change too (todaydesk.js, #6026)
 export const edited = new Map();
 
-async function call(path, body) {
+// ms: a change gives up after it, so its button doesn't turn for ever on a connection that hangs (#6199)
+const EDIT_MS = 45000;
+async function call(path, body, ms = 0) {
   const r = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body) });
+    method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body),
+    signal: ms && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined })
+    .catch(e => { throw e.name === "TimeoutError" ? new Error("No answer: try again") : e; });
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(answer.error || `It didn't work (${r.status})`),
                                  { clash: answer.conflict ? { note: answer.note, merged: answer.merged } : null });
@@ -32,11 +37,19 @@ async function call(path, body) {
 // The app's copy half way through its sync isn't drawn (synchold.js, #5239)
 const held = holder();
 
+// A look whose answer crosses a change made here may be from before it, and showed the task as it was for a moment
+// (#6199): it isn't drawn, and the tasks are read again. saving: the changes on their way; turns: those begun and ended
+let saving = 0, turns = 0;
+
 export async function load() {
   if (expired()) data.version = "";
-  const started = Date.now();
+  const started = Date.now(), turn = turns;
   try {
     const got = await call(`/api/tasks${data.version ? `?since=${encodeURIComponent(data.version)}` : ""}`);
+    if (saving || turn !== turns) {
+      data.version = "";
+      return saving ? changed() : load();
+    }
     if (held(got, data)) {
       data.sync = got.sync;
       return changed();
@@ -111,22 +124,28 @@ export async function edit(uid, change) {
   const moved = "done" in change || "due" in change ? [uid, ...(change.done ? openInside(uid) : [])] : [];
   const was = moved.map(u => [u, edited.get(u)]);
   for (const u of moved) edited.set(u, 0);
+  // Its button's state (taskbusy.js): the opposite one's result says nothing any more
+  const what = "done" in change ? (change.done ? "done" : "undone") : "", act = what && begin(uid, what);
+  if (what) drop(uid, what === "done" ? "undone" : "done");
+  saving++; turns++;
   if (t) {
     const { note_base: _, ...shown } = change;
     Object.assign(t, shown);
     changed();
   }
-  const send = () => call("/api/tasks/edit", { uid, ...change });
+  const send = () => call("/api/tasks/edit", { uid, ...change }, EDIT_MS);
   const sent = "note" in change ? turn.then(send) : send();
   if ("note" in change) turn = sent.catch(() => {});
   try {
-    const { task, undo } = await sent;
+    const { task, undo } = await sent.finally(() => { saving--; turns++; });
+    if (what === "done") went(uid, what, act, changed); else if (what) drop(uid, what, act);
     for (const u of moved) edited.set(u, Date.now());
     put(task);
     if (moved.length > 1) load();
     return { ...task, undo };          // undo: what undoEdit takes; an app from before #6034 gives none
   } catch (e) {
     for (const [u, at] of was) if (at === undefined) edited.delete(u); else edited.set(u, at);
+    if (what) drop(uid, what, act);
     if (t) { Object.assign(t, before); changed(); }
     throw e;
   }
@@ -169,7 +188,8 @@ export function openInside(uid, seen = new Set([uid])) {
 // uids: the tasks it changed
 export async function undoEdit(undo, uids) {
   await call("/api/tasks/undo", { sids: undo });
-  for (const u of uids) edited.set(u, Date.now());
+  turns++;
+  for (const u of uids) { edited.set(u, Date.now()); drop(u, "done"); }
   data.version = "";
   await load();
 }
