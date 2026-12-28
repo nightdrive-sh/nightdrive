@@ -77,9 +77,10 @@ def confine(repo, home, runtime, socket):
     # Opened before the covers: they are reached through these after
     code = os.open(repo, os.O_PATH)
     wayland = os.open(socket, os.O_PATH) if socket and within(socket, runtime) and os.path.exists(socket) else None
-    mount(home, home, MS_BIND | MS_REC)
-    flags = os.statvfs(home).f_flag & KEPT
-    mount(None, home, MS_REMOUNT | MS_BIND | MS_RDONLY | flags)
+    if os.path.isdir(home):
+        mount(home, home, MS_BIND | MS_REC)
+        flags = os.statvfs(home).f_flag & KEPT
+        mount(None, home, MS_REMOUNT | MS_BIND | MS_RDONLY | flags)
     for path in dict.fromkeys([*disks(mounts(), (home, repo, "/tmp")), *(p for p in PLACES if os.path.isdir(p))]):
         empty(path)
     if within(repo, home):

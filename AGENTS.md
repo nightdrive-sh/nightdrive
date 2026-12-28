@@ -18,6 +18,11 @@ save valid, then check:
   Checking that it fails on the old code too (in a worktree of HEAD): unsetting `DBUS_SESSION_BUS_ADDRESS` isn't enough,
   as `DISPLAY` autolaunches D-Bus, and a test's `secret-tool` asked the user for a keyring password (#4751). A sender finds the bus only through `$XDG_RUNTIME_DIR` (or `signals emit`), never a `/run/user/UID` fallback, and
   sends nothing without it; a new one goes in `.github/ci/bus_isolation_test.py`, which fails until it is listed there.
+- No test reaches the user's files, disks, session or processes (#6177: one emptied the trash of their network drive):
+  `check.py` and `verify` run each in a file system of its own (`.github/ci/guard.py`, bwrap), where only `/tmp`,
+  `/var/tmp`, `/dev/shm` and the throwaway home can be written, the checkout is read only and `/run/media`, `/mnt`, network
+  drives and the buses aren't there. No bwrap, no tests. By hand (`python3 FILE`) nothing holds. One that mounts a FUSE
+  drive of its own is listed in `FUSE` there. testwin has a guard of its own (`testwin_guard.py`).
 - A test on a real IRC network (Chat) is seen by real people: prefer `testnet.py`'s Ergo and soju. One that needs a real
   network joins only a made-up channel checked empty first, with a throwaway nick, and sends nothing to real channels or
   people (#5224; `plugins/chat/backend/README.md` › Testing).

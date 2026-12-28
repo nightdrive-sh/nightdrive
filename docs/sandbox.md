@@ -128,12 +128,13 @@ it changes nothing of yours.
 
 - It gets copies of the theme, the shared settings, the region and GTK's settings, your fonts and icons, and the commands you have installed, from the checkout testwin is in.
 - It has none of your data, signal or session bus, keyring, sound card, MIDI devices (ALSA has no configuration there), Hub or Claude.
+- Your disks are empty folders there (`/run/media`, `/mnt`, network drives), and your home can be read but not written, except the checkout testwin is in. The disks in Files' sidebar are the computer's: don't mount or unmount one.
 - A variable that leads into your home is dropped: give a test's own in CMD (`-- env NOTES_DIR=… qs -p …`).
 
 Data for a picture:
 
 - `--fill DIR`: made-up data, DIR laid out as a home (`DIR/.local/share/nightdrive/inbox/…`)
-- `--copy PATH`: a file or folder of yours, copied to the same place (repeatable). The Hub's address, Claude's login and ssh keys are never copied, and `claude` and `ssh` refuse to run there. A full path inside copied data still leads to your file: don't save there.
+- `--copy PATH`: a file or folder of yours, copied to the same place (repeatable). The Hub's address, Claude's login and ssh keys are never copied, and `claude` and `ssh` refuse to run there. A full path inside copied data still leads to your file, which can't be saved there.
 - `--real-home`: your real files and session, which the app may change or lose
 
 ### `nightdrive verify`

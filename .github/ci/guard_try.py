@@ -52,7 +52,8 @@ def wiped(bare):
 
 def main():
     if "--in" not in sys.argv:
-        user = [] if os.geteuid() == 0 else ["--user", "--map-root-user"]
+        may = subprocess.run(["unshare", "--mount", "true"], capture_output=True).returncode == 0
+        user = [] if may else ["--user", "--map-root-user"]
         return subprocess.run(["unshare", *user, "--mount", sys.executable, "-I", os.path.abspath(__file__), "--in",
                                *sys.argv[1:]]).returncode
     gone, out = wiped("--bare" in sys.argv)

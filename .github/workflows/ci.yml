@@ -68,7 +68,10 @@ jobs:
       image: registry.fedoraproject.org/fedora:${{ inputs.fedora || github.event_name == 'schedule' && '45' || '44' }}
       # An init as PID 1, as on every desktop: GitHub's own (tail) never reaps, so a process whose parent was killed
       # stayed there dead, and a test that waited for its end saw it alive (#5998)
-      options: --init
+      # The rest lets root here make mounts, for the tests' own file system (.github/ci/guard.py), without which none
+      # runs: bwrap needs the right, and Docker's seccomp and AppArmor profiles forbid it even with that. The tests
+      # themselves run without it. The machine is thrown away after the job, and holds no secret
+      options: --init --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined
     steps:
       - name: Install git
         run: dnf -y -q install git-core
