@@ -196,7 +196,7 @@ shows it at once and its own undo has it too.
 The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; `web/home.js`, #4189), drawn as the
 desktop window is (#4198): its sidebar (`web/taskside.js`, in the frame the views share, `web/appframe.js`, #4367) and rows (`web/taskrow.js`); add, done, and a task's page
 (#4199: `web/taskpage.js`, its note and tasks inside `web/tasknote.js`, its conversation `web/taskthread.js`), where its
-title, due and note change. What a view has, its order and a row's words are the window's own `Status.js`, `Kinds.js` and
+title, due and note change. What a view has, its order and a row's words are the window's own `Status.js` (with its `Order.js`, `Search.js`, `Nest.js`), `Kinds.js` and
 `NewTask.js` (`web/taskstatus.js` is the shim to them), served as they are under `shared/` (below). Nightdrive's iOS app answers these itself, from its own copy of the tasks synced through the Hub
 (nightdrive-companion's `TasksCopy.swift`), so they work with the computer off and with no network; the computer
 answers them from Tasks' files (`lib/taskview.py`, its changes through the `tasks` command; the demo's in a folder of
@@ -249,7 +249,7 @@ its own). The JSON is the same both ways.
   `body` the notification's first line, `app` its app's name, `until` a held step's (shown once it passes), no argv or
   command. The page has the Quick tasks view only while it comes: they aren't in the Hub. The page goes on without it
   when it fails.
-- `GET /shared/NAME`: the desktop's files the view shares (`lib/sharedjs.py`): `Status.js`, `Kinds.js`, `NewTask.js`
+- `GET /shared/NAME`: the desktop's files the view shares (`lib/sharedjs.py`): `Status.js`, `Order.js`, `Search.js`, `Nest.js`, `Kinds.js`, `NewTask.js`
   from `plugins/tasks/app` as ES modules (the `.pragma library` line left out, an `export` of their top-level names
   added) and `glyphs.js`, Icons.qml's code points for the icon font, which is `fonts/lucide` (the windows' light
   stroke). They are in the manifest (The app's copy) as served.

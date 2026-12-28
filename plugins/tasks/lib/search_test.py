@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The search's rows (#6185): `.github/ci/check.py --test plugins/tasks/lib/search_test.py`.
-app/Status.js's found() and nest() as the window runs them: a task looked up by its number is the first row, also when
+app/Search.js's found() and app/Nest.js's nest() as the window runs them: a task looked up by its number is the first row, also when
 the task it is in mentions the number, is found too and is closed; no other task found is hidden under a closed one."""
 
 import sys
 import unittest
 from pathlib import Path
 
-# -I leaves the test's own folder off the path: archive_test runs Status.js under Node
+# -I leaves the test's own folder off the path: windowjs runs Status.js under Node
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from archive_test import NODE, status  # noqa: E402
+from windowjs import NODE, status  # noqa: E402
 
 
 def task(number, title, lst="Nightdrive", **more):
@@ -29,7 +29,7 @@ TASKS = [task(6157, "Kernel", note="Parts: #6158, #6159"),
 def search(query, opened=None, tasks=TASKS):
     view = {"kind": "search", "query": query}
     rows = status([["shown", view, tasks, {}, "2026-12-28", "2026-12-28T12:00", []]])[0]
-    return status([["nest", rows, view, tasks, opened or {}]])[0]
+    return status([["Nest.nest", rows, view, tasks, opened or {}]])[0]
 
 
 def places(rows):

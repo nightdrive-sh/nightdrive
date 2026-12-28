@@ -1,5 +1,5 @@
 """The desktop's own code and icons, shared with the page as they are (#4198): Tasks' logic (plugins/tasks/app's
-Status.js, Kinds.js, NewTask.js), Reader's feeds' order and read marks (FeedOrder.js, ReadMarks.js), Ask Claude's reading of a conversation (config/quickshell's AskClaudeEvents.js,
+Status.js with its Order.js, Search.js and Nest.js, Kinds.js, NewTask.js), Reader's feeds' order and read marks (FeedOrder.js, ReadMarks.js), Ask Claude's reading of a conversation (config/quickshell's AskClaudeEvents.js,
 AskClaudeTools.js, AskClaudeUnsure.js, AskClaudeCards.js: the page's Ask Claude view, #4397), the kit's rule for a
 picture named in a message (NamedPictures.js, #6024), Studio's sounds (its
 synthrows.js, scope.js, presets.js …, #5727) and the icon font's code points
@@ -28,6 +28,8 @@ STUDIO_APP = os.path.join(REPO, "plugins/studio/app")
 # name in the URL → the desktop's file; the modules' names are the files' own, so an import reads as the QML's does
 FILES = {
     "shared/Status.js": os.path.join(TASKS_APP, "Status.js"),
+    # What Status.js imports, and the page itself (taskstatus.js): the order, the search, tasks inside others (#6197)
+    **{f"shared/{n}.js": os.path.join(TASKS_APP, n + ".js") for n in ("Order", "Search", "Nest")},
     "shared/Kinds.js": os.path.join(TASKS_APP, "Kinds.js"),
     "shared/NewTask.js": os.path.join(TASKS_APP, "NewTask.js"),
     "shared/glyphs.js": os.path.join(QUICKSHELL, "Icons.qml"),

@@ -11,7 +11,7 @@ from pathlib import Path
 
 # -I leaves the test's own folder off the path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import archive_test  # noqa: E402
+import windowjs  # noqa: E402
 import pin_test  # noqa: E402
 
 
@@ -88,7 +88,7 @@ class Window(unittest.TestCase):
              for i, p, n in (("a", 0, 0), ("b", 2, 0), ("c", 0, 2), ("d", 1, 0), ("e", 0, 0), ("f", 0, 1), ("g", 0, 1))]
 
     def rows(self, lists=None, is_open=True):
-        return archive_test.status([["projectRows", lists or self.LISTS, {"open": is_open, "keep": ""}]])[0]
+        return windowjs.status([["projectRows", lists or self.LISTS, {"open": is_open, "keep": ""}]])[0]
 
     def test_order(self):
         self.assertEqual([r.get("id", "more") for r in self.rows()], ["d", "b", "more", "f", "g", "c", "a", "e"])
@@ -97,7 +97,7 @@ class Window(unittest.TestCase):
         self.assertEqual([r["id"] for r in self.rows(loose)], ["f", "g", "c", "a", "b", "d", "e"])
 
     def drops(self, rows, *drops):
-        got = archive_test.status([["dropPlace", rows, *d] for d in drops])
+        got = windowjs.status([["dropPlace", rows, *d] for d in drops])
         return [d and f"{'off ' * d['off']}{'after' if d['after'] else 'before'} {d['other']}".strip() for d in got]
 
     def test_drop(self):

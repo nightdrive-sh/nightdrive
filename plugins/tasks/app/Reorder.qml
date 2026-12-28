@@ -2,7 +2,7 @@ import QtQuick
 import qs.kit
 
 // A task moved in its project or in Today (#3874, as the old window's Reorder, #3507): ⌥↑ ⌥↓ the picked one, or a row
-// dragged to another place (TaskLine's DragHandler). Tasks with a due go by it (Status.byDue, Jari 29.11.), so a task
+// dragged to another place (TaskLine's DragHandler). Tasks with a due go by it (Order.byDue, Jari 29.11.), so a task
 // moves only among those due at the same time as it, the same day without a time or the same day and time (#3941),
 // and those without a due among each other: a move never changes a due. Upcoming and the search stay by date.
 // The rows change at once (the window's arranged), and `cli.py move` writes the new place behind them (lib/order.py:

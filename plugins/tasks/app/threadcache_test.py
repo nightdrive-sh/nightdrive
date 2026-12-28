@@ -72,7 +72,7 @@ class ThreadCacheAhead(unittest.TestCase):
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp)
-            for name in ("ThreadCache.qml", "Status.js"):
+            for name in ("ThreadCache.qml", "Status.js", "Order.js", "Search.js", "Nest.js"):
                 (app / name).symlink_to(HERE / name)
             (app / "Cli.qml").write_text(CLI)
             (app / "shell.qml").write_text(SHELL)

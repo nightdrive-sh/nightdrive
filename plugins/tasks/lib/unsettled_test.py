@@ -7,9 +7,9 @@ import sys
 import unittest
 from pathlib import Path
 
-# -I leaves the test's own folder off the path: archive_test runs Status.js under Node
+# -I leaves the test's own folder off the path: windowjs runs Status.js under Node
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from archive_test import NODE, status  # noqa: E402
+from windowjs import NODE, status  # noqa: E402
 
 # top has a, b (done) and mid (done), mid has x (done) and y (open)
 TASKS = [{"id": "top", "number": 1},

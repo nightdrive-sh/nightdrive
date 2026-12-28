@@ -14,10 +14,14 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# -I leaves the test's own folder off the path: windowjs runs Status.js under Node
+sys.path.insert(0, str(HERE))
+import windowjs  # noqa: E402
+
 APP = HERE.parent / "app"
 
-# The two .pragma library files as one script for node: the pragma line is QML's alone
-JS = "\n".join((APP / f).read_text().replace(".pragma library", "") for f in ("NewTask.js", "Status.js"))
+# The two .pragma library files, and what they import, as one script for node
+JS = windowjs.script("NewTask.js", "Status.js")
 
 
 @unittest.skipUnless(shutil.which("node"), "needs node, to run the window's JavaScript")

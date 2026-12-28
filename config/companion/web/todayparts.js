@@ -22,9 +22,9 @@ const state = t => t.plan_ready ? "plan" : t.ready ? "ready" : t.waiting ? "wait
 const ORDER = { waiting: 0, plan: 1, ready: 2 };
 
 // The tasks (taskstatus.js model: Tasks' rows) due by today, and what waits for the user among them all, each once
-export function ownTasks(m, Status) {
+export function ownTasks(m, Status, Order) {
   // (one ticked in the Tasks view is still open to its Status.js there, till that view changes: taskstatus.js row)
-  const left = rows => rows.filter(t => !(t.shownDone ?? t.done)).sort(Status.byDue), now = m.now;
+  const left = rows => rows.filter(t => !(t.shownDone ?? t.done)).sort(Order.byDue), now = m.now;
   const needs = t => Status.later(t, now) ? "" : state(t);
   const row = t => ({ id: t.id, number: t.number, title: t.title, due: t.due || "", overdue: t.overdue, list: t.list });
   return { tasks: left(Status.current(m.rows, m.lists)).filter(t => t.due && t.due.slice(0, 10) <= m.today && !needs(t)).map(row),

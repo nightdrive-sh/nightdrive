@@ -1,4 +1,7 @@
 .pragma library
+.import "Nest.js" as Nest
+.import "Order.js" as Order
+.import "Search.js" as Search
 
 // Companion's page imports this file as it is (config/companion/lib/sharedjs.py, #4198): plain JavaScript, no QML.
 // What Tasks shows of a task's Claude session, and which tasks a view has. Pure functions over cli.py's rows
@@ -333,7 +336,7 @@ function children(task, tasks) {
     const inner = tasks.filter(t => t.parent && t.parent === task.id)
                        .map(t => loose[t.id] ? Object.assign({}, t, { unsettled: true, inner: children(t, tasks) }) : t)
                        .sort((a, b) => (a.done - b.done) || (!!b.unsettled - !!a.unsettled)
-                                       || cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+                                       || Order.cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
     return { total: inner.length, done: inner.filter(t => t.done && !t.unsettled).length, tasks: inner }
 }
 
@@ -372,7 +375,7 @@ function openInside(task, tasks) {
         level = next
     }
     // In the page's order (children's), for the question that names the first of them
-    return out.sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+    return out.sort((a, b) => Order.cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
 }
 
 // Ctrl+D on the marked tasks (#4084, TaskEdits.toggleDoneAll): the open ones not inside another marked one (tops) are
@@ -414,7 +417,7 @@ function projectRow(l) {
 function archivedRows(lists, tasks) {
     return counted(lists.filter(l => l.archived), tasks)
         .map(l => Object.assign(projectRow(l), { at: l.archived_at || "" }))
-        .sort((a, b) => cmp(b.at, a.at) || cmp(a.name.toLowerCase(), b.name.toLowerCase()))
+        .sort((a, b) => Order.cmp(b.at, a.at) || Order.cmp(a.name.toLowerCase(), b.name.toLowerCase()))
 }
 
 // The sidebar's projects (#3908): none pinned, or a few projects, all of them in their order (ordered: the pinned
@@ -481,8 +484,8 @@ function sources(tasks, lists, states, today, now, fold, quickCount) {
     const rows = [
         { kind: "needs", name: "Needs you", glyph: "bell-dot", count: tasks.filter(t => needsYou(t, states[t.id] || {}, now)).length },
         { kind: "running", name: "Running", glyph: "activity", count: tasks.filter(t => running(t, states[t.id] || {})).length },
-        { kind: "today", name: "Today", glyph: "sun", count: ownRows(open.filter(t => t.due && t.due.slice(0, 10) <= today)) },
-        { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: ownRows(open.filter(t => t.due)) }
+        { kind: "today", name: "Today", glyph: "sun", count: Nest.ownRows(open.filter(t => t.due && t.due.slice(0, 10) <= today)) },
+        { kind: "upcoming", name: "Upcoming", glyph: "calendar", count: Nest.ownRows(open.filter(t => t.due)) }
     ]
     // Quick tasks (#4489) under Needs you: a notification's Later and the steps of the user's own, from QuickData. Only
     // where the window gives their count: Companion's view has none yet (#4493)
@@ -513,13 +516,13 @@ function shown(view, tasks, states, today, now, lists) {
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
             .sort((a, b) => ((states[a.id].since || Infinity) - (states[b.id].since || Infinity)) || (a.number || 0) - (b.number || 0))
-    if (view.kind === "today") return current(tasks, lists).filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
+    if (view.kind === "today") return current(tasks, lists).filter(t => t.due && t.due.slice(0, 10) <= today).sort(Order.byDue)
     if (view.kind === "upcoming") return byDay(current(tasks, lists).filter(t => t.due), today)
-    if (view.kind === "search") return found(tasks, view.query)
+    if (view.kind === "search") return Search.found(tasks, view.query)
     // A project under the same headings as Upcoming (Jari, #3881), and those without a due last, in the user's order
     const mine = ownTasks(tasks).filter(t => t.list_id === view.id)
     return byDay(mine.filter(t => t.due), today)
-        .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
+        .concat(mine.filter(t => !t.due).sort(Order.byDue).map(t => Object.assign({}, t, { section: "No due" })))
 }
 
 // Whether every one of these tasks is no more (trashed, here or elsewhere): a menu open on them closes (#6122)
@@ -527,62 +530,9 @@ function gone(ts, tasks) {
     return ts.length > 0 && !ts.some(t => tasks.some(x => x.id === t.id))
 }
 
-// How many rows of their own Today's or Upcoming's tasks make (nest): the sidebar's count as the heading's (#4120)
-function ownRows(rows) {
-    const here = {}
-    for (const r of rows) here[r.id] = true
-    return rows.filter(r => !(r.parent && here[r.parent] && r.parent !== r.id)).length
-}
-
-// Every list view, a project's, Today, Upcoming and the search (#4120, #4175): a row with open tasks inside has their
-// count as a chip (InnerChip), and while it is open (open: {id: true}, InnerFold.qml) all its open inner tasks are
-// rows under it, indented, the view's or not; done ones are only in the count. A row with one of its tasks above it in
-// the view (its parent, or that one's parent) isn't a row of its own but goes under that one, so it isn't shown twice.
-// One whose tasks aren't in the view stays a row of its own and names the task it is in (`inside`). Every row gets
-// its `depth` and `nested`, the number of open tasks under it; an inner row takes its parent's heading (`section`), so
-// Upcoming's days stay in one piece, and keeps its own in `ownSection` for its due (dueText). Other views are as they were
-// In the search nothing found stays out of sight (#6185): one goes under its task only where the tasks between are open,
-// else it is a row of its own with its `inside`. Nothing is opened for it, so the folds are as they were after the search
-const NESTED_VIEWS = { list: true, today: true, upcoming: true, search: true }
-function nest(rows, view, tasks, open) {
-    if (!view || !NESTED_VIEWS[view.kind]) return rows
-    const here = {}, byId = {}, kids = {}
-    for (const r of rows) here[r.id] = r
-    for (const t of tasks) byId[t.id] = t
-    for (const t of tasks) if (t.parent && t.parent !== t.id && !t.done) (kids[t.parent] = kids[t.parent] || []).push(t)
-    for (const id in kids) kids[id].sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
-    const finds = view.kind === "search"
-    // Under a task of the view, through open ones only: a done one between them isn't opened, and would hide it
-    function under(r) {
-        if (r.done || r.exact) return false
-        let p = r.parent
-        for (let n = 0; p && p !== r.id && n < 50; n++) {
-            const up = byId[p]
-            if (!up || up.done || (finds && !(open && open[p]))) return false
-            if (here[p]) return true
-            p = up.parent
-        }
-        return false
-    }
-    const out = [], seen = {}
-    function put(r, depth, section) {
-        if (seen[r.id]) return
-        seen[r.id] = true
-        const inner = kids[r.id] || []
-        const row = Object.assign({}, here[r.id] || r, { depth: depth, nested: inner.length })
-        if (depth && section !== undefined && section !== row.section) { row.ownSection = row.section || ""; row.section = section }
-        const up = !depth && r.parent ? byId[r.parent] : null
-        if (up) row.inside = { number: up.number || 0, title: up.title || "" }
-        out.push(row)
-        if (open && open[r.id]) for (const k of inner) put(k, depth + 1, row.section)
-    }
-    for (const r of rows) if (!under(r)) put(r, 0, r.section)
-    return out
-}
-
 // Upcoming's headings, for a project's tasks too: Overdue, the next days by name, then Later (section)
 function byDay(dated, today) {
-    return lateFirst(dated.sort(byDue)).map(t => Object.assign({}, t, {
+    return lateFirst(dated.sort(Order.byDue)).map(t => Object.assign({}, t, {
         section: t.overdue ? "Overdue" : days(today, t.due.slice(0, 10)) < UPCOMING_DAYS ? dayHeading(today, t.due.slice(0, 10)) : "Later"
     }))
 }
@@ -593,47 +543,10 @@ function dayHeading(today, day) {
     return n <= 0 ? "Today" : n === 1 ? "Tomorrow" : WEEKDAYS[new Date(day + "T12:00").getDay()]
 }
 
-// A project's tasks, and Today's: the soonest due first (an overdue one before them all). Jari 29.11.: a due says what
-// comes next better than an order kept by hand. Those due at the same time (the same day without a time, or the same
-// day and time) are in the user's own order (#3941), and those without a due come after them in it (order.py: ⌥↑ ⌥↓
-// and a drag, Reorder.qml), as the old window's list. Among them priority first (#4871): high, normal, low, or the tier a
-// move put a task in (rank, lib/order.py), so one dragged by hand stays where it was dropped
-function rank(t) { return t.rank === undefined ? 1 : t.rank }
-function byDue(a, b) {
-    if (!!a.due !== !!b.due) return a.due ? -1 : 1
-    return (a.due && b.due ? a.due.localeCompare(b.due) : 0) || rank(a) - rank(b) || cmp(a.order, b.order)
-        || (a.number || 0) - (b.number || 0)
-}
-
-// The search (/, ⌘F, `tasks search`): every word in the title or the note, as `tasks list --query` (cli.py) and
-// Claude's search find them, or a number (#42 or 42). Every project's, done ones too, under their project's name
-// (`section`), the open first and Done last. A number alone is that task (`exact`, #6185): it comes first, a done one
-// too, and its project's others after it, before those that only mention the number
-function words(query) { return (query || "").toLowerCase().split(/\s+/).filter(w => w) }
-function matches(t, ws) {
-    const text = (t.title + "\n" + (t.note || "")).toLowerCase()
-    return ws.every(w => text.indexOf(w) >= 0 || (/^#?\d+$/.test(w) && t.number === parseInt(w.replace("#", ""))))
-}
-function found(tasks, query) {
-    const ws = words(query)
-    if (!ws.length) return []
-    const number = ws.length === 1 && /^#?\d+$/.test(ws[0]) ? parseInt(ws[0].replace("#", "")) : 0
-    const asked = number ? tasks.find(t => t.number === number) : null
-    const hit = tasks.filter(t => t !== asked && matches(t, ws)).map(t => Object.assign({}, t, { section: t.done ? "Done" : t.list }))
-    // Its project's heading comes first with it, so that no project has two
-    const first = asked ? [Object.assign({}, asked, { section: asked.list, exact: true })] : []
-    const far = t => asked && t.list === asked.list ? 0 : 1
-    const open = hit.filter(t => !t.done).sort((a, b) => far(a) - far(b) || a.list.localeCompare(b.list) || byDue(a, b))
-    return first.concat(open, hit.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")))
-}
-
 // Late ones together at the top: a timed one from this morning sorts after today's all-day ones otherwise
 function lateFirst(rows) { return rows.filter(t => t.overdue).concat(rows.filter(t => !t.overdue)) }
 
 function days(today, day) { return Math.round((new Date(day + "T12:00") - new Date(today + "T12:00")) / 86400000) }
-
-// The list's own order (order.py's key: a number or a string), as Python sorts it
-function cmp(a, b) { return a === b ? 0 : a === undefined || a === null ? 1 : b === undefined || b === null ? -1 : a < b ? -1 : 1 }
 
 // The line under a title: why it waits, Claude's last line when there is a session, else the note's first line of words.
 // A run's closing line (the user's CLAUDE.md asks for "✅ Valmis: #N" last; a run may write "✅ #N valmis: what's left")
@@ -663,7 +576,7 @@ function subline(task, st) {
 function dueText(task, kind) {
     const label = task.due_label || ""
     if (!label || task.overdue) return label
-    // An inner task under its own task's heading of another day (nest, #4120): its whole due
+    // An inner task under its own task's heading of another day (Nest.js, #4120): its whole due
     if (task.ownSection !== undefined) return label
     const section = task.section || ""
     const dayShown = kind === "today"

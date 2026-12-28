@@ -94,7 +94,7 @@ export function projectTag(list) {
   return `<span class="tk-tag">${glyph(list.icon || "folder", "", list.color ? `color:${list.color}` : "")}${esc(list.name)}</span>`;
 }
 
-// The task it is in, where that isn't in the view (Status.nest): "In #4061 Companion …"
+// The task it is in, where that isn't in the view (Nest.nest): "In #4061 Companion …"
 function insideText(p) {
   if (!p) return "";
   const t = p.title.length > 40 ? p.title.slice(0, 39).trim() + "…" : p.title;

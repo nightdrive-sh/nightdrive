@@ -7,6 +7,9 @@
 import { data, dueLabel, isoDay, old, overdue, ticked } from "./taskdata.js";
 
 export const Status = await import("./shared/Status.js").catch(() => null);
+// Tasks inside others as rows under them, and the tasks' order: files of their own beside it (#6197)
+export const Nest = await import("./shared/Nest.js").catch(() => null);
+export const Order = await import("./shared/Order.js").catch(() => null);
 export const Kinds = await import("./shared/Kinds.js").catch(() => null);
 
 // The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it), once
@@ -104,7 +107,7 @@ export function quickRows() {
 export function shown(m, view, open, order) {
   let rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);
   if (view.kind === "needs") rs = Status.keepPlaces(rs, order);
-  return Status.nest(rs, view, m.rows, open);
+  return Nest.nest(rs, view, m.rows, open);
 }
 
 // Needs you's rows as the desktop's view opens on them (Status.shown: needsYou, byArrival; the home's Tasks tile, #4283)
@@ -118,5 +121,5 @@ export function needsRows(m) {
 export function todayRows(m) {
   const view = { kind: "today", name: "Today" };
   const rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);
-  return Status.nest(rs, view, m.rows, {}).filter(r => !r.depth);
+  return Nest.nest(rs, view, m.rows, {}).filter(r => !r.depth);
 }

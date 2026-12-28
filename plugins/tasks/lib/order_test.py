@@ -2,7 +2,7 @@
 """A list's own order (order.py, #3507): `python3 plugins/tasks/lib/order_test.py`. A move writes the moved task
 alone, a list with no room is renumbered, `tasks move` keeps an undo, and two computers that reordered the same list
 merge (merge.py) without a mess or a line in the notes. A task with a due moves only among those due at the same
-time, of any list as Today shows them, and keeps its due (#3941); the window (app/Status.js, under Node) sorts them by
+time, of any list as Today shows them, and keeps its due (#3941); the window (app/Status.js and Order.js, under Node) sorts them by
 that order."""
 
 import json
@@ -19,6 +19,7 @@ sys.path.insert(0, str(HERE))
 import order  # noqa: E402
 from ics import Task  # noqa: E402
 from merge import merge  # noqa: E402
+import windowjs  # noqa: E402
 
 
 def vtodo(uid, sort=None, created="20261120T100000Z", modified="20261123T080000Z"):
@@ -230,7 +231,7 @@ class Window(unittest.TestCase):
     """Status.shown: Today and a project by due, the same due by rank (priority, #4871), then in the user's order"""
 
     def shown(self, view, rows):
-        src = (HERE.parent / "app/Status.js").read_text(encoding="utf-8").replace(".pragma library", "")
+        src = windowjs.script("Status.js")
         prog = src + f"\nprocess.stdout.write(JSON.stringify(shown({json.dumps(view)}, {json.dumps(rows)}, {{}}, " \
             + "'2026-11-30', 0).map(t => t.title)))\n"
         p = subprocess.run([NODE, "-"], input=prog, capture_output=True, text=True, timeout=30)
@@ -260,7 +261,7 @@ class Window(unittest.TestCase):
         (Companion's page showed the Finnish "ke"), Later past the week. 2026-11-30 is a Monday"""
         rows = [self.row(d, d, 0, i) for i, d in enumerate(
             ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-05", "2026-12-06", "2026-12-07"])]
-        src = (HERE.parent / "app/Status.js").read_text(encoding="utf-8").replace(".pragma library", "")
+        src = windowjs.script("Status.js")
         prog = src + f"\nprocess.stdout.write(JSON.stringify(shown({{kind: 'upcoming'}}, {json.dumps(rows)}, {{}}, " \
             + "'2026-11-30', 0).map(t => t.section)))\n"
         env = dict(os.environ, LANG="fi_FI.UTF-8", LC_ALL="fi_FI.UTF-8", TZ="Europe/Helsinki")

@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from archive_test import NODE, status  # noqa: E402
+from windowjs import NODE, status  # noqa: E402
 
 SID = "4303aaaa-1111-2222-3333-444444444444"
 GIT = ["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]

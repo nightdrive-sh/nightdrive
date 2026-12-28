@@ -9,7 +9,7 @@ import { sessionsKnown, store, subscribe } from "./api.js";
 import { data as inbox, onInbox, seenHere, senderShort } from "./inboxdata.js";
 import { hostName, onOff } from "./off.js";
 import { data as tasks, edited, isoDay, onTasks } from "./taskdata.js";
-import { model, onLive, quickRows, Status } from "./taskstatus.js";
+import { model, onLive, Order, quickRows, Status } from "./taskstatus.js";
 import { onEvents, onlyKept, source as events, trouble } from "./todayevents.js";
 import { day as dayOf } from "./todaydata.js";
 import * as P from "./todayparts.js";
@@ -64,7 +64,7 @@ export const refresh = () => ask();
 
 const ownTasks = () => {
   const m = tasks.loaded && Status ? model() : null;
-  return m && P.ownTasks(m, Status);
+  return m && P.ownTasks(m, Status, Order);
 };
 // The inbox's list, not the archive or a search the Inbox view shows meanwhile: the last such then
 let ownInbox = null;

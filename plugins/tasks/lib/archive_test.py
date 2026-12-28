@@ -5,7 +5,6 @@ Upcoming but not the list's own view, and `tasks restore` undoes it all."""
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,18 +13,9 @@ from datetime import date
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NODE = shutil.which("node")
-
-
-def status(calls):
-    """Each [function, args…] of app/Status.js, run under Node: their results in order"""
-    src = (HERE.parent / "app/Status.js").read_text(encoding="utf-8").replace(".pragma library", "")
-    prog = src + "\nconst calls = " + json.dumps(calls) + ";\n" \
-        + "process.stdout.write(JSON.stringify(calls.map(c => eval(c[0])(...c.slice(1)))))\n"
-    p = subprocess.run([NODE, "-"], input=prog, capture_output=True, text=True, timeout=30)
-    if p.returncode:
-        raise AssertionError(p.stderr)
-    return json.loads(p.stdout)
+# -I leaves the test's own folder off the path: windowjs runs Status.js under Node
+sys.path.insert(0, str(HERE))
+from windowjs import NODE, status  # noqa: E402
 
 
 class Archive(unittest.TestCase):
@@ -97,7 +87,6 @@ class Archive(unittest.TestCase):
         self.assertEqual(titles("--view", "upcoming"), ["Two"])
         self.assertEqual(titles("--list", "Alpha", "--view", "today"), ["One"])
         self.assertEqual(sorted(titles()), ["One", "Two"])
-
 
 
 @unittest.skipUnless(NODE, "needs node to run app/Status.js")

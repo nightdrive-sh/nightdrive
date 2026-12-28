@@ -23,14 +23,14 @@ import todayview_demo  # noqa: E402
 NODE = shutil.which("node")
 NOW = "2026-12-03T13:20"
 
-# argv: the page's folder, Status.js as a module, the input; the input's `do` picks what is asked
+# argv: the page's folder, the one with Status.js and its imports as modules, the input; the input's `do` picks what is asked
 PROG = r"""
 import { readFileSync } from "node:fs";
-const P = await import("file://" + process.argv[2] + "/todayparts.js"), Status = await import("file://" + process.argv[3]);
+const P = await import("file://" + process.argv[2] + "/todayparts.js"), Status = await import("file://" + process.argv[3] + "/Status.js"), Order = await import("file://" + process.argv[3] + "/Order.js");
 const i = JSON.parse(readFileSync(process.argv[4], "utf8"));
 const addDays = (day, n) => { const [y, m, d] = day.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const out = {
-  own: () => P.ownTasks({ rows: i.rows, lists: i.lists, today: i.now.slice(0, 10), now: i.now }, Status),
+  own: () => P.ownTasks({ rows: i.rows, lists: i.lists, today: i.now.slice(0, 10), now: i.now }, Status, Order),
   words: () => i.reviews.map(r => P.words(P.parts({ today: r.events, tomorrow: [] }, r))),
   parts: () => P.parts(i.day, i.review, n => (i.taken || []).includes(n)).map(p => [p.key, p.rows.length, p.count, p.error]),
   changed: () => { const e = new Map(i.edited.map(x => [x, 1])), r = P.changed(i.review, i.own, e, new Set(i.gone || []));
@@ -60,9 +60,12 @@ class TodayParts(unittest.TestCase):
 
     def node(self, **given):
         with tempfile.TemporaryDirectory() as tmp:
-            files = [Path(tmp) / n for n in ("p.mjs", "Status.mjs", "in.json")]
-            for f, words in zip(files, (PROG, sharedjs.served("shared/Status.js"), json.dumps(given))):
-                f.write_bytes(words) if isinstance(words, bytes) else f.write_text(words)
+            files = [Path(tmp) / "p.mjs", Path(tmp), Path(tmp) / "in.json"]
+            files[0].write_text(PROG)
+            files[2].write_text(json.dumps(given))
+            (Path(tmp) / "package.json").write_text('{"type": "module"}')
+            for name in ("Status.js", "Order.js", "Search.js", "Nest.js"):
+                (Path(tmp) / name).write_bytes(sharedjs.served("shared/" + name))
             out = subprocess.run([NODE, files[0], HERE.parent / "web", *files[1:]], capture_output=True, text=True,
                                  env={"PATH": os.environ.get("PATH", ""), "TZ": "Europe/Helsinki"})
         self.assertEqual(out.returncode, 0, out.stderr)

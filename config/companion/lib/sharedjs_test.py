@@ -84,11 +84,13 @@ class Module(unittest.TestCase):
     def test_node_imports_them_as_the_window_uses_them(self):
         with tempfile.TemporaryDirectory() as d:
             for name in sharedjs.FILES:
-                with open(os.path.join(d, os.path.basename(name).replace(".js", ".mjs")), "wb") as f:
+                with open(os.path.join(d, os.path.basename(name)), "wb") as f:
                     f.write(sharedjs.served(name))
+            with open(os.path.join(d, "package.json"), "w") as f:
+                f.write('{"type": "module"}')
             prog = """
-            const S = await import(process.argv[1] + "/Status.mjs"), K = await import(process.argv[1] + "/Kinds.mjs");
-            const N = await import(process.argv[1] + "/NewTask.mjs"), G = await import(process.argv[1] + "/glyphs.mjs");
+            const S = await import(process.argv[1] + "/Status.js"), K = await import(process.argv[1] + "/Kinds.js");
+            const N = await import(process.argv[1] + "/NewTask.js"), G = await import(process.argv[1] + "/glyphs.js");
             const t = { id: "a", done: false, ready: true, session: "", due: "" };
             const st = S.state(t, [], {}, {});
             console.log(JSON.stringify([st.kind, S.needsYou(t, st, "2026-12-02T12:00"), K.label("bug"),
@@ -103,10 +105,13 @@ class Module(unittest.TestCase):
         """The task page gave Status.duration the model's now, cli.py's "YYYY-MM-DDTHH:MM": "Working · NaN h" (#4988).
         A time that isn't ms gives "", and the page says only Working"""
         with tempfile.TemporaryDirectory() as d:
-            with open(os.path.join(d, "Status.mjs"), "wb") as f:
-                f.write(sharedjs.served("shared/Status.js"))
+            for name in ("Status.js", "Order.js", "Search.js", "Nest.js"):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(sharedjs.served("shared/" + name))
+            with open(os.path.join(d, "package.json"), "w") as f:
+                f.write('{"type": "module"}')
             prog = """
-            const S = await import(process.argv[1] + "/Status.mjs");
+            const S = await import(process.argv[1] + "/Status.js");
             const at = Date.UTC(2026, 11, 10, 9, 0);
             console.log(JSON.stringify([S.duration(at, at + 180000), S.duration(at, at + 3900000),
                 S.duration(at, "2026-12-10T11:03"), S.duration("20261210T070522Z", at), S.duration(0, at),

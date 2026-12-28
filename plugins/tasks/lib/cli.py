@@ -149,7 +149,7 @@ def row(lst, task, now, marks=None):
 
 def by_due(r):
     """The soonest due first, those without one last; the same due by priority (#4871), then in the user's order
-    (order.py, #3941), as the window's Status.byDue: a tie (made in the same second) by number, as there"""
+    (order.py, #3941), as the window's Order.byDue: a tie (made in the same second) by number, as there"""
     return (r["due"] is None, r["due"] or "", r["rank"], r["order"], r["number"] or 0, r["created"] or "", r["id"])
 
 

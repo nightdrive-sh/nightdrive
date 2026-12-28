@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Which tasks have their inner tasks open under them in the list views (#4120, #4175, Status.nest): a click on a row's
+// Which tasks have their inner tasks open under them in the list views (#4120, #4175, Nest.nest): a click on a row's
 // count (0/8) or Space on the picked row opens or closes it. Kept by task id for the window's life (and over a QML
 // reload), so it stays as left when the view changes and back.
 Item {

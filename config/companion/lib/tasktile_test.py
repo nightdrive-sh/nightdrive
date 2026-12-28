@@ -30,6 +30,7 @@ PROG = r"""
 import { readFileSync } from "node:fs";
 const dir = process.argv[1], input = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const S = await import(dir + "/shared/Status.js");
+const N = await import(dir + "/shared/Nest.js");
 const D = await import(dir + "/taskdata.js"), P = await import(dir + "/taskstatus.js");
 const out = {};
 
@@ -48,7 +49,7 @@ function desktop(live) {
                         input.cli.now, input.cli.lists).map(t => [t.number, S.labelWith(states[t.id])]);
   // Today's top rows, as its window shows them with nothing opened: what the tile has on Today (#4987)
   const td = { kind: "today", name: "Today" };
-  const today = S.nest(S.shown(td, rows, states, input.cli.now.slice(0, 10), input.cli.now, input.cli.lists),
+  const today = N.nest(S.shown(td, rows, states, input.cli.now.slice(0, 10), input.cli.now, input.cli.lists),
                        td, rows, {}).filter(t => !t.depth).map(t => t.number);
   return { needs, today };
 }

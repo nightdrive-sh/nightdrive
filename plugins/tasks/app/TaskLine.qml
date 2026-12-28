@@ -41,7 +41,7 @@ Item {
     property bool seeable: false      // Needs you's row of a reply or a broken turn: Seen takes it out (#4941)
     signal seen()
     property bool landing: false      // its Land runs: the button turns
-    property int depth: 0             // under its task (Status.nest, #4120): indented
+    property int depth: 0             // under its task (Nest.nest, #4120): indented
     property int nested: 0            // its open tasks inside: its count is a chip that opens or closes them
     property bool expanded: false
     signal toggleInner()
@@ -57,7 +57,7 @@ Item {
         const r = ls[0].repo || ""
         return r && (ls[0].land_word || "").endsWith(" · " + r) ? r : ""
     }
-    // Its task, where that isn't in the view (Status.nest): "In #4061 Companion …"
+    // Its task, where that isn't in the view (Nest.nest): "In #4061 Companion …"
     readonly property string insideText: {
         const p = task.inside
         if (!p) return ""

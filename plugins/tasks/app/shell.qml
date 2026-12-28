@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "Nest.js" as Nest
 import "Status.js" as Status
 
 // Tasks (PLAN.md): the tasks Claude works on. The sidebar picks a view (Needs you, Today, a project, Done), its
@@ -143,9 +144,9 @@ ShellRoot {
             const key = ids.length ? viewKey : ""
             if (key !== kept.key || ids.join("\n") !== kept.ids.join("\n")) kept = { key: key, ids: ids }
         }
-        // A task's open inner tasks under it, open from its count (Status.nest, InnerFold, #4120, #4175)
-        readonly property var shown: arranged || Status.nest(viewRows
-                                                     .filter(t => !kindFilter || t.kind === kindFilter), view, tasks, innerFold.open)
+        // A task's open inner tasks under it, open from its count (Nest.nest, InnerFold, #4120, #4175)
+        readonly property var shown: arranged || Nest.nest(viewRows
+                                                   .filter(t => !kindFilter || t.kind === kindFilter), view, tasks, innerFold.open)
         InnerFold { id: innerFold; app: win }
         readonly property var inners: innerFold     // TaskKeys' Space
         function arrange(rows, index) { arranged = rows; current = index; keys = true }

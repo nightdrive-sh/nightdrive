@@ -15,7 +15,9 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-STATUS = HERE.parent / "app" / "Status.js"
+# -I leaves the test's own folder off the path: windowjs runs Status.js under Node
+sys.path.insert(0, str(HERE))
+import windowjs  # noqa: E402
 
 
 class WaitsFor(unittest.TestCase):
@@ -92,7 +94,7 @@ class WaitsFor(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "node runs Status.js")
     def test_window_state(self):
-        src = STATUS.read_text().replace(".pragma library", "")
+        src = windowjs.script("Status.js")
         js = src + """
 const t = { id: "a", ready: true, done: false, waits_for: [12, 13], session: "" };
 const st = state(t, [], {}, {});

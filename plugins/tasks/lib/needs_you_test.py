@@ -7,7 +7,6 @@ run here under Node; `tasks seen` and the rows' seen are cli.py's."""
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,20 +14,11 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-STATUS = HERE.parent / "app/Status.js"
-NODE = shutil.which("node")
+# -I leaves the test's own folder off the path: windowjs runs Status.js under Node
+sys.path.insert(0, str(HERE))
+from windowjs import NODE, status  # noqa: E402
+
 NOW = "2026-11-30T09:30"
-
-
-def status(calls):
-    """Each [function, args…] of Status.js, run under Node: their results in order"""
-    src = STATUS.read_text(encoding="utf-8").replace(".pragma library", "")
-    prog = src + "\nconst calls = " + json.dumps(calls) + ";\n" \
-        + "process.stdout.write(JSON.stringify(calls.map(c => eval(c[0])(...c.slice(1)))))\n"
-    p = subprocess.run([NODE, "-"], input=prog, capture_output=True, text=True, timeout=30)
-    if p.returncode:
-        raise AssertionError(p.stderr)
-    return json.loads(p.stdout)
 
 
 def task(**kw):

@@ -9,9 +9,9 @@ import sys
 import unittest
 from pathlib import Path
 
-# -I leaves the test's own folder off the path: archive_test runs Status.js under Node
+# -I leaves the test's own folder off the path: windowjs runs Status.js under Node
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from archive_test import NODE, status  # noqa: E402
+from windowjs import NODE, status  # noqa: E402
 
 P = {"id": "p", "number": 1, "done": False}
 C = {"id": "c", "number": 2, "parent": "p", "done": False}
@@ -49,7 +49,7 @@ class InsideDone(unittest.TestCase):
         rows = status([["shown", {"kind": "list", "id": "l"}, tasks, {}, "2026-12-09", None, "", []]])[0]
         self.assertEqual(sorted(r["number"] for r in rows), [2, 3])
         # And nest() names the done task it is in
-        nested = status([["nest", rows, {"kind": "list", "id": "l"}, tasks, {}]])[0]
+        nested = status([["Nest.nest", rows, {"kind": "list", "id": "l"}, tasks, {}]])[0]
         two = next(r for r in nested if r["number"] == 2)
         self.assertEqual(two["inside"]["number"], 1)
 
