@@ -1,7 +1,7 @@
 """`nightdrive hub setup USER@HOST|here ask on|off`: Ask Claude on the Hub's machine (#4399, #4421).
 
 On: it looks first (nothing changed there): the Hub's machine as `hub setup` wants it (remote.py's probe), systemd 250
-or newer (encrypted credentials), Claude Code installed there for its user (~/.local/bin/claude), this computer joined
+or newer (encrypted credentials), Claude Code installed there for its user (~/.local/share/claude/versions), this computer joined
 to a Hub and Claude Code here. It says what it will do and asks; after a yes:
   - copies this checkout's tracked files to ~/.local/share/nightdrive/hub-ask/src there (the Hub's MCP server and
     the Hub client run from them; home/ beside it is the service's HOME, the copy of Tasks, Notes, Inbox and
@@ -13,7 +13,9 @@ to a Hub and Claude Code here. It says what it will do and asks; after a yes:
   - with sudo there (ssh -t, the password asked there): the unit /etc/systemd/system/nightdrive-hub-ask.service
     (unit()), enabled and started, and `tailscale serve --https=8471` to its socket.
 A system unit run as the user rather than a user unit: a user unit can load an encrypted credential only from
-systemd 256 on, and EL9 has 252. Its sandbox shows it only its own folder of the home and Claude Code, read-only.
+systemd 256 on, and EL9 has 252. Its sandbox shows it only its own folder of the home and Claude Code, read-only: the
+folder of its versions, never the link to one in ~/.local/bin, as SELinux stops systemd from binding a file into the
+empty home (claudebin.py, #6180). When it doesn't come up, started.py says why.
 
 Off: the unit stopped and removed, the token's file and the serve gone, and the folder with the copy. The token
 itself stays valid at Anthropic until it is revoked at https://claude.ai/settings/claude-code.
@@ -32,9 +34,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-sys.path.insert(0, str(REPO / "config/hub/lib"))
+sys.path[:0] = [str(HERE), str(REPO / "config/hub/lib")]
 import remote  # noqa: E402
 import settings  # noqa: E402
+import started  # noqa: E402
 
 PORT = 8471
 NAME = "nightdrive-hub-ask"
@@ -49,7 +52,7 @@ PROBE = r"""
 echo "home=$HOME"
 echo "systemd=$(systemctl --version 2>/dev/null | sed -n '1s/^systemd \([0-9]*\).*/\1/p')"
 command -v systemd-creds >/dev/null 2>&1 && echo creds=yes || echo creds=no
-[ -x "$HOME/.local/bin/claude" ] && echo claude=yes || echo claude=no
+c=no; for f in "$HOME"/.local/share/claude/versions/[0-9]*; do [ -f "$f" ] && [ -s "$f" ] && [ -x "$f" ] && c=yes; done; echo claude=$c
 [ -f "$HOME/%s/token-set" ] && echo token=yes || echo token=no
 """ % BASE
 
@@ -91,7 +94,7 @@ def unit(user, home, python, hub, hub_id, owner, limit):
     base = "%s/%s" % (home, BASE)
     cmd = " ".join(shlex.quote(w) for w in (
         python, base + "/src/config/hub/ask/server.py", "--socket", SOCK, "--hub", hub, "--hub-id", hub_id,
-        "--owner", owner, "--claude", home + "/.local/bin/claude", "--limit", str(limit)))
+        "--owner", owner, "--claude", home + "/.local/share/claude/versions", "--limit", str(limit)))
     return """[Unit]
 Description=Nightdrive Hub's Ask Claude: Tasks, Notes, Inbox and Podcasts while your computer is off
 After=network-online.target tailscaled.service
@@ -111,7 +114,7 @@ RestartSec=10
 ProtectSystem=strict
 ProtectHome=tmpfs
 BindPaths=%(base)s
-BindReadOnlyPaths=%(home)s/.local/share/claude %(home)s/.local/bin/claude
+BindReadOnlyPaths=%(home)s/.local/share/claude
 PrivateTmp=yes
 PrivateDevices=yes
 NoNewPrivileges=yes
@@ -224,13 +227,18 @@ def answers(url):
         return False
 
 
-def wait(url):
-    end = time.monotonic() + WAIT
-    while time.monotonic() < end:
+def wait(url, ssh):
+    """None once it answers, else why it doesn't, in lines: at the end of WAIT, or as soon as it won't by waiting."""
+    end, before = time.monotonic() + WAIT, None
+    while True:
         if answers(url):
-            return True
+            return None
+        facts, log = started.look(ssh, NAME)
+        if before is None:
+            before = started.restarts(facts)
+        if started.given_up(facts, before) or time.monotonic() >= end:
+            return started.why(facts, log, NAME, url)
         time.sleep(3)
-    return False
 
 
 def on(target, limit=30, again=False, ssh=None):
@@ -301,11 +309,13 @@ def on(target, limit=30, again=False, ssh=None):
             print("\nA sudo step didn't go (above). Fix it, then run this again.")
             return code
         print("Waiting for %s to answer…" % url)
-        if not wait(url):
-            print("It doesn't answer yet. Its log there: sudo journalctl -u %s -n 30" % NAME)
+        not_yet = wait(url, ssh)
+        if not_yet:
+            print("\n".join(not_yet))
             return 1
         print("\nAsk Claude runs on the Hub's machine at %s. nightdrive hub setup %s ask off removes it." %
               (url, target))
+        print("Its first sync with the Hub goes on there: with much data, the first answers may say it isn't done yet.")
         return 0
     finally:
         ssh.close()

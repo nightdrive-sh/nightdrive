@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-JOIN_WAIT = 600     # seconds: the first join fetches everything
+JOIN_WAIT = 6 * 3600    # seconds: the first join fetches everything, in copysync.py's own thread
 
 
 def config(home):
@@ -24,6 +24,11 @@ def config(home):
     except (OSError, ValueError):
         return None
     return c if isinstance(c, dict) and c.get("url") else None
+
+
+def fits(cfg, url, want=None):
+    """Whether the copy's hub.json is joined to url (and the Hub `want`, when given)."""
+    return bool(cfg) and cfg["url"] == url.rstrip("/") and (not want or cfg.get("server") == want)
 
 
 def hub_id(url):
@@ -45,8 +50,7 @@ def ensure(home, url, want=None, env=None):
     """None when the copy is joined to url (and the Hub `want`, when given), joining it again if it isn't; else why
     not, in a line."""
     url = url.rstrip("/")
-    cfg = config(home)
-    if cfg and cfg["url"] == url and (not want or cfg.get("server") == want):
+    if fits(config(home), url, want):
         return None
     if want:
         got, why = hub_id(url)
@@ -63,7 +67,6 @@ def ensure(home, url, want=None, env=None):
         return "Couldn't join the Hub at %s: %s" % (url, e)
     out = (r.stdout + r.stderr).strip().splitlines()
     print("Joining %s: %s" % (url, out[-1] if out else "exit %d" % r.returncode), flush=True)
-    cfg = config(home)
-    if not cfg or cfg["url"] != url or (want and cfg.get("server") != want):
+    if not fits(config(home), url, want):
         return "Couldn't join the Hub at %s: %s" % (url, out[-1] if out else "exit %d" % r.returncode)
     return None

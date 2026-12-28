@@ -201,7 +201,10 @@ requests on a Unix socket behind `tailscale serve --https=8471` and lets in only
 request a connection (a body left unread must not become the next request). `turn.py` runs one `claude -p` with the
 desktop's flags, the Hub's MCP server (`config/mcp/hub.py`) and the desktop's `events.jsonl` form. `install.py` is `hub
 setup … ask on|off`; it gives the unit the Hub's address and id as this computer has them, and `joined.py` joins the
-service's copy again when its own differ (never on a restart alone, #4679). Tests: `server_test.py` (a fake Claude),
+service's copy again when its own differ (never on a restart alone, #4679). `copysync.py` syncs the copy, the first time
+in a thread beside the server; `claudebin.py` picks the newest Claude Code in `~/.local/share/claude/versions` (a folder,
+as SELinux stops systemd from binding a file into the sandbox's empty home, #6180); `started.py` says why the service
+didn't start. Tests: `server_test.py` (a fake Claude), `claudebin_test.py`,
 `install_test.py` (a fake machine), `joined_test.py` (a Hub set up again or moved), `e2e_test.py` (the real server and
 MCP tools against the Hub in memory).
 

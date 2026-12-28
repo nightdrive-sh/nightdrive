@@ -7,7 +7,7 @@ A service of its own beside the Hub (the Hub's process has no network and no Nig
 setup USER@HOST ask on` (install.py). It listens on a Unix socket that `tailscale serve --https=8471` proxies to, and
 lets in as the Hub does (nightdrive-hub's access.py): only tailscaled (root) on the socket, checked from the socket
 itself, and only the owner's Tailscale-User-Login, which tailscale serve sets itself. Its HOME holds a copy of the
-user's Tasks, Notes, Inbox and Podcasts, a Hub client like any computer (host "hub"), joined to --hub at the first start.
+user's Tasks, Notes, Inbox and Podcasts, a Hub client like any computer (host "hub"), joined to --hub at the first start (copysync.py).
 
 The requests are Companion's Ask Claude's (config/companion/lib/ask.py, protocol.md › Ask Claude), so the phone reads
 both the same way:
@@ -37,7 +37,6 @@ REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "config/companion/lib"))
 import ask  # noqa: E402  (Companion's: the same conversations, read the same way)
-import joined  # noqa: E402
 import turn  # noqa: E402
 
 TAILSCALED_UID = 0      # tailscaled runs as root; the unit has no user namespace, so it shows as 0
@@ -257,17 +256,11 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         return conn, ("tailscale", 0)
 
 
-def prepare(home, hub, hub_id=None):
-    """The service's home: the apps it syncs, and joined to the Hub `ask on` named (joined.py; its first sync fetches
-    all). None, or why it isn't: each turn tries again, and says so if it still isn't."""
-    home = Path(home)
-    plugins = home / ".cache/nightdrive/plugins"
+def prepare(home):
+    """The service's home: the apps its copy syncs."""
+    plugins = Path(home) / ".cache/nightdrive/plugins"
     plugins.parent.mkdir(parents=True, exist_ok=True)
     plugins.write_text(PLUGINS)
-    why = joined.ensure(home, hub, hub_id, env=turn.child_env(home, None))
-    if why:
-        print(why, flush=True)
-    return why
 
 
 def main(argv=None):
@@ -276,16 +269,18 @@ def main(argv=None):
     p.add_argument("--hub", required=True, help="the Hub's address, which the copy syncs with")
     p.add_argument("--hub-id", default=None, help="the Hub's id, as the computer that ran ask on syncs with it")
     p.add_argument("--owner", required=True, help="the Tailscale login let in")
-    p.add_argument("--claude", default=str(Path.home() / ".local/bin/claude"))
+    p.add_argument("--claude", default=str(Path.home() / ".local/bin/claude"),
+                   help="Claude Code, or the folder of its versions: the newest is run (claudebin.py)")
     p.add_argument("--limit", type=int, default=DAY_LIMIT, help="requests a day")
     p.add_argument("--model", default=None)
     a = p.parse_args(argv)
     home = Path.home()
-    prepare(home, a.hub, a.hub_id)
+    prepare(home)
     state = home / ".local/state/nightdrive/ask"
     state.mkdir(parents=True, exist_ok=True, mode=0o700)
     turn.seal(state)
     runner = turn.Runner(home, a.claude, state, model=a.model, hub=a.hub, hub_id=a.hub_id)
+    runner.copy.begin()     # beside the server: a big first sync would keep it from answering (#6180)
     srv = Server(a.socket, HubAsk(runner, Counter(home / ".local/state/nightdrive/hub-ask/count.json", a.limit)),
                  a.owner)
     print("Listening on %s for %s" % (a.socket, a.owner), flush=True)

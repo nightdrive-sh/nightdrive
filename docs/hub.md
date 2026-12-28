@@ -337,13 +337,15 @@ nightdrive hub setup you@server ask off
 ```
 
 `ask on` checks the machine first and lists what it will do before anything changes. That machine needs systemd 250 or
-newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https://claude.ai/install.sh | bash`).
+newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https://claude.ai/install.sh | bash`): each request runs its newest
+version there. SELinux can stay enforcing. If the service doesn't start, `ask on` says why.
 
 - **What runs:** `nightdrive-hub-ask`, a system service that runs as your user beside the Hub, not inside it. It is a Hub
   client like a computer, named `hub`, with its own copy of Tasks, Notes, Inbox and Podcasts in
   `~/.local/share/nightdrive/hub-ask/home`.
 - **Its sync:** before and after each request, with the Hub (address and id) this computer synced with when you ran
-  `ask on`. A sync that fails is said in the conversation.
+  `ask on`. A sync that fails is said in the conversation. The first one fetches everything and goes on in the
+  background; until it is done, answers say that they may miss something.
 - **What Claude may do:** a request runs `claude -p` as the desktop's Ask Claude does, but with only these tools. Claude
   can read and change, but not delete, run commands, use the web or reach Mail, Deck or devices; secrets stay hidden
   from it. In [Podcasts](../plugins/podcasts/README.md) it finds podcasts in Apple's directory, subscribes and puts

@@ -65,7 +65,12 @@ class EndToEnd(unittest.TestCase):
         root = Path(self.tmp.name)
         self.home = root / "home"
         self.home.mkdir()
-        self.claude = root / "claude"
+        # The folder of its versions, as the unit gives it: the newest is run, and an update takes the old one's place
+        self.versions = root / "versions"
+        self.versions.mkdir()
+        (self.versions / "2.1.99").write_text("#!/bin/sh\nexit 9\n")
+        (self.versions / "2.1.99").chmod(0o755)
+        self.claude = self.versions / "2.1.100"
         self.claude.write_text(FAKE_CLAUDE % PYTHON)
         self.claude.chmod(0o755)
         self.hub = testhub.TestHub()
@@ -84,7 +89,7 @@ class EndToEnd(unittest.TestCase):
                 "server.TAILSCALED_UID = os.getuid(); server.main(sys.argv[1:])" % (
                     str(HERE / "server.py"), str(HERE)))
         self.proc = subprocess.Popen([PYTHON, "-I", "-c", code, "--socket", self.sock, "--hub", self.hub.url,
-                                      "--owner", OWNER, "--claude", str(self.claude)], env=env,
+                                      "--owner", OWNER, "--claude", str(self.versions)], env=env,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     @staticmethod
@@ -127,7 +132,6 @@ class EndToEnd(unittest.TestCase):
 
     def test_a_turn_on_the_copy(self):
         self.until(lambda: os.path.exists(self.sock), "the service didn't listen")
-        self.assertTrue((self.home / ".config/nightdrive/hub.json").is_file(), "joined at the start")
         code, got = self.call("POST", "/api/ask", {"text": "Add a task"})
         self.assertEqual(code, 200, got)
         cid = got["id"]

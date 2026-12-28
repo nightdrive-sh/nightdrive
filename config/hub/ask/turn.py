@@ -8,7 +8,7 @@ toast's AskClaudeEvents.js) reads these too:
     {"type":"nightdrive_end","status":done|error|timeout|cancelled,"message":…,"at":ms}
 
 The copy of Tasks, Notes, Inbox and Podcasts is synced with the Hub before the turn (what the phone just changed) and after it
-(what Claude changed), joined to it again first when `ask on` named another (joined.py). A sync that fails is said in
+(what Claude changed), joined to it again first when `ask on` named another (copysync.py). A sync that fails is said in
 the conversation, in a line of text before Claude's answer or after it (notice()), and Claude is told of the first in
 its system prompt: else Claude would answer from an old copy, and its changes stay on the server, unseen (#4679). Each
 turn's system prompt is its own, so a resumed conversation hears of a sync that failed now, and no more of an old one
@@ -25,7 +25,8 @@ import threading
 import time
 from pathlib import Path
 
-import joined
+import claudebin
+import copysync
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -35,12 +36,13 @@ system_prompt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(system_prompt)
 
 LIMIT = 900             # seconds Claude gets for one turn (ask-claude's LIMIT)
-SYNC_WAIT = 120         # seconds a sync may take before the turn goes on without it
 SERVER = "nightdrive"   # the tools are mcp__nightdrive__*, as on the desktop
 # The apps the copy syncs, the most (apps.rules: not Snippets, whose texts a desktop types, #4575); the plugins of
 # server.PLUGINS among them make Notes', Inbox's and Podcasts' rules want their folders
 APPS = "tasks notes inbox podcasts"
 HOST = "hub"            # the copy's name where a device's name goes (an Inbox message's, a conflict's copy)
+FIRST_NOTICE = ("The first sync with the Hub is still under way, so this answer may miss some of your Tasks, Notes, Inbox "
+                "and Podcasts. Ask again in a while.\n")
 CREDENTIAL = "claude-token"     # LoadCredentialEncrypted='s name (install.py)
 
 SYSTEM = ("You run on the user's Nightdrive Hub, a small always-on server, while their computer is off: they asked "
@@ -100,7 +102,11 @@ def mcp_config(cid):
 
 
 def unsynced(why):
-    """The system prompt's line for a turn whose sync before it failed."""
+    """The system prompt's line for a turn whose sync before it failed, or whose first sync isn't done."""
+    if why == copysync.FIRST:
+        return (" The first sync with the Hub is still under way, so some of their Tasks, Notes, Inbox and Podcasts may be "
+                "missing here, and what you change reaches their devices only once it is done. They see this too; when "
+                "you don't find something, say it may not have come yet.")
     return (" Syncing with the Hub failed just before this request (%s), so their Tasks, Notes, Inbox and Podcasts here "
             "may be out of date, and what you change reaches their devices only once it syncs. They see this too; mention it "
             "only when it matters to the answer." % why)
@@ -141,12 +147,14 @@ def ended(events):
 
 
 class Runner:
-    """Runs one turn at a time in a thread of the server. claude: Claude Code's path; home: the service's HOME."""
+    """Runs one turn at a time in a thread of the server. claude: Claude Code's path, or the folder
+    of its versions (claudebin.py); home: the service's HOME."""
 
     def __init__(self, home, claude, state_dir, model=None, limit=LIMIT, hub=None, hub_id=None):
         self.home, self.claude, self.dir = Path(home), str(claude), Path(state_dir)
         self.model, self.limit = model, limit
-        self.hub, self.hub_id = hub, hub_id     # what `ask on` named (server.py's --hub, --hub-id)
+        # hub, hub_id: what `ask on` named (server.py's --hub, --hub-id)
+        self.copy = copysync.Copy(home, hub, hub_id, lambda cid: child_env(self.home, cid))
         self.lock = threading.Lock()
         self.proc = None
         self.thread = None
@@ -156,7 +164,10 @@ class Runner:
         """For `podcasts suggest` (Companion's podcastsuggest.py, #5742): the copy's podcasts, and Claude with its token,
         found in PATH as on a computer"""
         env = child_env(self.home, None)
-        env["PATH"] = os.path.dirname(self.claude) + os.pathsep + env["PATH"]
+        try:
+            env["PATH"] = os.path.dirname(claudebin.current(self.claude, self.home)) + os.pathsep + env["PATH"]
+        except OSError:
+            pass        # none there: the search says it didn't find it
         tok = token()
         if tok:
             env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
@@ -166,21 +177,8 @@ class Runner:
         return self.thread is not None and self.thread.is_alive()
 
     def sync(self, cid=None):
-        """One sync of the copy with the Hub: None when it went, else why not in a line (the turn goes on with the
-        copy as it is)."""
-        if self.hub:
-            why = joined.ensure(self.home, self.hub, self.hub_id, env=child_env(self.home, None))
-            if why:
-                return why
-        cmd = [sys.executable, str(REPO / "config/hub/lib/cli.py"), "sync", "--quiet", "--json"]
-        try:
-            r = subprocess.run(cmd, env=child_env(self.home, cid), cwd=str(self.home), timeout=SYNC_WAIT,
-                               stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        except subprocess.TimeoutExpired:
-            return "it took over %d seconds" % SYNC_WAIT
-        except (OSError, subprocess.SubprocessError) as e:
-            return str(e)
-        return sync_failure(r.returncode, r.stdout, r.stderr)
+        """copysync.Copy.sync: None when the copy is as the Hub is, else why not in a line"""
+        return self.copy.sync(cid)
 
     def start(self, cid, prompt, name=None, resumed=False):
         """Writes the turn's first line and starts it; False while one runs."""
@@ -210,7 +208,8 @@ class Runner:
         before = self.sync(cid)
         if before:
             with open(ev, "ab") as f:
-                f.write(notice("Couldn't sync with the Hub first, so this answer may come from an older copy of "
+                f.write(notice(FIRST_NOTICE if before == copysync.FIRST else
+                               "Couldn't sync with the Hub first, so this answer may come from an older copy of "
                                "Tasks, Notes, Inbox and Podcasts: %s\n" % before))
             start = ev.stat().st_size
         status, message = "error", ""
@@ -219,7 +218,8 @@ class Runner:
             mcp.write_text(json.dumps(mcp_config(cid)))
             os.chmod(str(mcp), 0o600)
             env = child_env(self.home, cid)
-            own = system_prompt.unrecorded(self.claude, env)    # before the lock, which cancel() takes
+            claude = claudebin.current(self.claude, self.home)
+            own = system_prompt.unrecorded(claude, env)    # before the lock, which cancel() takes
             tok = token()
             if tok:
                 env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
@@ -227,7 +227,7 @@ class Runner:
                 with self.lock:
                     if self.cancelled:
                         raise _Cancelled()
-                    self.proc = subprocess.Popen([self.claude] +
+                    self.proc = subprocess.Popen([claude] +
                                                  flags(cid, resumed, name, str(mcp), self.model,
                                                        unsynced(before) if before else "", own) +
                                                  ["--", prompt], cwd=str(self.home), env=env, stdout=out,
@@ -274,28 +274,6 @@ class Runner:
 
 class _Cancelled(Exception):
     pass
-
-
-def sync_failure(code, out, err):
-    """None for a sync that went (`hub sync --quiet --json`), else why not. Nothing printed and 0: another sync held
-    the lock, which syncs the same."""
-    try:
-        st = json.loads(out)
-    except ValueError:
-        st = None
-    if isinstance(st, dict) and st.get("state") in ("ok", None) and not code:
-        return None
-    if isinstance(st, dict) and st.get("state") == "offline":
-        return "the Hub is out of reach (%s)" % (st.get("error") or "")
-    if isinstance(st, dict) and st.get("state") == "hub_changed":
-        return ("another Hub answers at %s (its id changed): once your computer has joined it, run nightdrive hub "
-                "setup … ask on again there" % st.get("url"))
-    if isinstance(st, dict) and st.get("error"):
-        return str(st["error"])[:300]
-    if not code and not out.strip():
-        return None
-    lines = [ln for ln in (err or "").splitlines() if ln.strip()]
-    return (lines[-1][:300] if lines else "exit %d" % code)
 
 
 def last_line(path):

@@ -4,7 +4,9 @@ is seen to go, and neither the log nor the unit holds the token.
 
     .github/ci/check.py --test config/hub/ask/install_test.py
 """
+import contextlib
 import faulthandler
+import io
 import json
 import os
 import shutil
@@ -13,10 +15,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import install  # noqa: E402
+import started  # noqa: E402
 
 TOKEN = "sk-ant-oat01-" + "x" * 40
 STATUS = {"BackendState": "Running", "Self": {"DNSName": "hub.tail1.ts.net.", "UserID": 1, "Tags": None},
@@ -71,9 +75,10 @@ class InstallTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         self.home = root / "there"
-        (self.home / ".local/bin").mkdir(parents=True)
+        versions = self.home / ".local/share/claude/versions"
+        versions.mkdir(parents=True)
         (self.home / "run").mkdir(mode=0o700)
-        claude = self.home / ".local/bin/claude"
+        claude = self.claude = versions / "2.1.358"
         claude.write_text("#!/bin/sh\n")
         claude.chmod(0o755)
         bin_ = root / "bin"
@@ -93,7 +98,7 @@ class InstallTest(unittest.TestCase):
         self.saved = {k: os.environ.get(k) for k in ("XDG_CONFIG_HOME", "XDG_STATE_HOME")}
         os.environ["XDG_CONFIG_HOME"] = str(conf)
         os.environ["XDG_STATE_HOME"] = str(root / "state")
-        self.patch = {"new_token": lambda: TOKEN, "wait": lambda url: True}
+        self.patch = {"new_token": lambda: TOKEN, "wait": lambda url, ssh: None}
         self.old = {k: getattr(install, k) for k in self.patch}
         for k, v in self.patch.items():
             setattr(install, k, v)
@@ -133,6 +138,11 @@ class InstallTest(unittest.TestCase):
         self.assertIn("--hub https://hub.tail1.ts.net:8470 --hub-id s", unit)
         self.assertIn("LoadCredentialEncrypted=claude-token:" + install.CRED, unit)
         self.assertIn("ProtectHome=tmpfs", unit)
+        # Only folders are bound into the empty home: SELinux stops systemd from making a file there (#6180)
+        binds = [w for ln in unit.splitlines() if ln.startswith(("BindPaths=", "BindReadOnlyPaths="))
+                 for w in ln.split("=", 1)[1].split()]
+        self.assertEqual([b for b in binds if not Path(b).is_dir()], [], unit)
+        self.assertIn("--claude %s/.local/share/claude/versions " % self.home, unit)
 
         # Again: the code and unit renewed, the token kept
         self.log.write_text("")
@@ -147,7 +157,7 @@ class InstallTest(unittest.TestCase):
         self.assertFalse(base.exists())
 
     def test_fixes_before_anything(self):
-        (self.home / ".local/bin/claude").unlink()
+        self.claude.write_text("")      # an update that broke off
         self.assertEqual(install.on("jari@hub", ssh=self.machine), 1)
         self.assertFalse((self.home / install.BASE).exists())
         self.assertEqual(self.log.read_text().count("sudo"), 0)
@@ -164,6 +174,42 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(install.on("jari@hub", ssh=self.machine), 1)
         self.assertEqual(self.machine.commands, [])
         self.assertEqual(self.log.read_text().count("sudo"), 0)
+
+    def test_says_why_it_does_not_start(self):
+        """What `ask on` says when the service doesn't come up (#6180), from systemd's own words there"""
+        log = ["nightdrive-hub-ask.service: Failed to set up mount namespacing: /home/jari/x: Permission denied",
+               "nightdrive-hub-ask.service: Failed at step NAMESPACE spawning /usr/bin/python3: Permission denied",
+               "nightdrive-hub-ask.service: Main process exited, code=exited, status=226/NAMESPACE",
+               "nightdrive-hub-ask.service: Failed with result 'exit-code'."]
+
+        def there(active, sub, restarts, lines=log):
+            """restarts: the count at each look"""
+            show = "ActiveState=%s\nSubState=%s\nResult=exit-code\nExecMainStatus=226\nNRestarts=%d\n"
+            counts = iter(restarts)
+            return mock.Mock(run=lambda command, input=None, tty=False: (
+                0, show % (active, sub, next(counts)) + "selinux=Enforcing\n---\n" + "\n".join(lines) + "\n", ""))
+        wait = self.old["wait"]
+        naps = []
+        with mock.patch.object(install, "answers", lambda url: False), \
+                mock.patch.object(install.time, "sleep", naps.append):
+            said = "\n".join(wait("https://h:8471", there("activating", "auto-restart", [12, 13, 14])))
+            self.assertEqual(len(naps), 2, "given up on after two restarts of its own, not of those before")
+            self.assertIn("doesn't start there: systemd couldn't set up its sandbox (226/NAMESPACE)", said)
+            self.assertIn("  Failed to set up mount namespacing: /home/jari/x: Permission denied", said)
+            self.assertNotIn("Main process exited", said)
+            self.assertIn("ausearch", said)
+            with mock.patch.object(install, "WAIT", 0):
+                said = "\n".join(wait("https://h:8471", there("active", "running", [0], [])))
+                self.assertIn("runs there, but https://h:8471 doesn't answer", said)
+        self.assertFalse(started.given_up({"ActiveState": "activating", "SubState": "auto-restart", "NRestarts": "0"}))
+        with mock.patch.object(install, "answers", lambda url: True):
+            self.assertIsNone(wait("https://h:8471", None))
+        # And on() says it and fails
+        install.wait = lambda url, ssh: ["The service doesn't start there: x"]
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(install.on("jari@hub", ssh=self.machine), 1)
+        self.assertIn("doesn't start there: x", out.getvalue())
 
     def test_unit_verifies(self):
         if not shutil.which("systemd-analyze"):
