@@ -72,7 +72,7 @@ class Hub(Page):
         self.row(w, "Companion", "Off")
         self.assertEqual(names(self.inside(w, "companion", "Companion")), ["Companion"])
         w.app.press("Return")
-        self.row(w, "Address", "In Safari on the iPad")
+        self.row(w, "Address", "Open it in the browser")
         w.says("cat ~/companion.asked", "on")
         w.app.press("j", "Return")
         w.says("cat ~/copied", "https://laptop.example.ts.net:8443")

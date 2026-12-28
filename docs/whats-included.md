@@ -15,7 +15,7 @@ Nightdrive's own apps are in [Nightdrive's apps](apps.md). Under and beside them
 | Printing | CUPS | [no drivers](printing.md): the printers on the network you're on |
 | Backup | restic | [once a day](backup.md), encrypted, to a server, a bucket or a disk |
 | Sync | [Hub](hub.md) | Tasks, Notes and more on all your computers, through a small server of your own |
-| Phone and iPad | [Companion](companion.md) | your tasks, notes, dictation and Claude sessions, over Tailscale |
+| Phone and tablet | [Companion](companion.md) | your tasks, notes, dictation and Claude sessions, over Tailscale |
 | Lock and idle | hypridle and Nightdrive's login screen | [a screensaver](desktop.md#the-screensaver), then the lock |
 | Images, Markdown | Loupe, [Apostrophe](https://apps.gnome.org/Apostrophe/) | |
 | Fonts | [Inter](https://rsms.me/inter/), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | |

@@ -2,8 +2,8 @@ import QtQuick
 import Quickshell
 import qs
 
-// Companion, the iPad's web app over Tailscale (docs/companion.md, config/companion): on or off (bin/companion on|off, as
-// `nightdrive companion`), and the address to open on the iPad
+// Companion, the phone's and tablet's web app over Tailscale (docs/companion.md, config/companion): on or off (bin/companion on|off, as
+// `nightdrive companion`), and the address to open there
 Scope {
     id: p
     property bool active: false             // it shows: read again and again
@@ -16,8 +16,8 @@ Scope {
     signal changing()                       // something that shows is about to change
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/companion"
     readonly property bool on: state === "on"
-    readonly property string openSaid: "In Safari on the iPad, then Share › Add to Home Screen"
-    readonly property string what: "Your Claude Code sessions and dictation on an iPad, over Tailscale"
+    readonly property string openSaid: "Open it in the browser, then add it to the home screen"
+    readonly property string what: "Your Claude Code sessions and dictation on a phone or tablet, over Tailscale"
 
     function read() { statusProc.running = true }
     // Shown at once and queued: a quick second press acts on the new state and isn't lost (#4755)

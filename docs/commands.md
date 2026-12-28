@@ -15,7 +15,7 @@
 | `nightdrive minimal --dry-run` | What turning an install on Fedora KDE into Fedora Minimal would remove ([how](install.md#from-fedora-kde-to-minimal)) |
 | `nightdrive backup` | Backs this computer up with restic, its state, the backups kept, a file's earlier versions (`versions`, `fetch`), restore ([Backup](backup.md); also Settings › Backup) |
 | `nightdrive hub` | Your apps' files on your other computers ([Hub](hub.md)) |
-| `nightdrive companion` | Your sessions and dictation on an iPad or a phone ([Companion](companion.md)) |
+| `nightdrive companion` | Your sessions and dictation on a phone or tablet ([Companion](companion.md)) |
 | `nightdrive welcome` | Opens Welcome to Nightdrive, as Launcher › System › *Set up Nightdrive* |
 
 ## The look

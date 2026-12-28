@@ -6,14 +6,14 @@ Nightdrive on a tablet or a phone: your Claude Code sessions, Tasks, Notes, Inbo
 
 ## Turning it on
 
-You need the computer running Nightdrive, an iPad or iPhone, and [Tailscale](https://tailscale.com) on both, logged in as the same user. Nothing goes through a server of ours: the device talks to your computer inside your own tailnet.
+You need the computer running Nightdrive, a phone or tablet, and [Tailscale](https://tailscale.com) on both, logged in as the same user. Nothing goes through a server of ours: the device talks to your computer inside your own tailnet.
 
 1. **Tailscale on the computer:** Settings › Network › Tailscale (it comes with Nightdrive), logged in. In Tailscale's admin console › DNS, *MagicDNS* and *HTTPS Certificates* must be on (they are for a new tailnet).
 2. **Companion on:** **Settings › Companion** (in the [Settings window](settings.md): Backup & Hub › Companion; or `nightdrive companion on`). It shows the address, `https://<computer>.<tailnet>.ts.net:8443`; Enter copies it, and `nightdrive companion url` prints it.
-3. **Tailscale on the device:** the Tailscale app from the App Store, logged in as the same user, connected.
+3. **Tailscale on the device:** the Tailscale app from its app store, logged in as the same user, connected.
 4. **Open Companion there**, either way:
    - **Nightdrive's iOS app** (iPad and iPhone, a public beta: [join it in TestFlight](https://testflight.apple.com/join/RyMRtfJw) with Apple's TestFlight app): type or paste the address when it first opens. The computer's name is enough, `computer.tailnet.ts.net`: the app adds `https://` and the port. Tailscale's app lists the name under the computer (tap it to copy).
-   - **The web app:** open the address in Safari, then Share › *Add to Home Screen*.
+   - **The web app** (Android and other devices too): open the address in the browser, then add it to the home screen (Safari: Share › *Add to Home Screen*; elsewhere usually in the browser's menu). It is made on iPads and iPhones, and not yet tested on an Android device.
 5. **Notifications** (the app only): tap the computer's name at the top and turn *Notifications* on; iOS asks once. They need `python3-cryptography` on the computer (Fedora has it; `sudo dnf install python3-cryptography` if not).
 
 Not reaching it? See [Troubleshooting](#troubleshooting).
@@ -235,7 +235,7 @@ as always. The place stays on the device, for two minutes at most.
 - Sending text and Stop bring the session's window to the front on the computer first.
 - A permission request for an edit, a write, an MCP tool or a long command has *Review*: what it would do whole (the file, the text out and in, the tool's input), with Deny and Allow. A character that wouldn't show is written as ⟨U+…⟩. One over 200,000 characters is answered in the terminal.
 - A question or permission request stays here while it is open in the terminal, up to a day, and goes once answered anywhere. With an older Claude Code it is here for about ten minutes, and not when asked while you were in that session's window (unless away): the tile says to answer it in the terminal.
-- Dictation uses the browser's speech recognition (Apple's); in the app, the device's own. Where there is none, a tap opens a box to write in.
+- Dictation uses the browser's speech recognition (Apple's in Safari); in the app, the device's own. Where there is none, a tap opens a box to write in.
 
 ## Security
 

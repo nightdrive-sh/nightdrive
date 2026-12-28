@@ -1,12 +1,12 @@
 #!/usr/bin/python3
-"""Companion: Nightdrive on an iPad or a phone, as a web app over Tailscale (docs/companion.md; the server and the page
+"""Companion: Nightdrive on a phone or tablet, as a web app over Tailscale (docs/companion.md; the server and the page
 in config/companion, their protocol in config/companion/protocol.md). Also `nightdrive companion`, and Settings ›
 Companion (quickshell/CompanionLevels.qml).
 
     companion on | off           the server (nightdrive-companion.service) and its address on the tailnet (tailscale
                                  serve), both kept so; off by default
     companion status [--json]    on | off; --json: {state, running, url, tailscale}
-    companion url                the address to open on the iPad
+    companion url                the address to open on the phone or tablet
     companion run [--demo]       the server itself (the service); --demo: made-up sessions, nothing done on the desktop
     companion demo               the demo on http://127.0.0.1:8746, to look at in a browser here
     companion mic status [--json]  whether Nightdrive's iOS app is ready as the computer's microphone (#3173)

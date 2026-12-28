@@ -42,7 +42,7 @@ settings.
   id for `restore`), Files that couldn’t be read names them, and What is left out… opens the list to edit.
 - **[Hub](hub.md)** and **[Sync settings](sync.md)** open to their state, *Sync now* and each app's last sync. What asks
   something runs in a terminal: setting a backup or a Hub up, joining, choosing between two values.
-- **[Companion](companion.md)** opens to its switch and the address for the iPad (Enter or `c` copies it).
+- **[Companion](companion.md)** opens to its switch and the address for your phone or tablet (Enter or `c` copies it).
 - **Region** sets how dates and times are written, and the week's first day. The language stays.
 - **Where you were:** after a restart, an update or a crash Settings opens on the same page, setting and search, scrolled as it was. Closed by you it opens on the same page, from its top.
 

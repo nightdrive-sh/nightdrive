@@ -26,9 +26,9 @@ Item {
             { kind: "nav", name: "Locations", glyph: "map-pin", target: "places" },
             { kind: "nav", name: "Bluetooth", glyph: "bluetooth", target: "bluetooth" }
         ].concat(Plugins.has("tailscale") ? [{ kind: "nav", name: "Tailscale", glyph: "shield-check", target: "tailscale" }] : [], [
-            // Companion: the iPad's web app over Tailscale (CompanionLevels.qml)
+            // Companion: the phone's and tablet's web app over Tailscale (CompanionLevels.qml)
             { kind: "nav", name: "Companion", glyph: "tablet-smartphone", target: "companion", summary: lv.companion.state === "on" ? "on" : undefined,
-              extra: "ipad phone remote" },
+              extra: "ipad iphone android phone tablet remote" },
             // Nightdrive Hub: Tasks synced between computers (HubLevels.qml)
             { kind: "nav", name: "Hub", glyph: "server", target: "hub", summary: lv.hub.summary || undefined, extra: "sync nightdrive hub settings" }
         ], [

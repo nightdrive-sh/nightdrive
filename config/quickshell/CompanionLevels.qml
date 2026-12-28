@@ -1,7 +1,7 @@
 import QtQuick
 import qs.prefs
 
-// The launcher's Settings › Companion: Companion on or off, and the address to open on the iPad, copied with Enter. What it
+// The launcher's Settings › Companion: Companion on or off, and the address to open on the phone or tablet, copied with Enter. What it
 // reads and does is prefs/CompanionPrefs.qml's, which the Settings window uses too. Launcher.qml asks it like its other
 // Levels files (levels, titles, parents, items, activate, footer, entered). Modelled on TailscaleLevels.qml.
 Item {
@@ -51,7 +51,7 @@ Item {
         if (prefs.message !== "") r.push({ kind: "hint", name: prefs.message })
         if (!prefs.tailscale) r.push({ kind: "hint", name: "Needs Tailscale, logged in: Settings › Tailscale" })
         if (on && url !== "") {
-            r.push({ kind: "header", name: "On the iPad" })
+            r.push({ kind: "header", name: "On your phone or tablet" })
             r.push({ kind: "compurl", name: url, copy: url, glyph: "link", summary: copied === url ? "copied" : (prefs.running ? "" : "starting") })
         }
         // one line: off, what it is; on, what to do with the address
