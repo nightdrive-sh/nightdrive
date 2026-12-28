@@ -404,7 +404,7 @@ In a terminal:
 | `⇧T` | The task's session in a terminal |
 | `t` | Try the task's change from its worktree (the row's or the page's **Try**) |
 | Ctrl L | Land its branch (**Land in main**), once it waits to land: on its page or its row in the list |
-| `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
+| `/` or ⌘F | Search every project and Done: words in a title or note, or `#42`, which puts that task first (also `tasks search WORDS`). A task found inside another that is closed has a row of its own |
 | `⇧N` in the list, ⌘⇧N | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due high priority comes first, then normal, then low, each in your order; a task you move stays where you put it until its priority changes; a move never changes a due |
 | Drag on a task's page | The tasks inside it have an order of their own, whatever their dues: drag one up or down (⌘Z takes it back). One made or moved inside goes last |

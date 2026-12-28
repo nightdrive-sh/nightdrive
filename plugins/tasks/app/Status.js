@@ -541,6 +541,8 @@ function ownRows(rows) {
 // One whose tasks aren't in the view stays a row of its own and names the task it is in (`inside`). Every row gets
 // its `depth` and `nested`, the number of open tasks under it; an inner row takes its parent's heading (`section`), so
 // Upcoming's days stay in one piece, and keeps its own in `ownSection` for its due (dueText). Other views are as they were
+// In the search nothing found stays out of sight (#6185): one goes under its task only where the tasks between are open,
+// else it is a row of its own with its `inside`. Nothing is opened for it, so the folds are as they were after the search
 const NESTED_VIEWS = { list: true, today: true, upcoming: true, search: true }
 function nest(rows, view, tasks, open) {
     if (!view || !NESTED_VIEWS[view.kind]) return rows
@@ -549,13 +551,14 @@ function nest(rows, view, tasks, open) {
     for (const t of tasks) byId[t.id] = t
     for (const t of tasks) if (t.parent && t.parent !== t.id && !t.done) (kids[t.parent] = kids[t.parent] || []).push(t)
     for (const id in kids) kids[id].sort((a, b) => cmp(a.order, b.order) || (a.number || 0) - (b.number || 0))
+    const finds = view.kind === "search"
     // Under a task of the view, through open ones only: a done one between them isn't opened, and would hide it
     function under(r) {
-        if (r.done) return false
+        if (r.done || r.exact) return false
         let p = r.parent
         for (let n = 0; p && p !== r.id && n < 50; n++) {
             const up = byId[p]
-            if (!up || up.done) return false
+            if (!up || up.done || (finds && !(open && open[p]))) return false
             if (here[p]) return true
             p = up.parent
         }
@@ -604,7 +607,8 @@ function byDue(a, b) {
 
 // The search (/, ⌘F, `tasks search`): every word in the title or the note, as `tasks list --query` (cli.py) and
 // Claude's search find them, or a number (#42 or 42). Every project's, done ones too, under their project's name
-// (`section`), the open first and Done last
+// (`section`), the open first and Done last. A number alone is that task (`exact`, #6185): it comes first, a done one
+// too, and its project's others after it, before those that only mention the number
 function words(query) { return (query || "").toLowerCase().split(/\s+/).filter(w => w) }
 function matches(t, ws) {
     const text = (t.title + "\n" + (t.note || "")).toLowerCase()
@@ -613,9 +617,14 @@ function matches(t, ws) {
 function found(tasks, query) {
     const ws = words(query)
     if (!ws.length) return []
-    const hit = tasks.filter(t => matches(t, ws)).map(t => Object.assign({}, t, { section: t.done ? "Done" : t.list }))
-    const open = hit.filter(t => !t.done).sort((a, b) => a.list.localeCompare(b.list) || byDue(a, b))
-    return open.concat(hit.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")))
+    const number = ws.length === 1 && /^#?\d+$/.test(ws[0]) ? parseInt(ws[0].replace("#", "")) : 0
+    const asked = number ? tasks.find(t => t.number === number) : null
+    const hit = tasks.filter(t => t !== asked && matches(t, ws)).map(t => Object.assign({}, t, { section: t.done ? "Done" : t.list }))
+    // Its project's heading comes first with it, so that no project has two
+    const first = asked ? [Object.assign({}, asked, { section: asked.list, exact: true })] : []
+    const far = t => asked && t.list === asked.list ? 0 : 1
+    const open = hit.filter(t => !t.done).sort((a, b) => far(a) - far(b) || a.list.localeCompare(b.list) || byDue(a, b))
+    return first.concat(open, hit.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")))
 }
 
 // Late ones together at the top: a timed one from this morning sorts after today's all-day ones otherwise
