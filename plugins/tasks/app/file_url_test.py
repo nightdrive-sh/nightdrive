@@ -7,15 +7,17 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+import windowjs  # noqa: E402
 
 
 def library(name, *functions):
-    """A .pragma library file as QML imports it, `name.f`, for Node: the pragma line is QML's alone"""
-    src = open(os.path.join(HERE, name + ".js"), encoding="utf-8").read().replace(".pragma library", "")
-    return f"const {os.path.basename(name)} = new Function({json.dumps(src)} + '; return {{ {', '.join(functions)} }}')();\n"
+    """A library file as QML imports it, `name.f`, for Node, with whatever it imports itself (windowjs, #6207)"""
+    return f"const {os.path.basename(name)} = (() => {{\n{windowjs.script(name + '.js')}\nreturn {{ {', '.join(functions)} }}\n}})()\n"
 
 
 JS = library("kit/FilePath", "url") + library("FileUrl", "toPath", "paths") + library("Status", "threadLive", "turnMark")
