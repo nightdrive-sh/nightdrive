@@ -31,7 +31,8 @@ Item {
         return Math.max(0, Math.min(duration, p))
     }
 
-    function ctl(args) {
+    function ctl(args) { send(args) }           // the window's holds them while Deck starts (Player.qml)
+    function send(args) {
         Quickshell.execDetached([deckBin, "ctl"].concat(args))
         settle.restart()
     }

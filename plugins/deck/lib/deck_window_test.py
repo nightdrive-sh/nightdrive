@@ -36,6 +36,15 @@ open(os.environ["HOME"] + "/signin-pid", "w").write(str(os.getpid()))
 print("Sign in to Spotify in the browser that opens…")
 print("Browse to: https://accounts.spotify.com/authorize?client_id=x&redirect_uri=http%3A%2F%2F127.0.0.1%3A"
       + str(s.getsockname()[1]) + "%2Flogin&scope=streaming", flush=True)
+home = os.environ["HOME"]
+while not os.path.exists(home + "/signed-in"):
+    time.sleep(0.1)
+s.close()                     # the browser came back: Deck connects, with no state file yet
+while not os.path.exists(home + "/connected"):
+    if os.path.exists(home + "/refused"):
+        raise SystemExit("deck: Spotify sign-in failed")
+    time.sleep(0.1)
+open(run + "/state.json", "w").write('{"pid": %d}' % os.getpid())
 time.sleep(20)
 """
 XDG_OPEN = '#!/bin/sh\nprintf "%s\\n" "$@" >> "$HOME/opened"\n'
@@ -145,6 +154,35 @@ class Start(unittest.TestCase):
         self.assertEqual(self.ask("waits").stdout, "")
         self.assertEqual(self.ask("signin").returncode, 1)
 
+    def signed_in(self):
+        for name in ("online", "signin"):
+            (self.home / name).touch()
+        self.addCleanup(self.end_signin)
+        self.assertEqual(self.start().wait(10), 0)
+        (self.home / "signed-in").touch()
+        time.sleep(0.5)
+        self.assertEqual(self.ask("waits").stdout, "starting\n")       # connecting: not "Deck isn't running"
+
+    def test_after_the_signin_it_starts(self):
+        self.signed_in()
+        (self.home / "connected").touch()
+        time.sleep(1.5)
+        self.assertEqual(self.read("notified"), "")
+
+    def test_a_refused_signin_is_told(self):
+        self.signed_in()
+        (self.home / "refused").touch()
+        time.sleep(2)
+        self.assertEqual(self.ask("waits").stdout, "")
+        self.assertIn("sign-in failed", self.read("notified"))
+
+    def test_two_who_ask_dont_see_each_other(self):
+        lock = self.home / "run/deck/start.lock"
+        lock.parent.mkdir()
+        lock.touch()
+        asked = [subprocess.Popen([str(self.window), "waits"], env=self.env, stdout=subprocess.PIPE) for _ in range(20)]
+        self.assertEqual({p.communicate(timeout=10)[0] for p in asked}, {b""})
+
     def test_starting_only_while_it_starts(self):
         p = self.start()            # offline: waits for the network first
         time.sleep(0.5)
@@ -152,7 +190,8 @@ class Start(unittest.TestCase):
         (self.home / "online").touch()
         self.assertEqual(p.wait(10), 0)
         # Nothing the start left running holds its lock
-        self.assertEqual(self.ask("waits").stdout, "")
+        lock = self.home / "run/deck/start.lock"
+        self.assertEqual(subprocess.run(["flock", "-n", str(lock), "true"]).returncode, 0)
 
     def test_another_failure_keeps_decks_own_words(self):
         (self.home / "online").touch()

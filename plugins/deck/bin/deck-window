@@ -44,8 +44,7 @@ player_running() {
 # The address of the Spotify sign-in Deck waits for; fails when it waits for none. Deck signs in through the browser
 # before it has a state file or a control socket, so only its log tells: the address is its last line until it gets on.
 # That line stays in the log after the sign-in too, so the port the browser comes back to must be listened on as well.
-# It is looked up in /proc, as a connection would be taken for the browser's answer; and Deck's own lock isn't tried,
-# as this is asked over and over and a Deck starting at that moment would find it taken.
+# It is looked up in /proc, as a connection would be taken for the browser's answer.
 signin_url() {
   local line port
   line=$(grep '[^[:space:]]' "$SERVE_LOG" 2>/dev/null | tail -n 1)
@@ -57,11 +56,40 @@ signin_url() {
   printf '%s\n' "${line#Browse to: }"
 }
 
-# What a Deck that doesn't answer yet waits for (DeckState.qml): signin, starting, or nothing when none is on its way
+# A Deck holds its lock. Read from /proc, not tried: this is asked over and over, and a Deck starting at that moment
+# would find it taken.
+deck_held() {
+  local id
+  id=$(stat -c '%Hd %Ld %i' "$RUNTIME/deck.lock" 2>/dev/null) || return 1
+  # shellcheck disable=SC2086  # three numbers
+  printf -v id '%02x:%02x:%d' $id
+  grep -qE "^[0-9]+: FLOCK .* $id " /proc/locks 2>/dev/null
+}
+
+# A start_player waits for the player. Tried shared, so that two who ask at once don't see each other.
+start_held() { [[ -e $START_LOCK ]] && ! flock -sn "$START_LOCK" true; }
+
+# What a Deck that doesn't answer yet waits for (DeckState.qml): signin, starting (deck-window waits for it, or it runs
+# and connects, as after the sign-in), or nothing when none is on its way
 waits() {
   if signin_url >/dev/null; then echo signin
-  elif [[ -e $START_LOCK ]] && ! flock -n "$START_LOCK" true; then echo starting
+  elif start_held || deck_held; then echo starting
   fi
+}
+
+# After a start that was left to wait for the sign-in: the signals once Deck answers (theirs give up in 5 minutes), or
+# its last words if it ended instead (refused in the browser, no connection)
+watch_signin() {
+  while ! player_ready; do
+    if ! deck_held; then
+      local last; last=$(tail -n 1 "$SERVE_LOG" 2>/dev/null)
+      # Without them it was stopped, not failed
+      [[ $last != "deck: "* ]] || notify-send -a Deck "Deck didn't start" "$last"
+      return
+    fi
+    sleep 1
+  done
+  start_signals
 }
 
 online() { timeout 3 getent ahosts "$SPOTIFY_HOST" >/dev/null 2>&1; }
@@ -85,23 +113,29 @@ start_player() {
   # Login's start may wait minutes for the network: a window opened meanwhile offers Start Deck
   [[ -z ${LAUNCH_HIDDEN:-} ]] || { _start_player; return; }
   (
-    mkdir -p "$RUNTIME" && exec {START_FD}>"$START_LOCK" && flock -s "$START_FD"
+    # Another start's hold does for both; the wait is for one who asks at this very moment
+    mkdir -p "$RUNTIME" && exec {START_FD}>"$START_LOCK" && flock -w 0.2 "$START_FD"
     _start_player
   )
 }
 # The start lock's descriptor is closed for what outlives the start, which would hold it
 start_signals() { ( [[ -z ${START_FD:-} ]] || exec {START_FD}>&-; setsid -f "$APP_DIR/lib/deck_signals.py" >/dev/null 2>&1 </dev/null ); }
 _start_player() {
+  local started=""
   # Started even if the network didn't come: the name may only be blocked here, and Deck itself knows best
   player_running || wait_online
   if ! player_running; then
     mkdir -p "$(dirname "$SERVE_LOG")"
     ( [[ -z ${START_FD:-} ]] || exec {START_FD}>&-; setsid -f "$DECK" serve >"$SERVE_LOG" 2>&1 </dev/null )
+    started=1
   fi
   start_signals
   for _ in $(seq "$START_WAIT"); do
     player_ready && return 0
-    signin_url >/dev/null && return 0      # up to the user now: the window says so
+    if signin_url >/dev/null; then      # up to the user now: the window says so
+      [[ -z $started ]] || ( [[ -z ${START_FD:-} ]] || exec {START_FD}>&-; setsid -f "$0" watch-signin >/dev/null 2>&1 </dev/null )
+      return 0
+    fi
     sleep 0.2
   done
   # Still signing in, or it stopped: then its last words say why. A Deck
@@ -188,6 +222,7 @@ case ${1:-open} in
     setsid -f xdg-open "$url" >/dev/null 2>&1 </dev/null
     ;;
   waits)    waits ;;
+  watch-signin) watch_signin ;;      # start_player's own
   setup)    setup ;;
   configured) has_app && has_taste ;;
   # Claude beside the music (app/DeckClaude.qml, #5215): the taste, Curated on request, the queue
