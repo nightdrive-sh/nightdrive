@@ -101,7 +101,7 @@ usage() {
   row "claude usage"             "The default account's plan limits as JSON, as the Claude menu shows them (--account NAME, --all)"
   row "hub setup|join|find|sync|status" "Nightdrive Hub: apps' files (Tasks) on your other computers; setup here puts the Hub on this one (USER@HOST: another over ssh), join finds it; setup USER@HOST ask on|off: Ask Claude there, rules on|off: reminders and rules there while the computer is off, rules ha on|off: with Home Assistant; timer on|off, leave (--json)"
   row "backup setup [REPO]|run|status" "This computer backed up with restic, daily: snapshots, unreadable, excludes, check, versions PATH, fetch, restore, timer on|off, watch, restic ARGS (--json)"
-  row "companion [on|off|url]"   "Companion: your Claude sessions and dictation on an iPad over Tailscale; status (--json)"
+  row "companion [on|off|url]"   "Companion: your Claude sessions and dictation on a phone or tablet over Tailscale; status (--json)"
   row "dictation [order|on|off]" "The microphones dictation takes with the lid closed, in order (--json); order KIND…, on|off KIND"
   row "dictation media [MODE]"   "What plays while you dictate: pause (default), lower, mute or keep (--json)"
   row "mcp"                      "Nightdrive's MCP server for Claude (stdio: Claude Code starts it)"
