@@ -50,15 +50,15 @@ class Key(unittest.TestCase):
             with open(self.path(name), "w") as f:
                 f.write(text)
             os.chmod(self.path(name), 0o755)
+        # A copy of the folder: install.sh links code-flags.conf from its own
+        folder = shutil.copytree(HERE, self.path("vscode"))
         with open(SCRIPT) as f:
             text = f.read()
         self.assertIn(PINNED, text)
-        # The copy beside the real one: install.sh links code-flags.conf from its own folder
-        self.script = os.path.join(HERE, f".install_test_{os.getpid()}.sh")
+        self.script = os.path.join(folder, "install.sh")
         with open(self.script, "w") as f:
             f.write(text.replace(PINNED, f"FINGERPRINT={self.fpr['pinned']}"))
         os.chmod(self.script, 0o755)
-        self.addCleanup(os.remove, self.script)
         self.env = {"HOME": self.path("home"), "FAKE": self.dir, "PATH": self.path("bin") + ":" + os.environ["PATH"]}
 
     def path(self, name):

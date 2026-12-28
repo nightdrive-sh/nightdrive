@@ -4,7 +4,7 @@ A throwaway HOME says where a program should look, not where it can. Files' test
 the user's, whose path they had from /proc/self/mounts (#6176); a full path, /run/media or a socket in /run/user leads
 out as well. So tests.py runs each test file in bubblewrap (bwrap), whose root is made from nothing:
 
-  read only   the system (SYSTEM) and the checkout under test, with its git folder
+  read only   the system (SYSTEM) and the checkout under test, with its git folder (but for BUILD)
   its own     /tmp, /var/tmp and /dev/shm, with the throwaway home in /tmp; the user's own home is an empty folder there
   not there   every other mount: /home, /run/media, /media, /mnt, network drives, /run with its sockets (the session's
               and the system's bus, so no udisks, systemd or rclone of the user's), the devices of disks, sound,
@@ -34,6 +34,9 @@ SYSTEM = ("/usr", "/etc", "/opt", "/var", "/sys", "/bin", "/sbin", "/lib", "/lib
 NAMES = "/run/systemd/resolve"
 # A checkout of the Hub that a run is given by hand, read by the tests that need it
 GIVEN = ("NIGHTDRIVE_HUB_SRC",)
+# The one folder of the checkout a test may write in: Studio's engine takes a minute to build anew for each of its tests.
+# Not target/ itself, where the engine that Studio runs is
+BUILD = "plugins/studio/engine/target/tests"
 # These mount a made-up drive of their own through FUSE, so they may mount, in here where nobody else sees it
 FUSE = ("plugins/files/app/folder_slow_test.py", "plugins/files/lib/drivecopy_test.py",
         "plugins/netdrive/lib/offline_test.py", "plugins/netdrive/lib/upload_test.py")
@@ -86,6 +89,10 @@ def bwrap(root, home, fuse=False):
     # Last, as they may lie in what was covered above
     for path in dict.fromkeys(p for p in (git_folder(root), root, *given) if p):
         args += ["--ro-bind", path, path]
+    build = os.path.join(root, BUILD)
+    if shutil.which("cargo") and os.path.isfile(os.path.join(root, "plugins/studio/engine/Cargo.toml")):
+        os.makedirs(build, exist_ok=True)
+        args += ["--bind", build, build, "--setenv", "CARGO_TARGET_DIR", build]
     if fuse and os.geteuid() != 0:
         args += ["--cap-add", "CAP_SYS_ADMIN"]
     args += ["--remount-ro", "/", "--chdir", root, "--"]
@@ -106,12 +113,12 @@ def command(root, home, f=None):
 
 PROBE = """
 import os, sys
-for path in sys.argv[2:]:
+for path in sys.argv[3:]:
     try:
         os.unlink(path)
     except OSError:
         pass
-own = ("/tmp", "/var/tmp", "/dev", "/proc", sys.argv[1])
+own = ("/tmp", "/var/tmp", "/dev", "/proc", sys.argv[1], sys.argv[2])
 for line in open("/proc/self/mounts"):
     path, options = line.split()[1:4:2]
     path = path.encode().decode("unicode_escape")
@@ -138,7 +145,7 @@ def check(root):
                 continue
             os.close(fd)
             files.append(path)
-        r = subprocess.run([*bwrap(root, "/tmp/home"), *as_a_user(), sys.executable, "-I", "-c", PROBE, home, *files], capture_output=True, text=True)
+        r = subprocess.run([*bwrap(root, "/tmp/home"), *as_a_user(), sys.executable, "-I", "-c", PROBE, home, os.path.join(root, BUILD), *files], capture_output=True, text=True)
         gone = [path for path in files if not os.path.exists(path)]
     finally:
         for path in files:
