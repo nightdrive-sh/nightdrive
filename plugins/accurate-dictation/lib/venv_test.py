@@ -21,12 +21,12 @@ V=@V@
 venv=$(dirname "$(dirname "$0")")
 case "$*" in
   -V) echo "Python $V.1" ;;
-  *sys.version_info*) echo "$V" ;;
+  "-I -S "*sys.version_info*) echo "$V" ;;
   *"-m venv --clear "*)
     d=${*: -1}; echo "venv $V" >>"$HOME/log"
     rm -rf "$d"; mkdir -p "$d/bin"; cp "$0" "$d/bin/python"; touch "$d/pip" ;;
   *"import pip"*) [[ -e $venv/pip ]] ;;
-  *"-m pip install"*) echo "pip $V" >>"$HOME/log"; echo "${@: -3}" >"$venv/packages" ;;
+  *"-m pip install"*"--only-binary :all:"*) echo "pip $V" >>"$HOME/log"; echo "${@: -3}" >"$venv/packages" ;;
   *importlib.metadata*) [[ $(cat "$venv/packages" 2>/dev/null) == "${*: -3}" ]] ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
@@ -34,7 +34,7 @@ esac
 # dnf has the packages named in $HOME/repo; installing one puts its Python in place
 DNF = r"""#!/bin/bash
 case "$*" in
-  "-q repoquery "*) grep -xF "$3" "$HOME/repo" || true ;;
+  "-q repoquery "*) [[ ! -e $HOME/offline ]] || { echo "Failed to download metadata" >&2; exit 1; }; grep -xF "$3" "$HOME/repo" || true ;;
   "install -y "*) echo "dnf $3" >>"$HOME/log"; mv "$HOME/later/$3" "$HOME/bin/$3" ;;
   *) exit 9 ;;
 esac
@@ -48,7 +48,7 @@ class Venv(unittest.TestCase):
         self.home = Path(tmp.name)
         self.venv = self.home / ".local/share/nightdrive/dictation/venv"
         self.script("bin/dnf", DNF)
-        self.script("bin/sudo", '#!/bin/bash\nexec "$@"\n')
+        self.script("bin/sudo", '#!/bin/bash\n[[ $1 == -k ]] && { echo "sudo -k" >>"$HOME/log"; exit; }\nexec "$@"\n')
         # The test machine's own Pythons out of sight
         for v in ("3.14", "3.13", "3.12"):
             self.script(f"bin/python{v}", "#!/bin/bash\nexit 127\n")
@@ -112,6 +112,14 @@ class Venv(unittest.TestCase):
         self.assertIn("No Python", r.stderr)
         self.assertTrue((self.venv / "pip").exists())
 
+    def test_a_failed_dnf_query_is_said_as_such(self):
+        self.python("python3", "3.15")
+        (self.home / "offline").touch()
+        r, log = self.run_it()
+        self.assertEqual((r.returncode, log), (1, []))
+        self.assertIn("Failed to download metadata", r.stderr)
+        self.assertNotIn("No Python", r.stderr)
+
     def test_a_venv_of_an_unsupported_python_is_made_again(self):
         # The one a failed install left on Fedora 45: its pip works, but finds no onnxruntime
         self.python("python3", "3.15")
@@ -133,26 +141,35 @@ class Venv(unittest.TestCase):
         self.old_venv("3.14", packages=WANTED)
         self.assertTrue(self.check())
 
-    def update(self, enabled=True, can_sudo=1):
+    def update(self, part="", enabled=True, can_sudo=1):
         self.script("bin/systemctl", f"#!/bin/bash\nexit {0 if enabled else 1}\n")
         (self.home / "log").write_text("")
         r = subprocess.run(["bash", "-c", f"""set -uo pipefail
 for f in {REPO}/bin/nightdrive.d/*.sh; do source "$f"; done
 repo={REPO} can_sudo={can_sudo} missed=()
-update_dictation; echo "missed: ${{missed[*]}}" """], env=self.env, capture_output=True, text=True, timeout=60)
+update_dictation {part}; echo "missed: ${{missed[*]}}" """], env=self.env, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return (self.home / "log").read_text().splitlines(), r.stdout
 
-    def test_update_makes_it_again_only_when_needed(self):
+    def test_update_installs_the_python_first_and_drops_sudo_before_the_venv(self):
         self.python("python3", "3.15")
-        self.python("python3.14", "3.14")
+        self.python("python3.14", "3.14", "later")
+        (self.home / "repo").write_text("python3.14\n")
         self.old_venv("3.15")
-        self.assertEqual(self.update(enabled=False), ([], "missed: \n"))
-        log, out = self.update(can_sudo=0)
+        for part in ("python", ""):
+            self.assertEqual(self.update(part, enabled=False), ([], "missed: \n"))
+        # No way to ask for the password: listed, and the second part doesn't try dnf again
+        log, out = self.update("python", can_sudo=0)
         self.assertEqual(log, [])
+        self.assertIn(f"missed: Accurate Dictation's Python: {SCRIPT} --python", out)
+        log, out = self.update()
+        self.assertEqual(log, ["sudo -k"])
         self.assertIn(f"missed: Accurate Dictation: {SCRIPT}", out)
-        self.assertEqual(self.update()[0], ["venv 3.14", "pip 3.14"])
-        self.assertEqual(self.update(), ([], "missed: \n"))
+        # Both parts as an update runs them, then nothing left to do
+        self.assertEqual(self.update("python"), (["dnf python3.14"], "missed: \n"))
+        self.assertEqual(self.update()[0], ["sudo -k", "venv 3.14", "pip 3.14"])
+        self.assertEqual(self.update("python"), ([], "missed: \n"))
+        self.assertEqual(self.update(), (["sudo -k"], "missed: \n"))
 
 
 if __name__ == "__main__":

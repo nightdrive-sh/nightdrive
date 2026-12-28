@@ -182,7 +182,7 @@ update() {
 
   echo "==> System update"
   as_root "System update" sudo dnf upgrade --refresh -y
-  update_dictation
+  update_dictation python
   # sshd's link to its rules, which only root sees, so not among System files above: looked at here, where sudo has just
   # been asked for, and only while it needn't ask again (#6147)
   if sudo -n true 2>/dev/null && ! "$repo/config/system/sync" --linked; then as_root "System files" "$repo/config/system/sync"; fi
@@ -283,6 +283,7 @@ update() {
   # release pinned there along. A Ferry from before (the plugin's own server, until 10.2026; its state is still in
   # Nightdrive's folder) is replaced by it here, with its phones and box: its old command and unit are gone from the plugin.
   ! ferry_here || update_ferry
+  update_dictation     # last with Ferry: it drops sudo too
 
   plugins_installed >/dev/null     # the optional parts' list, before the reload reads it (hypr/bindings.lua)
   "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true   # the launcher's app list, as at the end of install.sh
@@ -399,7 +400,8 @@ update_ferry() {
   fi
   # Not through as_root: Ferry's installer comes from another repo, so the sudo timestamp the steps above cached is
   # dropped first, and it gets root only by asking for the password itself (a package it lacks). What it runs is the
-  # release pinned in plugins/ferry/release.conf, checked by its signature and sha256. Nothing after this step needs sudo.
+  # release pinned in plugins/ferry/release.conf, checked by its signature and sha256. Nothing after this step needs sudo
+  # (update_dictation drops it too).
   # Its packages came with New packages and its operator setting above, so it rarely asks; when it does,
   # install.sh says why first.
   sudo -k
@@ -420,12 +422,20 @@ as_root() {
 }
 
 # Accurate Dictation's venv, made again when a Fedora upgrade's new Python left it without its packages, or their versions
-# changed (plugins/accurate-dictation/venv.sh, #6187): dictation would go on with Parakeet alone, unnoticed. While sudo
-# has just been asked for, as it may install an older Python beside Fedora's.
+# changed (plugins/accurate-dictation/venv.sh, #6187): dictation would go on with Parakeet alone, unnoticed. In two
+# parts: the Python it may need while sudo has just been asked for (update_dictation python), and the venv once no step
+# needs sudo any more, the cached one dropped first, as its packages are others' code (PyPI's).
 update_dictation() {
   local venv=$repo/plugins/accurate-dictation/venv.sh
   systemctl --user -q is-enabled nightdrive-accurate-dictation.service 2>/dev/null || return 0
+  if [[ ${1:-} == python ]]; then
+    "$venv" --python --check || as_root "Accurate Dictation's Python" "$venv" --python || true
+    return 0
+  fi
+  sudo -k
   "$venv" --check && return 0
   echo "==> Accurate Dictation's Python packages"
-  as_root "Accurate Dictation" "$venv" || true
+  # No Python for it: the first part said so already, and this one would ask for the password again
+  if "$venv" --python --check && "$venv"; then return 0; fi
+  echo "    failed" >&2; missed+=("Accurate Dictation: $venv")
 }
