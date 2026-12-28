@@ -34,6 +34,8 @@ SYSTEM = ("/usr", "/etc", "/opt", "/var", "/sys", "/bin", "/sbin", "/lib", "/lib
 NAMES = "/run/systemd/resolve"
 # A checkout of the Hub that a run is given by hand, read by the tests that need it
 GIVEN = ("NIGHTDRIVE_HUB_SRC",)
+# The Hub's Python, which Fedora doesn't have: one the user put in their home (uv) is there to run, for hub_profile_test.py
+OLD_PYTHON = "python3.9"
 # The one folder of the checkout a test may write in: Studio's engine takes a minute to build anew for each of its tests.
 # Not target/ itself, where the engine that Studio runs is
 BUILD = "plugins/studio/engine/target/tests"
@@ -89,6 +91,12 @@ def bwrap(root, home, fuse=False):
     # Last, as they may lie in what was covered above
     for path in dict.fromkeys(p for p in (git_folder(root), root, *given) if p):
         args += ["--ro-bind", path, path]
+    found = shutil.which(OLD_PYTHON)
+    if found and not found.startswith("/usr/"):
+        real = os.path.realpath(found)
+        prefix = os.path.dirname(os.path.dirname(real))
+        if os.path.basename(os.path.dirname(real)) == "bin" and "python" in os.path.basename(prefix):     # its own folder, no more
+            args += ["--ro-bind", prefix, prefix, "--symlink", real, found]
     build = os.path.join(root, BUILD)
     if shutil.which("cargo") and os.path.isfile(os.path.join(root, "plugins/studio/engine/Cargo.toml")):
         os.makedirs(build, exist_ok=True)

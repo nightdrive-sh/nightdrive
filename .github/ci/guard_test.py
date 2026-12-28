@@ -6,6 +6,7 @@ import contextlib
 import io
 import os
 import pwd
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,11 +40,12 @@ class Inside(unittest.TestCase):
 
     def test_the_users_home_holds_only_the_checkout(self):
         """Down to the checkout and its git folder there is nothing else in any folder on the way."""
-        kept = [tests.ROOT, guard.git_folder(tests.ROOT) or tests.ROOT,
+        python = shutil.which(guard.OLD_PYTHON) or tests.ROOT
+        kept = [tests.ROOT, python, os.path.dirname(os.path.dirname(os.path.realpath(python))), guard.git_folder(tests.ROOT) or tests.ROOT,
                 *(os.path.abspath(os.environ[n]) for n in guard.GIVEN if os.environ.get(n))]
         for folder, folders, files in os.walk(HOME):
             folders[:] = [d for d in folders if os.path.join(folder, d) not in kept]
-            self.assertEqual(files, [], folder)
+            self.assertEqual([f for f in files if os.path.join(folder, f) not in kept], [], folder)
             for d in folders:
                 self.assertTrue(any(k.startswith(os.path.join(folder, d, "")) for k in kept), os.path.join(folder, d))
 
