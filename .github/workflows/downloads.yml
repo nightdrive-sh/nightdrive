@@ -1,0 +1,42 @@
+name: Pinned downloads
+
+# Whether what Nightdrive installs from elsewhere is still there (.github/ci/downloads.py): upstream may delete a pinned
+# file at any time, and only new installs notice (#6181). Each Monday for both branches, as stable users install main's
+# pins, and when a pin changes. GitHub mails a failure.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [dev, main]
+    paths:
+      - .github/ci/downloads.py
+      - .github/workflows/downloads.yml
+      - config/sandbox/Containerfile
+      - plugins/accurate-dictation/models.sh
+      - plugins/*/release.conf
+      - plugins/garage/share/images.json
+      - plugins/studio/soundfont_get.py
+      - plugins/translate/lib/engines.json
+      - setup-user.sh
+
+permissions: {}
+
+jobs:
+  downloads:
+    name: ${{ matrix.ref }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # A push checks the branch it was made to, the rest both
+        ref: ${{ fromJSON(github.event_name == 'push' && format('["{0}"]', github.ref_name) || '["main", "dev"]') }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: python3 .github/ci/downloads.py

@@ -6,7 +6,7 @@ One mouse and keyboard for this computer and another one beside it, a Mac, Windo
 
 ## Setting it up
 
-- Install Lan Mouse on the other computer too, the same build: this plugin installs `main-69958c6` (a Mac with an older 0.11.0 drops the connection). Its downloads are on [Lan Mouse's releases](https://github.com/feschber/lan-mouse/releases).
+- Install Lan Mouse on the other computer too, the same version: this plugin installs 0.12.0, from [Lan Mouse's releases](https://github.com/feschber/lan-mouse/releases/tag/v0.12.0).
 - Open Lan Mouse (the launcher, or Open Lan Mouse… in the menu) and add the other computer: its name or address, and the side of the screen it is on. Add this computer on the other one the same way, on the opposite side.
 - The first connection asks each side to trust the other's fingerprint: both windows show it.
 - The window may be closed: sharing goes on until the menu's switch turns it off.
@@ -44,4 +44,4 @@ Claude can tell whether it's on and where the pointer is, and turn it on or off 
 Lan Mouse's own settings are in `~/.config/lan-mouse/config.toml`. It listens on UDP port 4242, which Fedora Workstation's firewall lets through.
 
 Homepage: https://github.com/feschber/lan-mouse
-Needs: the other computer on the same network, running the same Lan Mouse build
+Needs: the other computer on the same network, running the same Lan Mouse version

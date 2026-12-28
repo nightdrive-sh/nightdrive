@@ -3,12 +3,16 @@
 # the sha256 of the Linux binaries and the app icon, which install.sh checks before it installs any of them. Upstream
 # signs nothing, so the pin is the check: run it when Lan Mouse releases, try that build on both computers (the other
 # side must run the same build), and commit release.conf in dev. `nightdrive update` then installs it.
-#   pin TAG      that release (v0.12.0, or a pre-release such as main-69958c6)
+# Only a release (v0.12.0) is pinned: upstream deletes its builds of main (main-69958c6) within weeks, and every new
+# install then failed (#6181).
+#   pin TAG      that release
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 conf=$here/release.conf
 repo=feschber/lan-mouse
 tag=${1:?pin TAG (a release of github.com/feschber/lan-mouse)}
+[[ $tag =~ ^v[0-9]+(\.[0-9]+)+$ ]] \
+  || { echo "$tag isn't a release (v0.12.0): upstream deletes its other builds, so they can't be pinned" >&2; exit 1; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

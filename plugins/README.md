@@ -73,7 +73,7 @@ author=@jarilehtinen
 | `icon` | A [Lucide](https://lucide.dev/icons) icon name |
 | `description` | One line. Ending it in `(experimental)` marks the plugin as experimental in the Launcher and on the website (the README needn't say so) |
 | `default` | `on`: ticked in `install.sh`'s list; `off` (default): not. Nightdrive's apps are `on` (an `app` comes anyway, unless `bundled=no`: Garage, Forge, Home, Logs, Story, `off`) |
-| `install` | A shell command, or a script in the folder, run in the folder in a terminal (it may ask things, and `sudo` works). Running it again must be safe. Default: nothing to install |
+| `install` | A shell command, or a script in the folder, run in the folder in a terminal (it may ask things, and `sudo` works). Running it again must be safe. When it fails for a reason it knows, it can also write that in a line to the file `$NIGHTDRIVE_INSTALL_WHY` (when set): sync's summary shows it instead of the exit code. Default: nothing to install |
 | `installed` | A shell test, run in the folder: the plugin is installed while it succeeds. Make it quick: every `nightdrive plugins` runs all of them |
 | `packages` | The dnf packages the installer installs and the plugin needs, separated by spaces, e.g. `notmuch isync zenity`. Marked as installed by you once the installer has run (and by `nightdrive update`), so removing something that had pulled one in earlier, such as KDE with `nightdrive minimal`, leaves it in place. Not installed from here: the installer does that, after the repo it may need |
 | `repos` | The package repositories the installer adds, separated by spaces: a repo's address, or `copr:owner/project`. Claude's card for installing the plugin shows them (`nightdrive plugin check` asks for it when the installer adds one) |

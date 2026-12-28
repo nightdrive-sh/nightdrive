@@ -1,9 +1,9 @@
 #!/bin/bash
 # Installs Lan Mouse (https://github.com/feschber/lan-mouse, GPL-3.0) for the plugin: upstream's Linux build pinned in
-# release.conf (./pin writes it), downloaded for this machine's architecture and installed only when it matches the
-# sha256 there (upstream signs nothing). Then its app icon from the same commit, a launcher entry that opens its window
-# over the service and the xdph drop-in (#4211). Running it again is safe; --update (nightdrive update) only replaces a
-# build that isn't the pinned one, without sudo.
+# release.conf (./pin writes it, a release only: upstream deletes its builds of main, #6181), downloaded for this
+# machine's architecture and installed only when it matches the sha256 there (upstream signs nothing). Then its app icon
+# from the same commit, a launcher entry that opens its window over the service and the xdph drop-in (#4211). Running it
+# again is safe; --update (nightdrive update) only replaces a build that isn't the pinned one, without sudo.
 #   install.sh [--update | --current]   --current: exit 0 when the pinned build is installed
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -35,7 +35,20 @@ if (( update )) && current; then echo "    up to date"; exit 0; fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-fetch() { curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/$2" "$1"; }
+# fail WHY: ends here, the reason also for a caller that shows only a summary (nightdrive sync's list of what failed)
+fail() {
+  echo "$1" >&2
+  [[ -z ${NIGHTDRIVE_INSTALL_WHY:-} ]] || echo "$1" > "$NIGHTDRIVE_INSTALL_WHY"
+  exit 1
+}
+# fetch URL FILE: on a failure, $why says whether the file is gone or GitHub couldn't be reached
+fetch() {
+  local err
+  err=$(curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/$2" "$1" 2>&1) && return
+  if [[ $err == *" 404"* ]]; then why="its download is no longer there (404: $1)"
+  else why="its download failed (${err//$'\n'/ })"; fi
+  return 1
+}
 
 if (( ! update )); then
   missing=()
@@ -47,9 +60,9 @@ if (( ! update )); then
 fi
 
 echo "Downloading Lan Mouse $tag"
-fetch "https://github.com/$repo/releases/download/$tag/$asset" lan-mouse
+fetch "https://github.com/$repo/releases/download/$tag/$asset" lan-mouse || fail "Lan Mouse $tag not installed: $why"
 echo "$sum  lan-mouse" | (cd "$tmp" && sha256sum --status -c) \
-  || { echo "Lan Mouse $tag from github.com/$repo doesn't match the sha256 in $here/release.conf: not installed" >&2; exit 1; }
+  || fail "Lan Mouse $tag not installed: the download doesn't match the sha256 in $here/release.conf"
 mkdir -p "$lib"
 install -m 755 "$tmp/lan-mouse" "$lib/lan-mouse.new" && mv -f "$lib/lan-mouse.new" "$lib/lan-mouse"
 echo "$tag" > "$lib/tag"
@@ -58,8 +71,9 @@ echo "$tag" > "$lib/tag"
 
 # The app icon from the same commit, for the launcher entry and the notifications; one of the user's own stays
 if [[ ! -L $icon ]]; then
-  fetch "https://raw.githubusercontent.com/$repo/$commit/lan-mouse-gtk/resources/de.feschber.LanMouse.svg" icon.svg
-  if echo "$(pinned icon_sha256)  icon.svg" | (cd "$tmp" && sha256sum --status -c); then
+  if ! fetch "https://raw.githubusercontent.com/$repo/$commit/lan-mouse-gtk/resources/de.feschber.LanMouse.svg" icon.svg; then
+    echo "Lan Mouse's icon left out: $why" >&2
+  elif echo "$(pinned icon_sha256)  icon.svg" | (cd "$tmp" && sha256sum --status -c); then
     mkdir -p "${icon%/*}" && install -m 644 "$tmp/icon.svg" "$icon"
   else
     echo "Lan Mouse's icon doesn't match its sha256: left out" >&2

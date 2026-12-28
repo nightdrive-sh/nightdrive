@@ -13,6 +13,7 @@ import os
 import platform
 import re
 import subprocess
+import tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "../../.."))
@@ -189,8 +190,12 @@ class System:
             # Its own question, not sync's: its code runs as you, and the address came from another machine
             if _loud([NIGHTDRIVE, "plugins", "add", url, e.id]):
                 return "couldn't add it from %s" % url
-        rc = _loud([NIGHTDRIVE, "plugins", "install", e.id])
-        return None if rc == 0 else "its installer failed (exit %d)" % rc
+        # Its output has scrolled past by the summary: an installer that knows why it failed writes that here too (#6181)
+        with tempfile.NamedTemporaryFile("r", prefix="nightdrive-why-", errors="replace") as why:
+            rc = _loud([NIGHTDRIVE, "plugins", "install", e.id], env={"NIGHTDRIVE_INSTALL_WHY": why.name})
+            if rc == 0:
+                return None
+            return " ".join(why.read(500).split()) or "its installer failed (exit %d)" % rc
 
 
 class Fake:
