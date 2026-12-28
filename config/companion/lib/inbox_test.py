@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import inbox  # noqa: E402
@@ -160,6 +161,17 @@ class StoreTest(unittest.TestCase):
                 box.read(bad)
         with self.assertRaises(inbox.InboxError):
             box.show("20261120-101500-ffff")       # well formed, not there: the command says so
+
+    def test_a_landing_has_the_time_it_needs(self):
+        """The command waits 150 s for one: given up on after 15 s it was said to have failed while it went on (#6199)"""
+        done = subprocess.CompletedProcess([], 0, "{}", "")
+        with mock.patch.object(inbox.subprocess, "run", return_value=done) as run:
+            box = inbox.Inbox()
+            box.press("20261120-101500-a3f1", 0)
+            box.press("20261120-101500-a3f1", 0, yes=True)
+        look, land = [c.kwargs["timeout"] for c in run.call_args_list]
+        self.assertEqual(look, inbox.TIMEOUT)
+        self.assertGreater(land, 150)
 
 
 class DemoTest(unittest.TestCase):

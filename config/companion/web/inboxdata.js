@@ -16,9 +16,13 @@ export function onInbox(fn) { listeners.push(fn); }
 const changed = () => { for (const fn of listeners) fn(data); };
 
 // An answer that isn't 2xx throws an Error with its words (e.status: 503 is the computer off, in the app)
-async function call(path, body) {
+// ms: a press gives up after it, so its button doesn't turn for ever on a connection that hangs (#6199)
+const PRESS_MS = 180000;       // past the computer's own longest wait, a landing's (inbox.py LAND_TIMEOUT)
+async function call(path, body, ms = 0) {
   const r = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body) });
+    method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" }, body: JSON.stringify(body),
+    signal: ms && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined })
+    .catch(e => { throw e.name === "TimeoutError" ? new Error("No answer from the computer") : e; });
   const answer = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e = new Error(answer.error || `It didn't work (${r.status})`);
@@ -113,7 +117,7 @@ export async function mark(id, what) {
 }
 
 // A button on the computer: {which: N | "session", yes, target, seen} → what it did (press.py's answer)
-export const press = (id, body) => call(`/api/inbox/${encodeURIComponent(id)}/press`, body);
+export const press = (id, body) => call(`/api/inbox/${encodeURIComponent(id)}/press`, body, PRESS_MS);
 
 // The computer this page is the companion of (the state's, kept while it is off: off.js)
 const here = () => store.state?.host || "";

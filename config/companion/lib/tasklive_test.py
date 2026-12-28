@@ -97,6 +97,21 @@ class Served(unittest.TestCase):
         self.assertIn("4104", got["lands"])
         self.assertTrue(any(r.get("ask") for r in got["runs"].values()))
 
+    def test_a_change_from_the_page_is_read_at_once(self):
+        """Land's next look has it landed, also when a look begun before it ends after it (#6199)"""
+        files = mock.Mock(**{"read.return_value": {"tasks": []}})
+        view, said = tasklive.Live(files), iter(["waiting", "old", "landed", "later"])
+        with mock.patch.object(tasklive, "live", side_effect=lambda tasks: next(said)):
+            self.assertEqual([view.read(), view.read()], ["waiting", "waiting"])      # kept for a moment
+            view.forget()
+
+            def crossed(tasks):
+                view.forget()
+                return next(said)
+            with mock.patch.object(tasklive, "live", side_effect=crossed):
+                view.read()
+            self.assertEqual([view.read(), view.read()], ["landed", "landed"])
+
 
 if __name__ == "__main__":
     unittest.main()

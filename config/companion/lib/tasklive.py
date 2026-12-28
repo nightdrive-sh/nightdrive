@@ -153,17 +153,20 @@ class Live:
     def __init__(self, files):
         self.files = files
         self.kept = (0.0, None)
+        self.turn = 0           # forget()'s count: an answer begun before it isn't kept after it
 
     def read(self):
-        at, got = self.kept
+        (at, got), turn = self.kept, self.turn
         if got is None or time.monotonic() - at > KEEP:
             got = live(self.files.read()["tasks"])
-            self.kept = (time.monotonic(), got)
+            if turn == self.turn:
+                self.kept = (time.monotonic(), got)
         return got
 
     def forget(self):
         """A task was landed, its plan accepted or its due moved from the page: the next look reads it. The answer kept
         for the moment still had the branch waiting, and the page's Land came back with it (#6199)"""
+        self.turn += 1
         self.kept = (0.0, None)
 
     def quick_done(self, qid):

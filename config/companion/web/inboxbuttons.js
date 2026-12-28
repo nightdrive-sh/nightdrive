@@ -18,8 +18,8 @@ const computer = () => store.state?.host || "The computer";
 const machineOff = () => document.body.classList.contains("machine-off");
 
 // A Land pressed here (#6199): on its way it says so (busypill.js), and landed it stays so, as the message was read
-// before that. Drawn in its place, the message around it as it is
-const landedHere = new Map();       // the button's key → the branch it landed in
+// before that. Read again, the computer's own word counts (unlanded since, more to land); the app's copy has none. Drawn in its place, the message around it as it is
+const landedHere = new Map();       // the button's key → { base: the branch it landed in, seen: the button then }
 const keyOf = (msg, which) => `${msg.id}/${which}`;
 function paint(msg) {
   const box = [...document.querySelectorAll(".ibuttons")].find(b => b.dataset.msg === msg.id);
@@ -30,8 +30,8 @@ function paint(msg) {
 function buttons(msg) {
   // seen: the button as show gave it, sent with the press so the computer refuses one that is another by now (#4815)
   const out = (Array.isArray(msg.actions) ? msg.actions : []).map((a, i) => {
-    const base = landedHere.get(keyOf(msg, String(i)));
-    return { ...a, which: String(i), seen: a, ...(base ? { state: { state: "landed", base } } : {}) };
+    const here = landedHere.get(keyOf(msg, String(i)));
+    return { ...a, which: String(i), seen: a, ...(here && (here.seen === a || !a.state) ? { state: { state: "landed", base: here.base } } : {}) };
   });
   const s = msg.from || {};
   if (s.kind === "claude" && s.session && !out.some(a => a.kind === "session" && a.session === s.session)) {
@@ -105,11 +105,12 @@ async function go(msg, a, extra = {}) {
     return toast(e.status === 503 ? `${computer()} isn't on` : e.message, true);
   } finally {
     if (act) {
-      if (done?.landed || done?.already) landedHere.set(key, done.base || "its branch");
+      if (done?.landed || done?.already) landedHere.set(key, { base: done.base || "its branch", seen: a.seen });
       drop(key, "land", act);
       paint(msg);
     }
   }
+  if (act && !done.landed && !done.already) return toast(done.reason || "It didn't land", true);
   if (done.choose) return pick(msg, a, done.choose);       // try: one of several things, its card asks which
   toast(done.tried ? `${done.open ? "Open already" : "Opened"} on ${computer()}: ${done.tried}`
     : done.ran ? `Running on ${computer()}: ${a.label}`
@@ -140,7 +141,7 @@ async function land(msg, a) {
   } catch (e) {
     return toast(e.status === 503 ? `${computer()} isn't on` : e.message, true);
   } finally {
-    if (st?.already) landedHere.set(key, st.base || "its branch");
+    if (st?.already) landedHere.set(key, { base: st.base || "its branch", seen: a.seen });
     drop(key, "look", act);
     paint(msg);
   }

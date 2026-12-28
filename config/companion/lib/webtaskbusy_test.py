@@ -53,9 +53,10 @@ await ev(`(real => {
     }
     if (path.endsWith("/press")) {
       const b = JSON.parse(o.body);
+      if (no === "hang") return new Promise((_, bad) => o.signal.addEventListener("abort", () => bad(o.signal.reason)));
       await wait(slow);
       if (!b.yes) return json({ ask: true, base: "dev", commits: ["One", "Two"] });
-      return no ? json({ error: "It didn't land" }, 400) : json({ landed: true, base: "dev" });
+      return no ? json({ landed: false, reason: "Nothing to land" }) : json({ landed: true, base: "dev" });
     }
     const got = await real(u, o);
     if (!path.startsWith("/api/inbox/2026") || o?.method === "POST") return got;
@@ -112,7 +113,9 @@ await has("did"); await sleep(150); await shot("3-landed"); await is("gone"); aw
 out.land = await saw(); out.once = await ev("pressed.length"); out.after = await others(); await shot("4-after");
 await set({ slow: 300 });
 await open(4108, ".tp-later");
-await watch(PAGE + ".tp-later"); await click(PAGE + ".tp-later"); await has("did"); await is("plain Later"); out.later = await saw();
+await set({ stale: 4, slow: 500 });
+const due = () => ev(`document.querySelector(".tk-page .tp-due").textContent`), before = await due();
+await watch(PAGE + ".tp-later"); await click(PAGE + ".tp-later"); await has("did"); await is("plain Later"); out.later = await saw(); out.due = [before, await due()];
 // Accept plan, in Done's place
 await open(4107, ".tp-accept");
 await set({ slow: 700, stale: 2 });
@@ -145,7 +148,11 @@ await watch(ROW + " .tk-done"); await click(ROW + " .tk-done"); await need(`seen
 await set({ no: "", slow: 700, stale: 2 });
 await watch(ROW + " .tk-done"); await click(ROW + " .tk-done"); await has("busy"); await shot("6-row");
 await ev(`document.dispatchEvent(new Event("visibilitychange")), 0`);
-await is("gone"); await sleep(1500); out.row = await saw();
+await has("did");
+// A tap on its words, sent on by WebKit to what is around the button, opens nothing again
+out.sent = await ev("pressed.length");
+await ev(`document.querySelector(${JSON.stringify(ROW + " .tk-done span")}).dispatchEvent(new MouseEvent("click", { bubbles: true })), 0`);
+await is("gone"); await sleep(1500); out.row = await saw(); out.sentAfter = await ev("pressed.length");
 // A run's own view: its Done, drawn again by the sessions' state meanwhile
 await set({ slow: 0, stale: 0 });
 await ev(`dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "run-demo" }, cancelable: true })), 0`);
@@ -163,6 +170,10 @@ await need(`!!document.querySelector(".ibuttons .ibtn[data-btn='0']")`, "the mes
 await set({ slow: 500, no: "refused" });
 await watch(BOX); await click(".ibuttons .ibtn[data-btn='0']"); await need(`!!document.querySelector(".sheet .yes")`);
 await click(".sheet .yes"); await has("busy Landing"); await is("plain Land in dev"); out.boxRefused = await saw();
+out.boxSaid = await ev(`document.querySelector(".toast").textContent`);
+await set({ no: "hang" }); await ev(`AbortSignal.timeout = () => timeouts.call(AbortSignal, 400), 0`);
+await watch(BOX); await click(".ibuttons .ibtn[data-btn='0']"); await need(`seen.length === 3`, "the message's Land hung"); out.boxHang = await saw();
+await ev(`AbortSignal.timeout = timeouts, 0`);
 await set({ no: "" });
 await click(".ibuttons .ibtn[data-btn='0']"); await need(`!!document.querySelector(".sheet .yes")`);
 await watch(BOX); await click(".sheet .yes"); await has("busy Landing"); await shot("7-inbox"); await is("plain Landed in dev"); out.box = await saw();
@@ -181,6 +192,7 @@ class TaskBusyTest(base.NewTaskSheetTest):
         self.assertEqual(s["land"], [land, "busy Landing…", "did Landed", "gone"])
         self.assertEqual((s["others"], s["once"], s["after"]), ([True, True], 1, [False, False]))
         self.assertEqual(s["later"], ["plain Later", "busy Moving…", "did Moved", "plain Later"])
+        self.assertNotEqual(*s["due"])                        # an ordinary button only once the new due shows
         self.assertEqual(s["accept"], ["plain Accept plan", "busy Accepting…", "did Accepted", "gone"])
 
     def done(self, width, height):
@@ -189,6 +201,9 @@ class TaskBusyTest(base.NewTaskSheetTest):
             self.assertEqual(s[how], no, how)
         self.assertEqual(s["done"], ["plain Done", "busy Saving…", "did Done", "gone"])         # the page has gone back
         self.assertEqual(s["row"], ["plain Done", "busy Saving…", "did Done", "gone"])
+        self.assertEqual(s["sent"], s["sentAfter"])
+        self.assertEqual((s["boxSaid"], s["boxHang"]),
+                         ("Nothing to land", ["plain Land in dev", "busy Checking…", "plain Land in dev"]))
         self.assertEqual(s["run"], ["plain Done", "busy Saving…", "did Done", "plain Not done"])
         self.assertEqual(s["boxRefused"][-2:], ["busy Landing…", "plain Land in dev"])
         self.assertEqual(s["box"], ["plain Land in dev", "busy Landing…", "plain Landed in dev"])

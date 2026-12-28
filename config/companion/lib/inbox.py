@@ -22,6 +22,8 @@ from urllib.parse import quote
 
 CLI = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))), "inbox", "cli.py")
 TIMEOUT = 15        # seconds a command may take: a list reads a few dozen small JSON files
+LAND_TIMEOUT = 165  # a press that lands: past the command's own wait for it (task_buttons.py: 150), or a slow landing
+                    # was said to have failed while it went on
 LIMIT = 100         # messages a list gives: the newest; the window has the rest
 ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{4}")    # store.py's: nothing else reaches the command
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "web")
@@ -42,9 +44,9 @@ def root():
     return os.path.join(data, "nightdrive", "inbox")
 
 
-def run(*args):
+def run(*args, timeout=TIMEOUT):
     """The inbox command with --json; its answer, or InboxError with what it printed."""
-    p = subprocess.run([sys.executable, CLI, *args, "--json"], capture_output=True, text=True, timeout=TIMEOUT)
+    p = subprocess.run([sys.executable, CLI, *args, "--json"], capture_output=True, text=True, timeout=timeout)
     if p.returncode:
         raise InboxError((p.stderr.strip() or "Inbox didn't answer").removeprefix("inbox: "))
     return json.loads(p.stdout or "null")
@@ -158,7 +160,8 @@ class Inbox:
         if not (re.fullmatch(r"[0-9]{1,4}", which) or which in PRESSABLE):
             raise InboxError("No such button")
         return run("press", message_id(mid), which, *(["--yes"] if yes else []),
-                   *(["--target", str(target)] if target else []), *seen_args(seen))
+                   *(["--target", str(target)] if target else []), *seen_args(seen),
+                   timeout=LAND_TIMEOUT if yes else TIMEOUT)
 
 
 def seen_args(seen):

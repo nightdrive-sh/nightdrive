@@ -10,7 +10,7 @@ import { holds, selecting } from "./keepselection.js";
 import { busyPill } from "./busypill.js";
 import { glyph } from "./glyph.js";
 import { acting, begin, drop, went, working } from "./taskbusy.js";
-import { data, edit, old, tickStep } from "./taskdata.js";
+import { crossed, data, edit, old, tickStep } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
 import { numberChip, projectTag } from "./taskrow.js";
 import { openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
@@ -126,12 +126,12 @@ export function taskPage(box, on) {
   }
 
   // Land, Accept plan and Later through the computer (POST /api/tasks/N/land|accept|later): the toast says what came.
-  // The new state is there once the branch waits no more (or another of the task's does) or the plan does; Later's due
-  // may stay as it was, so its result is only read
-  const facts = { land: r => [r.to_land, r.land_word, r.land_at].join("|"), accept: r => String(r.plan_ready) };
+  // The new state is there once the branch waits no more (or another of the task's does), the plan doesn't, or the due
+  // is Later's: another than before, or the answer's (it may be the same)
+  const facts = { land: r => [r.to_land, r.land_word, r.land_at].join("|"), accept: r => String(r.plan_ready), later: r => r.due || "" };
   async function act(t, what) {
     if (!t.number || working(t.uid)) return;
-    const now = () => { const r = on.model()?.rows.find(x => x.id === t.uid); return r && facts[what] ? facts[what](r) : ""; };
+    const now = () => { const r = on.model()?.rows.find(x => x.id === t.uid); return r ? facts[what](r) : ""; };
     const redraw = () => render(on.model()), was = now(), mine = begin(t.uid, what);
     redraw();
     try {
@@ -140,7 +140,8 @@ export function taskPage(box, on) {
         .catch(e => { throw new Error(e.name === "TimeoutError" ? "No answer from the computer" : "No connection to the computer"); });
       const got = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(got.error || `It didn't work (${r.status})`);
-      if (what === "land" && !got.landed) drop(t.uid, what, mine); else went(t.uid, what, mine, redraw, facts[what] && (() => now() !== was));
+      crossed();
+      if (what === "land" && !got.landed) drop(t.uid, what, mine); else went(t.uid, what, mine, redraw, () => now() !== was || (what === "later" && !!got.due && now() === got.due));
       toast(what === "accept" ? `Plan accepted: #${t.number}`
         : what === "later" ? `#${t.number} later: ${got.due_label || ""}`
         : got.landed ? `#${t.number} landed in ${got.base}: ${got.commits?.length || 0} commit${got.commits?.length === 1 ? "" : "s"}, ready for your Done`

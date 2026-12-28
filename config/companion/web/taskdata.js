@@ -40,6 +40,8 @@ const held = holder();
 // A look whose answer crosses a change made here may be from before it, and showed the task as it was for a moment
 // (#6199): it isn't drawn, and the tasks are read again. saving: the changes on their way; turns: those begun and ended
 let saving = 0, turns = 0;
+// The computer changed a task at this page's asking (Land, Accept plan, Later): a look from before that isn't drawn either
+export function crossed() { turns++; data.version = ""; }
 
 export async function load() {
   if (expired()) data.version = "";
