@@ -29,6 +29,7 @@ Plugins add menus of their own.
 
 - **The switch** also lifts a block another program or the last session left on the radio (`rfkill`). When Bluetooth
   still doesn't turn on, the menu says why, a hardware switch included.
+- **Blueman's tray icon** comes once Bluetooth is on: started before the radio is ready, Blueman would block it.
 - **The list keeps its order** while it is open, so a row picked with the keys stays put: paired mice, keyboards and
   controllers first, then sound, then the rest, by name; connecting only changes a row's check. Devices a scan finds
   come below, each new one last. The Bluetooth page of Settings and of the launcher is the same.

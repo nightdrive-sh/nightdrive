@@ -67,7 +67,7 @@ daemon("headphones-ctl", SCRIPTS .. "headphones-ctl")   -- Sony / AirPods: liste
 daemon("remote-login", SCRIPTS .. "remote-login watch")   -- Remote login on: a network joined for the first time asks whether to allow it
 daemon("net-watch", SCRIPTS .. "net-watch", { apps = true })   -- "No internet" and "Back online" from NetworkManager's connectivity check; opens a portal's page
 daemon("nm-applet", "nm-applet --indicator", { apps = true })
-daemon("blueman-applet", "blueman-applet")   -- not apps: its tray icon is a program of its own, and one left behind would show twice
+daemon("blueman-applet", SCRIPTS .. "blueman-start")   -- once Bluetooth is on, or it would block the radio; not apps: its tray icon is a program of its own, and one left behind would show twice
 daemon("bt-notify", SCRIPTS .. "bt-notify")   -- Connected / Disconnected with a Disconnect button, in place of Blueman's
 daemon("clipboard-text", "wl-paste --type text --watch cliphist store")
 daemon("clipboard-image", "wl-paste --type image --watch cliphist store")

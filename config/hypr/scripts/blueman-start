@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Starts blueman-applet once Bluetooth is on, and becomes it (autostart.lua's daemon).
+
+A second after it finds bluetoothd, Blueman asks for the state the adapters have right then. If one isn't on yet (at
+boot bluetoothd was on the bus 2 s before the radio had its firmware), what it asks for is "off", and its KillSwitch
+plugin makes that an rfkill block, which systemd-rfkill saves and brings back at every boot (#6192). Without that plugin
+Blueman would still turn off an adapter that comes later, and its window couldn't lift a block.
+
+So it waits here, for as long as it takes: a radio that isn't there yet looks the same as a machine without Bluetooth,
+where the applet has nothing to do, and one turned off isn't to be blocked either. Blueman's window works meanwhile: it
+starts an applet of its own over D-Bus and stops it as it closes; this one waits for that, as a second would only end.
+"""
+import os, shutil, sys
+
+from gi.repository import Gio, GLib
+
+BLUEZ = "org.bluez"
+ADAPTER = "org.bluez.Adapter1"
+APPLET = "org.blueman.Applet"   # the applet's name on the session bus
+OBJECTS = "org.freedesktop.DBus.ObjectManager"
+PROPS = "org.freedesktop.DBus.Properties"
+TIMEOUT = 5000                  # ms for bluetoothd to answer
+
+
+def all_on(objects):
+    """Whether there is an adapter and none is off: Blueman takes one that is for Bluetooth being off."""
+    adapters = [ifaces[ADAPTER] for ifaces in objects.values() if ADAPTER in ifaces]
+    return bool(adapters) and all(a.get("Powered") for a in adapters)
+
+
+class Wait:
+    def __init__(self, system, session):
+        self.system = system
+        self.loop = GLib.MainLoop()
+        self.on = False
+        self.applet = True   # until the bus has told
+        for iface, signal, arg0 in ((OBJECTS, "InterfacesAdded", None), (OBJECTS, "InterfacesRemoved", None),
+                                    (PROPS, "PropertiesChanged", ADAPTER)):
+            system.signal_subscribe(BLUEZ, iface, signal, None, arg0, Gio.DBusSignalFlags.NONE, self.look)
+        # No AUTO_START: bluetoothd comes with the adapter, by udev
+        Gio.bus_watch_name_on_connection(system, BLUEZ, Gio.BusNameWatcherFlags.NONE, self.look, self.gone)
+        Gio.bus_watch_name_on_connection(session, APPLET, Gio.BusNameWatcherFlags.NONE,
+                                         lambda *_: self.set_applet(True), lambda *_: self.set_applet(False))
+
+    def look(self, *_):
+        self.system.call(BLUEZ, "/", OBJECTS, "GetManagedObjects", None, GLib.VariantType("(a{oa{sa{sv}}})"),
+                         Gio.DBusCallFlags.NO_AUTO_START, TIMEOUT, None, self.looked)
+
+    def looked(self, bus, result):
+        try:
+            self.on = all_on(bus.call_finish(result).unpack()[0])
+        except GLib.Error as e:   # it went away meanwhile, or is still starting: its next signal asks again
+            print("bluetoothd:", e.message, file=sys.stderr)
+            self.on = False
+        self.check()
+
+    def gone(self, *_):
+        self.on = False
+
+    def set_applet(self, runs):
+        self.applet = runs
+        self.check()
+
+    def check(self):
+        if self.on and not self.applet:
+            self.loop.quit()
+
+
+def main():
+    command = sys.argv[1:] or ["blueman-applet"]
+    if not shutil.which(command[0]):
+        return   # Blueman isn't installed: 0, so that it isn't tried again
+    try:
+        buses = Gio.bus_get_sync(Gio.BusType.SYSTEM), Gio.bus_get_sync(Gio.BusType.SESSION)
+    except GLib.Error as e:   # a container without a system bus: no Bluetooth to block either
+        print("no bus:", e.message, file=sys.stderr)
+    else:
+        Wait(*buses).loop.run()
+    os.execvp(command[0], command)
+
+
+if __name__ == "__main__":
+    main()
