@@ -1,14 +1,11 @@
 #!/bin/bash
 # Installs Accurate Dictation (README.md): checks for a Vulkan GPU, builds whisper.cpp's server with Vulkan
 # (build-whisper.sh), downloads the models Voxtype doesn't have yet (models.sh), makes the server's Python venv
-# (onnx-asr), and enables the two units. Then restarts the dictation daemon so Voxtype sends its dictations to the
+# (venv.sh), and enables the two units. Then restarts the dictation daemon so Voxtype sends its dictations to the
 # server. Safe to run again: each step skips what is already there.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 VOXTYPE="$HOME/.local/bin/voxtype-onnx"
-VENV="$HOME/.local/share/nightdrive/dictation/venv"
-# The server's Python packages, pinned: the versions #3817 was measured with
-PIP_PACKAGES=(onnx-asr==0.12.0 onnxruntime==1.32.0 numpy==2.5.5)
 PACKAGES=(cmake gcc-c++ git vulkan-headers vulkan-loader-devel spirv-headers-devel glslc vulkan-tools)
 
 [[ -x $VOXTYPE ]] || { echo "Voxtype isn't installed: docs/dictation.md has how. Dictation comes first." >&2; exit 1; }
@@ -30,10 +27,7 @@ echo "==> Models"
 "$here/models.sh"
 
 echo "==> Python venv for the server"
-# Made again unless its pip runs: one cut off has python only, and after a Fedora upgrade's new Python the old venv
-# still has bin/pip, but its module is under the old Python's lib/ (#4810)
-"$VENV/bin/python" -I -c 'import pip' >/dev/null 2>&1 || python3 -m venv --clear "$VENV"
-"$VENV/bin/pip" install -q --disable-pip-version-check "${PIP_PACKAGES[@]}"
+"$here/venv.sh"
 
 echo "==> Services"
 # By their path in the folder: systemctl disable removes a linked unit's link, and the path links it again. Whisper's

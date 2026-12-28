@@ -86,8 +86,9 @@ Its installer (`plugins/accurate-dictation/install.sh`) does this, and each step
    server).
 3. The models `parakeet-tdt-0.6b-v3` and `large-v3-turbo` into `~/.local/share/voxtype/models` (`voxtype-onnx -c
    /tmp/x.toml setup --download --model …`: a throwaway config, as `setup` writes the model into the one it's given).
-4. A venv at `~/.local/share/nightdrive/dictation/venv` with `onnx-asr`, `onnxruntime` and `numpy` (the versions are
-   in install.sh).
+4. A venv at `~/.local/share/nightdrive/dictation/venv` with `onnx-asr`, `onnxruntime` and `numpy`
+   (`plugins/accurate-dictation/venv.sh` has the versions). When they don't support Fedora's Python yet (3.15 in Fedora
+   45), it is made with an older one, installed with dnf (`python3.14`).
 5. `systemctl --user enable --now plugins/accurate-dictation/systemd/nightdrive-accurate-dictation.service` (it starts
    `nightdrive-whisper-server.service` too), then `~/.config/hypr/scripts/dictate restart`.
 

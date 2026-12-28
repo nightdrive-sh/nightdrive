@@ -182,6 +182,7 @@ update() {
 
   echo "==> System update"
   as_root "System update" sudo dnf upgrade --refresh -y
+  update_dictation
   # sshd's link to its rules, which only root sees, so not among System files above: looked at here, where sudo has just
   # been asked for, and only while it needn't ask again (#6147)
   if sudo -n true 2>/dev/null && ! "$repo/config/system/sync" --linked; then as_root "System files" "$repo/config/system/sync"; fi
@@ -416,4 +417,15 @@ as_root() {
   fi
   "$@" && return
   echo "    failed: $*" >&2; missed+=("$what: $*"); return 1
+}
+
+# Accurate Dictation's venv, made again when a Fedora upgrade's new Python left it without its packages, or their versions
+# changed (plugins/accurate-dictation/venv.sh, #6187): dictation would go on with Parakeet alone, unnoticed. While sudo
+# has just been asked for, as it may install an older Python beside Fedora's.
+update_dictation() {
+  local venv=$repo/plugins/accurate-dictation/venv.sh
+  systemctl --user -q is-enabled nightdrive-accurate-dictation.service 2>/dev/null || return 0
+  "$venv" --check && return 0
+  echo "==> Accurate Dictation's Python packages"
+  as_root "Accurate Dictation" "$venv" || true
 }

@@ -33,5 +33,6 @@ The full Parakeet (`~/.local/share/voxtype/models/parakeet-tdt-0.6b-v3`, 2.4 GB 
 ## Troubleshooting
 
 - **The models' download fails:** one that breaks off is tried again a few times; if it still fails, install again and it goes on from where it stopped.
+- **"Server failed" after a Fedora upgrade:** its new Python left the server without its packages; `nightdrive update` sets them up again, with an older Python (`python3.14`) if they don't support the new one yet.
 
 Needs: a Vulkan GPU (Apple Silicon with Asahi, or a PC's AMD, Intel or NVIDIA GPU) and Voxtype (docs/dictation.md)
