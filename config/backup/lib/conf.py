@@ -11,7 +11,7 @@
 
 The password comes from a command and never sits in a file: the keyring's by default, or a password manager's
 (`op read op://…`). ~/.config/nightdrive/backup-excludes.txt is restic's --exclude-file, written from
-config/backup/excludes.txt the first time.
+config/backup/excludes.txt the first time; a line the default gains later is added to it once (new_excludes.py).
 """
 import json
 import os
@@ -25,11 +25,16 @@ CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "nightd
 CONF = CONFIG_DIR / "backup.conf"
 EXCLUDES = CONFIG_DIR / "backup-excludes.txt"
 EXCLUDES_DEFAULT = Path(__file__).resolve().parent.parent / "excludes.txt"
+# Lines the default gained after people had their own list: (the line, the line of theirs it belongs with). An update
+# adds each once to a list that still has the other (new_excludes.py). Fedora's aarch64 Steam has a folder of its own (#6191)
+EXCLUDES_NEW = (("$HOME/.local/share/Steam-ARM64", "$HOME/.local/share/Steam"),)
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "nightdrive" / "backup"
 STATUS = STATE_DIR / "status.json"
 # There while the person has the timer off (`timer off`, `setup --no-timer`): a file of its own, as a run rewrites
 # status.json from what it read at its start
 TIMER_OFF = STATE_DIR / "timer-off"
+# The EXCLUDES_NEW lines this machine's list has had, one a line: one the person took out since stays out
+EXCLUDES_HAD = STATE_DIR / "excludes-had"
 
 # The keyring entry's attributes: one password per repository
 KEYRING_SERVICE = "nightdrive-backup"
@@ -110,7 +115,20 @@ def ensure_excludes(path=None):
     path = Path(path or EXCLUDES)
     if not path.exists():
         write_atomic(path, EXCLUDES_DEFAULT.read_text())
+        excludes_had([line for line, _ in EXCLUDES_NEW])    # all in the default
     return path
+
+
+def excludes_had(more=()):
+    """The EXCLUDES_NEW lines the list has had, with more recorded among them."""
+    try:
+        had = EXCLUDES_HAD.read_text().splitlines()
+    except FileNotFoundError:
+        had = []
+    new = [line for line in more if line not in had]
+    if new:
+        write_atomic(EXCLUDES_HAD, "\n".join(had + new) + "\n")
+    return had + new
 
 
 def read_status():
@@ -137,7 +155,8 @@ def write_atomic(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix="." + path.name)
     try:
-        with os.fdopen(fd, "w") as f:
+        # surrogateescape: a list with a file name that isn't UTF-8 goes back as it was read (new_excludes.py)
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
             f.write(text)
         os.replace(tmp, path)
     except OSError:         # a full disk: each try would leave its file behind, running.py's every 2 seconds

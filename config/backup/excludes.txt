@@ -14,6 +14,7 @@ $HOME/.local/share/flatpak
 $HOME/.local/share/containers/storage/overlay*
 $HOME/.local/share/containers/cache
 $HOME/.local/share/Steam
+$HOME/.local/share/Steam-ARM64
 $HOME/.steam
 $HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam
 $HOME/.var/app/com.valvesoftware.Steam/.steam

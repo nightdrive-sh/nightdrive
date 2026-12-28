@@ -56,6 +56,10 @@ update() {
   local moved; moved=$(python3 -I "$scripts/ndsettings.py" migrate) || missed+=("Settings: nightdrive settings migrate")
   if [[ -n $moved ]]; then sed 's/^/    /' <<<"$moved"; else echo "    up to date"; fi
 
+  # A line the backup's default excludes gained goes once into a list written before it (#6191). Quiet when there is none
+  local left_out; left_out=$(python3 -I "$repo/config/backup/lib/new_excludes.py") || missed+=("Backup's excludes: python3 $repo/config/backup/lib/new_excludes.py")
+  if [[ -n $left_out ]]; then echo "==> Backup"; sed 's/^/    /' <<<"$left_out"; fi
+
   # The installed apps' icons: each app's install copied its icon once, so a changed one is copied again (#5170)
   echo "==> App icons"
   local icons; icons=$("$scripts/app-icons") || missed+=("App icons: $scripts/app-icons")

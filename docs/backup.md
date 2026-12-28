@@ -181,7 +181,9 @@ when you want the old one's.
   week. `nightdrive rules mute default:backup.stale` turns it off.
 - **What it leaves out** is in `~/.config/nightdrive/backup-excludes.txt` (caches, the trash, Flatpak and Steam,
   Garage's VMs, Podman's images but not its volumes, downloaded speech and language models; yours to edit), and other
-  disks and network mounts always. The file is written once: a later default doesn't change yours.
+  disks and network mounts always. The file is written once, and your lines
+  stay as they are: `nightdrive update` only adds a folder that belongs with one you leave out (`Steam-ARM64` with
+  `Steam`), once, so take it out and it stays out.
 - **The programs installed** are listed in the backup, as the programs themselves aren't in it: your dnf packages in
   `~/.local/state/nightdrive/backup/programs/dnf.txt` and the Flatpak apps in `flatpak.txt` beside it, a name a line,
   as `dnf install` and `flatpak install` take them. They go along with other folders than your home (`path =`) too.
