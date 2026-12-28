@@ -93,6 +93,11 @@ const home = async () => {
 };
 const out = {};
 const TITLE = `document.querySelector(".tk-app.paged .tk-page .tp-title")?.textContent || ""`;
+// The task's page has the view's column to itself: from its top to its bottom, the project manager's nowhere (#6201)
+const alone = async () => JSON.parse(await ev(`(() => { const box = s => document.querySelector(s).getBoundingClientRect();
+  const main = box(".tk-app .af-main"), page = box(".tk-page"), pad = getComputedStyle(document.querySelector(".tk-app .af-main"));
+  return JSON.stringify({ pm: box(".tk-pm").height, over: Math.round(page.top - main.top - parseFloat(pad.paddingTop)),
+    under: Math.round(main.bottom - parseFloat(pad.paddingBottom) - page.bottom), tall: page.height / innerHeight }); })()`));
 // In the conversation log: read back to the newest answer's links, tap one, its task opens, Back: the same place
 const there = async (name, log, back) => {
   await until(`document.querySelectorAll('${log} .msg.claude').length >= 2`);
@@ -112,6 +117,7 @@ const there = async (name, log, back) => {
   await sleep(300);
   r.back = await ev(`document.querySelector(".tp-back span").textContent`);
   await shot(name + "-task");
+  r.alone = await alone();
   if (back) await ev("history.back()"); else await ev(`document.querySelector(".tk-page .tp-back").click()`);
   await until(`!(${TITLE}).includes("Mail: threads lose") && !!document.querySelector('${log} .msg.claude')?.getClientRects().length`);
   await sleep(700);
@@ -129,6 +135,41 @@ await until(`!!document.querySelector(".tk-pmbtn").getClientRects().length`);
 await ev(`document.querySelector(".tk-pmbtn").click()`);
 await there("pm", ".tk-pm .tt-log");
 out.pm.again = await ev(`document.querySelector(".tk-app").className`);
+// with the keyboard up, as the PM's page is fitted to it (keyboardpage.js)
+await ev(`(() => { document.documentElement.classList.add("moved"); document.querySelector(".tk-pm textarea").focus(); })()`);
+out.kb = { fitted: await ev(`document.querySelector(".tk-pm").classList.contains("pm-kb")`) };
+await ev(`[...document.querySelectorAll(".tk-pm .tp-ref")].at(-1).click()`);
+await until(`(${TITLE}) === "Finished long ago"`);
+await ev(`document.querySelector(".tk-pm").classList.add("pm-kb")`);
+out.kb.pm = await ev(`document.querySelector(".tk-pm").getBoundingClientRect().height`);
+await ev(`document.documentElement.classList.add("kb-low")`);
+out.kb.low = await ev(`document.querySelector(".tk-pm").getBoundingClientRect().height`);
+await ev(`document.documentElement.classList.remove("kb-low", "moved"); document.querySelector(".tk-pm").classList.remove("pm-kb"); document.activeElement.blur()`);
+await ev("history.back()");
+await until(`!document.querySelector(".tk-app.paged")`);
+// sliding: each page whole in every frame, the conversation where it was read, in the picture under the task's page too
+await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+const slide = async act => JSON.parse(await ev(`(async () => {
+  const log = document.querySelector(".tk-pm .tt-log"), seen = [], frame = () => new Promise(r => requestAnimationFrame(r));
+  ${act};
+  for (let i = 0, end = Date.now() + 5000; Date.now() < end; i++) {
+    await frame();
+    const g = document.querySelector(".tk-app .vs-ghost");
+    if (!g) { if (seen.length) break; continue; }
+    const main = document.querySelector(".tk-app .af-main:not(.vs-ghost)"), h = (m, s) => Math.round(m.querySelector(s).getBoundingClientRect().height);
+    const of = m => ({ pm: h(m, ".tk-pm"), page: h(m, ".tk-page"), top: Math.round(m.querySelector(".tk-pm .tt-log").scrollTop) });
+    seen.push({ picture: of(g), main: of(main) });
+  }
+  return JSON.stringify(seen); })()`));
+await ev(`document.querySelector(".tk-pm .tt-log").scrollTop = 500`);
+await sleep(300);
+out.slide = { top: await ev(`Math.round(document.querySelector(".tk-pm .tt-log").scrollTop)`), pm: await ev(`Math.round(document.querySelector(".tk-pm").getBoundingClientRect().height)`) };
+out.slide.on = await slide(`[...document.querySelectorAll(".tk-pm .tp-ref")].at(-1).click()`);
+await sleep(300);
+out.slide.off = await slide(`document.querySelector(".tk-page .tp-back").click()`);
+await sleep(300);
+out.slide.after = await ev(`Math.round(document.querySelector(".tk-pm .tt-log").scrollTop)`);
+await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 // a number no task has: said, and nothing opens
 await ev(`[...document.querySelectorAll(".tk-pm .tp-ref")].find(a => a.textContent === "#99999").click()`);
 await sleep(600);
@@ -292,6 +333,20 @@ class PageTest(unittest.TestCase):
                 self.assertAlmostEqual(s["after"], s["before"], delta=2)
                 self.assertAlmostEqual(s["later"], s["before"], delta=2)
         self.assertEqual(seen["pm"]["back"], "Nightdrive PM")
+        for name in ("pm", "task"):        # the task's page alone, over the whole column (#6201)
+            alone = seen[name]["alone"]
+            self.assertEqual((alone["pm"], alone["over"], alone["under"]), (0, 0, 0), name)
+            self.assertGreater(alone["tall"], 0.7, name)
+        self.assertEqual(seen["kb"], {"fitted": True, "pm": 0, "low": 0})
+        slide = seen["slide"]
+        self.assertGreater(slide["top"], 100)
+        self.assertAlmostEqual(slide["after"], slide["top"], delta=2)
+        for way, pm, page in (("on", "picture", "main"), ("off", "main", "picture")):
+            self.assertTrue(slide[way], way)
+            for f in slide[way]:
+                self.assertEqual((f[pm]["pm"], f[pm]["page"]), (slide["pm"], 0), way)
+                self.assertEqual((f[page]["pm"], f[page]["page"]), (0, slide["pm"]), way)
+                self.assertAlmostEqual(f[pm]["top"], slide["top"], delta=2, msg=way)
         self.assertIn("pmed", seen["pm"]["again"])
         self.assertNotIn("pmed", seen["pm"]["list"])
         self.assertEqual(seen["task"]["back"], "#4101")
