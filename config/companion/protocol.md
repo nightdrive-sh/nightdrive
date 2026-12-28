@@ -250,7 +250,7 @@ its own). The JSON is the same both ways.
   command. The page has the Quick tasks view only while it comes: they aren't in the Hub. The page goes on without it
   when it fails.
 - `GET /shared/NAME`: the desktop's files the view shares (`lib/sharedjs.py`): `Status.js`, `Order.js`, `Search.js`, `Nest.js`, `Kinds.js`, `NewTask.js`
-  from `plugins/tasks/app`, and the kit's `PlainLine.js`, as ES modules (the `.pragma library` line left out, an `export` of their top-level names
+  from `plugins/tasks/app`, and the kit's `PlainLine.js` and `WebAddress.js` (where a bare address in text ends), as ES modules (the `.pragma library` line left out, an `export` of their top-level names
   added) and `glyphs.js`, Icons.qml's code points for the icon font, which is `fonts/lucide` (the windows' light
   stroke). They are in the manifest (The app's copy) as served.
 - A task's thread is the computer's alone: the page keeps the last one read of the last 12 tasks on the device

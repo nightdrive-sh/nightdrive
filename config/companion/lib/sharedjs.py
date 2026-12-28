@@ -43,6 +43,8 @@ FILES = {
     "shared/NamedPictures.js": os.path.join(QUICKSHELL, "kit/NamedPictures.js"),
     # What a task's number in words is, a link to it (web/taskrefs.js, #6058)
     "shared/TaskNumber.js": os.path.join(QUICKSHELL, "kit/TaskNumber.js"),
+    # Where a bare web address in text ends (web/weblinks.js, #6206)
+    "shared/WebAddress.js": os.path.join(QUICKSHELL, "kit/WebAddress.js"),
     # Reader's feeds' order and its read marks (the Reader view, #5420)
     "shared/FeedOrder.js": os.path.join(READER_APP, "FeedOrder.js"),
     "shared/ReadMarks.js": os.path.join(READER_APP, "ReadMarks.js"),

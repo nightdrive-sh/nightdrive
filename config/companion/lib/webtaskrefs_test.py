@@ -244,8 +244,9 @@ class RuleTest(unittest.TestCase):
             for name in ("markdown.js", "weblinks.js", "taskrefs.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             os.mkdir(os.path.join(d, "shared"))
-            with open(os.path.join(d, "shared", "TaskNumber.js"), "wb") as f:
-                f.write(sharedjs.served("shared/TaskNumber.js"))
+            for name in ("TaskNumber.js", "WebAddress.js"):
+                with open(os.path.join(d, "shared", name), "wb") as f:
+                    f.write(sharedjs.served("shared/" + name))
             for name, text in STUBS.items():
                 with open(os.path.join(d, name), "w") as f:
                     f.write(text)

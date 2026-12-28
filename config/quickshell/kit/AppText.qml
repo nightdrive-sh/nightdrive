@@ -1,5 +1,6 @@
 import QtQuick
 import "LineHeight.js" as LineHeight
+import "WebAddress.js" as WebAddress
 
 // A read-only text that can be selected with the mouse and copied (⌘C through AppSelection), in place of a Text:
 //   AppText { c: win.look; content: md; rich: true; lineHeight: 1.3; onLinkActivated: link => … }
@@ -32,8 +33,7 @@ TextEdit {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r\n?/g, "\n")
     }
     // Plain text with its addresses as links (links), and what refs matches as ref: links (ClaudeReply.refs: a task's
-    // #N in Tasks' thread, #4148), each part escaped. The end of an address leaves out the punctuation that closes a
-    // sentence or a bracket, as Markdown.js does.
+    // #N in Tasks' thread, #4148), each part escaped. Where an address ends: WebAddress.js, as in Markdown.js.
     function linked(s) {
         const look = "color:" + (linkColor || (c.primary !== undefined ? c.primary : color))
                    + "; text-decoration:" + (linkColor ? "underline" : "none")
@@ -41,7 +41,7 @@ TextEdit {
         const own = part => refs ? escaped(part).replace(refs, (all, id) => a("ref:" + encodeURIComponent(id), all))
                                  : escaped(part)
         if (!links) return own(s)
-        return s.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/i).map((part, i) =>
+        return WebAddress.split(s, false).map((part, i) =>
             i % 2 ? a(escaped(part).replace(/"/g, "&quot;"), escaped(part)) : own(part)).join("")
     }
     // Into each paragraph's and item's own style, or a style of its own (LineHeight.js, shared with Mail and Inbox)

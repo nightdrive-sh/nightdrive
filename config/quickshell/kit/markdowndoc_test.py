@@ -34,6 +34,8 @@ CASES = {
     # A comment line (Story's draft markers) is shown as it is: the cursor steps into it as into any text
     "a_comment_line_is_text": ("a|\n<!-- draft d1 -->\nb", ["Right", "Right"], "a\n<|!-- draft d1 -->\nb"),
     "a_link_is_its_text": ("[a link](https://x.y/z)|.", ["Left", "Left"], "[a li|nk](https://x.y/z)."),
+    # #6206: what is typed after <https://…> doesn't go into the address
+    "typing_after_an_angled_address": ("see <https://a.b/c>|", ["Left", "Right", "type:."], "see <https://a.b/c>.|"),
     "typing_goes_on_in_bold": ("**ab|**", ["type:c"], "**abc|**"),
     "backspace_a_letter": ("**abc|**", ["Backspace"], "**ab|**"),
     "backspace_the_last_letter_takes_the_pair": ("a **b|** c", ["Backspace"], "a | c"),

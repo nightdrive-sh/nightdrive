@@ -2,6 +2,7 @@
 .import "MarkdownTable.js" as Table
 .import "MarkdownSyntax.js" as Syntax
 .import "MarkdownDomains.js" as Domains
+.import "WebAddress.js" as WebAddress
 
 // A note's Markdown as the HTML Qt's rich text shows (Notes' NoteView.qml, Inbox's MessageView.qml). Qt's own MarkdownText would do, but it colours links
 // its own blue whatever the theme, and it passes HTML in the note through, pictures from the web and all. This one knows
@@ -31,15 +32,17 @@ function inline(text, c) {
     let s = text.replace(/`([^`]+)`/g, (m, code) => { codes.push(code); return "\u0000" + (codes.length - 1) + "\u0000" })
     s = escape(s)
     // A made link's address (and a bare address's whole link) waits as a placeholder too, so the emphasis below
-    // doesn't put <i> into an href: https://example.com/_foo_ (#4775). A label keeps its emphasis.
+    // doesn't put <i> into an href: https://example.com/_foo_ (#4775). A label keeps its emphasis; an address in it is
+    // text, held as it is: a link inside the link would open instead of it. Where a bare one ends: WebAddress.js.
     const links = []
     const hold = html => { links.push(html); return "\u0001" + (links.length - 1) + "\u0001" }
+    const bare = (words, made) => WebAddress.split(words, true).map((part, i) => i % 2 ? hold(made(part)) : part).join("")
+    const link = url => `<a href="${url}" style="color:${c.primary}; text-decoration:none">${url}</a>`
     s = s.replace(/!?\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m, label, url) => {
         if (!safeUrl(url)) return label     // a link to a file or elsewhere: its text alone (ref: ClaudeReply.refs)
-        return `<a href="${hold(url)}" style="color:${c.primary}; text-decoration:none">${label || hold(url)}</a>`
+        return `<a href="${hold(url)}" style="color:${c.primary}; text-decoration:none">${bare(label, url => url) || hold(url)}</a>`
     })
-    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
-                  (m, before, url) => before + hold(`<a href="${url}" style="color:${c.primary}; text-decoration:none">${url}</a>`))
+    s = bare(s.replace(WebAddress.ANGLED_ESCAPED, (m, url) => hold(link(url))), link)
     // The tail is lazy (??): a greedy one made "**A** x **B**" one span, "A** x **B", as a lone letter tries it first (#5600)
     s = s.replace(/\*\*(\S(?:.*?\S)??)\*\*|__(\S(?:.*?\S)??)__/g, (m, a, b) => `<span style="font-weight:${strong(c)}">${a || b}</span>`)
     s = s.replace(/(^|[^\w*])\*(\S(?:.*?\S)??)\*(?!\w)|(^|[^\w_])_(\S(?:.*?\S)??)_(?!\w)/g,

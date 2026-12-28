@@ -3,6 +3,7 @@
 .import "MarkdownTable.js" as Table
 .import "MarkdownSyntax.js" as Syntax
 .import "TaskNumber.js" as TaskNumber
+.import "WebAddress.js" as WebAddress
 
 // The Markdown editor's page (MarkdownEditor.qml, #4092): a note's Markdown as the rich text a TextEdit shows, formatted
 // as it reads (headings, bold, lists, links) with every character of the file still in it, each at its own place. The
@@ -47,7 +48,7 @@ const BLANK = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcS
 const CODE = /`([^`\n]+)`/g
 const IMAGE = /!\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 const LINK = /(!?\[)([^\]\n]*)(\]\(([^)\s]+)(?:\s+"[^"]*")?\))/g
-const URL = /(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g
+const ANGLED = WebAddress.ANGLED       // <https://…>, its brackets in sight
 const BOLD = /(\*\*|__)(\S(?:.*?\S)?)\1/g
 const ITALIC = /(^|[^\w*_\u0001])([*_])(\S(?:.*?\S)?)\2(?![\w*_])/g
 const STRIKE = /(~~)(\S(?:.*?\S)?)~~/g
@@ -109,10 +110,18 @@ function inline(line, base, from, st, out, pending, image) {
         pair(a, b, c, d)
         set(b, c, "link", m[4])
     }
-    for (URL.lastIndex = 0; (m = URL.exec(mask));) {
-        const a = m.index + m[1].length, d = a + m[2].length
-        set(a, d, "link", m[2]); take(a, d)
+    // An address in a link's text is that link's (Markdown.js too), its _ and * no marks either
+    const address = (a, d) => { if (!(st[a] && st[a].link)) set(a, d, "link", line.slice(a, d)); take(a, d) }
+    // The brackets of <https://…> aren't hidden: the cursor stops before a hidden closing mark (MarkdownMarks.settle), so
+    // what is typed after the address would go into it
+    for (ANGLED.lastIndex = 0; (m = ANGLED.exec(mask));) {
+        address(m.index + 1, m.index + m[0].length - 1)
     }
+    let at = 0
+    WebAddress.split(mask, false).forEach((part, i) => {
+        if (i % 2) address(at, at + part.length)
+        at += part.length
+    })
     const emphasis = (re, flag, at) => {
         for (re.lastIndex = 0; (m = re.exec(mask));) {
             const lead = at ? m[1].length : 0

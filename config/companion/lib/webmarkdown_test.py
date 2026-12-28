@@ -1,5 +1,5 @@
 """The page's Markdown (web/markdown.js), run in node: a link's address keeps its _ and *, which mark only its text
-and the words around it (#4781), a bare address is a link that ends where the address does (web/weblinks.js, #6205),
+and the words around it (#4781), a bare address is a link that ends where the address does (web/weblinks.js, #6205; the desktop's kit/WebAddress.js, #6206),
 and code spans stay as they are.
 
     .github/ci/check.py --test config/companion/lib/webmarkdown_test.py
@@ -8,8 +8,12 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sharedjs  # noqa: E402
 
 NODE = shutil.which("node")
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
@@ -29,6 +33,9 @@ def render(texts):
     with tempfile.TemporaryDirectory() as d:
         for name in ("markdown.js", "weblinks.js"):
             shutil.copy(os.path.join(WEB, name), d)
+        os.mkdir(os.path.join(d, "shared"))
+        with open(os.path.join(d, "shared", "WebAddress.js"), "wb") as f:
+            f.write(sharedjs.served("shared/WebAddress.js"))
         for name, text in STUBS.items():
             with open(os.path.join(d, name), "w") as f:
                 f.write(text)
@@ -107,7 +114,7 @@ class BareAddress(unittest.TestCase):
 
     def test_its_own_characters(self):
         self.is_link("https://a.b/?a=1&b=2", "https://a.b/?a=1&amp;b=2")
-        for url in ("https://a.b/_c_d_e", "https://a.b/_c_", "https://a.b/*c*d", "https://a.b/~c/#d", "http://a.b:80/", "https://a.b/ä"):
+        for url in ("https://a.b/_c_d_e", "https://a.b/_c_", "https://a.b/*c*d", "https://a.b/~c/#d", "http://a.b:80/", "https://a.b/ä", "https://ääni.fi/"):
             self.is_link(f"_x_ {url} _y_", url, "<i>x</i> ", " <i>y</i>")
         self.is_link("https://a.b/it's", "https://a.b/it&#39;s")
 
@@ -128,7 +135,7 @@ class BareAddress(unittest.TestCase):
             self.assertNotIn("<a ", render([text])[0], text)
 
     def test_what_is_none(self):
-        for text in ("ftp://a.b", "file:///etc/passwd", "javascript:alert(1)", "xhttps://a.b", "https://", "https://.", "https:// a"):
+        for text in ("ftp://a.b", "file:///etc/passwd", "javascript:alert(1)", "xhttps://a.b", "https://", "https://.", "https://…", "https:// a"):
             self.assertNotIn("<a ", render([text])[0], text)
 
     def test_nothing_gets_out_of_the_address(self):
