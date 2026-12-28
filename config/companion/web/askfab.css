@@ -8,10 +8,27 @@
 .askfab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .askfab.on { background: var(--primary); color: var(--bg); animation: ask-listen 1.4s ease-in-out infinite; }
 @keyframes ask-listen { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--primary) 25%, transparent); } }
-/* Claude at work: its eyes look about, as the desktop's robot (ask.css) */
+/* Claude at work: its eyes look about, as the desktop's robot (ask.css), and a light goes round its edge once, then rests
+   (.askglow, #6203; picked in docs/demos/ask-claude-glow). The layer fades in and out by a transition and what moves is
+   inside it: only transform and opacity, for the battery. At rest the round is paused, not taken away, so the light fades
+   from where it was when the work ends. Listening (.on) has a look of its own, and a computer that is off none */
+.askglow { position: absolute; inset: -1px; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .7s ease; }
+.askfab.busy:not(.on) > .askglow { opacity: .8; }
+.askglow::before, .askglow::after { content: ""; position: absolute; border-radius: 50%; }
+.askglow::after { inset: 0; background: conic-gradient(transparent 45%, var(--primary) 82%, var(--accent) 97%, transparent);
+                  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+                  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+.askglow::before { inset: -9px; background: conic-gradient(transparent 55%, var(--primary) 95%, transparent);
+                   -webkit-mask: radial-gradient(closest-side, transparent 74%, rgb(0 0 0 / .55) 76%, transparent);
+                   mask: radial-gradient(closest-side, transparent 74%, rgb(0 0 0 / .55) 76%, transparent); }
+@keyframes ask-pass { 0% { transform: rotate(0); opacity: 0; animation-timing-function: cubic-bezier(.45, .1, .5, .95) }
+                      8%, 38% { opacity: 1 } 50%, 100% { transform: rotate(1.15turn); opacity: 0 } }
 @media (prefers-reduced-motion: no-preference) {
   .askfab.busy svg path:nth-last-child(-n+2) { transform-box: view-box; transform-origin: 12px 14px; animation: look 4s infinite; }
+  .askglow::before, .askglow::after { animation: ask-pass 4.4s infinite paused; }
+  .askfab.busy > .askglow::before, .askfab.busy > .askglow::after { animation-play-state: running; }
 }
+@media (prefers-reduced-motion: reduce) { .askglow { display: none; } }
 .askheard { position: fixed; z-index: 10; right: max(16px, env(safe-area-inset-right)); max-width: min(420px, calc(100vw - 32px));
             bottom: calc(max(18px, env(safe-area-inset-bottom) - 4px) + 68px); padding: 12px 16px; border-radius: 16px;
             background: var(--card); border: 1px solid var(--primary); color: var(--accent); font-size: var(--fs-lead);
@@ -20,6 +37,7 @@
 /* The computer off and no Hub's Ask Claude: as a tile that needs it (off.css) */
 body.machine-off:not(.hub-ask) .askfab { background: var(--card); box-shadow: none; }
 body.machine-off:not(.hub-ask) .askfab svg { opacity: .35; }
+body.machine-off:not(.hub-ask) .askglow { display: none; }
 /* The home's alone (#5866): not over an app's view in its column (Tasks, Sessions) nor one over the whole screen, and back
    only once the view has slid off. Away too while you write and under the phone's side drawer */
 body:not(.at-home) .askfab, body:has(> .detail) .askfab, body:has(.left > .swiping) .askfab,

@@ -121,6 +121,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 - **Ask Claude:** the round button at the home's bottom right opens the desktop's [Ask Claude](claude.md) in a drawer over the page, the same conversation as its toast: each step, the answer as it is written, and what it found.
   - Hold the round button and talk: let go and it is sent, and the drawer opens with it.
   - Pull the drawer down, tap beside it or go Back to close it: the drawer opens again where you were, with the words you were writing.
+  - While Claude works, the button's eyes look about and a light goes round its edge now and then (not with Reduce Motion).
   - With the computer off the button is dimmed, unless the Hub's Ask Claude is there.
   - The field at its foot is a session's: write, tap its microphone to talk into it, or hold it to talk and send.
   - *Stop* in the field ends a request; *New* starts a new chat, as does a request after 15 minutes.

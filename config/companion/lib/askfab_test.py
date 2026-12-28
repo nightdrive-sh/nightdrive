@@ -97,6 +97,29 @@ await sleep(700);
 out.home = await at(".askfab");
 await shot("home");
 
+// Claude at work: a light goes round it (#6203), gone at rest, while it listens, with the computer off and with reduced motion
+{
+  const lit = async (now, ...cls) => {     // [the light's opacity once settled, its layers that move]
+    await ev(`(() => { const b = document.querySelector(".askfab"); b.classList.remove("busy", "on"); b.classList.add(...${JSON.stringify(cls)}); })()`);
+    if (now) await sleep(900);
+    return JSON.parse(await ev(`JSON.stringify((() => { const g = document.querySelector(".askglow");
+      return [getComputedStyle(g).display === "none" ? 0 : +getComputedStyle(g).opacity,
+              g.getAnimations({ subtree: true }).filter(a => a.animationName && a.playState === "running").length]; })())`));
+  };
+  out.glow = { rest: await lit(true), work: await lit(true, "busy"), listen: await lit(true, "busy", "on") };
+  await lit(true, "busy");
+  await shot("working");
+  out.glow.fades = (await lit(false))[0] > 0;      // it ends softly
+  await lit(true, "busy");
+  // (read at once: the next state says the computer is on)
+  out.glow.off = await ev(`(() => { const l = document.body.classList; l.add("machine-off");
+    const d = getComputedStyle(document.querySelector(".askglow")).display; l.remove("machine-off"); return d; })()`);
+  await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  out.glow.reduced = await lit(true, "busy");
+  await cmd("Emulation.setEmulatedMedia", { features: [] });
+  await lit(true);
+}
+
 // A tap opens it, with no microphone; the home under it stays, whichever way it closes
 await ev(`addEventListener("popstate", () => { window.__pops++; })`);     // as the views' own, made after ask.js's
 const depth = await ev("history.length");
@@ -317,6 +340,14 @@ class AskFabTest(unittest.TestCase):
     def check(self, width, height):
         s = self.drive(width, height)
         self.assertLess(height - s["home"]["bottom"], 40)
+        glow = s["glow"]
+        self.assertEqual(glow["work"], [0.8, 2])
+        self.assertTrue(glow["fades"])
+        self.assertEqual(glow["off"], "none")
+        for still in ("rest", "listen", "reduced"):
+            self.assertEqual(glow[still][0], 0, still)
+        for paused in ("rest", "reduced"):
+            self.assertEqual(glow[paused][1], 0, paused)
         self.assertTrue(s["tapped"] and s["under"])
         self.assertEqual(s["recs"], 0)                          # a tap opens no microphone
         self.assertGreater(s["pulled"], 50)                     # it follows the finger

@@ -15,7 +15,7 @@ const HOLD_MS = 350;       // held this long it listens; a shorter press is a ta
 const button = document.createElement("button");
 button.className = "askfab";
 button.setAttribute("aria-label", "Ask Claude");
-button.innerHTML = icon("bot", 26, 1.8);
+button.innerHTML = icon("bot", 26, 1.8) + `<i class="askglow"></i>`;   // the light round it while Claude works
 const heard = document.createElement("div");
 heard.className = "askheard";
 heard.setAttribute("aria-live", "polite");
