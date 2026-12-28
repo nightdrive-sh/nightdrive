@@ -18,7 +18,7 @@ var BY_MOOD = {
               "Running the numbers…", "Recalculating…"],
     ponder: ["Hmm…", "Umm…", "What if…", "Pondering…", "Considering…", "Weighing it up…", "Where was I…",
              "Oh, those memories…", "Chasing a thought…", "Sidetracking…"],
-    squint: ["Squinting…", "Something feels off…", "Checking the details…", "Reading the docs…", "Consulting the manual…"],
+    squint: ["Squinting…", "Checking the details…", "Reading the docs…", "Consulting the manual…"],
     sleep: ["Dreaming…"],
     sweat: ["Working hard, hardly working…", "Bribing the compiler…", "Almost there…", "Untangling cables…"],
     idea: ["That might be fun…", "What a great idea…", "Connecting the dots…", "Putting it together…", "Jumping to conclusions…"]
