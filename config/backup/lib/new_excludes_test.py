@@ -77,6 +77,10 @@ class NewExcludes(unittest.TestCase):
         for text in (b"/x\n", b"# " + STEAM.encode() + b"\n", STEAM.encode() + b"/steamapps\n"):
             self.assertEqual(self.after(text), text)
 
+    def test_kept_on_purpose(self):
+        for text in ("%s\n!%s\n" % (STEAM, ARM), "!%s/\n%s\n" % (ARM, STEAM)):
+            self.assertEqual(self.after(text.encode()).decode(), text)
+
     def test_no_list(self):
         self.assertEqual(self.update(), "")
         self.assertFalse(conf.EXCLUDES.exists())

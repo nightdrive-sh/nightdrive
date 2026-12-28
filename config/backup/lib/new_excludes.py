@@ -24,7 +24,9 @@ def add():
             continue
         # As restic reads them, so a full path or a wider pattern (Steam*) counts too
         want, near = leftout.patterns(new)[0], leftout.patterns(beside)[0]
-        if leftout.excluded(want, leftout.patterns("".join(lines))):
+        pats = leftout.patterns("".join(lines))
+        # A ! line for it is the person's choice to back it up
+        if leftout.excluded(want, pats) or "!" + want in [p.rstrip("/") for p in pats]:
             settled.append(new)
             continue
         at = [i for i, line in enumerate(lines) if [p.rstrip("/") for p in leftout.patterns(line)] == [near]]
