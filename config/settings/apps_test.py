@@ -2,7 +2,7 @@
 """Settings' Apps page (#5875): the default apps, the Hyper keys, and Nightdrive's apps on and off, both ways: a key in the
 window changes what the desktop's scripts then say, and what a script sets shows. The apps are made up (testapps.py). What
 starts at login and the rest of the page: apps_login_test.py."""
-# verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/Home.qml config/hypr/scripts/app-keys config/hypr/scripts/default-apps config/hypr/scripts/background-apps config/hypr/scripts/autostart config/hypr/scripts/firefox-prefs
+# verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/Home.qml config/hypr/scripts/app-keys config/hypr/scripts/default-apps config/hypr/scripts/webapp-browser config/hypr/scripts/background-apps config/hypr/scripts/autostart config/hypr/scripts/firefox-prefs
 import sys
 import unittest
 from pathlib import Path
@@ -37,6 +37,31 @@ class AppsPage(appscase.Apps):
         w.app.press("j", "Return", "Return", quiet=300)     # Email has none here: only more to find
         w.says("cat ~/called | grep -c 'openLevel swsearch'", "1")
         w.says("cat ~/called | grep -c 'setQuery email'", "1")
+
+    def test_a_browser_change_that_moves_web_apps_is_no_failure(self):
+        """#6190: the web apps' line was shown as why the change failed, though it went well."""
+        w = Window(self, {"brave-origin": "#!/bin/sh\n", "notify-send": '#!/bin/sh\necho "$@" >> "$HOME/notified"\n'})
+        apps = w.app.home / ".local/share/applications"
+        brave = w.sh("command -v brave-origin")
+        beta = (apps / "beta.desktop").read_text()
+        (apps / "beta.desktop").write_text(beta.replace("Exec=true", "Exec=%s %%U" % brave))
+        web = apps / "webapp-slack.desktop"
+        web.write_text("[Desktop Entry]\nType=Application\nName=Slack\nExec=chromium-browser --app=https://slack.example "
+                       "--user-data-dir=%s/.local/share/webapps/slack\n" % w.app.home)
+        w.sh(SCRIPTS + "default-apps set browser alpha.desktop")
+        self.open("default-apps", 8, w)
+        w.app.press("Return", quiet=300)
+        self.comes(w, lambda s: "Find more to install…" in s["texts"])
+        w.app.press("Down", "Return")
+        w.says("grep -c 'Web apps open in Beta' ~/notified", "1")
+        self.assertIn("Exec=%s " % brave, web.read_text())
+        s = w.app.state(1000)
+        self.assertFalse([t for t in s["texts"] if "Web apps open in" in t], s["texts"])
+        self.assertNotIn("critical", w.sh("cat ~/notified"))
+        (apps / "alpha.desktop").unlink()                   # gone since the page read it: this change does fail
+        w.app.press("Return", quiet=300)                    # the menu closed with the choice
+        w.app.press("Up", "Return")
+        self.comes(w, lambda s: any("No such app: alpha.desktop" in t for t in s["texts"]))
 
     def test_app_shortcuts(self):
         shell = (ROOT / SHELL).read_text()

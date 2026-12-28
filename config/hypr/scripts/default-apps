@@ -287,8 +287,8 @@ def refresh_browser():
 
 
 def move_webapps(*args):
-    """The web apps open in the default browser when they can (webapp-browser)."""
-    subprocess.run([SCRIPTS + "/webapp-browser", "move", *args])
+    """The web apps open in the default browser when they can (webapp-browser). False when that failed."""
+    return subprocess.run([SCRIPTS + "/webapp-browser", "move", *args]).returncode == 0
 
 
 def set_default(kind, app_id, if_unset=False):
@@ -499,7 +499,9 @@ def launch(app_id, keys, focus=False):
 def main(args):
     if args[:1] == ["set"] and len(args) >= 3:
         set_default(args[1], args[2], "--if-unset" in args[3:])
-        if args[1] == "browser": move_webapps("--notify")
+        # By the exit code, as Settings and the launcher tell a failure only by it (prefs/DefaultApps.qml)
+        if args[1] == "browser" and not move_webapps("--notify"):
+            sys.exit("The browser was changed, but the web apps couldn't be moved to it")
     elif args[:1] == ["forget"] and len(args) == 3:
         forget(args[1], args[2])
     elif args[:1] == ["open"] and len(args) >= 2:

@@ -141,6 +141,14 @@ class Move(Home):
         self.assertEqual(self.run_script("default-apps", "refresh"), "")       # moved already: nothing to say
         self.assertFalse((self.home / "notified").exists())                    # an update says it in its own output
 
+    def test_set_browser_fails_when_they_cant_be_moved(self):
+        self.add()
+        self.default("brave-origin")
+        self.apps.joinpath("webapp-slack.desktop.tmp").mkdir()                 # where the new file would be written
+        r = subprocess.run([str(HERE / "default-apps"), "set", "browser", "brave-origin"], env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("the web apps couldn't be moved to it", r.stderr)
+
     def test_no_default_found_leaves_a_browser_that_works(self):
         self.default("brave-origin")
         self.add()

@@ -30,12 +30,13 @@ Scope {
             p.loaded()
         }
     }
-    // default-apps says why it failed on stderr (sys.exit), which comes in the text, and its exit code tells a failure apart
+    // Only its exit code tells a failure: default-apps says why on stderr (sys.exit), which comes in the text, but a change
+    // that went well may have news there too (web apps moved to the new browser), which it notifies of itself (#6190)
     Writes {
         id: writer
         name: "default-apps"
         onWritten: (job, text, code) => {
-            if (code !== 0 || text.trim() !== "") p.failed(text.trim() || "default-apps failed")
+            if (code !== 0) p.failed(text.trim() || "default-apps failed")
             if (!busy) p.read()
         }
     }
