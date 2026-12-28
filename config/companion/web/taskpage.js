@@ -34,7 +34,7 @@ const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks",
 const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger", uncommitted: "caution", waits: "dim" };
 const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
 
-// box: the page's element; on: { back(), tick(task), openNumber(n): a #N tapped, leave(): the page's step back in the
+// box: the page's element; on: { back(), tick(task), finish(task): its Done, true once it went through, openNumber(n): a #N tapped, leave(): the page's step back in the
 // history, step(): a page came or went, the history to follow (taskstep.js), away(): out to the view it was opened from
 // (Today), true when it was } from tasks.js
 export function taskPage(box, on) {
@@ -59,6 +59,8 @@ export function taskPage(box, on) {
   // What waits for this page to go back: under(), the page it lies over (a project manager's) in its place again however
   // this one closes; again(), after a step back alone (the session's view a #N was tapped in, tasks.js)
   let under = null, again = null;
+  let visit = 0;               // counts the pages come and gone: whether the one a Done was tapped on still shows
+  const finishing = new Set();  // the tasks whose Done is on its way
   let drawn = "", drawnSteps = [];      // the note and the steps as the page shows them: older than the task's while words are selected
 
   const fit = keyboardPage(box, { open: () => !!uid, pin: thread.pin });
@@ -164,6 +166,7 @@ export function taskPage(box, on) {
   // view: the picture of the session's view or Today it is opened from, for the swipe back (viewcover.js)
   function open(id, from, m, { over = null, then = null, view = null } = {}) {
     const go = () => {
+      visit++;
       // back to it the note or the conversation shows where it was read (#6058)
       // (then: a #N of its own in a session's view over it, whose Back is that view again)
       if (uid && (id !== uid || then)) stack.push({ uid, number: row?.number, place: place(), pane, thread: thread.place(), again });
@@ -184,6 +187,7 @@ export function taskPage(box, on) {
   }
 
   function close() {
+    visit++;
     dropPages(main(), box);     // its own alone: the list may be a page over Tasks' first, and the PM's isn't its
     uid = ""; stack = []; row = null;
     fit();
@@ -202,6 +206,7 @@ export function taskPage(box, on) {
     const until = then ? on.reveal(then) : null;
     if (!prev) return popPage(main(), () => { close(); on.back(); }, { until });
     popPage(main(), () => {
+      visit++;
       uid = prev.uid;
       again = prev.again;
       shown = { head: "", side: "", btns: "" };
@@ -224,6 +229,22 @@ export function taskPage(box, on) {
     thread.back(here.thread);
   }
 
+  // Done, once it went through, goes back as ← does (#6198, the desktop's finished()): to the list, or the task it was
+  // opened from. Not on no to a question or an error, nor when the user went elsewhere meanwhile: back already, on
+  // another page, in a sheet or in a view over this one. A second tap while it is on its way would open it again
+  async function finish(t) {
+    if (finishing.has(t.uid)) return;
+    finishing.add(t.uid);
+    const from = visit;
+    try {
+      if (!await on.finish(t)) return;
+    } finally {
+      finishing.delete(t.uid);
+    }
+    if (visit === from && box.checkVisibility() && history.state?.app === "tasks" && !history.state.lbox
+        && !document.querySelector(".scrim")) on.leave();
+  }
+
   const task = () => data.tasks.find(x => x.uid === uid) || old.find(x => x.uid === uid);
   box.addEventListener("click", async e => {
     const t = task();
@@ -236,7 +257,7 @@ export function taskPage(box, on) {
     if (e.target.closest(".tp-due")) return openDue(t);
     if (e.target.closest(".tp-edit, .tp-nonote")) return openNote(t);
     if (e.target.closest(".tp-addin")) return openAdd({ parent: t.uid, list: t.list });
-    if (e.target.closest(".tp-done")) return on.tick(t);
+    if (e.target.closest(".tp-done")) return t.done && !finishing.has(t.uid) ? on.tick(t) : finish(t);
     if (e.target.closest(".tp-editall")) return openEdit(t);
     for (const what of ["land", "accept", "later"]) if (e.target.closest(`.tp-${what}:not(.off)`)) return act(t, what);
     if (e.target.closest(".tp-answer")) return openDetail(sessionId(row));

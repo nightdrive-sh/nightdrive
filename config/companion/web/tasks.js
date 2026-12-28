@@ -22,6 +22,7 @@ import { frame, frameHtml } from "./appframe.js";
 import { dropPages, keepLook, marks, popPage, pushPage, underPage } from "./pageslide.js";
 import { pageSteps } from "./taskstep.js";
 import { openAdd } from "./tasknew.js";
+import { done } from "./todaytask.js";
 import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
 import { tasksReturn } from "./taskreturn.js";
@@ -56,6 +57,7 @@ const steps = pageSteps(main);
 const page = taskPage(box.querySelector(".tk-page"), {
   back: () => render(),
   tick: t => tick(t),
+  finish: t => finish(t),
   openNumber: n => openNumber(n),
   reload: () => look(),
   model: () => model(),
@@ -233,6 +235,16 @@ async function tick(t) {
   } catch (e) {
     toast(e.message, true);
   }
+}
+
+// Done on its own page: true once it went through, and the page goes back (#6198). Undo in the message, as the desktop's:
+// the page it could be opened again on is gone. Kept in its list from the start, so it holds its place there
+async function finish(t) {
+  const was = ticked.has(t.uid);
+  ticked.add(t.uid);
+  const ok = await done({ ...t, id: t.uid });
+  if (!ok && !was) ticked.delete(t.uid);
+  return ok;
 }
 
 // A new task's due as the window gives it (NewTask.due): today's, so it shows in Today at once

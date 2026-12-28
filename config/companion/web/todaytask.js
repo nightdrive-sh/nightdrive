@@ -1,6 +1,6 @@
 // What a task's row in the Today view does (#6026), through the Tasks view's own changes (taskdata.js edit, taskask.js), each
 // with Undo: ✓ marks it done, its other button moves it: the desktop's w (tomorrow, next Monday, in a week, no due), and
-// today for one that isn't due today; a suggestion's puts it on today.
+// today for one that isn't due today; a suggestion's puts it on today. A task's page in Tasks has the same Done (tasks.js, #6198).
 import { esc, sheet, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { icon } from "./icons.js";
@@ -29,16 +29,18 @@ async function takeBack(undo, uids, other) {
   try { await undoEdit(undo, uids); } catch (e) { toast(e.message || "It didn't work", true); }
 }
 
+// true once it is done; false for no to a question, or when it didn't work
 export async function done(row) {
   const t = whole(row), how = await askDone(t);
-  if (!how) return;
+  if (!how) return false;
   const kids = openInside(t.uid), needed = !!(t.waiting || t.ready_at || t.plan_at), got = await change(t.uid, how);
-  if (!got) return;
+  if (!got) return false;
   toast(`${named(t)} is done`, false, { label: "Undo", run: () => takeBack(got.undo, [t.uid, ...kids], async () => {
     if (!await change(t.uid, { done: false })) return;
     for (const uid of kids) await change(uid, { done: false });
     if (needed) toast(`${named(t)} is open again, but no longer in Needs you`);
   }) });
+  return true;
 }
 
 async function move(row, { day, said }) {
