@@ -169,6 +169,9 @@ class Mounted(unittest.TestCase):
         cmd[cmd.index("--log-level") + 1] = os.environ.get("NETDRIVE_TEST_LOG", "INFO")   # DEBUG to see each call
         self.mount = subprocess.Popen(cmd, stdout=self.log, stderr=self.log)
         self.wait(lambda: self.mounted(), 20, "the drive didn't mount")
+        # The kernel asks who owns the mount's root only at the first look at it. Until then nobody does, and in the
+        # tests' user namespace (.github/ci/guard.py) nothing can be made in a folder of nobody's
+        os.stat(self.mnt)
 
     def stop(self):
         """rclone's exit status on a plain stop's SIGTERM"""

@@ -11,7 +11,8 @@ goes in SKIP with the reason, and is reported as skipped, never left out silentl
 
 No test reaches the user's signal bus (#3816): its XDG_RUNTIME_DIR is the throwaway home, so a sender finds no
 emit.sock there, and a sender given a bare environment (no XDG_RUNTIME_DIR) sends nothing rather than fall back to
-/run/user/UID. bus_isolation_test.py holds both. Run a single test through `check.py --test FILE`, not by hand: by
+/run/user/UID. bus_isolation_test.py holds both. Nor the user's files, disks, session or processes (#6177): each runs in
+guard.py's file system, where none of them is; with no guard to be had, no test runs. Run a single test through `check.py --test FILE`, not by hand: by
 hand it has the desktop's XDG_RUNTIME_DIR, and its signals reach the user's bus and set off their rules.
 """
 import concurrent.futures
@@ -27,6 +28,7 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guard  # noqa: E402
 from shares import HEAVY, share  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -76,15 +78,6 @@ def isolated_env(home):
     if os.geteuid() == 0:
         env.update(QTWEBENGINE_DISABLE_SANDBOX="1")
     return env
-
-
-def as_a_user():
-    """The start of a test's command where the tests run as root, as in CI's container: root without the two capabilities
-    that let it read and write whatever a file's permissions say. So a test of a file that can't be read, or a folder
-    that can't be written, holds there as on a desktop, and needs no skip (#5998)."""
-    if os.geteuid() != 0 or not shutil.which("setpriv"):
-        return []
-    return ["setpriv", "--bounding-set", "-dac_override,-dac_read_search", "--inh-caps", "-dac_override,-dac_read_search", "--"]
 
 
 class Running:
@@ -176,7 +169,7 @@ def run_one(root, f, running=None):
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
           tempfile.NamedTemporaryFile(prefix="ci-test-out-") as output):
         # -u: what the test prints stays in its place, before the failures that end the output, and shows if it is cut
-        p = running.start(f, [*as_a_user(), sys.executable, "-I", "-u", f, "-v"], output, cwd=root, env=isolated_env(home),
+        p = running.start(f, [*guard.command(root, home, f), sys.executable, "-I", "-u", f, "-v"], output, cwd=root, env=isolated_env(home),
                           stdin=subprocess.DEVNULL)
         if p:
             try:
@@ -254,6 +247,11 @@ def run(root, jobs=None, only=None, shard=None, limit=None):
     failed. shard (n, of) takes the nth of so many shares, for CI's jobs side by side; limit ends the run after that many
     seconds, saying what was running."""
     start = time.monotonic()
+    try:
+        guard.check(os.path.realpath(root))
+    except guard.Refused as e:
+        say(f"test: no test was run: {e} (.github/ci/guard.py)")
+        return 1
     files = tracked = discover(root)
     for f in SKIP:
         if f not in tracked:

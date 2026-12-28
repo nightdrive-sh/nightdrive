@@ -391,6 +391,7 @@ def main():
     if os.path.realpath(own) != os.path.realpath(__file__):
         os.execv(sys.executable, [sys.executable, own, *sys.argv[1:]])   # the checkout's own checks
     sys.path.insert(0, os.path.join(root, ".github/ci"))
+    import guard   # noqa: E402  (the tests' file system, with nothing of the user's, #6177)
     import check   # noqa: E402  (check.py and tests.py: the same syntax, shellcheck and test runs as CI)
     import tests   # noqa: E402
     sys.path.insert(0, HERE)
@@ -411,8 +412,9 @@ def main():
     todo = all_tests if args.all_tests else related_tests(root, files, all_tests)
     try:
         if todo:
+            guard.check(os.path.realpath(root))
             gpu_turn.wait_load()
-    except gpu_turn.NoTurn as e:
+    except (gpu_turn.NoTurn, guard.Refused) as e:
         problems.append(f"tests not run: {e}")
         todo = []
     failed, ran = run_tests(root, todo, tests) if todo else ([], 0)
