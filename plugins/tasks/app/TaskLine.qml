@@ -391,6 +391,7 @@ Item {
             width: Math.max(0, Math.min(line.sublineEnd - x, parent.width - (what.visible ? what.width + parent.spacing : 0)
                                             - second.fixed))
             text: Status.subline(line.task, line.st)
+            textFormat: Text.PlainText
             elide: Text.ElideRight
             maximumLineCount: 1
             font.family: line.c.font; font.pixelSize: Theme.size.body

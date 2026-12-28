@@ -11,7 +11,7 @@ import { busyPill } from "./busypill.js";
 import { glyph } from "./glyph.js";
 import { acting, begin, drop, went, working } from "./taskbusy.js";
 import { crossed, data, edit, old, tickStep } from "./taskdata.js";
-import { Kinds, Status } from "./taskstatus.js";
+import { Kinds, PlainLine, Status } from "./taskstatus.js";
 import { numberChip, projectTag } from "./taskrow.js";
 import { openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
 import { openAdd } from "./tasknew.js";
@@ -91,7 +91,7 @@ export function taskPage(box, on) {
     const words = st.kind && st.kind !== "working" ? Status.labelWith(st) : "";
     const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle")}<span>${esc(words)}</span>
       ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) && (!box.classList.contains("wide") && pane === 0 || !asksHere(sessionOf(t)) || !thread.on()) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
-    const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(t.waiting)}</span></div>` : "";
+    const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(PlainLine.line(t.waiting))}</span></div>` : "";
     // the status on the number's line, as the desktop has it where it fits; a phone's line wraps it under
     return `<h1 class="tp-title">${esc(t.title)}</h1><div class="tp-meta">${parts}${status}</div>${waits}`;
   }

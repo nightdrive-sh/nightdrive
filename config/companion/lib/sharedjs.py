@@ -31,6 +31,8 @@ FILES = {
     # What Status.js imports, and the page itself (taskstatus.js): the order, the search, tasks inside others (#6197)
     **{f"shared/{n}.js": os.path.join(TASKS_APP, n + ".js") for n in ("Order", "Search", "Nest")},
     "shared/Kinds.js": os.path.join(TASKS_APP, "Kinds.js"),
+    # A line's Markdown as plain words (Status.js's line under a title, Today's reasons, #6200)
+    "shared/PlainLine.js": os.path.join(QUICKSHELL, "kit/PlainLine.js"),
     "shared/NewTask.js": os.path.join(TASKS_APP, "NewTask.js"),
     "shared/glyphs.js": os.path.join(QUICKSHELL, "Icons.qml"),
     "shared/AskClaudeEvents.js": os.path.join(QUICKSHELL, "AskClaudeEvents.js"),

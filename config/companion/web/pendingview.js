@@ -4,12 +4,12 @@
 import { esc } from "./api.js";
 import { messageHTML } from "./msgpics.js";
 import { isRun } from "./taskrefs.js";
-import { taskWords } from "./threadline.js";
+import { taskWords, yourWords } from "./threadline.js";
 import { icon } from "./icons.js";
 import { forget, pending } from "./pending.js";
 
 export function pendingHTML(id) {
-  const said = isRun(id) ? taskWords : messageHTML;
+  const said = isRun(id) ? taskWords : text => messageHTML(text, yourWords);
   const drop = p => `<button class="drop" data-forget="${p.key}" aria-label="Remove">${icon("x", 16)}</button>`;
   // no line breaks between the parts: a bubble keeps them (white-space: pre-wrap)
   const note = (p, words, buttons) => `<div class="msg you${p.failed ? " failed" : ""}">${said(p.text)}` +

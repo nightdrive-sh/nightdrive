@@ -13,7 +13,7 @@ off the list (`forget`) was removed nowhere, so nothing is said of it: a removal
 ("removed:dnf:htop": {}), in the same write, and only a key with one is said (#5031).
 
 The list follows what you install and remove: Launcher › Install and Remove, `nightdrive software`, Claude's tools,
-`nightdrive plugins install|remove`, webapp-add and webapp-remove call `add` and `removed`. What was installed before
+`nightdrive plugins install|remove`, an app's own install and uninstall (kit/app.sh), webapp-add and webapp-remove call `add` and `removed`. What was installed before
 that is read once on each machine (`seed`): your own Flatpak apps and web apps, and the plugins you installed that
 aren't installed by default. dnf packages from before aren't: Fedora's own and Nightdrive's would come along.
 
@@ -177,8 +177,14 @@ def forget(kind, ident, url=None):
 
 
 def removed_here(kind, ident, url=None):
-    """Uninstalled here: off the list for every machine, marked so that the others say it where they still have it."""
+    """Uninstalled here: off the list for every machine, marked so that the others say it where they still have it.
+    One skipped here stays on the list for the others, and skipped: taking it out here is what the skip was for."""
     keys = _keys(kind, ident, url)
+    skip = skipped()
+    drop_from_status([k for k in keys if k in skip], ("missing", "unavailable", "removed_here"))
+    keys = [k for k in keys if k not in skip]
+    if not keys:
+        return
     shared = ndsettings._load(ndsettings.path(AREA))
     # One off the list already (removed elsewhere first, or forgotten) leaves its mark, or the lack of one, as it is
     _off(keys, {k: v for key in keys if key in shared for k, v in ((key, None), (MARK + key, {}))})

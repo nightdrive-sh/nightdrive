@@ -2,14 +2,17 @@
 // The Markdown Claude writes, as HTML for a session's own view (detail.js): headings, paragraphs, lists, quotes, fenced
 // code, pipe tables, and inline code, bold, italic and links. Not a full CommonMark: what Claude's replies use.
 // Safe by construction: every piece of text goes through esc() first, and only the tags made here are added; a link is
-// one only when it is http(s), and opens outside the app.
+// one only when it is http(s), and opens outside the app; a bare address is one too (weblinks.js, #6205).
 import { esc } from "./api.js";
 import { copyButton } from "./copy.js";
+import { linkAddresses, linkAngled, webLink } from "./weblinks.js";
 
 const FENCE = /^\s*(```|~~~)/;
 const BULLET = /^(\s*)[-*+]\s+(.*)$/;
 const NUMBERED = /^(\s*)\d+[.)]\s+(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
+// [words](https://…), the address with the brackets it has pairs of: …/Mercury_(planet)
+const LINK = /\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g;
 const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
 // Bold and italic, on text already escaped
@@ -20,11 +23,13 @@ const marks = s => s
 
 // Inline marks on one line of text. Code spans are taken out first, so nothing inside them is touched, and links
 // next, so a _ or * in an address isn't taken for italic inside its href (#4781): only their text gets the marks.
+// Bare addresses come after the links made with words, whose own are placeholders by then, so none is linked twice.
 function inline(text) {
   const codes = [], links = [];
   let s = text.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
-  s = esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, url) =>
-    `\u0001${links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${marks(t)}</a>`) - 1}\u0001`);
+  const hold = html => `\u0001${links.push(html) - 1}\u0001`;
+  s = esc(s).replace(LINK, (_, t, url) => hold(webLink(url, marks(t))));
+  s = linkAddresses(linkAngled(s, hold), hold);
   s = marks(s).replace(/\u0001(\d+)\u0001/g, (_, i) => links[i]);
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
 }

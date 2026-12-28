@@ -152,20 +152,36 @@ _entry_told() {   # what Files and the launcher read the apps from
   command -v update-desktop-database >/dev/null && update-desktop-database "${ENTRY%/*}" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
 }
+#
+# Both keep sync's list of programs (docs/sync.md › Programs), as `nightdrive plugins install|remove` does: an app taken
+# out by its own `uninstall` would otherwise be offered back by the next sync (#6196). Only when the entry comes or goes:
+# `nightmail enable` run again after a change of accounts installs nothing. install.sh and update (NIGHTDRIVE_INSTALL)
+# put nothing on it, and `plugins install` (NIGHTDRIVE_INSTALLING, the plugin's id) does it once the installer succeeded.
+_entry_listed() {   # add|removed
+  [[ -f $APP_DIR/plugin.conf ]] || return 0      # Settings has an entry, but is no plugin
+  local id=${APP_DIR##*/} kit
+  [[ $1 == add && ( -n ${NIGHTDRIVE_INSTALL:-} || ${NIGHTDRIVE_INSTALLING:-} == "$id" ) ]] && return 0
+  kit=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+  python3 -I "$kit/../../hypr/scripts/ndsync_programs.py" "$1" plugin "$id" >/dev/null 2>&1 || true
+}
 entry_add() {
-  local ENTRY ICON cmd=${1#nightdrive-}
+  local ENTRY ICON cmd=${1#nightdrive-} new=
   _entry_files "$1"
+  [[ -e $ENTRY ]] || new=1
   mkdir -p "${ENTRY%/*}" "${ICON%/*}"
   cp "$APP_DIR/share/$cmd.svg" "$ICON"
   sed "s|^Exec=$cmd|Exec=$HOME/.local/bin/$cmd|" "$APP_DIR/share/$cmd.desktop" > "$ENTRY"
   _entry_told
+  [[ -z $new || ! -e $ENTRY ]] || _entry_listed add
   echo "Installed: $ENTRY"
 }
 entry_remove() {
-  local ENTRY ICON
+  local ENTRY ICON had=
   _entry_files "$1"
+  [[ ! -e $ENTRY ]] || had=1
   rm -f "$ENTRY" "$ICON"
   _entry_told
+  [[ -z $had ]] || _entry_listed removed
 }
 
 # open, restart, quit, log and settings; 2 for anything else, for the app's usage

@@ -9,6 +9,7 @@ import { markdown } from "./markdown.js";
 import { messageHTML } from "./msgpics.js";
 import { namedHTML } from "./namedpics.js";
 import { linked } from "./taskrefs.js";
+import { linkAddresses } from "./weblinks.js";
 
 // Another session's message (transcript.said_line's "from", #3938) came in your turn but isn't yours: a card with who
 // sent it, written by a Claude so Markdown too. Its #N is a chip as in Tasks, which isn't here to open it.
@@ -25,13 +26,15 @@ const plain = html => html;
 export const line = e => lineHTML(e, plain);
 // A task's or a project manager's: the tasks' #N in it are links (taskrefs.js, #6058), as in the desktop's Thread
 export const taskLine = e => lineHTML(e, linked);
+// An address you wrote opens too, as on the desktop (kit/ClaudeSaid.qml, #3984); the rest of your words stay as typed
+export const yourWords = words => linkAddresses(esc(words));
 // Your words in one, also those still on their way (taskthread.js, pendingview.js): they look the same once there
-export const taskWords = (text, pics) => messageHTML(text, words => linked(esc(words)), pics);
+export const taskWords = (text, pics) => messageHTML(text, words => linked(yourWords(words)), pics);
 
 function lineHTML(e, refs) {
   if (e.kind === "added" && e.from?.kind === "added") return addedHTML(e);
   if (e.role === "user" && e.from) return fromHTML(e, refs);
-  if (e.role === "user") return `<div class="msg you">${refs === linked ? taskWords(e.text, e.pics) : messageHTML(e.text, esc, e.pics)}</div>`;
+  if (e.role === "user") return `<div class="msg you">${refs === linked ? taskWords(e.text, e.pics) : messageHTML(e.text, yourWords, e.pics)}</div>`;
   return `<div class="msg claude md">${refs(markdown(e.text))}${namedHTML(e.pics)}</div>`;
 }
 

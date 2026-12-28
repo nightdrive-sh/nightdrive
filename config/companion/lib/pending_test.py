@@ -18,7 +18,7 @@ export const esc = s => String(s).replace(/</g, "&lt;");""",
     "icons.js": "export const icon = n => `<i>${n}</i>`;",
     "msgpics.js": "export const messageHTML = t => t;",
     "taskrefs.js": "export const isRun = () => false;",
-    "threadline.js": "export const taskWords = t => t;",
+    "threadline.js": "export const taskWords = t => t, yourWords = t => t;",
     "package.json": '{"type": "module"}',
 }
 PROG = r"""

@@ -16,7 +16,7 @@ tests serve on 127.0.0.1, and one that needs more goes in tests.py's SKIP.
 
 It fails closed: with no working bwrap no test runs (Refused), and check() tries the guard at the start of every run.
 A container that hides parts of /proc (Podman's, without --security-opt unmask=ALL) allows no process list, so none runs there.
-CI's container lets root make mounts for it (ci.yml's options); the tests themselves run without that right (DROPPED).
+CI's container lets root make mounts for it (ci.yml's options); the tests themselves have none of root's rights (as_a_user).
 guard_try.py is the whole of it on a made-up disk, and guard_test.py what a test sees.
 """
 import functools
@@ -42,10 +42,10 @@ BUILD = "plugins/studio/engine/target/tests"
 # These mount a made-up drive of their own through FUSE, so they may mount, in here where nobody else sees it
 FUSE = ("plugins/files/app/folder_slow_test.py", "plugins/files/lib/drivecopy_test.py",
         "plugins/netdrive/lib/offline_test.py", "plugins/netdrive/lib/upload_test.py")
-# Root's rights a test doesn't get, where the tests run as root (CI's container): mounting, which bwrap itself needs,
-# and the two that let root read and write whatever a file's permissions say. So a test of a file that can't be read, or a
-# folder that can't be written, holds there as on a desktop, and needs no skip (#5998)
-DROPPED = "-sys_admin,-dac_override,-dac_read_search"
+# Where the tests run as root (CI's container), the two rights that let it read and write whatever a file's permissions
+# say. Without them a test of a file that can't be read, or a folder that can't be written, holds there as on a desktop,
+# and needs no skip (#5998)
+DROPPED = "-dac_override,-dac_read_search"
 
 
 class Refused(Exception):
@@ -63,13 +63,20 @@ def git_folder(root):
     return path if r.returncode == 0 and not path.startswith(os.path.join(root, "")) else None
 
 
-def as_a_user():
-    """The start of a test's command where the tests run as root: without DROPPED."""
+def as_a_user(fuse=False):
+    """The start of a test's command where the tests run as root: a root in name only, in a user namespace of its own,
+    whose rights reach what is made in there and nothing else. So it can't undo bwrap's mounts, as a user can't.
+
+    The namespace is made here, by the root that may, rather than left to the programs under test: on Ubuntu (GitHub's
+    machines) AppArmor takes every right away in one made without CAP_SYS_ADMIN. glycin, which reads the pictures for
+    GdkPixbuf, starts bwrap for each, and that failed with "loopback: Failed RTM_NEWADDR: Operation not permitted" (#6182)."""
     if os.geteuid() != 0:
         return []
-    if not shutil.which("setpriv"):
-        raise Refused("setpriv is not installed (sudo dnf install util-linux)")
-    return ["setpriv", "--bounding-set", DROPPED, "--inh-caps", DROPPED, "--"]
+    for program in "unshare", "setpriv":
+        if not shutil.which(program):
+            raise Refused(f"{program} is not installed (sudo dnf install util-linux)")
+    return ["unshare", "--user", "--map-root-user", *(["--mount"] if fuse else []), "--",
+            "setpriv", "--bounding-set", DROPPED, "--inh-caps", DROPPED, "--"]
 
 
 def bwrap(root, home, fuse=False):
@@ -114,9 +121,18 @@ def command(root, home, f=None):
     holds."""
     root = os.path.realpath(root)
     if inside():
-        return as_a_user()
+        return as_a_user(f in FUSE)
     check(root)
-    return [*bwrap(root, home, f in FUSE), *as_a_user()]
+    return [*bwrap(root, home, f in FUSE), *as_a_user(f in FUSE)]
+
+
+def keep_compiled(root):
+    """The checkout's modules compiled into their __pycache__, as a user's are after their first run: Python can't write
+    them in the guard, so each program a test starts compiled its own anew, which cost `signals emit` 3 ms of its 10
+    (6 on GitHub's machines, #6182). Only what changed is compiled; what can't be is left for python_syntax to say."""
+    files = subprocess.run(["git", "ls-files", "*.py"], cwd=root, capture_output=True, text=True).stdout
+    if files:
+        subprocess.run([sys.executable, "-I", "-m", "compileall", "-qq", "-i", "-"], cwd=root, input=files, text=True, capture_output=True)
 
 
 PROBE = """
@@ -138,7 +154,7 @@ for line in open("/proc/self/mounts"):
 @functools.cache
 def check(root):
     """Refused unless the guard holds: from in there a file can't be deleted, in /tmp, in the user's home or in the
-    checkout, and nothing is mounted writable but the test's own."""
+    checkout, and nothing is mounted writable but the test's own. Then the checkout is ready for the tests (keep_compiled)."""
     if inside():
         return
     if not shutil.which("bwrap"):
@@ -161,3 +177,4 @@ def check(root):
                 os.unlink(path)
     if r.returncode or r.stdout or gone:
         raise Refused(f"the guard doesn't hold: {', '.join([*gone, *r.stdout.splitlines()]) or r.stderr.strip()}")
+    keep_compiled(root)

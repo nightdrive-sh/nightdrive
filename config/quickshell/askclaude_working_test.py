@@ -129,7 +129,7 @@ ShellRoot {
                 for (let i = 0; i < 6; i++) es.push({ kind: "you", text: "question " + i }, { kind: "text", text: words(120) })
                 t.session.entries = es
             },
-            () => { out.idle = snap(); out.bornPlaying = born.playing },
+            () => { out.idle = snap() },
             () => { send("a new question"); out.atSend = snap() },
             () => { out.sent = snap() },
             () => { t.session.starting = false; add({ kind: "you", text: "a new question" }) },
@@ -199,6 +199,8 @@ ShellRoot {
             running: true; repeat: true; interval: 400
             onTriggered: {
                 if (w.at < w.steps.length) { w.steps[w.at++](); return }
+                // Only now: a step after it was made, a machine that stood still for 0.2 s had it settling yet (#6182)
+                w.out.bornPlaying = w.born.playing
                 console.warn("RESULT " + JSON.stringify(w.out))
                 running = false
                 Qt.quit()

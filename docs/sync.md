@@ -72,7 +72,8 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 ```
 
 - **The list follows you**: what you install or remove from the launcher (Install, Remove, Webapp), with
-  `nightdrive software`, Claude's tools or `nightdrive plugins install|remove` goes on it or off it.
+  `nightdrive software`, Claude's tools, `nightdrive plugins install|remove` or an app's own command (`garage install`,
+  `garage uninstall`) goes on it or off it.
 - **What a machine had before** is read once, at its first sync: your own Flatpak apps and web apps, and the plugins
   you installed that don't come by default, Nightdrive's own apps like Photos and Forge among them. dnf packages aren't (Fedora's and Nightdrive's own would come along), nor
   is one installed with `sudo dnf install` in a terminal: add those with `sync programs add dnf NAME`.
@@ -87,7 +88,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
   answer it.
 - **A failed install** is named; the rest go on, and it is offered again with the next sync.
 - **Not here**: `skip` keeps one off this machine and on the list for the others: it is this machine's own value
-  (`machines/<machine>/programs.json`, the program's key set to `null`).
+  (`machines/<machine>/programs.json`, the program's key set to `null`). Uninstalling it here afterwards leaves it on the list too.
 - **Removed elsewhere**: a program removed on another machine leaves the list. A sync here, `sync status` and
   Settings › Hub say it is still installed until you remove it here yourself, if you want to. `sync programs forget`
   only takes it off the list: it stays installed where it is, and the other machines say nothing.

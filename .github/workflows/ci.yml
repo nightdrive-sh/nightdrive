@@ -70,7 +70,7 @@ jobs:
       # stayed there dead, and a test that waited for its end saw it alive (#5998)
       # The rest lets root here make mounts, for the tests' own file system (.github/ci/guard.py), without which none
       # runs: bwrap needs the right, and Docker's seccomp and AppArmor profiles forbid it even with that. The tests
-      # themselves run without it. The machine is thrown away after the job, and holds no secret
+      # themselves run without it, as a root in name only. The machine is thrown away after the job, and holds no secret
       options: --init --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined
     steps:
       - name: Install git
@@ -105,6 +105,9 @@ jobs:
           rpm -q --qf '%{vendor}' quickshell | grep -qF '@nightdrive' || { echo "Quickshell isn't from Nightdrive's COPR"; exit 1; }
       - name: Check
         run: |
+          # The checkout is the runner's user's, whom the tests' user namespace (guard.py) doesn't have: tar gave its files to
+          # nobody and failed. Ours, as a user's own is (#6182)
+          chown -R root:root "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           .github/ci/check.py $ARGS
         env:

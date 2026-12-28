@@ -4,15 +4,15 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { coverHtml, episodeRow, foundRow } from "./podcastrows.js";
+import { linkAddresses } from "./weblinks.js";
 import { bridge, clock, data, day, here, left, live, pages, place, plays, podcastOf } from "./podcastsdata.js";
 
 const empty = text => [["empty", `<div class="af-empty">${esc(text)}</div>`]];
 
 // A feed's plain text: its web addresses are links, each paragraph its own
 export function aboutHtml(text) {
-  return String(text || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => "<p>" +
-    p.split(/(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])/).map((s, i) => i % 2 ? `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s)}</a>` : esc(s))
-      .join("").replace(/\n/g, "<br>") + "</p>").join("");
+  return String(text || "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p =>
+    `<p>${linkAddresses(esc(p)).replace(/\n/g, "<br>")}</p>`).join("");
 }
 
 const SHOWN = 100;      // a podcast's episodes drawn at first: it may have thousands
