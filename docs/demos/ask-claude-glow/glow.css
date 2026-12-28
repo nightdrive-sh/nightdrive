@@ -1,0 +1,48 @@
+/* Companion's button as askfab.css has it, and the four glows. A glow is a layer of its own in the button (.askglow): the
+   layer fades in and out by a transition, what moves is inside it, so the two never fight over one opacity. At rest the
+   motion is paused, not taken away: when the work ends it fades from where it was instead of jumping. */
+.askfab { position: relative; isolation: isolate; width: 56px; height: 56px; padding: 0; border-radius: 28px; display: flex;
+          align-items: center; justify-content: center; background: var(--sel); color: var(--accent);
+          border: 1px solid var(--border); box-shadow: 0 6px 20px rgb(0 0 0 / .5); }
+.askfab svg { width: 26px; height: 26px; stroke-width: 1.8; }
+.askfab.on { background: var(--primary); color: var(--bg); animation: ask-listen 1.4s ease-in-out infinite; }
+@keyframes ask-listen { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--primary) 25%, transparent); } }
+@keyframes look { 0%, 100%, 56%, 64%, 72% { transform: none } 4%, 24% { transform: translateX(-2px) } 30%, 50% { transform: translateX(2px) }
+                  68% { transform: scaleY(.05) } }
+
+.askglow { position: absolute; inset: -1px; z-index: -1; border-radius: 50%; pointer-events: none; opacity: 0;
+           transition: opacity .7s ease; }
+.busy:not(.on) > .askglow { opacity: var(--strength, .8); }
+.askglow::before, .askglow::after { position: absolute; border-radius: 50%; animation-play-state: paused; }
+.busy > .askglow::before, .busy > .askglow::after { animation-play-state: running; }
+
+/* breath: a little smaller than the button, so its largest leaves no dark gap between them (a shadow is empty inside) */
+.breath > .askglow::before { content: ""; inset: 1.5px; box-shadow: 0 0 16px 4px var(--primary), 0 0 3px 1px var(--accent); }
+@keyframes breath { 0%, 100% { opacity: .2; transform: scale(.97) } 50% { opacity: .85; transform: scale(1.03) } }
+
+/* orbit and pass: a comet on the edge (::after), and its soft light around it (::before) */
+:is(.orbit, .pass) > .askglow::after { content: ""; inset: 0;
+  background: conic-gradient(transparent 45%, var(--primary) 82%, var(--accent) 97%, transparent);
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
+:is(.orbit, .pass) > .askglow::before { content: ""; inset: -9px;
+  background: conic-gradient(transparent 55%, var(--primary) 95%, transparent);
+  mask: radial-gradient(closest-side, transparent 74%, rgb(0 0 0 / .55) 76%, transparent); }
+@keyframes orbit { to { transform: rotate(1turn) } }
+@keyframes pass { 0% { transform: rotate(0); opacity: 0; animation-timing-function: cubic-bezier(.45, .1, .5, .95) }
+                  8% { opacity: 1 } 38% { opacity: 1 } 50%, 100% { transform: rotate(1.15turn); opacity: 0 } }
+
+/* sheen */
+.sheen > .askglow { overflow: hidden; }
+.sheen > .askglow::before { content: ""; inset: 0; border-radius: 0; transform: translateX(-110%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent 20%, color-mix(in srgb, var(--accent) 60%, transparent) 50%, transparent 80%); }
+@keyframes sheen { 0% { transform: translateX(-110%) skewX(-18deg) } 38%, 100% { transform: translateX(110%) skewX(-18deg) } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .askfab.busy svg path:nth-last-child(-n+2) { transform-box: view-box; transform-origin: 12px 14px; animation: look 4s infinite; }
+  .breath > .askglow::before { animation: breath calc(3.4s / var(--speed, 1)) ease-in-out infinite; }
+  .orbit > .askglow::before, .orbit > .askglow::after { animation: orbit calc(2.8s / var(--speed, 1)) linear infinite; }
+  .pass > .askglow::before, .pass > .askglow::after { animation: pass calc(4.4s / var(--speed, 1)) infinite; }
+  .sheen > .askglow::before { animation: sheen calc(3.6s / var(--speed, 1)) ease-in-out infinite; }
+  .askfab:not(.busy) > .askglow::before, .askfab:not(.busy) > .askglow::after { animation-play-state: paused; }
+}
+@media (prefers-reduced-motion: reduce) { .askglow { display: none; } }

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Companion's Ask Claude button glows while Claude works (#6203)</title>
+<!--
+  A design demo for the round button in the corner of Companion's home (config/companion/web/askfab.css): its eyes look
+  about already while Claude works; here something small is added to it, four ways:
+    breath   a halo around it that swells and fades
+    orbit    a light that goes round its edge, without a stop
+    sheen    a streak of light over its face now and then
+    pass     orbit, calmer: one round, then a rest (the one recommended)
+  Each is shown enlarged and at its real size (56 px) beside the button at rest, and the one picked in the corner of a
+  phone's home. A click or a tap on a card picks it. The strip: Working (does it start and end softly), Listening (what
+  it must not be taken for), speed and strength.
+  Keys: 1–4 pick, W working, L listening. In the address: ?pick=orbit &speed=1.5 &strength=0.6 &rest
+  On a real phone (docs/demos/README.md) the cards fill the screen and the button is in the screen's own corner.
+  Only transform and opacity move, as in the app; the colours are the theme's. With reduced motion asked for, nothing does.
+  Files: glow.css the button and the four ways, stage.css the page, demo.js the cards and the controls.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="glow.css">
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="stage"></div>
+<script src="demo.js"></script>
+</body>
+</html>

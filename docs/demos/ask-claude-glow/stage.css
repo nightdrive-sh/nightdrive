@@ -1,0 +1,41 @@
+/* The page: a phone's home at the left, the cards at the right, the controls under them. On a phone the cards alone */
+#stage { position: fixed; inset: var(--top-h) 0 var(--bar-h); display: flex; gap: 48px; align-items: center; justify-content: center;
+         padding: 24px; overflow: hidden auto; }
+.phone { position: relative; flex: none; width: 390px; height: min(780px, 100%); border-radius: 44px; background: var(--bg);
+         border: 8px solid #000; outline: 1px solid var(--border); padding: 48px 16px 16px; overflow: hidden; }
+.phone h1 { margin: 0 4px 16px; font-size: 22px; color: var(--accent); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tiles div { height: 84px; border-radius: 14px; background: var(--card); padding: 14px; font-size: 15px; font-weight: 600; }
+.tiles div.wide { grid-column: 1 / 3; height: 132px; }
+.tiles small { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--dim); }
+.corner { position: absolute; right: 16px; bottom: 18px; }
+.side { flex: 0 1 780px; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.card { position: relative; padding: 14px; border-radius: 16px; background: var(--bg); border: 1px solid var(--border); cursor: pointer;
+        font-size: 14px; }
+.card.picked { border-color: var(--primary); }
+.card b { display: block; color: var(--accent); font-size: 15px; margin-bottom: 4px; }
+.card span.what { color: var(--dim); display: block; min-height: 3.6em; line-height: 1.35; font-size: 13px; }
+.card em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--bg); background: var(--primary); border-radius: 8px;
+           padding: 2px 7px; position: absolute; top: -9px; right: 12px; }
+.big { height: 190px; display: flex; align-items: center; justify-content: center; }
+.big .askfab { transform: scale(2.5); }
+.pair { display: flex; justify-content: space-around; text-align: center; font-size: 12px; color: var(--dim); }
+.pair .askfab { margin: 0 auto 10px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: 16px; padding: 12px 16px; border-radius: 16px;
+            background: var(--bg); font-size: 14px; }
+.controls button { height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--border); background: var(--card);
+                   color: var(--text); font: inherit; }
+.controls button.lit { background: var(--sel); color: var(--accent); border-color: var(--primary); }
+.controls label { display: flex; align-items: center; gap: 8px; }
+.controls input { width: 110px; accent-color: var(--primary); }
+.controls output { width: 3.2em; color: var(--dim); font-variant-numeric: tabular-nums; }
+@media (max-width: 1240px) { .cards { grid-template-columns: 1fr 1fr; } .big { height: 160px; } #stage { align-items: flex-start; } }
+@media (max-width: 760px) {
+  #topbar, #bottombar, #desk { display: none; }
+  #stage { inset: 0; display: block; padding: max(16px, env(safe-area-inset-top)) 12px 100px; }
+  .phone { position: static; display: contents; }
+  .phone > :not(.corner) { display: none; }
+  .corner { position: fixed; z-index: 5; right: 16px; bottom: max(18px, env(safe-area-inset-bottom)); }
+  .controls { margin-bottom: 80px; }
+}

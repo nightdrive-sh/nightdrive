@@ -44,6 +44,7 @@ look at each one after it.
 | Demo | What | Task |
 |------|------|------|
 | `ask-claude` | Ask Claude's field at the bottom, the answer animating in, the conversation as a card | #5478 |
+| `ask-claude-glow` | Companion's Ask Claude button while Claude works: a halo that breathes, a light round its edge, a streak over its face, or one round and a rest; speed and strength, on a phone too | #6203 |
 | `ask-claude-robot` | Ask Claude's robot: a small motion for each thinking line (moods), and lines of the running tool's area | #5556 |
 | `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), tried and not taken: the split stays (the page says why) | #5503 |
 | `controllers` | Controllers, an app to come: a Launchkey and an Xbox controller drawn, an action picked for each control, the pads lit as they would be; it opens with what was picked (the actions in a pane at the side), the bottom bar has the ways not taken | #5754 |
