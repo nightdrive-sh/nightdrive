@@ -90,13 +90,20 @@ class PickTest(unittest.TestCase):
 
         def install():
             return subprocess.run([LOGS, "install"], env=env, capture_output=True, text=True, timeout=30)
+
+        def changes():
+            # Without the questions: sync's list of programs asks each plugin's is-enabled when the app's entry is new
+            # (kit/app.sh, #6196)
+            if not os.path.exists(called):
+                return []
+            with open(called) as f:
+                return [c for c in f.read().splitlines() if "is-enabled" not in c.split()]
         self.assertEqual(install().returncode, 0)
-        self.assertFalse(os.path.exists(called))       # nothing picked: no service
+        self.assertEqual(changes(), [])                # nothing picked: no service
         alert.add("journal:a.service")
         r = install()
         self.assertEqual(r.returncode, 0, r.stderr)
-        with open(called) as f:
-            self.assertEqual(f.read().splitlines(), [f"--user enable {alert.UNIT_FILE}", f"--user restart {alert.UNIT}"])
+        self.assertEqual(changes(), [f"--user enable {alert.UNIT_FILE}", f"--user restart {alert.UNIT}"])
         with open(os.path.join(bindir, "systemctl"), "w") as f:
             f.write("#!/bin/sh\nexit 1\n")
         r = install()                                  # no user manager: said, not silent
