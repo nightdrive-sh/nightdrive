@@ -22,6 +22,7 @@ Send files, photos and links between your phone and this computer with the free 
 | `localsend send <file>…` | Sends files or folders to the phone |
 | `localsend send-clipboard` | Sends the clipboard's text |
 | `localsend devices` | Lists the devices on the network |
+| `localsend disable` | Turns it off on this machine, still installed; `enable` turns it on |
 | `localsend forget` | Forgets the trusted devices: the next send to each asks again |
 
 Files received send `localsend.received` on the signal bus (`name`, `from`, `size`, `count`, `path`; [docs/signals.md](../../docs/signals.md)); a text doesn't. Their Received notification is the signal's default rule: `nightdrive rules mute default:localsend.received` turns it off, and a rule of your own with `--instead` replaces it.

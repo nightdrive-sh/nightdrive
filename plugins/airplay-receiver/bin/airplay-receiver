@@ -1,7 +1,7 @@
 #!/bin/bash
 # AirPlay Receiver (UxPlay, plugins/airplay-receiver/install.sh): an iPhone, iPad or Mac mirrors its screen to a window here.
 #   airplay-receiver run              the receiver itself (nightdrive-airplay.service)
-#   airplay-receiver enable|disable   on/off; it starts with the session
+#   airplay-receiver enable|disable   on/off on this machine (nightdrive plugins on|off --here); on, it starts with the session
 #   airplay-receiver status           on, or off and why (turned off as a plugin, the receiver not running)
 #   airplay-receiver name             the name the iPhone shows (the host name, like LocalSend's)
 # The window is floating along the right edge (hyprland.lua, float-uxplay). UxPlay crashes (SIGSEGV) when its window
@@ -13,6 +13,7 @@ SERVICE=nightdrive-airplay.service
 # disable (systemctl disable removes a linked unit's link too)
 UNIT=$(dirname "$(dirname "$(readlink -f "$0")")")/systemd/$SERVICE
 OFF=$HOME/.local/state/nightdrive/plugins-off/airplay-receiver   # nightdrive plugins off airplay-receiver
+NIGHTDRIVE=${UNIT%/plugins/*}/bin/nightdrive   # this checkout's
 PORT=50000   # UxPlay's TCP/UDP 50000-50002: inside the firewall's open range (its default ports aren't)
 # The PIN devices type to connect (pin below), and UxPlay's options file that hands it over (not argv, which any user
 # can read): in the runtime dir, so a new one comes with each login, and after sleep (watch_sleep below)
@@ -149,9 +150,14 @@ case ${1:-status} in
     done ;;
   enable)
     command -v uxplay >/dev/null || { echo "UxPlay isn't installed (nightdrive plugins install airplay-receiver)" >&2; exit 1; }
+    [[ ! -e $OFF ]] || "$NIGHTDRIVE" plugins on airplay-receiver --here || exit 1
     systemctl --user daemon-reload
     systemctl --user enable --now "$UNIT" ;;
-  disable) systemctl --user disable --now "$SERVICE" ;;
+  disable)
+    # Its unit stays enabled: a disabled one reads as not installed (plugin.conf's installed test), and the next sync would
+    # offer the plugin back (#6202). Not installed: nothing to keep, only one started by hand to stop
+    if systemctl --user -q is-enabled "$SERVICE" 2>/dev/null; then "$NIGHTDRIVE" plugins off airplay-receiver --here
+    else systemctl --user stop "$SERVICE" 2>/dev/null || true; fi ;;
   status)
     # plugins off stops the unit but leaves it enabled (the installed test): enabled alone isn't on
     if [[ -e $OFF ]]; then echo "off (turned off: nightdrive plugins on airplay-receiver)"

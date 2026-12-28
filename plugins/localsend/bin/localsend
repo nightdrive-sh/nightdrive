@@ -2,7 +2,7 @@
 """LocalSend: receives files and text from phones and other computers running LocalSend (https://localsend.org).
 
     localsend status                   on, or off and why (turned off as a plugin, the receiver not running)
-    localsend enable | disable         the receiver on/off (nightdrive-localsend.service, starts with the session)
+    localsend enable | disable         the receiver on/off on this machine (nightdrive plugins on|off --here)
     localsend run                      the receiver itself (the service)
     localsend devices                  the devices on the network (JSON), after asking them to answer
     localsend send FILE…               sends files or folders (Files › Send with LocalSend)
@@ -39,6 +39,7 @@ SERVICE = "nightdrive-localsend.service"
 # a linked unit's link too)
 UNIT = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "systemd", SERVICE)
 OFF = os.path.expanduser("~/.local/state/nightdrive/plugins-off/localsend")   # nightdrive plugins off localsend
+NIGHTDRIVE = os.path.join(os.path.dirname(UNIT), "../../../bin/nightdrive")   # this checkout's
 
 
 def systemctl(*a):
@@ -57,6 +58,12 @@ def status():
     return "on"
 
 
+def switch(to):
+    """The plugin on or off on this machine, its unit still enabled: a disabled one reads as not installed (plugin.conf's
+    installed test), and the next sync would offer LocalSend back (#6202)."""
+    return subprocess.run([NIGHTDRIVE, "plugins", to, "localsend", "--here"]).returncode
+
+
 def main():
     a = sys.argv[1:]
     cmd = a[0] if a else "status"
@@ -67,13 +74,18 @@ def main():
             print("openssl is needed for the certificate", file=sys.stderr)
             return 1
         common.certificate()
+        if os.path.exists(OFF) and switch("on"):
+            return 1
         systemctl("daemon-reload")
         res = systemctl("enable", "--now", UNIT)
         if res.returncode:
             print(res.stderr.strip(), file=sys.stderr)
             return 1
     elif cmd == "disable":
-        systemctl("disable", "--now", SERVICE)
+        if systemctl("is-enabled", "-q", SERVICE).returncode:      # not installed: nothing to keep, only one started by hand
+            systemctl("stop", SERVICE)
+            return 0
+        return switch("off")
     elif cmd == "run":
         server.run()
     elif cmd == "devices":
