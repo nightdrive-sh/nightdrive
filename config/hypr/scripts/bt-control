@@ -1,6 +1,7 @@
 #!/bin/bash
 # Bluetooth on or off and a paired device connected, for scripts and Claude's bluetooth_power and bluetooth_connect
-# (config/mcp/tools/sound-display.json, #5542); the Bluetooth menu (BluetoothMenu.qml) does the same by hand. Each
+# (config/mcp/tools/sound-display.json, #5542), and for the switch of the Bluetooth menu, the launcher and Settings
+# (BluetoothState.qml: power, #6188). Each
 # prints JSON with what it was before, which is what the undo puts back.
 #   bluetooth power on|off          {was, now}
 #   bluetooth connect [--] DEVICE   {name, mac, was, now, power_was}: DEVICE is a paired device's MAC or name (its whole
@@ -20,20 +21,36 @@ fail() { echo "$*" >&2; exit 1; }
 # bluetoothctl without its colours and prompts
 btctl() { timeout "${BT_TIMEOUT:-5}" bluetoothctl "$@" 2>&1 | sed 's/\x1b\[[0-9;]*m//g; s/\r//g'; }
 
-powered() { btctl show | grep -q 'Powered: yes' && echo on || echo off; }
+powered() { [[ $(btctl show) == *'Powered: yes'* ]] && echo on || echo off; }
 
 connected() {   # connected or disconnected, by bluetoothctl info
   btctl info "$1" | grep -q 'Connected: yes' && echo connected || echo disconnected
 }
 
-set_power() {   # on|off; an rfkill block (the airplane key) stops `power on`, so lift that first
+# Soft|Hard: does rfkill hold the radio? Soft is a program's (the airplane key, Blueman, the last boot's state that
+# systemd-rfkill brings back) and we can lift it; Hard is a switch of the machine, which only the user can
+blocked() { [[ $(LC_ALL=C rfkill list bluetooth 2>/dev/null) == *"$1 blocked: yes"* ]]; }
+
+unblock() {   # the soft block, which stops `power on`
+  blocked Soft || return 0
+  rfkill unblock bluetooth 2>/dev/null
+  sleep "$SETTLE"
+}
+
+hard_block() { fail "Bluetooth is off by a hardware switch: turn it on with the computer's wireless switch or key, or in its firmware settings."; }
+
+set_power() {   # on|off
+  local out
   [[ $(powered) == "$1" ]] && return 0
-  if [[ $1 == on ]] && rfkill list bluetooth 2>/dev/null | grep -q 'Soft blocked: yes'; then
-    rfkill unblock bluetooth 2>/dev/null
-    sleep "$SETTLE"
+  [[ $1 == on ]] && unblock
+  out=$(btctl power "$1")
+  [[ $(powered) == "$1" ]] && return 0
+  if [[ $1 == on ]]; then
+    blocked Hard && hard_block
+    blocked Soft && fail "Bluetooth is blocked, and the block couldn't be lifted (rfkill unblock bluetooth)."
   fi
-  btctl power "$1" >/dev/null
-  [[ $(powered) == "$1" ]] || fail "Couldn't turn Bluetooth $1."
+  out=$(grep -i 'fail\|error' <<<"$out" | tail -n1)
+  fail "Couldn't turn Bluetooth $1${out:+: $out}"
 }
 
 # "MAC<TAB>name" of the paired device DEVICE names: its MAC, its whole name, or a part only it has
@@ -62,8 +79,15 @@ why() {
 }
 
 # Without bluetoothd (a VM, the sandbox) bluetoothctl waits forever
-if ! systemctl is-active -q bluetooth 2>/dev/null || ! btctl show | grep -q 'Controller'; then
-  fail "Bluetooth isn't available on this machine."
+available() { systemctl is-active -q bluetooth 2>/dev/null && [[ $(btctl show) == *Controller* ]]; }
+if ! available; then
+  blocked Hard && hard_block
+  # On some laptops a block takes the whole adapter away: lifted, it takes a moment to come back
+  if [[ ${1:-} == connect || "${1:-} ${2:-}" == "power on" ]] && blocked Soft; then
+    unblock
+    for _ in 1 2 3 4; do available && break; sleep 1; done
+  fi
+  available || fail "Bluetooth isn't available on this machine."
 fi
 
 case ${1:-} in

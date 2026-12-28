@@ -55,6 +55,7 @@ Item {
     BluetoothConnect { id: act; radio: bt; onChanging: s.sel() }
     function btRows() {
         const r = [{ kind: "systoggle", key: "bluetooth", name: "Bluetooth", glyph: bt.powered ? "bluetooth" : "bluetooth-off", switchOn: bt.powered }]
+        if (bt.message !== "") r.push({ kind: "hint", name: bt.message })
         if (!bt.powered) return r
         r.push({ kind: "header", name: "Devices" })
         if (bt.shown.length === 0) r.push({ kind: "hint", name: "No devices: Scan for devices below" })

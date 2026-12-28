@@ -40,6 +40,7 @@ FAKES = {
     "bin/curl": "echo 192.0.2.1",
     ".config/hypr/scripts/bt-mic": "echo '[]'",
     ".config/hypr/scripts/bt-pair": "exit 0",
+    ".config/hypr/scripts/bt-control": 'echo "bt-control $*" >> "$HOME/calls"; echo "Bluetooth is off by a hardware switch" >&2; exit 1',
     ".config/hypr/scripts/battery-steps": "",
     ".config/hypr/scripts/wifi-saved": 'if [ "$1" = ssids ]; then echo Home; else echo "wifi-saved $*" >> "$HOME/calls"; echo "Error: no luck" >&2; exit 1; fi',
     ".config/hypr/scripts/wifi-info": "echo '{\"ping\": '$RANDOM'}'",
@@ -77,7 +78,8 @@ FloatingWindow {
         () => { out.kept = picked !== null && row(play.row) === picked && picked.navSelected; play.change() },
         () => {}, () => {}, () => {},
         () => { out.changed = show()
-                if (name === "WifiMenu") { row("Open one").navActivate() } },
+                if (name === "WifiMenu") { row("Open one").navActivate() }
+                if (name === "BluetoothMenu") walk(menu.item, it => { if (it.showToggle === true) it.toggled() }) },
         () => {}, () => { const notes = []; walk(menu.item, it => { if (it.variant === "danger" && it.visible) notes.push(it.text) }); out.error = notes },
     ]
     Timer {
@@ -195,6 +197,10 @@ class MenuPolls(unittest.TestCase):
     def test_a_failed_connect_says_why(self):
         self.assertEqual(self.calls["WifiMenu"], ["wifi-saved connect Open one"])
         self.assertEqual(self.r["WifiMenu"]["error"], ["no luck"])
+
+    def test_a_radio_that_does_not_turn_says_why(self):
+        self.assertEqual(self.calls["BluetoothMenu"], ["bt-control power off"])
+        self.assertEqual(self.r["BluetoothMenu"]["error"], ["Bluetooth is off by a hardware switch"])
 
 
 if __name__ == "__main__":

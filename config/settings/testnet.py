@@ -102,8 +102,10 @@ def save(bt, what):
 bt = load()
 yes = lambda v: "yes" if v else "no"
 if args[0] == "show":
-    print("\tPowered: " + yes(bt["on"]))
+    print("Controller 02:00:00:00:00:01 (public)\n\tPowered: " + yes(bt["on"]))
 elif args[0] == "power":
+    if args[1] == "on" and (bt.get("soft") or bt.get("hard")):
+        sys.exit("Failed to set power: org.bluez.Error.Blocked")
     bt["on"] = args[1] == "on"
     save(bt, "power " + args[1])
 elif args[0] == "devices":
@@ -129,6 +131,22 @@ elif "scan" in args:
     time.sleep(bt.get("scan", 2))
 else:
     sys.exit("not made up: " + " ".join(args))
+"""
+# ~/bt.json's soft and hard: the radio's blocks
+RFKILL = r"""#!/usr/bin/python3 -I
+import json, os, sys
+FILE = os.path.expanduser("~/bt.json")
+with open(FILE) as f:
+    bt = json.load(f)
+if sys.argv[1] == "list":
+    print("0: hci0: Bluetooth\n\tSoft blocked: %s\n\tHard blocked: %s" % tuple("yes" if bt.get(k) else "no" for k in ("soft", "hard")))
+elif sys.argv[1:] == ["unblock", "bluetooth"]:
+    bt["soft"] = False
+    with open(FILE + ".new", "w") as f:
+        json.dump(bt, f)
+    os.replace(FILE + ".new", FILE)
+else:
+    sys.exit("not made up: " + " ".join(sys.argv[1:]))
 """
 BT_PAIR = r"""#!/usr/bin/python3 -I
 import json, os, sys
@@ -164,7 +182,7 @@ with open(os.path.expanduser("~/net.asked"), "a") as f:
 """
 SAYS = '#!/bin/sh\necho "$(basename "$0") $*" >> "$HOME/net.asked"\n'
 STUBS = {"nmcli": NMCLI, "iw": IW, "ip": IP, "ping": "#!/bin/sh\necho 'rtt min/avg/max/mdev = 2.1/2.4/2.9/0.2 ms'\n",
-         "curl": "#!/bin/sh\necho 203.0.113.7\n", "bluetoothctl": BLUETOOTHCTL, "tailscale": TAILSCALE,
+         "curl": "#!/bin/sh\necho 203.0.113.7\n", "bluetoothctl": BLUETOOTHCTL, "rfkill": RFKILL, "tailscale": TAILSCALE,
          "wl-copy": '#!/bin/sh\ncat > "$HOME/copied"\n', "pkexec": SAYS, "notify-send": SAYS, "nm-connection-editor": SAYS, "blueman-manager": SAYS}
 # In hypr/scripts. A file ~/stuck: the chip no longer answers, until it is reset
 SCRIPTS = {"bt-pair": BT_PAIR, "bt-agent": SAYS, "battery-steps": "#!/bin/sh\n", "wifi-reset": """#!/bin/bash

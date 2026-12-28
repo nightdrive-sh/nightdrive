@@ -90,6 +90,11 @@ Column {
         text: "Bluetooth is off"
     }
     MenuNote {
+        visible: bt.message !== ""
+        variant: "danger"
+        text: bt.message
+    }
+    MenuNote {
         visible: bt.powered && bt.shown.length === 0
         text: "No devices. Press Scan for devices."
     }

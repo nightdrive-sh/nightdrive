@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Settings' Bluetooth (#5874): connecting, pairing and scanning, and a radio that doesn't turn. Every one is made up
 (testnet.py)."""
-# verify-scans: config/settings/*.qml config/settings/*.js config/settings/testnet.py config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/WifiState.qml config/quickshell/WifiStuck.qml config/quickshell/BluetoothState.qml config/quickshell/BluetoothDevices.js config/quickshell/Nmcli.js config/quickshell/TailscaleState.qml config/hypr/scripts/places config/hypr/scripts/places.py config/hypr/scripts/wifi-saved config/hypr/scripts/wifi-info config/settings/netcase.py
+# verify-scans: config/settings/*.qml config/settings/*.js config/settings/testnet.py config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/WifiState.qml config/quickshell/WifiStuck.qml config/quickshell/BluetoothState.qml config/quickshell/BluetoothDevices.js config/quickshell/Nmcli.js config/quickshell/TailscaleState.qml config/hypr/scripts/places config/hypr/scripts/bt-control config/hypr/scripts/places.py config/hypr/scripts/wifi-saved config/hypr/scripts/wifi-info config/settings/netcase.py
 import sys
 import unittest
 from pathlib import Path
@@ -29,6 +29,24 @@ class Bluetooth(Net):
         w.shows("Failed to disconnect")
         w.app.state(4000)
         self.assertIn("Failed to disconnect", w.picked(w.app.state()))
+
+    def test_a_blocked_radio(self):
+        w = Window(self)
+        self.change(w, "bt.json", lambda b: b.update(on=False, soft=True))
+        w.go("bluetooth", "bluetooth-on")
+        w.app.until(lambda s: "MX Keys" not in self.names(s), 8)
+        w.app.press("Return")
+        w.says(ASKED, "power on")      # the soft block is lifted first
+        self.assertTrue(w.app.until(lambda s: "MX Keys" in self.names(s), 8))
+        # A hardware switch can't be: the row says so, until the radio is on
+        self.change(w, "bt.json", lambda b: b.update(on=False, hard=True))
+        w.app.until(lambda s: "MX Keys" not in self.names(s), 8)
+        w.app.press("Return")
+        w.shows("hardware switch")
+        w.app.state(4000)
+        self.assertIn("hardware switch", w.picked(w.app.state()))
+        self.change(w, "bt.json", lambda b: b.update(on=True, hard=False))
+        self.assertTrue(w.app.until(lambda s: "MX Keys" in self.names(s) and "hardware switch" not in w.picked(s), 8))
 
     def test_bluetooth(self):
         w = Window(self)

@@ -1,5 +1,5 @@
 """Tests for hypr/scripts/bt-control: Bluetooth on or off and a paired device connected, for Claude's bluetooth_power
-and bluetooth_connect (#5542), and the undo that puts them back.
+and bluetooth_connect (#5542) and the menu's switch (#6188), and the undo that puts them back.
 
 A fake bluetoothctl keeps the adapter and the devices in a JSON file, so nothing touches the user's real Bluetooth.
 """
@@ -11,7 +11,7 @@ import unittest
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bt-control")
 
-# State: {powered, blocked, devices: [{mac, name, connected, bonded, answers}]}. Logs what changed to $FAKE.log.
+# State: {powered, blocked, hard, stuck (the block stays), gone (no adapter while blocked), error, devices: [{mac, name, connected, bonded, answers}]}. Logs what changed to $FAKE.log.
 FAKE_BLUETOOTHCTL = r"""#!/usr/bin/python3 -I
 import json, os, sys
 path = os.environ["FAKE"]
@@ -19,11 +19,13 @@ st = json.load(open(path))
 args = sys.argv[1:]
 def log(t): open(path + ".log", "a").write(t + "\n")
 def dev(mac): return next((d for d in st["devices"] if d["mac"] == mac), None)
-if args == ["show"]:
+if args == ["show"] and st.get("gone") and st.get("blocked"):
+    print("No default controller available")
+elif args == ["show"]:
     print("Controller 00:11:22:33:44:55 (public)\n\tPowered: " + ("yes" if st["powered"] else "no"))
 elif args[:1] == ["power"]:
-    if args[1] == "on" and st.get("blocked"):
-        print("Failed to set power on: org.bluez.Error.Blocked")
+    if args[1] == "on" and (st.get("blocked") or st.get("hard") or st.get("error")):
+        print("Failed to set power on: " + st.get("error", "org.bluez.Error.Blocked"))
     else:
         st["powered"] = args[1] == "on"
         if not st["powered"]:
@@ -51,9 +53,10 @@ import json, os, sys
 path = os.environ["FAKE"]
 st = json.load(open(path))
 if sys.argv[1:2] == ["list"]:
-    print("0: hci0: Bluetooth\n\tSoft blocked: " + ("yes" if st.get("blocked") else "no"))
+    print("0: hci0: Bluetooth\n\tSoft blocked: " + ("yes" if st.get("blocked") else "no")
+          + "\n\tHard blocked: " + ("yes" if st.get("hard") else "no"))
 elif sys.argv[1:] == ["unblock", "bluetooth"]:
-    st["blocked"] = False
+    st["blocked"] = bool(st.get("stuck"))
     open(path + ".log", "a").write("unblock\n")
 json.dump(st, open(path, "w"))
 """
@@ -124,6 +127,43 @@ class BtControlTest(unittest.TestCase):
         self.ok("connect", "AirPods")
         with open(self.fake + ".log") as f:
             self.assertIn("unblock", f.read())
+
+    def off(self, **more):
+        self.state({**self.state(), "powered": False, **more})
+
+    def refused(self):
+        r = self.run_script("power", "on")
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertEqual(r.stderr.count("\n"), 1, r.stderr)      # one line: the menu shows it as it is
+        return r.stderr
+
+    def test_power_on_lifts_soft_block(self):
+        self.off(blocked=True)
+        self.assertEqual(self.ok("power", "on"), {"was": "off", "now": "on"})
+        self.assertFalse(self.state()["blocked"])
+
+    def test_power_on_when_the_block_hides_the_adapter(self):
+        self.off(blocked=True, gone=True)
+        self.assertEqual(self.ok("power", "on")["now"], "on")
+
+    def test_hard_block_is_said(self):
+        self.off(hard=True)
+        self.assertIn("hardware switch", self.refused())
+        self.off(hard=True, blocked=True, stuck=True, gone=True)
+        self.assertIn("hardware switch", self.refused())
+
+    def test_block_that_stays_is_said(self):
+        self.off(blocked=True, stuck=True)
+        self.assertIn("couldn't be lifted", self.refused())
+
+    def test_other_failure_gives_its_reason(self):
+        self.off(error="org.bluez.Error.Busy")
+        self.assertIn("org.bluez.Error.Busy", self.refused())
+
+    def test_power_off_leaves_a_block_alone(self):
+        self.off(blocked=True)
+        self.ok("power", "off")
+        self.assertTrue(self.state()["blocked"])
 
     def test_undo_disconnects_what_it_connected(self):
         out = self.ok("connect", "AirPods")

@@ -27,7 +27,8 @@ Scope {
     // The input devices paired without bonding, which do nothing until paired again (Bt.needsRepair)
     readonly property var broken: shown.filter(Bt.needsRepair)
     property bool scanning: false
-    readonly property string pairScript: Quickshell.env("HOME") + "/.config/hypr/scripts/bt-pair"
+    readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
+    readonly property string pairScript: scripts + "bt-pair"
 
     // What one read found, together: a changing() for each value would have the launcher keep the selection the first one's
     // new rows had already lost
@@ -39,16 +40,19 @@ Scope {
     }
     function refresh() { powerProc.running = true; listProc.running = true }
     function toggle() {
-        powered = !powered
+        powered = asked = !powered
         message = ""
-        turnProc.write(["timeout", "10", "bluetoothctl", "power", powered ? "on" : "off"])     // without bluetoothd it may hang
+        // Not bluetoothctl by itself: rfkill may hold the radio off, which it can't lift (#6188). bt-control does, and says
+        // in a line why it didn't turn
+        turnProc.write([scripts + "bt-control", "power", powered ? "on" : "off"])
     }
-    property string message: ""      // why the radio didn't turn
+    property bool asked: false       // what the switch was last turned to
+    property string message: ""      // why the radio didn't turn; gone once it does, by whatever turned it
     Writes {
         id: turnProc
         name: "bluetooth-radio"
         onWritten: (job, text, code) => {
-            if (code !== 0) s.message = text.replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").pop() || "Bluetooth didn't answer"
+            if (code !== 0) s.put({ message: text.trim().split("\n").pop() || "Bluetooth didn't answer" })
             if (!busy) { powerProc.reread(); listProc.reread() }
         }
     }
@@ -63,7 +67,12 @@ Scope {
         // Without bluetoothd (the sandbox, a VM) bluetoothctl aborts or hangs
         script: 'systemctl is-active -q bluetooth 2>/dev/null && bluetoothctl show'
         // Not one from before a switch just turned here
-        onResult: text => { if (!turnProc.busy) { s.put({ powered: /Powered:\s*yes/.test(text) }); s.seen = true } }
+        onResult: text => {
+            if (turnProc.busy) return
+            const on = /Powered:\s*yes/.test(text)
+            s.put(on === s.asked ? { powered: on, message: "" } : { powered: on })
+            s.seen = true
+        }
     }
     Sh {
         id: listProc
