@@ -22,8 +22,8 @@ const rows = () => ev(`[...document.querySelectorAll(".mv-credits > span")].filt
 // A finger's or a mouse's own press, not click(): what closes it listens for the press
 const press = async s => { const [x, y] = JSON.parse(await ev(`(() => { const r = document.querySelector(${JSON.stringify(s)}).getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()`));
   for (const type of ["mousePressed", "mouseReleased"]) await cmd("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }); };
-const drag = async (x, y) => { const at = (type, d) => cmd("Input.dispatchMouseEvent", { type, x: x + d, y, button: "left", buttons: 1, clickCount: 1 });
-  await at("mousePressed", 0); for (const d of [10, 30, 60]) await at("mouseMoved", d); await at("mouseReleased", 60); };
+const drag = async (x, y, by = 60) => { const at = (type, d) => cmd("Input.dispatchMouseEvent", { type, x: x + d, y, button: "left", buttons: 1, clickCount: 1 });
+  await at("mousePressed", 0); for (const d of [by / 6, by / 2, by]) await at("mouseMoved", d); await at("mouseReleased", by); };
 // Whether nothing lies on the button and it on nothing: its place, and what is there
 const corner = async name => { await sleep(300); await shot(name); return JSON.parse(await ev(`(() => { const b = document.querySelector(".mv-copy"), r = b.getBoundingClientRect(), m = document.querySelector(".mv-body").getBoundingClientRect();
   const hits = [[r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2]].every(([x, y]) => b.contains(document.elementFromPoint(x, y)));
@@ -66,9 +66,11 @@ out.dragged = await opens(false, 1500);
 await click('[data-near="close"]');
 await ev(`import("/mapsnear.js").then(n => { const cafe = n.kinds.find(k => k.id === "cafe"); document.querySelector(".maps .af-find input").focus(); return cafe.id; })`);
 await click('.mv-kinds [data-kind="cafe"]');
-await until(`!document.querySelector(".mv-list").hidden`);
-await sleep(600);
-await drag(+W * 0.75, await ev(`document.querySelector('.mv-map').getBoundingClientRect().top + 60`));
+await until(`/None here/.test(document.querySelector(".mv-list").textContent)`);         // searched: until then there is no button
+out.early = await ev(`!document.querySelector(".mv-area").hidden`);
+// More than the fifth of the map after which it shows (MapMath.beyond), and let go on the map: over the list MapLibre hears of it
+// only as the mouse moves next
+await drag(+W * 0.95, await ev(`document.querySelector('.mv-map').getBoundingClientRect().top + 60`), -W * 0.25);
 out.area = await until(`!document.querySelector(".mv-area").hidden`, 4000);
 await press(".mv-copy");
 out.clear = await ev(`(() => { const a = document.querySelector(".mv-area"), r = a.getBoundingClientRect(); return [[r.left + 4, r.top + r.height / 2], [r.right - 4, r.top + r.height / 2], [r.left + r.width / 2, r.top + 3]].every(([x, y]) => a.contains(document.elementFromPoint(x, y))); })()`);
@@ -114,6 +116,7 @@ class CreditTest(MapsPage):
         self.assertTrue(s["shut"] and s["beside"], s)
         self.assertTrue(s["fresh"] and s["dragged"], s)
         self.assertIn("Charging", s["more"])
+        self.assertFalse(s["early"], "the area shown is the one searched")
         self.assertTrue(s["area"] and s["clear"], (s["area"], s["clear"]))
         self.assertFalse(s["known"], "a source shown before doesn't open it")
         self.assertTrue(s["route"])

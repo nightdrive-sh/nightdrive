@@ -151,6 +151,7 @@ export const marks = list => maps?.marks(list.map(p => ({ key: p.key, name: p.na
 // where the device is (mapshere.js): here; and the traffic's disturbances (mapstraffic.js): traffic, incident
 export const layer = (name, given) => maps?.[name](given);
 export const go = view => maps?.go(view, 400, 1);
+export const jump = view => maps?.go(view, 0, 1);
 export const picked = key => maps?.picked(key || "");
 // To a place, its middle where the card isn't: `cover` is what lies over the map, px { left, foot, top }
 export function toPlace(p, { wide, high }, cover, ms = 1200) {

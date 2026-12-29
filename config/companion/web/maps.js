@@ -134,7 +134,8 @@ async function start(place) {
   try {
     const [zones] = await Promise.all([find.words(), near.load(), V.load()]);
     if (view !== mine) return;
-    const shown = await M.show(mine.body.querySelector(".mv-map"), M.keptView() || M.firstView(own("home"), zones), heard);
+    const kept = M.keptView(), at = kept || M.firstView(own("home"), zones), unread = !kept && !data.loaded;
+    const shown = await M.show(mine.body.querySelector(".mv-map"), at, heard);
     if (!shown || view !== mine) return;
     marks = "";
     near.forget();
@@ -143,10 +144,21 @@ async function start(place) {
     T.begin({ render, size, trouble: words => toast(words) });
     render();
     if (place) pick(place); else if (V.on()) V.showAll(); else if (H.here()) toHere(H.here());         // found before the map was there
+    else if (unread) { mine.unread = at; toHome(); }
   } catch (e) {
     console.warn("Maps:", e);
     if (view === mine) { mine.broken = "The map couldn't be loaded."; render(); }
   }
+}
+
+// A first start before the computer's list has come doesn't know Home yet (#6237): the map is taken there with the list, unless
+// it has been moved or something is open on it by then
+function toHome() {
+  const at = view?.unread, home = own("home");
+  if (!at || !data.loaded) return;
+  view.unread = null;
+  const still = ["lng", "lat", "zoom"].every(k => Math.abs(M.map.view[k] - at[k]) < 1e-6);
+  if (home && still && !view.place && !near.on() && !V.on()) M.jump(M.firstView(home));
 }
 
 function heard(said) {
@@ -478,7 +490,7 @@ function render() {
   M.picked(mine?.key || "");
   M.pin(place && !mine && !marked ? place : null);
 }
-onMaps(render);
+onMaps(() => { render(); toHome(); });
 
 function click(e) {
   if (!view) return;
