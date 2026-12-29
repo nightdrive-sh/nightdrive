@@ -50,7 +50,7 @@ function draw() {
     if (f) { f.focus(); if (f.id === "limit" && at !== "limit") f.select(); else if (f.type !== "date") f.setSelectionRange(f.value.length, f.value.length); }
   }
   $("notes").hidden = !S.notes;
-  $("notes").innerHTML = `<h2>${W.name}</h2><p>${W.about}</p>${W.good ? `<h5>For</h5><p>${W.good}</p><h5>Against</h5><p>${W.bad}</p><h5>In all of them</h5><p>The limit is asked when making room is turned on, with what would stay and go. Try one under ${FIXED} GB.</p><p>What comes from iCloud has nothing picked ready.</p><p>The sign-in: six boxes for the code, and everything waits while Apple does.</p>` : ""}<h5>The demo</h5><p>The states are in the bottom bar, and the buttons work. Any code but 000000 is right.</p>`;
+  $("notes").innerHTML = `<h2>${W.name}</h2><p>${W.about}</p>${W.good ? `<h5>For</h5><p>${W.good}</p><h5>Against</h5><p>${W.bad}</p><h5>In all of them</h5><p>The limit is asked when freeing up space is turned on, with what stays and what goes. Try one under ${FIXED} GB.</p><p>Which photos to download has nothing chosen ready.</p><p>The sign-in: six boxes for the code, and everything waits while Apple does.</p>` : ""}<h5>The demo</h5><p>The states are in the bottom bar, and the buttons work. Any code but 000000 is right.</p>`;
   const part = (id, options, on) => `<div class="choice">${options.map(([k, t]) => `<button class="${k === on ? "on" : ""}" data-act="${id}:${k}">${t}</button>`).join("")}</div>`;
   Desk.bottom.left.innerHTML = part("way", Object.entries(WAYS).map(([k, v]) => [k, v.name]), S.way) + part("page", TABS, S.page) + part("state", STATES[S.page], S.page === "cloud" ? S.cloud : S.apple) + part("width", [["1400", "1400"], ["420", "420"]], S.width) + part("notes", [["", "Notes"]], S.notes ? "" : null);
 }
