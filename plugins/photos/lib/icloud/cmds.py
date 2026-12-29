@@ -8,9 +8,9 @@ import signal
 import sys
 import time
 
-from cloud import local, progress
+from cloud import progress
 
-from . import Stop, auto, clock, conf, fetch, install, ledger, session, units
+from . import Stop, auto, clock, conf, fetch, here, install, ledger, session, units
 
 WAIT = 900      # s a sign-in waits for the user with the lock, which the timer's fetch needs
 
@@ -190,8 +190,8 @@ def cmd_setup(source, args):
     with session.locked():
         ledger.make(source.root)
         with ledger.using(source.root) as led:
-            led["mounts"] = [""] if local.mounted(source.root, "") else []
-            if not had or had["since"] != since:
+            was, led["mounts"] = led["mounts"], here.disks(source.root, led["mounts"])
+            if not had or had["since"] != since or was != led["mounts"]:        # what waited for a disk now out of use may come
                 led.again()
         conf.put(source.root, since=since)
     return {"since": since}, lambda g: print(

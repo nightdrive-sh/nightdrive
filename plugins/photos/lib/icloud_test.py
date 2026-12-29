@@ -314,7 +314,7 @@ class Trouble(Case):
         self.assertEqual(self.photos("status")["trouble"]["kind"], "state")
 
     def test_the_librarys_disk_away(self):
-        with mock.patch("icloud.cmds.local.mounted", return_value=True):
+        with mock.patch("icloud.here.local.mounted", return_value=True):
             self.begin()
             self.icloud.add("IMG_1.HEIC")
         self.assertEqual(self.fetch(ok=False)["error"]["kind"], "library")

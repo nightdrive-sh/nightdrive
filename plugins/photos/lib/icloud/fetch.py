@@ -48,18 +48,17 @@ class Run:
         self.clear = clock.now() if not self.here.unread else self.ledger["clear"]
         if self.clear is None:
             raise Stop("library", f"{self.here.unread[0]} in the library can't be read, so what is here already can't be told. Connect its disk, "
-                                  "or if that is out of use, take the folder away and choose again what comes: photos icloud setup")
+                                  "or if it is out of use, take it away from there and choose again what comes: photos icloud setup")
+        if not self.dry:        # now, as a first run may be cut short after days
+            self.ledger["mounts"] = sorted(self.here.mounts | set(self.ledger["mounts"] or ()))
+            self.ledger["clear"] = self.clear
         self._clean()
-        start = clock.now()
         try:
             zones = self.icloud.open()
             for z in zones:
                 self._library(z)
             if not self.dry:
                 self.ledger.libraries([z["zone"] for z in zones])
-                self.ledger["mounts"] = sorted(self.here.mounts | set(self.ledger["mounts"] or ()))
-                if not self.here.unread:
-                    self.ledger["clear"] = start
         finally:
             self._clean()
         return self.got
@@ -85,7 +84,7 @@ class Run:
         for rank, photos in self._pages(zone, first):
             self._page(z, rank, photos)
         if not self.dry:
-            self.ledger.gone(zone, first, self.seen)
+            self.ledger.gone(zone, first, self.since, self.seen)
         if whole and not self.dry:
             fine = z["ready"] and len(self.got["failed"]) == before
             self.ledger.whole(zone, start if fine else start - SOONER)
@@ -153,7 +152,7 @@ class Run:
             self.ledger.settled(z["zone"], p["id"])
         return ""
 
-    def _photo(self, z, p):
+    def _photo(self, z, p, looked=False):
         zone, parts = z["zone"], p["parts"]
         if p["hidden"] or p["deleted"]:
             return
@@ -164,13 +163,16 @@ class Run:
             return
         found = {part: at for part, r in new.items() if (at := self._found(p, part, r))}
         missing = [part for part in new if part not in found]
+        if missing and not looked and not self.here.steady():
+            return self._photo(z, p, True)      # by what is here now
         beside = None
         if missing and "original" not in missing:
             place = found["original"][0] if "original" in found else self.ledger.place(zone, p["id"])
             if not (beside := self.here.original(p, place)):
+                self._away(p, 0)
                 missing = []        # deleted here, and so its video and its edit too. Not on record, as it may come back from the Trash
-        if missing and self.here.unread and p["added"] < self.clear * 1000:
-            raise Stop("part", f"it may be in {self.here.unread[0]}, which can't be read now")
+        if "original" in missing:
+            self._away(p, self.clear * 1000)
         # Edits before this one: they stay, and this one gets a number
         again = max(0, self.ledger.times(zone, p["id"], "edited") - ("edited" not in new))
         if not self.dry:
@@ -189,6 +191,11 @@ class Run:
         self.got["photos"] += 1
         self.got["bytes"] += size
         self.now(f"{self.got['photos']} fetched, {self.got['known']} here already", done=self.got["photos"], bytes=self.got["bytes"])
+
+    def _away(self, p, clear):
+        """Stops at a photo that may be on a disk that is away. clear: ms, one added after it can't be; 0: any may"""
+        if self.here.unread and (not clear or p["added"] < clear):
+            raise Stop("part", f"it may be in {self.here.unread[0]}, which can't be read now")
 
     def _found(self, p, part, r):
         if same := self.ledger.same(r):
@@ -233,6 +240,8 @@ class Run:
     def _place(self, zone, p, ready, again, beside):
         """The files to their place, all under one name: beside the original when that is here already"""
         with acts.changing():
+            if not self.here.steady():
+                raise Stop("part", "the library's disks changed while it came")
             folder = os.path.dirname(beside) if beside else names.folder(p)
             os.makedirs(os.path.join(self.root, folder), exist_ok=True)
             self.here.look_again(folder)

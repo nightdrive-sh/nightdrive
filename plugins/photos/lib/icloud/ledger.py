@@ -59,6 +59,9 @@ class Ledger:
         return self.db.execute("SELECT count(*) FROM files WHERE zone = ? AND id = ? AND part = ?", (zone, photo, part)).fetchone()[0]
 
     def put(self, zone, photo, part, r, place, how):
+        if place is not None:       # one that was there before has gone, and its place to this: what is done to it later isn't to land beside this one
+            self.db.execute("UPDATE files SET path = NULL WHERE path = ? AND (zone != ? OR id != ?) AND (sum != ? OR sum = '')",
+                            (os.fsencode(place), zone, photo, r["sum"]))
         self.db.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         (zone, photo, part, r["sum"], r["size"], None if place is None else os.fsencode(place), how, clock.now()))
 
@@ -71,8 +74,10 @@ class Ledger:
     def settled(self, zone, photo):
         self.db.execute("DELETE FROM failed WHERE zone = ? AND id = ?", (zone, photo))
 
-    def gone(self, zone, first, seen):
-        """Those that iCloud no longer has, when the library has been gone through down to first (ms): deleted there, or moved to another"""
+    def gone(self, zone, first, since, seen):
+        """Those that iCloud no longer has, when the library has been gone through down to first (ms): deleted there, or moved to another.
+        Nor are those from before since wanted any more"""
+        self.db.execute("DELETE FROM failed WHERE added < ?", (since,))
         for (photo,) in self.db.execute("SELECT id FROM failed WHERE zone = ? AND added >= ?", (zone, first)).fetchall():
             if (zone, photo) not in seen:
                 self.settled(zone, photo)
@@ -102,7 +107,7 @@ class Ledger:
         """How many photos have been fetched, those that were here already apart"""
         return self.db.execute("SELECT count(DISTINCT zone || '/' || id) FROM files WHERE how = 'fetched'").fetchone()[0]
 
-    # ── Single values: mounts, the library's folders that are other disks' ("" the library itself); clear, when a run last saw all of them;
+    # ── Single values: mounts, the library's folders that are other disks' ("" the library itself); clear, when they were last all there;
     # account, a hash of whose libraries these are ──
 
     def __getitem__(self, key):

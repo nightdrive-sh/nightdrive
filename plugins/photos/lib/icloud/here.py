@@ -19,6 +19,29 @@ def _stem(name):
     return os.path.splitext(name)[0].casefold()
 
 
+def _others(path):
+    """Whether a folder is another user's and closed to this one, as a disk's lost+found: no photo of this library's can be in it"""
+    try:
+        return os.stat(path).st_uid != os.getuid() and not os.access(path, os.R_OK | os.X_OK)
+    except OSError:
+        return False
+
+
+def disks(root, before):
+    """What the ledger has as mounts once the user has chosen anew what comes. A disk that is away is forgotten only when it is out of use:
+    its folder has been taken away, or has other things in it now"""
+    def waits(d):
+        path = os.path.join(root, d)
+        try:
+            return not os.listdir(path)
+        except OSError:
+            return os.path.lexists(path)
+    away = [d for d in before or () if not local.mounted(root, d) and waits(d)]
+    if "" in away:
+        raise Stop("library", f"The disk the photos are on isn't there ({root}).")
+    return sorted({*away, *(d for d in ("", *(before or ())) if local.mounted(root, d))})
+
+
 def _named(path, stem):
     """Whether a file has the photo's name, or one made of it: IMG_1, IMG_1_edited, IMG_1_AA53F3B3"""
     got = _stem(os.path.basename(path))
@@ -27,17 +50,19 @@ def _named(path, stem):
 
 class Here:
     def __init__(self, source, ledger):
-        self.root, self.ledger = source.root, ledger
+        self.root, self.ledger, self.mounts = source.root, ledger, set()
         self.look()
-        self.names = {}                                     # {folder: the names there, in small letters}
 
     def look(self):
         """The library as it is now"""
-        self.at = time.monotonic()
+        self.at, self.stale = time.monotonic(), False
+        self.names = {}                                     # {folder: the names there, in small letters}
+        known = {*(self.ledger["mounts"] or ()), *self.mounts}
         walk = library.DiskSource(self.root, every=True).walk()
         # A disk that is away leaves its folder, empty: photos put there would be under it once it is back
         self.mounts = {d for d in ("", *walk.dirs) if local.mounted(self.root, d)}
-        self.unread = sorted({*walk.unread, *(set(self.ledger["mounts"] or ()) - self.mounts)})     # what may have photos that can't be seen
+        # What may have photos that can't be seen
+        self.unread = sorted({*(d for d in walk.unread if not d or not _others(os.path.join(self.root, d))), *(known - self.mounts)})
         if "" in self.unread:
             raise Stop("library", f"The disk the photos are on isn't there, or can't be read ({self.root}).")
         self.files = walk.files                             # {path: (size, mtime in ns)}
@@ -48,6 +73,13 @@ class Here:
         self.away_sizes = collections.defaultdict(list)
         for p, size in self.away.items():
             self.away_sizes[size].append(p)
+
+    def steady(self):
+        """Whether the library's disks are there as when it was looked at; else it has been looked at again"""
+        if not self.stale and all(local.mounted(self.root, d) for d in self.mounts):
+            return True
+        self.look()
+        return False
 
     def _away(self):
         """The photos that are only in Photos Cloud. When its record can't be read this stops, or they would all come again"""
@@ -109,8 +141,11 @@ class Here:
             return False
         try:
             return names.checksum(os.path.join(self.root, p)) == r["sum"]
-        except OSError:
+        except FileNotFoundError:       # moved or deleted since the look, or its disk has gone
+            self.stale = True
             return False
+        except OSError as e:
+            raise Stop("part", f"it may be here already: {p} can't be read ({e.strerror})") from None
 
     def _there(self, folder):
         if folder not in self.names:
