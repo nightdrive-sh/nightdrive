@@ -170,12 +170,7 @@ Rectangle {
                         width: 20; height: 20; radius: 6
                         color: pick.modelData.picked ? root.c.primary : "transparent"
                         border.color: pick.modelData.picked ? root.c.primary : root.c.line; border.width: 1.5
-                        Text {
-                            anchors.centerIn: parent
-                            visible: pick.modelData.picked
-                            text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 13
-                            color: root.c.solid
-                        }
+                        AppCheckMark { visible: pick.modelData.picked; size: 13; color: root.c.solid }
                     }
                     Column {
                         anchors.left: box.right; anchors.leftMargin: 14

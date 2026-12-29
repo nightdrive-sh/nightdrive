@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 
 // One photo of the timeline. There are only as many of these as there are photos in sight (PhotoGrid): scrolled out at
 // one end, a tile comes in at the other as another photo. Its picture is the thumbnail, no larger than it is shown
@@ -103,15 +104,7 @@ Item {
                     anchors { fill: parent; margins: 1 }
                     radius: width / 2
                     color: tile.grid.c.primary
-                    // In the disc's middle as it is drawn: Lucide's check is half a unit of 24 above its box's middle, and
-                    // centring by whole pixels, or a glyph drawn on them, put it up to a pixel up and left
-                    Text {
-                        anchors { centerIn: parent; alignWhenCentered: false; verticalCenterOffset: font.pixelSize / 48 }
-                        renderType: Text.QtRendering
-                        textFormat: Text.PlainText
-                        text: Icons.g("check"); font.family: Icons.family; font.pixelSize: mark.disc === 20 ? 14 : mark.disc === 12 ? 8 : 6
-                        color: tile.grid.c.solid
-                    }
+                    AppCheckMark { size: mark.disc === 20 ? 14 : mark.disc === 12 ? 8 : 6; color: tile.grid.c.solid }
                 }
             }
         }
