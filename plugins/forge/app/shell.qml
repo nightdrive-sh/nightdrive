@@ -357,9 +357,9 @@ ShellRoot {
         // Two fingers to the right, and the mouse's back button: as the arrow in the header (#6210)
         AppMouseNav {
             enabled: content.enabled && !preview.visible
-            readonly property bool inTemplate: win.view === "templates" && win.templateOpen
-            readonly property bool inPrint: win.view === "library" && win.pageOpen
-            readonly property bool inGroup: win.view === "library" && !win.pageOpen && library.openGroup !== null
+            readonly property bool inTemplate: desk.visible
+            readonly property bool inPrint: page.visible
+            readonly property bool inGroup: library.visible && library.openGroup !== null
             canBack: inTemplate || inPrint || inGroup
             onBack: {
                 if (inTemplate) win.closeTemplate()

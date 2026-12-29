@@ -552,7 +552,7 @@ ShellRoot {
         AppMouseNav {
             enabled: content.enabled
             readonly property bool finding: store.view === "find" && (findView.page !== "find" || findView.onNet !== "")
-            canBack: panes.main && (store.view === "search" || finding || panes.onePane)
+            canBack: panes.main && !(store.view === "conv" && conv.infoOpen) && (store.view === "search" || finding || panes.onePane)
             onBack: {
                 if (!canBack) return
                 if (store.view === "find") findView.up()

@@ -8,6 +8,7 @@ import qs.kit
 // radius and a soft shadow instead of an edge, and its title in AppMenu's quiet capitals.
 Item {
     id: outputs
+    readonly property bool ownsSwipe: true      // no going back under it (the kit's AppSwipeNav)
     required property var win
     required property Item speaker              // the button it opens above
     readonly property QtObject c: win.look

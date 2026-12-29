@@ -9,6 +9,7 @@ pixelDelta), the wheel's and clicks are QtTest's. Run through `.github/ci/check.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -85,6 +86,7 @@ ShellRoot {
         onTriggered: {
             const out = root.out, g = root.gesture
             root.sw = root.find(nav, "swipeMark").parent
+            out.direction = sw.direction
             out.back = g([[12, 10, 0]])
             out.forward = g([[12, -10, 0]])
             out.long = g([[80, 12, 1]])
@@ -158,6 +160,11 @@ class SwipeNavTest(unittest.TestCase):
         self.steps(back=-1, forward=1)
         self.assertTrue(self.r["back"]["ready"])
         self.assertAlmostEqual(self.r["back"]["gone"], 12 * 10 * 0.8, places=3)
+
+    def test_the_fingers_way_as_the_desktop_scrolls(self):
+        # natural_scroll = false gives fingers to the right a negative delta: the two change together
+        natural = re.search(r"natural_scroll\s*=\s*(\w+)", (QS.parent / "hypr/input.lua").read_text()).group(1)
+        self.assertEqual(self.r["direction"], {"false": -1, "true": 1}[natural])
 
     def test_one_swipe_is_one_step(self):
         self.steps(long=-1)

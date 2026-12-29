@@ -198,6 +198,7 @@ ColumnLayout {
         font { family: view.c.font; pixelSize: Theme.size.small }
     }
 
+    readonly property bool menuShown: menu.visible      // no going back under it (shell.qml's AppMouseNav)
     RightMenu {
         id: menu
         parent: view.over

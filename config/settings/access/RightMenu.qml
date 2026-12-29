@@ -7,6 +7,7 @@ import "Words.js" as Words
 // choose; Esc or a click outside close it. It fills the window, so a click anywhere else lands here first.
 Item {
     id: root
+    readonly property bool ownsSwipe: true      // no going back under it (the kit's AppSwipeNav)
     required property QtObject c
     property string areaName: ""
     property string which: ""

@@ -12,6 +12,7 @@ import "Running.js" as Running
 // line Running.js makes, as one typed would be.
 Item {
     id: root
+    readonly property bool ownsSwipe: true      // no going back under it (the kit's AppSwipeNav)
     required property QtObject c
     required property QtObject chat
     property var channel: null

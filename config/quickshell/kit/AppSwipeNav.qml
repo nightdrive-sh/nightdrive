@@ -19,6 +19,9 @@ MouseArea {
 
     acceptedButtons: Qt.NoButton    // clicks, taps and hover go to what is under it
 
+    // natural_scroll = false (hypr/input.lua): fingers to the right give a negative delta, as in SwipeOff.qml
+    property real direction: -1
+
     property bool live: false       // between the fingers' first event and their lift
     property real dx: 0             // content px, + = fingers to the right
     property real dy: 0
@@ -46,7 +49,7 @@ MouseArea {
         return false
     }
 
-    // One event at `now` (ms), the fingers' pixelDelta, at x, y here. true: it was the swipe's, and nobody else's
+    // One event at `now` (ms), the fingers' own way (px + = to the right), at x, y here. true: it was the swipe's, and nobody else's
     function feed(now, px, py, x, y) {
         const t = Swipe.TUNING
         live = true
@@ -87,7 +90,7 @@ MouseArea {
             if (e.phase === Qt.ScrollBegin) reset()
             // A mouse's wheel has neither phases nor pixels; with Ctrl the fingers zoom
             if ((e.pixelDelta.x !== 0 || e.pixelDelta.y !== 0) && !(e.modifiers & Qt.ControlModifier))
-                e.accepted = feed(now, e.pixelDelta.x, e.pixelDelta.y, e.x, e.y)
+                e.accepted = feed(now, e.pixelDelta.x * direction, e.pixelDelta.y, e.x, e.y)
         }
     }
 
