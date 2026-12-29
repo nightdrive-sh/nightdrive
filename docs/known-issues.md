@@ -26,10 +26,9 @@ means just that: it may be there too.
   *Affects:* every computer, as the refusal is the Apple TV's. Seen on Asahi, and an Apple TV still refused on Aurora on
   2026-12-29.
 - **[The Space preview in Files (Nautilus) flashes a zoomed picture as it opens (Sushi 50)](https://github.com/nightdrive-sh/nightdrive/issues/4)**:
-  harmless; the image viewer (Loupe) opens a picture without the flash. On Fedora 45 (Sushi 51.2) Space shows nothing at
-  all, as Fedora's package lacks a dependency: `sudo dnf install gjs`. With it the preview opens without the zoomed flash.
-  *Affects:* Nautilus only, not Nightdrive's own Files. The flash: Fedora 44 at scale 2; the missing `gjs`: Fedora 45.
-  Both on any computer, seen in Nightdrive's sandbox.
+  harmless; the image viewer (Loupe) opens a picture without the flash.
+  *Affects:* Nautilus only, not Nightdrive's own Files. Fedora 44 at scale 2, on any computer; not Fedora 45, whose
+  Sushi 51 opens without it (seen in Nightdrive's sandbox).
 - **[1Password's own keyboard shortcuts do nothing (Quick Access, Autofill)](https://github.com/nightdrive-sh/nightdrive/issues/5)**:
   Hyper P opens the app; its commands (`1password --quick-access`) can get keys in `~/.config/hypr/local.lua`.
   *Affects:* any computer, as the cause is in the app. Seen on Asahi with 1Password 8.12.40; Aurora and newer versions:

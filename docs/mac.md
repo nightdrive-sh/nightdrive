@@ -37,8 +37,8 @@ On a newer Mac (M3 and later, M5 included), where Asahi doesn't run, see [Aurora
 ## Aurora Fedora Remix
 
 [Aurora](https://aurorasilicon.org) is another Linux for Apple Silicon, with newer Macs too
-([what works on each](https://aurorasilicon.org/devices/)). Nightdrive's support for it is new: it is tested against
-Aurora's packages, not yet on a Mac that runs it. In [Aurora's installer](https://aurorasilicon.org/docs/download/) pick
+([what works on each](https://aurorasilicon.org/devices/)). Nightdrive's support for it is new: it has been in
+use on one Mac, a MacBook Pro with an M5 Max (Aurora Fedora Remix 45), since December 2026. In [Aurora's installer](https://aurorasilicon.org/docs/download/) pick
 **Fedora**, the minimal one, then [install](install.md) Nightdrive as on any Fedora.
 
 The installer and `nightdrive update` recognise Aurora (`nightdrive platform remix` says `aurora`) and leave its
