@@ -28,14 +28,16 @@ class SetUp(cloud_window_case.Base):
 
     def test_a_place_rclone_has(self):
         self.assertIsNone(self.state()["cloud"])
-        self.app.press("ctrl+,")
-        self.says("Or a place rclone has", "Use here:Photos")
+        self.app.press("ctrl+,", "Down", "Down")
+        self.says("Or use a place you have in rclone", "Use here:Photos")
         self.app.press("Tab", "Tab", "Tab", "Return")       # the box's button, the place, the folder
         self.stands("Up to date")
         self.assertTrue((self.app.home / "box/Photos/a.jpg").exists())
         self.assertFalse(self.cloud("status")["free"])
-        self.says("Before it can be on, the whole cloud has to be read back once.")
+        self.app.press("Down")
+        self.says("Before this", "Check the Cloud")
         self.app.press("r")                                 # not before that
+        self.assertNotIn("Use at most", self.app.state()["texts"])
         self.assertFalse(self.cloud("status")["free"])
 
     def test_a_cloud_that_has_the_library_from_before(self):
@@ -45,7 +47,7 @@ class SetUp(cloud_window_case.Base):
         for p in (self.app.home / ".local/state/nightdrive/photos").glob("cloud-*.db*"):
             p.unlink()
         (self.app.home / ".config/nightdrive/photos-cloud.json").unlink()
-        self.app.press("ctrl+,")
+        self.app.press("ctrl+,", "Down", "Down")
         self.says("Use here:Photos")
         self.app.press("Tab", "Tab", "Tab", "Return")
         self.stands("Up to date")
@@ -53,7 +55,7 @@ class SetUp(cloud_window_case.Base):
         self.assertEqual([x for x in (self.app.home / "asked").read_text().splitlines() if x.startswith("cloud start")], ["cloud start --json rebuild"])
 
     def test_a_box_that_does_not_answer(self):
-        self.app.press("ctrl+,")
+        self.app.press("ctrl+,", "Down", "Down")
         self.says("Set Up a Storage Box…")
         self.app.press("b", "Return")
         self.says("Sign in to it")
@@ -61,7 +63,7 @@ class SetUp(cloud_window_case.Base):
         self.says("u1.your-storagebox.de")
         self.assertNotIn("storagebox", (self.app.home / ".config/rclone/rclone.conf").read_text())
         self.app.press("Escape", "Escape")
-        self.assertIn("Or a place rclone has", self.app.state()["texts"])
+        self.assertIn("Or use a place you have in rclone", self.app.state()["texts"])
 
 
 if __name__ == "__main__":

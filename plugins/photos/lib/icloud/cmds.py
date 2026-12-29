@@ -56,10 +56,10 @@ def cmd_status(source, _args):
         if not g["setUp"]:
             print(trouble["text"] if trouble else conf.UNSET)
             return
-        print(f"Photos added {'since ' + g['since'] if g['since'] else 'at any time'}: {count} fetched, "
-              f"{'by itself once an hour' if g['auto'] else 'only with photos icloud fetch (by itself: photos icloud auto on)'}")
+        print(f"Photos added {'since ' + g['since'] if g['since'] else 'at any time'}: {count} downloaded, "
+              f"{'automatically once an hour' if g['auto'] else 'only with photos icloud fetch (automatically: photos icloud auto on)'}")
         if now:
-            print(f"Fetching now: {now.get('done', 0)} photos, {_size(now.get('bytes', 0))}")
+            print(f"Downloading now: {now.get('done', 0)} photos, {_size(now.get('bytes', 0))}")
         if g["last"]:
             print(f"Last time {time.strftime('%Y-%m-%d %H:%M', time.localtime(g['last']['at']))}: {g['last']['photos']} photos")
         if trouble:
@@ -164,7 +164,7 @@ def cmd_signin(source, args):
         if g["error"]:
             print(f"photos: {g['error']['text']}", file=sys.stderr)
         elif not conf.get(source.root):
-            print("Next, what is to be fetched: photos icloud setup --since DATE, or --all")
+            print("Next, choose which photos to download: photos icloud setup --since DATE, or --all")
     return out, show
 
 
@@ -210,7 +210,7 @@ def cmd_setup(source, args):
         auto.chosen()
     return {"since": since}, lambda g: print(
         f"Photos added to iCloud {'since ' + since if since else 'at any time'} come to {source.root}/iCloud.\n"
-        "To see which first: photos icloud fetch --dry-run. To fetch: photos icloud fetch, and by itself: photos icloud auto on")
+        "To see which first: photos icloud fetch --dry-run. To download: photos icloud fetch, and automatically: photos icloud auto on")
 
 
 def _dry(source, args):
@@ -264,7 +264,7 @@ def cmd_fetch(source, args):
     if args.dry_run:
         return _dry(source, args)
     if args.all or args.since:
-        raise Stop("setup", "--since and --all are for a dry run; what is fetched is chosen with photos icloud setup")
+        raise Stop("setup", "--since and --all are for a dry run; which photos are downloaded is chosen with photos icloud setup")
     set_up, got, stop, failed = conf.need(source.root), {"photos": 0, "bytes": 0, "known": 0, "failed": []}, None, []
     try:
         with session.locked() as lock, ledger.using(source.root) as led:
@@ -291,7 +291,7 @@ def cmd_fetch(source, args):
 
     def show(g):
         _line()
-        print(f"{g['photos']} photos fetched ({_size(g['bytes'])}), {g['known']} were here already")
+        print(f"{g['photos']} photos downloaded ({_size(g['bytes'])}), {g['known']} were here already")
         _failed(g)
         if stop:
             print(f"photos: {stop}", file=sys.stderr)
@@ -304,7 +304,7 @@ def cmd_start(source, args):
     if not session.account():
         raise Stop("signin", "Not signed in to iCloud: photos icloud signin")
     units.start(source.root, args.auto)
-    return {"started": True}, lambda _: print("Fetching in the background: photos icloud says how it goes, photos icloud stop ends it")
+    return {"started": True}, lambda _: print("Downloading in the background: photos icloud says how it goes, photos icloud stop ends it")
 
 
 def cmd_stop(_source, _args):
@@ -321,8 +321,8 @@ def cmd_auto(source, args):
             units.stop(by_itself=True)
     units.follow()
     on = bool((got := conf.get(source.root)) and got["auto"])
-    return {"auto": on}, lambda g: print("New photos come by themselves, within an hour" + (
-        "" if session.account() else " once you have signed in: photos icloud signin") if g["auto"] else "Photos come only with photos icloud fetch")
+    return {"auto": on}, lambda g: print("New photos are downloaded automatically, within an hour" + (
+        "" if session.account() else " once you have signed in: photos icloud signin") if g["auto"] else "Photos are downloaded only with photos icloud fetch")
 
 
 def cmd_icloud(_db, source, args):

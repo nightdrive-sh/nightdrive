@@ -102,7 +102,7 @@ def brought(db, source, files):
 def original(source, file, failed):
     """photo(), with its original here; failed: brought()'s first"""
     if file in failed:
-        raise library.LibraryError(f"it can't be fetched from the cloud: {failed[file]}")
+        raise library.LibraryError(f"it can't be downloaded from the cloud: {failed[file]}")
     return photo(source, file)
 
 

@@ -41,6 +41,18 @@ class Places(Case):
         self.photos("upload")
         self.assertTrue((self.box / "a.jpg").exists())
 
+    def test_what_a_remote_is(self):
+        conf = self.home / "rclone.conf"
+        self.enterContext(mock.patch.dict(os.environ, RCLONE_CONFIG=str(conf)))
+        conf.write_text("[a]\ntype = sftp\nhost = u1.your-storagebox.de\n[b]\ntype = drive\n[b]\ntype = s3\n%odd = %(\n")
+        self.assertEqual([places.kind(x) for x in ("a:Library", "b:", "c:x", "/mnt/a")], ["storagebox", "s3", "", ""])
+        # Nothing but words depend on it: one that can't be read says nothing
+        for text in (b"RCLONE_ENCRYPT_V0:\nabc", b"\xff\xfe", b"key = 1\n"):
+            conf.write_bytes(text)
+            self.assertEqual(places.kind("a:Library"), "")
+        conf.unlink()
+        self.assertEqual(places.kind("a:Library"), "")
+
     def test_the_same_box_again_is_the_same_remote(self):
         host, _ = self.server()
         self.conf.write_text("[before]\ntype = memory\n")

@@ -52,7 +52,7 @@ class Sending(Broken):
         self.begin()
         got = self.broken("hashsum down always")
         self.assertEqual((got["uploaded"], len(got["failed"])), (0, 4))
-        self.assertIn("can't be read back", got["failed"][0]["why"])
+        self.assertIn("can't be checked", got["failed"][0]["why"])
         self.whole(uploaded=0)
 
     def test_a_server_that_cannot_count_a_checksum(self):

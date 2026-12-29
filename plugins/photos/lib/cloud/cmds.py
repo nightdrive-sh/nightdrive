@@ -76,9 +76,9 @@ def cmd_status(source, db, _args):
         for name, n in (("Gone from here", s["gone"]), ("Only in cloud", s["only_cloud"]), ("Kept here", s["kept"]), ("Not as uploaded", len(s["wrong"]))):
             if n:
                 print(f"{name:<16}{n:>8}")
-        print(f"Originals over {_size(s['limit'])} leave this computer, the oldest first ({_size(s['here']['bytes'])} now)" if s["free"] else
-              "All originals stay on this computer")
-        print("New photos are uploaded by themselves" + (f", but not now: {auto.WHY[s['hold']]}" if s["hold"] else "") if s["auto"] else
+        print(f"The oldest photos are only in the cloud when this computer has more than {_size(s['limit'])} ({_size(s['here']['bytes'])} now)" if s["free"] else
+              "All photos stay on this computer")
+        print("New photos are uploaded automatically" + (f", but not now: {auto.WHY[s['hold']]}" if s["hold"] else "") if s["auto"] else
               "Photos are uploaded only with photos cloud upload")
         print(f"Uploaded {_when(s['uploaded'])}, verified {_when(s['verified'])}")
         _unmounted(s)
@@ -164,7 +164,7 @@ def cmd_upload(source, db, args):
 
 def cmd_free(source, db, args):
     if conf.reads(source.root):
-        return browse_cmds.limit(source, args), lambda g: print(f"Opened originals stay on this computer up to {_size(g['limit'])}")
+        return browse_cmds.limit(source, args), lambda g: print(f"Opened photos may use up to {_size(g['limit'])} on this computer")
     if args.on is None and not args.limit:
         def show(g):
             _freed(g)
@@ -175,14 +175,14 @@ def cmd_free(source, db, args):
     if args.on == "on":
         with state.beside(conf.need(source.root)["id"]) as st:
             if not (st["uploaded"] and st["verified"]):
-                raise Stop("setup", "Nothing is removed before the cloud has the whole library and it has been read back: "
+                raise Stop("setup", "Space can be freed up only when everything is in the cloud and has been checked: "
                            "photos cloud upload, then photos cloud verify")
     with index.lock("change"):          # a run at work asks it under this: once it says off, nothing more goes
         conf.choose(source.root, **({"free": args.on == "on"} if args.on else {}), **({"limit": args.limit} if args.limit else {}))
     on, limit = conf.room(source.root)
     return {"free": on, "limit": limit}, lambda g: print(
-        f"Originals over {_size(limit)} leave this computer at the end of each upload, the oldest first (now: photos cloud free)"
-        if on else f"All originals stay on this computer (the limit would be {_size(limit)})")
+        f"At the end of each upload the oldest photos over {_size(limit)} are removed from this computer (now: photos cloud free)"
+        if on else f"All photos stay on this computer (the limit would be {_size(limit)})")
 
 
 def _brought(source, db, args, files):
@@ -205,7 +205,7 @@ def _files(source, args):
 def cmd_fetch(source, db, args):
     only = conf.reads(source.root)
     def show(g):
-        print("\n".join(g["paths"][f] if only else f for f in g["done"]) or "Nothing fetched")
+        print("\n".join(g["paths"][f] if only else f for f in g["done"]) or "Nothing downloaded")
         _failed(g)
     if bool(args.files or args.stdin) == args.all:
         raise Stop("setup", "Which photos? photos cloud fetch FILE…, or --all")
@@ -253,7 +253,7 @@ def cmd_forget(source, _db, args):
 
 def cmd_verify(source, _db, args):
     def show(g):
-        print(f"{g['checked']} read back, {g['checked'] - len(g['failed'])} as they were uploaded ({_size(g['bytes'])})")
+        print(f"{g['checked']} checked, {g['checked'] - len(g['failed'])} as they were uploaded ({_size(g['bytes'])})")
         _failed(g)
     set_up = conf.need(source.root)
     with ended.noted(set_up["id"], "verify"):
@@ -281,11 +281,11 @@ def cmd_rebuild(source, db, args):
     def show(g):
         print(f"{g['both']} here and in the cloud, {g['only_cloud']} only in the cloud")
         if g["unseen"]:
-            print(f"{g['unseen']} of those aren't on the timeline until they are fetched: photos cloud fetch --all, or by name",
+            print(f"{g['unseen']} of those aren't on the timeline until they are downloaded: photos cloud fetch --all, or by name",
                   file=sys.stderr)
         if g["empty"]:
             print(f"Nothing is here of {', '.join(g['empty'])}. If one of those is on a disk that is away, mount it and rebuild again "
-                  "before you fetch or upload.", file=sys.stderr)
+                  "before you download or upload.", file=sys.stderr)
         _failed(g)
     cloud = conf.need(source.root)["id"]
     with ended.noted(cloud, "rebuild"):

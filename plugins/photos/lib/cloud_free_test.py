@@ -61,6 +61,7 @@ class Which(Room):
         self.assertEqual({p: r[1] for p, r in self.rows().items()}, {f"A/{n}.jpg": int(n > 2) for n in range(6)})
         s = self.photos("status")
         self.assertEqual((s["only_cloud"], s["gone"], s["waiting"]["count"], s["here"]["bytes"]), (3, 0, 0, 3 * SIZE))
+        self.assertEqual((s["only_cloud_bytes"], s["cloud_not_photos"]["count"]), (3 * SIZE, 0))
         self.assertEqual(self.free()["removed"], 0)
         self.assertEqual(self.photos("verify")["checked"], 6)
         self.assertSettled(3, 4, 5)

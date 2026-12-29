@@ -71,7 +71,7 @@ ShellRoot {
         function showCloud() {
             cloudAsked = cloud.status === null
             if (cloudAsked) return
-            if (!cloud.on) { showSettings(); return }
+            if (!cloud.on) { cloudPanel.visible = false; settings.open("cloud"); return }
             for (const p of [boxPanel, settings]) if (p.visible) p.close()
             cloudPanel.open()
         }
@@ -83,8 +83,7 @@ ShellRoot {
             if (icloudAsked) { icloud.refresh(); return }
             for (const p of [boxPanel, cloudPanel, settings]) if (p.visible) p.close()
             if (signIn.visible) return
-            settings.tab = "icloud"
-            if (icloud.again) signIn.open(); else settings.open()
+            if (icloud.again) signIn.open(); else settings.open("icloud")
         }
         Connections { target: icloud; function onStatusChanged() { if (win.icloudAsked) win.showICloud() } }
         function leave() { if (view && view !== store.trash && store.folders.length && !folder) show("") }
@@ -268,25 +267,22 @@ ShellRoot {
         }
         SettingsPanel {
             id: settings
-            c: win.look; behind: content; cloud: cloud; icloud: icloud
+            c: win.look; behind: content; cloud: cloud; icloud: icloud; count: store.timelineCount
             onClosed: win.keysBack(settings)
             onSignInAsked: signIn.open()
             onSignOutAsked: confirm.ask("Sign out of iCloud?",
-                "New photos then stay in iCloud, and fetching them by themselves is turned off: turn it on again once you have signed in. The photos that have come stay here, and nothing changes in iCloud.", "Sign Out", () => icloud.signOut(), "log-out")
+                "New photos are then not downloaded automatically. You can turn that on again after signing in. Downloaded photos stay on this computer, and nothing changes in iCloud.", "Sign Out", () => icloud.signOut(), "log-out")
             onBoxAsked: boxPanel.open()
             onDetailsAsked: win.showCloud()
             onLeavingAsked: confirm.ask("Stop looking at " + cloud.writer + "’s library?",
-                "Its photos leave this computer’s timeline. Nothing changes in the cloud, nor in this computer’s own photos.", "Stop", () => { settings.close(); cloud.leave() }, "eye-off")
-            onRemovalAsked: limit => confirm.ask("Keep only the newest " + CloudWords.size(limit) + " of originals here?",
-                "The oldest over that leave this computer at the end of each upload, each after its copy has been read back. The cloud then has their only copy, so keep another one somewhere else too.",
-                "Make Room", () => { cloud.set(["free", "on", "--limit", Math.max(1, Math.round(limit / 1e3)) + "KB"]); settings.saved(); cloud.start("upload", cloud.status.auto ? ["--auto"] : []) }, "cloud")
+                "Its photos no longer show on this computer. Nothing changes in the cloud, and this computer’s own photos stay.", "Stop", () => { settings.close(); cloud.leave() }, "eye-off")
         }
         ICloudSignIn {
             id: signIn
             c: win.look; behind: content; icloud: icloud
             onClosed: win.keysBack(signIn)
             // Opened over Settings or, from a notification, without it: opened now, it takes the keys itself
-            onSettled: { settings.tab = "icloud"; if (settings.visible) win.keysBack(signIn); else settings.open() }
+            onSettled: { if (settings.visible) settings.to("icloud"); else settings.open("icloud") }
         }
         StorageBoxPanel { id: boxPanel; c: win.look; behind: content; cloud: cloud; onClosed: win.keysBack(boxPanel); onSettled: win.keysBack(boxPanel) }
         AppConfirm {

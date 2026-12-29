@@ -35,7 +35,7 @@ def picture(db, source, file, copy=False, told=None):
     if not path and index.elsewhere(db, file):
         from cloud import fetch
         if failed := (got := fetch.brought(source, db, [file], told))["failed"]:
-            raise library.LibraryError(f"{file} can't be fetched from the cloud: {failed[0]['why']}")
+            raise library.LibraryError(f"{file} can't be downloaded from the cloud: {failed[0]['why']}")
         path, r = got["paths"].get(file) or source.local(file), ask()
     key, size, mtime, width, height, turn = r
     if not path:

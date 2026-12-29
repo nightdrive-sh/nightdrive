@@ -149,17 +149,17 @@ def using(root):
     """The ledger; its own errors as Stop, as photos.py would take a broken database for its index"""
     p = path(root)
     if not p.exists():
-        raise Stop("state", f"The record of what has been fetched from iCloud is missing ({p}). photos icloud setup --since DATE begins a new "
+        raise Stop("state", f"The record of what has been downloaded from iCloud is missing ({p}). photos icloud setup --since DATE begins a new "
                             "one: photos from that day on that you have deleted here come again.")
     db = None
     try:
         db = sqlite3.connect(f"{p.absolute().as_uri()}?mode=rw", uri=True, timeout=20, isolation_level=None)
         if db.execute("PRAGMA user_version").fetchone()[0] != VERSION:
-            raise Stop("state", f"The record of what has been fetched from iCloud is another version's ({p}).")
+            raise Stop("state", f"The record of what has been downloaded from iCloud is another version's ({p}).")
         db.execute("PRAGMA synchronous=FULL")
         yield Ledger(db)
     except sqlite3.Error as e:
-        raise Stop("state", f"The record of what has been fetched from iCloud can't be used ({p}): {e}") from None
+        raise Stop("state", f"The record of what has been downloaded from iCloud can't be used ({p}): {e}") from None
     finally:
         if db:
             db.close()

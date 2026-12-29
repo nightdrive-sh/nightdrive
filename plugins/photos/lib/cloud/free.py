@@ -220,7 +220,7 @@ def free(source, db, told=None):
     """(what was done, the Stop that ended it or None)"""
     set_up = conf.need(source.root)
     if not conf.room(source.root)[0]:
-        raise Stop("setup", "Originals stay on this computer: photos cloud free on lets the oldest go over the limit.")
+        raise Stop("setup", "All photos stay on this computer: photos cloud free on keeps the oldest only in the cloud.")
     with contextlib.suppress(ValueError):       # not the main thread
         # What the system sends when a program opens a file whose lease is held (aside.busy); by itself it ends the process
         signal.signal(signal.SIGIO, signal.SIG_IGN)

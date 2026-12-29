@@ -3,22 +3,22 @@ import qs
 import qs.kit
 import "ICloudWords.js" as ICloudWords
 
-// What comes from iCloud: the photos added there from a day on, or all of them. Either is looked through first, and how many that is
-// and how much room they take is said before anything comes
-Column {
+// Which photos are downloaded from iCloud: all, those added there since a day, or only new ones. Nothing is picked to begin with, as what is
+// left out isn't seen anywhere. The first two are counted before anything comes: how many there are, and how much room they take
+SettingsSection {
     id: root
-    required property QtObject c
     required property var icloud            // ICloud.qml
     property bool changing: false           // it has been chosen before
     signal done()                           // the keys back to the panel
     signal chosen()
     signal givenUp()
-    spacing: 14
+    title: "Which photos"
+    property string picked: ""              // "all", "day" or "new"
     property string wrong: ""
     property bool setting: false
-    readonly property bool all: which.picked === "all"
-    readonly property string since: all ? "" : from.day
-    readonly property bool fits: all || from.day !== "" && from.day <= Regional.iso(new Date())
+    property string today: Regional.iso(new Date())     // made anew as it is used: the window may be open over midnight
+    readonly property string since: picked === "all" ? "" : picked === "day" ? from.day : today
+    readonly property bool fits: picked === "all" || picked === "new" || picked === "day" && from.day !== "" && from.day <= today
     // The answer is for what was asked: another day or choice asks anew
     readonly property var looked: icloud.looked && icloud.lookedSince === since && fits ? icloud.looked : null
     readonly property var found: looked && !looked.error ? ICloudWords.looked(looked) : null
@@ -26,97 +26,72 @@ Column {
     function show() {
         icloud.forget()
         wrong = ""
+        today = Regional.iso(new Date())
         const s = icloud.status, had = s && s.setUp
-        which.picked = had && !s.since ? "all" : "new"
-        from.set(had && s.since || Regional.iso(new Date()))
+        picked = !had ? "" : s.since ? "day" : "all"
+        from.set(had && s.since || "")
     }
-    Component.onCompleted: from.set(Regional.iso(new Date()))
-    function look() { if (!fits || icloud.looking || setting) return; wrong = ""; icloud.look(since); done() }
-    function start() {
-        if (!found || setting) return
+    function pick(name) {
+        if (setting) return
+        if (name !== picked) { icloud.forget(); wrong = "" }
+        picked = name
+        if (name === "day") { from.input.forceActiveFocus(); from.input.selectAll() } else done()
+    }
+    function go() {
+        today = Regional.iso(new Date())
+        if (!fits || icloud.looking || setting) return
+        wrong = ""
+        if (picked !== "new" && !found) { icloud.look(since); done(); return }
         setting = true
-        icloud.choose(why => { setting = false; wrong = why; if (!why) chosen() })
+        icloud.choose(since, why => { setting = false; wrong = why; if (!why) chosen() })
     }
     function key(e) {
-        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (found) start(); else look() }
-        else if (e.text === "a") which.picked = all ? "new" : "all"
+        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) go()
+        else if (e.text === "a") pick({ "": "all", all: "new", new: "day", day: "all" }[picked])      // the day last: its field takes the keys
         else if (e.text === "b" && changing) giveUp()
         else return false
         return true
     }
     function giveUp() { icloud.forget(); givenUp() }
 
-    component Said: Text {
-        width: parent.width; wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
+    SettingsPick { c: root.c; title: "All photos"; note: "Also from the Shared Library. This can take days."; picked: root.picked === "all"; onClicked: root.pick("all") }
+    SettingsPick {
+        c: root.c; title: "Photos since a date"; note: "Photos added to iCloud on that day or later."; picked: root.picked === "day"
+        onClicked: if (!picked) root.pick("day")
+        AppDatePicker { id: from; width: 150; c: root.c; onAccepted: root.go(); onEscaped: root.done() }
     }
+    SettingsPick { c: root.c; title: "Only new photos"; note: "Photos added to iCloud before today are not downloaded."; picked: root.picked === "new"; onClicked: root.pick("new") }
 
-    Row {
-        spacing: 10
-        AppChips {
-            id: which
-            c: root.c
-            width: implicitWidth
-            label: "What comes"
-            segmented: true
-            options: [{ id: "new", name: "Only new photos" }, { id: "all", name: "Everything" }]
-            picked: "new"
-            onAccepted: root.look()
-            onEscaped: root.done()
-        }
-        KeyCap { anchors.bottom: parent.bottom; anchors.bottomMargin: 8; c: root.c; keys: "a" }
-    }
-    AppDatePicker {
-        id: from
-        visible: !root.all
-        width: Math.min(parent.width, 280)
-        c: root.c
-        label: "Added to iCloud since"
-        onAccepted: root.look()
-        onEscaped: root.done()
-    }
-    Said { visible: !root.fits; color: root.c.danger; text: from.day ? "That day is yet to come." : "Write a day, or pick one." }
-    Said { visible: root.all; text: "Every photo in your library and the Shared Library, at its full size. Looking through a big library takes a good while, and fetching it may take days." }
-    Said { text: "Photos that are on this computer already aren’t fetched again." }
-
-    Row {
-        visible: root.icloud.looking
-        spacing: 8
-        Spinner { anchors.verticalCenter: parent.verticalCenter; c: root.c; running: root.icloud.looking; glyphSize: 14 }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: "Looking through iCloud…" + (root.icloud.now && root.icloud.now.done ? "  " + ICloudWords.found(root.icloud.now) : "")
-            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
-        }
-    }
-    Said { visible: root.found !== null; font.pixelSize: Theme.size.body; color: root.c.text; text: root.found ? root.found.text : "" }
-    AppNote {
-        width: parent.width; c: root.c; closable: false
-        tone: Theme.caution
-        text: root.found && root.found.short ? "They don’t all fit on this disk. Fetching stops when it is full." : ""
-    }
-    AppNote { width: parent.width; c: root.c; closable: false; selectable: true; text: root.wrong || (root.looked && root.looked.error ? root.looked.error.text : "") }
-
-    Flow {
+    Column {
         width: parent.width
-        spacing: 8
-        AppButton {
-            visible: !root.icloud.looking && root.found === null
-            enabled: root.fits
-            c: root.c; large: true; strong: true
-            glyph: "search"; label: "See What Would Come"; cap: "⏎"
-            onClicked: root.look()
+        topPadding: 12
+        spacing: 12
+        SettingsText { visible: root.picked === "day" && from.day > root.today; c: root.c; color: root.c.danger; text: "That day is in the future." }
+        SettingsText { visible: root.found !== null; c: root.c; font.pixelSize: Theme.size.body; color: root.c.text; text: root.found ? root.found.text : "" }
+        AppNote {
+            width: parent.width; c: root.c; closable: false
+            tone: Theme.caution
+            text: root.found && root.found.short ? "They don’t all fit on this disk. The download stops when it is full." : ""
         }
-        AppButton {
-            visible: root.found !== null
-            enabled: !root.setting; busy: root.setting
-            c: root.c; large: true; strong: true
-            glyph: root.setting ? "loader-circle" : "cloud-download"; label: "Start Fetching"; cap: "⏎"
-            onClicked: root.start()
+        AppNote { width: parent.width; c: root.c; closable: false; selectable: true; text: root.wrong || (root.looked && root.looked.error ? root.looked.error.text : "") }
+        Flow {
+            width: parent.width
+            spacing: 8
+            AppButton {
+                visible: root.picked !== ""
+                enabled: root.fits && !busy
+                busy: root.icloud.looking || root.setting
+                c: root.c; large: true; strong: true
+                glyph: busy ? "loader-circle" : root.found ? "cloud-download" : ""
+                label: root.icloud.looking ? "Counting Photos…" : root.picked === "new" || root.found && !root.looked.photos ? "Start" : root.found ? "Start Download" : "Count Photos"
+                cap: busy ? "" : "⏎"
+                onClicked: root.go()
+            }
+            AppButton { visible: root.icloud.looking; c: root.c; large: true; quiet: true; label: "Stop"; onClicked: root.icloud.forget() }
+            AppButton { visible: root.changing; c: root.c; large: true; quiet: true; label: "Cancel"; cap: "b"; onClicked: root.giveUp() }
+            SettingsText { visible: root.picked === ""; c: root.c; width: implicitWidth; height: 22; verticalAlignment: Text.AlignVCenter; text: "Choose one to continue." }
+            KeyCap { visible: root.picked === ""; c: root.c; keys: "a"; capSize: 18 }
         }
-        AppButton { visible: root.icloud.looking; c: root.c; large: true; label: "Stop Looking"; onClicked: root.icloud.forget() }
-        AppButton { visible: root.changing; c: root.c; large: true; quiet: true; label: "Keep as It Was"; cap: "b"; onClicked: root.giveUp() }
+        SettingsText { visible: root.icloud.looking && text !== ""; c: root.c; text: root.icloud.now && root.icloud.now.done ? ICloudWords.found(root.icloud.now) : "" }
     }
 }

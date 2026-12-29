@@ -281,7 +281,7 @@ class Run:
             if same:
                 self.got["moved"] += 1
             elif new or how != "wrong":         # one that was damaged before is on record as such
-                self.problems[place] = "it was moved in the cloud, but can't be read back yet" if how != "wrong" else \
+                self.problems[place] = "it was moved in the cloud, but can't be checked yet" if how != "wrong" else \
                     "it was moved in the cloud, and isn't what it was any more"
         elif at_a:
             self.problems[place] = "the cloud's file at its place can't be read" if at_b and look == remote.UNREAD else \
@@ -344,7 +344,7 @@ class Run:
         bad = self.checked(free)
         good = len(free) - len(bad)
         for p in bad:
-            self.problems[p] = "it was uploaded, but can't be read back yet" if bad[p] == remote.UNREAD else \
+            self.problems[p] = "it was uploaded, but can't be checked yet" if bad[p] == remote.UNREAD else \
                 f"it didn't come to the cloud whole: {fault or 'it is uploaded again next time'}"
         self.adopt({p: r for p, r in rows.items() if p in there}, there)
         # A batch that the remote won't take doesn't hold up the others, but when it takes nothing, that is it

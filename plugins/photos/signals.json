@@ -41,7 +41,7 @@
       "name": "photos.cloud.mismatch",
       "kind": "event",
       "area": "apps-files",
-      "summary": "Photos read back from Photos Cloud weren't as they were uploaded, or were missing: found by photos cloud verify, or right before an original was to leave this computer (it then stays).",
+      "summary": "Photos in Photos Cloud weren't as they were uploaded, or were missing: found by photos cloud verify, or right before a photo was to be removed from this computer (it then stays).",
       "data": {
         "text": "what was found, in words",
         "remote": "where the cloud is, as rclone has it",
@@ -59,7 +59,7 @@
       "name": "photos.icloud.signin",
       "kind": "event",
       "area": "apps-files",
-      "summary": "Apple asks to sign in to iCloud again, so Photos fetches no new photos from there until that is done (Apple does so every few months). Once, until the user has signed in.",
+      "summary": "Apple asks to sign in to iCloud again, so Photos downloads no new photos from there until that is done (Apple does so every few months). Once, until the user has signed in.",
       "data": {
         "text": "what it means, in words",
         "since": "since when (ISO time)"
@@ -75,16 +75,16 @@
       "name": "photos.icloud.error",
       "kind": "event",
       "area": "apps-files",
-      "summary": "New photos haven't come from iCloud for a day, though they were tried: iCloud doesn't answer or let them be read, the disk is full, or some photo can't come. Once, until a fetch goes well.",
+      "summary": "New photos haven't been downloaded from iCloud for a day, though they were tried: iCloud doesn't answer or let them be read, the disk is full, or some photo can't be downloaded. Once, until a download goes well.",
       "data": {
         "text": "why, in words; may name a photo",
         "since": "since when (ISO time)",
-        "count": "how many photos don't come; 0 when the whole fetch stops"
+        "count": "how many photos can't be downloaded; 0 when the whole download stops"
       },
       "examples": ["tell me on my phone if my photos stop coming from iCloud"],
       "source": "photos icloud fetch (plugins/photos/lib/icloud/tell.py, #6223)",
       "notify": {
-        "title": "Photos aren't coming from iCloud", "body": "{text}", "app": "Photos", "icon": "nightdrive-photos", "glyph": "cloud-alert",
+        "title": "Photos can't be downloaded from iCloud", "body": "{text}", "app": "Photos", "icon": "nightdrive-photos", "glyph": "cloud-alert",
         "tag": "photos-icloud", "actions": [{"label": "Open", "run": ["photos", "icloud", "show"], "click": true}]
       }
     }

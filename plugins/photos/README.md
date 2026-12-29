@@ -53,36 +53,37 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 
 ## Photos from iCloud
 
-What your iPhone takes comes to this computer by itself, without a Mac: to `iCloud/YEAR/MONTH` in your photos, where Photos shows it and Photos Cloud uploads it. Turn it on in Photos' settings (`⌘,`, then `→`):
+Photos you take with your iPhone are downloaded to this computer automatically, without a Mac: to `iCloud/YEAR/MONTH` in your photos, where Photos shows them and Photos Cloud uploads them. Turn it on in Photos' settings, on the page *From iCloud* (`⌘,`, then `↓`):
 
 1. **On the iPhone**, Settings › your name › iCloud › *Access iCloud Data on the Web* has to be on.
 2. **Sign in** with your Apple account and the code Apple shows on your devices, or sends to your phone. The first time installs [icloudpd](https://github.com/icloud-photos-downloader/icloud_photos_downloader), by which iCloud is read.
-3. **Choose what comes:** photos added to iCloud from a day on, or everything. Photos first says how many that is, how much room they take and how much this disk has.
+3. **Choose which photos:** all, those added to iCloud since a date, or only new ones. Photos first counts them and says how much space they need and how much you have.
 
 From then on:
 
-- **New photos** are looked for once an hour, whether Photos is open or not (`nightdrive-photos-icloud.timer`). They wait while this computer is offline or the network is metered (*Fetch Now* fetches all the same).
+- **New photos** are looked for once an hour, whether Photos is open or not (`nightdrive-photos-icloud.timer`). They wait while this computer is offline or the network is metered (*Download Now* downloads them anyway).
 - **iCloud is only read.** Nothing there is changed or deleted, and what you delete there stays here.
-- **Each photo comes once.** One you delete or move here doesn't come again, and one that is here already isn't fetched.
+- **Each photo is downloaded once.** One you delete or move here isn't downloaded again, nor is one that is here already.
 - **Edits:** a photo edited on the phone within 30 days of being added comes as `IMG_1_edited` beside the original. A Live Photo's video comes too.
-- **Apple asks to sign in again** every few months. A notification says so once, and its *Sign In* opens the window for it. When nothing has come for a day, another says why. [Rules](../../docs/signals.md) can use the same (`photos.icloud.signin`, `.error`). The sidebar has a row for it while something is wrong or photos are on their way.
+- **Apple asks to sign in again** every few months. A notification says so once, and its *Sign In* opens the window for it. When nothing could be downloaded for a day, another says why. [Rules](../../docs/signals.md) can use the same (`photos.icloud.signin`, `.error`). The sidebar has a row for it while something is wrong or photos are on their way.
 - **The password** goes to Apple only and isn't saved. The session that stays on this computer opens your iCloud data, so only you can read it and [Backup](../../docs/backup.md) leaves it out. *Sign Out* removes it.
 
-What doesn't come: shared albums and hidden photos (the Shared Library does). With **Advanced Data Protection** it hasn't been tried, and may not work. Accounts that sign in with security keys can't be used. One computer fetches: one that [only looks](#on-another-computer) at another's library can't.
+Not downloaded: shared albums and hidden photos (the Shared Library is). With **Advanced Data Protection** it hasn't been tried, and may not work. Accounts that sign in with security keys can't be used. One computer downloads: one that [only looks](#on-another-computer) at another's library can't.
 
 ## Photos Cloud
 
 The library's full copy in a place you choose: a Storage Box, S3, Google Drive or any other [rclone](https://rclone.org) remote, in the same folders as in `~/Pictures`. Nothing is removed from this computer unless you turn that on. It needs rclone: `sudo dnf install rclone`.
 
-Set it up in Photos' settings (`⌘,` or the gear by the sidebar's title):
+Set it up in Photos' settings, on the page *Photos Cloud* (`⌘,` or the gear by the sidebar's title):
 
 - **A Hetzner Storage Box** step by step: what to turn on in Hetzner Console, then its user name and password. Best is a sub-account for the photos alone. The password is kept in rclone's own settings (`~/.config/rclone/rclone.conf`).
 - **Any other place** is made with `rclone config` in a terminal, and is then listed there.
 
 From then on:
 
-- **New photos are uploaded by themselves**, looked for every 15 minutes, whether Photos is open or not (`nightdrive-photos-cloud.timer`). They wait while this computer is offline or the network is metered (*Upload Now* uploads them all the same).
-- **The sidebar's last row** says how it stands. Click it for the details: how much is where, what couldn't be uploaded and why, *Upload Now* and *Check the Cloud*, which reads every file there back.
+- **New photos are uploaded automatically**, looked for every 15 minutes, whether Photos is open or not (`nightdrive-photos-cloud.timer`). They wait while this computer is offline or the network is metered (*Upload Now* uploads them all the same).
+- **Settings' first page**, *Overview*, says how iCloud, the cloud and this computer stand, and how much is where.
+- **The sidebar's last row** says how it stands. Click it for the details: how much is where, what couldn't be uploaded and why, *Upload Now* and *Check the Cloud*, which compares every file there with what was uploaded.
 - **A notification** comes only when the cloud is full, when photos haven't been uploaded for a day, or when a file there isn't as it was uploaded. [Rules](../../docs/signals.md) can use the same (`photos.cloud.full`, `.error`, `.mismatch`).
 - **Everything goes**, videos and raw files too, though the timeline doesn't show them. Hidden folders don't.
 - **Each file is checked** by its checksum, read back from the remote, before it counts as uploaded. A server that counts checksums itself (SFTP, Google Drive) answers with it; from others (S3) the file is downloaded again for the check.
@@ -97,18 +98,18 @@ From then on:
 - **A cloud put back from a snapshot**, or an older copy of it, is noticed: `photos cloud rebuild`, and the next upload brings what is missing there.
 - **A list of the photos and their small pictures** go there at the end of each upload (`.nightdrive-cloud/`, about 5 GB for 60 000 photos). By them another computer shows the library, and this one after its disk is lost.
 
-### Making room on this computer
+### Free up space on this computer
 
-*Make room on this computer* in the settings, with a limit for the originals here (100 GB, unless you say). It can be on once everything is in the cloud and has been read back once.
+*Free up space* in the settings, on the page *On This Computer*, keeps the oldest photos only in the cloud. You choose how much this computer may use, and see what stays and what goes before anything is removed. You can turn it on when everything is in the cloud and has been checked once (*Check the Cloud*).
 
 - **At the end of each upload** the oldest originals leave this computer until the rest fit in the limit. The timeline has them as before, by their thumbnails, with a cloud on them. Files and other programs don't see them.
-- **Opening one** fetches it, and so does `photos cloud fetch`. It stays at least a day, and is among the first to go when room is needed.
+- **Opening one** downloads it, and so does `photos cloud fetch`. It stays at least a day, and is among the first to go when room is needed.
 - **Keep on This Computer** is in a photo's right click. A kept photo stays also when you move or edit it, and counts towards the limit.
-- **An original goes** only after its copy has been read back from the cloud, right before. One that was uploaded less than a day ago, that has changed or that a program is writing to stays.
+- **An original is removed** only after its copy in the cloud has been checked, right before. One that was uploaded less than a day ago, that has changed or that a program is writing to stays.
 - **Videos and raw files** stay, as the timeline doesn't show them yet, but count towards the limit.
 - **Not counted, and never removed:** Wallpapers, Photos' Trash, and folders linked in from another disk.
 - **Moving, deleting and restoring** one that is only in the cloud needs neither the original nor the network: the timeline has it at once, and the cloud follows at the next upload. Its 30 days in Trash are the same. Until that upload, `photos cloud rebuild` finds it at its old place if the record is lost.
-- **Copying one to Wallpapers** fetches it first, as the desktop shows only files on this computer.
+- **Copying one to Wallpapers** downloads it first, as the desktop shows only files on this computer.
 - **A program that syncs photos into the library** may bring the removed ones back each time, as it finds their files missing. Tell it to bring only what is new: with [osxphotos](https://github.com/RhetTbull/osxphotos), `osxphotos export --update --only-new`.
 - **To have them all here again:** `photos cloud free off`, then `photos cloud fetch --all`.
 
@@ -117,11 +118,11 @@ From then on:
 Set up the same place in Photos' settings there. As another computer writes it, this one only looks at it: *Details* says which one writes.
 
 - **The timeline** has the cloud's photos beside the computer's own. What is new comes within 15 minutes, or with *Look for New Photos*.
-- **Opening a photo** gets it from the cloud. It stays in the cache (`~/.cache/nightdrive/photos`), 10 GB of them unless you say, and never comes to `~/Pictures`. *Copy* and *Copy to Wallpapers* work on it too.
+- **Opening a photo** downloads it from the cloud. It stays in the cache (`~/.cache/nightdrive/photos`), at most 10 GB unless you change that on the page *On This Computer*, and never comes to `~/Pictures`. *Copy* and *Copy to Wallpapers* work on it too.
 - **Nothing there can be changed** from this computer: its photos can't be moved or deleted, and this computer's own photos aren't uploaded.
 - **Another photo of the same name** in this computer's `~/Pictures` shows in place of the cloud's. *Details* lists them.
 - **When the computer that writes is out of use:** *Write It from Here…* in *Details*, or `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. This computer's own photos are then uploaded too.
-- **To stop:** *Stop Looking at It…* in the settings, or `photos cloud leave`.
+- **To stop:** *Stop…* on the settings' page *Photos Cloud*, or `photos cloud leave`.
 
 ### It isn't a backup
 
@@ -148,12 +149,12 @@ Once originals are only in the cloud, **that is their home and their only copy**
 | `photos move --to FOLDER FILE…` | Into a folder (`.` for none; `--new` makes it) |
 | `photos mkdir FOLDER`, `photos hide FOLDER`, `photos unhide FOLDER` | Make a folder; keep one off the timeline, and back |
 | `photos wallpaper FILE…` | A copy to Wallpapers |
-| `photos icloud` | How fetching from iCloud stands, and what couldn't come |
+| `photos icloud` | How downloading from iCloud stands, and what couldn't be downloaded |
 | `photos icloud signin`, `photos icloud signout` | Sign in to an Apple account; remove the session from this computer |
-| `photos icloud setup --since DATE` | What comes: photos added to iCloud from that day on (`--all` for everything) |
-| `photos icloud fetch` | Fetches what is new; `--dry-run` only lists it (with `--since` or `--all` before it is set up) |
-| `photos icloud auto on\|off` | Whether new photos come by themselves |
-| `photos icloud start`, `photos icloud stop` | A fetch in the background, and its end |
+| `photos icloud setup --since DATE` | Which photos: those added to iCloud since that day (`--all` for all) |
+| `photos icloud fetch` | Downloads what is new; `--dry-run` only lists it (with `--since` or `--all` before it is set up) |
+| `photos icloud auto on\|off` | Whether new photos are downloaded automatically |
+| `photos icloud start`, `photos icloud stop` | A download in the background, and its end |
 | `photos icloud show` | Its settings in the window |
 | `photos cloud` | How the copy in the cloud stands: what is there, what is still to be uploaded, and what is wrong |
 | `photos cloud storage-box USER` | A Storage Box as an rclone remote, tried first; asks for the password (`--host HOST:PORT` for another server by SFTP) |
@@ -161,11 +162,11 @@ Once originals are only in the cloud, **that is their home and their only copy**
 | `photos cloud setup REMOTE` | Where it is, an rclone remote and a folder in it (`box:Photos`); `--moved`, `--take-over`. Where another computer writes, this one only looks |
 | `photos cloud refresh`, `photos cloud leave` | On a computer that only looks: see what is new there; stop looking |
 | `photos cloud upload` | Uploads what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone, `--changed` when many have changed) |
-| `photos cloud auto on\|off` | Whether new photos are uploaded by themselves |
+| `photos cloud auto on\|off` | Whether new photos are uploaded automatically |
 | `photos cloud start upload` | The same as `upload`, `verify` or `rebuild`, in the background |
 | `photos cloud show`, `photos settings` | The details, and the settings, in the window |
-| `photos cloud verify` | Reads every photo in the cloud back and compares it (`--download` the bytes too, not the server's checksum) |
-| `photos cloud free on\|off` | Whether the oldest originals over the limit are only in the cloud (`--limit 200GB`); alone, makes room now. On a computer that only looks, `--limit` is for the opened ones |
+| `photos cloud verify` | Checks that every file in the cloud is as it was uploaded (`--download` compares the bytes too, not the server's checksum) |
+| `photos cloud free on\|off` | Whether the oldest originals over the limit are only in the cloud (`--limit 200GB`); alone, frees up space now. On a computer that only looks, `--limit` is for the opened ones |
 | `photos cloud fetch FILE…` | Originals from the cloud, here again (`--all` of them). On a computer that only looks, into the cache: prints where |
 | `photos cloud keep FILE…`, `photos cloud unkeep FILE…` | Always on this computer, or not |
 | `photos cloud forget FILE…` | Gives up on a photo that is missing from the cloud or damaged there, and isn't here |

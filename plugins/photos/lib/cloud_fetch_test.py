@@ -272,7 +272,7 @@ class Shown(Room):
         self.assertEqual(Path(got["path"]).read_bytes(), self.mine["T/2020.jpg"])
         self.assertEqual(self.timeline(), {**self.ALL, "T/2020.jpg": (True, True, "2020")})
         self.box.rename(self.home / "away")
-        self.assertIn("can't be fetched", self.ask("view", self.top / "T/2021.jpg", ok=False))
+        self.assertIn("can't be downloaded", self.ask("view", self.top / "T/2021.jpg", ok=False))
         self.assertEqual(self.ask("info", self.top / "T/2021.jpg")["here"], False)
 
     def test_a_name_that_the_cloud_has(self):

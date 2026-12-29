@@ -46,7 +46,7 @@ def waits(root):
     """Why nothing is fetched by itself now; "" when it is time"""
     got = conf.get(root)
     if not got or not got["auto"]:
-        return "fetching by itself is off"
+        return "automatic downloads are off"
     if not session.account():
         return "not signed in"
     f = state()
@@ -93,8 +93,8 @@ def after(got, stop, failed, by_itself):
         old = [p for p in failed if clock.now() - p["since"] >= DAY and p["tries"] >= RUNS]
         if old and not f.get("some"):
             f["some"] = True
-            many = "1 photo doesn't" if len(old) == 1 else f"{len(old)} photos don't"
-            say = [(tell.error, old[0]["since"], f"{many} come from iCloud. {old[0]['file']}: {old[0]['why']}", len(old))]
+            many = "1 photo can't" if len(old) == 1 else f"{len(old)} photos can't"
+            say = [(tell.error, old[0]["since"], f"{many} be downloaded from iCloud. {old[0]['file']}: {old[0]['why']}", len(old))]
     states.write(_file(), f)
     for tells, *what in say:
         tells(*what)

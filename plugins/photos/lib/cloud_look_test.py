@@ -102,7 +102,7 @@ class Looking(Case):
             self.photos("upload")
             got = self.photos("status")
             self.assertEqual((got["verified"], got["ended"]["kind"]), (None, "unread"))
-            self.assertIn("read back", self.photos("free", "on", ok=False)["error"]["text"])
+            self.assertIn("has been checked", self.photos("free", "on", ok=False)["error"]["text"])
             # Nor is it by an upload that goes ill and another that goes well
             self.box.rename(self.home / "away")
             self.add("d.jpg")

@@ -20,7 +20,7 @@ import index
 import library
 import thumbs
 
-from . import Stop, auto, catalog, conf, ended, local, pictures, progress, remote, state, units
+from . import Stop, auto, catalog, conf, ended, local, pictures, places, progress, remote, state, units
 
 SPARE = 500 * 10**6     # bytes left free on this computer's disk
 
@@ -188,7 +188,7 @@ def _fetch(root, there, e, path, told_, stay):
             there.fetch(e["at"], f, e["size"], told_ and (lambda n: told_(path, n, e["size"])))
         sums = local.digest(folder, os.path.basename(part)).sums
         if os.stat(part).st_size != e["size"] or any(e[k] != sums[k] for k in catalog.SUMS if e.get(k)):
-            return f"it couldn't be fetched: {there.fault}" if there.fault else "what came isn't the photo that was uploaded there: try again"
+            return f"it couldn't be downloaded: {there.fault}" if there.fault else "what came isn't the photo that was uploaded there: try again"
         os.chmod(part, 0o400)       # a copy to look at: what is changed here goes nowhere
         os.utime(part, ns=(time.time_ns(), e["mtime"]))
         dst = _place(root, e)
@@ -253,7 +253,7 @@ def fetch(source, files, told_=None):
 
 def status(source, db, set_up):
     cloud = set_up["id"]
-    out = {"remote": set_up["remote"], "reads": True, "writer": set_up.get("host") or "", "running": state.running(cloud),
+    out = {"remote": set_up["remote"], "place": places.kind(set_up["remote"]), "reads": True, "writer": set_up.get("host") or "", "running": state.running(cloud),
            "now": progress.read(cloud), "now_file": str(progress.file(cloud)), "auto": set_up.get("auto") is not False,
            "hold": auto.hold(set_up), "ended": ended.read(cloud), "limit": conf.cache(source.root), "every": units.every()}
     held = _held(source.root)

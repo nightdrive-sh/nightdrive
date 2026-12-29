@@ -76,7 +76,7 @@ class Breaks(Away):
         self.move("A/0.jpg")
         with mock.patch.object(remote.Remote, "look", lambda there, wanted, *a: dict.fromkeys(wanted, remote.UNREAD)):
             got, _ = run.upload(library.DiskSource(self.top))
-        self.assertIn("can't be read back", got["failed"][0]["why"])
+        self.assertIn("can't be checked", got["failed"][0]["why"])
         self.assertWhole()
         self.assertEqual(self.photos("verify")["failed"], [])
         self.assertFollowed()

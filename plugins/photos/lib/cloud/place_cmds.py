@@ -34,9 +34,9 @@ def cmd_auto(source, _db, args):
     got = conf.get(source.root)
     on = bool(got) and got.get("auto") is not False
     if conf.reads(source.root):
-        return {"auto": on}, lambda g: print(f"What is new in the cloud comes by itself, within {units.every()} minutes" if g["auto"] else
+        return {"auto": on}, lambda g: print(f"New photos in the cloud show here automatically, within {units.every()} minutes" if g["auto"] else
                                              "What is new in the cloud comes only with photos cloud refresh")
-    return {"auto": on}, lambda g: print(f"New photos are uploaded by themselves, within {units.every()} minutes" if g["auto"] else
+    return {"auto": on}, lambda g: print(f"New photos are uploaded automatically, within {units.every()} minutes" if g["auto"] else
                                          "Photos are uploaded only with photos cloud upload")
 
 

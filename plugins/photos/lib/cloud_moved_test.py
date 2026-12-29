@@ -178,7 +178,7 @@ class Moved(Away):
         self.room(1)
         self.free()
         self.offline()
-        self.assertIn("can't be fetched", self.ask("wallpaper", self.top / "A/2.jpg", ok=False)["failed"][0]["why"])
+        self.assertIn("can't be downloaded", self.ask("wallpaper", self.top / "A/2.jpg", ok=False)["failed"][0]["why"])
 
     def test_kept_ones(self):
         """To be here, and moved before it came"""

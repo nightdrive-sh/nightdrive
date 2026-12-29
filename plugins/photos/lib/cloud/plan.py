@@ -93,7 +93,7 @@ def make(rows, local, case=False, deleted=False, later=(), wants=None, held=(), 
             elif not row:
                 want.append(path)
             elif row.state == "sending":
-                plan.problems[path] = "its copy in the cloud can't be read back yet"
+                plan.problems[path] = "its copy in the cloud can't be checked yet"
             elif row.here and row.size and not now[0]:      # what a program or a full disk leaves behind, and no edit
                 plan.problems[path] = EMPTY
             elif row.state == "wrong" and (row.here or same(row, digest(path).sums)):   # else the only copy, damaged or not

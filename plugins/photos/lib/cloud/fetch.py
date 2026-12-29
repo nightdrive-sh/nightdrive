@@ -112,7 +112,7 @@ def _one(source, db, there, st, path, told):
         sums = local.digest(source.root, part).sums
         if os.stat(whole).st_size != row.size or not state.same(row, sums):
             if there.fault and "not found" not in there.fault:
-                raise library.LibraryError(f"it couldn't be fetched: {there.fault}")
+                raise library.LibraryError(f"it couldn't be downloaded: {there.fault}")
             if _moving(st, row, path):
                 raise library.LibraryError("it is being moved in the cloud: try again in a moment")
             # A stream cut short looks the same, so the cloud is asked what it has: one that is damaged or missing is then on
@@ -123,7 +123,7 @@ def _one(source, db, there, st, path, told):
             if seen["mismatched"]:
                 raise (Damaged if row.state == "verified" else library.LibraryError)(
                     "the cloud doesn't have it any more" if there.fault else "what the cloud has isn't the photo that was uploaded there")
-            raise library.LibraryError("it couldn't be fetched whole: try again")
+            raise library.LibraryError("it couldn't be downloaded whole: try again")
         _dress(whole, row.mtime if row.mtime is not None else there.dated(at))
         _put(source, db, st, row, path, sums, whole)
     finally:

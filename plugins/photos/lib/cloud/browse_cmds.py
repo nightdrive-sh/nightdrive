@@ -43,7 +43,7 @@ def show(s, size, when):
         print("The list of the photos hasn't been read yet: photos cloud refresh", file=sys.stderr)
     if s["pictures"]:
         print(f"{'No picture yet':<14}{s['pictures']:>8}")
-    print(f"Opened originals stay here up to {size(s['limit'])}")
+    print(f"Opened photos may use up to {size(s['limit'])}")
     print(f"Looked at {when(s['read'])}, the list is from {when(s['made'])}")
     if s["covered"]:
         print(f"photos: {len(s['covered'])} aren't on the timeline, as this computer has another photo of the same name: "

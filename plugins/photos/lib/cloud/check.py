@@ -6,7 +6,7 @@ import time
 
 import library
 
-from . import Stop, aside, auto, browse, conf, ended, keep, local, progress, remote, state, units
+from . import Stop, aside, auto, browse, conf, ended, keep, local, places as remotes, progress, remote, state, units
 from .run import enter, in_step
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
@@ -40,7 +40,7 @@ def verify(source, download=False, told=None):
             for p, look in there.look(sent, download).items():
                 if look is not remote.MISSING:
                     got["unread"] += 1
-                    got["failed"].append({"file": p, "why": "it was uploaded, but hasn't been read back yet: the next upload does that"})
+                    got["failed"].append({"file": p, "why": "it was uploaded, but not checked yet: the next upload does that"})
             for some in batches(rows):
                 look_back(cloud, there, st, some, got, download)
                 now(f"{got['checked']} of {len(rows)} checked", done=got["checked"])
@@ -56,7 +56,7 @@ def verify(source, download=False, told=None):
 
 def unread(got):
     n = got["unread"]
-    return Stop("unread", f"{n} of the files in the cloud couldn't be read back, so it isn't known how {'it is' if n == 1 else 'they are'}. "
+    return Stop("unread", f"{n} of the files in the cloud couldn't be checked, so it isn't known how {'it is' if n == 1 else 'they are'}. "
                 "Check the cloud again when it can be read.") if n else None
 
 
@@ -90,7 +90,7 @@ def _note(st, some, looks, got):
                 continue
             again = "it is uploaded again next time" if r.here else "and it isn't on this computer"
             if look == remote.UNREAD:           # nothing is known of it, for bad or good: as it was, and first next time
-                why = "it couldn't be read back"
+                why = "it couldn't be checked"
             elif look is remote.MISSING:
                 why = f"it is missing from the cloud: {again}"
                 if r.here:
@@ -115,7 +115,7 @@ def status(source):
     if not set_up:
         return {"remote": None}
     cloud = set_up["id"]
-    out = {"remote": set_up["remote"], "running": state.running(cloud), "now": progress.read(cloud), "now_file": str(progress.file(cloud)),
+    out = {"remote": set_up["remote"], "place": remotes.kind(set_up["remote"]), "running": state.running(cloud), "now": progress.read(cloud), "now_file": str(progress.file(cloud)),
            "auto": set_up.get("auto") is not False, "hold": auto.hold(set_up), "ended": ended.read(cloud)}
     try:
         st = state.State.open(set_up["id"])
@@ -135,16 +135,18 @@ def status(source):
         done = {r.path for r in there if r.here and here.files.get(r.path) == (r.size, r.mtime, r.ctime)}
         count = lambda sizes: {"count": len(sizes), "bytes": sum(sizes)}        # noqa: E731
         fixed = [n for p, n in sizes.items() if not library.is_photo(p)]
+        away = [r.size for r in there if not r.here and wants.get(r.path, r.path) is not None]
         return {**out,
                 "cloud": count([r.size for r in there]),
                 "waiting": count([*(s[0] for p, s in here.files.items() if p not in done),
                                   *(rows[p].size for p, to in wants.items() if to and p in rows)]),      # moved, but not there yet
                 "gone": sum(r.here and p not in here.files and not here.kept(p) for p, r in rows.items()) + sum(not to for to in wants.values()),
                 "unseen": st.unseen(),              # only in the cloud, and the timeline has nothing to show of them
-                "only_cloud": sum(not r.here and wants.get(r.path, r.path) is not None for r in there),
+                "only_cloud": len(away), "only_cloud_bytes": sum(away),
                 "local": count([s[0] for s in here.files.values()]),
                 "here": count(sizes.values()), "free": on, "limit": limit,          # here: what counts towards the limit
                 "not_photos": count(fixed),         # videos and raw files, which free.py leaves here
+                "cloud_not_photos": count([r.size for r in there if not library.is_photo(r.path)]),
                 "held": st["held"] or 0,            # gone from here at once, and left alone until the user says
                 "held_key": st["held_key"] or "",   # which ones: `upload --deleted --if-held`
                 "not_come": [f for f in st["not_come"] or []         # to be kept here

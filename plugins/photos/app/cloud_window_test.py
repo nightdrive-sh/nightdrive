@@ -18,7 +18,7 @@ class Cloud(cloud_window_case.Freed):
         self.assertTrue((self.top / "2021.jpg").exists())
         (self.app.home / "box").rename(self.app.home / "away")
         self.assertTrue(self.show("2020.jpg")["failed"])
-        said = "This photo can’t be fetched from the cloud now"
+        said = "This photo can’t be downloaded from the cloud now"
         self.assertIn(said, self.app.until(lambda s: said in s["texts"])["texts"])
         (self.app.home / "away").rename(self.app.home / "box")
         self.show("2021.jpg")

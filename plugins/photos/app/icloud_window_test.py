@@ -15,6 +15,7 @@ from icloud_apple_case import Scenario  # noqa: E402
 CASE = Path(window_test.case.__file__).with_name("icloud_apple_case.py")
 WORD = "pw"
 DAY = 86400
+TODAY = time.strftime("%d.%m.%Y")         # as the field takes it
 
 
 def environment(home, scenario):
@@ -75,9 +76,9 @@ class ICloud(cloud_window_case.Base):
     def sign_in(self):
         """From Settings' page to Apple's question for a code"""
         self.app.press("ctrl+,")
-        self.assertNotIn("Sign In to iCloud…", self.app.state()["texts"])       # Photos Cloud's page first
-        self.app.press("Right")
-        self.says("Sign In to iCloud…")
+        self.says("Overview", "Only on this computer")      # first
+        self.app.press("Down")
+        self.says("Sign in to download new photos")
         self.app.press("i")
         self.says("Sign in to iCloud")
         self.type("me")
@@ -90,34 +91,36 @@ class ICloud(cloud_window_case.Base):
         self.sign_in()
         self.type("000000")
         self.app.press("Return")
-        self.says("That wasn’t the code.")
+        self.says("That was not the right code.")
         self.type("123456")
         self.app.press("Return")
-        self.says("What comes", "Only new photos")
-        self.app.press("a", "Return")
-        self.says("3 photos would come")
+        self.says("Which photos", "Choose one to continue.")      # none is, by itself
+        self.app.press("Return", "a", "Return")
+        self.says("3 photos to download")
         self.assertEqual(self.icloud("status")["setUp"], False)         # looked, and nothing else yet
         self.app.press("Return")
         self.becomes(lambda s: s["last"] and s["auto"])
         self.assertEqual(self.fetched(), ["IMG_0.JPG", "IMG_1.JPG", "IMG_2.JPG"])
-        self.says("What comes: everything in iCloud", "Up to date")
+        self.says("All photos", "Up to date")
         self.app.press("s")
         self.becomes(lambda s: not s["auto"])
-        self.says("New photos don’t come by themselves")
+        self.says("Downloading is off")
         # Another choice leaves that off
         self.app.press("c")
-        self.says("What comes", "Keep as It Was")
-        self.app.press("a", "Return")
-        self.says("Nothing to fetch now.")
+        self.says("Only new photos", "Cancel")
+        self.app.press("a", "a")                                # the day, in its field
+        self.type(TODAY)
+        self.app.press("Return")
+        self.says("No photos to download now.")
         self.app.press("Return")
         self.becomes(lambda s: s["since"])
-        self.says("What comes: photos added to iCloud since", "Fetch Now")
+        self.says("Photos added since", "Download Now")
         self.assertFalse(self.icloud("status")["auto"])
         self.app.press("x")
         self.says("Sign out of iCloud?")
         self.app.press("Return")
         self.becomes(lambda s: s["signed"] == "no")
-        self.says("Sign In to iCloud…")
+        self.says("Sign in to download new photos")
         self.assertEqual(len(self.fetched()), 3)
 
     def test_only_from_a_day_on(self):
@@ -125,18 +128,33 @@ class ICloud(cloud_window_case.Base):
         self.sign_in()
         self.type("123456")
         self.app.press("Return")
-        self.says("Added to iCloud since")
+        self.says("Choose one to continue.")
+        self.app.press("a", "a", "a")
+        self.app.press("Return")                        # no day yet
+        self.assertEqual(self.icloud("status")["setUp"], False)
+        self.type(TODAY)
         self.app.press("Return")
-        self.says("1 photo would come")                 # today's
+        self.says("1 photo to download")
         self.app.press("Return")
         self.becomes(lambda s: s["last"])
         self.assertEqual(self.fetched(), ["IMG_0.JPG"])
         self.assertEqual(self.icloud("status")["since"], time.strftime("%Y-%m-%d"))
 
+    def test_only_new_ones(self):
+        """Nothing to count: they are downloaded from today on"""
+        self.how(photos=photos(3, days=5))
+        self.sign_in()
+        self.type("123456")
+        self.app.press("Return")
+        self.says("Choose one to continue.")
+        self.app.press("a", "a", "Return")
+        self.assertEqual(self.becomes(lambda s: s["last"])["since"], time.strftime("%Y-%m-%d"))
+        self.assertEqual(self.fetched(), ["IMG_0.JPG"])
+
     def test_a_wrong_password_is_said_and_sent_once(self):
         self.how(password="other")
         self.app.press("ctrl+,", "Right")
-        self.says("Sign In to iCloud…")
+        self.says("Sign in to download new photos")
         self.app.press("i")
         self.type("me")
         self.app.press("Return", *WORD, "Return")
@@ -148,7 +166,7 @@ class ICloud(cloud_window_case.Base):
     def test_given_up_at_the_code(self):
         self.sign_in()
         self.app.press("Escape", "Escape")
-        self.says("Sign In to iCloud…")
+        self.says("Sign in to download new photos")
         self.assertEqual(self.becomes(lambda s: True)["signed"], "no")
         window_test.waituntil.until(lambda: not list((self.app.home / ".local/state/nightdrive/photos/icloud").glob("new-*")), "nothing halfway left")
         self.assertEqual(self.icloud("fetch", ok=False)["error"]["kind"], "setup")      # and the lock is free
@@ -165,18 +183,18 @@ class ICloud(cloud_window_case.Base):
         self.sign_in()
         self.type("123456")
         self.app.press("Return")
-        self.says("What comes")
+        self.says("Choose one to continue.")
         self.app.press("Escape")
         self.icloud("setup", "--all")
         self.how(validate="421")
         self.assertEqual(self.icloud("fetch", ok=False)["error"]["kind"], "signin")
         self.assertEqual(self.icloud("status")["signed"], "expired")
         self.app.call("photos", "openSettings")
-        self.says("Sign In Again…")
+        self.says("Apple asks for this every few months", "Sign In…")
         self.app.press("Escape")
         self.assertIn("Sign in to iCloud again", self.app.state()["texts"])
         self.app.call("photos", "openICloud")
-        self.says("Sign in to iCloud", "The password goes to Apple only")
+        self.says("Sign in to iCloud", "Your password is sent only to Apple")
         self.how()
         self.type(WORD)                                 # the account is known
         self.app.press("Return")
@@ -185,7 +203,7 @@ class ICloud(cloud_window_case.Base):
         self.app.press("Return")
         self.becomes(lambda s: s["signed"] == "yes")
         self.until(lambda s: s["icloudRow"] is None)
-        self.says("From iCloud", "Fetch Now")
+        self.says("From iCloud", "Download Now")
         self.app.press("Escape")                        # Settings has the keys
         self.assertNotIn("From iCloud", self.app.state()["texts"])
 
@@ -193,10 +211,10 @@ class ICloud(cloud_window_case.Base):
         self.sign_in()
         self.type("123456")
         self.app.press("Return")
-        self.says("What comes")
+        self.says("Choose one to continue.")
         self.how(validate="421")
-        self.app.press("Return")
-        self.says("Sign in to iCloud again. Apple asks for it", "Sign In Again…")
+        self.app.press("a", "Return")
+        self.says("Sign in to iCloud again", "Sign In…")
 
 
 if __name__ == "__main__":

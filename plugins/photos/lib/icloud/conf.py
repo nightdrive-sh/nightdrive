@@ -15,7 +15,7 @@ from cloud import conf as cloud
 
 from . import Stop
 
-UNSET = "Photos doesn't fetch from iCloud yet: photos icloud signin, then photos icloud setup --since DATE (or --all)"
+UNSET = "Photos doesn't download from iCloud yet: photos icloud signin, then photos icloud setup --since DATE (or --all)"
 
 
 def file():
@@ -54,7 +54,7 @@ def need(root):
 def may(root):
     """One computer fetches a library: one that only looks at another's cloud would put its own copies beside those"""
     if cloud.reads(root):
-        raise Stop("writer", "This computer only looks at a library that another one keeps. Fetch from iCloud on that one.")
+        raise Stop("writer", "This computer only looks at a library that another one keeps. Download from iCloud on that one.")
 
 
 def put(root, **what):

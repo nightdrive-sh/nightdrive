@@ -90,10 +90,11 @@ Item {
             root.refresh()
         }
     }
-    // What was looked at is what comes from now on, by itself unless the user has turned that off; then(error's text, "" when it is so)
-    function choose(then) {
+    // What is downloaded from now on: photos added since a day, or all with "". Automatically unless the user has turned that off;
+    // then(error's text, "" when it is so)
+    function choose(since, then) {
         const off = status.setUp && !status.auto
-        run(["setup"].concat(lookedSince ? ["--since", lookedSince] : ["--all"]), got => {
+        run(["setup"].concat(since ? ["--since", since] : ["--all"]), got => {
             if (got.error) { then(got.error.text); return }
             looked = null
             then("")

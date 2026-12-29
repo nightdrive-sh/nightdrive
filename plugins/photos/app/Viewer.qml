@@ -223,7 +223,7 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
                 textFormat: Text.PlainText
-                text: said.coming ? "Getting it from the cloud…" + (said.far ? "  " + CloudWords.size(said.far.got) + " of " + CloudWords.size(said.far.of) : "") : root.photo && !root.photo.here ? "This photo can’t be fetched from the cloud now" : "This photo can’t be read" + (root.photo && store.has(root.photo) ? ": only its thumbnail shows" : "")
+                text: said.coming ? "Downloading from the cloud…" + (said.far ? "  " + CloudWords.size(said.far.got) + " of " + CloudWords.size(said.far.of) : "") : root.photo && !root.photo.here ? "This photo can’t be downloaded from the cloud now" : "This photo can’t be read" + (root.photo && store.has(root.photo) ? ": only its thumbnail shows" : "")
                 font.family: root.c.font; font.pixelSize: Theme.size.body; color: Qt.rgba(1, 1, 1, 0.86)
             }
             AppProgress {

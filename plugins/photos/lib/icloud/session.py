@@ -63,7 +63,7 @@ def locked(wait=0.3):
                 break
             except BlockingIOError:
                 if time.monotonic() > end:
-                    raise Stop("busy", "Photos is fetching from iCloud, or signing in to it, already.") from None
+                    raise Stop("busy", "Photos is downloading from iCloud, or signing in to it, already.") from None
                 time.sleep(0.02)
         yield f
 

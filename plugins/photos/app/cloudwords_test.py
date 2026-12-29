@@ -20,7 +20,7 @@ class CloudWords(unittest.TestCase):
         code = (HERE / "CloudWords.js").read_text().replace(".pragma library", "").replace('.import "Words.js" as Words', "")
         # Each file's own functions, as the QML engine keeps them apart
         run = (f"const Words = (() => {{ {words}\nreturn {{ size, number }} }})()\n"
-               f"const W = (() => {{ {code}\nreturn {{ size, files, state, stays, notYet, facts, troubles }} }})()\n"
+               f"const W = (() => {{ {code}\nreturn {{ size, files, state, where, room, facts, troubles }} }})()\n"
                f"const [a, b] = {json.dumps([*args, None, None][:2])}\nconsole.log(JSON.stringify({expression}))")
         r = subprocess.run(["node", "-"], input=run, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -36,9 +36,9 @@ class CloudWords(unittest.TestCase):
     def test_the_worst_comes_first(self):
         # Each is added to those before it, and is what is said
         ladder = [({}, "Up to date"), ({"waiting": {"count": 7, "bytes": 1}}, "7 to upload"), ({"wrong": ["a.jpg"]}, "Damaged in the cloud"),
-                  ({"not_come": [{"file": "a.jpg", "why": "no"}]}, "1 can’t come"),
+                  ({"not_come": [{"file": "a.jpg", "why": "no"}]}, "1 can’t be downloaded"),
                   ({"problems": [{"file": "a.jpg", "why": "no"}]}, "1 can’t be uploaded"),
-                  ({"ended": {"what": "verify", "kind": "unread", "text": "2 …"}}, "Not all could be read"),
+                  ({"ended": {"what": "verify", "kind": "unread", "text": "2 …"}}, "Not everything could be checked"),
                   ({"last_error": {"kind": "full", "text": "Full."}}, "The cloud is full"), ({"held": 300}, "300 gone from here"),
                   ({"error": {"kind": "state", "text": "Lost."}}, "The cloud’s record is lost")]
         s = {}
@@ -84,14 +84,22 @@ class CloudWords(unittest.TestCase):
         self.assertEqual(dict(self.js("W.facts(a, d => d)", {**WELL, "writer": "desk", "local": s["cloud"], "only_cloud": 0}))["Written by"], "desk (this computer)")
         self.assertEqual(dict(self.js("W.facts(a, d => d)", {**WELL, "writer": "laptop", "last_error": {"kind": "writer", "text": ""}, "local": s["cloud"], "only_cloud": 0}))["Written by"], "laptop")
 
-    def test_the_removal(self):
-        self.assertEqual(self.js("W.notYet(a)", WELL), "")
-        self.assertIn("read back", self.js("W.notYet(a)", {**WELL, "verified": None}))
-        self.assertIn("everything", self.js("W.notYet(a)", {**WELL, "uploaded": None, "verified": None}))
-        self.assertEqual(self.js("W.notYet(a)", {**WELL, "free": True, "verified": None}), "")      # it can be turned off
-        self.assertEqual(self.js("W.stays(a)", WELL), "")
-        self.assertIn("count towards", self.js("W.stays(a)", {**WELL, "not_photos": {"count": 1, "bytes": 5e9}}))
-        self.assertIn("more than the limit", self.js("W.stays(a)", {**WELL, "not_photos": {"count": 9, "bytes": 200e9}}))
+    def test_freeing_up_space(self):
+        room = lambda now=None, **s: self.js("W.room(a, b)", {**WELL, **s}, now)      # noqa: E731
+        can = lambda r: (r["can"], r["on"], r["check"], r["value"])      # noqa: E731
+        self.assertEqual(can(room()), (True, False, False, ""))
+        self.assertEqual(can(room(verified=None)), (False, False, True, "Not yet"))
+        self.assertIn("must check", room(verified=None)["note"])
+        self.assertEqual(can(room({"what": "upload"}, verified=None)), (False, False, False, "Not yet"))        # one run at a time
+        self.assertEqual(can(room({"what": "verify", "done": 1, "of": 3, "bytes": 0, "all": 0}, verified=None)), (False, False, False, "33 %"))
+        self.assertEqual(can(room({"what": "verify", "done": 0, "of": 0, "bytes": 0, "all": 0}, verified=None))[3], "Checking")
+        self.assertIn("everything", room(uploaded=None, verified=None)["note"])
+        self.assertEqual(can(room(free=True, verified=None)), (True, True, False, ""))      # it can be turned off
+
+    def test_where_it_is(self):
+        where = lambda remote, place: self.js("W.where(a)", {"remote": remote, "place": place})      # noqa: E731
+        self.assertEqual([where("storagebox:Library", "storagebox"), where("gd:", "drive"), where("odd:A", "alias"), where("safe:A", "crypt"), where("/mnt/a", "")],
+                         ["Storage Box, folder Library", "Google Drive", "odd:A", "safe:A", "/mnt/a"])
 
     def test_sizes(self):
         self.assertEqual([self.js("W.size(a)", n) for n in (100e9, 1.5e12, 2e12, 4.2e9, 52e6)], ["100 GB", "1.5 TB", "2 TB", "4.2 GB", "52 MB"])

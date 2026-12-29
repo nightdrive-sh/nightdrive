@@ -190,7 +190,7 @@ class Run:
             self._fetch(zone, p, missing, again, size, beside)
         self.got["photos"] += 1
         self.got["bytes"] += size
-        self.now(f"{self.got['photos']} fetched, {self.got['known']} here already", done=self.got["photos"], bytes=self.got["bytes"])
+        self.now(f"{self.got['photos']} downloaded, {self.got['known']} here already", done=self.got["photos"], bytes=self.got["bytes"])
 
     def _away(self, p, clear):
         """Stops at a photo that may be on a disk that is away. clear: ms, one added after it can't be; 0: any may"""

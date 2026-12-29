@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "CloudWords.js" as CloudWords
 
 // Settings, before Photos Cloud is set up: a Storage Box step by step (StorageBoxPanel), or a remote rclone has already
 Column {
@@ -15,9 +16,6 @@ Column {
     property bool busy: false
     readonly property var remotes: places ? places.remotes || [] : []
     readonly property bool ready: !!places && places.rclone
-    readonly property string kinds: "sftp: SFTP, s3: S3, drive: Google Drive, onedrive: OneDrive, dropbox: Dropbox, webdav: WebDAV, b2: Backblaze B2, crypt: encrypted, local: this computer"
-    function kind(type) { const m = kinds.split(", ").find(k => k.startsWith(type + ": ")); return m ? m.slice(type.length + 2) : type }
-
     function look() {
         wrong = ""
         cloud.run(["remotes"], got => {
@@ -26,6 +24,7 @@ Column {
             if (!remotes.some(r => r.name === remote.picked)) remote.picked = remotes.length ? remotes[0].name : ""
         })
     }
+    function key(e) { if (e.text !== "b" || !ready) return false; boxAsked(); return true }
     readonly property string spec: remote.picked ? remote.picked + ":" + folder.text.trim().replace(/^\/+|\/+$/g, "") : ""
     function use() {
         if (!spec || busy) return
@@ -39,7 +38,7 @@ Column {
         textFormat: Text.PlainText
         font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
     }
-    Said { text: "Your whole library in a place of your own as well: a Storage Box, S3, Google Drive. New photos are uploaded there by themselves, and each is read back to be sure that it came whole. Nothing leaves this computer unless you turn that on. Where another computer’s library is already, this one only looks at it." }
+    Said { text: "Keep a copy of all your photos in a place of your own: a Storage Box, S3 or Google Drive. New photos are uploaded there automatically, and each file is checked after it is uploaded. Nothing is removed from this computer unless you turn that on. If another computer’s library is already there, this computer only looks at it." }
     AppNote { width: parent.width; c: root.c; closable: false; selectable: true; text: root.places && !root.places.rclone ? "Photos Cloud needs rclone: sudo dnf install rclone" : root.wrong }
     AppButton {
         visible: root.ready
@@ -47,7 +46,7 @@ Column {
         glyph: "server"; label: "Set Up a Storage Box…"; cap: "b"
         onClicked: root.boxAsked()
     }
-    Said { visible: root.ready && !root.remotes.length; font.pixelSize: Theme.size.small; text: "For another place, make it with rclone config in a terminal, and it is listed here." }
+    Said { visible: root.ready && !root.remotes.length; font.pixelSize: Theme.size.small; text: "To use another place, add it with rclone config in a terminal. It is then listed here." }
     Rectangle { visible: root.remotes.length > 0; width: parent.width; height: 1; color: root.c.divider }
     AppSelect {
         id: remote
@@ -55,8 +54,8 @@ Column {
         visible: root.remotes.length > 0
         width: parent.width
         c: root.c
-        label: "Or a place rclone has"
-        options: root.remotes.map(r => ({ id: r.name, name: r.name, detail: root.kind(r.type) }))
+        label: "Or use a place you have in rclone"
+        options: root.remotes.map(r => ({ id: r.name, name: r.name, detail: CloudWords.KINDS[r.type] || r.type }))
         onAccepted: root.use()
         onEscaped: root.escaped()
     }
@@ -66,7 +65,7 @@ Column {
         width: parent.width
         c: root.c
         label: "Folder there"
-        hint: "made if there is none"
+        hint: "it is made if it isn’t there"
         text: "Photos"
         onAccepted: root.use()
         onEscaped: root.escaped()

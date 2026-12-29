@@ -18,7 +18,7 @@ class ICloudWords(unittest.TestCase):
             return "\n".join(line for line in (HERE / name).read_text().splitlines() if not line.startswith("."))
         run = (f"const Words = (() => {{ {code('Words.js')}\nreturn {{ size, number, photos }} }})()\n"
                f"const CloudWords = (() => {{ {code('CloudWords.js')}\nreturn {{ size, HOLDS }} }})()\n"
-               f"const W = (() => {{ {code('ICloudWords.js')}\nreturn {{ state, row, looked, came }} }})()\n"
+               f"const W = (() => {{ {code('ICloudWords.js')}\nreturn {{ state, row, looked, last }} }})()\n"
                f"const [a, b] = {json.dumps([*args, None, None][:2])}\nconsole.log(JSON.stringify({expression}))")
         r = subprocess.run(["node", "-"], input=run, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -35,13 +35,13 @@ class ICloudWords(unittest.TestCase):
         self.assertIsNone(self.state(signed="no", setUp=False))
 
     def test_the_worst_comes_first(self):
-        ladder = [({}, "Up to date"), ({"hold": "metered"}, "Waiting for Wi-Fi"), ({"auto": False}, "New photos don’t come by themselves"), ({"failed": [{"file": "a", "why": "no"}]}, "1 photo can’t come"),
+        ladder = [({}, "Up to date"), ({"hold": "metered"}, "Waiting for Wi-Fi"), ({"auto": False}, "Downloading is off"), ({"failed": [{"file": "a", "why": "no"}]}, "1 photo can’t be downloaded"),
                   ({"trouble": {"kind": "full", "text": "Full."}}, "This computer’s disk is full"), ({"signed": "expired"}, "Sign in to iCloud again")]
         s = {}
         for more, title in ladder:
             s.update(more)
             self.assertEqual(self.state(**s)["title"], title)
-        self.assertEqual(self.state({"what": "auto"}, **s)["title"], "Fetching from iCloud")
+        self.assertEqual(self.state({"what": "auto"}, **s)["title"], "Downloading from iCloud")
 
     def test_the_sidebar_says_only_what_matters(self):
         self.assertIsNone(self.row())
@@ -55,14 +55,18 @@ class ICloudWords(unittest.TestCase):
 
     def test_trouble_says_whether_it_is_tried_again(self):
         t = {"trouble": {"kind": "network", "text": "iCloud can't be reached."}}
-        self.assertIn("tried again", self.state(**t)["more"])
-        self.assertNotIn("tried again", self.state(auto=False, **t)["more"])
+        self.assertIn("tries again", self.state(**t)["more"])
+        self.assertNotIn("tries again", self.state(auto=False, **t)["more"])
 
     def test_what_a_look_found(self):
         got = self.js("W.looked(a)", {"photos": 1200, "bytes": 45e9, "known": 1, "free": 500e9})
-        self.assertEqual((got["text"].replace("\u202f", " "), got["short"]), ("1 200 photos would come, 45 GB. 1 photo is here already. This disk has 500 GB free.", False))
+        self.assertEqual((got["text"].replace("\u202f", " "), got["short"]), ("1 200 photos to download (45 GB). 1 is already on this computer. You have 500 GB of free space.", False))
         self.assertTrue(self.js("W.looked(a)", {"photos": 1, "bytes": 9e9, "known": 0, "free": 10e9})["short"])
         self.assertFalse(self.js("W.looked(a)", {"photos": 0, "bytes": 0, "known": 3, "free": 1})["short"])
+
+    def test_the_last_time(self):
+        self.assertEqual(self.js("W.last(a, d => 'day ' + d)", WELL), "Last checked day 1. 7 photos downloaded so far.")
+        self.assertEqual(self.js("W.last(a, d => d)", {**WELL, "last": None}), "")
 
 
 if __name__ == "__main__":

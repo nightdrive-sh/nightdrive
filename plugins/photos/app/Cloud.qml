@@ -82,7 +82,7 @@ Item {
 
     // Files for another program, where this computer only looks at the cloud: then([path]) once the originals are in the cache
     function paths(photos, then) {
-        toast.show("Getting " + (photos.length === 1 ? "it" : Words.photos(photos.length)) + " from the cloud…", { busy: true })
+        toast.show("Downloading " + (photos.length === 1 ? "it" : Words.photos(photos.length)) + " from the cloud…", { busy: true })
         originals.add({ args: ["fetch", "--stdin"], input: photos.map(p => FilePath.wire(p.file)).join("\0"), then: got => {
             if (!said_(got)) return
             if (got.failed.length) { toast.show(got.failed[0].why, { danger: true }); return }
@@ -93,18 +93,18 @@ Item {
     // Keep on this computer; those that are only in the cloud come at once
     function keep(photos, on) {
         const away = on ? photos.filter(p => !p.here).length : 0, seen = new Set()
-        if (away) toast.show("Getting " + Words.photos(away) + " from the cloud…", { busy: true })
+        if (away) toast.show("Downloading " + Words.photos(away) + " from the cloud…", { busy: true })
         originals.add({
             args: [on ? "keep" : "unkeep", "--stdin", "--told"], input: photos.map(p => FilePath.wire(p.file)).join("\0"),
             told: d => {
                 seen.add(d.file)
-                toast.show("Getting " + (away > 1 ? seen.size + " of " + Words.photos(away) : "it") + " from the cloud… " + CloudWords.size(d.got) + " of " + CloudWords.size(d.of), { busy: true })
+                toast.show("Downloading " + (away > 1 ? seen.size + " of " + Words.photos(away) : "it") + " from the cloud… " + CloudWords.size(d.got) + " of " + CloudWords.size(d.of), { busy: true })
             },
             then: got => {
                 store.again()
                 if (!said_(got)) return
                 const bad = got.failed || [], n = photos.length - bad.length
-                if (bad.length) toast.show((bad.length > 1 ? Words.photos(bad.length) + " couldn’t come: " : "") + bad[0].why, { danger: true })
+                if (bad.length) toast.show((bad.length > 1 ? Words.photos(bad.length) + " couldn’t be downloaded: " : "") + bad[0].why, { danger: true })
                 else toast.show(on ? Words.photos(n) + (n === 1 ? " stays" : " stay") + " on this computer"
                                    : Words.photos(n) + " may be only in the cloud, when room is needed")
             }

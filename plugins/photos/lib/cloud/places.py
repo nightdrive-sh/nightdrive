@@ -1,5 +1,6 @@
 """Where a library's cloud can be: the remotes rclone has, and a new one for a Hetzner Storage Box, made from its user name and
 password as `rclone config` would, but tried before it is kept."""
+import configparser
 import json
 import os
 import re
@@ -42,6 +43,19 @@ def listed():
         return {"rclone": False, "remotes": []}
     got = json.loads(_rclone("listremotes", "--json") or "[]")
     return {"rclone": True, "remotes": [{"name": r["name"].rstrip(":"), "type": r.get("type", "")} for r in got or []]}
+
+
+def kind(spec):
+    """What a remote is, for people: "storagebox", else rclone's type of it, "" when that can't be told. Read from rclone's own file, as
+    this is asked at each status; nothing depends on it but words"""
+    file = Path(os.environ.get("RCLONE_CONFIG") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rclone/rclone.conf")
+    got = configparser.RawConfigParser(strict=False)
+    try:
+        got.read_string(file.read_text())
+        section = got[spec.partition(":")[0]]
+    except (OSError, ValueError, KeyError, configparser.Error):
+        return ""
+    return "storagebox" if section.get("host", "").endswith(HOST[2:]) else section.get("type", "")
 
 
 def hosts():

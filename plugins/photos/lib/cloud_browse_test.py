@@ -43,7 +43,7 @@ class Browsing(Two):
         self.assertEqual(self.tree(self.lap / "Pictures"), {})
         self.box.rename(self.home / "away")             # it is here now, and the others aren't
         self.assertEqual(self.laptop("view", "A/1.jpg")["path"], str(path))
-        self.assertIn("can't be fetched", self.laptop("view", "A/2.jpg", ok=False))
+        self.assertIn("can't be downloaded", self.laptop("view", "A/2.jpg", ok=False))
         self.assertEqual(self.laptop("cloud", "fetch", "A/1.jpg")["paths"], {"A/1.jpg": str(path)})
         self.assertEqual(self.laptop("timeline")["count"], 3)
 

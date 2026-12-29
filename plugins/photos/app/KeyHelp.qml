@@ -38,7 +38,7 @@ QtObject {
             Shared.line("newFolder", "New folder"),
             Shared.line("sidebar")] },
         { title: "Window", keys: [
-            Shared.line("settings", "Settings: Photos Cloud, iCloud"),
+            Shared.line("settings", "Settings: iCloud, Photos Cloud, space on this computer"),
             Shared.line("help"),
             Shared.line("quit")] }
     ]
