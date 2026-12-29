@@ -14,12 +14,14 @@ Column {
     signal answered(real limit)
     signal givenUp()
     readonly property alias input: field.input
-    // One set in a terminal may be of megabytes, and the field has whole gigabytes: untouched, it stays as it is
+    // One set in a terminal may be of megabytes, and the field has whole gigabytes: untouched, it stays as it is, and that is said
     property real base: 0
     property string shown: ""
-    readonly property real limit: field.text === shown ? base : field.ok ? field.read * 1e9 : 0
+    property bool typed: false
+    readonly property bool kept: !typed && field.text === shown
+    readonly property real limit: kept ? base : field.ok ? field.read * 1e9 : 0
     readonly property var split: s && s.not_photos && limit ? SettingsWords.split(s, limit) : null
-    function begin(bytes) { base = bytes; shown = String(Math.max(1, Math.round(bytes / 1e9))); field.text = shown }
+    function begin(bytes) { base = bytes; shown = String(Math.max(1, Math.round(bytes / 1e9))); field.text = shown; typed = false }
     function answer() { if (limit > 0) answered(limit) }
     x: 33; width: parent ? parent.width - x : 0
     topPadding: 8; bottomPadding: 8
@@ -33,6 +35,8 @@ Column {
         AppStepper { id: field; width: 130; c: root.c; from: 1; to: 100000; onAccepted: root.answer(); onEscaped: root.givenUp() }
         Word { text: root.s ? "GB on this computer" : "GB for opened photos" }
     }
+    Connections { target: field.input; function onTextEdited() { root.typed = true } }
+    SettingsText { visible: root.kept && root.base % 1e9 !== 0; c: root.c; text: "The limit is now " + CloudWords.size(root.base) + ". It stays so unless you change it." }
     SettingsBar {
         visible: root.split !== null
         width: parent.width

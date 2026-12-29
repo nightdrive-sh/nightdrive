@@ -34,6 +34,7 @@ SettingsSection {
     function giveUp() { asking = false; done() }
     // More of them may stay: only the limit. Else the oldest leave now, as on the timer's runs, which wait for Wi-Fi
     function set(limit) {
+        if (!asking || !s) return
         const arg = Math.max(1, Math.round(limit / 1e3)) + "KB"
         giveUp()
         if (cloud.reads || s.free && limit >= s.limit) { if (limit !== s.limit) cloud.set(["free", "--limit", arg]); return }
@@ -74,6 +75,8 @@ SettingsSection {
     CloudLimit {
         id: question
         visible: root.asking
+        // However it went from sight, a hidden field keeps the keys, and its ⏎ would answer a question nobody sees
+        onVisibleChanged: if (!visible && input.activeFocus) root.done()
         c: root.c
         s: root.writes ? root.s : null
         answers: root.cloud.reads || root.writes && root.s.free ? "Save" : "Free Up Space"

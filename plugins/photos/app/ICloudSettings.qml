@@ -23,6 +23,10 @@ Column {
     readonly property bool set: !!s && icloud.signedIn && !writer && s.setUp && !changing
     readonly property bool fetching: icloud.now !== null && icloud.now.what !== "look"
 
+    // Apple asks to sign in again: that is said on the page itself, which the choice has the place of
+    readonly property bool again: icloud.again
+    onAgainChanged: if (again) changing = false
+
     function show() { changing = false; choice.show() }
     function key(e) {
         for (const b of [signIn, fetchNow, stop, change, leave])

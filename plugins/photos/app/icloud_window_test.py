@@ -207,6 +207,21 @@ class ICloud(cloud_window_case.Base):
         self.app.press("Escape")                        # Settings has the keys
         self.assertNotIn("From iCloud", self.app.state()["texts"])
 
+    def test_apple_asks_again_during_a_change(self):
+        """The page says so, and signing in is there: it was left empty (the review of #6259)"""
+        self.sign_in()
+        self.type("123456")
+        self.app.press("Return")
+        self.says("Choose one to continue.")
+        self.app.press("Escape")
+        self.icloud("setup", "--all")
+        self.app.call("photos", "openSettings")
+        self.app.press("Down")
+        self.says("Download Now")
+        self.how(validate="421")
+        self.app.press("c", "Return")
+        self.says("Apple asks for this every few months", "Sign In…", "Your Apple account")
+
     def test_a_look_that_apple_refuses_says_why(self):
         self.sign_in()
         self.type("123456")

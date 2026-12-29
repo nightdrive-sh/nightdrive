@@ -13,6 +13,8 @@ SettingsSection {
     signal chosen()
     signal givenUp()
     title: "Which photos"
+    // A hidden field keeps the keys, and its ⏎ would go on with a choice nobody sees
+    onVisibleChanged: if (!visible && from.input.activeFocus) done()
     property string picked: ""              // "all", "day" or "new"
     property string wrong: ""
     property bool setting: false

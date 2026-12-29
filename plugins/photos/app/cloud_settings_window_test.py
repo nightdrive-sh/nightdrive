@@ -75,6 +75,27 @@ class Settings(cloud_window_case.Freed):
         self.app.press("l", "Return")
         self.assertEqual(limits(), {70 * 10**9})
 
+    def test_a_question_gone_from_sight_is_not_answered(self):
+        """Its field had the keys, and ⏎ then turned freeing up space on (the review of #6259)"""
+        self.stands("Up to date")
+        self.app.call("photos", "openSettings")
+        self.app.press("Down", "Down", "Down", "r")
+        self.becomes(lambda s: not s["free"])
+        self.app.until(lambda s: "Change" not in s["texts"])
+        self.app.press("r")
+        self.says("The limit is now 1 kB", "Oldest photos (only in the cloud)")
+        record = next((self.app.home / ".local/state/nightdrive/photos").glob("cloud-*.db"))
+        away = record.with_suffix(".away")
+        record.rename(away)
+        self.add(self.app.home, "new.jpg")                  # the window asks how the cloud stands
+        self.stands("The cloud’s record is lost")
+        self.assertNotIn("Oldest photos (only in the cloud)", self.app.state()["texts"])
+        away.rename(record)
+        self.add(self.app.home, "newer.jpg")
+        self.stands("2 to upload")                          # well again, so an answer would be carried out
+        self.app.press("Return")
+        self.assertFalse(self.cloud("status")["free"])
+
     def test_a_setting_does_not_wait_for_originals(self):
         """Removal turned off while many originals come: at once, not once they are here"""
         slow = self.app.home / ".local/bin/rclone"
