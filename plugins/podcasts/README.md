@@ -20,7 +20,7 @@ Install it from Launcher › System › Install or with `nightdrive apps install
 | Keys | |
 | --- | --- |
 | `Space` | Play, pause |
-| `←` `→` | Back 15 s, on 30 s |
+| `←` `→` | Skip back 15 s, skip forward 30 s |
 | `p` | Play the episode; in For you, the card's newest |
 | `n` | Now playing, and back |
 | `q` `⇧Q` | Add to Up Next or take away; play next |
@@ -36,7 +36,7 @@ Install it from Launcher › System › Install or with `nightdrive apps install
 
 The rest are [every app's](../../docs/app-keys.md).
 
-**Settings** (`⌘,`): how far ← and → go, and whether Up Next is downloaded by itself while the window is open. The same on every device.
+**Settings** (`⌘,`): how far ← and → skip, and whether everything in Up Next is downloaded automatically while the window is open. The same on every device.
 
 **Downloads** play without a network. One goes once you have heard it. They stay on this computer, in `~/.cache/nightdrive/podcasts`.
 

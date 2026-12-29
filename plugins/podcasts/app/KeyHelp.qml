@@ -6,7 +6,7 @@ QtObject {
     readonly property var groups: [
         { title: "Playing", keys: [
             ["Space", "Play, pause"],
-            ["← →", "Back, on (15 and 30 s; Settings)"],
+            ["← →", "Skip back, skip forward (how far: Settings)"],
             ["p", "Play the episode; in For you, the podcast’s newest"],
             ["n", "Now playing, and back"]] },
         { title: "Episodes: the picked one, or those marked", keys: [

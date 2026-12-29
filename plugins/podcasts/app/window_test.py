@@ -53,8 +53,10 @@ class WindowTest(podwindow.Case):
         self.until(lambda p: p["view"] == "podcast" and p["count"] == 2)
 
     def test_settings(self):
-        self.app.press("ctrl+,", "o", "u", "Escape")
+        # Rows: Skip back, Skip forward (30 s: → takes the next one), Download episodes (⏎ takes the other)
+        self.app.press("ctrl+,", "j", "Right", "j", "Return", "Escape")
         s = self.until(lambda p: p["on"] == 45 and len(p["downloads"]) == 3)
+        self.assertEqual(s["back"], 15, "the row above is as it was")
         self.assertEqual(sorted(s["downloads"]), sorted(s["queue"]), "Up Next's come by themselves")
         kept = json.loads((self.app.home / ".config/nightdrive/settings/podcasts.json").read_text())
         self.assertEqual((kept["on"], kept["downloads"]), (45, "queue"))

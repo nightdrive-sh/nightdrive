@@ -26,5 +26,5 @@ Item {
         font.family: root.c.font; font.pixelSize: Math.round(root.size * (Math.abs(root.secs) > 99 ? 0.26 : 0.34)); font.weight: Theme.weight.bold
         color: hover.hovered ? root.c.primary : root.c.text
     }
-    Tip { x: (parent.width - width) / 2; y: -height - 8; c: root.c; text: (root.secs < 0 ? "Back " : "On ") + Math.abs(root.secs) + " s"; keys: root.secs < 0 ? "←" : "→"; hovered: hover.hovered }
+    Tip { x: (parent.width - width) / 2; y: -height - 8; c: root.c; text: (root.secs < 0 ? "Skip back " : "Skip forward ") + Math.abs(root.secs) + " s"; keys: root.secs < 0 ? "←" : "→"; hovered: hover.hovered }
 }
