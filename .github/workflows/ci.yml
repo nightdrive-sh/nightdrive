@@ -11,19 +11,26 @@ on:
   # On Fedora 45 besides (every push runs on 44, which most users have): both on each push would be 36 jobs, and GitHub
   # runs 20 at once. By hand on any branch (Actions › CI › Run workflow, or gh workflow run ci.yml --ref dev -f fedora=45),
   # and each Monday on main
+  # Each Thursday the tests run under strace besides, on dev's files (a schedule is always main's run), for the list of
+  # what each test opens, by which nightdrive verify picks tests (.github/ci/opened.py, #6212). By hand:
+  # gh workflow run ci.yml --ref dev -f opened=true
   schedule:
     - cron: "37 4 * * 1"
+    - cron: "37 1 * * 4"
   workflow_dispatch:
     inputs:
       fedora:
         description: Fedora's version
         type: choice
         options: ["45", "44"]
+      opened:
+        description: List the files each test opens, for nightdrive verify
+        type: boolean
 
 permissions: {}
 
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.fedora || github.event_name == 'schedule' && '45' || '44' }}
+  group: ci-${{ github.ref }}-${{ inputs.fedora || github.event.schedule == '37 4 * * 1' && '45' || '44' }}${{ (inputs.opened || github.event.schedule == '37 1 * * 4') && '-opened' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -93,7 +100,7 @@ jobs:
     # not as downloads or third-party actions. By tag, not digest: Fedora's registry drops an old digest within
     # weeks, and this job holds no secret and can write nothing.
     container:
-      image: registry.fedoraproject.org/fedora:${{ inputs.fedora || github.event_name == 'schedule' && '45' || '44' }}
+      image: registry.fedoraproject.org/fedora:${{ inputs.fedora || github.event.schedule == '37 4 * * 1' && '45' || '44' }}
       # An init as PID 1, as on every desktop: GitHub's own (tail) never reaps, so a process whose parent was killed
       # stayed there dead, and a test that waited for its end saw it alive (#5998)
       # The rest lets root here make mounts, for the tests' own file system (.github/ci/guard.py), without which none
@@ -105,6 +112,7 @@ jobs:
         run: dnf -y -q install git-core
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.schedule == '37 1 * * 4' && 'dev' || '' }}
           fetch-depth: 0 # gitleaks reads every commit
           persist-credentials: false
       # What the summary says of a part that ends before check.py writes its own. Without it a part run again would show
@@ -132,7 +140,7 @@ jobs:
           python3-icalendar python3-dateutil python3-vobject python3-cryptography python3-numpy
           python3-gobject gdk-pixbuf2 glycin-loaders exiv2 libgexiv2 turbojpeg libxkbcommon poppler-utils xdg-utils perl-File-MimeInfo dbus-daemon desktop-file-utils
           procps-ng util-linux qemu-img openssl quickshell rsms-inter-vf-fonts jetbrains-mono-fonts openscad bubblewrap alsa-lib
-          qt6-qtpdf qt6-qtwebengine python3-cairo rclone openssh-clients playerctl
+          qt6-qtpdf qt6-qtwebengine python3-cairo rclone openssh-clients playerctl strace
       # The COPR's repo file lets dnf go on without it when it doesn't answer, and Fedora's Quickshell would come instead
       - name: The versions under test
         run: |
@@ -144,11 +152,12 @@ jobs:
           # nobody and failed. Ours, as a user's own is (#6182)
           chown -R root:root "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          .github/ci/check.py $ARGS --retry --since "$SINCE" --part "$PART" --report ci-result.json
+          .github/ci/check.py $ARGS $OPENED --retry --since "$SINCE" --part "$PART" --report ci-result.json
         env:
           ARGS: ${{ matrix.args }}
           PART: ${{ matrix.part }}
           SINCE: ${{ needs.before.outputs.commits }}
+          OPENED: ${{ (inputs.opened || github.event.schedule == '37 1 * * 4') && '--opened' || '' }}
       # For the summary below; no fault of the tests when it can't be kept
       - name: Keep the result
         if: always()
@@ -190,6 +199,17 @@ jobs:
         run: python3 -I .github/ci/summary.py results "$RESULT"
         env:
           RESULT: ${{ needs.parts.result }}
+      # Not from a run that lacks a part: verify takes the latest one, and the one before is better than half
+      - name: What each test opens
+        if: ${{ always() && (inputs.opened || github.event.schedule == '37 1 * * 4') }}
+        run: python3 -I .github/ci/opened.py results opened.json
+      - name: Keep the list
+        if: ${{ success() && (inputs.opened || github.event.schedule == '37 1 * * 4') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: opened
+          path: opened.json
+          retention-days: 90
       - name: Every part passed
         if: always()
         run: '[ "$RESULT" = success ] || { echo "The parts: $RESULT"; exit 1; }'

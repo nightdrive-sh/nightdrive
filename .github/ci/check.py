@@ -11,6 +11,8 @@
                               a third of the test files, ended after 600 s naming those still running: CI's jobs
   check.py --tests-only --retry --since "SHA…" --report FILE
                               a failed file gets a second try, and FILE what summary.py shows (tests.py, #6211): CI's too
+  check.py --tests-only --opened --report FILE
+                              the tests under strace, and FILE says which files each opened (opened.py, #6212)
   check.py --update-baseline  write the shellcheck findings there are now as the baseline
 
 Shellcheck runs at severity warning against a baseline (shellcheck-baseline.txt): the findings that were there when
@@ -37,6 +39,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # tests.py beside it, also under python3 -I
 import guard  # noqa: E402
+import opened  # noqa: E402
 import tests  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -175,6 +178,7 @@ def main():
     ap.add_argument("--since", type=str.split, metavar="SHAS", help="a test changed since the nearest of these commits "
                     "may not need its second try")
     ap.add_argument("--report", metavar="FILE", help="write the findings there as JSON, for summary.py")
+    ap.add_argument("--opened", action="store_true", help="write in the report which files each test opened (strace)")
     ap.add_argument("--part", default="", help="this part's name in the report")
     args = ap.parse_args()
     report = {"problems": []}
@@ -183,7 +187,11 @@ def main():
         only = [os.path.relpath(os.path.abspath(f), ROOT) for f in args.test]
         return 1 if tests.run(ROOT, only=only) else 0
     if args.tests_only:
-        bad = tests.run(ROOT, **how)
+        trace = opened.Trace(ROOT) if args.opened else None
+        bad = tests.run(ROOT, **how, trace=trace)
+        if trace:
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+            report.update(opened=trace.found, commit=head)
         write_report(args.report, args.part, report, not bad)
         return 1 if bad else 0
     if not shutil.which("shellcheck"):

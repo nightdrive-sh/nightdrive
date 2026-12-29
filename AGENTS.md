@@ -17,6 +17,8 @@ save valid, then check:
   (`summary.py`; also in the `check` job's log), and the run stays green unless that test is new or changed since the last green run. Whoever
   reads the run makes each unsteady one a bug (`tasks_add`) and looks for the fault in the product first, as it often was there;
   `.github/ci/history.py [--runs N]` lists how often each test has failed and whether the same code passed.
+- Which files each test opens is listed by CI on Thursdays (strace, `.github/ci/opened.py`, #6212), or by hand after a big
+  move of files: `gh workflow run ci.yml --ref dev -f opened=true`. `verify` picks tests by it, beside its rules by name.
 - No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through
   `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus.
   Checking that it fails on the old code too (in a worktree of HEAD): unsetting `DBUS_SESSION_BUS_ADDRESS` isn't enough,

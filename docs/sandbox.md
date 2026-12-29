@@ -142,7 +142,9 @@ Data for a picture:
 
 `nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks: size guard,
 syntax, the changed files' tests, and a load of each changed app (offscreen, or here when it has a layer-shell window). It
-prints only the findings and the pictures' paths; its `--help` says the rest. For example:
+prints only the findings and the pictures' paths; its `--help` says the rest. Besides the tests that name a changed file it
+runs the 40 nearest of those that open one, by a list CI makes each Thursday (fetched with `gh`, if you are logged in), and
+says how many are left to CI. For example:
 
     nightdrive verify --shot 'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'
 

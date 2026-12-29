@@ -87,7 +87,8 @@ def isolated_env(home):
 class Running:
     """The test files running now, so that a run cut short can say which they were and end them."""
 
-    def __init__(self):
+    def __init__(self, trace=None):
+        self.trace = trace    # opened.py's Trace, when the run writes down what each test opens
         self.lock = threading.Lock()
         self.now = {}         # file: (started, process, its output's file)
         self.stopped = False  # no new file starts: the run was cut short
@@ -171,10 +172,11 @@ def run_one(root, f, running=None):
     # The output goes to a file, not a pipe: a process the test left behind would hold a pipe open, and reading it to
     # its end after the timeout waited for that process with no limit at all (#5053)
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
-          tempfile.NamedTemporaryFile(prefix="ci-test-out-") as output):
+          tempfile.NamedTemporaryFile(prefix="ci-test-out-") as output,
+          running.trace.of(f) if running.trace else contextlib.nullcontext([]) as traced):
         # -u: what the test prints stays in its place, before the failures that end the output, and shows if it is cut
-        p = running.start(f, [*guard.command(root, home, f), sys.executable, "-I", "-u", f, "-v"], output, cwd=root, env=isolated_env(home),
-                          stdin=subprocess.DEVNULL)
+        p = running.start(f, [*traced, *guard.command(root, home, f), sys.executable, "-I", "-u", f, "-v"], output, cwd=root,
+                          env=isolated_env(home), stdin=subprocess.DEVNULL)
         if p:
             try:
                 ok, late = p.wait(limit) == 0, ""
@@ -221,11 +223,11 @@ def changed_since(root, commits):
     return set(out.decode().split("\0")) - {""}
 
 
-def run_files(root, todo, jobs, deadline, again=""):
+def run_files(root, todo, jobs, deadline, again="", trace=None):
     """Run the files side by side and say each one's result as it ends. Returns the results, and the files that were
     running when the run was cut short (by the deadline or a signal), none when it wasn't. again marks the lines of a
     second try, so that whoever reads the log (shares.py, history.py) doesn't take one for the first."""
-    running, results, cut = Running(), [], []
+    running, results, cut = Running(trace), [], []
     signals = []   # only noted: an exception raised by a handler can land inside a lock of the pool's and break it
     with on_signals(lambda number, _: signals.append(number)):
         pool = concurrent.futures.ThreadPoolExecutor(jobs)
@@ -261,11 +263,11 @@ def run_files(root, todo, jobs, deadline, again=""):
     return results, [f for f, _, _ in cut]
 
 
-def run(root, jobs=None, only=None, shard=None, limit=None, retry=False, since=None, report=None):
+def run(root, jobs=None, only=None, shard=None, limit=None, retry=False, since=None, report=None, trace=None):
     """Run every test file (or only those, paths relative to root), report each as it ends, and return the number that
     failed. shard (n, of) takes the nth of so many shares, for CI's jobs side by side; limit ends the run after that many
     seconds, saying what was running. retry gives a failed file its second try; since is the commits changed_since takes.
-    report, a dict, gets what summary.py shows of the run."""
+    report, a dict, gets what summary.py shows of the run. trace (opened.py) writes down what each test opens."""
     start = time.monotonic()
     report = {} if report is None else report
     problems = report.setdefault("problems", [])
@@ -297,13 +299,13 @@ def run(root, jobs=None, only=None, shard=None, limit=None, retry=False, since=N
     light = [f for f in todo if f not in heavy]
     for part in (light, heavy):
         if part and (part is light or len(results) == len(light)):      # not after a run cut short
-            more, cut = run_files(root, part, jobs or min(8, len(os.sched_getaffinity(0))), limit and start + limit)
+            more, cut = run_files(root, part, jobs or min(8, len(os.sched_getaffinity(0))), limit and start + limit, trace=trace)
             results += more
     first = {r[0]: r for r in results if not r[1]}
     second, cut_again = {}, []
     if retry and first and len(results) == len(todo):      # not after a run cut short: it is red, and out of time
         say(f"test: {len(first)} failed, each once more by itself:")
-        more, cut_again = run_files(root, sorted(first), 1, limit and start + limit, "again ")
+        more, cut_again = run_files(root, sorted(first), 1, limit and start + limit, "again ", trace)
         second = {r[0]: r for r in more}
     unsteady = sorted(f for f, r in second.items() if r[1])
     changed = changed_since(root, since) if unsteady and since is not None else set()

@@ -10,7 +10,8 @@ check, shots, testwin) and read docs/sandbox.md again to find them. This runs th
   4. tests: the changed *_test.py and the tests of the changed files (X_test.py beside X, a test naming the file (from
      another part of the repo its folder too, #6055), or
      one whose "# verify-scans:" line has a glob matching it: a test of every file of a folder, #5150, or whose "# verify-scans-text:" line has a
-     word that is in it: a test of every file that says it, wherever it is, #5972), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
+     word that is in it: a test of every file that says it, wherever it is, #5972), and the nearest of those that open a
+     changed file by CI's list, the rest left to CI (verify_opened.py, #6212), each as check.py runs it (python3 -I, a throwaway home, no desktop variables, no signal bus)
   5. plugin check, when a plugin changed (in a throwaway home, as CI)
   6. sandbox check, when the desktop's config changed (QML, Lua, the bar) or a shot is asked for
   7. app load: each app (plugins/*/app) whose QML the change touches, the kit's through its links too, started
@@ -399,6 +400,7 @@ def main():
     import verify_review   # noqa: E402  (whether a new agent reviews the change, #4823)
     import bench_budget    # noqa: E402  (what an app's load may cost, #5925)
     import gpu_turn        # noqa: E402  (its turn on an Apple Silicon Mac's GPU, #5967)
+    import verify_opened   # noqa: E402  (the tests by what they open, #6212)
     import verify_apps     # noqa: E402  (the apps' windows, which the sandbox doesn't load, #4904)
 
     base = args.base or default_base(root)
@@ -411,12 +413,19 @@ def main():
     # new tests count before they are added to git, which discover() goes by
     all_tests = sorted(set(tests.discover(root)) | {f for f in files if f.endswith("_test.py")})
     todo = all_tests if args.all_tests else related_tests(root, files, all_tests)
+    left, notes = [], []
+    if files and not args.all_tests:
+        listed = verify_opened.load(root)
+        gone = verify_apps.deleted_files(root, base)
+        near, left = verify_opened.pick(listed, [*files, *gone], all_tests, todo)
+        notes = verify_opened.said(listed, near, left, area)
+        todo = sorted({*todo, *near})
     runs = files        # what the runs in the guard go by: none without one
     try:
         guard.check(os.path.realpath(root))
     except guard.Refused as e:
         problems.append(f"no tests, plugin check, sandbox check or app loads: {e}")
-        todo, runs = [], []
+        todo, runs, notes = [], [], []
     try:
         if todo:
             gpu_turn.wait_load()
@@ -447,7 +456,7 @@ def main():
         summary += ", secrets not checked: gitleaks is not installed (sudo dnf install gitleaks)"
     if args.json:
         print(json.dumps({"ok": not findings, "problems": problems, "shots": paths, "files": files,
-                          "commits": commits, "base": base, "tests": todo, "sandbox": bool(use_sandbox), "secrets": scan,
+                          "commits": commits, "base": base, "tests": todo, "tests_left": left, "sandbox": bool(use_sandbox), "secrets": scan,
                           "apps": loaded, "apps_unloaded": dict(unloaded),
                           "review": rv}, indent=1))
     else:
@@ -455,6 +464,8 @@ def main():
             print(line)
         for p in paths:
             print(f"shot: {p}")
+        for line in notes:
+            print(line)
         print(rv["line"])
         print(f"verify: {'ok' if not findings else f'{len(findings)} problem' + ('s' if len(findings) > 1 else '')} ({summary})")
     return 1 if findings else 0
