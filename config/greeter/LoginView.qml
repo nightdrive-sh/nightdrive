@@ -179,8 +179,7 @@ Item {
             source: "FingerIcon.qml"
             onLoaded: {
                 item.color = view.text; item.danger = view.danger; item.glow = view.accent
-                item.misses = view.fingerMisses     // before the binding: old ones are no new miss
-                item.misses = Qt.binding(() => view.fingerMisses)
+                item.misses = Qt.binding(() => view.fingerMisses)   // before shown: the old ones are no new miss
                 item.matched = Qt.binding(() => view.fingerMatched)
                 item.shown = Qt.binding(() => view.promptShown && view.finger !== "")
             }

@@ -65,6 +65,24 @@ ShellRoot {
             fingerMisses: auth.misses
         }
     }
+    // Another screen's view, made after a wrong finger
+    property bool plugged: false
+    property bool pluggedRed: false
+    property bool pluggedSeen: false
+    Loader {
+        id: plug
+        active: root.plugged
+        sourceComponent: LoginView {
+            width: 700; height: 500; intro: false; errorCommand: ["true"]
+            finger: view.finger; fingerMatched: view.fingerMatched; fingerMisses: view.fingerMisses
+        }
+    }
+    function look(it) {
+        for (const k of it.children) {
+            if (k.drawn !== undefined && k.misses !== undefined) { pluggedSeen = k.shown && k.misses > 0; if (k.red) pluggedRed = true }
+            look(k)
+        }
+    }
     function find(it) {
         for (const k of it.children) {
             if (k.drawn !== undefined && k.misses !== undefined) icon = k
@@ -78,8 +96,10 @@ ShellRoot {
         onTriggered: {
             root.find(view)
             const i = root.icon
+            if (auth.misses > 0 && i && !i.red) root.plugged = true
+            if (plug.item) root.look(plug.item)
             const s = JSON.stringify({ icon: i !== null, seen: i ? Math.round(i.opacity * 100) : 0, drawn: i ? i.drawn >= i.drawMs : false,
-                red: i ? i.red : false, matched: i ? i.matched : false, changes: root.changes, misses: auth.misses,
+                red: i ? i.red : false, matched: i ? i.matched : false, changes: root.changes, pluggedSeen: root.pluggedSeen, pluggedRed: root.pluggedRed, misses: auth.misses,
                 opened: root.opened, openedAfter: root.openedAfter, label: Math.round(root.label.mapToItem(view, 0, 0).y),
                 x: i ? Math.round(i.mapToItem(view, i.width / 2, 0).x) : 0, size: i ? i.width : 0 })
             if (s !== root.last) { root.last = s; console.info("STATE" + s) }
@@ -160,6 +180,8 @@ class Icon(unittest.TestCase):
         label = s["label"]                          # the error line has moved it, not the icon
         missed = self.shot("missed")
         self.until(lambda s: not s["red"] and s["seen"] == 100, "waiting again")
+        s = self.until(lambda s: s["pluggedSeen"], "another screen's icon")
+        self.assertFalse(s["pluggedRed"])           # the old miss isn't a new one there
         self.say("match")
         s = self.until(lambda s: s["opened"], "the lock to open")
         self.assertTrue(s["matched"])

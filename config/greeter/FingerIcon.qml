@@ -49,7 +49,8 @@ Item {
     // Drawn anew only when it had gone: back while still fading, it goes on as it was
     onShownChanged: if (shown && opacity === 0) drawing.restart()
     onMatchedChanged: if (matched) { drawing.stop(); drawn = drawMs; red = false }
-    onMissesChanged: if (misses > 0) { red = true; redOver.restart(); shake.restart() }
+    // Only one that comes while it shows: a new screen's icon is given the earlier misses as it is made
+    onMissesChanged: if (misses > 0 && shown) { red = true; redOver.restart(); shake.restart() }
 
     NumberAnimation { id: drawing; target: icon; property: "drawn"; from: 0; to: icon.drawMs; duration: icon.drawMs }
     Timer { id: redOver; interval: icon.redMs; onTriggered: icon.red = false }
