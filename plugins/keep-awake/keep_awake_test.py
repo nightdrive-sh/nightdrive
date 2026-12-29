@@ -35,6 +35,13 @@ echo "$unit" >> "$FAKE/started"
 SIGNALS = """#!/bin/bash
 printf '%s\\n' "$*" >> "$FAKE/signals"
 """
+# The lease's: the first ends at once, with the hold asked again meanwhile for 2 s more
+SLEEP = """#!/bin/bash
+echo "$1" >> "$FAKE/slept"
+[[ -e $FAKE/until ]] && exec %(sleep)s "$1"
+echo $(( $(date +%%s) + 2 )) > "$FAKE/until"
+{ cat "$FAKE/until"; echo "Forge prints Hook"; } > "$FAKE/again" && mv "$FAKE/again" "%(file)s"
+"""
 UNIT = "nightdrive-keep-awake-hold-forge.service"
 
 
@@ -119,20 +126,16 @@ class Holds(unittest.TestCase):
         self.assertEqual((self.status()[1], len(self.lines("started"))), (["Forge prints Cube"], 3))
 
     def test_the_lease_ends_by_itself(self):
+        """Asked again while it waits, it goes on to the new time. The asking is done by its own first sleep, whole at once
+        as hold does it: written from here beside it, the lease could read the file still empty and end (CI, #6214)."""
         self.run_("hold", "forge", "Forge prints Hook")
         path = self.path("run/nightdrive/keep-awake.d/forge")
-
-        def until(seconds):
-            with open(path, "w") as f:
-                f.write("%d\nForge prints Hook\n" % (time.time() + seconds))
-        until(2)
-        p = subprocess.Popen([COMMAND, "lease", "forge"], env=self.env)
-        self.addCleanup(p.wait)
-        self.addCleanup(p.kill)
-        until(5)                                                    # asked again meanwhile
-        time.sleep(3)
-        self.assertIsNone(p.poll())
-        self.assertEqual(p.wait(10), 0)
+        with open(self.path("bin/sleep"), "w") as f:
+            f.write(SLEEP % {"file": path, "sleep": shutil.which("sleep")})
+        os.chmod(self.path("bin/sleep"), 0o755)
+        subprocess.run([COMMAND, "lease", "forge"], env=self.env, check=True, timeout=60)
+        self.assertGreaterEqual(int(time.time()), int(self.lines("until")[0]))
+        self.assertGreater(len(self.lines("slept")), 1)
         self.assertFalse(os.path.exists(path))
         self.assertIn('held:=""', self.lines("signals")[-1])
 
