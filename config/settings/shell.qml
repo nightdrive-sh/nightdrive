@@ -398,6 +398,8 @@ ShellRoot {
         TextPanel { id: asking; c: win.look; behind: content; onClosed: keys.toList() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.of(win.viewed ? win.viewed.view : "") }
         AppToast { id: toast; c: win.look }
+        // Out of a row's own page, as its header's arrow (#6210)
+        AppMouseNav { enabled: content.enabled && !ask.visible; canBack: !!win.innerRow && !win.searching; onBack: if (canBack) win.leave() }
         ClipCopy { id: clip }
     }
 

@@ -354,6 +354,19 @@ ShellRoot {
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
+        // Two fingers to the right, and the mouse's back button: as the arrow in the header (#6210)
+        AppMouseNav {
+            enabled: content.enabled && !preview.visible
+            readonly property bool inTemplate: win.view === "templates" && win.templateOpen
+            readonly property bool inPrint: win.view === "library" && win.pageOpen
+            readonly property bool inGroup: win.view === "library" && !win.pageOpen && library.openGroup !== null
+            canBack: inTemplate || inPrint || inGroup
+            onBack: {
+                if (inTemplate) win.closeTemplate()
+                else if (inPrint) win.closePage()
+                else if (inGroup) { store.closeGroup(); win.toList() }
+            }
+        }
     }
 
     // Where the window is, over a restart, a crash and a reload on save (#5906)

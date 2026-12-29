@@ -46,6 +46,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | Space, ⇧S | While it prints: pause or go on, and stop for good |
 | `w` | Claude watches the print, or stops: before it prints, or while it does. See [Claude watches the print](#claude-watches-the-print) |
 | ⌘, | The printer, the library's folder, the quiet hours and what Claude's watch does |
+| Mouse back, or two fingers to the right on the touchpad | Back to the library from a print, a template or a group |
 
 ![The library, with the first of six prints on the printer](forge-library.jpg)
 

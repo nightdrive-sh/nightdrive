@@ -407,6 +407,8 @@ ShellRoot {
         AppMouseNav {
             id: mouseNav
             enabled: content.enabled           // off while a panel or question is open over the window (behind: content)
+            canBack: win.trail.length > 1
+            canForward: win.ahead.length > 0 && win.rows.indexOf(win.ahead[0]) >= 0
             onBack: win.up()
             onForward: win.forward()
         }

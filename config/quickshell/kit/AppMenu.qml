@@ -219,6 +219,7 @@ Item {
 
     Item {
         id: layer
+        readonly property bool ownsSwipe: true      // no going back under it (AppSwipeNav)
         parent: root.shown && root.over ? root.over : root
         visible: root.shown
         anchors.fill: parent

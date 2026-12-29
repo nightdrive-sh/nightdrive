@@ -1,11 +1,11 @@
 import QtQuick
-import "Swipe.js" as Swipe
+import "kit/Swipe.js" as Swipe
 import "kit/Scroll.js" as Scroll
 
 // Turning the page with two fingers on the touchpad, and with the mouse's wheel (#5652): put it inside a horizontal
 // ListView that shows a page at a time (Front's pages, an article's or book's pages, a PDF's spreads) and turn on
 // turn(d). The page follows the fingers and turns when they lift after a short swipe or a quick flick; a vertical
-// scroll doesn't turn it (the rule: Swipe.js). A wheel's notch turns a page, either axis.
+// scroll doesn't turn it (the rule: the kit's Swipe.js). A wheel's notch turns a page, either axis.
 // A MouseArea over the list, not a WheelHandler: a WheelHandler at rest isn't given an event off its orientation (a
 // vertical one, the old handler here, no purely sideways swipe; a horizontal one no wheel notch down, nor the
 // touchpad's zero ScrollBegin), and those went to the ListView's own wheel scrolling, which turned the page only once
@@ -15,6 +15,7 @@ MouseArea {
     id: h
     required property ListView listView
     signal turn(int d)
+    readonly property bool ownsSwipe: true      // not the window's back and forward here (the kit's AppSwipeNav)
 
     parent: listView                // the Flickable itself, over its content, not in the content that moves
     anchors.fill: parent

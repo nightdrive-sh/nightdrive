@@ -586,5 +586,5 @@ FloatingWindow {
     AppToast { id: toast; c: win.look }
     DropLabel { id: dropLabel; app: win; c: win.look }       // Move or Copy, as files are dragged over a folder
     // The mouse's back and forward buttons: the folders before and after, as ⌥← ⌥→ (#4947)
-    AppMouseNav { enabled: content.enabled; onBack: win.back(); onForward: win.forward() }
+    AppMouseNav { enabled: content.enabled; canBack: win.history.length > 0; canForward: win.future.length > 0; onBack: win.back(); onForward: win.forward() }
 }

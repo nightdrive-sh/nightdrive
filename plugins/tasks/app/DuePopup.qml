@@ -88,6 +88,7 @@ Item {
     }
 
     Item {
+        readonly property bool ownsSwipe: true      // no going back under it (the kit's AppSwipeNav)
         parent: root.shown && root.over ? root.over : root
         visible: root.shown
         anchors.fill: parent

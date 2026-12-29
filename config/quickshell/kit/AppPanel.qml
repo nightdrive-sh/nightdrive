@@ -24,6 +24,7 @@ Rectangle {
     default property alias content: column.data
     property Item behind: null
     property bool bare: false
+    readonly property bool ownsSwipe: true      // no going back under it (AppSwipeNav)
     readonly property real fullHeight: card.fullHeight
     readonly property Item box: card    // the card itself: Tasks frames it while a drop would go into it (TextDrop)
     signal outsideTapped()

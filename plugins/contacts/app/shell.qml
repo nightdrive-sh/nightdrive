@@ -496,6 +496,8 @@ ShellRoot {
             ]
         }
         AppToast { id: toast; c: win.look }
+        // Two fingers to the right, and the mouse's back button: as the arrow in the header (#6210)
+        AppMouseNav { enabled: content.enabled; canBack: win.onePane && win.cardOpen && !win.editing; onBack: if (canBack) win.closeCard() }
     }
     // Where the window is, over a restart, a crash and a reload on save (#5906, #4178), and a contact being edited, over
     // anything (#5048)

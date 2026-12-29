@@ -293,7 +293,7 @@ ShellRoot {
                 c: win.look; win: win
             }
             NowPlaying { id: now_; z: 2; c: win.look; win: win; open: win.nowOpen }
-            AppMouseNav { onBack: { if (win.nowOpen) win.nowOpen = false; else win.back() } }
+            AppMouseNav { canBack: win.nowOpen || places.trail.length > 0; onBack: { if (win.nowOpen) win.nowOpen = false; else win.back() } }
         }
 
         PodMenu { id: menu_; c: win.look; win: win }

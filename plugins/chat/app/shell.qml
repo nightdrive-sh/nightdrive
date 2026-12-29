@@ -548,6 +548,18 @@ ShellRoot {
         AppLinkMenu { id: linkMenu; c: win.look; onCopied: toast.show("Copied the address") }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
+        // Two fingers to the right, and the mouse's back button: as the arrow in the header (#6210)
+        AppMouseNav {
+            enabled: content.enabled
+            readonly property bool finding: store.view === "find" && (findView.page !== "find" || findView.onNet !== "")
+            canBack: panes.main && (store.view === "search" || finding || panes.onePane)
+            onBack: {
+                if (!canBack) return
+                if (store.view === "find") findView.up()
+                else if (store.view === "search") messageSearch.back()
+                else win.toSide()
+            }
+        }
 
         Component.onCompleted: Qt.callLater(welcome.focusNow)
     }

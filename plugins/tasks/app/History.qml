@@ -14,7 +14,8 @@ QtObject {
     property bool stepping: false       // a step's own changes aren't new places
     signal moved()                      // places or at changed (ViewKeep keeps them, #4011)
 
-    readonly property bool canBack: at > 0
+    readonly property bool canBack: next(-1) >= 0
+    readonly property bool canForward: next(1) >= 0
 
     function here() {
         const v = app.view
@@ -49,10 +50,15 @@ QtObject {
 
     function back() { step(-1) }
     function forward() { step(1) }
-    function step(d) {
+    // The place a step that way comes to: its index, -1 for none
+    function next(d) {
         let i = at + d
         while (i >= 0 && i < places.length && !exists(places[i])) i += d
-        if (i < 0 || i >= places.length) return false
+        return i < places.length ? i : -1
+    }
+    function step(d) {
+        const i = next(d)
+        if (i < 0) return false
         at = i
         go(places[i])
         moved()

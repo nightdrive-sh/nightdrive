@@ -17,6 +17,7 @@ screen and the controller.
 | `B` | Xbox button held | [Big Picture](#big-picture) |
 | `M` | Y (PlayStation: triangle) | Game Mode while playing, on or off |
 | `Esc` | B | Back from a page; close |
+| Mouse back, or two fingers to the right on the touchpad | | Back from a page |
 | | Xbox button again | Close |
 
 - **Your games:** Steam's and every app whose category is Game, a Flatpak game too.

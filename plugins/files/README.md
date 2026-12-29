@@ -21,7 +21,7 @@ new window on the workspace you are on.
 | `gg` `G`, Home End | First, last |
 | ⌥ + a letter | The first name starting with it, and again the next one; letters typed quickly one after another are a longer start (⌥`r` `e` `p`: Report). In the filter's field ⌥ types its characters |
 | ⌥← ⌥→ (⌃⌘← ⌃⌘→) | Back, forward |
-| Mouse back, forward | Back, forward, as ⌥← ⌥→ |
+| Mouse back, forward, or two fingers sideways on the touchpad | Back, forward, as ⌥← ⌥→ |
 | `~` `gh` `gd` | Home, home, Downloads |
 | ⌘L | Go to a folder by its path |
 | ⌘K | Go to a place in the sidebar (a folder, a bookmark, a disk, the trash) or a folder this window was in lately: type a few letters of its name, ⏎ |

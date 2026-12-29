@@ -8,6 +8,7 @@ import qs
 Rectangle {
     id: root
     required property QtObject c
+    readonly property bool ownsSwipe: true      // no going back under it (AppSwipeNav)
     property var groups: []             // [{ title, keys: [[key, what], …] }, …]
     // The keys stay their size, as small ones are hard to read. In a wide window the groups go into side-by-side columns,
     // in their order and never split, balanced in height: two when two show them all (a card wider than tall), else the

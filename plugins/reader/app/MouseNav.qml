@@ -1,9 +1,9 @@
 import QtQuick
 import qs.kit
 
-// The mouse's back and forward buttons (#5461, the kit's AppMouseNav): back does what Esc does where the window is,
+// The mouse's back and forward buttons and two fingers sideways (#5461, the kit's AppMouseNav): back does what Esc does where the window is,
 // forward goes again to where back came from. Reader keeps no history, so forward remembers only the last step back,
-// and only while the window is still where that step left it: anything else opened meanwhile drops it.
+// and only while the window is still where that step left it: anything else opened meanwhile drops it. Over pages that turn sideways the fingers turn them instead (PageSwipe).
 AppMouseNav {
     id: nav
     required property var app       // shell.qml's window
@@ -20,6 +20,9 @@ AppMouseNav {
         if (app.book) return "book:" + app.book.id
         return "source:" + app.sourceKey + (app.fromFeeds ? ":fromFeeds" : "")
     }
+
+    canBack: !!(app.reading || app.book || app.feedsPage || app.fromFeeds)
+    canForward: !!ahead && ahead.at === place()
 
     onBack: {
         let go = null

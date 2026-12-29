@@ -6,7 +6,7 @@ page set while it springs back stays: a WheelHandler at rest wasn't given an eve
 vertical one no purely sideways swipe), which went to the ListView's own scrolling, so a swipe turned the page only
 past half its width.
 
-Swipe.js and PageSwipe.qml run in Quickshell (offscreen) in a horizontal ListView as Pages.qml's; the touchpad's events
+The kit's Swipe.js and PageSwipe.qml run in Quickshell (offscreen) in a horizontal ListView as Pages.qml's; the touchpad's events
 are fed to PageSwipe.feed and lift with their times (a test can't send pixelDelta), the wheel's are sent with QtTest's
 mouseWheel. The results come back as JSON."""
 
@@ -24,7 +24,7 @@ RUNNER = """
 import QtQuick
 import QtTest
 import Quickshell
-import "Swipe.js" as S
+import "kit/Swipe.js" as S
 ShellRoot {
     id: root
     property var out: ({})
@@ -131,7 +131,7 @@ class SwipeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
-            for name in ("PageSwipe.qml", "Swipe.js", "kit"):
+            for name in ("PageSwipe.qml", "kit"):
                 (Path(tmp) / name).symlink_to(HERE / name)
             shell = Path(tmp) / "shell.qml"
             shell.write_text(RUNNER)

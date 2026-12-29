@@ -10,6 +10,9 @@ are in [The top bar](top-bar.md).
 - **Background apps**: ⌘W only hides chat apps and the music player, so they keep running. Their shortcut brings them
   straight back, as does a click on their notification, and ⌘Q quits them. A new message doesn't pop them up on its own.
   Settings › Apps › In the background picks which apps (a web app, say), Nightdrive's own list too.
+- **Back and forward with two fingers**: in Nightdrive's apps a swipe sideways on the touchpad goes back (to the right)
+  and, where the app remembers it, forward (to the left), as in a browser. An arrow at the window's edge shows when to let
+  go. Reader's pages and Photos' pictures turn with the same swipe instead.
 - **A fullscreen window** (a game) isn't closed by a stray key: ⌘W or ⌘Q asks you to press it again within 2 seconds.
 - **Tabs**: ⌘⇧G makes a window a group. Hiding, closing or moving a tab takes only that tab; the rest stay.
 - **The drawer**: ⌘⇧D puts the window in it, and in the drawer sends it back to the workspace and place it came from. A

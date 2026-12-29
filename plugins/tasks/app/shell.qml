@@ -173,10 +173,13 @@ ShellRoot {
         readonly property var places: history          // TasksIpc's step
         // Not while a field with words in it has the keys (⌥← moves in it), nor while the note is being changed. What is
         // written stays with its task or project either way (ClaudeThread.drafts, TaskPage.noteDrafts, #4764)
-        function stepHistory(d) {
-            if (taskPage.writing) return
+        readonly property bool canStep: {
+            if (taskPage.writing) return false
             const f = keyRoot.Window.activeFocusItem
-            if (f && typeof f.text === "string" && f.text.length && !taskList.searchBar.typing) return
+            return !(f && typeof f.text === "string" && f.text.length && !taskList.searchBar.typing)
+        }
+        function stepHistory(d) {
+            if (!canStep) return
             if (d < 0) history.back(); else history.forward()
         }
         onShownChanged: { markSet.prune(); repick(pickedId, current) }
@@ -378,8 +381,12 @@ ShellRoot {
                         pmPane.letGo(point.scenePosition)
                     } else Qt.callLater(() => taskDrag.lost(reorder))       // after the row's own drop
                 }
-                // The mouse's back and forward buttons: the history, as ⌥← ⌥→ (the kit's, #4947)
-                AppMouseNav { onBack: win.stepHistory(-1); onForward: win.stepHistory(1) }
+                // The mouse's back and forward buttons, and two fingers sideways: the history, as ⌥← ⌥→ (the kit's, #4947, #6210)
+                AppMouseNav {
+                    enabled: !win.covered()
+                    canBack: win.canStep && history.canBack; canForward: win.canStep && history.canForward
+                    onBack: win.stepHistory(-1); onForward: win.stepHistory(1)
+                }
             }
 
             Sidebar {

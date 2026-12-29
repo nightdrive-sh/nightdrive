@@ -208,6 +208,7 @@ FloatingWindow {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onActiveChanged: if (active) taskPage.letGo(point.scenePosition)
             }
+            AppMouseNav { enabled: !tw.panelled; canBack: tw.trail.length > 0 && !taskPage.writing; onBack: if (canBack) tw.back() }
         }
 
         OpenPage {

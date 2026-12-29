@@ -36,6 +36,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | ⌘J | Claude beside the list, the keys in its field; again, hide it (below) |
 | ⌘⇧N | New folder of your own in the account shown (New folder under the folders too) |
 | ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good). Mail that comes while it asks stays |
+| Mouse back, or two fingers to the right on the touchpad | Narrow window: back to the threads |
 
 - **Every move on the server too,** so your phone sees it.
 - **Notes of your own** under a message ("paid 22.12."), only on your own computers; the search finds the thread by them.

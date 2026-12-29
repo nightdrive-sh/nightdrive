@@ -328,6 +328,8 @@ ShellRoot {
         }
 
         AppToast { id: toast; c: win.look }
+        // Two fingers to the right, and the mouse's back button: from the game's page to the covers, never out (#6210)
+        AppMouseNav { canBack: win.onPage; onBack: if (canBack) win.back() }
     }
 
     // Where the window is, over a restart, a crash and a reload on save (#5906)

@@ -13,7 +13,7 @@ What takes up the space on your disk, folder by folder, biggest first: a bar sho
 | `Enter` → or `l` | Open the folder (on a file: show it in Files) |
 | ← `h` ⌫ or `Esc` | Up a folder; at the top of the scan ← and `h` go to the sidebar, where ↑ ↓ `j` `k` move, `Enter` → `l` `o` open the place picked and ← `h` `Esc` come back |
 | `Tab` ⇧Tab | Between the sidebar and the list |
-| Mouse back, forward | Up a folder; down again into the one you came up from |
+| Mouse back, forward, or two fingers sideways on the touchpad | Up a folder; down again into the one you came up from |
 | `gg` `G`, Home End | First, last |
 | `o` | Show in Files |
 | `c` or ⌘C | Copy the path |

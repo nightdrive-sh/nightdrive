@@ -29,6 +29,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | `Space` ⇧Space | Scroll the note |
 | ⌘J | Claude beside the note, the keys in its field; again, hide it |
 | ⌘B | Hide or show the sidebars (while writing: bold) |
+| Mouse back, or two fingers to the right on the touchpad | Narrow window: back to the notes |
 
 - **Plain files:** a note is any `.md` file in `~/Notes`, its title its first heading.
 - **Your folders and #tags** on the left: pick one for its notes.

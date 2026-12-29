@@ -1,6 +1,6 @@
 .pragma library
-// A two-finger page swipe's rule (#5652), for PageSwipe.qml: pure functions over plain numbers, so swipe_test.py can
-// check them. Distances are content pixels (the touchpad's pixelDelta × Scroll.js's touchScale, as the lists scroll).
+// A two-finger sideways swipe's rule (#5652), for Reader's PageSwipe.qml (a page turned) and AppSwipeNav.qml (back and
+// forward, #6210): pure functions over plain numbers, so Reader's swipe_test.py and swipenav_test.py can check them. Distances are content pixels (the touchpad's pixelDelta × Scroll.js's touchScale, as the lists scroll).
 //
 // - The first few pixels decide what the gesture is: sideways enough and it is a page swipe, else a scroll, which
 //   leaves the page alone until the fingers lift (a vertical scroll's sideways drift never turns it).

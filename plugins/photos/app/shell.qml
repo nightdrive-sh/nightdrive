@@ -279,7 +279,7 @@ ShellRoot {
             onAnswered: ok => { const f = then; then = null; win.keysBack(confirm); if (ok && f) f() }
         }
         AppToast { id: toast; c: win.look }
-        AppMouseNav { enabled: viewer.open; onBack: viewer.close() }
+        AppMouseNav { enabled: viewer.open; swipe: false; onBack: viewer.close() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
     }
 

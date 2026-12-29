@@ -116,6 +116,7 @@ their networks, channels and reserved names the first time Chat opens, without a
 | `w` | Users: show, hide |
 | PgUp PgDn | Scroll the conversation |
 | ⌘End, or `End` with nothing written | The conversation's latest line, as the round ↓ does; it shows while you read back, with how many lines are below |
+| Mouse back, or two fingers to the right on the touchpad | Back from the messages found or another network; narrow window: to the channels |
 
 ⌘J and the window's top right corner are kept for Chat's Claude, to come.
 
