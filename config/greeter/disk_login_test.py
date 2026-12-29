@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOOT_LOCK = os.path.join(HERE, "../hypr/scripts/boot-lock")
@@ -39,6 +40,11 @@ class Base(unittest.TestCase):
         for name, value in (("PENDING", self.pending), ("RUNTIME", self.dir), ("SESSION_S", 5), ("TAKEN_S", 0.3)):
             self.addCleanup(setattr, dl, name, getattr(dl, name))
             setattr(dl, name, value)
+        # In CI the tests are root in name only (.github/ci/guard.py), and the kernel refuses such a root setgroups. The
+        # helper is right to stop there, so only the call is made up here; AsUserTest holds what it is called with (#6245)
+        groups = mock.patch.object(os, "setgroups")
+        groups.start()
+        self.addCleanup(groups.stop)
         self.ask, self.open = (os.path.join(self.runtime, n) for n in (dl.ASK, dl.OPEN))
 
     def touch(self, path):
@@ -145,6 +151,42 @@ class HelperTest(Base):
         if "Joined" not in r.stderr:
             self.skipTest("no kernel keyring here")
         self.assertEqual(r.stdout.split(), ["1", "True"], r.stderr)   # 126: ENOKEY, not EKEYREVOKED
+
+
+class AsUserTest(Base):
+    """Root's rights are given up whole before the user's folder is written, whoever runs the tests (#6245)"""
+    def setUp(self):
+        super().setUp()
+        self.calls = mock.Mock()
+        for name, value in (("geteuid", 0), ("getegid", 0), ("getgroups", [0, 7])):
+            self.replace(name, mock.Mock(return_value=value))
+        for name in ("setgroups", "setegid", "seteuid"):
+            self.replace(name, getattr(self.calls, name))
+        self.user = mock.Mock(pw_uid=1234, pw_gid=5678)
+
+    def replace(self, name, by):
+        patch = mock.patch.object(os, name, by)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_groups_go_first_and_all_comes_back(self):
+        with self.assertRaises(KeyError), dl.as_user(self.user):
+            self.assertEqual(self.calls.mock_calls,
+                             [mock.call.setgroups([]), mock.call.setegid(5678), mock.call.seteuid(1234)])
+            self.calls.reset_mock()
+            raise KeyError      # an error in there gives root its rights back too
+        self.assertEqual(self.calls.mock_calls,
+                         [mock.call.seteuid(0), mock.call.setegid(0), mock.call.setgroups([0, 7])])
+
+    def test_no_answer_when_a_right_cant_be_given_up(self):
+        for name in ("setgroups", "setegid", "seteuid"):
+            with self.subTest(name):
+                self.touch(self.ask)
+                getattr(self.calls, name).side_effect = PermissionError
+                with self.assertRaises(PermissionError):
+                    dl.run(self.me, Keys(1), lambda *_: True, lambda: None)
+                self.assertFalse(os.path.exists(self.open) or os.path.exists(self.pending))
+                getattr(self.calls, name).side_effect = None
 
 
 class BootLockTest(Base):
