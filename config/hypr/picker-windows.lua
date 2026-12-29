@@ -6,10 +6,10 @@
 -- picker is as large as SIZE, no larger than that window less MARGIN on each side, never under MIN: the same as
 -- pickrun.py's geometry(). With no such window it is centred on the screen.
 --
--- While the picker is on (`files picker on` made its portal folder), the apps started here ask the portal for their
--- Open and Save window even where they wouldn't by themselves: GTK 4 (zenity: Nightdrive's own pickers, Ferry) with
--- GDK_DEBUG=portals, GTK 3 and Firefox with GTK_USE_PORTAL=1. picker-setup sets the same in the running Hyprland
--- (hyprctl eval), as hypr/scripts/region does LC_TIME; apps already running keep what they had.
+-- While the picker is on (its portal folder is there, and not `files picker off`'s flag), the apps started here ask the
+-- portal for their Open and Save window even where they wouldn't by themselves: GTK 4 (zenity: Nightdrive's own pickers,
+-- Ferry) with GDK_DEBUG=portals, GTK 3 and Firefox with GTK_USE_PORTAL=1. picker-setup sets the same in the running
+-- Hyprland (hyprctl eval), as hypr/scripts/region does LC_TIME; apps already running keep what they had.
 
 local CLASS  = "nightdrive-picker"
 local SIZE   = { w = 1000, h = 680 }
@@ -17,9 +17,12 @@ local MIN    = { w = 420, h = 360 }
 local MARGIN = 40
 
 local data = os.getenv("XDG_DATA_HOME") or (os.getenv("HOME") .. "/.local/share")
-local on = io.open(data .. "/nightdrive/portals/nightdrive.portal")
-if on then
-    on:close()
+local function there(name)
+    local f = io.open(data .. "/nightdrive/" .. name)
+    if f then f:close() end
+    return f ~= nil
+end
+if there("portals/nightdrive.portal") and not there("picker-off") then
     local debug = os.getenv("GDK_DEBUG") or ""
     if not debug:find("portals", 1, true) then hl.env("GDK_DEBUG", debug == "" and "portals" or debug .. ",portals") end
     hl.env("GTK_USE_PORTAL", "1")

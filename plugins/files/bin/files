@@ -92,6 +92,7 @@ enable() {
   # refresh of the apps' list that entry_add does
   entry_add "${DESKTOP_ID%.desktop}" >/dev/null         # its sync-apps names Nautilus "Files (Nautilus)" meanwhile
   "$DEFAULT_APPS" set files "$DESKTOP_ID"
+  "$APP_DIR/lib/picker-setup" apply || true             # the apps' Open and Save window, from the next login
   echo "Files opens folders now (Hyper F too), and shows the files other apps point to."
 }
 
@@ -102,6 +103,7 @@ disable() {
   "$APP_DIR/lib/archive_default.py" off || true
   rm -f "$data/dbus-1/services/$DBUS_NAME.service"
   entry_remove "${DESKTOP_ID%.desktop}"
+  "$APP_DIR/lib/picker-setup" apply || true             # GTK's Open and Save window at once, the choice kept
   echo "Files is out of the desktop's apps; folders open in ${FALLBACK%.desktop} again."
 }
 
@@ -116,7 +118,7 @@ Usage: files [PATH | command]
   extract FILE…  an archive unpacked beside itself in a new window, as ⏎ on it does (other apps' archives)
   enable         Files among the desktop's apps, as the one that opens folders (the installer)
   disable        take it away again: folders open in Nautilus
-  picker on|off  Files as the apps' Open and Save window, or GTK's again; picker remove, status [--json]
+  picker on|off  Files as the apps' Open and Save window (the default), or GTK's; picker remove, status [--json]
   pick [--folder] [START]  Files' Open window for a script: the paths picked, one a line (exit 1 cancelled,
                  2 no window); --multiple, --title T, --accept LABEL, --json
   chat …         Claude beside the files (lib/files_chat.py): can, say, show, stop, new, and its tools

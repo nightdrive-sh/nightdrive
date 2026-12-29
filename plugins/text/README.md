@@ -10,7 +10,7 @@ file, a CSV or a script as much at home as a list. It opens at once from Files, 
 | Keys | |
 | --- | --- |
 | Ctrl `?` | Text's keys (`?` alone is a character to type) |
-| ⌘O | Open files (the desktop's Open window: Files' when `files picker on`) |
+| ⌘O | Open files (the desktop's Open window: Files', unless `files picker off`) |
 | ⌘N (n with no file open) | New untitled file, at once: where it goes is asked on its first ⌘S |
 | ⌘S | Save; changed elsewhere meanwhile: keep yours |
 | ⌘⇧W | Close the file (asks if it isn't saved) |

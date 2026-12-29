@@ -38,6 +38,29 @@ class AppsPage(appscase.Apps):
         w.says("cat ~/called | grep -c 'openLevel swsearch'", "1")
         w.says("cat ~/called | grep -c 'setQuery email'", "1")
 
+    def test_files_as_the_open_and_save_window(self):
+        """`files picker` behind the row (#6226), played here: a change never restarts the portal, and the row says when
+        it counts. Without Files (the other tests) there is no row."""
+        files = """#!/bin/sh
+echo "$*" >> "$HOME/picker.asked"
+case "$*" in
+  "picker on --no-restart") rm -f "$HOME/picker-off" ;;
+  "picker off") : > "$HOME/picker-off" ;;
+  *) if [ -e "$HOME/picker-off" ]; then p=off w=false; else p=on w=true; fi
+     echo "{\\"picker\\": \\"$p\\", \\"files\\": true, \\"waits\\": $w, \\"failed\\": false}" ;;
+esac
+"""
+        w = Window(self, {"files": files})
+        last = len(self.open("default-apps", 9, w)[1]["rows"]) - 1
+        w.app.press(*["Down"] * last)
+        w.shows("From the next login")
+        w.app.press("Return")
+        w.shows("GTK’s window opens instead")
+        w.says("grep -c '^picker off$' ~/picker.asked", "1")
+        w.app.press("Return")
+        w.shows("From the next login")
+        w.says("grep -c '^picker on --no-restart$' ~/picker.asked", "1")
+
     def test_a_browser_change_that_moves_web_apps_is_no_failure(self):
         """#6190: the web apps' line was shown as why the change failed, though it went well."""
         w = Window(self, {"brave-origin": "#!/bin/sh\n", "notify-send": '#!/bin/sh\necho "$@" >> "$HOME/notified"\n'})

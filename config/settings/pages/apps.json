@@ -4,7 +4,7 @@
   "words": "applications programs",
   "sections": [
     { "name": "", "rows": [
-      {"id": "default-apps", "name": "Default apps", "glyph": "layout-grid", "words": "browser email files editor terminal photos video music pdf open with"},
+      {"id": "default-apps", "name": "Default apps", "glyph": "layout-grid", "words": "browser email files editor terminal photos video music pdf open with save window dialog picker"},
       {"id": "app-shortcuts", "name": "App shortcuts", "glyph": "keyboard", "words": "keyboard hyper caps lock keys keybindings hotkeys"},
       {"id": "startup", "name": "Startup", "glyph": "rocket", "words": "login autostart open start"},
       {"id": "background-apps", "name": "In the background", "glyph": "square-stack", "note": "⌘W hides them, and they keep running", "words": "keep running hide close tray minimize"},

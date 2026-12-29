@@ -117,7 +117,7 @@ class RoundTrip(unittest.TestCase):
         backend when gtk); their answers as text."""
         fake = f"{sys.executable} -c \"$FAKE_GTK\" & " if gtk else ""
         script = f"{fake}{sys.executable} {HERE / 'portal.py'} & {sys.executable} -c \"$CLIENT\"; kill $(jobs -p)"
-        env = dict(os.environ, PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}", XDG_RUNTIME_DIR=str(self.tmp),
+        env = dict(os.environ, PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}", XDG_RUNTIME_DIR=str(self.tmp), HOME=str(self.tmp),
                    XDG_DATA_HOME=str(self.tmp / "data"),
                    CLIENT=CLIENT, FAKE_GTK=FAKE_GTK, CALLS=json.dumps(calls), GIO_USE_VFS="local",
                    NAMES=json.dumps([portal.BUS_NAME] + ([pickgtk.GTK_NAME] if gtk else [])),
@@ -144,10 +144,14 @@ class RoundTrip(unittest.TestCase):
         self.assertEqual(hung, "(0, {'uris': ['file:///gtk/OpenFile/']})")
 
     def test_off_hands_every_request_to_gtk(self):
-        (self.tmp / "data" / "nightdrive").mkdir(parents=True)
-        (self.tmp / "data" / "nightdrive" / "picker-off").touch()
-        ok, = self.calls(("SaveFile", "ok", {"current_name": "y.txt", "current_folder": "/srv"}), gtk=True)
-        self.assertEqual(ok, "(0, {'uris': ['file:///gtk/SaveFile/y.txt']})")
+        """`files picker off`'s flag, and Files turned off (nightdrive plugins off files)"""
+        for flag in ("data/nightdrive/picker-off", ".local/state/nightdrive/plugins-off/files"):
+            with self.subTest(flag):
+                (self.tmp / flag).parent.mkdir(parents=True)
+                (self.tmp / flag).touch()
+                ok, = self.calls(("SaveFile", "ok", {"current_name": "y.txt", "current_folder": "/srv"}), gtk=True)
+                self.assertEqual(ok, "(0, {'uris': ['file:///gtk/SaveFile/y.txt']})")
+                (self.tmp / flag).unlink()
 
 
 BUS_CONF = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"

@@ -9,7 +9,7 @@ SettingsPage {
     id: page
     function read() {
         installed.read(); login.read(); background.read()
-        defaults.read(); keys.read(); plugins.read(); firefox.read()
+        defaults.read(); picker.read(); keys.read(); plugins.read(); firefox.read()
         Home.prefs.read()
         if (inside === "home-assistant") Home.refresh()
     }
@@ -21,6 +21,7 @@ SettingsPage {
     LoginApps { id: login; onFailed: why => page.said(why, true); onLoadedChanged: page.settle() }
     BackgroundApps { id: background; onFailed: why => page.said(why, true); onListedChanged: if (!page.settled) page.settle() }
     DefaultApps { id: defaults; onFailed: why => page.said(why, true) }
+    PickerPrefs { id: picker; onFailed: why => page.said(why, true) }
     AppKeyPrefs { id: keys; onWritten: (job, error) => { if (error || job) page.said(error || job, error !== "") } }
     PluginList { id: plugins; onFailed: why => page.said(why, true) }
     FirefoxPrefs { id: firefox; onFailed: why => page.said(why, true) }
@@ -56,6 +57,9 @@ SettingsPage {
         value: k.current ? k.current.id : undefined, text: k.current ? k.current.name : "None",
         options: k.apps.map(a => ({ id: a.id, name: a.name, icon: a.icon })).concat([{ id: "more", name: "Find more to install…", glyph: "arrow-up-right", line: k.apps.length > 0 }]),
         pick: id => { if (id === "more") findMore(k); else if (!k.current || id !== k.current.id) defaults.set(k.key, id) } }))
+        // Not a kind of file, but the same question: whose window the apps open to pick one
+        .concat(picker.there ? [{ id: "open-save", name: "Files as the Open and Save window", glyph: "folder-open",
+            note: picker.note || undefined, wraps: true, on: picker.on, set: on => picker.set(on) }] : [])
 
     // A key in use, by its app; its page changes either. The row is the key's: moved, it goes, or has its default again
     function shortcut(k) {

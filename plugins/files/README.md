@@ -92,8 +92,8 @@ a while: the first show at once, and Esc stops. Until then the menu has no row f
 
 ## Open and Save
 
-Files can be the apps' Open and Save window, in place of GTK's: `files picker on` (`off` gives GTK's back, `status`
-says which, `remove` takes Files out of the portal).
+Files is the apps' Open and Save window, in place of GTK's, from the first login after it is installed. `files picker
+off` gives GTK's back, as does Settings › Apps › Default apps; `on` brings Files' again and `status` says which it is.
 
 It is Files as it is, keys, sidebar and preview, with a bar at the foot: Save's name (picked without its
 ending; a name that is there asks before replacing it, a folder's name goes into it), the app's file types (⌘T, or the
@@ -106,8 +106,8 @@ another window or screen takes the keyboard there, and a click back on the picke
 
 - **Which apps:** Brave, Chromium and Flatpak apps, and while it is on GTK apps and Firefox too; Qt apps and LibreOffice draw their own.
 - **A save never hangs:** when Files' window doesn't come up in 5 s, or closes without an answer, GTK's opens with the same request.
-- **Turning it on** restarts the desktop's portal once, which stops screen sharing: it asks first.
-- **No root needed,** and `remove` takes it away.
+- **On every machine:** the choice, on or off, goes along with [`nightdrive sync`](../../docs/sync.md).
+- **From the next login:** an install, an update, a sync or Settings never stops your screen sharing. `files picker on` in a terminal takes it into use at once: it restarts the desktop's portal, which stops screen sharing, and asks first.
 
 ## The earlier file manager
 
@@ -157,8 +157,9 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
 ### The Open and Save window
 
 - **Which apps:** those that ask the desktop's portal get it: Brave and Chromium, Flatpak apps. While it is on, apps started from then on ask it too: GTK 4 (zenity: Nightdrive's own pickers, Ferry) through `GDK_DEBUG=portals`, GTK 3 and Firefox through `GTK_USE_PORTAL=1`; apps already open keep GTK's until they start again, the launcher's until a new login. Qt apps and LibreOffice draw their own.
-- **Turning it on:** the first `on`, and `remove`, start the desktop's portal (xdg-desktop-portal) again, which cuts what is open on it: screen sharing stops, and Lan Mouse gives the mouse and keyboard back. They list those apps first and ask (`--yes` to go ahead without a terminal). `off` and `on` after that are instant: when off, Files' backend hands each request to GTK's window.
-- **How it is installed:** it is a folder of the user's (`~/.local/share/nightdrive/portals`), named to xdg-desktop-portal by a drop-in of its unit. `remove` takes them away. `lib/portal-try` tries it first on a portal of its own, leaving the desktop's as it is.
+- **At once, by hand:** `on` before the login that takes it into use, and `remove`, start the desktop's portal (xdg-desktop-portal) again, which cuts what is open on it: screen sharing stops, and Lan Mouse gives the mouse and keyboard back. They list those apps first and ask (`--yes` to go ahead without a terminal). Otherwise `off` and `on` are instant: when off, Files' backend hands each request to GTK's window.
+- **How it is installed:** it is a folder of the user's (`~/.local/share/nightdrive/portals`), named to xdg-desktop-portal by a drop-in of its unit. They are looked over at each login and update, so a portal package installed later is found; another desktop (Plasma) keeps its own choices. `remove` takes them away and counts as off. `lib/portal-try` tries it first on a portal of its own, leaving the desktop's as it is.
+- **A portal that doesn't work with it** at a login is put back as it was within about a minute, and apps have GTK's window. `files picker status` says so. It is tried again once the portal's packages or Nightdrive's part change, or with `files picker on`.
 
 ## In a terminal
 
@@ -166,7 +167,7 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
     files ~/Projects             # a folder in a new window; a file shows in its folder, picked
     files enable                 # Files opens folders for the desktop (the installer runs it)
     files disable                # folders open in the desktop's earlier file manager again
-    files picker on              # Files as the apps' Open and Save window (off: GTK's again; remove; status [--json])
+    files picker off             # GTK's Open and Save window in the apps (on: Files' again; remove; status [--json])
     files pick --folder ~/Projects/  # Files' Open window for a script: the picked paths out, one a line (exit 1 cancelled,
                                  # 2 no window); a path without the / is shown picked; --multiple, --title, --accept, --json
 

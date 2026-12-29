@@ -25,6 +25,8 @@ APPLY = {
     "region.json": [os.path.join(HERE, "region"), "apply"],
     # hypridle reads its times only at start
     "idle.json": [os.path.join(HERE, "idle"), "restart"],
+    # Files as the Open and Save window: put in place for the next login, or off at once. Never a restart of the portal
+    "files.json": [os.path.join(ROOT, "plugins/files/lib/picker-setup"), "apply"],
     # the plugins turned on and off to match (their units, bar modules and keys)
     "plugins.json": [os.path.join(ROOT, "bin/nightdrive"), "plugins", "apply"],
 }

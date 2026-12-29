@@ -88,9 +88,16 @@ function NightdriveLocked()
     -- PATH: Hyprland imports it too, but not for sure after path.lua has added the user's own commands (#5984).
     -- A fresh login id beside the bus's kept states (config/signals/states_file.py): a runtime dir that outlived the last
     -- session (linger, an ssh session) keeps its states, and the bus then knows they are another login's (#4943)
-    hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd XDG_SESSION_TYPE PATH; "
+    -- Files' Open and Save window (`files picker`): put in place before the portal can start, as it reads its backends only
+    -- then, and looked at once it has (timeout: the session never waits for it long)
+    -- The display and Hyprland's own names with them: Hyprland imports them by itself, but not for sure before the portal
+    -- and Files' backend start below, and a nested one (the sandbox) not at all (#6226)
+    hl.exec_cmd("sh -c 'dbus-update-activation-environment --systemd XDG_SESSION_TYPE PATH WAYLAND_DISPLAY "
+        .. "XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE; "
         .. "mkdir -m 700 -p \"$XDG_RUNTIME_DIR/nightdrive\" && cat /proc/sys/kernel/random/uuid > \"$XDG_RUNTIME_DIR/nightdrive/login\"; "
-        .. "exec systemctl --user restart nightdrive-session.target'")
+        .. "files=\"$HOME/.local/bin/files\"; [ -x \"$files\" ] && timeout 20 \"$files\" picker login; "
+        .. "systemctl --user restart nightdrive-session.target; "
+        .. "[ ! -x \"$files\" ] || exec \"$files\" picker guard'")
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/wallpaper restore")   -- swaybg with the remembered wallpaper (change: launcher › Settings › Background)
     hl.exec_cmd("playerctld daemon")   -- remembers which player played last, for the media keys (hypr/scripts/media); D-Bus starts it again
     -- reset-failed: the previous session's agent crash-loops after logout (Restart=on-failure) and hits the start limit

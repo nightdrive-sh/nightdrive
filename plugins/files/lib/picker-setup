@@ -1,64 +1,38 @@
 #!/bin/bash
-# picker-setup on|off|remove [--yes] | status [--json]: Files as the desktop's Open and Save window (`files picker`,
-# README.md › Open and Save), or GTK's again. No root needed and nothing in /usr changes:
+# picker-setup on [--yes|--no-restart] | off | remove [--yes] | status [--json]: Files as the desktop's Open and Save
+# window (`files picker`, README.md › Open and Save), or GTK's again. On unless turned off, where Files is installed.
+# No root needed and nothing in /usr changes:
 #
 # xdg-desktop-portal reads its backends (*.portal) from one folder, /usr/share/xdg-desktop-portal/portals, unless
 # XDG_DESKTOP_PORTAL_DIR names another, and then it reads its choice of backends (hyprland-portals.conf) from that folder
-# too, not ~/.config. So the first `on` makes such a folder of the user's: links to the system's .portal files, Files'
-# own nightdrive.portal, and the choice the desktop had with FileChooser=nightdrive;gtk on top. A drop-in of the user's
-# xdg-desktop-portal.service sets the variable, and the portal starts again with it. The backend itself (portal.py)
-# starts on D-Bus activation, from the user's dbus-1/services.
+# too, not ~/.config. So such a folder of the user's is made: links to the system's .portal files, Files' own
+# nightdrive.portal, and the choice the desktop had with FileChooser=nightdrive;gtk on top. A drop-in of the user's
+# xdg-desktop-portal.service sets the variable. The backend itself (portal.py) starts on D-Bus activation, from the
+# user's dbus-1/services. picker-files.sh puts all this in place, and picker-choice.sh has the choice.
 #
-# The portal reads that choice only when it starts, and a restart cuts every session open on it (Lan Mouse's input
-# capture, screen sharing: portal-sessions lists them), so it is restarted only to put the backend in or take it out:
-# the first `on`, and `remove`. In between, `off` and `on` are a flag (OFF) that portal.py reads on each request: off, it
-# hands the request to GTK's window as it came. Before a restart the apps whose sessions it cuts are listed and the
-# user asked (in a terminal; elsewhere --yes says go ahead).
+# The portal reads it only when it starts, and a restart cuts every session open on it (Lan Mouse's input capture, screen
+# sharing: portal-sessions lists them). So nothing but the user restarts it in a session: `on` where the portal hasn't
+# the backend yet, and `remove`, which list the apps they cut and ask (in a terminal; elsewhere --yes says go ahead).
+# With the backend in, `off` and `on` are a flag (OFF) that portal.py reads on each request: off, it hands the request
+# to GTK's window as it came.
 #
-# A portal that doesn't come back with a FileChooser after `on` is put back as it was at once. A portal package
-# installed later needs `remove` and `on` for its .portal to be linked.
+# What the desktop runs by itself:
+#   apply   Files' installer, `nightdrive update` and a sync that brought the choice: puts the files in place, or sets
+#           the flag. No restart: they count from the next login
+#   login   the same as the session starts, before the portal does (hypr/autostart.lua)
+#   guard   once it has started: a portal without a FileChooser, or whose backend doesn't answer, is put back as it was,
+#           so that apps have GTK's window. Not tried again until something it depends on changes, or `on` by hand
 set -euo pipefail
 
 LIB=$(dirname "$(readlink -f "$0")")
-SYSTEM_PORTALS=${PICKER_SYSTEM_PORTALS:-/usr/share/xdg-desktop-portal}   # the tests point it at a folder of their own
-data=${XDG_DATA_HOME:-$HOME/.local/share}
-config=${XDG_CONFIG_HOME:-$HOME/.config}
-PORTALS=$data/nightdrive/portals
-OFF=$data/nightdrive/picker-off      # portal.py's OFF_FLAG: the same path
-DROPIN=$config/systemd/user/xdg-desktop-portal.service.d/nightdrive-picker.conf
-NAME=org.freedesktop.impl.portal.desktop.nightdrive
-SERVICE=$data/dbus-1/services/$NAME.service
-UNIT=xdg-desktop-portal.service
+. "$LIB/picker-files.sh"
+. "$LIB/picker-choice.sh"
 YES=0
-
-installed() { [[ -f $DROPIN ]]; }
-is_on() { installed && [[ ! -e $OFF ]]; }
-
-# Whether the portal as it runs has our folder, not only its unit: the drop-in counts once it has started again
-running() {
-  local pid
-  pid=$(systemctl --user show "$UNIT" -p MainPID --value 2>/dev/null || echo 0)
-  [[ ${pid:-0} != 0 ]] && tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -qx "XDG_DESKTOP_PORTAL_DIR=$PORTALS"
-}
-
-# The desktop's own choice of backends, as the portal would read it without our folder: the user's, else the system's
-base_conf() {
-  local f
-  for f in "$config/xdg-desktop-portal/hyprland-portals.conf" "$config/xdg-desktop-portal/portals.conf" \
-           /etc/xdg-desktop-portal/hyprland-portals.conf "$SYSTEM_PORTALS/hyprland-portals.conf"; do
-    [[ -f $f ]] && { cat "$f"; return; }
-  done
-  printf '[preferred]\ndefault=hyprland;gtk\n'
-}
-
-# That choice with FileChooser ours: gtk after it, should nightdrive.portal be gone
-conf() {
-  base_conf | awk '
-    /^org\.freedesktop\.impl\.portal\.FileChooser[ \t]*=/ { next }
-    { print }
-    /^\[preferred\]/ && !done { print "org.freedesktop.impl.portal.FileChooser=nightdrive;gtk"; done = 1 }
-    END { if (!done) { print "[preferred]"; print "org.freedesktop.impl.portal.FileChooser=nightdrive;gtk" } }'
-}
+RESTART=1
+# How long the portal is waited for, in seconds (the tests' own): after a restart by hand, and at login, where it gets
+# more before it is given up, as a slow login isn't a broken portal
+WAIT_S=${PICKER_WAIT_S:-6}
+GUARD_S=${PICKER_GUARD_S:-60}
 
 # Before a restart: the sessions it would cut, and the user's go-ahead. No sessions, or --yes, and it goes on
 confirm_restart() {
@@ -80,22 +54,6 @@ confirm_restart() {
   exit 1
 }
 
-restart_portal() {
-  systemctl --user daemon-reload
-  systemctl --user restart "$UNIT"
-}
-
-# Whether the portal on the session bus offers FileChooser (it does only with a backend for it)
-has_chooser() {
-  local _
-  for _ in $(seq 30); do
-    gdbus introspect --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop 2>/dev/null \
-      | grep -q 'interface org.freedesktop.portal.FileChooser' && return 0
-    sleep 0.2
-  done
-  return 1
-}
-
 # The apps started from now on ask the portal (or don't): the running Hyprland's environment, as
 # config/hypr/picker-windows.lua sets it at the next start. Not systemd's or D-Bus's: xdg-desktop-portal-gtk, GTK's
 # fallback, is a GTK app itself and must draw its own window
@@ -108,86 +66,138 @@ tell_hyprland() {
   fi
 }
 
-uninstall() { rm -rf "$PORTALS" "$DROPIN" "$SERVICE" "$OFF"; rmdir "$(dirname "$DROPIN")" 2>/dev/null || true; }
-
-install() {
-  [[ -d $SYSTEM_PORTALS/portals ]] || { echo "files picker: xdg-desktop-portal isn't installed." >&2; exit 1; }
-  confirm_restart on
-  rm -rf "$PORTALS"
-  mkdir -p "$PORTALS" "$(dirname "$DROPIN")" "$(dirname "$SERVICE")"
-  local p
-  for p in "$SYSTEM_PORTALS"/portals/*.portal; do
-    [[ -e $p ]] && ln -s "$p" "$PORTALS/"
-  done
-  printf '[portal]\nDBusName=%s\nInterfaces=org.freedesktop.impl.portal.FileChooser;\n' "$NAME" > "$PORTALS/nightdrive.portal"
-  conf > "$PORTALS/hyprland-portals.conf"
-  cp "$PORTALS/hyprland-portals.conf" "$PORTALS/portals.conf"      # a desktop named otherwise reads this one
-  printf '[D-BUS Service]\nName=%s\nExec=/usr/bin/python3 %s/portal.py\n' "$NAME" "$LIB" > "$SERVICE"
-  printf '# Files as the Open and Save window (files picker on; remove takes this away)\n[Service]\nEnvironment=XDG_DESKTOP_PORTAL_DIR=%s\n' \
-    "$PORTALS" > "$DROPIN"
-  restart_portal
-  if ! has_chooser; then
-    echo "files picker: the portal didn't come back with a FileChooser; put back as it was." >&2
-    uninstall
-    restart_portal
-    exit 1
+# This machine made to match the choice, the running portal left alone
+apply() {
+  local want
+  if ! { seed && want=$(choice); }; then echo "files picker: the setting couldn't be read; nothing changed." >&2; return 1; fi
+  files_off && return 0      # portal.py sees it by itself, and `plugins on` needs nothing from here
+  if [[ $want == off ]] || ! files_here; then
+    # In place it stays: the portal that runs may have it, and would lose its FileChooser with the backend's service
+    if installed; then : > "$OFF"; fi
+    return 0
   fi
+  [[ -d $SYSTEM_PORTALS/portals ]] || return 0
+  failed && return 0
+  rm -f "$OFF"
+  place
+}
+
+login() {
+  apply || return 1
+  installed || return 0
+  # A portal left from an earlier session of this login (linger, ssh) has what was in place then. Nothing of this session
+  # is open on it yet, and it starts again with the first app that asks
+  if portal_pid >/dev/null; then systemctl --user stop "$UNIT" || true; fi
+  # Files' backend too: it would open its window on the display that was, and give up to GTK's each time
+  stop_backend
+  # Hyprland's config was read before a file put in place just now
+  if [[ ! -e $OFF ]] && ! files_off; then tell_hyprland on; fi
+}
+
+guard() {
+  installed || return 0
+  systemctl --user -q is-active graphical-session.target || return 0      # no session, no portal to look at
+  works "$GUARD_S" && return 0
+  put_back
+  tell_hyprland off
+  logger -t files-picker "The portal didn't work with Files' Open and Save window: put back as it was (files picker status)" || true
 }
 
 on() {
-  # Put in once; after that the portal keeps the backend and only the flag changes. A drop-in the portal hasn't started
-  # with yet (an earlier `on` whose restart was declined, or a portal stopped) is put in again
-  if ! { installed && running; }; then install; fi
-  rm -f "$OFF"
+  seed || exit 1
+  if ! files_here || files_off; then
+    echo "files picker: Files isn't among this computer's apps (nightdrive plugins install files, or plugins on files)." >&2; exit 1
+  fi
+  if installed && running; then
+    choose on || exit 1
+    rm -f "$OFF"
+  elif (( !RESTART )); then
+    choose on || exit 1
+    rm -f "$FAILED"
+    apply || exit 1
+    echo "Apps' Open and Save windows are Files' from the next login."
+    return
+  else
+    [[ -d $SYSTEM_PORTALS/portals ]] || { echo "files picker: xdg-desktop-portal isn't installed." >&2; exit 1; }
+    confirm_restart on
+    rm -f "$FAILED" "$OFF"
+    place
+    if ! restart_portal || ! works "$WAIT_S"; then
+      echo "files picker: the portal didn't come back with a FileChooser; put back as it was." >&2
+      put_back
+      exit 1
+    fi
+    choose on || exit 1
+  fi
   tell_hyprland on
   echo "Apps' Open and Save windows are Files' now (GTK's when Files can't), in the apps started from now on."
   echo "files picker off: GTK's again."
 }
 
 off() {
-  if installed; then
-    mkdir -p "$(dirname "$OFF")"
-    : > "$OFF"
-  fi
+  seed && choose off || exit 1
+  if installed; then : > "$OFF"; fi
   tell_hyprland off
   echo "Apps' Open and Save windows are GTK's again."
 }
 
 remove() {
+  seed || exit 1
   if installed && running; then
     confirm_restart remove
-    uninstall
+    choose off || exit 1      # or the next login would put it in again
+    take_away
     restart_portal
   else
-    uninstall
+    choose off || exit 1
+    if installed; then take_away; reload_units; else take_away; fi
   fi
+  rm -f "$FAILED"
   tell_hyprland off
   echo "Files' backend is gone from the portal: the Open and Save window is GTK's."
 }
 
+yesno() { if "$@"; then echo true; else echo false; fi; }
+
 status() {
-  local state=off live=false
-  is_on && state=on
-  running && live=true
+  local chosen here=true picker=off live broken=false waits=false
+  if ! { seed && chosen=$(choice); }; then echo "files picker: the setting couldn't be read." >&2; exit 1; fi
+  if ! files_here || files_off; then here=false; fi
+  [[ $here == true && $chosen != off ]] && picker=on
+  live=$(yesno running)
+  if [[ $picker == on && $live == false ]]; then
+    # A portal that hasn't started yet has it as soon as it does
+    if failed; then broken=true; elif ! installed || portal_pid >/dev/null; then waits=true; fi
+  fi
   if [[ ${1:-} == --json ]]; then
-    printf '{"picker": "%s", "installed": %s, "running": %s, "portals": "%s", "backend": "%s"}\n' \
-      "$state" "$(installed && echo true || echo false)" "$live" "$PORTALS" "$LIB/portal.py"
-  elif [[ $state == on && $live == false ]]; then
-    echo "On, but the portal running doesn't have it yet: files picker on starts it again."
-  elif [[ $state == on ]]; then
-    echo "On: Files is the Open and Save window ($LIB/portal.py)."
-  else
+    printf '{"picker": "%s", "chosen": "%s", "files": %s, "installed": %s, "running": %s, "waits": %s, "failed": %s, "portals": "%s", "backend": "%s"}\n' \
+      "$picker" "$chosen" "$here" "$(yesno installed)" "$live" "$waits" "$broken" "$PORTALS" "$LIB/portal.py"
+  elif [[ $here == false ]]; then
+    echo "Off: Files isn't among this computer's apps, and the Open and Save window is GTK's."
+  elif [[ $picker == off ]]; then
     echo "Off: the Open and Save window is GTK's."
+  elif [[ $broken == true ]]; then
+    echo "On, but the desktop's portal didn't work with it here, so the window is GTK's: files picker on tries again."
+  elif [[ $waits == true ]]; then
+    echo "On from the next login (files picker on: now, which starts the desktop's portal again)."
+  else
+    echo "On: Files is the Open and Save window ($LIB/portal.py)."
   fi
 }
 
 cmd=${1:-status}
 shift || true
-[[ ${1:-} == --yes || ${1:-} == -y ]] && YES=1
+case ${1:-} in
+  --yes|-y) YES=1 ;;
+  --no-restart) RESTART=0 ;;
+esac
 case $cmd in
   on) on ;;
   off) off ;;
   remove) remove ;;
   status) status "${1:-}" ;;
-  *) echo "Usage: files picker [on|off|remove [--yes]|status [--json]]" >&2; exit 2 ;;
+  apply) apply ;;
+  login) login ;;
+  guard) guard ;;
+  *) echo "Usage: files picker [on [--yes|--no-restart]|off|remove [--yes]|status [--json]]" >&2; exit 2 ;;
 esac

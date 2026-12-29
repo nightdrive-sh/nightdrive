@@ -27,6 +27,8 @@ OBJECT_PATH = "/org/freedesktop/portal/desktop"
 # portal's backends, which only a restart of the portal takes, and that cuts every session open on it (Lan Mouse, screen
 # sharing). Read on each request, so on and off take effect at once
 OFF_FLAG = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "nightdrive", "picker-off")
+# …and Files turned off (nightdrive plugins off files): its marker, the desktop's own
+FILES_OFF = os.path.expanduser("~/.local/state/nightdrive/plugins-off/files")
 IDLE_EXIT_S = 300            # with no request open for this long, the backend ends; D-Bus starts it again on the next
 
 # The portal's responses: the user picked, cancelled, or something else ended it
@@ -137,7 +139,7 @@ class Backend:
         r = Request(invocation, method, params, req, register(conn, handle, REQUEST, self._close))
         self.open[handle] = r
         self._arm_idle()
-        if os.path.exists(OFF_FLAG):
+        if os.path.exists(OFF_FLAG) or os.path.exists(FILES_OFF):
             r.gtk = True
             pickgtk.forward(self.conn, method, params, lambda out: self._reply(handle, out))
             return

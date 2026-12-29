@@ -290,6 +290,12 @@ update() {
   ! ferry_here || update_ferry
   update_dictation     # last with Ferry: it drops sudo too
 
+  # Files' Open and Save window (files picker): in place where it isn't turned off, with the portal's backends as the
+  # packages above left them. The portal isn't started again, as that cuts screen sharing: it counts from the next login
+  if [[ -x $HOME/.local/bin/files ]]; then
+    "$HOME/.local/bin/files" picker apply || missed+=("Files' Open and Save window: files picker status")
+  fi
+
   plugins_installed >/dev/null     # the optional parts' list, before the reload reads it (hypr/bindings.lua)
   "$repo/config/fuzzel/sync-apps" >/dev/null 2>&1 || true   # the launcher's app list, as at the end of install.sh
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then

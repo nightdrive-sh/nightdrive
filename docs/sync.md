@@ -5,8 +5,8 @@ installed on another ([Programs](#programs)). What belongs to the hardware stays
 keyboards and audio devices.
 
 Today it syncs the settings already in the shared folder: the theme, the top bar and its clock, the region, app keys,
-the launcher and its apps, the startup apps, notifications and their sounds, the screensaver, Home's favorites, the
-plugins turned off, your themes, the Claude accounts turned off and Claude's write instructions ([Where settings are
+the launcher and its apps, the startup apps, notifications and their sounds, the screensaver, Home's favorites, Files
+as the Open and Save window, the plugins turned off, your themes, the Claude accounts turned off and Claude's write instructions ([Where settings are
 kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below (mail and calendar accounts among them)
 moves in area by area; until then this page is also the plan for them.
 
@@ -120,6 +120,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Screen recording's sound | in `settings/`: the microphone and the computer's sound, recorded or not | `screen-recording.json` | – (read when it records) |
 | Translate | `~/.config/nightdrive/translate/` | `translate/` | – |
 | Files | `~/.config/nightdrive/files/` | `files/` | – (when it starts) |
+| Files as the Open and Save window | in `settings/` (from what `files picker` had put in place); unset it is on | `files.json` (`picker`: `on` \| `off`) | `files picker apply` (off at once, on from the next login) |
 | Companion's buttons | `~/.config/nightdrive/companion.json` | `companion.json` | – |
 | Companion's home | in `settings/`: the order and sizes of its tiles, a phone's and an iPad's | `companion.json` (`home-phone`, `home-pad`, `home-phone-sizes`, `home-pad-sizes`) | – (read when used) |
 | Claude's access | `~/.config/nightdrive/claude-access.json`, `claude-allowed.json` | `claude/` | – |
