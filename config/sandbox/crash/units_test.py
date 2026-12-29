@@ -21,6 +21,9 @@ import units  # noqa: E402
 
 # Oneshots without a timer: what starts each
 CALLED = {"nightdrive-unit-failed@.service": "OnFailure= of the others"}
+# Root's units, which the crash test leaves alone: it kills what the user's own systemd runs (`systemctl --user`). Each
+# is named here, not told by a rule, so that a new service in an odd place fails test_found_all until someone decides
+SYSTEM = {"config/greeter/nightdrive-disk-login.service": "once at boot, before greetd; a failure locks as before"}
 
 
 class UnitsTest(unittest.TestCase):
@@ -44,10 +47,11 @@ class UnitsTest(unittest.TestCase):
         self.assertEqual(set(probes.probes()) & set(units.STAND_IN), set(), "a stand-in has no state to probe")
 
     def test_found_all(self):
-        """No unit file elsewhere that the two globs miss."""
-        there = {p.name for p in REPO.glob("*/**/*.service")
+        """No unit file elsewhere that the two globs miss, but root's."""
+        there = {str(p.relative_to(REPO)) for p in REPO.glob("*/**/*.service")
                  if re.search(r"^ExecStart=", p.read_text(encoding="utf-8"), re.M)}
-        self.assertEqual(there, {u.file for u in units.found(REPO)})
+        self.assertEqual(there - set(SYSTEM), {str(u.path.relative_to(REPO)) for u in units.found(REPO)})
+        self.assertEqual(set(SYSTEM) - there, set(), "gone or moved")
 
     def test_reads_a_unit(self):
         with tempfile.TemporaryDirectory() as d:
