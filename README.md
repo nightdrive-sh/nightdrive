@@ -1,6 +1,6 @@
 # Nightdrive
 
-**A keyboard-driven Hyprland desktop for Fedora, on a PC or an Apple Silicon Mac (Fedora Asahi Remix).**
+**A keyboard-driven Hyprland desktop for Fedora, on a PC or an Apple Silicon Mac (Fedora Asahi Remix or Aurora).**
 Apps of its own, one launcher for everything, your computer on your phone, your data on a server of your own, and a
 synthwave look.
 
@@ -13,6 +13,7 @@ all of it within reach from my phone.
 
 > **Work in progress.** Nightdrive is my daily setup, published so others can use it or borrow from it. It's made for a PC
 > and an Apple Silicon Mac: used every day on a MacBook Pro 14″ (M2 Max), and tested on PCs and in virtual machines.
+> [Aurora](docs/mac.md#aurora-fedora-remix), for newer Macs, is new: in use on one so far, a MacBook Pro with an M5 Max.
 > Feedback, issues and ideas are very welcome.
 
 ## Why Nightdrive?
