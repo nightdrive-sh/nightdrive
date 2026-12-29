@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1072, user-scalable=no">
+<title>Nightdrive on a Kindle</title>
+<!--
+  What the Kindle itself would show (#6287): a page of its own, 1072 x 1448, that the demo around it only frames, so the same
+  file can be opened in the Kindle's browser. Written for that browser, a WebKit of about 2009-2010: ES5 without classList
+  or bind, no flexbox, grid, CSS variables, web fonts or inline SVG; floats, tables and fixed places instead. Not yet tried on one.
+  E-ink's terms: the 16 greys (#000, #111 … #fff), no motion, no scrolling (pages), and a tap draws again only what it changed.
+  In the address: ?way=a|b|c &view=start|home|reader|deck|today &story=0… &page=1… &state=ok|offline|quiet
+  Files: data.js and stories.js what is shown, parts.js the pieces, views.js Home, Today and Deck, reader.js the stories,
+  ways.js the three starts and ways to move, app.js the state and the taps, pictures.py makes img/.
+-->
+<link rel="stylesheet" href="device.css">
+</head>
+<body>
+<div id="screen"></div>
+<script src="data.js"></script>
+<script src="stories.js"></script>
+<script src="parts.js"></script>
+<script src="views.js"></script>
+<script src="reader.js"></script>
+<script src="ways.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

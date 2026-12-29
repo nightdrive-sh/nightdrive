@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kindle: Home, Reader, Deck and Today on e-ink, three starts to pick from (#6287)</title>
+<!--
+  A sketch of what a Kindle Paperwhite 3 picked up now and then could show of Companion (#6286 has the background). Nothing picked yet:
+    a   Front page (suggested): now on one page, each thing a door to its view, five words along the foot
+    b   Thumb index: a clock for across the room, tabs down the right edge
+    c   Always on top: no start, now and four cards stay over every view
+  The screen is device/, a page of its own for the Kindle's old browser (its index.html says how); this page is only the
+  frame, the switches and the notes. Everything is made up, and nothing is wired to a computer.
+  Keys: A B C the way, 1-5 the view, ← → the page, R real size, F the flash, S the next state, N the notes.
+  Real size counts on a screen of 254 ppi (a MacBook Pro's): on another, − + fit the card's outline to a bank card, and it is
+  remembered. In the address: ?way= &view= &story= &page= &state= as device/ takes them, &real &ppi=254 &notes=off
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="stage.css">
+</head>
+<body class="no-topbar no-bottombar">
+<script src="../kit/desk.js"></script>
+<div id="stage">
+  <div id="left"><div id="kindle"><iframe id="device" title="The Kindle's screen"></iframe><div id="flash"></div></div>
+    <div id="bankcard"><b>A bank card</b>Hold one here, and fit the outline to it<span><button data-ppi="-2">−</button><i id="ppi"></i><button data-ppi="2">+</button></span></div></div>
+  <div id="notes"></div>
+</div>
+<script src="stage.js"></script>
+</body>
+</html>

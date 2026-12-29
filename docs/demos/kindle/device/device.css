@@ -1,0 +1,74 @@
+/* 300 ppi: 12 px is a millimetre, 42 px is 10 pt. No text under 30 px (7 pt), nothing to tap lower than 96 px (8 mm).
+   Only three-digit greys with one digit thrice, the panel's sixteen */
+* { margin: 0; padding: 0; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { width: 1072px; height: 1448px; overflow: hidden; background: #fff; color: #000; -webkit-user-select: none; user-select: none;
+       font-family: "Amazon Ember", "Inter Variable", "Inter", Helvetica, sans-serif; font-size: 38px; line-height: 48px; }
+#screen { position: relative; width: 1072px; height: 1448px; overflow: hidden; background: #fff; }
+#screen div { cursor: default; }
+[data-act] { cursor: pointer; }
+.at { position: absolute; }
+.cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.serif, .story, .rd-title { font-family: "Bookerly", "Caecilia", "Noto Serif", Georgia, serif; }
+.small { font-size: 32px; line-height: 42px; color: #444; }
+.right { text-align: right; }
+.mid { text-align: center; }
+table { border-collapse: collapse; table-layout: fixed; }
+td { vertical-align: middle; overflow: hidden; }
+img { display: block; border: 0; }
+
+/* A view's head: its name, and when what it shows was fetched (a tap fetches again) */
+.head { position: absolute; left: 0; top: 0; height: 128px; width: 100%; }
+.head .name { position: absolute; left: 64px; top: 28px; font-size: 60px; line-height: 76px; font-weight: bold; }
+.asof { position: absolute; right: 40px; top: 16px; height: 100px; padding: 0 24px; line-height: 100px; font-size: 32px; color: #444; white-space: nowrap; }
+.asof img { float: right; margin: 34px 0 0 16px; }
+.asof.off { color: #000; font-weight: bold; }
+.body { position: absolute; left: 64px; overflow: hidden; }
+.pager { position: absolute; left: 64px; bottom: 0; height: 112px; border-top: 2px solid #888; }
+.pager div { float: left; height: 110px; line-height: 110px; }
+
+.btn { height: 96px; line-height: 90px; border: 3px solid #000; -webkit-border-radius: 14px; border-radius: 14px; text-align: center; font-weight: bold; white-space: nowrap; background: #fff; }
+.btn.on { background: #000; color: #fff; }
+.btn.no { border-color: #aaa; color: #888; }
+.btn img { margin: 18px auto 0; }
+.btn.no img { opacity: .4; }
+.sec { height: 76px; padding-top: 22px; font-size: 32px; line-height: 44px; font-weight: bold; color: #444; }
+.line { border-top: 2px solid #aaa; }
+.box { width: 56px; height: 56px; border: 4px solid #000; -webkit-border-radius: 10px; border-radius: 10px; }
+.gone { color: #888; text-decoration: line-through; }
+
+/* Home */
+.temp { font-size: 58px; line-height: 64px; font-weight: bold; }
+
+/* Reader */
+.tabs div { float: left; height: 96px; line-height: 92px; text-align: center; border-bottom: 2px solid #888; color: #444; }
+.tabs .on { border-bottom: 8px solid #000; color: #000; font-weight: bold; }
+.rd-title { font-size: 44px; line-height: 56px; font-weight: bold; height: 112px; overflow: hidden; }
+.read .rd-title { color: #777; font-weight: normal; }
+.story { position: absolute; left: 72px; width: 928px; overflow: hidden; }
+.story h1, .story h2 { font-weight: bold; }
+.story h1 { font-family: inherit; }
+.story h2 { font-size: 100%; }
+.story .more { text-indent: 60px; }
+.back { line-height: 104px; font-weight: bold; }
+
+/* The ways to move */
+.bar { position: absolute; left: 0; bottom: 0; width: 1072px; height: 132px; border-top: 3px solid #000; }
+.bar div { float: left; width: 20%; height: 129px; line-height: 122px; text-align: center; font-size: 38px; color: #333; }
+.bar .on { border-top: 10px solid #000; line-height: 102px; font-weight: bold; color: #000; }
+.index { position: absolute; right: 0; top: 0; width: 160px; height: 1448px; border-left: 3px solid #000; }
+.index div.tab { position: absolute; left: 0; width: 157px; text-align: center; border-bottom: 2px solid #888; background: #eee; }
+.index div.on { background: #fff; left: -3px; width: 160px; border-left: 3px solid #fff; }
+.index b { display: block; font-size: 34px; line-height: 44px; font-weight: normal; }
+.index .on b { font-weight: bold; }
+.index span { display: block; font-size: 32px; line-height: 44px; color: #444; }
+.card { position: absolute; top: 148px; height: 188px; padding: 18px 20px; background: #eee; border-bottom: 4px solid #000; }
+.card.on { background: #fff; border: 4px solid #000; border-bottom: 4px solid #fff; padding: 14px 16px; }
+.card b { display: block; font-size: 32px; line-height: 42px; }
+.card span { display: block; font-size: 40px; line-height: 52px; font-weight: bold; }
+.card i { display: block; font-style: normal; font-size: 30px; line-height: 42px; color: #444; }
+.rule { position: absolute; left: 64px; right: 64px; height: 0; border-top: 3px solid #000; }
+.thin { border-top: 2px solid #888; }
+#clock { font-size: 176px; line-height: 190px; }
+#topclock { font-size: 104px; line-height: 120px; }
+.huge { font-size: 300px; line-height: 320px; }
+.date { font-size: 48px; line-height: 64px; }

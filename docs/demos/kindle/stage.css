@@ -1,0 +1,28 @@
+/* The desk's side of the Kindle demo: the device's body round the screen, and the notes with the switches */
+#stage { position: fixed; inset: 0; z-index: 5; display: flex; background: #201c25; }
+#left { flex: 1; min-width: 0; overflow: auto; display: flex; align-items: safe center; justify-content: safe center; gap: 48px; }
+/* The body is 117 x 169 mm round a screen of 90.8 x 122.6: --k is a screen pixel's size here (12 px to a millimetre) */
+#kindle { position: relative; flex: none; width: calc(1382px * var(--k)); height: calc(1996px * var(--k)); border-radius: calc(100px * var(--k)); background: #131315;
+          box-shadow: 0 0 0 1px #3b3640, 0 20px 60px rgba(0, 0, 0, .5); }
+#device { position: absolute; left: calc(155px * var(--k)); top: calc(190px * var(--k)); width: 1072px; height: 1448px; border: 0; transform: scale(var(--k)); transform-origin: 0 0; background: #fff; }
+/* The panel is no white paper: a light grey over it, and the flash of a whole page drawn anew */
+#flash { position: absolute; left: calc(155px * var(--k)); top: calc(190px * var(--k)); width: calc(1072px * var(--k)); height: calc(1448px * var(--k)); pointer-events: none; background: #e9e7e1; mix-blend-mode: multiply; }
+#flash.black { background: #000; mix-blend-mode: normal; }
+#flash.white { background: #e9e7e1; mix-blend-mode: normal; }
+#bankcard { display: none; flex: none; width: calc(1011px * var(--k)); height: calc(637px * var(--k)); padding: 18px; border: 1px dashed var(--dim); border-radius: calc(38px * var(--k)); font-size: 12px; line-height: 18px; color: var(--muted); }
+.real #bankcard { display: block; }
+#bankcard b { display: block; color: var(--text); }
+#bankcard span { display: flex; align-items: center; gap: 8px; margin-top: 12px; } #bankcard i { font-style: normal; min-width: 52px; text-align: center; }
+#notes { width: 350px; flex: none; overflow-y: auto; scrollbar-width: none; padding: 26px 28px; background: rgba(11, 11, 13, .88); font-size: 13px; line-height: 20px; color: var(--muted); }
+#notes[hidden] { display: none; }
+#notes h2 { margin: 0 0 6px; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--text); }
+#notes h3 { margin: 22px 0 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
+#notes p { margin: 0 0 8px; }
+#notes b { font-weight: 600; color: var(--text); }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+button { padding: 0 12px; height: 32px; border: 0; border-radius: 8px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+button:hover { background: var(--hover); }
+button.on { background: var(--sel); color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--primary); }
+.ways button { width: 100%; text-align: left; }
+.ways em { float: right; font-style: normal; color: var(--dim); }
