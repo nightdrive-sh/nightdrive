@@ -124,7 +124,7 @@ class Status(unittest.TestCase):
         d = self.path(".config/hypr/scripts")
         if not os.path.isdir(d):
             os.makedirs(d)
-            for f in ("ndsettings.py", "ndsettings_legacy.py"):
+            for f in ("ndsettings.py", "ndsettings_legacy.py", "ndsettings_region.py"):
                 shutil.copy(os.path.join(SCRIPTS, f), d)
         subprocess.run(["python3", "-I", os.path.join(d, "ndsettings.py"), "set", "forge", f"bar={mode}"],
                        env=self.env, check=True, capture_output=True)

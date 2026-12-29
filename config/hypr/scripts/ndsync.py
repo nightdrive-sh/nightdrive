@@ -311,7 +311,9 @@ def run(a, me, joining=False):
         # A join's own values are replaced by the Hub's, so none of them is sent; the first machine's are all sent,
         # but none of them changed. A conflict's value given up for the other's isn't sent either (#5033), unless the
         # sync stops on another conflict: then nothing is given up yet
-        st["here"] = [] if joining else show.diff(r, before or known, mine, dropped if result else ())
+        # A join sends the areas the Hub has nothing of, which stay as they are here
+        st["here"] = [x for p in (join.kept(r, mine, theirs) if heads and theirs else ())
+                      for x in show.file_diff(p, None, r.blob(r.files(mine)[p]))] if joining else show.diff(r, before or known, mine, dropped if result else ())
         # A join moves this machine's own values from its hostname to its name, which changes nothing
         old = r.tree(dict({p: o for p, o in r.files(mine).items() if p not in at}, **own)) if joining else mine
         got = show.incoming(r, old, result or old, me)

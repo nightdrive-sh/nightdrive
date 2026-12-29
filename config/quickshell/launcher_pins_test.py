@@ -62,7 +62,7 @@ class Pins(unittest.TestCase):
             for name, body in ((home / ".config/fuzzel/sync-apps", SLOW_SYNC), (home / ".config/hypr/scripts/autostart", SLOW_AUTOSTART)):
                 name.write_text(body)
                 name.chmod(0o755)
-            for f in ("ndsettings.py", "ndsettings_legacy.py"):
+            for f in ("ndsettings.py", "ndsettings_legacy.py", "ndsettings_region.py"):
                 (scripts / f).symlink_to(HERE.parent / "hypr/scripts" / f)
             for f in ("LauncherApps.qml", "ShQueue.qml", "Sh.qml", "WebappClass.js"):
                 shutil.copy(HERE / f, shell / f)

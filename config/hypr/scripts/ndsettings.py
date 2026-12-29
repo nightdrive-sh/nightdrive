@@ -179,23 +179,34 @@ def _plugins_seed():
         return {}
 
 
+def _mtime(p):
+    try:
+        return os.path.getmtime(p)
+    except OSError:
+        return 0
+
+
 def _migrate_region():
-    """The region chosen in locale.conf into the setting (ndsettings_region.py); the file stays."""
+    """The region chosen in locale.conf into the setting (ndsettings_region.py); the file stays. The other way only at
+    this machine's first look: a setting another machine's sync brought before this code was here to apply it."""
     found = nd_region.unseen()
     if not found:
         return []
-    locale, rid, first, conf = found
     shared, here = _load(path("region")), _load(here_path("region"))
-    # At the first look a setting that is there already came from another machine's sync and wins, as for the other
-    # areas; after that a new LC_TIME is this machine's latest choice, its own value where it has one (update()'s rule)
-    take = rid and rid != merged(shared, here).get("region") and not (first and ("region" in shared or "region" in here))
+    now = merged(shared, here).get("region")
+    own = "region" in here
+    # The latest choice wins, as for the other areas; after the first look an LC_TIME not seen is always it
+    late = found.locale and (not found.first or not now
+                             or _mtime(found.conf) > _mtime(here_path("region") if own else path("region")))
+    take = late and found.region and found.region != now
     if take:
-        if "region" in here:
-            _write(here_path("region"), dict(here, region=rid))
+        if own:     # update()'s rule: a key this machine has its own value of stays its own
+            _write(here_path("region"), dict(here, region=found.region))
         else:
-            _write(path("region"), dict(shared, region=rid))
-    nd_region.mark(locale)      # only once the setting holds it
-    return [conf] if take else []
+            _write(path("region"), dict(shared, region=found.region))
+    if late or not nd_region.put(now):
+        nd_region.mark(found.locale)      # only once the setting holds it
+    return [found.conf] if take else []
 
 
 def _migrate(area):
@@ -226,7 +237,10 @@ def _migrate(area):
         # Written after the area's file: by the code before this one (a switch to the stable channel and back), so
         # it is the user's latest choice
         newer = since is not None and os.path.getmtime(file) > since
-        for k, v in _old_values(file, convert).items():
+        found = _old_values(file, convert)
+        if since is not None and found == legacy.SEEDED.get(area):
+            continue        # the older code's own default, written as its list had moved away: nobody's choice
+        for k, v in found.items():
             if newer or k not in values:
                 values[k] = v
     _write(path(area), values)

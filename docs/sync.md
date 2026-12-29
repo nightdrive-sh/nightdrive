@@ -25,7 +25,7 @@ nightdrive sync status [--json]  # what isn't sent yet, a conflict, and what cha
 ```
 
 - **Join first on the machine set up the way you like.** The first machine to join puts its settings on the Hub; the
-  next one takes them, and its own stay in the history.
+  next one takes them, and its own stay in the history. Only what no machine there has set yet comes from the new one.
 - **A sync prints each setting it changed here** (`theme.json › color: "violet" → "teal"`) and says when this
   machine's bundle is on the Hub. What the others changed that this machine doesn't use (their own values, or a
   setting it has its own value of) is listed apart.

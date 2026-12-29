@@ -138,11 +138,30 @@ class Moving(Areas):
     def test_a_region_synced_before_the_code_knew_it(self):
         a = self.machine("a")
         a.put("region", {"region": "fi"})
-        a.write(CONF, "LANG=C.UTF-8\nLC_TIME=en_US.UTF-8\n")
+        for conf in ("LANG=C.UTF-8\nLC_TIME=en_US.UTF-8\n", "LANG=C.UTF-8\n"):
+            a.write(CONF, conf)
+            os.utime(os.path.join(a.home, CONF), (1, 1))
+            if a.read(ND + "region-seen"):
+                os.remove(os.path.join(a.home, ND + "region-seen"))
+            a.nds("migrate")
+            self.assertEqual((a.shared("region"), a.region()), ({"region": "fi"}, "fi"))
+            self.assertEqual(a.read(CONF), "LANG=C.UTF-8\nLC_TIME=fi_FI.UTF-8\n")
+
+    def test_a_region_chosen_after_the_one_synced(self):
+        a = self.machine("a")
+        a.put("region", {"region": "fi"})
+        os.utime(os.path.join(a.settings, "region.json"), (1, 1))
+        a.write(CONF, "LC_TIME=sv_SE.UTF-8\n")
         a.nds("migrate")
-        a.region("apply")
-        self.assertEqual((a.shared("region"), a.region()), ({"region": "fi"}, "fi"))
-        self.assertIn("LANG=C.UTF-8\n", a.read(CONF))
+        self.assertEqual((a.shared("region"), a.region()), ({"region": "se"}, "se"))
+
+    def test_an_update_leaves_a_locale_written_by_hand(self):
+        a = self.machine("a")
+        a.region("set", "fi")
+        for conf in ("LC_TIME=de_AT.UTF-8\n", "LANG=en_US.UTF-8\n"):
+            a.write(CONF, conf)
+            a.nds("migrate")
+            self.assertEqual((a.read(CONF), a.shared("region")), (conf, {"region": "fi"}))
 
     def test_this_machines_own_region(self):
         a = self.machine("a")
@@ -178,6 +197,13 @@ class Startup(Areas):
         a.write(ND + "autostart", "")
         self.assertEqual(a.autostart("list"), [])
         self.assertEqual(a.shared("autostart"), {})
+
+    def test_the_older_codes_default_isnt_a_choice(self):
+        a = self.machine("a")
+        a.autostart("add", "slack.desktop")
+        a.write(ND + "autostart", PASSWORDS + "\n")             # the stable channel's first run, its list gone
+        self.assertEqual(a.autostart("list"), ["slack.desktop"])
+        self.assertIsNone(a.read(ND + "autostart"))
 
     def test_login_starts_the_installed_ones(self):
         a = self.machine("a")
@@ -237,6 +263,21 @@ class Sync(Areas):
         st = json.loads(b.nsync("join", "--name", "b", "--json").stdout)
         self.assertEqual(st["not_synced"], list(ndsync_show.NOT_YET))
         self.assertEqual((b.region(), b.shared("launcher")["fuzzy"]), ("fi", False))
+        self.assertEqual(b.autostart("list"), ["slack.desktop", "webapp-mail.desktop"])
+
+    def test_a_join_to_machines_that_dont_have_them_yet(self):
+        a, b = self.a, self.b
+        a.put("theme", base.THEME)
+        a.nsync("join", "--name", "a")
+        b.put("theme", dict(base.THEME, color="blue"))
+        b.before()
+        out = b.nsync("join", "--name", "b", "--no-programs").stdout
+        self.assertIn('Sent from here:\n  autostart.json › slack.desktop: (not set) → "on"', out)
+        self.assertNotIn("theme.json", out[out.index("Sent from here"):out.index("Changed here from")])
+        self.assertEqual(b.get("theme"), base.THEME)
+        self.assertEqual((b.region(), b.shared("region")), ("fi", {"region": "fi"}))
+        self.assertEqual(b.shared("clock"), {"mode": 2, "style": "iso"})
+        self.assertFalse(b.shared("launcher")["fuzzy"])
         self.assertEqual(b.autostart("list"), ["slack.desktop", "webapp-mail.desktop"])
 
     def test_two_that_sync_already_and_then_update(self):

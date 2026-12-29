@@ -145,4 +145,7 @@ MOVES = [
     (".config/nightdrive/claude-write.txt", "claude/write.txt"),
 ]
 
+# What the code before writes in an area's old file by itself when it finds none (scripts/autostart's first run)
+SEEDED = {"autostart": {"com.onepassword.OnePassword.desktop": "on"}}
+
 PLUGINS_OFF = f"{ND}/plugins-off"

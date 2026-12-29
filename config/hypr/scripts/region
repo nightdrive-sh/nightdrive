@@ -10,7 +10,7 @@ locale.conf is written from it. The regions are config/quickshell/kit/regions.js
   region                  the current region's id (fi, us, …)
   region list             the regions, the current one marked
   region set ID           choose it: LC_TIME is written for it (the language, LANG, stays)
-  region apply            write the chosen one's LC_TIME when it isn't there yet (after a sync, `nightdrive update`)
+  region apply            write the chosen one's LC_TIME when it isn't there yet (after a sync)
   region … --json         as JSON: { id, name, locale, short, time, weekStart, … } or the list
 """
 import json
@@ -136,10 +136,7 @@ def main(argv):
         print(json.dumps(dict(table[rid], id=rid)) if as_json else rid)
     elif cmd == "apply" and len(args) == 1:
         nds, seen = settings()
-        rid = nds.read("region").get("region")
-        # Not chosen, or one a newer Nightdrive has: locale.conf stays as it is
-        if rid in table and conf_time().split(".")[0] != table[rid]["locale"].split(".")[0]:
-            use(table[rid]["locale"], seen.mark)
+        seen.put(nds.read("region").get("region"))      # not chosen: locale.conf stays as it is
     else:
         print(__doc__.strip().split("\n\n")[-1], file=sys.stderr)
         return 1

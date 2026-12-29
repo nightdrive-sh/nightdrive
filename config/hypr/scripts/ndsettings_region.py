@@ -7,6 +7,7 @@ So what tells a choice made in locale.conf from one written there from the setti
 it or written to it here. Another one there now is the user's own (a region chosen before this, by the stable
 channel's code since, or by hand) and is taken into the setting, once.
 """
+import collections
 import contextlib
 import importlib.machinery
 import importlib.util
@@ -14,6 +15,8 @@ import os
 
 SCRIPT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "region")
 SEEN = ".local/state/nightdrive/region-seen"      # under HOME, this machine's own
+# locale.conf's LC_TIME, its region's id (None: no region has that locale), whether it is the first look here, the file
+Found = collections.namedtuple("Found", "locale region first conf")
 
 
 def _script():
@@ -40,8 +43,8 @@ def mark(locale):
 
 
 def unseen():
-    """(LC_TIME, its region's id or None when no region has that locale, whether it is this machine's first look, its
-    file), or None when there is nothing to take."""
+    """What locale.conf has that isn't accounted for: a Found, or None. At this machine's first look also when it has
+    no LC_TIME."""
     seen = None
     with contextlib.suppress(OSError, ValueError):
         with open(_seen_path()) as f:
@@ -49,7 +52,7 @@ def unseen():
     try:
         region = _script()
         locale = region.conf_time()
-        if not locale or locale == seen:
+        if locale == seen or not locale and seen is not None:
             return None
         table = region.regions()
         rid = region.region_of(locale, table)
@@ -57,4 +60,16 @@ def unseen():
         return None     # a file that can't be read: the other areas move all the same, this one the next time
     # region_of answers FALLBACK for a locale none of them has (de_AT): that isn't a choice of ISO
     known = table[rid]["locale"].split(".")[0] == locale.split(".")[0]
-    return locale, rid if known else None, seen is None, region.CONF
+    return Found(locale, rid if known else None, seen is None, region.CONF)
+
+
+def put(rid):
+    """locale.conf written from the setting. False when there is nothing to write: no region, or a newer Nightdrive's."""
+    region = _script()
+    table = region.regions()
+    if rid not in table:
+        return False
+    if region.conf_time().split(".")[0] == table[rid]["locale"].split(".")[0]:
+        return False
+    region.use(table[rid]["locale"], mark)
+    return True

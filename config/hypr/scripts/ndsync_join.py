@@ -100,6 +100,14 @@ def own_files(r, mine, me, host, shared):
     return own, at
 
 
+def kept(r, mine, result):
+    """This machine's areas that no machine on the Hub has a file of (they run an older Nightdrive, or never chose
+    anything there): they stay, as there is nothing to take in their place (#6184)."""
+    rf, base = r.files(result), r.files(r.merge_base(mine, result))
+    return [p for p in sorted(r.files(mine)) if "/" not in p and p.endswith(".json") and p != "programs.json"
+            and p not in rf and p not in base]
+
+
 def joined(r, me, host, mine, result, own, taken, again=False):
     """A join's result: result (the settings on the Hub, or this machine's own as the first) with this machine's own
     values kept (own), moved from its hostname to its name. Made in the tree, so the folder moves only with a join's
@@ -119,6 +127,7 @@ def joined(r, me, host, mine, result, own, taken, again=False):
     # taking it away here would take it from every machine (#5026)
     gone = (() if keep else ("machines/%s/" % me,)) + (() if taken or not base else ("machines/%s/" % host,))
     files = dict({p: o for p, o in rf.items() if not p.startswith(gone)}, **own)
+    files.update({p: mf[p] for p in kept(r, mine, result)})
     # What this machine had on its program list (installed before it joined, its seed) joins the Hub's (#3361): the
     # others install it too
     theirs = programs.load(r.blob(rf.get("programs.json")))

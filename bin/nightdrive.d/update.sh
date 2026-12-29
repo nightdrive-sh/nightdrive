@@ -56,8 +56,6 @@ update() {
   echo "==> Settings"
   local moved; moved=$(python3 -I "$scripts/ndsettings.py" migrate) || missed+=("Settings: nightdrive settings migrate")
   if [[ -n $moved ]]; then sed 's/^/    /' <<<"$moved"; else echo "    up to date"; fi
-  # A region a sync brought before this machine's code knew it (#6184); nothing when locale.conf has it
-  "$scripts/region" apply || missed+=("Region: $scripts/region apply")
 
   # A line the backup's default excludes gained goes once into a list written before it (#6191). Quiet when there is none
   local left_out; left_out=$(python3 -I "$repo/config/backup/lib/new_excludes.py") || missed+=("Backup's excludes: python3 $repo/config/backup/lib/new_excludes.py")

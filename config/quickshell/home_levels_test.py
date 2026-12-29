@@ -145,7 +145,7 @@ def run(installed, home_json, rooms=(), later=None):
         scripts, settings = home / ".config/hypr/scripts", home / ".config/nightdrive/settings"
         for d in (scripts, shell, settings):
             d.mkdir(parents=True)
-        for f in ("ndsettings.py", "ndsettings_legacy.py", "ndsettings_apply.py"):
+        for f in ("ndsettings.py", "ndsettings_legacy.py", "ndsettings_region.py", "ndsettings_apply.py"):
             (scripts / f).symlink_to(HERE.parent / "hypr/scripts" / f)
         if home_json is not None:
             (settings / "home.json").write_text(json.dumps(home_json, indent=2) + "\n")

@@ -53,7 +53,7 @@ class Overlay(unittest.TestCase):
         scripts = home / ".config/hypr/scripts"
         for d in (scripts, shell, home / ".config/nightdrive/settings/machines/box"):
             d.mkdir(parents=True)
-        for f in ("ndsettings.py", "ndsettings_legacy.py", "ndsettings_apply.py"):
+        for f in ("ndsettings.py", "ndsettings_legacy.py", "ndsettings_region.py", "ndsettings_apply.py"):
             (scripts / f).symlink_to(HERE.parent / "hypr/scripts" / f)
         cls.settings = home / ".config/nightdrive/settings"
         (cls.settings / "bar.json").write_text('{\n  "icons": "light",\n  "opacity": 100\n}\n')
