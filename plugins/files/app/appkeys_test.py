@@ -95,7 +95,7 @@ class Files(appkeys_case.Case):
 
     def test_no_settings_over_a_panel(self):
         """Closed again, they left the keys nowhere: Esc did nothing to Info or the question still up (#6254)."""
-        hint = "Normal rows are taller"
+        hint = "Compact shows more files at once"
         shows = lambda s, t: any(x.startswith(t) for x in s["texts"])  # noqa: E731
         for key, panel in (("meta+i", "Kind"), ("d", "Move ")):
             with self.subTest(key):

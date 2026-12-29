@@ -54,7 +54,7 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 
 ## Photos from iCloud
 
-Photos you take with your iPhone are downloaded to this computer automatically, without a Mac: to `iCloud/YEAR/MONTH` in your photos, where Photos shows them and Photos Cloud uploads them. Turn it on in Photos' settings, on the page *From iCloud* (`⌘,`, then `↓`):
+Photos you take with your iPhone are downloaded to this computer automatically, without a Mac: to `iCloud/YEAR/MONTH` in your photos, where Photos shows them and Photos Cloud uploads them. Turn it on in Photos' settings, on the page *From iCloud* (`⌘,`, then `2`):
 
 1. **On the iPhone**, Settings › your name › iCloud › *Access iCloud Data on the Web* has to be on.
 2. **Sign in** with your Apple account and the code Apple shows on your devices, or sends to your phone. The first time installs [icloudpd](https://github.com/icloud-photos-downloader/icloud_photos_downloader), by which iCloud is read.

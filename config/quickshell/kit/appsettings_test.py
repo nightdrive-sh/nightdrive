@@ -34,10 +34,13 @@ ShellRoot {
         component Kinds: AppSettingsSection {
             property alias choice: choice
             property alias menu: menu
+            property alias field: field
+            property alias two: two
             c: look; title: "Kinds"
             AppSettingsRow { c: look; title: "Nothing to change"; note: "It is passed by" }
             AppSettingsRow { c: look; title: "Switch"; AppSettingsSwitch { c: look; on: win.on; onToggled: win.on = !win.on } }
             AppSettingsRow {
+                id: two
                 c: look; title: "Two"
                 AppSettingsChoice { id: choice; c: look; value: win.size; options: [{ id: "a", name: "Normal" }, { id: "b", name: "Compact" }]; onChosen: id => win.size = id }
             }
@@ -46,7 +49,7 @@ ShellRoot {
                 AppSettingsChoice { id: menu; c: look; value: win.many; options: ["1", "2", "3", "4"].map(n => ({ id: n, name: "Option " + n })); onChosen: id => win.many = id }
             }
             AppSettingsRow { visible: win.extra; c: look; title: "Button"; AppButton { c: look; label: "Do"; onClicked: win.pressed++ } }
-            AppSettingsRow { c: look; title: "Field"; below: AppSettingsField { c: look; value: win.name; valid: text !== ""; onSaved: text => win.name = text } }
+            AppSettingsRow { c: look; title: "Field"; below: AppSettingsField { id: field; c: look; value: win.name; valid: text !== ""; onSaved: text => win.name = text } }
         }
         AppSettings {
             id: one
@@ -102,6 +105,9 @@ ShellRoot {
             ["left to the sidebar", () => keys("Left"), () => several.aside],
             ["by its number", () => keys("Return", "1"), () => [several.page, several.aside, title(several)]],
             ["the page's own key first", () => keys("l"), () => [win.log.length, several.aside]],
+            ["a click on a row", () => { several.aside = true; events.mouseClick(inner.two, 60, 12, Qt.LeftButton, Qt.NoModifier, -1) }, () => [title(several), several.aside]],
+            ["a click in a field", () => { several.aside = true; events.mouseClick(inner.field.input, 5, 5, Qt.LeftButton, Qt.NoModifier, -1) }, () => [title(several), several.aside, several.activeFocus]],
+            ["up from it", () => keys("Up"), () => [title(several), several.activeFocus]],
             ["narrow", () => { several.Window.window.width = 420 }, () => [several.narrow, box(several).w]],
             ["the tabs", () => keys("Tab", "Right"), () => [several.page, several.aside]],
             ["the rows", () => keys("Tab"), () => several.aside],
@@ -176,6 +182,7 @@ class AppSettings(unittest.TestCase):
         self.is_(pages=["first", "Switch", False, {"w": 860, "h": 500}], to_the_sidebar=["second", True], and_back=["numbers", False], numbers="third",
                  a_long_page=["Pick 11", True], left_to_the_sidebar=True, by_its_number=["first", False, "Switch"])
         self.assertEqual(self.said["the page's own key first"], [1, False])
+        self.is_(a_click_on_a_row=["Two", False], a_click_in_a_field=["Field", False, False], up_from_it=["Four", True])
 
     def test_a_narrow_window(self):
         self.is_(narrow=[True, 396], the_tabs=["second", True], the_rows=False, under_the_words=True)

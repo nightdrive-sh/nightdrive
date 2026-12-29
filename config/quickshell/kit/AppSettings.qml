@@ -131,7 +131,16 @@ AppPanel {
     // A field that takes the keys (Tab, the page's own call) comes into sight, as AppPanel does in a column of its own
     function showField() {
         const it = Window.activeFocusItem
-        for (let q = it; q; q = q.parent) if (q === body) { reveal(it, 24); return }
+        let of = null
+        for (let q = it; q; q = q.parent) {
+            if (q.settingsStop === true) of = q
+            if (q !== body) continue
+            // However the field got the keys (a click, a page's letter), its row is the one they are on now
+            aside = false
+            if (of) pick(of)
+            reveal(it, 24)
+            return
+        }
     }
     Connections { target: root.Window.window; enabled: root.visible; function onActiveFocusItemChanged() { Qt.callLater(root.showField) } }
 

@@ -224,6 +224,16 @@ class ICloud(cloud_window_case.Base):
         self.app.press("c", "Return")
         self.says("Apple asks for this every few months", "Sign In…", "Your Apple account")
 
+    def test_enter_on_signing_out_is_not_the_choice(self):
+        """It went on with the choice above it, and the download began (the review of #6269)"""
+        self.sign_in()
+        self.type("123456")
+        self.app.press("Return")
+        self.says("Choose one to continue.")
+        self.app.press("a", "a", "Down", "Return")
+        self.says("Sign out of iCloud?")
+        self.assertFalse(self.icloud("status")["setUp"])
+
     def test_a_look_that_apple_refuses_says_why(self):
         self.sign_in()
         self.type("123456")

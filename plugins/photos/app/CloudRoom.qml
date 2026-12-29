@@ -20,9 +20,7 @@ AppSettingsSection {
 
     function show() { asking = false }
     function key(e) {
-        const enter = e.key === Qt.Key_Return || e.key === Qt.Key_Enter
-        if (asking && enter) question.answer()
-        else if (asking && e.key === Qt.Key_Escape) giveUp()
+        if (asking && e.key === Qt.Key_Escape) giveUp()
         else if (e.text === "r" && room && room.can) toggle()
         else if (e.text === "l" && change.visible) ask()
         else if (e.text === "c" && check.visible) check.clicked()
@@ -72,15 +70,19 @@ AppSettingsSection {
             : root.s.not_photos && root.s.not_photos.count ? "Videos and raw files (" + CloudWords.size(root.s.not_photos.bytes) + ") always stay on this computer" : "The newest photos stay on this computer"
         AppButton { id: change; visible: !root.asking; c: root.c; label: "Change"; cap: "l"; onClicked: root.ask() }
     }
-    CloudLimit {
-        id: question
+    // A stop of its own, so ⏎ on another row is never its answer
+    AppSettingsStop {
         visible: root.asking
-        // However it went from sight, a hidden field keeps the keys, and its ⏎ would answer a question nobody sees
-        onVisibleChanged: if (!visible && input.activeFocus) root.done()
-        c: root.c
-        s: root.writes ? root.s : null
-        answers: root.cloud.reads || root.writes && root.s.free ? "Save" : "Free Up Space"
-        onAnswered: limit => root.set(limit)
-        onGivenUp: root.giveUp()
+        c: root.c; bleed: 0
+        CloudLimit {
+            id: question
+            // However it went from sight, a hidden field keeps the keys, and its ⏎ would answer a question nobody sees
+            onVisibleChanged: if (!visible && input.activeFocus) root.done()
+            c: root.c
+            s: root.writes ? root.s : null
+            answers: root.cloud.reads || root.writes && root.s.free ? "Save" : "Free Up Space"
+            onAnswered: limit => root.set(limit)
+            onGivenUp: root.giveUp()
+        }
     }
 }

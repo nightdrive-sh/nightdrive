@@ -31,7 +31,7 @@ Item {
     function turn(by) { return !!control && !!control.turn && (!control.enabled || control.turn(by)) }
     width: parent ? parent.width : 0
     implicitHeight: inner.height
-    TapHandler { onTapped: { const f = Frame.of(root); if (f && root.settingsStop) f.pick(root) } }
+    TapHandler { onTapped: { const f = Frame.of(root); if (f && root.settingsStop) { f.pick(root); f.aside = false } } }
     Rectangle {
         visible: root.current
         anchors { fill: parent; leftMargin: -12; rightMargin: -12; topMargin: -root.bleed; bottomMargin: -root.bleed }

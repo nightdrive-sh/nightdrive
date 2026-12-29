@@ -33,7 +33,7 @@ Rectangle {
     border.color: c.rowLine(false, here, false, here, true)
     border.width: c.rowFramed(here, here) ? 2 : 1
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: root.clicked() }
+    TapHandler { onTapped: { const f = Frame.of(root); if (f) { f.pick(root); f.aside = false } root.clicked() } }
     // Its top level with the title's capitals, as a row's glyph
     Rectangle {
         TextMetrics { id: capital; font: name.font; text: "H" }

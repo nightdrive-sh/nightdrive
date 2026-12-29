@@ -47,10 +47,10 @@ AppSettingsSection {
         setting = true
         icloud.choose(since, why => { setting = false; wrong = why; if (!why) chosen() })
     }
-    // ⏎ on one that isn't picked picks it; else it goes on
-    readonly property bool picking: [all, day, fresh].some(p => p.here && !p.picked)
+    // ⏎ goes on with the picked one only while the keys are on it: on another it picks that, and on another row it is that row's (Sign Out)
+    readonly property bool going: [all, day, fresh].some(p => p.here && p.picked)
     function key(e) {
-        if (!picking && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) go()
+        if (going && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) go()
         else if (e.text === "a") pick({ "": "all", all: "new", new: "day", day: "all" }[picked])      // the day last: its field takes the keys
         else if (e.text === "b" && changing) giveUp()
         else return false
@@ -89,7 +89,7 @@ AppSettingsSection {
                 c: root.c; large: true; strong: true
                 glyph: busy ? "loader-circle" : root.found ? "cloud-download" : ""
                 label: root.icloud.looking ? "Counting Photos…" : root.picked === "new" || root.found && !root.looked.photos ? "Start" : root.found ? "Start Download" : "Count Photos"
-                cap: busy || root.picking ? "" : "⏎"
+                cap: !busy && root.going ? "⏎" : ""
                 onClicked: root.go()
             }
             AppButton { visible: root.icloud.looking; c: root.c; large: true; quiet: true; label: "Stop"; onClicked: root.icloud.forget() }
