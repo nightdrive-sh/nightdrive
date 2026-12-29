@@ -48,33 +48,55 @@ const start = async (n = 60) => { list = many(0, n); te.follow(); draw(); te.fol
 // The line at the top of the log, read back px over the end
 const back = async px => { scroll(log.scrollTop - px); await frame(); await sleep(250); return [...log.children].find(e => place(e.id) >= 0).id; };
 const step = { };
+// A state and never a time it is likely to take, as kit/waituntil.py has it: the ceiling is for a hang
+const until = async (check, what) => {
+  for (const end = performance.now() + 60000; !check(); await sleep(10)) if (performance.now() > end) throw new Error("never came: " + what);
+};
 window.step = step;
 
 // A finger that drags and lets go, gliding on: what comes meanwhile. The gesture itself is the driver's
 step.finger = async () => { await start(); await back(2500); };
-step.watch = async () => {
-  const o = { far: 0, writes: 0, seen: 0, moved: 0 }, id = "l30", at = place(id) + log.scrollTop, from = log.scrollTop;
-  writes = 0;
-  let n = 0, last = log.scrollTop, still = 0;
-  for (let i = 0; i < 300 && log.scrollTop === from; i++) await frame();       // until the finger moves it
-  while (still < 6 || !o.far) {           // until it rests: 6 frames in one place, less than readback.js waits
-    await frame();
-    if (++n % 4 === 0) { list.push(line("n" + n)); if (n === 12) list.shift(); if (n === 20) list[2] = line("other", 200); draw(); }
-    o.moved = Math.max(o.moved, Math.abs(place(id) + log.scrollTop - at));
+step.watch = async busy => {
+  const o = { far: 0, writes: 0, moved: 0, gliding: 0, jump: 0 }, id = "l30", at = place(id) + log.scrollTop, from = log.scrollTop;
+  const there = x => !!document.getElementById(x);
+  writes = 0; step.changed = false;
+  let n = 0, up = false, over = false, last = 0, drawn = null;
+  // The browser says when the finger has gone and when its glide is over (without a glide, at once)
+  const ended = () => { up = true; }, rests = () => { over ||= up; };
+  // While what changes over the line waits, every scroll is the finger's; once it is drawn, the line stays
+  const look = () => {
+    if (drawn || !there("l0")) return;
+    last = place(id);
+    o.writes = writes;
+    o.moved = Math.max(o.moved, Math.abs(last + log.scrollTop - at));
     o.far = Math.max(o.far, Math.abs(log.scrollTop - from));
-    still = log.scrollTop === last ? still + 1 : 0;
-    last = log.scrollTop;
-    o.seen++;
-    if (n > 600) break;
+  };
+  const seen = new MutationObserver(() => {
+    if (drawn || there("l0")) return;
+    drawn = { up, at: place(id) };
+    o.jump = Math.abs(drawn.at - last);
+  });
+  log.addEventListener("touchend", ended); log.addEventListener("scrollend", rests); log.addEventListener("scroll", look);
+  seen.observe(log, { childList: true });
+  await until(() => log.scrollTop !== from, "the finger's first scroll");
+  while (!over) {
+    await frame();
+    look();
+    if (up && !over && ++o.gliding === 3 && busy)
+      for (const end = performance.now() + 400; performance.now() < end;);      // longer than readback.js waits for a scroll
+    if (up && !list.includes(other)) { list[2] = other; draw(); }
+    if (++n % 4 === 0) { list.push(line("n" + n)); if (n === 12) list.shift(); draw(); step.changed ||= n === 12; }
+    if (n > 5000) throw new Error("never came: the glide's end");
   }
-  o.writes = writes;
-  o.waited = !!document.getElementById("l0");
-  const was = place(id);
-  await sleep(300);
-  o.done = !document.getElementById("l0") && !!document.getElementById("other") && !!document.getElementById("n4");
-  o.after = Math.abs(place(id) - was);
+  await until(() => drawn && there("other") && there("n4"), "what waited for the rest");
+  await frame(); await frame();
+  o.waited = drawn.up;
+  o.after = Math.abs(place(id) - drawn.at);       // moved since: it was drawn before the glide's end
+  log.removeEventListener("touchend", ended); log.removeEventListener("scrollend", rests); log.removeEventListener("scroll", look);
+  seen.disconnect();
   return o;
 };
+const other = line("other", 200);
 step.rest = async () => {
   const out = {};
   // over it at rest: lines that go, and heights no scroll can say to the pixel, many times
@@ -192,14 +214,18 @@ await cmd("Emulation.setDeviceMetricsOverride", { width: 390, height: 600, devic
 await cmd("Emulation.setTouchEmulationEnabled", { enabled: true });
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
 for (let i = 0; i < 100 && !await ev("!!window.ready"); i++) await new Promise(r => setTimeout(r, 50));
+// Half way the finger waits until a line over the one read has gone from the list
+const changed = async () => { while (!await ev("step.changed")) await new Promise(r => setTimeout(r, 10)); };
 const out = { finger: [] };
-for (const way of [400, -400]) {
+for (const [way, busy] of [[400, false], [-400, false], [400, true]]) {
   await ev("step.finger()");
-  const seen = ev("step.watch()");
-  // 400 px in a quarter of a second, let go while it moves: it glides on
-  const y0 = way > 0 ? 100 : 500, touch = (type, y) => cmd("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: 200, y }] });
+  const seen = ev(`step.watch(${busy})`);
+  // 400 px in a fifth of a second, let go while it moves: it glides on. By the times given here: Chromium takes the speed
+  // from them, and by the clock a busy machine's touchEnd came so late that the finger had stopped, and nothing glided (#6249)
+  const began = Date.now() / 1000; let sent = 0;
+  const y0 = way > 0 ? 100 : 500, touch = (type, y) => cmd("Input.dispatchTouchEvent", { type, timestamp: began + .012 * sent++, touchPoints: type === "touchEnd" ? [] : [{ x: 200, y }] });
   await touch("touchStart", y0);
-  for (let i = 1; i <= 16; i++) { await touch("touchMove", y0 + way * i / 16); await new Promise(r => setTimeout(r, 12)); }
+  for (let i = 1; i <= 16; i++) { await touch("touchMove", y0 + way * i / 16); await new Promise(r => setTimeout(r, 12)); if (i === 8) await changed(); }
   await touch("touchEnd");
   out.finger.push(await seen);
 }
@@ -232,7 +258,7 @@ class ReadBackPartsTest(unittest.TestCase):
                                         f"--remote-debugging-port={cdp}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 p = subprocess.run([NODE, f"{tmp}/drive.mjs", str(httpd.server_address[1]), str(cdp)],
-                                   capture_output=True, text=True, timeout=60)
+                                   capture_output=True, text=True, timeout=180)
             finally:
                 browser.terminate()
                 browser.wait(10)
@@ -244,13 +270,13 @@ class ReadBackPartsTest(unittest.TestCase):
         cls.rest = cls.seen["rest"]
 
     def test_a_finger_and_its_glide_move_it_alone(self):
-        for s in self.seen["finger"]:
+        for s in self.seen["finger"]:       # the last on a page that is busy for a while in the middle of the glide
             self.assertGreater(s["far"], 410, s)            # the finger went 400: it glided on
-            self.assertGreater(s["seen"], 20, s)
+            self.assertGreater(s["gliding"], 0, s)          # and was watched as it did
             self.assertEqual(s["writes"], 0, s)
             self.assertLess(s["moved"], 1, s)
             self.assertTrue(s["waited"], s)                 # what changed over the line read waited
-            self.assertTrue(s["done"], s)                   # and came at rest
+            self.assertLess(s["jump"], 1, s)                # and came at rest, the line where it was
             self.assertLess(s["after"], 1, s)
 
     def test_what_changes_over_it_moves_nothing(self):

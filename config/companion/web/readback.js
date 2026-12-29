@@ -16,7 +16,7 @@ export function readBack(log, rested) {
   let last = 0;              // the scroll as it was last known: another one is somebody's
   let marks = [];            // [line, its top from the log's], the first in view first
   let room = 0;
-  let finger = false, hand = false, timer = 0;       // hand: what moves it began with a finger or a wheel
+  let finger = false, hand = false, timer = 0, frame = 0;       // hand: what moves it began with a finger or a wheel
 
   const edge = () => log.getBoundingClientRect().top + log.clientTop;
   // The first line in view: they are in order, one under another
@@ -55,7 +55,10 @@ export function readBack(log, rested) {
     mark();
     rested();
   }
-  const soon = () => { clearTimeout(timer); timer = setTimeout(rest, REST_MS); };
+  // The time alone doesn't say it rests: a page busy for longer than that hears of the glide's scrolls only at its next
+  // frame, after its timers, and drew what waited in the middle of the glide (#6249). So a frame without a scroll says it
+  const unsoon = () => { clearTimeout(timer); cancelAnimationFrame(frame); timer = 0; };
+  const soon = () => { unsoon(); timer = setTimeout(() => { frame = requestAnimationFrame(rest); }, REST_MS); };
   // Moved since it was last known: its scroll event is still to come, or never does (it was out of sight)
   const moves = () => {
     if (!finger && !timer && log.clientHeight && Math.abs(log.scrollTop - last) >= 1) soon();
@@ -65,8 +68,7 @@ export function readBack(log, rested) {
   log.addEventListener("wheel", () => { hand = true; soon(); }, { passive: true });
   log.addEventListener("touchstart", e => {
     finger = hand = true;
-    clearTimeout(timer);
-    timer = 0;
+    unsoon();
     // Heard where it began: a line drawn anew under the finger is out of the log, and its end would never come here.
     // One the app goes to the background under may have none. A finger elsewhere on the screen isn't this one
     const up = u => {
@@ -100,8 +102,7 @@ export function readBack(log, rested) {
       last = log.scrollTop;
     },
     calm() {
-      clearTimeout(timer);
-      timer = 0;
+      unsoon();
       finger = hand = false;
       last = log.scrollTop;
       mark();
