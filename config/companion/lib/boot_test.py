@@ -41,6 +41,17 @@ class Failing(server.Handler):
         self.wfile.write(f"retry: 600000\nevent: state\ndata: {self.state.json}\n\n".encode())
 
 
+class GroundTest(unittest.TestCase):
+    """Until the stylesheets are in, the page is as dark as after: its ground was the browser's own, white (#6248)"""
+    def test_dark_before_the_first_stylesheet(self):
+        with open(os.path.join(server.WEB, "index.html")) as f:
+            head = f.read().split('rel="stylesheet"')[0]
+        with open(os.path.join(server.WEB, "app.css")) as f:
+            bg = re.search(r"--bg: (#\w+);", f.read()).group(1)
+        self.assertIn('<meta name="color-scheme" content="dark">', head)
+        self.assertIn(f"html {{ background: {bg}; }}", head)
+
+
 @unittest.skipUnless(CHROMIUM, "needs Chromium for a headless page load")
 class BootTest(unittest.TestCase):
     @classmethod
