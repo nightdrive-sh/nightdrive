@@ -24,8 +24,8 @@ GridLayout {
     readonly property var own: ({
         Tab: () => cycle(1), "⇧Tab": () => cycle(-1),
         "Ctrl Tab": () => cycle(1), "Ctrl ⇧Tab": () => cycle(-1),
-        "←": () => step("left"), "→": () => step("right"), "↑": () => step("above"), "↓": () => step("below"),
-        "⇧←": () => step("left"), "⇧→": () => step("right"), "⇧↑": () => step("above"), "⇧↓": () => step("below"),
+        "←": e => step("left", e), "→": e => step("right", e), "↑": e => step("above", e), "↓": e => step("below", e),
+        "⇧←": e => step("left", e), "⇧→": e => step("right", e), "⇧↑": e => step("above", e), "⇧↓": e => step("below", e),
         m: () => { if (current && current.kind !== "virtual") screens.makeMain(current.id) },
         a: () => toggleAway(current)
     })
@@ -47,9 +47,10 @@ GridLayout {
         const i = Math.max(0, l.findIndex(s => s.id === (current ? current.id : "")))
         picked = l[(i + d + l.length) % l.length].id
     }
-    // A screen put away comes back by any arrow
-    function step(side) {
-        if (!current) return
+    // A screen put away comes back by any arrow. Held down, the next step goes once the one before is done: the repeats come
+    // faster than those, and each waiting its turn would step on long after the key was let go
+    function step(side, e) {
+        if (!current || e && e.isAutoRepeat && screens.changing()) return
         if (current.away) toggleAway(current); else screens.step(current.id, side)
     }
     function toggleAway(s) {

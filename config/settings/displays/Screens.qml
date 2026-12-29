@@ -20,6 +20,8 @@ Item {
 
     readonly property string cmd: Quickshell.env("HOME") + "/.config/hypr/scripts/arrange"
 
+    // Asked, not bound: a binding hears of a process just started only a moment later
+    function changing() { return waiting.length > 0 || proc.running && proc.isChange }
     function byId(id) { return screens.find(s => s.id === id) || null }
     function refresh() { if (!proc.running) run([]) }
     function move(id, x, y) { run(["move", id, String(Math.round(x)), String(Math.round(y))]) }

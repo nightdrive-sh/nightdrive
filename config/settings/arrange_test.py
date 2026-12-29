@@ -19,6 +19,12 @@ SCREENS = [{**testhome.SCREENS[0], **s} for s in (
     {"id": "PAD", "name": "Pad", "x": 3000, "main": False, "kind": "virtual"},
     {"id": "AWAY", "name": "Phone", "x": 4500, "main": False, "kind": "virtual", "away": True})]
 
+# A key's repeats, which QtTest has none of
+HELD = """
+    IpcHandler { target: "held"; function left(times: int): void { for (let i = 0; i < times; i++) view.own["←"]({ isAutoRepeat: i > 0 }) } }
+}
+"""
+
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Arrange(unittest.TestCase):
@@ -112,6 +118,21 @@ class Arrange(unittest.TestCase):
             time.sleep(0.02)
         self.app.press("Left", "Down", "Right")
         self.assertEqual(testhome.asked(self.app.home, "arrange"), ["step TEST-1 left", "step TEST-1 below", "step TEST-1 right"])
+
+    def test_a_held_arrow_stops_when_let_go(self):
+        """Its repeats come faster than the steps are done: they don't wait in a row to go on after it."""
+        self.app.close()
+        view = "config/settings/displays/ArrangeView.qml"
+        text = (ROOT / view).read_text()
+        self.app = appkeys.App("config/settings", self.fill, testhome.STUBS, stand_ins={view: "import Quickshell.Io\n" + text[:text.rindex("}")] + HELD})
+        self.addCleanup(self.app.close)
+        self.app.until(lambda s: s["rows"])
+        self.open("TEST-1")
+        self.app.until(lambda s: any("looks like" in t for t in s["texts"]))
+        testhome.asked(self.app.home, "arrange")
+        self.app.call("held", "left", 20)
+        self.app.state()
+        self.assertEqual(testhome.asked(self.app.home, "arrange"), ["step TEST-1 left"])
 
     def test_search_over_it(self):
         s = self.app.press("/", *"night light")

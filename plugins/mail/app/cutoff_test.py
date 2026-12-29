@@ -3,6 +3,7 @@
 still filing the copy. One message has one draft all the same, and one sent has none. Mail itself, offscreen, with a
 made-up account and server (writing_app.py). Run it with `.github/ci/check.py --test`."""
 
+import fcntl
 import json
 import shutil
 import sys
@@ -12,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from writing_app import Mail  # noqa: E402
+from writing_app import Mail, waituntil  # noqa: E402
 
 NEW = 'win.compose("new", null, {to: "a@example.com", subject: "Hi"}); composeWin.composer.bodyEdit.text = "First"; 0'
 SEND = "composeWin.composer.send(composeWin.composer.fields()); 0"
@@ -62,9 +63,32 @@ class CutOff(unittest.TestCase):
         self.m.proc.kill()
         self.m.proc.wait()
 
+    def rests(self):
+        """Nothing is being filed (a save goes on without its Mail, and holds the lock on Drafts until the copies before
+        it are gone: filing.py), and a Mail that runs has nothing under way"""
+        try:
+            with open(self.m.home / ".local/state/nightdrive/mail-drafts.lock") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        except FileNotFoundError:
+            pass
+        if self.m.proc.poll() is not None:
+            return True
+        try:
+            return self.m.js("composeWin.autosave.idle && !outbox.jobs.length && !writer.throwing.length")
+        except AssertionError:          # in the middle of a reload
+            return False
+
     def drafts(self, *bodies):
-        """What is in Drafts once everything under way has ended"""
-        time.sleep(4)
+        """What is in Drafts once everything under way has ended, and nothing more has begun for a while"""
+        end = time.monotonic() + waituntil.HANG
+        still = time.monotonic()
+        while time.monotonic() - still < 2.5:
+            if not self.rests():
+                still = time.monotonic()
+            self.assertLess(time.monotonic(), end, "it never rested\n" + self.m.tail())
+            time.sleep(0.1)
         self.assertEqual([b.strip() for b in self.m.bodies("Drafts")], list(bodies))
 
     def test_reload_during_the_first_save(self):

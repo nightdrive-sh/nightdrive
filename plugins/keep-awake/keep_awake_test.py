@@ -35,11 +35,11 @@ echo "$unit" >> "$FAKE/started"
 SIGNALS = """#!/bin/bash
 printf '%s\\n' "$*" >> "$FAKE/signals"
 """
-# The lease's: the first ends at once, with the hold asked again meanwhile for 2 s more
+# The lease's: the first ends at once, with the hold asked again meanwhile for 4 s more
 SLEEP = """#!/bin/bash
 echo "$1" >> "$FAKE/slept"
 [[ -e $FAKE/until ]] && exec %(sleep)s "$1"
-echo $(( $(date +%%s) + 2 )) > "$FAKE/until"
+echo $(( $(date +%%s) + 4 )) > "$FAKE/until"
 { cat "$FAKE/until"; echo "Forge prints Hook"; } > "$FAKE/again" && mv "$FAKE/again" "%(file)s"
 """
 UNIT = "nightdrive-keep-awake-hold-forge.service"
