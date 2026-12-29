@@ -94,7 +94,10 @@ ShellRoot {
             find(k)
         }
     }
-    function shoot(name) { view.grabToImage(r => r.saveToFile(Quickshell.shellDir + "/" + name + ".png")) }
+    // Told once the file is whole: it grows in steps, and is there from the first
+    function shoot(name) {
+        view.grabToImage(r => console.info("SHOT " + name + (r.saveToFile(Quickshell.shellDir + "/" + name + ".png") ? " saved" : " not saved")))
+    }
     Timer {
         running: true; repeat: true; interval: 20
         onTriggered: {
@@ -165,9 +168,9 @@ class Icon(unittest.TestCase):
             f.write(line + "\n")
 
     def shot(self, name):
-        path = self.app / (name + ".png")
-        until(lambda: path.exists() and path.stat().st_size, "the picture " + name, said=self.said)
-        return path.read_bytes()
+        """The picture, whole. Two read while they were written were the same bytes, as they begin alike (#6251)."""
+        self.until(lambda s: "SHOT %s saved\n" % name in self.said(), "the picture " + name)
+        return (self.app / (name + ".png")).read_bytes()
 
     def test_waiting_wrong_right(self):
         self.start()
@@ -199,6 +202,8 @@ class Icon(unittest.TestCase):
         self.assertEqual((s["seen"], s["label"]), (100, before["label"]))
         self.assertGreaterEqual(s["openedAfter"], 200)
         matched = self.shot("matched")              # past the second clock too
+        # Offscreen draws without a GPU, where the matched icon's glow (MultiEffect) leaves it out of the picture: that it
+        # is white is known here by its state alone. With one it is drawn (seen in the sandbox, #6251)
         self.assertEqual(len({waiting, missed, matched}), 3)
         self.assertEqual(self.state()["opened"], 1)
 
