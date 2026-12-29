@@ -13,19 +13,11 @@ import time
 import unittest
 from pathlib import Path
 
+from waituntil import seen as until  # noqa: F401  (for the tests, which say themselves what never came)
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 QUICKSHELL = HERE.parent
-
-
-def until(check, seconds=15):
-    end = time.time() + seconds
-    while time.time() < end:
-        got = check()
-        if got:
-            return got
-        time.sleep(0.05)
-    return check()
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")

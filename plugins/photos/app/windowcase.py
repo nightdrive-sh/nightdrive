@@ -11,6 +11,7 @@ sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(ROOT / "plugins/photos/
 import appkeys  # noqa: E402
 import case  # noqa: E402
 import sample  # noqa: E402
+import waituntil  # noqa: E402
 
 SHELL = "plugins/photos/app/shell.qml"
 # The mouse, and where things are in the window
@@ -99,13 +100,9 @@ class Window(unittest.TestCase):
         except ValueError:
             return {}
 
-    def until(self, test, seconds=20):
-        end = time.monotonic() + seconds
-        while not ((s := self.state()) and not s["busy"] and test(s)):
-            if time.monotonic() > end:
-                self.fail("never came; the window: %s\n%s" % (s, self.app.output()))
-            time.sleep(0.05)
-        return s
+    def until(self, test):
+        return waituntil.until(lambda: (s := self.state()) and not s["busy"] and test(s) and s, "the window as asked",
+                               said=lambda: "the window: %s\n%s" % (self.state(), self.app.output()))
 
     def slow(self, *commands):
         (self.app.home / "slow").write_text("\n".join(commands))

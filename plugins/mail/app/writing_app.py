@@ -11,11 +11,15 @@ import socket
 import ssl
 import stat
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from email import message_from_bytes, policy
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[3] / "config/quickshell/kit"))     # last: the kit has a drafts.py too
+import waituntil  # noqa: E402
 
 REPO = Path(os.environ.get("NIGHTMAIL_TEST_REPO") or Path(__file__).resolve().parents[3])
 
@@ -202,13 +206,8 @@ class Mail:
     def nightmail(self, *args):
         return subprocess.run([self.app.parent / "bin/nightmail", *args], env=self.env, capture_output=True, text=True, timeout=60)
 
-    def wait(self, test, what, seconds=20):
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            if test():
-                return
-            time.sleep(0.05)
-        raise AssertionError(f"{what}\n{self.tail()}")
+    def wait(self, test, what, seconds=waituntil.HANG):
+        waituntil.until(test, what, seconds, said=self.tail)
 
     def until(self, code):
         """Mail in the middle of a reload doesn't answer, which is no failure yet."""
@@ -224,7 +223,7 @@ class Mail:
     def alive(self):
         """True while Mail runs; else fails at once, with how it ended. A Quickshell that crashes (SIGSEGV, as one built
         against another Qt may: its log warns so) writes nothing more to its log, and IPC only says "No running
-        instances", which until() took for a reload's moment: the test waited out its 20 s and blamed the condition
+        instances", which until() took for a reload's moment: the test waited to the end and blamed the condition
         (#5655)."""
         code = self.proc.poll() if self.proc else None
         if code is None:

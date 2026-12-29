@@ -27,6 +27,9 @@ save valid, then check:
   `/var/tmp`, `/dev/shm` and the throwaway home can be written, the checkout is read only and `/run/media`, `/mnt`, network
   drives and the buses aren't there. No bwrap, no tests. By hand (`python3 FILE`) nothing holds. One that mounts a FUSE
   drive of its own is listed in `FUSE` there. testwin has a guard of its own (`testwin_guard.py`).
+- A test waits for a state, never for a time that is likely enough: `until` in `config/quickshell/kit/waituntil.py` (an
+  app's keys: `appkeys.App.until`), whose ceiling is for a hang, as CI is ten times slower. A test found unsteady takes it
+  in place of a wait of its own (#6214).
 - A test on a real IRC network (Chat) is seen by real people: prefer `testnet.py`'s Ergo and soju. One that needs a real
   network joins only a made-up channel checked empty first, with a throwaway nick, and sends nothing to real channels or
   people (#5224; `plugins/chat/backend/README.md` › Testing).

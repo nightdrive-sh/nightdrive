@@ -4,7 +4,6 @@ it is shown, and what can't be shown is said (the review of #5745)."""
 import json
 import os
 import sys
-import time
 import unittest
 from pathlib import Path
 
@@ -14,6 +13,7 @@ import appkeys  # noqa: E402
 import case  # noqa: E402
 import sample  # noqa: E402
 import view  # noqa: E402
+import waituntil  # noqa: E402
 
 GdkPixbuf = case.GdkPixbuf
 TIFF = GdkPixbuf and "tiff" in {f.get_name() for f in GdkPixbuf.Pixbuf.get_formats() if f.is_writable()}
@@ -39,13 +39,9 @@ class Window(unittest.TestCase):
         except ValueError:
             return {}
 
-    def until(self, test, seconds=25):
-        end = time.monotonic() + seconds
-        while not test(s := self.state() or {"count": -1, "open": "", "read": [0, 0], "whole": False, "failed": False, "wrong": ""}):
-            if time.monotonic() > end:
-                self.fail("never came; the window: %s\n%s" % (s, self.app.output()))
-            time.sleep(0.1)
-        return s
+    def until(self, test):
+        return waituntil.until(lambda: (s := self.state()) and test(s) and s, "the window as asked",
+                               said=lambda: "the window: %s\n%s" % (self.state(), self.app.output()))
 
     def show(self, file):
         self.app.call("photos", "open", file)
