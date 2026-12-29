@@ -98,7 +98,7 @@ Item {
     }
     // The rows that show only once read (Firefox, Remote login, Crash reports) are in the root search too, so read
     // them on every open, not only on entering Settings: after a reload they were missing until Settings was opened
-    function opened() { firefox.read(); remote.read(); crash.read(); launcher.readPrefs() }
+    function opened() { firefox.read(); remote.read(); crash.read() }
     function entered(level) {
         if (level === "settings" || level === "compname") compNamePrefs.read()
         if (level === "settings" || level === "channel") channels.read()

@@ -97,7 +97,6 @@ PanelWindow {
     LauncherPrefs { id: ownPrefs }
     readonly property alias prefs: ownPrefs.values
     function setPref(key, on) { ownPrefs.set(key, on) }
-    function readPrefs() { ownPrefs.read() }
     property int updates: 0                   // Update: new Nightdrive commits waiting (nightdrive update check, every 6 h)
     Sh {
         id: updatesProc

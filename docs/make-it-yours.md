@@ -33,7 +33,8 @@ which `nightdrive sync` carries between your machines ([Settings on several mach
 - `theme.json`: `color`, `look` (only what differs from the Default theme) and `name` (the theme picked or saved)
 - `bar.json`: `opacity`, `icons`, `highlight`, `icon_opacity`, and the modules' `hidden` and `order`
 - `app-keys.json` (Hyper keys), `apps.json` (the launcher's), `notifications.json` (with the sounds), `idle.json`,
-  `home.json`, `plugins.json` (those turned off), `themes/` and `claude/write.txt`
+  `clock.json`, `region.json`, `launcher.json`, `autostart.json` (the startup apps), `home.json`, `plugins.json` (those
+  turned off), `themes/` and `claude/write.txt`
 
 A machine can keep its own value of any key: `nightdrive settings override bar opacity=60` (see [This machine's own
 values](sync.md#this-machines-own-values)).

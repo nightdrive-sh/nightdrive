@@ -42,8 +42,7 @@ rm -f "$desktop"
 rm -rf "$profile"
 
 # Login apps and Hyper keys that pointed to it
-autostart=$HOME/.local/state/nightdrive/autostart
-[[ -f $autostart ]] && sed -i "/^webapp-$slug\.desktop\$/d" "$autostart"
+"$scripts/autostart" remove "webapp-$slug.desktop" || true
 for k in $(python3 -I "$scripts/ndsettings.py" get app-keys | jq -r --arg id "webapp-$slug.desktop" \
              'to_entries[] | select(.value == $id) | .key' 2>/dev/null); do
   "$scripts/app-keys" set "$k" default

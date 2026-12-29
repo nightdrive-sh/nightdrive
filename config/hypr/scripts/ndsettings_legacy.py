@@ -80,6 +80,23 @@ def sounds(text):
     return out
 
 
+def launcher(text):
+    """{"fuzzy": true, "comma": false, …}: the switches as they are."""
+    v = json.loads(text)
+    return {k: x for k, x in v.items() if isinstance(x, bool)} if isinstance(v, dict) else {}
+
+
+def clock_mode(text):
+    """The clock's format, 0-3 (topbar/scripts/clock); anything else read as unset."""
+    v = text.strip()
+    return {"mode": int(v)} if v in ("0", "1", "2", "3") else {}
+
+
+def autostart(text):
+    """A .desktop id a line -> {id: "on"}: an app each, so what two machines add or remove merges."""
+    return {x.strip(): "on" for x in text.splitlines() if x.strip()}
+
+
 def idle(text):
     """"saver 10", "off 30", "style rain" lines -> their keys (minutes as numbers)."""
     out = {}
@@ -114,6 +131,12 @@ LEGACY = {
     ],
     "idle": [(f"{ND}/idle", idle)],
     "home": [(f"{ND}/home-favorites", _lines("favorites"))],
+    "clock": [
+        (f"{ND}/clock-mode", clock_mode),
+        (f"{ND}/date-style", _text("style")),
+    ],
+    "launcher": [(f"{ND}/launcher.json", launcher)],
+    "autostart": [(f"{ND}/autostart", autostart)],
 }
 
 # (old path under HOME, its path in the folder): a file whose own text is the setting, or a folder of them

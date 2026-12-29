@@ -1,6 +1,6 @@
 """What a changed settings file does on this machine (docs/sync.md › What syncs): the command that applies it, run by
 `nightdrive sync` after it wrote the files and by `ndsettings.py override|share`. An area without a line here is read
-where it is used, or watched (the bar's modules, notifications, Home's favorites, the launcher's own).
+where it is used, or watched (the bar's modules, the clock, notifications, Home's favorites, the launcher's own).
 
 A path is the file's in the folder: an area's (theme.json), or this machine's own values of it
 (machines/<this machine>/theme.json), which apply as the area does. Another machine's never apply here.
@@ -21,6 +21,8 @@ APPLY = {
     "background.json": ["hyprctl", "reload"],
     # the launcher's overrides of the apps' entries
     "apps.json": [os.path.join(ROOT, "config/fuzzel/sync-apps")],
+    # LC_TIME in ~/.config/locale.conf, which other programs, Hyprland and the apps' Regional read
+    "region.json": [os.path.join(HERE, "region"), "apply"],
     # hypridle reads its times only at start
     "idle.json": [os.path.join(HERE, "idle"), "restart"],
     # the plugins turned on and off to match (their units, bar modules and keys)

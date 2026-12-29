@@ -6,6 +6,7 @@ again after a file changed meanwhile.
 """
 import json
 import sys
+import textwrap
 
 import ndsettings
 import ndsync_merge as merge
@@ -14,6 +15,17 @@ import ndsync_programs
 CONFLICT = 3
 # The status's lists of what a sync sent and got
 CHANGES = ("here", "would_change", "kept_own", "others_own")
+
+# The areas still in their old place, each by its name in docs/sync.md's table (What syncs), which a join says it didn't
+# bring (#6184): one that moves into the settings folder goes from here (ndsync_areas_test.py compares the two)
+NOT_YET = ("Browser", "Locations", "Machines to wake", "Text from a screenshot", "Translate", "Files",
+           "Companion's buttons", "Claude's access", "Claude writes", "Claude in the bar", "Bottom bar", "Mail",
+           "Contacts", "Calendar", "Recorder", "Deck")
+
+
+def not_yet_lines():
+    return textwrap.wrap("Not synced yet, so set these on this machine yourself: %s." % ", ".join(NOT_YET), 100,
+                         subsequent_indent="  ")
 
 
 def diff(r, old, new, dropped=()):

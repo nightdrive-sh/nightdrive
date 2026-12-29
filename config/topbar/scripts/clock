@@ -7,9 +7,11 @@
 # Weekdays are always in English.
 # Usage: clock [text|next]   the clock's text now | the next format
 #        clock style [auto|dmy|mdy|iso]   shows or sets the date style (`nightdrive topbar date …`)
-state=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive
-mode=$(cat "$state/clock-mode" 2>/dev/null); [[ $mode =~ ^[0-3]$ ]] || mode=0
-style=$(cat "$state/date-style" 2>/dev/null); [[ $style =~ ^(dmy|mdy|iso)$ ]] || style=auto
+# Both are in the shared settings' clock.json (ndsettings.py), which `nightdrive sync` carries: mode, 0-3, and style.
+nds=${BASH_SOURCE[0]%/*}/../../hypr/scripts/ndsettings.py
+read -r mode style < <(python3 -I "$nds" get clock 2>/dev/null | jq -r '"\(.mode // 0) \(.style // "auto")"' 2>/dev/null)
+[[ $mode =~ ^[0-3]$ ]] || mode=0
+[[ $style =~ ^(dmy|mdy|iso)$ ]] || style=auto
 
 # The region's day and time as date(1) formats, one a line: "%-d.%-m." and "%-H:%M" in Finland, "%-m/%-d" and
 # "%-I:%M %p" in the US. hypr/scripts/region reads locale.conf each time, so a change shows at the next tick (the bar
@@ -25,11 +27,11 @@ region_fmt() {
 
 case ${1:-text} in
   next)
-    mkdir -p "$state" && echo $(( (mode + 1) % 4 )) > "$state/clock-mode" ;;
+    python3 -I "$nds" set clock "mode=$(( (mode + 1) % 4 ))" ;;
   style)
     if [[ -z ${2:-} ]]; then echo "$style"; exit; fi
     [[ $2 =~ ^(auto|dmy|mdy|iso)$ ]] || { echo "usage: clock style [auto|dmy|mdy|iso]" >&2; exit 1; }
-    mkdir -p "$state" && echo "$2" > "$state/date-style"
+    python3 -I "$nds" set clock "style=$2" || exit 1
     command -v qs >/dev/null && qs ipc call bar refresh >/dev/null 2>&1 || true ;;
   text)
     { read -r full; read -r tm; } < <(region_fmt)

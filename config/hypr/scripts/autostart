@@ -1,13 +1,15 @@
 #!/bin/bash
 # Apps started at login, chosen by the user in the launcher (Settings › Apps › Startup, or ⌥Enter on an app).
-# The list is per user, one .desktop id per line, in ~/.local/state/nightdrive/autostart.
+# The list is the shared settings' autostart.json (ndsettings.py), {id: "on"}, which `nightdrive sync` carries: an app
+# that isn't installed on this machine is skipped, and one can be off on this machine only
+# (`nightdrive settings override autostart ID=off`).
 # Background apps (scripts/background-apps) start hidden in special:bg, the rest open normally.
 #   autostart              start the listed apps (hyprland.lua runs this at login)
 #   autostart list         print the ids
 #   autostart toggle ID    add the id, or remove it if it's there
 #   autostart add ID       add the id if it isn't there (Settings, an installer: plugins/1password/install.sh)
 #   autostart remove ID    take it away if it's there
-f=$HOME/.local/state/nightdrive/autostart
+nds() { python3 -I "$(dirname "$(realpath "$0")")/ndsettings.py" "$@"; }
 # On by default when installed: 1Password's SSH agent, `op` and the launcher's Passwords level need it running
 DEFAULT=com.onepassword.OnePassword.desktop
 
@@ -20,22 +22,25 @@ desktop_file() {
 }
 
 # First run: seed the default, so a later empty file means the user turned everything off
-if [[ ! -e $f ]]; then
-  mkdir -p "${f%/*}"
-  if desktop_file "$DEFAULT" >/dev/null; then echo "$DEFAULT" > "$f"; else : > "$f"; fi
+now=$(nds get autostart) || exit 1      # this also moves the list from before in
+if [[ $now == "{}" && ! -e $(nds path autostart) ]]; then
+  if desktop_file "$DEFAULT" >/dev/null; then nds set autostart "$DEFAULT=on"; else nds set autostart "$DEFAULT="; fi
+  now=$(nds get autostart) || exit 1
 fi
+ids=$(jq -r 'to_entries[] | select(.value == "on") | .key' <<<"$now")
+on() { grep -qxF -- "$1" <<<"$ids"; }
 
 case $1 in
-  list) cat "$f" ;;
+  list) [[ -z $ids ]] || echo "$ids" ;;
   toggle)
     [[ -n $2 ]] || exit 1
-    if grep -qxF "$2" "$f"; then grep -vxF "$2" "$f" > "$f.tmp"; mv "$f.tmp" "$f"; else echo "$2" >> "$f"; fi ;;
+    if on "$2"; then nds set autostart "$2="; else nds set autostart "$2=on"; fi ;;
   add)
     [[ -n $2 ]] || exit 1
-    grep -qxF "$2" "$f" || echo "$2" >> "$f" ;;
+    on "$2" || nds set autostart "$2=on" ;;
   remove)
     [[ -n $2 ]] || exit 1
-    grep -vxF "$2" "$f" > "$f.tmp"; mv "$f.tmp" "$f" ;;
+    ! on "$2" || nds set autostart "$2=" ;;
   "")
     # At login Hyprland may not answer yet when this starts
     for _ in $(seq 20); do hyprctl -j version >/dev/null 2>&1 && break; sleep 0.25; done
@@ -55,6 +60,6 @@ case $1 in
       else
         setsid sh -c "$cmd" >/dev/null 2>&1 &
       fi
-    done < "$f"
+    done <<<"$ids"
     ;;
 esac

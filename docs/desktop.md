@@ -117,7 +117,8 @@ Finland 3.11.2026, the US 11/3/2026 and 2:30 PM with weeks from Sunday, ISO 2026
 apps write ISO dates and 24 h.
 
 Nightdrive's apps follow at once. It is `LC_TIME` in `~/.config/locale.conf`, so other programs started after follow it
-too, and write month and day names in the region's language.
+too, and write month and day names in the region's language. `nightdrive sync` carries your choice to your other
+computers.
 
 ## Cleaning the keyboard
 

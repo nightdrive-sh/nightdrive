@@ -4,11 +4,11 @@
 installed on another ([Programs](#programs)). What belongs to the hardware stays with each machine: displays, mice,
 keyboards and audio devices.
 
-Today it syncs the settings already in the shared folder: the theme, the top bar, app keys, the launcher's apps,
-notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes, the Claude
-accounts turned off and Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)).
-The rest of the table below (mail and calendar accounts among them) moves in area by area; until then this page is
-also the plan for them.
+Today it syncs the settings already in the shared folder: the theme, the top bar and its clock, the region, app keys,
+the launcher and its apps, the startup apps, notifications and their sounds, the screensaver, Home's favorites, the
+plugins turned off, your themes, the Claude accounts turned off and Claude's write instructions ([Where settings are
+kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below (mail and calendar accounts among them)
+moves in area by area; until then this page is also the plan for them.
 
 A change comes to a machine only when you run `nightdrive sync` there: the Hub carries what each machine sent, but
 nothing changes on a machine without you.
@@ -38,7 +38,8 @@ nightdrive sync status [--json]  # what isn't sent yet, a conflict, and what cha
 - **Run it again at any time.** A sync cut off half-way finishes its apply the next time; a setting changed while it
   ran is merged again with the new value.
 - **Over ssh** it applies to the desktop you are logged in to there, as from a terminal on it.
-- Not yet: the areas still in their old place (the tables below).
+- Not yet: the areas still in their old place (the table below). `sync join` ends with their names: set those on the
+  new machine yourself.
 
 ## This machine's own values
 
@@ -103,16 +104,15 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Your themes | in `settings/` (from `~/.config/nightdrive/themes/`) | `themes/` | – |
 | Top bar look | in `settings/` (from `~/.local/state/bar-opacity`, `bar-icons`, `bar-highlight`, `bar-icon-opacity`) | `bar.json` | `bar-style apply` |
 | Top bar modules | in `settings/` (from `bar-items.json`) | `bar.json` | – (watched) |
-| Clock | `clock-mode`, `date-style` | `clock.json` | – (read at each update) |
-| Wallpaper | `~/.local/state/wallpaper/current` (a link) | `wallpaper.json` (the image's name) | `wallpaper restore` |
-| Launcher | `launcher.json` | `launcher.json` | – (watched) |
+| Clock | in `settings/` (from `clock-mode`, `date-style`) | `clock.json` (`mode`, `style`) | – (read at each update) |
+| Launcher | in `settings/` (from `launcher.json`) | `launcher.json` | – (watched) |
 | Launcher's apps | in `settings/` (from `apps.json`) | `apps.json` (`{id: "shown" \| "hidden"}`) | `sync-apps` |
 | App shortcuts | in `settings/` (from `app-keys`) | `app-keys.json` (`{KEY: app}`) | `hyprctl reload` |
-| Startup apps | `autostart` | `autostart.json` | – (next login) |
+| Startup apps | in `settings/` (from `autostart`) | `autostart.json` (`{id: "on"}`) | – (next login) |
 | Background apps | in `settings/` (Settings › Apps › In the background; `background-apps.local` stays on each machine) | `background.json` (`{name: class regex \| "off"}`) | `hyprctl reload` |
 | Notifications | in `settings/` (from `notifications.json`, `sounds`); `net-watch` | `notifications.json` | – (watched, read when used) |
 | Screensaver | in `settings/` (from `idle`) | `idle.json` | `idle restart` |
-| Region | `~/.config/locale.conf` | `region.json` | `nightdrive region set` |
+| Region | in `settings/` (read from `~/.config/locale.conf`, which stays) | `region.json` | `nightdrive region apply` |
 | Browser | `~/.config/nightdrive/firefox` | `firefox.json` | `firefox-prefs apply` |
 | Locations | `~/.config/nightdrive/places.json` | `places.json` | – |
 | Machines to wake | `~/.config/nightdrive/wake.json` | `wake.json` | – |
@@ -152,6 +152,7 @@ themselves.
 | | Why |
 |---|---|
 | Displays: `display`, `arrangement`, `virtual-displays`, `config/hypr/local.lua` | the machine's own screens, scale and keyboard |
+| Wallpaper: `~/.local/state/wallpaper/current` | picked for each machine and its screen |
 | Mouse wheel speed: `mouse-scroll` | the mouse |
 | Audio: `eq-last`, `airpods/`, `anc/`, `max-volume/`, `jack/` | the machine's audio devices |
 | Night light: `nightlight` | on or off for the screen you are at, like a lamp |
@@ -183,9 +184,9 @@ themselves.
   skips it. Off is shared; a plugin useless on one machine is turned off there only
   (`nightdrive plugins off NAME --here`). The ones turned off before this became each machine's own value.
 - **Programs**: only added, never removed by sync; a package for another architecture is skipped and named.
-- **Startup apps** are shared; an app not installed is skipped.
-- **Wallpaper** is shared by name: Nightdrive's own images work everywhere, one of yours (`~/Pictures/Wallpapers`) only
-  where it is; elsewhere the wallpaper stays as it was.
+- **Startup apps** are shared; an app not installed is skipped. One off on this machine only:
+  `nightdrive settings override autostart ID.desktop=off`.
+- **Wallpaper** isn't synced: each machine keeps the one picked on it.
 - **Screensaver** times are shared, a preference like the theme. A machine that wants others overrides them.
 - **Mail, Contacts and Calendar**: accounts and settings are shared, signatures with them; passwords are not (above).
 
@@ -231,7 +232,7 @@ themselves.
 - **Merged key by key** by sync itself, beside the files (a git merge in the folder would leave conflict markers where
   the bar reads them). Changes to different keys on two machines merge by themselves, even keys next to each other,
   and objects merge the same way inside. The same key changed to two values is a conflict.
-- **A list is one value**, except a list of things that has no order (startup apps, hidden bar modules), which merges
+- **A list is one value**, except a list of things that has no order (hidden bar modules, Home's favorites), which merges
   as a set: what either machine added or removed.
 - **Other text files** (the accounts' `.conf` files, Claude's write instructions) merge line by line, as git does.
 - **The program list** has a key per program (`"dnf:htop": {}`, `"flatpak:org.gimp.GIMP": {}`, a web app's

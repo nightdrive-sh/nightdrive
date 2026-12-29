@@ -4,11 +4,13 @@
 The region is LC_TIME in ~/.config/locale.conf, so programs other than Nightdrive's follow it too: hyprland.lua reads it
 at start and this script hands it to the running Hyprland (hyprctl eval hl.env), so what starts next has it at once;
 what is already open keeps its own until it restarts. The kit's Regional.qml reads the same file, so Nightdrive's apps
-change at once. The regions are config/quickshell/kit/regions.json, the one list (Regional.qml reads it too).
+change at once. The choice itself is the shared settings' region.json (ndsettings.py), which `nightdrive sync` carries;
+locale.conf is written from it. The regions are config/quickshell/kit/regions.json, the one list (Regional.qml reads it too).
 
   region                  the current region's id (fi, us, …)
   region list             the regions, the current one marked
-  region set ID           write LC_TIME for it (the language, LANG, stays)
+  region set ID           choose it: LC_TIME is written for it (the language, LANG, stays)
+  region apply            write the chosen one's LC_TIME when it isn't there yet (after a sync, `nightdrive update`)
   region … --json         as JSON: { id, name, locale, short, time, weekStart, … } or the list
 """
 import json
@@ -74,6 +76,23 @@ def write(locale):
     os.replace(tmp, CONF)   # whole, so Regional.qml's watch never reads half a file
 
 
+def settings():
+    """(ndsettings, ndsettings_region), imported only where the setting is read or written: the apps load this file for
+    regions() and current() alone (kit/region.py), and the clock runs it every few seconds"""
+    here = os.path.dirname(os.path.realpath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import ndsettings
+    import ndsettings_region
+    return ndsettings, ndsettings_region
+
+
+def use(locale, mark):
+    write(locale)
+    mark(locale)        # written from the setting: not a choice to take into it (ndsettings_region.py)
+    tell_session(locale)
+
+
 def tell_session(locale):
     """What starts from now on gets the new LC_TIME: Hyprland's children, systemd's and D-Bus's services. Each may be
     missing (a tty, the sandbox): the file is what counts, the rest only spares a new login"""
@@ -111,9 +130,16 @@ def main(argv):
         if rid not in table:
             print("region: no region %r (%s)" % (args[1], ", ".join(table)), file=sys.stderr)
             return 1
-        write(table[rid]["locale"])
-        tell_session(table[rid]["locale"])
+        nds, seen = settings()
+        nds.update("region", {"region": rid})
+        use(table[rid]["locale"], seen.mark)
         print(json.dumps(dict(table[rid], id=rid)) if as_json else rid)
+    elif cmd == "apply" and len(args) == 1:
+        nds, seen = settings()
+        rid = nds.read("region").get("region")
+        # Not chosen, or one a newer Nightdrive has: locale.conf stays as it is
+        if rid in table and conf_time().split(".")[0] != table[rid]["locale"].split(".")[0]:
+            use(table[rid]["locale"], seen.mark)
     else:
         print(__doc__.strip().split("\n\n")[-1], file=sys.stderr)
         return 1

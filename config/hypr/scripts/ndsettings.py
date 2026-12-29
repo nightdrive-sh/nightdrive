@@ -14,6 +14,7 @@
 - An area's files from before (ndsettings_legacy.py) are moved in the first time the area is read, and by `nightdrive
   update` (`migrate`). Repeatable: a key the new file already has wins, unless the old file is newer than it (the
   code before this wrote it since: the stable channel until the release that brings this), and the old file goes.
+  The region's locale.conf stays, as other programs read it (ndsettings_region.py).
 - A key that isn't set reads as missing: each program keeps its own defaults and checks the values it reads.
 
 Imported by the scripts beside it (theme; sys.path gets this folder) and config/mcp/status.py; the shell scripts, Lua
@@ -48,6 +49,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves the script's folder out
 import ndsettings_legacy as legacy  # noqa: E402
+import ndsettings_region as nd_region  # noqa: E402
 
 AREA_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")     # a machine's name, as sync takes it
@@ -177,8 +179,29 @@ def _plugins_seed():
         return {}
 
 
+def _migrate_region():
+    """The region chosen in locale.conf into the setting (ndsettings_region.py); the file stays."""
+    found = nd_region.unseen()
+    if not found:
+        return []
+    locale, rid, first, conf = found
+    shared, here = _load(path("region")), _load(here_path("region"))
+    # At the first look a setting that is there already came from another machine's sync and wins, as for the other
+    # areas; after that a new LC_TIME is this machine's latest choice, its own value where it has one (update()'s rule)
+    take = rid and rid != merged(shared, here).get("region") and not (first and ("region" in shared or "region" in here))
+    if take:
+        if "region" in here:
+            _write(here_path("region"), dict(here, region=rid))
+        else:
+            _write(path("region"), dict(shared, region=rid))
+    nd_region.mark(locale)      # only once the setting holds it
+    return [conf] if take else []
+
+
 def _migrate(area):
     """Moves an area's files from before into its file; the caller holds the lock. Returns the files moved."""
+    if area == "region":
+        return _migrate_region()
     if area == "plugins":
         if os.path.exists(_seeded()):
             return []
@@ -247,7 +270,7 @@ def migrate(areas=None):
     os.makedirs(folder(), exist_ok=True)
     moved = []
     with _locked():
-        for area in areas or list(legacy.LEGACY) + ["plugins"]:
+        for area in areas or list(legacy.LEGACY) + ["plugins", "region"]:
             moved += _migrate(area)
         if not areas:
             moved += _move_files()
@@ -267,6 +290,8 @@ def file(name):
 
 
 def _pending(area):
+    if area == "region":
+        return nd_region.unseen() is not None
     if area == "plugins":
         return not os.path.exists(_seeded())
     return any(os.path.lexists(f) for f, _ in _old(area))
@@ -434,7 +459,8 @@ def main(args):
                     print(f"{area} › {k}: {'(not set)' if v is None else _show(v)}")
     elif args[:1] == ["migrate"]:
         for f in migrate(args[1:] or None):
-            print(f"moved {f.replace(home(), '~', 1)}")
+            # The region's locale.conf and the plugins' markers stay where they are
+            print(f"{'read' if os.path.lexists(f) else 'moved'} {f.replace(home(), '~', 1)}")
     else:
         print(__doc__.split("\n\n")[-1], file=sys.stderr, end="")
         return 2

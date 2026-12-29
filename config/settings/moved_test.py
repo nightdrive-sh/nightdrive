@@ -52,7 +52,7 @@ CHOICES = [
     ("sound", "microphone", ["Left"], "wpctl get-volume @DEFAULT_AUDIO_SOURCE@", "Volume: 0.35", "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 0.60", "60%"),
 ]
 # page, row, what says so, on's and off's answers, what turns it off
-LAUNCHER = "python3 -c 'import json, os; print(json.load(open(os.path.expanduser(\"~/.local/state/nightdrive/launcher.json\")))[\"%s\"])'"
+LAUNCHER = NDS + "get launcher %s"
 STATE = "~/.local/state/nightdrive/"
 SWITCHES = [
     ("appearance", "bottom-bar-sound", SCRIPTS + "sounds sessions", "on", "off", True),
@@ -71,7 +71,7 @@ SWITCHES = [
     ("behaviour", "internet-alerts", SCRIPTS + "net-watch status", "on", "off", True),
     ("behaviour", "system-sounds", SCRIPTS + "sounds system", "on", "off", True),
     ("behaviour", "volume-key-sound", SCRIPTS + "sounds volume", "on", "off", True),
-    *[("behaviour", row, LAUNCHER % key, "True", "False", on) for row, key, on in (
+    *[("behaviour", row, LAUNCHER % key, "true", "false", on) for row, key, on in (
         ("fuzzy-search", "fuzzy", True), ("shortcut-hints", "shortcuts", True), ("decimal-comma", "comma", False),
         ("launcher-music", "deck", False), ("launcher-contacts", "contacts", True), ("launcher-notes", "notes", True))],
 ]
@@ -169,13 +169,13 @@ class Moved(unittest.TestCase):
     def test_the_launchers_file_is_followed(self):
         w = Window(self)
         # The launcher saves its settings: the window has them at once, and turns that value
-        path = w.app.home / ".local/state/nightdrive/launcher.json"
+        path = w.app.home / ".config/nightdrive/settings/launcher.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         w.go("region")
         path.write_text('{"fuzzy": false}\n')
         w.go("behaviour", "fuzzy-search")
         w.app.press("Return", quiet=200)
-        w.says(LAUNCHER % "fuzzy", "True")
+        w.says(LAUNCHER % "fuzzy", "true")
 
     def test_top_bar_items(self):
         w = Window(self)

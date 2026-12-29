@@ -6,7 +6,6 @@ SettingsPage {
     id: page
     function read() {
         alerts.readSounds(); alerts.readAlerts()
-        launcher.read()
         mouse.read()
         rules.read()
     }

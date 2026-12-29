@@ -11,7 +11,7 @@ import appscase  # noqa: E402
 from appscase import names  # noqa: E402
 from moved_test import SCRIPTS, Window, appkeys  # noqa: E402
 
-LOGIN = "tr '\\n' ' ' < ~/.local/state/nightdrive/autostart"
+LOGIN = SCRIPTS + "autostart list | tr '\\n' ' '"
 HIDDEN = "jq -c .hidden ~/.local/state/nightdrive/home.json"
 
 

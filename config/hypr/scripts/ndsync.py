@@ -429,7 +429,13 @@ def cmd_join(a):
     with lock(), join.trying(repo(me), me):
         st = run(a, me, joining=True)
     st["warnings"] = warnings + st.get("warnings", [])
-    return with_programs(a, st, joined=True)
+    done = st.get("state") in ("ok", "dry_run")
+    if done:
+        st["not_synced"] = list(show.NOT_YET)       # for --json
+    rc = with_programs(a, st, joined=True)
+    if done and not a.json:         # last, after the programs' list or install, so it is what stays in sight
+        print("\n".join(show.not_yet_lines()))
+    return rc
 
 
 def cmd_sync(a):

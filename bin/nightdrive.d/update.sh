@@ -48,13 +48,16 @@ update() {
   done < <(echo "$repo"; repos | sort -u | grep -vxF "$repo" | grep -vF "$external/")   # not an external plugin's own script
 
   # The settings' files from before into the shared settings folder (~/.config/nightdrive/settings, #3358, #3360): the
-  # theme, the top bar, app keys, the launcher's apps, notifications and sounds, the screensaver, Home's favorites, your
-  # themes and Claude's instructions; the plugins turned off become this machine's own value. Repeatable: what is
+  # theme, the top bar, app keys, the launcher's apps and its settings, notifications and sounds, the screensaver, the clock,
+  # the startup apps, Home's favorites, your themes and Claude's instructions; the plugins turned off become this
+  # machine's own value, and the region is read from locale.conf, which stays. Repeatable: what is
   # already there wins, and the old file goes. The scripts and the bar move an area's files themselves when they find
   # them, so a pull by hand loses nothing either (ndsettings_legacy.py)
   echo "==> Settings"
   local moved; moved=$(python3 -I "$scripts/ndsettings.py" migrate) || missed+=("Settings: nightdrive settings migrate")
   if [[ -n $moved ]]; then sed 's/^/    /' <<<"$moved"; else echo "    up to date"; fi
+  # A region a sync brought before this machine's code knew it (#6184); nothing when locale.conf has it
+  "$scripts/region" apply || missed+=("Region: $scripts/region apply")
 
   # A line the backup's default excludes gained goes once into a list written before it (#6191). Quiet when there is none
   local left_out; left_out=$(python3 -I "$repo/config/backup/lib/new_excludes.py") || missed+=("Backup's excludes: python3 $repo/config/backup/lib/new_excludes.py")
