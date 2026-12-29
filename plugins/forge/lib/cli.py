@@ -437,7 +437,7 @@ def printer_(args):
         tell_bar()
     elif printer.address() and not args.json:
         print(printer.address())
-    status(args)
+    printer_cli.status(args)
 
 
 def library_(args):

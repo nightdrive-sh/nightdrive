@@ -90,7 +90,7 @@ QtObject {
             Shared.line("stepView", "The one before, after, from anywhere"),
             Shared.line("panes", "Between the sidebar and the page"),
             Shared.line("sidebar", "Show or hide the sidebar"),
-            Shared.line("settings", "Settings: the printer, the library's folder and the quiet hours"),
+            Shared.line("settings", "Settings: the printer, the prints' folder, the quiet hours and Claude's watch"),
             Shared.line("help"),
             Shared.line("quit", "Quit (a print goes on)")] }
     ]

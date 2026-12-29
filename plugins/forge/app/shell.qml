@@ -339,7 +339,7 @@ ShellRoot {
         // The keys go back to the page as one closes, before another opens (Print again)
         ReadyPanel { id: readyPanel; behind: content; c: win.look; store: store; actions: actions; camera: camera; onVisibleChanged: if (!visible) content.forceActiveFocus() }
         DonePanel { id: donePanel; behind: content; c: win.look; store: store; actions: actions; onVisibleChanged: if (!visible) content.forceActiveFocus() }
-        SettingsPanel { id: settingsPanel; behind: content; c: win.look; store: store; toast: toast; onVisibleChanged: if (!visible) content.forceActiveFocus() }
+        SettingsPanel { id: settingsPanel; behind: content; c: win.look; store: store; onVisibleChanged: if (!visible) content.forceActiveFocus() }
         MaterialPanel { id: materialPanel; behind: content; c: win.look; store: store; toast: toast; onSaved: draft.sliceAgain(); onVisibleChanged: if (!visible) content.forceActiveFocus() }
         // A material's row's menu (#5526), its Delete question over the window as the panels'
         MaterialMenu { id: materialMenu; anchors.fill: parent; app: win; store: store; draft: draft; prompt: namePanel; panel: materialPanel; toast: toast; behind: content; onShownChanged: if (!shown && !materialPanel.visible && !namePanel.visible) content.forceActiveFocus() }

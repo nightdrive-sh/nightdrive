@@ -2,111 +2,172 @@ import QtQuick
 import qs
 import qs.kit
 
-// Forge's settings (⌘, or `nightforge settings`): OctoPrint's address and its key, the library's folder, the quiet hours and
-// what Claude's watch does with a print it is sure failed (#4477: pause, and an alarm too; neither: it only tells). ⏎ saves what
-// was changed and asks the printer at once, so a wrong address or key is told here, with the panel still open. The key
-// goes to the keyring through nightforge's stdin; it is never read back, the field only says whether there is one.
-AppPanel {
+// Forge's settings (⌘, or `nightforge settings`), one page of the kit's AppSettings: the printer, where the prints go and when they may
+// finish, and what Claude's watch does with a print it is sure failed (#4477). The address and its key work only together, so they are
+// drafts until Save, which asks the printer at once: a wrong one is told on the row, with the panel still open. The rest is saved as it is
+// changed. The key goes to the keyring through nightforge's stdin; it is never read back, the row only says whether there is one.
+AppSettings {
     id: p
     required property var store
-    required property var toast
-    property var conf: ({ address: "", key: false, library: "" })
-    property string problem: ""
-    property bool saving: false
+    readonly property var none: ({ address: "", key: false, library: "", quiet: null, guard_sure: "" })
+    property var conf: none
+    readonly property bool read: conf.library !== ""
+    property var problems: ({})             // what went wrong, by its row: printer, folder, quiet, sure
+    property int pending: 0
+    property bool asking: false             // the printer, for a new address or key
+    property var answered: null             // what it said to that (nightforge status), until the window's own reading brings another
+    readonly property var printer: answered || store.printer
+    readonly property bool saving: visible && pending > 0       // a failure is told on its row, not in the window's toast
+    property string lastFailure: ""
+    // What is under way is followed by its address and its folder in the library
+    readonly property bool locked: store.printing || !!store.waiting
+    readonly property string lockedNote: store.printing ? "You can change this when the print is ready." : "A print is waiting to start. Cancel it to change this."
+    readonly property string typed: address.text.trim().replace(/\/+$/, "")
+    readonly property bool changed: typed !== "" && (typed !== conf.address || key.text !== "")
     visible: false
-    cardWidth: Math.min(520, parent ? parent.width - 32 : 520)
-    spacing: 16
+    onCloseAsked: close()
 
     function open() {
         if (visible) return
-        problem = ""
-        saving = false
-        key.text = ""
-        fill({ address: "", key: false, library: "" })
+        problems = ({})
+        conf = none
+        forget()
         visible = true
-        address.input.forceActiveFocus()
-        store.act(["config"], d => { if (p.visible && !p.saving) { p.fill(d); address.input.selectAll() } })
+        store.act(["config"], d => {
+            if (!p.visible) return
+            p.conf = d
+            p.forget()
+            // Nothing is set up yet: straight to where that begins
+            if (!d.address) address.input.forceActiveFocus()
+        })
     }
-    function fill(d) {
-        conf = d; address.text = d.address; folder.text = d.library; quiet.text = hours(d)
-        pauses.on = d.guard_sure !== "tell"; alarms.on = d.guard_sure === "alarm" || !d.guard_sure
-    }
-    readonly property string sure: !pauses.on ? "tell" : alarms.on ? "alarm" : "pause"
-    // As they are typed: "23:00-07:00", empty when there are none
-    function hours(d) { return (d.quiet || []).map(t => Regional.time(t)).join(" – ") }
-    function close() { visible = false; key.text = "" }
+    function close() { visible = false; forget() }
+    // The fields as the settings are, whatever was typed
+    function forget() { address.text = conf.address; key.text = ""; folder.text = conf.library; quiet.text = hours }
+    // As they are typed: "23:00 – 07:00", empty when there are none
+    readonly property string hours: (conf.quiet || []).map(t => Regional.time(t)).join(" – ")
 
-    function save() {
-        if (saving || !conf.library) return                 // not read yet
-        const url = address.text.trim().replace(/\/+$/, ""), where = folder.text.trim()
-        const toPrinter = url !== "" && (url !== conf.address || key.text !== ""), toFolder = where !== "" && where !== conf.library
-        const toQuiet = quiet.text.trim() !== hours(conf)
-        const toSure = conf.guard_sure !== undefined && sure !== conf.guard_sure
-        problem = ""
-        // What is under way is followed by its address and its folder in the library
-        if (store.printing && (toFolder || (toPrinter && url !== conf.address))) { problem = "Wait until the print is ready to change these."; return }
-        if (store.waiting && (toFolder || (toPrinter && url !== conf.address))) { problem = "A print waits for its time: cancel it first to change these."; return }
-        if (!toPrinter && !toFolder && !toQuiet && !toSure) { close(); return }
-        saving = true
-        const failed = () => { saving = false }
-        const saved = s => {
-            saving = false
+    function problem(row, text) { problems = Object.assign({}, problems, { [row]: text }) }
+    function change(row, args, then, input) {
+        problem(row, "")
+        pending++
+        store.act(args, d => { pending--; then(d) }, () => { pending--; if (row === "printer") asking = false; problem(row, lastFailure) }, input)
+    }
+    function keep(part) { conf = Object.assign({}, conf, part) }
+    Connections { target: p.store; function onFailed(text) { p.lastFailure = text } function onPrinterChanged() { p.answered = null } }
+
+    function savePrinter() {
+        if (asking || !read || !changed) return
+        if (locked && typed !== conf.address) return
+        asking = true
+        change("printer", ["printer", typed], s => {
+            asking = false
+            key.text = ""
+            answered = s
             store.readStatus()
-            const no = !s ? "" : s.state === "offline" ? "Saved, but OctoPrint doesn't answer at that address."
-                     : s.state === "error" ? store.clean(s.message || "The printer has an error.").replace(/: nightforge printer .*$/, ".") : ""
-            if (no) { problem = no; store.act(["config"], d => p.conf = d); return }
-            close()
-            toast.show(s ? "Saved: the printer answers" : "Saved")
-        }
-        const printer = () => toPrinter ? store.act(["printer", url], saved, failed, key.text) : saved(null)
-        const library = () => toFolder ? store.act(["library", where], printer, failed) : printer()
-        const quietHours = () => toQuiet ? store.act(["quiet", quiet.text.trim() || "off"], library, failed) : library()
-        if (toSure) store.act(["guard", "sure", sure], quietHours, failed); else quietHours()
+            // Its address as nightforge wrote it
+            store.act(["config"], d => { p.conf = d; if (!address.input.activeFocus) address.text = d.address })
+        }, key.text)
     }
-    // The command's own words, here rather than in a toast under the panel
-    Connections { target: p.store; enabled: p.saving; function onFailed(text) { p.problem = text } }
-    onOutsideTapped: close()
+    // What is wrong with the printer, "" when nothing is
+    readonly property string fault: printer.state === "offline" ? "OctoPrint doesn't answer at this address."
+        : printer.state === "error" ? store.clean(printer.message || "The printer has an error.").replace(/: nightforge printer .*$/, ".") : ""
+    function saveFolder(text) {
+        const to = text.trim()
+        if (!read || locked || to === conf.library) { folder.text = conf.library; return }
+        change("folder", ["library", "--", to], d => { keep({ library: d.library }); if (!folder.input.activeFocus) folder.text = d.library })
+    }
+    function saveQuiet(text) {
+        if (!read) return
+        change("quiet", ["quiet", "--", text.trim() || "off"], d => { keep({ quiet: d.quiet }); if (!quiet.input.activeFocus) quiet.text = hours })
+    }
+    // A print began meanwhile: what can't be changed now is as it was, and the keys don't stay in a field that is off
+    onLockedChanged: {
+        if (!visible || !locked) return
+        if (typed !== conf.address) { address.text = conf.address; key.text = "" }
+        folder.text = conf.library
+        if (!key.input.activeFocus && !quiet.input.activeFocus) forceActiveFocus()
+    }
 
-    Text { text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-    AppField {
-        id: address
-        width: parent.width; c: p.c
-        label: "OctoPrint's address"; hint: "http://192.168.1.20:5000"
-        onAccepted: p.save(); onEscaped: p.close()
+    AppSettingsSection {
+        c: p.c; title: "Printer"
+        AppSettingsRow {
+            c: p.c
+            glyph: "printer"; title: "Printer address"
+            note: p.locked ? p.lockedNote : "The address of OctoPrint, for example http://192.168.1.20:5000"
+            below: AppSettingsField {
+                id: address
+                c: p.c; value: p.conf.address
+                enabled: p.read && !p.locked; opacity: enabled ? 1 : 0.45
+                // Its key is the next thing to give, unless there is one and only the address was mended
+                onAccepted: if (key.text || !p.changed) p.savePrinter(); else key.input.forceActiveFocus()
+                keyFilter: e => { if (e.key === Qt.Key_Tab) { key.input.forceActiveFocus(); e.accepted = true } }
+            }
+        }
+        AppSettingsRow {
+            c: p.c
+            glyph: "key-round"; title: "API key"
+            note: p.conf.key ? "Saved. Enter a new one to replace it." : "Make one in OctoPrint: Settings › Application Keys"
+            below: AppSettingsField {
+                id: key
+                c: p.c; input.echoMode: TextInput.Password
+                enabled: p.read; opacity: enabled ? 1 : 0.45
+                onAccepted: p.savePrinter()
+                keyFilter: e => { if (e.key === Qt.Key_Backtab && address.enabled) { address.input.forceActiveFocus(); e.accepted = true } }
+            }
+        }
+        // The two together, and how the printer answers
+        AppSettingsRow {
+            readonly property string wrong: p.problems.printer || (p.changed || !p.conf.address ? "" : p.fault)
+            c: p.c
+            glyph: "plug"; title: "Connection"
+            tone: wrong && !p.asking ? "bad" : ""
+            note: p.asking || !p.read ? "Asking the printer…" : wrong ? wrong : p.changed ? "The new address and key are not saved yet."
+                : !p.conf.address ? "Enter the address and the key, then save them." : p.printer.state === "off" ? "OctoPrint answers. The printer is off." : "OctoPrint answers."
+            AppButton { c: p.c; glyph: p.asking ? "loader-circle" : "check"; busy: p.asking; strong: true; label: "Save"; visible: p.changed || p.asking; enabled: !p.asking; onClicked: p.savePrinter() }
+        }
     }
-    AppField {
-        id: key
-        width: parent.width; c: p.c
-        label: "API key"; hint: p.conf.key ? "in the keyring; a new one replaces it" : "OctoPrint's Settings › Application Keys"
-        input.echoMode: TextInput.Password
-        onAccepted: p.save(); onEscaped: p.close()
+    AppSettingsSection {
+        c: p.c; title: "Prints"
+        AppSettingsRow {
+            c: p.c
+            glyph: "folder"; title: "Prints folder"
+            tone: p.problems.folder ? "bad" : ""
+            note: p.problems.folder || (p.locked ? p.lockedNote : "New prints are saved here. Earlier prints are not moved.")
+            below: AppSettingsField {
+                id: folder
+                c: p.c; value: p.conf.library; valid: text.trim() !== ""
+                enabled: p.read && !p.locked; opacity: enabled ? 1 : 0.45
+                onSaved: text => p.saveFolder(text)
+            }
+        }
+        AppSettingsRow {
+            c: p.c
+            glyph: "moon"; title: "Quiet hours"
+            tone: p.problems.quiet ? "bad" : ""
+            note: p.problems.quiet || "If a print would finish during these hours, Forge suggests a later start. Leave empty to turn off."
+            below: AppSettingsField {
+                id: quiet
+                c: p.c; value: p.hours
+                enabled: p.read; opacity: enabled ? 1 : 0.45
+                onSaved: text => p.saveQuiet(text)
+            }
+        }
     }
-    AppField {
-        id: folder
-        width: parent.width; c: p.c
-        label: "Library"; hint: "new prints go here, the old ones stay where they are"
-        onAccepted: p.save(); onEscaped: p.close()
-    }
-    AppField {
-        id: quiet
-        width: parent.width; c: p.c
-        label: "Quiet hours"; hint: "a print that would finish then is offered for after them; empty: none"
-        onAccepted: p.save(); onEscaped: p.close()
-    }
-    // Claude's watch, where the user turned it on for a print: a fault it is sure of (came loose, spaghetti)
-    AppCheck { id: pauses; c: p.c; label: "Claude's watch pauses a print it is sure has failed"; on: true; onAccepted: p.save() }
-    AppCheck { id: alarms; c: p.c; visible: pauses.on; label: "…and raises an alarm"; on: true; onAccepted: p.save() }
-    // The printer's or the command's answer; the next save clears it, ✕ sooner
-    AppNote {
-        width: parent.width
-        c: p.c
-        text: p.problem
-        onDismissed: p.problem = ""
-    }
-    // The kit's answers, as Files' Print panel's (#4927): large pills with their keys as caps
-    Row {
-        spacing: 8
-        AppButton { c: p.c; large: true; strong: true; panelAnswer: true; glyph: "check"; label: p.saving ? "Asking the printer…" : "Save"; cap: "⏎"; onClicked: p.save() }
-        AppButton { c: p.c; large: true; quiet: true; panelAnswer: true; label: "Cancel"; cap: "Esc"; onClicked: p.close() }
+    AppSettingsSection {
+        c: p.c; title: "Claude"
+        AppSettingsRow {
+            c: p.c
+            glyph: "scan-eye"; title: "When Claude sees a failed print"
+            tone: p.problems.sure ? "bad" : ""
+            note: p.problems.sure || "When you turn on Claude’s watch for a print, pictures of the print and its model are sent to Claude."
+            // A menu though there are three: side by side their words don't fit a narrow window
+            AppSettingsChoice {
+                c: p.c; menu: true; menuWidth: 220; enabled: p.read
+                options: [{ id: "tell", name: "Only tell me" }, { id: "pause", name: "Pause the print" }, { id: "alarm", name: "Pause and sound an alarm" }]
+                value: p.conf.guard_sure
+                onChosen: id => p.change("sure", ["guard", "sure", id], d => p.keep({ guard_sure: d.sure }))
+            }
+        }
     }
 }

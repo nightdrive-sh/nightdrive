@@ -9,7 +9,7 @@
 Forge prints through [OctoPrint](https://octoprint.org/download/), which runs on a computer the printer is connected to by USB: a Raspberry Pi, or any computer at home. It has the profile of one printer so far, the Creality Ender-3 V3 SE: don't print with another, as the file is made for that one.
 
 1. In OctoPrint, open Settings › Application Keys, type `Forge` as the name and click Generate.
-2. In Forge, press ⌘, and give it OctoPrint's address (`http://192.168.1.20:5000`) and the key. The key goes to your keyring, and from there only to that address.
+2. In Forge, press ⌘, and give it OctoPrint's address (`http://192.168.1.20:5000`) and the key, then Enter. Forge tells at once whether OctoPrint answers. The key goes to your keyring, and from there only to that address.
 3. Switch the printer on. Forge connects OctoPrint to it when you print.
 
 A camera in OctoPrint is optional: with one, Forge shows the bed before and during a print, and keeps a picture of what came out.
@@ -45,7 +45,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | Right click, Menu or ⇧F10 | Group…, Move to group, Ungroup: see [Groups](#groups) |
 | Space, ⇧S | While it prints: pause or go on, and stop for good |
 | `w` | Claude watches the print, or stops: before it prints, or while it does. See [Claude watches the print](#claude-watches-the-print) |
-| ⌘, | The printer, the library's folder, the quiet hours and what Claude's watch does |
+| ⌘, | Settings: the printer, the prints' folder, the quiet hours and what happens when Claude sees a failed print |
 | Mouse back, or two fingers to the left on the touchpad | Back to the library from a print, a template or a group |
 
 ![The library, with the first of six prints on the printer](forge-library.jpg)
@@ -173,7 +173,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 
 - **Looking:** Forge looks once the first layer is done, then every 10 minutes (sooner after a doubt, or once a paused print goes on). Each look sends one camera picture and the model's picture to Claude, with nothing else.
 - **A sure fault:** when Claude is sure the print has failed (it came loose, spaghetti, the nozzle printing in the air), Forge pauses it and raises an alarm. The notification has **Go on** and **Stop**. Claude never stops a print itself.
-- **What a sure fault does:** Settings (⌘,) chooses: pause and alarm, pause only, or only tell you (`nightforge guard sure alarm|pause|tell`). A rule can do more with the signals: see [Signals](#signals).
+- **What a sure fault does:** Settings (⌘,) › When Claude sees a failed print chooses: pause and sound an alarm, pause, or only tell you (`nightforge guard sure alarm|pause|tell`). A rule can do more with the signals: see [Signals](#signals).
 - **Tokens:** a look takes about 2,000–3,000 tokens of your Claude plan. The Printing page, History and the print's page show how many looks there were and their tokens. It needs [Claude Code](../../docs/claude.md), signed in, and a camera in OctoPrint.
 
 ### Designing with Claude

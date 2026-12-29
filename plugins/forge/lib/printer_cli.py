@@ -84,7 +84,7 @@ def status(args):
         line = STATES[s["state"]] + (": " + s["message"] if s["message"] else "")
         if s["done"]:
             line += "; %s is done" % s["name"]
-    if args.last and not s["busy"]:
+    if getattr(args, "last", False) and not s["busy"]:
         s["last"] = last_print()
         if s["last"] and not s["done"]:
             line += "; the last print, %s, %s" % (s["last"]["name"], s["last"]["state"])
