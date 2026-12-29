@@ -141,6 +141,7 @@ ShellRoot {
             behind: content
             c: win.look
             store: store
+            onSaid: text => toast.show(text)
             onDone: { visible = false; list.forceActiveFocus() }
         }
         AppMenu {

@@ -69,11 +69,16 @@ ShellRoot {
         function load() {
             loader.running = true
         }
+        // After a change of the order: a list being read may have the old one, so it is passed over and read again
+        property bool again: false
+        function loadAnew() { if (loader.running) again = true; else load() }
         Process {
             id: loader
             command: ["python3", win.helper, "list"]
+            onRunningChanged: if (!running && win.again) Qt.callLater(() => { win.again = false; win.load() })
             stdout: StdioCollector {
                 onStreamFinished: {
+                    if (win.again) return
                     let d
                     try { d = JSON.parse(text) } catch (e) { console.warn("cards.py list: " + e); return }
                     const keep = win.keepNext || (win.contact ? win.contact.id : "")

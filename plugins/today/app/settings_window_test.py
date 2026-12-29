@@ -22,6 +22,13 @@ PROBE = r"""
                 return JSON.stringify({ shown: s.visible, at: s.stop ? s.stop.title : "", ready: s.ready, invite: s.invite, suggest: s.suggest, few: s.few,
                                         failed: s.failed, changed: s.changed, read: store.data ? store.data.settings : null, list: list.activeFocus })
             }
+            function hurry(): void {
+                const s = settings
+                s.change("invite", false, [Quickshell.env("HOME") + "/.local/bin/nightdrive", "rules", "mute", "default:today.morning"])
+                s.change("suggest", true, [store.today, "set", "suggest", "on"])
+                for (const n of [4, 5, 7]) s.change("few", n, [store.today, "set", "few", String(n)])
+                Qt.quit()
+            }
         }
 """
 NIGHTDRIVE = appkeys_test.Today.STUBS["nightdrive"].replace("#!/bin/sh\n", """#!/bin/sh
@@ -80,7 +87,17 @@ class Settings(unittest.TestCase):
     def test_not_saved(self):
         (self.app.home / "broken").touch()
         self.app.press("Return")
-        self.wait(lambda s: s["failed"] == "invite" and s["invite"] and not s["changed"], "said, and as it was")
+        self.wait(lambda s: s["failed"].get("invite") and s["invite"], "said, and as it was")
+
+    def test_not_saved_after_closing(self):
+        (self.app.home / "broken").touch()
+        self.app.press("Return", "Escape")
+        until(lambda: any("Couldn’t save" in t for t in self.app.state()["texts"]), "said in the window", said=self.app.output)
+
+    def test_quit_at_once(self):
+        """What is still to be written as the window closes is written."""
+        self.app.call("probe", "hurry")
+        until(lambda: self.kept() == {"suggest": True, "few": 7} and "rules mute default:today.morning" in self.rules(), "all kept")
 
 
 if __name__ == "__main__":

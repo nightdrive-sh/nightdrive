@@ -80,7 +80,7 @@ AppPanel {
         width: parent.width
         wrapMode: Text.Wrap
         text: "The disk can be made larger, not smaller." + (root.vm && root.vm.used !== undefined ? " " + root.vm.used + " GB is in use." : "")
-            + " Most Linux systems use the new space after a restart; in others, extend the partition yourself."
+            + " Newer Linux systems use the new space after a restart; in others, extend the partition yourself."
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption; lineHeight: 1.3
     }
 

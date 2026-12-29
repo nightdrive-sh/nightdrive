@@ -23,7 +23,7 @@ Column {
     Text {
         width: lim.width
         wrapMode: Text.WordWrap
-        text: "New stories are downloaded with their pictures. The oldest are deleted when they pass this age or size. "
+        text: "New stories are downloaded with their pictures. The oldest downloads are deleted when they pass this age or size. "
               + "Saved stories and Read later are always kept."
         font.family: lim.c.font; font.pixelSize: Theme.size.small
         color: lim.c.dim
@@ -33,7 +33,7 @@ Column {
         spacing: 12
         AppSegments {
             c: lim.c
-            options: lim.days.map(d => ({ label: d + " days", tip: "Deleted after " + d + " days" }))
+            options: lim.days.map(d => ({ label: d + " days", tip: "Downloads are deleted after " + d + " days" }))
             current: Math.max(0, lim.days.indexOf(lim.dayNow))
             onPicked: i => lim.app.setting("offlineDays", lim.days[i])
         }

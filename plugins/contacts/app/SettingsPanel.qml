@@ -25,10 +25,11 @@ AppSettings {
         syncer.running = true
     }
     function addAccount() { close(); app.startSetup() }
+    property string wanted: ""         // picked here and not written yet: a list read meanwhile still has the old order
     // The switch moves at once; the list follows once cards.py has read the cards again in the new order
     function sortBy(by) {
-        if (by === app.sortBy) return
-        app.sortBy = by
+        if (by === (wanted || app.sortBy)) return
+        wanted = by
         if (!sorter.running) writeOrder(by)     // else once it is through
     }
     function writeOrder(by) {
@@ -64,9 +65,11 @@ AppSettings {
         stderr: StdioCollector { id: sortErr }
         onExited: code => {
             // Changed again while it was written: that one now
-            if (code === 0 && root.app.sortBy !== by) { Qt.callLater(root.writeOrder, root.app.sortBy); return }
+            if (root.wanted !== by) { Qt.callLater(() => root.writeOrder(root.wanted)); return }
+            root.wanted = ""
+            if (code === 0) root.app.sortBy = by
             if (code !== 0) root.app.say(sortErr.text.trim() || "Couldn't change the order.")
-            root.app.load()     // also after a failure: the switch goes back to what the file says
+            root.app.loadAnew()
         }
     }
     Process {
@@ -84,11 +87,11 @@ AppSettings {
         AppSettingsRow {
             c: root.c
             glyph: "arrow-down-a-z"; title: "Sort by"
-            note: root.app.sortBy === "last" ? "Anna Virtanen is under V." : "Anna Virtanen is under A."
+            note: (root.wanted || root.app.sortBy) === "last" ? "Anna Virtanen is under V." : "Anna Virtanen is under A."
             AppSettingsChoice {
                 c: root.c
                 options: [{ id: "first", name: "First name" }, { id: "last", name: "Last name" }]
-                value: root.app.sortBy
+                value: root.wanted || root.app.sortBy
                 onChosen: id => root.sortBy(id)
             }
         }

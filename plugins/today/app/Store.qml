@@ -62,6 +62,9 @@ Item {
     function reload() { if (!showProc.running) { loading = true; showProc.running = true } }
     // After a change to the settings: a reading under way may have begun before it, so that one is passed over and another made
     property bool again: false
+    // While the settings are open, a day that turns quiet on the way through the choices asks Claude nothing; missed: it would have
+    property bool held: false
+    property bool missed: false
     function reread() { if (showProc.running) again = true; else reload() }
     function suggest(force) {
         if (force) asked = true
@@ -83,7 +86,7 @@ Item {
                 root.error = ""
                 if (root.data.suggestions) root.suggestions = root.data.suggestions
                 // A light day without today's suggestions yet: ask (the invitation may have asked already: one answer)
-                else if (root.data.light && root.suggestOn && !root.suggesting) root.suggest(false)
+                else if (root.data.light && root.suggestOn && !root.suggesting) { root.missed = root.held; if (!root.held) root.suggest(false) }
                 root.build()
             }
         }
