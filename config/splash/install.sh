@@ -2,6 +2,7 @@
 # Boot splash: the Nightdrive Plymouth theme, the GRUB menu hidden, and the splash kept until the login screen draws.
 #   install.sh [on]   install and turn on (rebuilds the initramfs, needs sudo)
 #   install.sh theme DIR [WIDTH HEIGHT SCALE]   only draw the theme into DIR, for this screen or the one given
+#   install.sh version   what it would be drawn from now, which `nightdrive update` compares with the installed one's
 #   install.sh off    back to Fedora's defaults (bgrt theme, GRUB menu shown, greetd waits for Plymouth to quit)
 # The GRUB menu still comes up with Esc or Shift held at boot (or F8), e.g. to pick an older kernel.
 # The splash asks an encrypted disk's password too. Should it ever fail to, Esc shows a plain text prompt, and the other
@@ -13,15 +14,18 @@ DROPIN=/etc/systemd/system/greetd.service.d/nightdrive-splash.conf
 WAIT_DROPIN=/etc/systemd/system/plymouth-quit-wait.service.d/nightdrive-splash.conf
 CONF=/etc/plymouth/plymouthd.conf
 
+# What the installed theme was drawn from: the git trees, and whether Plymouth can be asked for Caps Lock from a script.
+# Fedora's build ends plymouthd, and with it the password prompt, when its keyboard is gone or not there yet; Aurora's
+# has that fixed and says so. `nightdrive update` installs the splash again when any of it changes.
+capslock() { if rpm -q --whatprovides 'plymouth(script-keyboard-lifetime)' >/dev/null 2>&1; then echo 1; else echo 0; fi; }
+version() { git -C "$here" rev-parse HEAD:./ HEAD:../greeter/background.jpg 2>/dev/null || true; echo "capslock $(capslock)"; }
+
 theme() {   # DIR [WIDTH HEIGHT SCALE]
-  local dir=$1 screen capslock=0; shift
+  local dir=$1 screen; shift
   screen=${*:-$("$here/screen.sh")}
   # shellcheck disable=SC2086  # three words
   "$here/images.sh" "$dir" $screen
-  # Asking Plymouth for Caps Lock from a script ends plymouthd when its keyboard is gone or not there yet, and with it
-  # the password prompt. Aurora's build has that fixed and says so; Fedora's hasn't.
-  [[ $(rpm -q --provides plymouth 2>/dev/null) == *'plymouth(script-keyboard-lifetime)'* ]] && capslock=1
-  { echo "SCALE = ${screen##* };"; echo "CAPSLOCK = $capslock;"; cat "$here/$THEME.script"; } >"$dir/$THEME.script"
+  { echo "SCALE = ${screen##* };"; echo "CAPSLOCK = $(capslock);"; cat "$here/$THEME.script"; } >"$dir/$THEME.script"
   cp "$here/$THEME.plymouth" "$dir/"
 }
 
@@ -35,6 +39,7 @@ next_kernel() {
 rebuild() { sudo dracut -f --kver "$1"; }
 
 case ${1:-on} in
+  version) version ;;
   theme) shift; theme "${@:?usage: install.sh theme DIR [WIDTH HEIGHT SCALE]}" ;;
   on)
     # two-step and spinner: what `off` goes back to
@@ -49,9 +54,6 @@ case ${1:-on} in
     sudo rm -rf /usr/share/plymouth/themes/$THEME   # no files left from an earlier version
     sudo install -d -m 0755 /usr/share/plymouth/themes/$THEME
     sudo install -m 0644 "$tmp"/* /usr/share/plymouth/themes/$THEME/
-    # What it was drawn from (the git trees): `nightdrive update` installs it again when that changes
-    git -C "$here" rev-parse HEAD:./ HEAD:../greeter/background.jpg 2>/dev/null \
-      | sudo install -m 0644 /dev/stdin /usr/share/plymouth/themes/$THEME/version
     # Device pixels: the pictures are drawn at the screen's scale already and would be scaled up (blurred) otherwise
     if grep -q '^DeviceScale=' "$CONF" 2>/dev/null; then
       sudo sed -i 's/^DeviceScale=.*/DeviceScale=1/' "$CONF"
@@ -79,6 +81,8 @@ case ${1:-on} in
       sudo install -D -m 0644 "$here/plymouth-quit-wait.conf" "$WAIT_DROPIN"
       sudo systemctl daemon-reload
     fi
+    # Last: without it the next `nightdrive update` tries again, had anything above failed (dracut with a full /boot)
+    version | sudo install -m 0644 /dev/stdin /usr/share/plymouth/themes/$THEME/version
     echo "Done. Reboot to see it (if the disk's password isn't asked: Esc for a text prompt; if the boot hangs: Esc for the GRUB menu, or ctrl+alt+F3 and $0 off)."
     ;;
   off)

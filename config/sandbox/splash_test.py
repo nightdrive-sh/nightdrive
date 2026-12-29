@@ -54,6 +54,13 @@ class Look(unittest.TestCase):
         self.assertIn(f"interval: {re.search(r'T_PROMPT = T_DONE [+] (\d+)', self.script).group(1)}\n", self.login)
         self.assertIn(f"interval: view.busy ? {self.value('BLINK_BUSY')} : {self.value('BLINK')};", self.login)
 
+    def test_names_read_in_functions_are_the_scripts(self):
+        """A name a function reads before the script has set it becomes the function's own: `star`, without its [0],
+        left the first typed character unseen."""
+        outside = re.sub(r"^fun .*?^  \}$|^fun .*$", "", self.script, flags=re.S | re.M)
+        for name in set(re.findall(r"\bglobal\.(\w+)", self.script)):
+            self.assertRegex(outside, rf"(?m)(^|; |\) ){name}(\[\w+\])? = ", name)
+
     def test_script_closes_what_it_opens(self):
         code = re.sub(r'"[^"\n]*"|#.*', "", self.script)
         for a, b in "()", "{}", "[]":
@@ -93,9 +100,9 @@ class Screen(unittest.TestCase):
                 c = os.path.join(d, "drm", "card1-" + name)
                 os.makedirs(c)
                 with open(os.path.join(c, "status"), "w") as f:
-                    f.write("connected\n" if modes else "disconnected\n")
+                    f.write("connected\n" if modes is not None else "disconnected\n")
                 with open(os.path.join(c, "modes"), "w") as f:
-                    f.write("".join(m + "\n" for m in modes))
+                    f.write("".join(m + "\n" for m in (modes or [""])))      # sysfs's empty one has a size too
                 with open(os.path.join(c, "edid"), "wb") as f:
                     f.write(bytes(21) + bytes([cm]) + bytes(106) if cm else b"")
             os.makedirs(os.path.join(d, "bin"))
@@ -108,7 +115,7 @@ class Screen(unittest.TestCase):
                                   text=True).stdout.strip()
 
     def test_the_desktops_scale(self):
-        mac = {"eDP-1": (["3456x2234"], None), "DP-1": ([], None)}
+        mac = {"eDP-1": (["3456x2234"], None), "DP-1": (None, None)}
         self.assertEqual(self.screen(mac, [{"name": "eDP-1", "width": 3456, "height": 2234, "scale": 2.0}]), "3456 2234 2")
         # Run at half its pixels, at 1x: as large on the splash, which has them all
         self.assertEqual(self.screen(mac, [{"name": "eDP-1", "width": 1728, "height": 1117, "scale": 1.0}]), "3456 2234 2")
@@ -135,6 +142,7 @@ class Screen(unittest.TestCase):
         self.assertEqual(self.screen({"DP-1": (["3840x2160"], 60)}), "3840 2160 1.5")
         self.assertEqual(self.screen({"eDP-1": (["2880x1800"], 30)}), "2880 1800 2")
         self.assertEqual(self.screen({}), "1920 1080 1")
+        self.assertEqual(self.screen({"HDMI-A-1": ([], None)}), "1920 1080 1")     # connected, without a mode yet
 
 
 if __name__ == "__main__":

@@ -10,7 +10,8 @@ RETINA_W=2304               # a laptop's own screen that doesn't tell its size (
 
 own=""; first=""
 for c in "$DRM"/card*-*; do
-  [[ $(cat "$c/status" 2>/dev/null) == connected && -s $c/modes ]] || continue
+  # Its modes are read, as sysfs gives an empty file a size too
+  [[ $(cat "$c/status" 2>/dev/null) == connected && $(head -1 "$c/modes" 2>/dev/null) =~ ^[0-9]+x[0-9]+ ]] || continue
   case ${c##*/} in *-eDP-*|*-LVDS-*|*-DSI-*) own=${own:-$c} ;; esac
   first=${first:-$c}
 done
@@ -19,7 +20,7 @@ monitors=$(timeout 5 hyprctl monitors all -j 2>/dev/null) && jq -e 'type == "arr
 at=${own:-}
 if [[ -z $at ]]; then
   name=$(jq -r '[.[] | select(.disabled != true)] | (map(select(.focused)) + .)[0].name // ""' <<<"$monitors")
-  for c in "$DRM"/card*-"$name"; do [[ -n $name && -s $c/modes ]] && at=$c; done
+  for c in "$DRM"/card*-"$name"; do [[ -n $name && $(head -1 "$c/modes" 2>/dev/null) =~ ^[0-9]+x[0-9]+ ]] && at=$c; done
   at=${at:-$first}
 fi
 [[ -n $at ]] || { echo "1920 1080 1"; exit 0; }

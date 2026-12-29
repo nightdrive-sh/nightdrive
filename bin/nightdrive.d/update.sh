@@ -180,7 +180,7 @@ update() {
     fi
   fi
   if [[ $(plymouth-set-default-theme 2>/dev/null) == nightdrive ]] &&
-     [[ $(cat /usr/share/plymouth/themes/nightdrive/version 2>/dev/null) != "$(git -C "$repo/config/splash" rev-parse HEAD:./ HEAD:../greeter/background.jpg 2>/dev/null)" ]]; then
+     [[ $(cat /usr/share/plymouth/themes/nightdrive/version 2>/dev/null) != "$("$repo/config/splash/install.sh" version)" ]]; then
     echo "    boot splash (rebuilds the initramfs, a minute or two)"; as_root "Boot splash" "$repo/config/splash/install.sh" >/dev/null && did=1
   fi
   (( did )) && echo "    takes effect from the next boot" || echo "    up to date"

@@ -83,6 +83,7 @@ subtitle = Sprite();
 percent = Sprite();
 bar = Sprite();
 bar_back = Sprite();
+star[0] = Sprite();     # the rest as they are typed
 
 # ------------------------------------------------------------------- state
 
@@ -103,7 +104,13 @@ typed = 0;
 asked = "";             # the question on screen, and the first one there was
 first_asked = "";
 wrong = 0;
+answered = 0;           # something was typed before Enter
+answer_text = "";
+message_text = "";
+progress = 0;
+# What a function reads must be set out here first: a name it doesn't know becomes its own, not the script's
 width = 0; height = 0;
+logo_x = 0; logo_y = 0; prompt_y = 0; field_y = 0; below_y = 0; cursor_x = 0;
 
 fun hide(sprite) { sprite.SetOpacity(0); }
 
@@ -258,7 +265,10 @@ fun refresh()
     if (Window.GetWidth() != width || Window.GetHeight() != height)
       {
         lay_out();
-        if (stage == "ask" && intro_over) draw_prompt();
+        if (stage != "splash") draw_logo();
+        if (intro_over && (stage == "ask" || stage == "busy")) draw_prompt();
+        if (message_text != "") draw_message();
+        if (updating) draw_update(progress);
       }
     local.before = time;
     global.time += FRAME;
@@ -304,7 +314,8 @@ fun ask(question, count, is_secret, text)
     if (stage != "ask")
       {
         # The same question again right after an answer: the answer was wrong. Plymouth isn't told so in any other way.
-        global.wrong = (stage == "busy" || stage == "open") && question == asked;
+        # Enter alone is no answer, as on the login screen, though the question comes anew.
+        global.wrong = answered && (stage == "busy" || stage == "open") && question == asked;
         if (first_asked == "") global.first_asked = question;
         hide(spinner);
         set_stage("ask");
@@ -328,6 +339,7 @@ fun display_normal()
   {
     if (stage != "ask") return;
     # Answered: an empty field and a hurried cursor, as the login screen has while it checks
+    global.answered = typed > 0;
     global.typed = 0;
     global.answer_text = "";
     global.wrong = 0;
@@ -344,21 +356,28 @@ fun opened()
     set_stage("open");
   }
 
+fun draw_message() { centred(message, text_image(message_text, 0.75, 0.79, 0.96, 14), height - px(80), 5); }
+
 fun display_message(text)
   {
     global.message_text = text;
-    centred(message, text_image(text, 0.75, 0.79, 0.96, 14), height - px(80), 5);
+    draw_message();
   }
 
 # Seconds since the boot's start; it stands still while Plymouth's progress is paused, and the frames count alone
-fun tick(duration, progress)
+fun tick(duration, part)
   {
     global.real = duration * 1000;
     if (!ticks) global.lag = real - time;
     global.ticks = 1;
   }
 
-fun hide_message(text) { if (text == message_text) hide(message); }
+fun hide_message(text)
+  {
+    if (text != message_text) return;
+    global.message_text = "";
+    hide(message);
+  }
 
 Plymouth.SetRefreshFunction(refresh);
 Plymouth.SetDisplayPasswordFunction(display_password);
@@ -383,8 +402,11 @@ bar_image = Image("bar.png");
 bar_back_image = Image("bar-back.png");
 BAR_W = 400; BAR_H = 4;
 
-fun draw_update(progress)
+fun draw_update(part)
   {
+    global.progress = part;
+    centred(title, text_image(updating, 0.88, 0.75, 0.95, 28), height * 0.38, 5);
+    centred(subtitle, text_image("Do not turn off your computer", 0.75, 0.79, 0.96, 16), height * 0.38 + px(48), 5);
     local.y = height / 2;
     centred(percent, text_image(Math.Int(progress) + " %", 0.75, 0.79, 0.96, 16), y + px(20), 5);
     if (!bar_image || !bar_back_image) return;
@@ -397,8 +419,6 @@ fun draw_update(progress)
 lay_out();
 if (updating)
   {
-    centred(title, text_image(updating, 0.88, 0.75, 0.95, 28), height * 0.38, 5);
-    centred(subtitle, text_image("Do not turn off your computer", 0.75, 0.79, 0.96, 16), height * 0.38 + px(48), 5);
     draw_update(0);
     Plymouth.SetSystemUpdateFunction(draw_update);
   }

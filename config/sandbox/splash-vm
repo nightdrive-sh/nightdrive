@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """splash-vm: the boot splash (config/splash) in a virtual machine with a really encrypted disk, never on this one.
 
-  splash-vm build DIR [--size WxH@S] [--theme THEME] [--fedora N]
+  splash-vm build DIR [--size WxH@S] [--theme THEME] [--fedora N] [--rpms FOLDER]
       Draws the theme (or takes THEME, a folder of a ready one), and makes in DIR a kernel, an initramfs with it and a
-      Fedora on a LUKS disk whose password is "nightdrive"; about half a minute.
+      Fedora on a LUKS disk whose password is "nightdrive"; about half a minute. --rpms installs a
+      folder's packages first (another Plymouth: Aurora's, with `dnf download`, checked
+      with `rpm -K` where its key is).
   splash-vm run DIR [--plain] [--over FOLDER] [--args "KERNEL ARGS"] STEP...
       Boots it with no window and does the steps, one after another:
         wait:S       S seconds
@@ -42,6 +44,7 @@ QEMU = "qemu-system-" + platform.machine()
 # from the initramfs as in it. qemu-img makes the encrypted copy, as cryptsetup needs a kernel's help for that.
 INSIDE = r"""
 set -euo pipefail
+[[ ! -d /rpms ]] || rpm -U --force --nodeps --nosignature /rpms/*.rpm     # the container lacks their key
 kver=$(ls /lib/modules | sort -V | tail -1)
 dir=/usr/share/plymouth/themes/nightdrive
 if [[ -d /theme ]]; then cp -r /theme "$dir"; else /repo/config/splash/install.sh theme "$dir" $SCREEN; fi
@@ -73,7 +76,7 @@ dracut -q --force --include /tmp/i / --no-hostonly --no-hostonly-cmdline --kver 
   --add "crypt plymouth systemd" --add-drivers "virtio_gpu virtio_blk virtio_pci virtio_input dm_crypt ext4" /out/initramfs.img &
 cp /lib/modules/$kver/vmlinuz /out/vmlinuz
 truncate -s 3G /tmp/root.raw
-tar -C / --one-file-system --exclude=./tmp/* --exclude=./out --exclude=./repo --exclude=./theme --exclude=./boot/* --exclude=./var/cache/* \
+tar -C / --one-file-system --exclude=./tmp/* --exclude=./out --exclude=./repo --exclude=./theme --exclude=./rpms --exclude=./boot/* --exclude=./var/cache/* \
   -cf - . | { mkdir -p /tmp/r; tar -C /tmp/r -xf -; }
 mkdir -p /tmp/r/{proc,sys,dev,run,tmp}
 mkfs.ext4 -q -F -d /tmp/r /tmp/root.raw
@@ -92,9 +95,10 @@ def build(a):
                     os.path.join(HERE, "splash.Containerfile"), HERE], check=True, stdout=subprocess.DEVNULL)
     size, _, scale = a.size.partition("@")
     w, _, h = size.partition("x")
-    theme = ["-v", f"{os.path.realpath(a.theme)}:/theme:ro"] if a.theme else []
+    more = [x for path, at in ((a.theme, "/theme"), (a.rpms, "/rpms")) if path
+            for x in ("-v", f"{os.path.realpath(path)}:{at}:ro")]
     subprocess.run(["podman", "run", "--rm", "-i", "--security-opt", "label=disable", "-v", f"{REPO}:/repo:ro",
-                    "-v", f"{os.path.realpath(a.dir)}:/out", *theme, "-e", f"SCREEN={w} {h} {scale or 1}",
+                    "-v", f"{os.path.realpath(a.dir)}:/out", *more, "-e", f"SCREEN={w} {h} {scale or 1}",
                     "-e", f"UUID={UUID}", "-e", f"SERIAL={'ttyAMA0' if ARM else 'ttyS0'}", image, "bash", "-s"],
                    input=INSIDE, text=True, check=True)
     with open(os.path.join(a.dir, "size"), "w") as f:
@@ -222,6 +226,7 @@ def main():
     b.add_argument("--size", default="3456x2160@2")
     b.add_argument("--theme")
     b.add_argument("--fedora", default="45")
+    b.add_argument("--rpms")
     r = sub.add_parser("run")
     r.add_argument("dir")
     r.add_argument("--plain", action="store_true")
