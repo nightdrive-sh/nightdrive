@@ -19,7 +19,7 @@ Item {
         id: googleSignIn
         app: root.win
         onFinished: (n, ok, signedIn, error) => {
-            if (ok) { root.win.reload(); root.win.say("Signed in to " + n + ", and synced") }
+            if (ok) { root.win.reload(); root.win.say("Signed in, and calendars synced") }
             else if (!googleAdd.visible) root.win.say(error === "Cancelled" ? "Sign-in cancelled" : error, false, error !== "Cancelled")
         }
     }
@@ -43,7 +43,7 @@ Item {
         c: root.win.look
         visible: false
         question: "Remove " + (account.address || "") + "?"
-        detail: "Its calendars leave this computer, and its sign-in the keyring. They stay on Google, and calendar google or Add Google account brings them back."
+        detail: "Its calendars are removed from this computer. They stay in Google Calendar, and you can add the account again."
         action: "Remove"
         onAnswered: ok => {
             visible = false

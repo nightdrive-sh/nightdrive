@@ -26,7 +26,7 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A calendar of the sidebar, or All calendars |
 | ⇧C | The colour of the calendar picked (also its palette in the sidebar, or a right click on it) |
 | ⌘R | Sync now |
-| ⌘, | Settings: the reminders, the notification before a meeting, and the Google accounts |
+| ⌘, | Settings: the reminders, the notification before a meeting, and the Google accounts (`⌫` removes one) |
 | ⌘B | Hide or show the sidebar |
 | ⌘J | Claude beside the calendar (also the robot at the top right); again, hides it |
 
@@ -45,7 +45,7 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 - **Google, the client:** in [Google Cloud](https://console.cloud.google.com/), make a project (in your Workspace's organisation, if you have one) and enable APIs & Services › Library › **CalDAV API**; in Google Auth Platform, set Audience to **Internal** (a Workspace account: no review; External in testing mode signs you out every 7 days) and add the `…/auth/calendar` scope under Data access; under Clients, create a **Desktop app** client.
 - **Google, signing in:** Settings (⌘,) › Add Google account takes your address and the client's ID and secret, or `calendar google NAME you@example.com` asks for them; the secret goes into the login keyring, the sign-in opens in the browser, and the token is kept in the keyring, never in a file.
 - **Google, once signed in:** it syncs, and a calendar you had by its private address that the account has becomes the account's, with its name and colour, so nothing shows twice.
-- **Google, signed out:** Settings shows whether each account is signed in (Google signs you out when you change its password or take the access back): Sign in again, or `calendar google NAME`; Remove (`calendar google NAME --remove`) takes the account's calendars off this computer, not off Google.
+- **Google, signed out:** Settings shows whether each account is signed in (Google signs you out when you change its password or take the access back): Sign in, or `calendar google NAME`; Remove (`calendar google NAME --remove`) takes the account's calendars off this computer, not off Google.
 - The holidays and the other calendars Google makes are read only; `name CALENDAR-ID = Work` in `[google NAME]` renames one (your main calendar's id is your address).
 - **A calendar by its address** (read only; for Google, its Settings › Integrate calendar › Secret address in iCal format): `calendar subscribe NAME`, which asks for the address without showing it and keeps it in the login keyring, never in a file: anyone with the address can read the calendar. Its colour: `color = #4F8FE6` in its section of `~/.config/calendar/calendars.conf`, or pick one in the window.
 - **Another CalDAV server** (Fastmail, Nextcloud…): give its CalDAV address in Calendar's own `~/.config/calendar/calendars.conf`, for a Contacts account of `type = carddav`:
