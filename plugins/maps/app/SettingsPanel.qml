@@ -95,7 +95,7 @@ AppSettings {
         AppSettingsRow {
             c: p.c
             glyph: "locate-fixed"; title: "Find my location"
-            note: "When you ask, the names and IDs of nearby Wi\u2011Fi networks are sent to an outside service. Nothing is sent on Wi\u2011Fi linked to an address, such as home."
+            note: "When you ask, the names and IDs of nearby Wi\u2011Fi networks, and the cell of a mobile modem, are sent to an outside service. Nothing is sent on Wi\u2011Fi linked to an address, such as home."
             AppSettingsSwitch { c: p.c; on: Prefs.locate === true; onToggled: Prefs.setLocate(Prefs.locate !== true) }
         }
     }

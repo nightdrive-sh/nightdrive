@@ -83,7 +83,7 @@ class Here(unittest.TestCase):
         app.until(lambda s: "turned off" in self.where(app)["here"]["words"])
         self.assertEqual((self.kept(app), self.geoclue.asked()), (False, []))
         app.press("ctrl+,")
-        said = "When you ask, the names and IDs of nearby Wi\u2011Fi networks are sent"
+        said = "When you ask, the names and IDs of nearby Wi\u2011Fi networks, and the cell"
         app.until(lambda s: any(t.startswith(said) for t in s["texts"]))
         self.assertTrue(any(t.startswith(said) for t in app.state()["texts"]), "the row says it itself, not a tip")
         app.press("End", "Return", "Escape", "L")
