@@ -16,7 +16,7 @@ Item {
     required property var app             // FilesWindow
     property Item behind: null
     readonly property alias model: model
-    readonly property alias configured: model.configured
+    property bool configured: false       // whether there is a backup (FilesPanels)
     readonly property QtObject c: app.look
     readonly property var picked: model.picked
     anchors.fill: parent

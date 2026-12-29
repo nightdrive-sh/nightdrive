@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import qs.kit
 import "Format.js" as Format
@@ -97,14 +96,5 @@ QtObject {
             if (code !== 0) root.error = err.text.trim().split("\n").pop() || "The backup couldn't be read."
         }
         onRunningChanged: if (!running && root.next) root.start()
-    }
-
-    // backup.conf is there once `nightdrive backup setup` has run: without it the menu has no row
-    readonly property bool configured: conf.loaded
-    readonly property FileView conf: FileView {
-        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightdrive/backup.conf"
-        watchChanges: true
-        printErrors: false                // not set up is the usual case
-        onFileChanged: reload()
     }
 }

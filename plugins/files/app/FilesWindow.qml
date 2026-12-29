@@ -6,7 +6,6 @@ import qs
 import qs.kit
 import "Format.js" as Format
 import "Settle.js" as Settle
-import "kit/SharedKeys.js" as Shared
 
 // One of Files' windows (shell.qml keeps them): the places in the sidebar (Places, Sidebar), the folder's files in a
 // list (Folder, FileList), the picked one in the preview at the right (Preview) and over the screen on Space
@@ -43,7 +42,7 @@ FloatingWindow {
         // The sidebar's last read, and so its first folder, at once (Places' cache); the fresh read checks it (onRead)
         places.loadCache()
         if (startFirst && places.cached) { cachedFirst = places.firstFolder(); enter(cachedFirst, "") }
-        if (startOpen && startSelect) launch.open(startSelect)
+        if (startOpen && startSelect) panels.launch.open(startSelect)
         if (startExtract && startSelect) ops.extract(startSelect)
     }
     // The first read of the sidebar settles where a window opened without a folder starts; a read that failed falls to home
@@ -59,7 +58,7 @@ FloatingWindow {
         }
     }
     property string cachedFirst: ""      // the first folder the cache gave, while the window is still in it
-    function openFile(p) { launch.open(p) }
+    function openFile(p) { panels.launch.open(p) }
     function extractFile(p) { ops.extract(p) }
 
     // The window last active is the one a folder from another app (IPC) goes to
@@ -290,7 +289,7 @@ FloatingWindow {
         else if (f.member !== undefined) { if (!quick.open) quick.toggle() }
         else if (look && Format.isArchive(f.name)) { archive.look(f.path); go(f.path, "") }
         else if (!inApp && Format.isArchive(f.name)) ops.extract(f.path)
-        else launch.open(f.path)           // a program asks first, a file no app opens says so (Launch)
+        else panels.launch.open(f.path)           // a program asks first, a file no app opens says so (Launch)
     }
     function extractPicked() {
         if (readOnly()) return
@@ -378,25 +377,24 @@ FloatingWindow {
     Places { id: places; app: win }
     FileActions { id: acts; app: win; prompt: prompt; confirm: confirm }
     FileDrag { id: dragger; c: win.look }
-    FileMenu { id: fileMenu; app: win }      // a right click (#4324)
     readonly property alias ops: ops
-    readonly property alias opCard: opCard
+    readonly property alias opCard: panels.opCard
     readonly property alias clip: clip
     readonly property alias places: places
     readonly property alias acts: acts
     readonly property alias drag: dragger
-    readonly property alias dropLabel: dropLabel
+    readonly property alias dropLabel: panels.dropLabel
     readonly property alias quick: quick
     readonly property alias pickBar: pickBar
     readonly property alias grid: grid
     readonly property alias toast: toast
-    readonly property alias compress: compressPanel
-    readonly property alias printing: printPanel
-    readonly property alias info: infoPanel
-    readonly property alias versions: versionsPanel
+    readonly property alias compress: panels.compress
+    readonly property alias printing: panels.printing
+    readonly property alias info: panels.info
+    readonly property alias versions: panels.versions
     readonly property alias openWith: openWith
     readonly property alias mailFiles: mailFiles
-    readonly property alias fileMenu: fileMenu
+    readonly property alias fileMenu: panels.fileMenu
     function changed(d) { acts.changed(d) }
     signal filesChanged()                // a change of this window's is done: its folders read again (Folder.again, #6176)
     onFilesChanged: folder.again()
@@ -437,7 +435,7 @@ FloatingWindow {
     }
 
     // ⌘Z runs the toast's Undo, never its other action: an app not found has Install (#4723)
-    function undo() { if (!prompt.visible && !confirm.visible && !launch.visible && !(toast.action === "Undo" && toast.act())) ops.undo() }
+    function undo() { if (!prompt.visible && !confirm.visible && !panels.launch.visible && !(toast.action === "Undo" && toast.act())) ops.undo() }
     // A new window in the same folder (⌘N), as Nautilus does
     function newWindow() { if (inArchive) manager.open(Format.parent(archive.file), archive.file); else manager.open(trashShown ? "" : path, "") }
 
@@ -485,7 +483,7 @@ FloatingWindow {
             // to the window's bottom (#5560)
             Layout.bottomMargin: pickBar.implicitHeight
             focus: true
-            FileKeys { win: win; c: win.look; list: listScope; sheet: sheet; goTo: placeJump }
+            FileKeys { win: win; c: win.look; list: listScope; sheet: sheet; goTo: panels.goTo }
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
@@ -550,31 +548,18 @@ FloatingWindow {
             OpLine { width: opLines.width; c: win.look; app: win }
         }
     }
-    OpCard { id: opCard; c: win.look; app: win }
 
     QuickLook { id: quick; c: win.look; app: win }       // a layer over the screen, not in the window
 
-    PlaceJump { id: placeJump; c: win.look; app: win }
     KeySheet {
         id: sheet
         c: win.look
-        groups: [
-            { title: "Moving", keys: [Shared.line("move"), Shared.like("open", "→ ⏎  l  o", "Open: into a folder, a file in its app"), Shared.like("open", "→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"), Shared.like("open", "⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"), ["⇧O", "Open with: pick the app (⌘⏎: always)"], Shared.like("back", "← ⌫  h", "Up a folder (h ← at a sidebar place's top: the sidebar)"), Shared.line("ends"), Shared.line("jump", "The next file starting with it (more letters at once: a longer start)"), ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
-            { title: "Looking", keys: [["Space", "The big preview (↑ ↓ through the files, Space closes)"], ["p  ←  →", "In it, a sound or a video: play or pause, 5 s back or on"], ["←  →", "In it, a PDF: the page before, the next page"], ["i", "The preview at the right"], ["⇧I  ⌘I", "Info: whose it is, who may read or run it"], Shared.line("search", "Filter by name (Esc: all again)"), ["f  Tab", "Search all of home by name (Tab: in the text)"], ["⇧F", "Search the text in home's files (Tab: this folder)"], [".", "Hidden files"], ["⇧S  ,", "Sort by name, time, size, type; turn round"], ["t", "Thumbnails in a grid, columns, the list again"], ["+  −", "Larger, smaller thumbnails"], Shared.line("reload", "Read the folder again"), Shared.line("sidebar", "The sidebar"), Shared.line("settings", "Settings: Normal or Compact rows")] },
-            { title: "Marking", keys: [Shared.like("select", "s", "Mark, and on to the next"), Shared.like("select", "⇧↑ ⇧↓", "Mark on the way"), Shared.like("select", "⌘A", "Mark all"), ["Ctrl-click", "Mark one (⌘-click moves the window)"], ["⇧-click  ⌘⇧-click", "Mark up to it, add up to it"], Shared.line("close", "No marks")] },
-            { title: "Changing", keys: [Shared.line("copy", "Copy (pastes as the paths in a terminal)"), Shared.line("cut"), Shared.line("paste", "Paste here"), Shared.like("delete", "d  Del", "To the trash, after asking (⏎ yes, Esc no)"), Shared.like("delete", "⌘⌫", "To the trash at once (⌘Z brings it back)"), Shared.line("rename"), Shared.like("new", "n  a", "New file (end with / for a folder)"), Shared.line("newFolder"), ["z", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⌘P", "Print: the printer, copies, pages, two-sided"], Shared.like("open", "⏎  e", "Extract an archive here (⌘O: open it in its app)"), Shared.like(["copy", "paste"], "c {then} p", "In an archive: take files out, into a folder"), Shared.line("undo"), ["⇧V", "Previous versions, from the backup (the folder's own with nothing picked)"], ["Right-click  Menu  ⇧F10", "What can be done to it, or here"]] },
-            { title: "Places", keys: [Shared.line("panes", "Sidebar, list"), Shared.like(["move", "open", "back", "close"], "j k  l o ⏎  h Esc {sidebar}", "Move, go there, back to the list"), Shared.line("goto", "Go to a place or a recent folder: a few letters, ⏎"), Shared.line("views", "The sidebar's places, by their place"), Shared.line("stepView", "The place before, after"), ["⌘N", "A new window, in this folder"], ["⇧T", "A terminal in this folder"], ["b", "Bookmark the picked folder, or not"], ["{Drag}", "Onto a folder or the sidebar: moved; onto another disk or from another app: copied"], ["{⌥ Drag}", "Copied"], ["{Drag between its rows}", "A folder stays in the sidebar there, a bookmark"], ["{Drag in the sidebar}", "A folder to another place, or to the other group"]] },
-            { title: "Trash", keys: [["u", "Put back"], Shared.like("delete", "d", "Delete for good"), ["⌘⇧⌫", "Empty the trash"]] },
-            { title: "Claude", keys: [Shared.line("claude", "Ask about the files open and selected; again, hide it"), ["⇧Tab", "To its proposals: ↑ ↓ a change, ⏎ accept, d drop"]] },
-            Shared.group("Window", ["help", "quit"])
-        ]
+        // Its rows are read the first time it shows
+        onShownChanged: if (shown && !groups.length) groups = Qt.createComponent("KeyHelp.qml").createObject(sheet).groups
     }
 
-    SettingsPanel { win: win; behind: content; onVisibleChanged: if (!visible) win.toList() }
-    CompressPanel { id: compressPanel; app: win; behind: content }
-    PrintPanel { id: printPanel; app: win; behind: content }
-    InfoPanel { id: infoPanel; app: win; behind: content }
-    VersionsPanel { id: versionsPanel; app: win; behind: content }
+    // The panels, the menus and the rest that opens over the files, each made when first used
+    FilesPanels { id: panels; app: win; under: content.parent; behind: content }
     AppPrompt { id: prompt; c: win.look; behind: content; onClosed: win.toList() }
     // A letter typed while it asks answers No: one still typing into what they think is a message field would
     // otherwise send the file away with the Enter that ends their line (#3711). Return and Enter still answer yes.
@@ -582,9 +567,7 @@ FloatingWindow {
         id: confirm; c: win.look; behind: content; visible: false; onAnswered: ok => acts.answered(ok)
         Keys.onPressed: e => { if (/\S/.test(e.text) && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) { e.accepted = true; acts.answered(false) } }
     }
-    Launch { id: launch; app: win; c: win.look; behind: content }
     AppToast { id: toast; c: win.look }
-    DropLabel { id: dropLabel; app: win; c: win.look }       // Move or Copy, as files are dragged over a folder
     // The mouse's back and forward buttons: the folders before and after, as ⌥← ⌥→ (#4947)
     AppMouseNav { enabled: content.enabled; canBack: win.history.length > 0; canForward: win.future.length > 0; onBack: win.back(); onForward: win.forward() }
 }

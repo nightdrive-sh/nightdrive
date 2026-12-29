@@ -25,7 +25,7 @@ LIST = HERE / "SharedKeys.js"
 
 # Every app with a key sheet (a KeySheet, kit/KeySheet.qml), and the files its sheet's rows are written in
 APPS = {
-    "files": ["plugins/files/app/FilesWindow.qml"],
+    "files": ["plugins/files/app/KeyHelp.qml", "plugins/files/app/FilesWindow.qml"],
     "notes": ["plugins/notes/app/KeyHelp.qml", "plugins/notes/app/shell.qml"],
     "mail": ["plugins/mail/app/shell.qml", "plugins/mail/app/MessageWindow.qml"],
     "tasks": ["plugins/tasks/app/KeyHelp.qml", "plugins/tasks/app/shell.qml", "plugins/tasks/app/TaskWindow.qml"],

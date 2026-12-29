@@ -12,7 +12,8 @@ AppPanel {
         { key: "layout", title: "Layout", choices: [["normal", "Normal"], ["compact", "Compact"]],
           hint: "Normal rows are taller and easier to click; compact ones fit more files in the window" }
     ]
-    visible: win.showSettings
+    property bool up: false                // showSettings, once this is made (FilesPanels)
+    visible: up
     c: win.look
     cardWidth: Math.min(480, parent ? parent.width - 32 : 480)
     spacing: 28
