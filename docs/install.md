@@ -114,6 +114,13 @@ If it can't start (Hyprland can't, say for a missing graphics driver), a text lo
 | `text` | A text login that starts the desktop after the password (`!bash` at its prompt for a text console), until the graphics are fixed |
 | `off` | The one in use before Nightdrive's (KDE's, GNOME's gdm…); on Fedora Minimal, which has none, the text login |
 
+### An encrypted disk
+
+At boot the disk asks for its password, and with `autologin` the login screen asks for yours. When they are the same, the
+second one is left out: the desktop opens straight away, with the keyring and Touch ID. A disk password of its own, or a
+disk opened without one (a TPM, a recovery key), leaves the login screen as it is. Locking, sleep and logging out always
+ask for the password.
+
 ## What stays manual
 
 - **1Password**: in its Settings › Developer, turn on *SSH agent* and *Integrate with 1Password CLI*. The Launcher's

@@ -1,0 +1,12 @@
+#%PAM-1.0
+# An encrypted disk's password as the login password, at the boot it opened the disk (disk-login.py). Installed as
+# /etc/pam.d/nightdrive-disk by install.sh; nothing else uses it.
+# The password comes from root's kernel keyring only: a passphrase, or else a LUKS2 token's PIN. Nobody is asked for one.
+# Not login's stack as in nightdrive-lock: with a fingerprint reader Fedora's asks for the finger before the password,
+# and a wrong password would hold the boot up for its two seconds.
+auth       [success=1 default=ignore]  pam_systemd_loadkey.so
+auth       requisite    pam_systemd_loadkey.so keyname=luks2-pin
+auth       requisite    pam_unix.so use_first_pass nodelay
+# Aurora: Touch ID works after a boot once the password has been given
+-auth      optional     pam_aurora_touchid.so
+-auth      optional     pam_gnome_keyring.so

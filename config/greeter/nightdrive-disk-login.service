@@ -1,0 +1,16 @@
+# The first lock left out when the disk was opened with the login password (disk-login.py says how).
+# Installed and enabled by config/greeter/install.sh.
+[Unit]
+Description=Nightdrive: log in with the encrypted disk's password
+Before=greetd.service
+
+[Service]
+# Ready as soon as it knows whether there is a password to try; it goes on beside the starting session
+Type=notify
+# Root's user keyring, where the disk's password is: a service of its own keyring doesn't see it
+KeyringMode=shared
+ExecStart=/usr/bin/python3 -I /etc/greetd/disk-login.py
+TimeoutStartSec=10
+
+[Install]
+WantedBy=greetd.service

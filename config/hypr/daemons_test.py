@@ -16,7 +16,7 @@ ONCE = ["gnome-keyring-daemon --start",      # tells the one PAM started its par
         "dbus-update-activation-environment",
         "places check", "scripts/autostart\"", "reopen session offer", "remind restore", "schedule restore",
         "followup restore", "welcome login",
-        "lock --boot",                       # starts the lock again itself, until the password
+        "boot-lock",                         # starts the lock again itself, until the password
         "LOCK_TIMEOUT"]                      # exits if the lock never came
 # Plugins whose p.start is a command that ends
 PLUGINS_ONCE = {"lan-mouse"}                 # `lanmouse autostart` starts its unit

@@ -1,0 +1,24 @@
+#!/bin/bash
+# The lock at an autologin start (hypr/autostart.lua): the login screen (lock --boot), unless the disk was opened at this
+# boot with the login password, which has then been asked for already (#6178). Whether it was is for root to say:
+# greeter/disk-login.py, which checks the password and opens the keyring with it. Anything but its yes locks.
+WAIT=60     # tenths of a second for its answer; autostart.lua's LOCK_TIMEOUT leaves room for the lock after that
+pending=${NIGHTDRIVE_DISK_PENDING:-/run/nightdrive-disk-login}   # replaced in tests
+runtime=${XDG_RUNTIME_DIR:-/run/user/$UID}
+lock() { exec "${BASH_SOURCE[0]%/*}/lock" --boot; }
+
+[[ -e $pending ]] || lock
+# As NightdriveLocked does later: without these parts PAM can't open the login keyring
+timeout 3 gnome-keyring-daemon --start --components=secrets,pkcs11 >/dev/null 2>&1
+: > "$runtime/nightdrive-disk-ask"
+for (( i = 0; i < WAIT; i++ )); do
+  [[ -e $pending ]] || lock    # it said no, or its yes has been used (Hyprland started again)
+  if rm "$runtime/nightdrive-disk-open" 2>/dev/null; then
+    logger -t lock "the disk was opened with the login password: no first lock"
+    hyprctl eval 'NightdriveLocked(); NightdriveUnlocked()' >/dev/null
+    [[ -e $runtime/nightdrive-apps-started ]] || lock
+    exit 0
+  fi
+  sleep 0.1
+done
+lock

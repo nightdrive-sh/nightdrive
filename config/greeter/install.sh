@@ -41,7 +41,14 @@ sudo install -m 0644 -D -t /etc/greetd/greeter/sounds "$here"/sounds/*.wav
 # greetd waits at boot for the graphics driver (NVIDIA's may load after it starts: wait-gpu.sh)
 sudo install -m 0644 "$here/wait-gpu.sh" /etc/greetd/
 sudo install -D -m 0644 "$here/greetd-wait-gpu.conf" /etc/systemd/system/greetd.service.d/nightdrive-gpu.conf
+# An encrypted disk opened with the login password at boot: no first lock on top (disk-login.py). The PAM file before the
+# unit; enabled only for the boots to come, as this one's password is long gone
+sudo install -m 0644 "$here/disk-login.py" /etc/greetd/
+sudo install -m 0644 "$here/nightdrive-disk.pam" /etc/pam.d/nightdrive-disk
+sudo install -m 0644 "$here/nightdrive-disk-login.service" /etc/systemd/system/
+sudo restorecon /etc/pam.d/nightdrive-disk /etc/systemd/system/nightdrive-disk-login.service 2>/dev/null || true
 sudo systemctl daemon-reload
+sudo systemctl enable nightdrive-disk-login.service || true   # without it the session starts locked, as before
 # Last, once greeter.sh it runs is there
 (( text )) || sudo install -m 0644 "$here/config.toml" /etc/greetd/config.toml
 # What these files were installed from (the git tree of this directory, and the three of hypr's): `nightdrive update`

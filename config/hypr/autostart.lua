@@ -126,8 +126,9 @@ hl.on("hyprland.start", function ()
         return
     end
     hl.dispatch(hl.dsp.submap("boot"))
-    -- Through the lock script, which starts the lock again if it dies (a screen going away as it starts)
-    hl.exec_cmd(HOME .. "/.config/hypr/scripts/lock --boot")
+    -- Through the lock script, which starts the lock again if it dies (a screen going away as it starts). No lock when the
+    -- encrypted disk was just opened with the login password (greeter/disk-login.py)
+    hl.exec_cmd(HOME .. "/.config/hypr/scripts/boot-lock")
     hl.exec_cmd("sh -c 'sleep " .. LOCK_TIMEOUT .. "; [ -e \"" .. LOCKED_FLAG .. "\" ] || hyprctl dispatch \"hl.dsp.exit()\"'")
 end)
 
