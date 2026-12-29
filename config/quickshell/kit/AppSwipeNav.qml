@@ -116,6 +116,7 @@ MouseArea {
         border.color: full ? Theme.accent : Theme.border
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: Icons.g(mark.side < 0 ? "arrow-left" : "arrow-right")
             font.family: Icons.family; font.pixelSize: 20
             color: mark.full ? Theme.bg : Theme.text
