@@ -34,7 +34,7 @@ function state(task, sessions, runs, counts, now) {
     else if (idle && task.uncommitted && (task.ready || st.kind === "done")) { st.kind = "uncommitted"; st.uncommitted = task.uncommitted }
     else if (idle && task.ready && waitsFor(task).length) { st.kind = "waits"; st.waitsFor = waitsFor(task) }
     else if (idle && task.ready) st.kind = "ready"
-    else if (idle && task.plan_ready) st.kind = "plan"
+    else if (planReady(task, st)) st.kind = "plan"
     // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
     else if (idle && task.accepted && ["done", "closed", ""].indexOf(st.kind) >= 0) st.kind = "effort"
     // A run that ended with open tasks inside waits for them as an effort (#4932: review runs' findings sat in Needs you
@@ -42,6 +42,13 @@ function state(task, sessions, runs, counts, now) {
     else if (idle && innerLeft(st) && ["done", "replied"].indexOf(st.kind) >= 0) st.kind = "effort"
     if (held(task, st, now)) st.heldUntil = dueWords(task)
     return st
+}
+
+// Its plan waits for Accept plan now (the row's and page's button, Ctrl+D, Companion's). plan_ready stays through the turns
+// after it (#6233), so not while one runs or asks, nor over one that broke off until that has been seen
+function planReady(task, st) {
+    return !!task.plan_ready && !task.done && !st.running && ["working", "asking", "permission"].indexOf(st.kind) < 0
+        && !(st.kind === "failed" && !seen(task, st))
 }
 
 // Its tasks inside aren't all done yet (st.inner: innerCounts' {done, total})

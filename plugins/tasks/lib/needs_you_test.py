@@ -62,6 +62,23 @@ class Rules(unittest.TestCase):
         st = status([["state", t, [], {"s1": {"running": True}}]])[0]
         self.assertEqual(st["kind"], "working")
 
+    def test_a_plan_comes_back_after_a_turn(self):
+        # #6233: plan_ready stays through a turn about the plan; the turn shows while it runs, asks or broke off unseen
+        t = task(plan_ready=True, accepted=False)
+        runs = [{"running": True}, {"running": True, "ask": {"tool": "AskUserQuestion", "at": 1}},
+                {"running": False, "status": "done", "at": 1234}, {"running": False, "status": "cancelled", "at": 1234},
+                {"running": False, "status": "error", "at": 1234}]
+        got = status([["state", t, [], {"s1": r}] for r in runs])
+        self.assertEqual([st["kind"] for st in got], ["working", "asking", "plan", "plan", "failed"])
+        self.assertEqual(status([["planReady", t, st] for st in got]), [False, False, True, True, False])
+        self.assertTrue(self.needs(dict(t, seen={"last": "Done.", "at": 9e15}), got[2]), "read or not")
+        # The broken turn seen: the plan again
+        st = status([["state", dict(t, seen={"last": "", "at": 2000}), [], {"s1": runs[-1]}]])[0]
+        self.assertEqual(st["kind"], "plan")
+        # A terminal's session at work, then at its prompt
+        rows = [{"id": "s1", "address": "0xa1", "status": s, "last": ""} for s in ("busy", "idle")]
+        self.assertEqual([st["kind"] for st in status([["state", t, [r], {}] for r in rows])], ["working", "plan"])
+
     def test_a_run_ended_while_the_sessions_scan_fails(self):
         # #5966: its row is kept as it was, at work or asking; the runs' own read says the turn has ended
         t = task(ready=True, last="✅ Valmis: #1")

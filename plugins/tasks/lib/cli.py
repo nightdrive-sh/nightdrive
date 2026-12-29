@@ -137,7 +137,7 @@ def row(lst, task, now, marks=None):
             "last": last, "last_before": before, "waiting": track.waiting(task),
             "waiting_at": track.waiting_at(task) if not done else "",
             "ready": bool(track.ready(task)) and not done, "ready_at": track.ready(task) if not done else "",
-            "plan_ready": bool(plan.ready(task)) and not done, "plan_at": plan.ready(task) if not done else "",
+            "plan_ready": bool(plan.shown(task)) and not done, "plan_at": plan.shown(task) if not done else "",
             "accepted": bool(plan.accepted(task)),
             # A run in the project's own folder whose files wait for a commit (#4303): Uncommitted, not Ready
             "uncommitted": None if done else uncommitted.of(task, last),

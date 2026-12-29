@@ -254,7 +254,7 @@ How it behaves:
 
 ### Tasks inside tasks
 
-- A task with tasks inside it waits for them. Claude's done on it while some are open is a plan: *Plan ready* in Needs you, with **Accept plan** (`⌃D`, `tasks accept ID`) where Done would be.
+- A task with tasks inside it waits for them. Claude's done on it while some are open is a plan: *Plan ready* in Needs you, with **Accept plan** (`⌃D`, `tasks accept ID`) where Done would be. You can still ask about the plan: Accept plan is back once the answer has come.
 - Accepted, it stays open as an effort, out of Needs you, its state how many inside are done (`0/8`); the last one's Done puts it in Review (*All 8 done*).
 - A run that ends without done while its task has open tasks inside (a review's findings) waits for them the same way, its last reply on the page; one that asks still shows.
 - Your own Done on it (its row's or page's, `⌃D`, a notification's; a plan's once accepted) asks first, as it marks the open ones inside done too (`tasks done --with-inner ID`; one Undo puts them all back).

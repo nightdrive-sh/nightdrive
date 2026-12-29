@@ -101,7 +101,7 @@ QtObject {
     // The ready task's own step (#4121): a plan ready is accepted (`tasks accept`: it stays open as an effort, out of
     // Needs you), anything else done as toggleDone. The row's and page's button and Ctrl+D on one task
     function finish(t, after) {
-        if (t && t.plan_ready && !t.done) accept(t)
+        if (t && Status.planReady(t, (app.states || {})[t.id] || {})) accept(t)
         else toggleDone(t, after)
     }
     // Seen (#4941): a reply, or a turn that broke off, acknowledged without touching the task (it stays open, its due as

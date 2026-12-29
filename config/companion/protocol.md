@@ -232,8 +232,8 @@ its own). The JSON is the same both ways.
   those due together (an app's copy without it: by `priority`); `inner` `{ open, done }`, the count of the tasks
   inside it, done ones of any age too. What Needs you reads in the task's file (#4198): `session` its Claude
   session's id (`X-NIGHTDRIVE-SESSION`), `waiting` why it waits for you and `waiting_at` since when, `waiting_by` the
-  number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan is
-  ready, `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`), `steps`
+  number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan was
+  ready (kept through later turns, #6233; `""` while `waiting`), `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`), `steps`
   the steps of the user's own (`[{ text, cmd, done, id?, icon? }]`, #4205; `icon` its sort's Lucide name, #4518; an older
   step has no `id` or `icon`), which its Done asks about first, `waits_for` the numbers of the tasks it waits
   for before Ready (#4369, `X-NIGHTDRIVE-WAITS-FOR`; the page keeps those open in its view: "Waiting for #N", out of

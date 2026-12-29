@@ -120,7 +120,7 @@ export function taskPage(box, on) {
     const doing = ["done", "undone"].find(at);
     if (at("accept")) out.push(busyPill(at("accept"), "accept", "main tp-accept"));
     else if (doing) out.push(busyPill(at(doing), doing, "quiet tp-done"));
-    else if (t.plan_ready && !t.shownDone) out.push(b(`main tp-accept${off}`, "list-checks", "Accept plan", dis));
+    else if (!t.shownDone && Status.planReady(t, st)) out.push(b(`main tp-accept${off}`, "list-checks", "Accept plan", dis));
     else out.push(b(`${st.kind === "ready" && !t.shownDone ? "main" : "quiet"} tp-done${dim(busy)}`, t.shownDone ? "rotate-ccw" : "check", t.shownDone ? "Open again" : "Done", busy ? " disabled" : ""));
     return out.join("");
   }
