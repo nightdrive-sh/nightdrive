@@ -215,8 +215,10 @@ Item {
                 radius: root.lay.size > 60 ? 5 : 0
                 color: Qt.rgba(1, 1, 1, 0.07)
             }
-            // The picked one: a frame just outside it, the window's ground between
+            // The picked one: a frame just outside it, the window's ground between. While photos are marked it is white (dark
+            // on a light ground): the theme's colour is then the marks' (PhotoTile), and the two frames can be on one photo
             Rectangle {
+                readonly property color line: !root.marks.count ? root.c.primary : root.c.solid.hslLightness > 0.5 ? "#1a1a1a" : "#ffffff"
                 readonly property var spot: root.lay.tiles[root.index] || null
                 readonly property int off: root.lay.size > 60 ? 4 : 2
                 visible: spot !== null && spot.p.file !== root.away
@@ -225,7 +227,7 @@ Item {
                 radius: root.lay.size > 60 ? 5 + off : 2
                 color: "transparent"
                 border.width: 2
-                border.color: root.c.keyboard && root.activeFocus ? root.c.primary : Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.7)
+                border.color: root.c.keyboard && root.activeFocus ? line : Qt.rgba(line.r, line.g, line.b, 0.7)
             }
         }
     }

@@ -37,7 +37,7 @@ class Scenario:
 
 def stub(scenario):
     """An icloudpd whose Apple is the scenario: {password, code, validate: an error's code, phones, keys, trusted, writes: the session's file,
-    no_sms, slow: s before a password is looked at, init, zones, page: errors' codes, photos: [{id, name, added: ms, data}] of the user's own library}"""
+    no_sms, slow: s before a password is looked at, init, zones, shared, page, file: errors' codes, status: a file's, photos: [{id, name, added: ms, data}] of the user's own library}"""
     how = json.loads(Path(scenario).read_text())
 
     def log(what):
@@ -76,7 +76,7 @@ def stub(scenario):
             pass
 
     class File(Answer):
-        status_code = 200
+        status_code = how.get("status", 200)
 
         def __enter__(self):
             return self
@@ -90,6 +90,9 @@ def stub(scenario):
     class Session:
         def get(self, url, **_):
             if "/file/" in url:
+                log("file")
+                if how.get("file"):
+                    raise API("me@example.com is not to be told", how["file"])
                 return File(next(p for p in how["photos"] if url.endswith("/" + p["id"]))["data"].encode())
             log("get " + url.rsplit("/", 2)[-2] + "/" + url.rsplit("/", 1)[-1])
             return Answer({})
@@ -180,6 +183,8 @@ def stub(scenario):
         def zones(self, kind):
             if how.get("zones"):
                 raise API("me@example.com is not to be told", how["zones"])
+            if kind == "shared" and how.get("shared"):
+                raise API("me@example.com is not to be told", how["shared"])
             return [{"zoneName": z} for z in (("PrimarySync", "CMM-an-album", "SharedSync-1") if kind == "private" else ())]
 
         @property

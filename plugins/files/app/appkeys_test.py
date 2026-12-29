@@ -93,6 +93,28 @@ class Files(appkeys_case.Case):
             self.assertFalse([t for t in app.press(key, quiet=300)["texts"] if t.startswith("Go to a place")], key)
         self.assertTrue([t for t in app.press("Escape", "ctrl+k", quiet=300)["texts"] if t.startswith("Go to a place")])
 
+    def test_no_settings_over_a_panel(self):
+        """Closed again, they left the keys nowhere: Esc did nothing to Info or the question still up (#6254)."""
+        hint = "Normal rows are taller"
+        shows = lambda s, t: any(x.startswith(t) for x in s["texts"])  # noqa: E731
+        for key, panel in (("meta+i", "Kind"), ("d", "Move ")):
+            with self.subTest(key):
+                app = self.fresh()
+                at = self.pick(app.press("j"))
+                app.press(key)
+                self.assertTrue(shows(app.until(lambda s: shows(s, panel)), panel))
+                s = app.press("meta+,", quiet=300)
+                self.assertFalse(shows(s, hint))
+                self.assertTrue(shows(s, panel))
+                app.press("Escape")
+                self.assertFalse(shows(app.until(lambda s: not shows(s, panel)), panel), "Esc closes it")
+                app.press("j")
+                self.assertEqual(self.pick(app.until(lambda s: self.pick(s) == at + 1)), at + 1, "j is the list's")
+        app.press("meta+,")
+        self.assertTrue(shows(app.until(lambda s: shows(s, hint)), hint), "over the list alone")
+        app.press("meta+,")
+        self.assertFalse(shows(app.until(lambda s: not shows(s, hint)), hint), "closed by the same key")
+
 
 if __name__ == "__main__":
     appkeys_case.main()

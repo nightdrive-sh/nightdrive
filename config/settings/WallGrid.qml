@@ -57,12 +57,7 @@ GridView {
                     anchors { top: parent.top; right: parent.right; margins: 8 }
                     width: 22; height: 22; radius: 11
                     color: grid.c.primary
-                    Text {
-                        anchors.centerIn: parent
-                        textFormat: Text.PlainText
-                        text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 13
-                        color: grid.c.solid
-                    }
+                    AppCheckMark { size: 13; color: grid.c.solid }
                 }
             }
             Text {

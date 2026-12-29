@@ -28,6 +28,7 @@ ShellRoot {
         Store { id: store; onArrived: name => win.arrived(name) }
         Cloud { id: cloud; store: store; toast: toast }
         ICloud { id: icloud; store: store; toast: toast }
+        FetchNow { id: fetchNow; icloud: icloud; cloud: cloud; toast: toast; onSignInAsked: win.showICloud() }
 
         // The views ------------------------------------------------------------------------------------------------------
         property string view: ""                // as Store has it
@@ -113,7 +114,7 @@ ShellRoot {
                                         whole: viewer.stage.front.whole, read: [viewer.stage.front.read.width, viewer.stage.front.read.height], failed: viewer.stage.front.failed,
                                         timeline: store.timelineCount, trash: store.trashCount, marks: grid.marks.count, busy: acts.busy, toast: toast.text, dragged: drag.photos.length,
                                         folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, waiting: empty.shown, strip: grid.strip, wrong: store.wrong || store.trouble,
-                                        cloud: cloud.state, cloudBusy: cloud.busy, icloud: icloud.state, icloudRow: icloud.row, icloudBusy: icloud.busy })
+                                        cloud: cloud.state, cloudBusy: cloud.busy, icloud: icloud.state, icloudRow: icloud.row, icloudBusy: icloud.busy, fetching: fetchNow.busy })
             }
         }
 
@@ -134,6 +135,7 @@ ShellRoot {
                 onViewPicked: v => win.show(v)
                 onSettingsAsked: win.showSettings()
                 onQuitAsked: keep.close()
+                onFetchAsked: fetchNow.go()
             }
             NavSidebar {
                 id: nav

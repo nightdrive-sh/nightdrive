@@ -15,8 +15,9 @@ Rectangle {
     signal finished()                     // the field gave the keyboard back to the panel
     readonly property QtObject c: win.look
     // The account's signature as compose.py gives it, without the separator line it starts with
-    readonly property string saved: {
-        const s = win.account.signature || ""
+    readonly property string saved: typed(win.account)
+    function typed(account) {
+        const s = account.signature || ""
         return s.startsWith("-- \n") ? s.slice(4) : s
     }
     property string error: ""
@@ -28,14 +29,15 @@ Rectangle {
     border.color: c.rowLine(false, current || editing, false, true)
     border.width: c.rowFramed(current || editing, true) ? 2 : 1
 
-    // The account the field's text is of, and its signature as loaded: switching accounts (Ctrl Tab) while it is
-    // being written saves it to the account it was written for, not over the next one's, and before the field
-    // shows the next one's
+    // The account the field's text is of, and its signature as loaded: another account (a notification's message
+    // opened) while it is being written saves it to the account it was written for, not over the next one's, and
+    // before the field shows the next one's
     property string forId: ""
     property string forSaved: ""
-    function load() { forId = win.account.id; forSaved = saved; area.text = saved }
+    // From win.account itself: on a change of account the binding of saved may still be the last one's
+    function load() { forId = win.account.id; forSaved = typed(win.account); area.text = forSaved }
 
-    function edit() { area.input.forceActiveFocus(); area.input.cursorPosition = area.text.length }
+    function edit() { if (!forId) return; area.input.forceActiveFocus(); area.input.cursorPosition = area.text.length }
     function save() {
         const id = forId, t = area.text, was = forSaved
         if (!id || t.replace(/\s+$/, "") === forSaved) return
@@ -44,7 +46,7 @@ Rectangle {
         win.mailer.nightmail(["signature", id, "--set", "-", "--json"], out => {
             let r
             try { r = JSON.parse(out) } catch (e) { r = { error: out.trim() || "No answer from nightmail signature" } }
-            // An account switched away from meanwhile (Ctrl Tab): its failure is said in the toast, not under the
+            // An account switched away from meanwhile: its failure is said in the toast, not under the
             // next account's field
             if (root.forId !== id) { if (r.error) win.say("Signature of " + id + " not saved: " + r.error, { danger: true }); return }
             root.error = r.error || ""
@@ -58,9 +60,14 @@ Rectangle {
     // The field follows the account's (a reload) unless it is being written in
     onSavedChanged: if (!editing && forId === win.account.id) load()
     Component.onCompleted: load()
+    // Another account on show, by its id: the panel is made before the accounts are read, and the first of them keeps
+    // acct at 0, so the field stayed empty and what was written in it was no account's to save (#6267)
     Connections {
         target: root.win
-        function onAcctChanged() { root.save(); root.error = ""; root.load() }
+        function onAccountChanged() {
+            if (root.forId === root.win.account.id) return
+            root.save(); root.error = ""; root.load()
+        }
     }
     // Leaving it any way saves: Esc, Tab, a click elsewhere, the panel closing
     Connections {
@@ -83,6 +90,7 @@ Rectangle {
             width: parent.width
             c: root.c
             boxHeight: 96
+            enabled: root.forId !== ""      // no account yet: what is written would be lost as it loads
             onSave: root.finished()
             onEscaped: root.finished()
         }

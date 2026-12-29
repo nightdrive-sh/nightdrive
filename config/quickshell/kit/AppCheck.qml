@@ -31,13 +31,7 @@ Item {
             width: 16; height: 16; radius: 4
             color: root.on ? root.c.sel : "transparent"
             border.color: root.activeFocus ? root.c.primary : root.c.line
-            Text {
-                textFormat: Text.PlainText
-                anchors.centerIn: parent
-                visible: root.on
-                text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 11
-                color: root.c.title
-            }
+            AppCheckMark { visible: root.on; size: 11; color: root.c.title }
         }
         Text { textFormat: Text.PlainText; text: root.label; color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body }
     }

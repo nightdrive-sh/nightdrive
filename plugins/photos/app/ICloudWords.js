@@ -34,7 +34,7 @@ function working(now) {
 }
 function found(now) { return Words.photos(now.done || 0) + "  ·  " + CloudWords.size(now.bytes || 0) }
 
-// The sidebar's: only what needs the user, and photos on their way. The hourly look that finds nothing says nothing
+// The sidebar's: only what needs the user, and photos on their way. The timer's look that finds nothing says nothing
 function row(s, now) {
     const st = state(s, now)
     if (!st) return null
@@ -52,3 +52,13 @@ function looked(got) {
 }
 // When it was last looked at and what has come; day(seconds) says when
 function last(s, day) { return s.last ? "Last checked " + day(s.last.at) + "." + (s.fetched ? " " + Words.photos(s.fetched) + " downloaded so far." : "") : "" }
+// How often new photos are looked for, minutes
+function every(n) { return n === 60 ? "once an hour" : "every " + n + " minutes" }
+// What came of a download that has just ended: { text, bad, signIn: only signing in again helps }
+function fetched(s) {
+    const some = s.came ? Words.photos(s.came) + " downloaded from iCloud. " : ""         // before it was cut short
+    if (s.signed === "expired") return { text: some + "Apple asks to sign in again", bad: true, signIn: true }
+    if (s.trouble) return { text: some + s.trouble.text, bad: true }
+    const n = s.last ? s.last.photos : 0
+    return { text: (n ? Words.photos(n) + " downloaded from iCloud" : "Nothing new in iCloud") + (s.failed.length ? ", " + Words.photos(s.failed.length) + " can’t be downloaded" : ""), bad: s.failed.length > 0 }
+}

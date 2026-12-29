@@ -15,6 +15,7 @@ Your photos in `~/Pictures`, by the day each was taken. The folders are the real
 
 | Keys | |
 | --- | --- |
+| `⌘R` | Download from [iCloud](#photos-from-icloud) now, and upload what is new to Photos Cloud |
 | `?`, `⌘,` | Photos' keys, and its settings |
 | Arrows or `h` `j` `k` `l` | The photo that way; ← from the first one goes to the sidebar. With a photo open, the one before or after |
 | `Enter`, `Space` or `o` | Open the photo; `Enter`, `Space` or `Esc` goes back |
@@ -61,7 +62,9 @@ Photos you take with your iPhone are downloaded to this computer automatically, 
 
 From then on:
 
-- **New photos** are looked for once an hour, whether Photos is open or not (`nightdrive-photos-icloud.timer`). They wait while this computer is offline or the network is metered (*Download Now* downloads them anyway).
+- **New photos** are looked for every 30 minutes (`photos icloud every 15` or `60` for another time), whether Photos is open or not (`nightdrive-photos-icloud.timer`), and when you open Photos. They wait while this computer is offline or the network is metered (`⌘R` downloads them anyway).
+- **`⌘R`** downloads them at once, and then uploads what is new to Photos Cloud. Without photos from iCloud it only uploads.
+- **What was downloaded** goes to Photos Cloud at once, when automatic uploads are on.
 - **iCloud is only read.** Nothing there is changed or deleted, and what you delete there stays here.
 - **Each photo is downloaded once.** One you delete or move here isn't downloaded again, nor is one that is here already.
 - **Edits:** a photo edited on the phone within 30 days of being added comes as `IMG_1_edited` beside the original. A Live Photo's video comes too.
@@ -154,6 +157,7 @@ Once originals are only in the cloud, **that is their home and their only copy**
 | `photos icloud setup --since DATE` | Which photos: those added to iCloud since that day (`--all` for all) |
 | `photos icloud fetch` | Downloads what is new; `--dry-run` only lists it (with `--since` or `--all` before it is set up) |
 | `photos icloud auto on\|off` | Whether new photos are downloaded automatically |
+| `photos icloud every 15\|30\|60` | How often they are looked for, in minutes |
 | `photos icloud start`, `photos icloud stop` | A download in the background, and its end |
 | `photos icloud show` | Its settings in the window |
 | `photos cloud` | How the copy in the cloud stands: what is there, what is still to be uploaded, and what is wrong |

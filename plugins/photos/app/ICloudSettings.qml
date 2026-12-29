@@ -17,6 +17,7 @@ Column {
     spacing: 14
     readonly property var s: icloud.status
     readonly property var state: icloud.state
+    readonly property string often: ICloudWords.every(s && s.every || 30)
     property bool changing: false
     readonly property bool out: !!s && !icloud.signedIn && !writer
     readonly property bool choosing: !!s && icloud.signedIn && !writer && !icloud.again && (!s.setUp || changing)
@@ -46,7 +47,7 @@ Column {
             glyph: root.out || !root.state ? "cloud" : root.state.glyph; tone: root.state ? root.state.tone : ""
             title: root.out && !(root.state && root.state.tone) ? "Not signed in" : root.state ? root.state.title : ""
             note: root.out && !(root.state && root.state.tone) ? "Sign in to download new photos from your iPhone automatically." : !root.state ? ""
-                : root.state.more || root.state.note || (root.s.last ? ICloudWords.last(root.s, root.day) : "New photos are downloaded once an hour.")
+                : root.state.more || root.state.note || (root.s.last ? ICloudWords.last(root.s, root.day) : "New photos are looked for " + root.often + ".")
             part: root.fetching ? -1 : undefined
             AppButton { id: signIn; visible: root.out || root.icloud.again; c: root.c; strong: true; label: "Sign In…"; cap: "i"; onClicked: root.signInAsked() }
             AppButton { id: fetchNow; visible: root.set && !root.fetching && !root.icloud.again; enabled: !root.icloud.busy; c: root.c; label: "Download Now"; cap: "u"; onClicked: root.icloud.start(false) }
@@ -75,7 +76,7 @@ Column {
         SettingsRow {
             visible: root.set
             c: root.c
-            glyph: "cloud-download"; title: "Download new photos automatically"; note: "Once an hour, but not on mobile data"
+            glyph: "cloud-download"; title: "Download new photos automatically"; note: root.often[0].toUpperCase() + root.often.slice(1) + ", but not on mobile data"
             SettingsSwitch { c: root.c; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggle() }
         }
         SettingsRow {

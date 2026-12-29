@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import qs.kit
 
 // Settings › Theme › Background: the wallpapers as previews in two columns, the name below and the current one marked
 // with ✓, in place of the list. Its selection is the list's (the keys move it), so it only draws.
@@ -65,12 +66,7 @@ GridView {
                 anchors { top: parent.top; right: parent.right; margins: 10 }
                 width: 26; height: 26; radius: 13
                 color: Theme.primary
-                Text {
-                    anchors.centerIn: parent
-                    text: Icons.g("check")
-                    color: Theme.bg
-                    font { family: Icons.family; pixelSize: 16 }
-                }
+                AppCheckMark { size: 16; color: Theme.bg }
             }
         }
         Text {

@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""splash-vm: the boot splash (config/splash) in a virtual machine with a really encrypted disk, never on this one.
+
+  splash-vm build DIR [--size WxH@S] [--theme THEME] [--fedora N] [--rpms FOLDER]
+      Draws the theme (or takes THEME, a folder of a ready one), and makes in DIR a kernel, an initramfs with it and a
+      Fedora on a LUKS disk whose password is "nightdrive"; about half a minute. --rpms installs a
+      folder's packages first (another Plymouth: Aurora's, with `dnf download`, checked
+      with `rpm -K` where its key is).
+  splash-vm run DIR [--plain | --aurora] [--over FOLDER] [--args "KERNEL ARGS"] STEP...
+      Boots it with no window and does the steps, one after another:
+        wait:S       S seconds
+        prompt       until the disk's password is asked, or asked anew
+        screen       until Plymouth draws. Now and then it takes 8 s to see the screen (its own race, with any theme),
+                     and what is typed before that is lost
+        root         until the disk is open and its system is up
+        type:TEXT    keys (a-z, 0-9, space)
+        key:NAME     one key by QEMU's name (ret, esc, backspace, caps_lock)
+        shot:NAME    a picture of the screen, DIR/NAME.png
+        off          the power button
+      --plain boots the same system from a disk that isn't encrypted; --aurora opens it as Aurora's initramfs does, with
+      a question of its own and three tries, not systemd's; --over lays a folder's files over the initramfs'
+      own (a broken theme: usr/share/plymouth/themes/nightdrive/nightdrive.script). DIR/console.log has the console.
+
+The disk is thrown away after each run. Needs podman, qemu-system-<this machine's> and KVM.
+"""
+import argparse
+import json
+import os
+import platform
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+PASSWORD = "nightdrive"
+UUID = "6255a000-0000-4000-8000-000000006255"
+ARM = platform.machine() == "aarch64"
+QEMU = "qemu-system-" + platform.machine()
+
+# Inside the container. The root is its own file system, so the machine has the same Plymouth and theme after the switch
+# from the initramfs as in it. qemu-img makes the encrypted copy, as cryptsetup needs a kernel's help for that.
+INSIDE = r"""
+set -euo pipefail
+[[ ! -d /rpms ]] || rpm -U --force --nodeps --nosignature /rpms/*.rpm     # the container lacks their key
+kver=$(ls /lib/modules | sort -V | tail -1)
+dir=/usr/share/plymouth/themes/nightdrive
+if [[ -d /theme ]]; then cp -r /theme "$dir"; else /repo/config/splash/install.sh theme "$dir" $SCREEN; fi
+printf '[Daemon]\nDeviceScale=1\n' >/etc/plymouth/plymouthd.conf
+plymouth-set-default-theme nightdrive
+echo 'root:nightdrive' | chpasswd
+echo 'KEYMAP=us' >/etc/vconsole.conf
+: >/etc/fstab
+# Says on the serial console where the boot is, which the steps `prompt` and `root` wait for
+mkdir -p /etc/systemd/system/multi-user.target.wants
+printf '[Unit]\nAfter=multi-user.target\n[Service]\nType=oneshot\nExecStart=/bin/sh -c "echo splash-vm: root is up >/dev/%s"\n' "$SERIAL" \
+  >/etc/systemd/system/splash-vm.service
+ln -sf ../splash-vm.service /etc/systemd/system/multi-user.target.wants/
+# ... and in the initramfs, at each new question for a password
+mkdir -p /tmp/i/etc/systemd/system/sysinit.target.wants
+cat >/tmp/i/etc/splash-vm-asked <<'ASKED'
+n=0; seen=
+while sleep 0.1; do
+  for q in /run/systemd/ask-password/ask.*; do
+    [ -e "$q" ] && [ "$q" != "$seen" ] && { seen=$q; n=$((n + 1)); echo "splash-vm: asked $n" >/dev/SERIAL; }
+  done
+done
+ASKED
+sed -i "s,/dev/SERIAL,/dev/$SERIAL," /tmp/i/etc/splash-vm-asked
+printf '[Unit]\nDefaultDependencies=no\nConflicts=initrd-switch-root.target\n[Service]\nExecStart=/bin/sh /etc/splash-vm-asked\n' \
+  >/tmp/i/etc/systemd/system/splash-vm-asked.service
+ln -s ../splash-vm-asked.service /tmp/i/etc/systemd/system/sysinit.target.wants/
+# ... and Aurora's way to open the root (its aurora-initrd-root), for --aurora: the question, the tries and what it says
+# after the third are its own words. Its failure fails the root's mount, which ends in the emergency shell.
+cat >/tmp/i/etc/splash-vm-aurora <<'AURORA'
+for attempt in 1 2 3; do
+  answer=$(systemd-ask-password --timeout=0 --id=aurora-root 'Unlock Aurora root:') || exit 1
+  printf '%s' "$answer" | cryptsetup open --key-file=- /dev/disk/by-uuid/UUID root && exit 0
+done
+echo '<2>aurora-root: The root passphrase did not unlock this installation' >/dev/kmsg
+plymouth display-message --text='Aurora could not encrypt this Mac: The root passphrase did not unlock this installation'
+exit 1
+AURORA
+sed -i "s,/UUID ,/$UUID ," /tmp/i/etc/splash-vm-aurora
+printf '[Unit]\nDefaultDependencies=no\nConditionKernelCommandLine=splash-vm.aurora\nAfter=systemd-udev-trigger.service plymouth-start.service dev-disk-by\\x2duuid-%s.device\nWants=dev-disk-by\\x2duuid-%s.device\nBefore=sysroot.mount\n[Service]\nType=oneshot\nRemainAfterExit=yes\nTimeoutStartSec=infinity\nExecStart=/bin/sh /etc/splash-vm-aurora\n' \
+  "${UUID//-/\\x2d}" "${UUID//-/\\x2d}" >/tmp/i/etc/systemd/system/splash-vm-aurora.service
+mkdir -p /tmp/i/etc/systemd/system/sysroot.mount.d
+printf '[Unit]\nRequires=splash-vm-aurora.service\nAfter=splash-vm-aurora.service\n' >/tmp/i/etc/systemd/system/sysroot.mount.d/aurora.conf
+dracut -q --force --install "cryptsetup systemd-ask-password" --include /tmp/i / --no-hostonly --no-hostonly-cmdline --kver "$kver" -o "network nfs iscsi multipath dmraid mdraid lvm btrfs" \
+  --add "crypt plymouth systemd" --add-drivers "virtio_gpu virtio_blk virtio_pci virtio_input dm_crypt ext4" /out/initramfs.img &
+cp /lib/modules/$kver/vmlinuz /out/vmlinuz
+truncate -s 3G /tmp/root.raw
+tar -C / --one-file-system --exclude=./tmp/* --exclude=./out --exclude=./repo --exclude=./theme --exclude=./rpms --exclude=./boot/* --exclude=./var/cache/* \
+  -cf - . | { mkdir -p /tmp/r; tar -C /tmp/r -xf -; }
+mkdir -p /tmp/r/{proc,sys,dev,run,tmp}
+mkfs.ext4 -q -F -d /tmp/r /tmp/root.raw
+qemu-img convert -O qcow2 /tmp/root.raw /out/plain.qcow2 &
+qemu-img convert --object secret,id=k,data=nightdrive -O luks -o key-secret=k,iter-time=500 /tmp/root.raw /out/luks.raw
+cryptsetup luksUUID -q --uuid "$UUID" /out/luks.raw
+wait
+chmod a+r /out/*
+"""
+
+
+def build(a):
+    os.makedirs(a.dir, exist_ok=True)
+    image = f"localhost/nightdrive-splash-vm:{a.fedora}"
+    subprocess.run(["podman", "build", "-q", "-t", image, "--build-arg", f"FEDORA={a.fedora}", "-f",
+                    os.path.join(HERE, "splash.Containerfile"), HERE], check=True, stdout=subprocess.DEVNULL)
+    size, _, scale = a.size.partition("@")
+    w, _, h = size.partition("x")
+    more = [x for path, at in ((a.theme, "/theme"), (a.rpms, "/rpms")) if path
+            for x in ("-v", f"{os.path.realpath(path)}:{at}:ro")]
+    subprocess.run(["podman", "run", "--rm", "-i", "--security-opt", "label=disable", "-v", f"{REPO}:/repo:ro",
+                    "-v", f"{os.path.realpath(a.dir)}:/out", *more, "-e", f"SCREEN={w} {h} {scale or 1}",
+                    "-e", f"UUID={UUID}", "-e", f"SERIAL={'ttyAMA0' if ARM else 'ttyS0'}", image, "bash", "-s"],
+                   input=INSIDE, text=True, check=True)
+    with open(os.path.join(a.dir, "size"), "w") as f:
+        f.write(f"{w} {h}")
+
+
+class Machine:
+    def __init__(self, d, plain, args, over=None, aurora=False):
+        self.dir = d
+        self.log = os.path.join(d, "console.log")
+        self.qmp = os.path.join(d, "qmp.sock")
+        for f in (self.log, self.qmp):
+            if os.path.exists(f):
+                os.unlink(f)
+        with open(os.path.join(d, "size")) as f:
+            w, h = f.read().split()
+        self.size = (int(w), int(h))
+        disk = "file=plain.qcow2,format=qcow2" if plain else "file=luks.raw,format=raw"
+        root = "root=/dev/vda" if plain else f"rd.luks.name={UUID}=root root=/dev/mapper/root"
+        if aurora:
+            root = "splash-vm.aurora root=/dev/mapper/root"
+        cmdline = f"{root} rw rhgb quiet console=tty0 vt.global_cursor_default=0 selinux=0 {args}"
+        initrd = "initramfs.img"
+        if over:
+            # The kernel unpacks archives one after another, so a later one's files replace the first one's
+            names = subprocess.run(["find", ".", "-mindepth", "1"], cwd=over, check=True, capture_output=True).stdout
+            initrd = "initramfs-over.img"
+            with open(os.path.join(d, initrd), "wb") as f, open(os.path.join(d, "initramfs.img"), "rb") as first:
+                shutil.copyfileobj(first, f)
+                f.write(b"\0" * (-f.tell() % 512))
+                f.write(subprocess.run(["cpio", "-o", "-H", "newc", "--quiet", "-R", "0:0"], cwd=over, input=names,
+                                       check=True, capture_output=True).stdout)
+        self.p = subprocess.Popen(
+            [QEMU, *(["-M", "virt"] if ARM else ["-M", "q35"]), "-accel", "kvm", "-cpu", "host", "-smp", "4", "-m", "3G",
+             "-kernel", "vmlinuz", "-initrd", initrd, "-append", cmdline, "-snapshot",
+             "-drive", f"{disk},if=virtio", "-vga" if not ARM else "-device",
+             "none" if not ARM else "virtio-keyboard-pci", *([] if ARM else ["-device", "virtio-keyboard-pci"]),
+             "-device", f"virtio-gpu-pci,xres={w},yres={h}", "-display", "none", "-serial", "file:console.log",
+             "-qmp", "unix:qmp.sock,server=on,wait=off", "-nic", "none", "-no-reboot"], cwd=d, stdin=subprocess.DEVNULL)
+        self.asked = 0
+        self.sock = None
+        self.until(lambda: os.path.exists(self.qmp), 10, "QEMU to start")
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.connect(self.qmp)
+        self.lines = self.sock.makefile("r")
+        self.lines.readline()
+        self.do("qmp_capabilities")
+
+    def until(self, ready, limit, what):
+        end = time.monotonic() + limit
+        while not ready():
+            if self.p.poll() is not None:
+                sys.exit(f"splash-vm: the machine ended while waiting for {what}")
+            if time.monotonic() > end:
+                if self.sock:
+                    self.shot("timeout")
+                sys.exit(f"splash-vm: waited {limit} s for {what}; the screen is in {self.dir}/timeout.png")
+            time.sleep(0.05)
+
+    def do(self, command, **arguments):
+        self.sock.sendall(json.dumps({"execute": command, "arguments": arguments}).encode() + b"\n")
+        while True:
+            reply = json.loads(self.lines.readline())
+            if "error" in reply:
+                sys.exit(f"splash-vm: {command}: {reply['error']['desc']}")
+            if "return" in reply:
+                return reply["return"]
+
+    def key(self, name):
+        self.do("send-key", keys=[{"type": "qcode", "data": name}], **{"hold-time": 20})
+        time.sleep(0.06)
+
+    def shot(self, name):
+        self.do("screendump", filename=os.path.join(os.path.realpath(self.dir), name + ".png"), format="png")
+
+    def drawn(self):
+        """Whether the screen has a picture of its own size: until then QEMU's has its words on 640 × 480."""
+        self.shot("screen")
+        with open(os.path.join(self.dir, "screen.png"), "rb") as f:
+            return struct.unpack(">2I", f.read(24)[16:]) == self.size
+
+    def console(self):
+        with open(self.log, errors="replace") as f:
+            return f.read()
+
+    def step(self, step):
+        what, _, value = step.partition(":")
+        if what == "wait":
+            time.sleep(float(value))
+        elif what == "prompt":
+            self.asked += 1
+            self.until(lambda: f"splash-vm: asked {self.asked}" in self.console(), 40, "the password to be asked")
+        elif what == "screen":
+            self.until(self.drawn, 20, "Plymouth's picture")
+        elif what == "root":
+            self.until(lambda: "splash-vm: root is up" in self.console(), 60, "the disk's system")
+        elif what == "type":
+            for c in value:
+                self.key({" ": "spc"}.get(c, c))
+        elif what == "key":
+            self.key(value)
+        elif what == "shot":
+            self.shot(value)
+        elif what == "off":
+            self.do("system_powerdown")
+        else:
+            sys.exit(f"splash-vm: no such step: {step}")
+
+
+def run(a):
+    m = Machine(a.dir, a.plain, a.args, a.over, a.aurora)
+    start = time.monotonic()
+    try:
+        for s in a.steps:
+            m.step(s)
+            print(f"{time.monotonic() - start:6.1f} s  {s}", flush=True)
+    finally:
+        m.p.kill()
+        m.p.wait()
+
+
+def main():
+    p = argparse.ArgumentParser(prog="splash-vm", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="what", required=True)
+    b = sub.add_parser("build")
+    b.add_argument("dir")
+    b.add_argument("--size", default="3456x2160@2")
+    b.add_argument("--theme")
+    b.add_argument("--fedora", default="45")
+    b.add_argument("--rpms")
+    r = sub.add_parser("run")
+    r.add_argument("dir")
+    how = r.add_mutually_exclusive_group()
+    how.add_argument("--plain", action="store_true")
+    how.add_argument("--aurora", action="store_true")
+    r.add_argument("--over")
+    r.add_argument("--args", default="")
+    r.add_argument("steps", nargs="+", metavar="STEP")
+    a = p.parse_args()
+    for tool in ("podman",) if a.what == "build" else (QEMU,):
+        if not shutil.which(tool):
+            sys.exit(f"splash-vm: {tool} is missing")
+    (build if a.what == "build" else run)(a)
+
+
+if __name__ == "__main__":
+    main()

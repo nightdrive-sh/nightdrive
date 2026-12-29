@@ -18,7 +18,7 @@ ShellRoot {
     property int made: 0
     property var last: null               // the window last active
 
-    readonly property var defaults: ({ layout: "normal" })
+    readonly property var defaults: ({ layout: "normal", trashAsk: "keys" })
     property var settings: defaults
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightdrive/files"
     FileView {
@@ -169,7 +169,7 @@ ShellRoot {
         function openSettings(): void {       // the kit's `files settings`
             const all = instances.instances
             const w = shell.last || all[all.length - 1]
-            if (w) w.showSettings = true
+            if (w) w.openSettings()
         }
         // The window last active as a list, grid or columns, as t turns it (for tests and screenshots)
         function setView(view: string): void {

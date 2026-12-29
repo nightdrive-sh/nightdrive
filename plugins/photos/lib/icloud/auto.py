@@ -1,12 +1,15 @@
-"""Fetching by itself: nightdrive-photos-icloud.timer runs `photos icloud fetch --auto` once an hour. It waits while this computer is offline
-or on a metered network (a phone's), and longer each time after a run that failed.
+"""Fetching by itself: nightdrive-photos-icloud.timer runs `photos icloud fetch --auto --timer` every TICK, and it
+fetches when it is time by the user's choice of how often (conf.EVERY). It waits while this computer is offline or on a metered network
+(a phone's), and longer each time after a run that failed, as when Apple asks to slow down.
 
 How it has gone is in ~/.local/state/nightdrive/photos/icloud.json:
   last     the last run that ended well: {at, photos, known, bytes}
   stop     runs that didn't: {since, runs, until, told, kind, text}; told of once it has gone on for a day
   signin   Apple no longer takes the session: {since, until, told}. Told of once, at once. A look a day is all that is made after that, in
            case it was Apple's trouble: it has no password, so it can't be a try to sign in
-  some     whether photos that don't come have been told of; which they are is in the ledger"""
+  some     whether photos that don't come have been told of; which they are is in the ledger
+  ended    how many runs have ended, well or not: by it the window knows that the one it asked for has
+  came     how many photos the last of them brought, though it was cut short"""
 import json
 import time
 
@@ -15,7 +18,8 @@ from cloud import conf as states
 
 from . import clock, conf, session, tell
 
-RETRY, RETRY_MOST, DAY = 3600, 6 * 3600, 86400
+TICK = 900      # s between two of the timer's runs (systemd/nightdrive-photos-icloud.timer)
+RETRY_MOST, DAY = 6 * 3600, 86400     # s; the first wait after a run that failed is the usual one
 RUNS = 4        # so many failed runs too: a computer that slept for a day after one has tried only that once
 QUIET = ("held", "busy")
 ASK = 60        # s between two looks at the network while a run goes on
@@ -57,6 +61,13 @@ def waits(root):
     return cloud.WHY.get(_network(), "")
 
 
+def early(root):
+    """Whether the timer's run is before its time. By half a tick it may be: else a fetch asked for between two ticks would put the next off by
+    a whole one"""
+    got, last = conf.get(root), state().get("last")
+    return bool(got and last) and 0 <= clock.now() - last["at"] < got["every"] * 60 - TICK / 2      # below 0: the clock has been set back
+
+
 def hold():
     """fetch.Run's: the network may change into a phone's during a run of hours"""
     asked, why = time.monotonic(), ""
@@ -69,11 +80,12 @@ def hold():
     return held
 
 
-def after(got, stop, failed, by_itself):
-    """A run has ended. by_itself: nobody may have seen how, the timer's or one apart from the window that asked for it. failed: the ledger's photos that don't come. What is told is on record first, so it is told once"""
+def after(got, stop, failed, by_itself, every=conf.USUAL):
+    """A run has ended. by_itself: nobody may have seen how, the timer's or one apart from the window that asked for it. every: conf's. failed: the ledger's photos that don't come. What is told is on record first, so it is told once"""
     if stop and (stop.kind in QUIET or stop.kind == "signin" and not session.account()):
         return
     f, say = state(), []
+    ended = f.get("ended", 0) + 1
     if stop and stop.kind == "signin":
         one = f.setdefault("signin", {"since": clock.now(), "told": False})
         one["until"] = clock.now() + DAY
@@ -84,7 +96,7 @@ def after(got, stop, failed, by_itself):
     elif stop:
         one = f.setdefault("stop", {"since": clock.now(), "runs": 0, "told": False})
         one.update(runs=one["runs"] + 1, kind=stop.kind, text=str(stop))
-        one["until"] = clock.now() + min(RETRY_MOST, RETRY * 2 ** min(one["runs"] - 1, 10))
+        one["until"] = clock.now() + min(RETRY_MOST, every * 60 * 2 ** min(one["runs"] - 1, 10))
         if not one["told"] and one["runs"] >= RUNS and clock.now() - one["since"] >= DAY:
             one["told"] = True
             say = [(tell.error, one["since"], str(stop))]
@@ -95,7 +107,7 @@ def after(got, stop, failed, by_itself):
             f["some"] = True
             many = "1 photo can't" if len(old) == 1 else f"{len(old)} photos can't"
             say = [(tell.error, old[0]["since"], f"{many} be downloaded from iCloud. {old[0]['file']}: {old[0]['why']}", len(old))]
-    states.write(_file(), f)
+    states.write(_file(), {**f, "ended": ended, "came": got["photos"]})
     for tells, *what in say:
         tells(*what)
 

@@ -53,6 +53,9 @@ kernel, boot loader, graphics driver, battery service and speaker protection alo
 - **The pointer on an external display.** With Aurora's hardware cursor it wasn't seen there on an M5 Max, so Hyprland
   draws it itself while an external display is connected. To choose yourself, in `~/.config/hypr/local.lua`:
   `hl.config({ cursor = { no_hardware_cursors = 0 } })` (0 the hardware's, 1 Hyprland's).
+- **§ and < on an ISO keyboard.** On an M5 Max the kernel gives these two keys of the built-in keyboard the wrong way
+  round. Nightdrive puts them right with a udev rule on Macs whose firmware says the keyboard is an ISO one
+  (`nightdrive platform mac-keys`); an ANSI keyboard and external ones are left alone.
 - **Many displays on an M5 Max.** Aurora's driver gives one program a limited number of windows drawn on the GPU
   ([linux#7929](https://github.com/aurora-silicon/linux/issues/7929)), and with three displays Nightdrive's bar and menus
   may need more. If the driver refuses, they are drawn on the CPU until the Mac restarts. Apps aren't affected.

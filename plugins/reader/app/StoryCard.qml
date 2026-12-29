@@ -146,12 +146,7 @@ Rectangle {
         anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
         width: 24; height: 24; radius: 12
         color: Qt.rgba(0, 0, 0, 0.62)
-        Text {
-            anchors.centerIn: parent
-            text: Icons.g("check")
-            font.family: Icons.family; font.pixelSize: 15
-            color: c.ok
-        }
+        AppCheckMark { size: 15; color: c.ok }
     }
     // Read later and Saved, left of the check when there is one
     Text {

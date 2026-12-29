@@ -81,7 +81,8 @@ Usage: photos [command]
     icloud setup --since YYYY-MM-DD   which photos: those added to iCloud since that day, or --all; to iCloud/YEAR/MONTH in the library
     icloud fetch         download what is new: your own library and the Shared Library, not shared albums; --dry-run only lists it (with
                          --since or --all before it is set up). Nothing in iCloud is changed, and what you delete here isn't downloaded again
-    icloud auto on|off   whether that is done automatically, once an hour (off at first)
+    icloud auto on|off   whether that is done automatically (off at first)
+    icloud every 15|30|60   how often it is, in minutes (30 at first)
     icloud start         download in the background, which goes on when the terminal is closed; icloud stop ends it
     icloud show          its settings in the window
     icloud signout       remove the session from this computer; --program icloudpd too, by which it is read

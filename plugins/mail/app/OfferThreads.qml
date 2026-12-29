@@ -68,13 +68,7 @@ Rectangle {
                         width: 16; height: 16; radius: 4
                         color: row.on ? root.c.sel : "transparent"
                         border.color: root.c.line
-                        Text {
-                            textFormat: Text.PlainText
-                            anchors.centerIn: parent
-                            visible: row.on
-                            text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 11
-                            color: root.c.title
-                        }
+                        AppCheckMark { visible: row.on; size: 11; color: root.c.title }
                     }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { const o = Object.assign({}, root.off); o[row.modelData.thread] = row.on; root.off = o } }

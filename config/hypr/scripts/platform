@@ -8,6 +8,7 @@
 #                      speaker protection an Apple Silicon Mac has. machine stays asahi on both
 #   platform gpu       the display adapters' vendors, e.g. "nvidia" or "intel nvidia" (a laptop with both); "" if none
 #   platform keyboard  the system's keyboard layout and variant (localectl, set by Fedora's installer), e.g. "fi" or "us intl"
+#   platform mac-keys  an Apple Silicon MacBook's own keyboard: iso | ansi | jis; "" when it isn't known (a desktop Mac, a PC)
 #   platform pagesize  memory page size in bytes (16384 on Asahi: some apps break on it)
 set -euo pipefail
 
@@ -51,6 +52,23 @@ keyboard() {
   variant=$(localectl status 2>/dev/null | sed -n 's/^ *X11 Variant: *//p' | cut -d, -f1 || true)
   echo "${layout:-us}${variant:+ $variant}"
 }
+# The kind of the built-in keyboard, by the language code m1n1 (and Aurora's boot loader, under a name of its own) copies
+# from Apple's firmware to the device tree. The kinds are those of m1n1's src/keyboard_types.h. Code 0 is "unknown" and
+# m1n1 takes it for ISO; here it is none, so that nothing is done to a keyboard by a guess
+CHOSEN=${NIGHTDRIVE_DT_CHOSEN:-/proc/device-tree/chosen}   # replaced in tests
+mac_keys() {
+  local f code=
+  for f in "$CHOSEN/aurora,kblang-code" "$CHOSEN/asahi,kblang-code"; do
+    [[ -r $f ]] && { code=$(od -An -tx1 "$f" | tr -d ' \n'); break; }
+  done
+  [[ $code =~ ^[0-9a-f]{8}$ ]] || { echo ""; return; }
+  case $((16#$code)) in
+    3) echo jis ;;
+    5|11|15|18|33) echo ansi ;;   # US, Chinese (pinyin and zhuyin), Korean, Thai
+    [1-9]|[12][0-9]|3[0-8]) echo iso ;;
+    *) echo "" ;;
+  esac
+}
 
 case ${1:-} in
   "") echo "$(arch) $(name)" ;;
@@ -60,6 +78,7 @@ case ${1:-} in
   remix) remix ;;
   gpu) gpu ;;
   keyboard) keyboard ;;
+  mac-keys) mac_keys ;;
   pagesize) getconf PAGESIZE ;;
-  *) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac
