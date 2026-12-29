@@ -33,10 +33,17 @@ Item {
     // Gone through, and the photos shown were read after it: a read that began before may end after the watch's word
     readonly property bool current: !reading && list.stamp === stamp
 
+    // Whether the photos shown are of an answer read after the library had been gone through: none of them then means that
+    // there are none. One stamp is after another by its number, too long for a JavaScript one
+    property string seen                            // the stamp of the answer photos are of
+    readonly property bool sure: ready && !reading && !before(seen, stamp)
+    function before(a, b) { return a.length !== b.length ? a.length < b.length : a < b }
+
     // Opened again, a view shows at once as it was last, and then as it is
     property var kept: ({})
     function open(name) {
         if (name === view && ready) return
+        seen = ""                       // before the view: back in the one still shown, its photos aren't there yet
         view = name
         wrong = ""
         const k = kept[name]
@@ -100,6 +107,7 @@ Item {
             else if (code === 0 && !(was && was.text === text)) root.answered(of, said.text, text)
             else if (code === 0) root.wrong = ""
             else if (of === root.view) root.refused(complaint.text.trim().replace(/^photos: /, "") || "The library can't be read.")
+            if (code === 0 && of === root.shown && !root.late) root.seen = stamp
             if (code === 0 && !more && !root.late) root.upToDate(of)
             if (more) root.read()
         }
@@ -161,9 +169,9 @@ Item {
                 try { d = JSON.parse(line) } catch (e) { return }
                 if (d.thumbs) root.drew(d.thumbs)
                 if (!d.changed) return
-                root.looked = true
+                root.stamp = d.changed.stamp        // first: gone through with the stamp before would be sure
                 root.pending = d.changed.pending
-                root.stamp = d.changed.stamp
+                root.looked = true
                 changes.start()
             }
         }

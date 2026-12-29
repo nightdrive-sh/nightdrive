@@ -40,7 +40,7 @@ ShellRoot {
         function show(name, file) {
             if (viewer.open) viewer.close()
             if (name === view && !file) return
-            if (name !== view) left[view] = { y: grid.contentY, file: grid.file }
+            if (name !== view && store.ready) left[view] = { y: grid.contentY, file: grid.file }
             going = file ? { y: 0, file: file, seek: true } : left[name] || {}
             view = name
             store.open(name)
@@ -100,7 +100,7 @@ ShellRoot {
                                         height: Math.round(grid.view.contentHeight), open: viewer.open ? viewer.photo.file : "", zoom: Math.round(viewer.stage.zoom * 100) / 100,
                                         whole: viewer.stage.front.whole, read: [viewer.stage.front.read.width, viewer.stage.front.read.height], failed: viewer.stage.front.failed,
                                         timeline: store.timelineCount, trash: store.trashCount, marks: grid.marks.count, busy: acts.busy, toast: toast.text, dragged: drag.photos.length,
-                                        folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, strip: grid.strip, wrong: store.wrong,
+                                        folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, waiting: empty.shown, strip: grid.strip, wrong: store.wrong,
                                         cloud: cloud.state, cloudBusy: cloud.busy })
             }
         }
@@ -174,18 +174,14 @@ ShellRoot {
                     onStepChanged: place.step = step
                     onOpened: i => viewer.show(i)
                     MonthBars { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } c: win.look; grid: grid }
-                    AppEmpty {
-                        anchors.centerIn: parent
-                        visible: store.ready && !grid.count
+                    GridEmpty {
+                        id: empty
+                        anchors.fill: parent
                         c: win.look
-                        danger: store.wrong !== ""
-                        title: store.wrong ? "Photos can’t be shown" : win.view === store.trash ? "Trash is empty"
-                             : store.reading ? "Reading your photos…" : win.view === "Screenshots" ? "No screenshots"
-                             : win.view === "" ? "No photos yet" : "Nothing here yet"
-                        text: store.wrong ? store.wrong : store.reading && win.view !== store.trash ? "" : win.view === store.trash ? "What you delete waits here for 30 days"
-                            : win.view === "Screenshots" ? "They come here as you take them"
-                            : win.view === "" ? "What you put in " + nav.where + " shows here, by the day it was taken"
-                            : win.view === "Wallpapers" ? "Drop a photo on Wallpapers in the sidebar, and it is among the desktop’s backgrounds" : "Drag photos onto the folder in the sidebar"
+                        store: store
+                        grid: grid
+                        view: win.view
+                        where: nav.where
                     }
                 }
             }

@@ -15,7 +15,15 @@ const DAY = 10, MONTH = 7               // so many letters of a photo's time, 20
 const NARROWEST = 118                   // a day's heading needs this, however narrow its photos
 const BETWEEN = 26                      // the days that share a row
 
-const NONE = { tiles: [], heads: [], bands: [], months: [], at: new Map(), height: 0, size: 0, days: true }
+// Each photo's number by its path, with a Map's get and has. Not a Map: Qt's goes through its keys one by one, and a library
+// of 60,000 took five seconds to put in one, with the window standing still (#6228)
+function numbers(photos) {
+    const of = Object.create(null)
+    for (let i = 0; i < photos.length; i++) of[photos[i].file] = i
+    return { get: file => of[file], has: file => of[file] !== undefined }
+}
+
+const NONE = { tiles: [], heads: [], bands: [], months: [], at: numbers([]), height: 0, size: 0, days: true }
 
 // Width over height. One not read yet is taken for a camera's; a panorama's or a long screenshot's tile is cropped
 // rather than a line across the page or down it
@@ -37,8 +45,8 @@ function groups(photos, keyOf) {
 // What of the photos doesn't change with the width or the size, once for each list of them: flow() then goes through a
 // library of 50,000 in a tenth of a second, as a window's edge is dragged
 function prepare(photos) {
-    const at = new Map(), shapes = new Array(photos.length), by = {}
-    for (let i = 0; i < photos.length; i++) { at.set(photos[i].file, i); shapes[i] = shape(photos[i]) }
+    const at = numbers(photos), shapes = new Array(photos.length), by = {}
+    for (let i = 0; i < photos.length; i++) shapes[i] = shape(photos[i])
     // The Trash's photos (`left`: the days until each goes) are under those at every size, and in no months
     const trash = photos.length > 0 && photos[0].left !== undefined
     for (const letters of [4, MONTH, DAY]) by[letters] = groups(photos, trash ? p => "left:" + p.left : p => p.taken.slice(0, letters))

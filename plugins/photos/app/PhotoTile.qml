@@ -24,11 +24,11 @@ Item {
         radius: tile.big ? 5 : 0
         color: Qt.rgba(tile.grid.c.primary.r, tile.grid.c.primary.g, tile.grid.c.primary.b, 0.32)
     }
-    // The place while the picture loads
+    // The place while the picture is drawn, loads and fades in
     Rectangle {
         anchors.fill: parent
         anchors.margins: tile.inset
-        visible: !image.ready || image.opacity < 1
+        visible: !image.ready || round.item !== null && round.item.opacity < 1
         radius: tile.big ? 5 : 0
         color: tile.grid.c.raised
     }
@@ -46,6 +46,7 @@ Item {
         sourceSize.height: pixels <= 48 ? 48 : pixels <= 96 ? 96 : pixels <= 200 ? 160 : pixels <= 320 ? 320 : 512
     }
     Loader {
+        id: round
         anchors.fill: parent
         anchors.margins: tile.inset
         active: tile.big
