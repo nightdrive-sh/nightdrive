@@ -6,7 +6,7 @@
       Fedora on a LUKS disk whose password is "nightdrive"; about half a minute. --rpms installs a
       folder's packages first (another Plymouth: Aurora's, with `dnf download`, checked
       with `rpm -K` where its key is).
-  splash-vm run DIR [--plain] [--over FOLDER] [--args "KERNEL ARGS"] STEP...
+  splash-vm run DIR [--plain | --aurora] [--over FOLDER] [--args "KERNEL ARGS"] STEP...
       Boots it with no window and does the steps, one after another:
         wait:S       S seconds
         prompt       until the disk's password is asked, or asked anew
@@ -17,7 +17,8 @@
         key:NAME     one key by QEMU's name (ret, esc, backspace, caps_lock)
         shot:NAME    a picture of the screen, DIR/NAME.png
         off          the power button
-      --plain boots the same system from a disk that isn't encrypted; --over lays a folder's files over the initramfs'
+      --plain boots the same system from a disk that isn't encrypted; --aurora opens it as Aurora's initramfs does, with
+      a question of its own and three tries, not systemd's; --over lays a folder's files over the initramfs'
       own (a broken theme: usr/share/plymouth/themes/nightdrive/nightdrive.script). DIR/console.log has the console.
 
 The disk is thrown away after each run. Needs podman, qemu-system-<this machine's> and KVM.
@@ -72,7 +73,23 @@ sed -i "s,/dev/SERIAL,/dev/$SERIAL," /tmp/i/etc/splash-vm-asked
 printf '[Unit]\nDefaultDependencies=no\nConflicts=initrd-switch-root.target\n[Service]\nExecStart=/bin/sh /etc/splash-vm-asked\n' \
   >/tmp/i/etc/systemd/system/splash-vm-asked.service
 ln -s ../splash-vm-asked.service /tmp/i/etc/systemd/system/sysinit.target.wants/
-dracut -q --force --include /tmp/i / --no-hostonly --no-hostonly-cmdline --kver "$kver" -o "network nfs iscsi multipath dmraid mdraid lvm btrfs" \
+# ... and Aurora's way to open the root (its aurora-initrd-root), for --aurora: the question, the tries and what it says
+# after the third are its own words. Its failure fails the root's mount, which ends in the emergency shell.
+cat >/tmp/i/etc/splash-vm-aurora <<'AURORA'
+for attempt in 1 2 3; do
+  answer=$(systemd-ask-password --timeout=0 --id=aurora-root 'Unlock Aurora root:') || exit 1
+  printf '%s' "$answer" | cryptsetup open --key-file=- /dev/disk/by-uuid/UUID root && exit 0
+done
+echo '<2>aurora-root: The root passphrase did not unlock this installation' >/dev/kmsg
+plymouth display-message --text='Aurora could not encrypt this Mac: The root passphrase did not unlock this installation'
+exit 1
+AURORA
+sed -i "s,/UUID ,/$UUID ," /tmp/i/etc/splash-vm-aurora
+printf '[Unit]\nDefaultDependencies=no\nConditionKernelCommandLine=splash-vm.aurora\nAfter=systemd-udev-trigger.service plymouth-start.service dev-disk-by\\x2duuid-%s.device\nWants=dev-disk-by\\x2duuid-%s.device\nBefore=sysroot.mount\n[Service]\nType=oneshot\nRemainAfterExit=yes\nTimeoutStartSec=infinity\nExecStart=/bin/sh /etc/splash-vm-aurora\n' \
+  "${UUID//-/\\x2d}" "${UUID//-/\\x2d}" >/tmp/i/etc/systemd/system/splash-vm-aurora.service
+mkdir -p /tmp/i/etc/systemd/system/sysroot.mount.d
+printf '[Unit]\nRequires=splash-vm-aurora.service\nAfter=splash-vm-aurora.service\n' >/tmp/i/etc/systemd/system/sysroot.mount.d/aurora.conf
+dracut -q --force --install "cryptsetup systemd-ask-password" --include /tmp/i / --no-hostonly --no-hostonly-cmdline --kver "$kver" -o "network nfs iscsi multipath dmraid mdraid lvm btrfs" \
   --add "crypt plymouth systemd" --add-drivers "virtio_gpu virtio_blk virtio_pci virtio_input dm_crypt ext4" /out/initramfs.img &
 cp /lib/modules/$kver/vmlinuz /out/vmlinuz
 truncate -s 3G /tmp/root.raw
@@ -106,7 +123,7 @@ def build(a):
 
 
 class Machine:
-    def __init__(self, d, plain, args, over=None):
+    def __init__(self, d, plain, args, over=None, aurora=False):
         self.dir = d
         self.log = os.path.join(d, "console.log")
         self.qmp = os.path.join(d, "qmp.sock")
@@ -118,6 +135,8 @@ class Machine:
         self.size = (int(w), int(h))
         disk = "file=plain.qcow2,format=qcow2" if plain else "file=luks.raw,format=raw"
         root = "root=/dev/vda" if plain else f"rd.luks.name={UUID}=root root=/dev/mapper/root"
+        if aurora:
+            root = "splash-vm.aurora root=/dev/mapper/root"
         cmdline = f"{root} rw rhgb quiet console=tty0 vt.global_cursor_default=0 selinux=0 {args}"
         initrd = "initramfs.img"
         if over:
@@ -207,7 +226,7 @@ class Machine:
 
 
 def run(a):
-    m = Machine(a.dir, a.plain, a.args, a.over)
+    m = Machine(a.dir, a.plain, a.args, a.over, a.aurora)
     start = time.monotonic()
     try:
         for s in a.steps:
@@ -229,7 +248,9 @@ def main():
     b.add_argument("--rpms")
     r = sub.add_parser("run")
     r.add_argument("dir")
-    r.add_argument("--plain", action="store_true")
+    how = r.add_mutually_exclusive_group()
+    how.add_argument("--plain", action="store_true")
+    how.add_argument("--aurora", action="store_true")
     r.add_argument("--over")
     r.add_argument("--args", default="")
     r.add_argument("steps", nargs="+", metavar="STEP")

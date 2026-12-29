@@ -16,16 +16,18 @@ CONF=/etc/plymouth/plymouthd.conf
 
 # What the installed theme was drawn from: the git trees, and whether Plymouth can be asked for Caps Lock from a script.
 # Fedora's build ends plymouthd, and with it the password prompt, when its keyboard is gone or not there yet; Aurora's
-# has that fixed and says so. `nightdrive update` installs the splash again when any of it changes.
+# has that fixed and says so. And whether Aurora's LUKS token is here, with which the disk's password goes to the Secure
+# Enclave: systemd asks for it as a PIN. `nightdrive update` installs the splash again when any of it changes.
 capslock() { if rpm -q --whatprovides 'plymouth(script-keyboard-lifetime)' >/dev/null 2>&1; then echo 1; else echo 0; fi; }
-version() { git -C "$here" rev-parse HEAD:./ HEAD:../greeter/background.jpg 2>/dev/null || true; echo "capslock $(capslock)"; }
+enclave() { if compgen -G '/usr/lib*/cryptsetup/libcryptsetup-token-aurora-sep.so' >/dev/null; then echo 1; else echo 0; fi; }
+version() { git -C "$here" rev-parse HEAD:./ HEAD:../greeter/background.jpg 2>/dev/null || true; echo "capslock $(capslock) enclave $(enclave)"; }
 
 theme() {   # DIR [WIDTH HEIGHT SCALE]
   local dir=$1 screen; shift
   screen=${*:-$("$here/screen.sh")}
   # shellcheck disable=SC2086  # three words
   "$here/images.sh" "$dir" $screen
-  { echo "SCALE = ${screen##* };"; echo "CAPSLOCK = $(capslock);"; cat "$here/$THEME.script"; } >"$dir/$THEME.script"
+  { echo "SCALE = ${screen##* };"; echo "CAPSLOCK = $(capslock);"; echo "ENCLAVE = $(enclave);"; cat "$here/$THEME.script"; } >"$dir/$THEME.script"
   cp "$here/$THEME.plymouth" "$dir/"
 }
 

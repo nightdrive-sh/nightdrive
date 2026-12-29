@@ -3,8 +3,8 @@
 # prompt is printed under it, and what is typed is ***█ in the middle. One difference: "DISK PASSWORD?", as the login
 # screen comes after it when its password is another.
 #
-# install.sh puts two lines before this file: SCALE (the screen's, which images.sh drew the pictures for) and CAPSLOCK
-# (1 where asking Plymouth for it is safe). Lengths here are the login screen's logical px, times SCALE.
+# install.sh puts three lines before this file: SCALE (the screen's, which images.sh drew the pictures for), CAPSLOCK
+# (1 where asking Plymouth for it is safe) and ENCLAVE (1 where a Mac's Secure Enclave may open the disk). Lengths here are the login screen's logical px, times SCALE.
 #
 # The password works without this script: Plymouth reads the keys, the script only draws. Esc shows the boot's messages
 # with a plain text prompt instead, whatever happens here.
@@ -19,6 +19,8 @@ CELL = 12; LINE = 27;
 LOGO_GAP = 34; LINE_GAP = 10; ERROR_H = 22;
 STAGE_H = LOGO_H + LOGO_GAP + LINE + LINE_GAP + LINE;
 FIELD_CELLS = 24;
+MESSAGE_CELLS = 100;
+REFUSED = "The Secure Enclave did not open the disk: type its recovery key";
 
 # ... and its times, in ms from the first question
 T_FIRST = 600;                                  # the cursor alone, then the first letter
@@ -88,7 +90,7 @@ star[0] = Sprite();     # the rest as they are typed
 # ------------------------------------------------------------------- state
 
 # splash: the spinner; ask: a question on screen; busy: answered, not known yet if right; open: the disk opened, the
-# spinner under the logo until the desktop
+# spinner under the logo until the desktop; failed: no more tries, the boot stops
 stage = "splash";
 clock = 0;              # ms from the first question: the logo's intro
 stage_clock = 0;        # ms from the stage's start
@@ -103,6 +105,8 @@ secret = 1;
 typed = 0;
 asked = "";             # the question on screen, and the first one there was
 first_asked = "";
+kind = "disk";          # what the question asks for (kind_of)
+refused = "";           # the question that came as the Secure Enclave didn't open the disk
 wrong = 0;
 answered = 0;           # something was typed before Enter
 answer_text = "";
@@ -160,6 +164,39 @@ fun contains(text, word)
     return 0;
   }
 
+# What a question asks for: the disk's password ("disk"), the same for the Secure Enclave to check ("enclave"), a "pin",
+# or "other": another program's question, asked in its own words
+fun kind_of(question)
+  {
+    # systemd-cryptsetup's "Please enter passphrase for disk root:"; before PIN, as the disk's name is anyone's
+    if (contains(question, "for disk")) return "disk";
+    # aurora-initrd-root's, which opens an Aurora Mac's root itself
+    if (contains(question, "Unlock Aurora root")) return "disk";
+    # systemd's question for any token's secret. Aurora's token takes the user's password; elsewhere it is a TPM's or a
+    # key's PIN
+    if (ENCLAVE && contains(question, "LUKS2 token PIN")) return "enclave";
+    if (contains(question, "PIN")) return "pin";
+    if (question == "") return "disk";
+    return "other";
+  }
+
+# Text on as many lines as it needs, broken at spaces
+fun wrapped(text, cells)
+  {
+    local.rest = String(text);
+    local.lines = "";
+    while (rest.Length() > cells)
+      {
+        local.at = cells;
+        while (at > 0 && rest.SubString(at, at + 1) != " ") at--;
+        local.next = at + 1;
+        if (at == 0) { at = cells; next = cells; }
+        lines = lines + rest.SubString(0, at) + "\n";
+        rest = String(rest.SubString(next, rest.Length()));
+      }
+    return lines + rest;
+  }
+
 # -------------------------------------------------------------------- draw
 
 fun draw_logo()
@@ -200,24 +237,23 @@ fun hide_prompt()
 
 fun draw_prompt()
   {
-    local.pin = contains(asked, "PIN");
-    local.disk = contains(asked, "for disk");
-    # Something else than the disk's password (another program's question) is asked in its own words
-    if (pin) centred(prompt, pin_image, prompt_y, 3);
-    else if (disk) centred(prompt, prompt_image, prompt_y, 3);
-    else if (asked != "") centred(prompt, text_image(asked, 0.88, 0.75, 0.95, 20), prompt_y, 3);
+    if (kind == "pin") centred(prompt, pin_image, prompt_y, 3);
+    else if (kind == "other") centred(prompt, text_image(asked, 0.88, 0.75, 0.95, 20), prompt_y, 3);
     else centred(prompt, prompt_image, prompt_y, 3);
 
     if (wrong && typed == 0 && stage == "ask")
       {
         local.line = error_image;
-        if (pin) line = error_pin_image;
+        if (kind == "pin") line = error_pin_image;
         centred(error, line, prompt_y - px(LINE_GAP + ERROR_H), 3);
       }
     else hide(error);
 
-    # A second disk: which one, as the prompt is the same
-    if ((pin || disk) && asked != first_asked) centred(detail, text_image(asked, 0.75, 0.79, 0.96, 14), below_y + px(LINE + LINE_GAP), 3);
+    # The prompt is the same for a second disk, so it says which; and once the Secure Enclave didn't open this one
+    local.more = "";
+    if (refused != "" && asked == refused) more = REFUSED;
+    else if (kind != "other" && asked != first_asked) more = asked;
+    if (more != "") centred(detail, text_image(more, 0.75, 0.79, 0.96, 14), below_y + px(LINE + LINE_GAP), 3);
     else hide(detail);
 
     if (secret)
@@ -289,6 +325,7 @@ fun refresh()
         return;
       }
     if (stage == "busy" && stage_clock >= T_GIVE_UP) opened();
+    if (stage == "failed") return;
     if (stage == "open") { draw_spinner(field_y); return; }
 
     global.clock += step;
@@ -311,6 +348,15 @@ fun refresh()
 
 fun ask(question, count, is_secret, text)
   {
+    if (question != asked)
+      {
+        # systemd asks the enclave's question again after a wrong password, but goes on to the passphrase's when the
+        # enclave gave no answer or won't give the key: the password wasn't wrong, and only the recovery key helps. A
+        # disk that isn't the root is the next one, the root having opened.
+        local.before = kind;
+        global.kind = kind_of(question);
+        if (before == "enclave" && stage != "ask" && kind == "disk" && contains(question, "root")) global.refused = question;
+      }
     if (stage != "ask")
       {
         # The same question again right after an answer: the answer was wrong. Plymouth isn't told so in any other way.
@@ -356,12 +402,29 @@ fun opened()
     set_stage("open");
   }
 
-fun draw_message() { centred(message, text_image(message_text, 0.75, 0.79, 0.96, 14), height - px(80), 5); }
+# Its last line is always at the same height; Aurora's, when its disk can't be set up, take several
+fun draw_message()
+  {
+    local.cells = Math.Min(MESSAGE_CELLS, Math.Int(width / px(8.4)) - 4);       # 8.4: a 14 px letter's width
+    local.image = Image.Text(wrapped(message_text, cells), 0.75, 0.79, 0.96, 1, FONT + Math.Int(14 * SCALE * 0.75 + 0.5), "center");
+    if (image) centred(message, image, height - px(60) - image.GetHeight(), 5);
+  }
 
 fun display_message(text)
   {
     global.message_text = text;
     draw_message();
+    if (stage != "busy" && stage != "open") return;
+    # Said after an answer. Aurora's "... did not unlock this installation" is the last one's: nothing is asked any more,
+    # so no prompt, nor a spinner as if the boot went on. Anything else is said once the disk is open.
+    if (contains(text, "did not unlock"))
+      {
+        hide_prompt();
+        hide(spinner);
+        set_stage("failed");
+        centred(error, error_image, prompt_y, 3);
+      }
+    else opened();
   }
 
 # Seconds since the boot's start; it stands still while Plymouth's progress is paused, and the frames count alone

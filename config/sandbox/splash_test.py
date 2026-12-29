@@ -7,6 +7,8 @@ import json, os, re, shutil, struct, subprocess, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.dirname(HERE)
 SPLASH = os.path.join(CONFIG, "splash")
+AURORA = "/usr/lib/aurora/aurora-initrd-root"
+CRYPTSETUP = "/usr/bin/systemd-cryptsetup"
 FONTS = "/usr/share/fonts/jetbrains-mono-fonts/JetBrainsMono-Bold.otf"
 
 
@@ -67,6 +69,61 @@ class Look(unittest.TestCase):
             self.assertEqual(code.count(a), code.count(b), a + b)
 
 
+class Questions(unittest.TestCase):
+    """What each program that asks for the disk's password calls it, and what the splash asks then."""
+
+    def setUp(self):
+        self.script = read("splash", "nightdrive.script")
+
+    def kind(self, question, enclave):
+        """kind_of's answer, by its own lines in their order"""
+        body = re.search(r"^fun kind_of\(question\)\n(.*?)^  \}", self.script, re.S | re.M).group(1)
+        code = [x.strip() for x in body.splitlines()[1:] if not x.strip().startswith("#")]
+        for line in code:
+            m = re.fullmatch(r'(?:if \((ENCLAVE && )?(?:contains\(question, "([^"]+)"\)|question == "")\) )?return "(\w+)";', line)
+            self.assertTrue(m, line)
+            needs, word, answer = m.groups()
+            if not line.startswith("if") or (word in question if word else question == "") and (enclave or not needs):
+                return answer
+        self.fail("kind_of ends without an answer")
+
+    def test_the_disks_password(self):
+        for enclave in False, True:
+            for q in ("Unlock Aurora root:", "Please enter passphrase for disk root:", "",
+                      "Please enter passphrase or recovery key for disk Aurora (root):",
+                      "Please enter passphrase for disk SPINPOINT (luks-1):"):
+                self.assertEqual(self.kind(q, enclave), "disk", q)
+
+    def test_the_secure_enclaves_token_takes_the_password(self):
+        self.assertEqual(self.kind("Please enter LUKS2 token PIN:", True), "enclave")
+        self.assertRegex(self.script, r'(?s)fun draw_prompt\(\).*?if \(kind == "pin"\) centred\(prompt, pin_image')
+
+    def test_a_pin_is_a_pin(self):
+        self.assertEqual(self.kind("Please enter LUKS2 token PIN:", False), "pin")
+        for enclave in False, True:
+            for q in "Please enter TPM2 PIN:", "Please enter security token PIN:":
+                self.assertEqual(self.kind(q, enclave), "pin", q)
+
+    def test_another_programs_question(self):
+        self.assertEqual(self.kind("Password for the network:", True), "other")
+
+    @unittest.skipUnless(os.path.exists(AURORA), "not on Aurora")
+    def test_auroras_words(self):
+        with open(AURORA) as f:
+            text = f.read()
+        self.assertIn("'Unlock Aurora root:'", text)
+        said = re.findall(r"omarchy_mac_encrypt_fail '([^']* did not unlock [^']*)'", text)
+        self.assertGreaterEqual(len(said), 2)
+        self.assertIn('contains(text, "did not unlock")', self.script)
+
+    @unittest.skipUnless(os.path.exists(CRYPTSETUP), "no systemd-cryptsetup")
+    def test_systemds_words(self):
+        with open(CRYPTSETUP, "rb") as f:
+            text = f.read()
+        for q in b"Please enter %s for disk %s:", b"Please enter LUKS2 token PIN:", b"Please enter TPM2 PIN:":
+            self.assertIn(q, text)
+
+
 @unittest.skipUnless(shutil.which("magick") and os.path.exists(FONTS), "no ImageMagick or JetBrains Mono")
 class Theme(unittest.TestCase):
     def test_every_picture_at_the_scale(self):
@@ -79,6 +136,7 @@ class Theme(unittest.TestCase):
                 with open(os.path.join(out, "nightdrive.script")) as f:
                     self.assertEqual(f.readline(), f"SCALE = {scale};\n")
                     self.assertRegex(f.readline(), r"^CAPSLOCK = [01];$")
+                    self.assertRegex(f.readline(), r"^ENCLAVE = [01];$")
                 names = re.findall(r'Image\("([\w-]+)\.png"\)', script) + re.findall(r'words\("([\w-]+)"', script)
                 names += [f"logo-{i:02}" for i in range(1, 11)] + [f"logo-cursor-{i}" for i in range(7)]
                 names += [f"spinner-{i}" for i in range(30)]
