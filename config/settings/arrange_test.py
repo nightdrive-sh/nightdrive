@@ -3,6 +3,7 @@
 keys asks of hypr/scripts/arrange and display, whose stand-ins write it down, so no key reaches a real screen."""
 # verify-scans: config/settings/displays/*.qml config/settings/shell.qml config/settings/ViewPane.qml
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -94,6 +95,23 @@ class Arrange(unittest.TestCase):
         arrange = self.app.home / ".config/hypr/scripts/arrange"
         arrange.write_text(arrange.read_text().replace("import json, sys", "import json, sys, time\ntime.sleep(0.4)"))
         self.assertEqual(self.asked("TEST-1", "Left", "Down", "h"), ["step TEST-1 left", "step TEST-1 below"])
+
+    def test_steps_pressed_during_a_read_all_go(self):
+        """The 3 s read of the screens holds back what is asked meanwhile, and only the last of it went: ← ↓ moved the screen
+        down alone (#6214)."""
+        arrange, reads = self.app.home / ".config/hypr/scripts/arrange", self.app.home / "reads"
+        arrange.with_suffix(".new").write_text(arrange.read_text().replace(
+            "import json, sys", "import json, sys, time\nif len(sys.argv) == 2:\n    open(%r, 'w').close()\n    time.sleep(1.5)" % str(reads)))
+        arrange.with_suffix(".new").chmod(0o755)
+        arrange.with_suffix(".new").replace(arrange)
+        self.open("TEST-1")
+        testhome.asked(self.app.home, "arrange")
+        reads.unlink(missing_ok=True)
+        end = time.monotonic() + 30
+        while not reads.exists() and time.monotonic() < end:
+            time.sleep(0.02)
+        self.app.press("Left", "Down", "Right")
+        self.assertEqual(testhome.asked(self.app.home, "arrange"), ["step TEST-1 left", "step TEST-1 below", "step TEST-1 right"])
 
     def test_search_over_it(self):
         s = self.app.press("/", *"night light")
