@@ -7,6 +7,4 @@
 auth       [success=1 default=ignore]  pam_systemd_loadkey.so
 auth       requisite    pam_systemd_loadkey.so keyname=luks2-pin
 auth       requisite    pam_unix.so use_first_pass nodelay
-# Aurora: Touch ID works after a boot once the password has been given
--auth      optional     pam_aurora_touchid.so
 -auth      optional     pam_gnome_keyring.so

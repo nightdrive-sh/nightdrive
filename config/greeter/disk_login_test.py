@@ -63,7 +63,7 @@ class HelperTest(Base):
     def test_no_password_or_no_user_leaves_nothing_pending(self):
         for entry, keys in ((self.me, Keys()), (None, Keys(1))):
             told = []
-            said = dl.run(entry, keys, self.fail, lambda: told.append(os.path.exists(self.pending)))
+            said = dl.run(entry, keys, self.fail, lambda: told.append(os.path.exists(self.pending)))[1]
             self.assertIn("starts locked", said)
             self.assertEqual(told, [False])
 
@@ -76,9 +76,8 @@ class HelperTest(Base):
     def test_a_wrong_password(self):
         keys = Keys(1)
         self.touch(self.ask)
-        self.assertIn("isn't the login password", dl.run(self.me, keys, lambda *_: False, lambda: None))
+        self.assertIn("isn't the login password", dl.run(self.me, keys, lambda *_: False, lambda: None)[1])
         self.assertFalse(os.path.exists(self.open) or os.path.exists(self.pending))
-        self.assertTrue(keys.forgotten)
 
     def test_an_error_in_pam_ends_pending(self):
         self.touch(self.ask)
@@ -88,7 +87,7 @@ class HelperTest(Base):
 
     def test_an_answer_nobody_takes_stops_counting(self):
         self.touch(self.ask)
-        self.assertIn("didn't take", dl.run(self.me, Keys(1), lambda *_: True, lambda: None))
+        self.assertIn("didn't take", dl.run(self.me, Keys(1), lambda *_: True, lambda: None)[1])
         self.assertFalse(os.path.exists(self.pending))
 
     def test_a_link_in_the_answers_place_isnt_followed(self):
@@ -98,6 +97,51 @@ class HelperTest(Base):
         with self.assertRaises(OSError):
             dl.run(self.me, Keys(1), lambda *_: True, lambda: None)
         self.assertFalse(os.path.exists(elsewhere) or os.path.exists(self.pending))
+
+
+    def test_touch_id_is_armed_after_its_boot_step(self):
+        """A password given before Aurora's boot step is lost to Touch ID; the session doesn't wait for it"""
+        self.touch(self.ask)
+        keys, seen, waits = Keys(1), [], [True, True, False]
+
+        def check(_user, _runtime, service=dl.SERVICE):
+            seen.append((service, os.path.exists(self.pending), len(waits), keys.forgotten))
+            return True
+        dl.boot(self.me, keys, check, lambda: None, lambda: waits.pop(0))
+        self.assertEqual(seen, [(dl.SERVICE, True, 3, False), (dl.TOUCHID_SERVICE, False, 0, False)])
+        self.assertTrue(keys.forgotten)
+
+    def test_no_touch_id_without_the_step_or_the_password(self):
+        for answer, waits in ((True, lambda: None), (False, self.fail)):
+            self.touch(self.ask)
+            keys, seen = Keys(1), []
+            dl.boot(self.me, keys, lambda *a: seen.append(a) or answer, lambda: None, waits)
+            self.assertEqual(len(seen), 1)
+            self.assertTrue(keys.forgotten)
+            if os.path.exists(self.open):
+                os.remove(self.open)
+
+    def test_the_password_is_forgotten_after_an_error(self):
+        self.touch(self.ask)
+        keys = Keys(1)
+        with self.assertRaises(OSError):
+            dl.boot(self.me, keys, lambda *_: os.stat("/nonexistent"), lambda: None)
+        self.assertTrue(keys.forgotten)
+
+    @unittest.skipUnless(shutil.which("keyctl"), "no keyctl")
+    def test_a_forgotten_key_is_gone_not_revoked(self):
+        """In a session keyring of its own, never the user's"""
+        code = ("import importlib.util, subprocess, sys\n"
+                "s = importlib.util.spec_from_file_location('d', sys.argv[1]); d = importlib.util.module_from_spec(s)\n"
+                "s.loader.exec_module(d); d.KEYS = (b'nd-test-6178',); k = d.Keys()\n"
+                "subprocess.run(['keyctl', 'add', 'user', 'nd-test-6178', 'x', '@s'], check=True, stdout=2)\n"
+                "a = len(k.find()); k.forget()\n"
+                "import ctypes; ctypes.set_errno(0); print(a, len(k.find()), ctypes.get_errno())\n")
+        r = subprocess.run(["keyctl", "session", "-", "python3", "-I", "-c", code, os.path.join(HERE, "disk-login.py")],
+                           capture_output=True, text=True, timeout=20)
+        if "Joined" not in r.stderr:
+            self.skipTest("no kernel keyring here")
+        self.assertEqual(r.stdout.split(), ["1", "0", "126"], r.stderr)   # ENOKEY, not EKEYREVOKED (128)
 
 
 class BootLockTest(Base):

@@ -45,8 +45,9 @@ sudo install -D -m 0644 "$here/greetd-wait-gpu.conf" /etc/systemd/system/greetd.
 # unit; enabled only for the boots to come, as this one's password is long gone
 sudo install -m 0644 "$here/disk-login.py" /etc/greetd/
 sudo install -m 0644 "$here/nightdrive-disk.pam" /etc/pam.d/nightdrive-disk
+sudo install -m 0644 "$here/nightdrive-disk-touchid.pam" /etc/pam.d/nightdrive-disk-touchid
 sudo install -m 0644 "$here/nightdrive-disk-login.service" /etc/systemd/system/
-sudo restorecon /etc/pam.d/nightdrive-disk /etc/systemd/system/nightdrive-disk-login.service 2>/dev/null || true
+sudo restorecon /etc/pam.d/nightdrive-disk /etc/pam.d/nightdrive-disk-touchid /etc/systemd/system/nightdrive-disk-login.service 2>/dev/null || true
 sudo systemctl daemon-reload
 sudo systemctl enable nightdrive-disk-login.service || true   # without it the session starts locked, as before
 # Last, once greeter.sh it runs is there

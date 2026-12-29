@@ -1,0 +1,7 @@
+#%PAM-1.0
+# Aurora's Touch ID, which works after a boot once the password has been given: the disk's, as in nightdrive-disk, once
+# the Secure Enclave is up (disk-login.py: arm_touchid). Installed as /etc/pam.d/nightdrive-disk-touchid by install.sh.
+auth       [success=1 default=ignore]  pam_systemd_loadkey.so
+auth       requisite    pam_systemd_loadkey.so keyname=luks2-pin
+auth       requisite    pam_unix.so use_first_pass nodelay
+-auth      optional     pam_aurora_touchid.so

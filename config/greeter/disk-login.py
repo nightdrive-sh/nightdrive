@@ -20,6 +20,7 @@ import os
 import pwd
 import re
 import socket
+import subprocess
 import sys
 import time
 
@@ -28,10 +29,13 @@ PENDING = "/run/nightdrive-disk-login"
 RUNTIME = "/run/user"
 ASK, OPEN = "nightdrive-disk-ask", "nightdrive-disk-open"
 SERVICE = "nightdrive-disk"
+TOUCHID_SERVICE = "nightdrive-disk-touchid"
+TOUCHID_BOOT = "aurora-touchid-boot.service"
 # A passphrase, and the PIN of a LUKS2 token (Aurora's Secure Enclave asks the login password as one): as in the PAM file
 KEYS = (b"cryptsetup", b"luks2-pin")
 SESSION_S = 120    # for the session to come up; the password itself expires 150 s after it was typed
 TAKEN_S = 10       # for boot-lock to take the answer (it waits 6 s for it)
+TOUCHID_S = 90     # for the Secure Enclave, up to a minute after the boot; the password lasts longer
 PAM_SUCCESS, PAM_CONV_ERR = 0, 19
 
 
@@ -53,15 +57,17 @@ class Keys:
         self.lib = ctypes.CDLL("libkeyutils.so.1", use_errno=True)
         self.lib.request_key.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int32]
         self.lib.request_key.restype = ctypes.c_int32
-        self.lib.keyctl_revoke.argtypes = [ctypes.c_int32]
-        self.lib.keyctl_revoke.restype = ctypes.c_long
+        self.lib.keyctl_invalidate.argtypes = [ctypes.c_int32]
+        self.lib.keyctl_invalidate.restype = ctypes.c_long
 
     def find(self):
         return [k for k in (self.lib.request_key(b"user", name, None, 0) for name in KEYS) if k > 0]
 
     def forget(self):
+        """Gone at once. Not revoked: a revoked key stays for five minutes, and systemd then fails to ask for another
+        encrypted volume's password ("Key has been revoked")"""
         for key in self.find():
-            self.lib.keyctl_revoke(key)
+            self.lib.keyctl_invalidate(key)
 
 
 class Message(ctypes.Structure):
@@ -130,11 +136,41 @@ def ready():
             s.send(b"READY=1")
 
 
+def touchid_waits():
+    """Whether Aurora's boot step for Touch ID is still to come; None where there's none"""
+    out = subprocess.run(["systemctl", "show", TOUCHID_BOOT, "-p", "LoadState", "-p", "ActiveState", "-p", "Job"],
+                         capture_output=True, text=True, timeout=10, check=False).stdout
+    unit = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    if unit.get("LoadState") != "loaded":
+        return None
+    return unit.get("ActiveState") == "activating" or unit.get("Job", "") not in ("", "0")
+
+
+def arm_touchid(entry, check=authenticate, waits=touchid_waits):
+    """Touch ID works after a boot once a password has been given, but Aurora's boot step sets that wait only when the
+    Secure Enclave is up, which may be after the session: a password given before it is lost, so this comes after it"""
+    if waits() is None:
+        return
+    if until(lambda: not waits(), TOUCHID_S, 0.5):
+        check(entry.pw_name, os.path.join(RUNTIME, str(entry.pw_uid)), TOUCHID_SERVICE)
+
+
+def boot(entry, keys, check=authenticate, notify=ready, waits=touchid_waits):
+    """One boot: the session first, then Touch ID, and the password is forgotten; what is left of its 150 s is no use"""
+    try:
+        opened, said = run(entry, keys, check, notify)
+        print(said, flush=True)
+        if opened:
+            arm_touchid(entry, check, waits)
+    finally:
+        keys.forget()
+
+
 def run(entry, keys, check=authenticate, notify=ready):
-    """One boot; what came of it, in a line for the journal"""
+    """The session's part: whether the password was the user's, and what came of it in a line for the journal"""
     if entry is None or not keys.find():
         notify()
-        return "no password from the disk's unlock: the session starts locked"
+        return False, "no password from the disk's unlock: the session starts locked"
     runtime = os.path.join(RUNTIME, str(entry.pw_uid))
     ask, answer = os.path.join(runtime, ASK), os.path.join(runtime, OPEN)
     try:
@@ -143,18 +179,14 @@ def run(entry, keys, check=authenticate, notify=ready):
         os.chmod(PENDING, 0o644)
         notify()
         if not until(lambda: os.path.lexists(ask), SESSION_S):
-            return "the session didn't ask: it starts locked"
-        try:
-            opened = check(entry.pw_name, runtime)
-        finally:
-            keys.forget()   # used once; what is left of its 150 s is no use to anyone
-        if not opened:
-            return "the disk's password isn't the login password: the session starts locked"
+            return False, "the session didn't ask: it starts locked"
+        if not check(entry.pw_name, runtime):
+            return False, "the disk's password isn't the login password: the session starts locked"
         with as_user(entry):
             os.close(os.open(answer, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600))
         if not until(lambda: not os.path.lexists(answer), TAKEN_S):
-            return "the session didn't take the answer: it starts locked"
-        return "opened with the disk's password: no first lock"
+            return True, "the session didn't take the answer: it starts locked"
+        return True, "opened with the disk's password: no first lock"
     finally:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(PENDING)
@@ -166,7 +198,7 @@ def main():
         entry = pwd.getpwnam(name) if name else None
     except KeyError:
         entry = None
-    print(run(entry, Keys()))
+    boot(entry, Keys())
 
 
 if __name__ == "__main__":
