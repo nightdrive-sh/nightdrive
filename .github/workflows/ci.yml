@@ -8,7 +8,7 @@ on:
   push:
     branches: [dev, main]
   pull_request:
-  # On Fedora 45 besides (every push runs on 44, which most users have): both on each push would be 36 jobs, and GitHub
+  # On Fedora 45 besides (every push runs on 44, which most users have): both on each push would be 40 jobs, and GitHub
   # runs 20 at once. By hand on any branch (Actions › CI › Run workflow, or gh workflow run ci.yml --ref dev -f fedora=45),
   # and each Monday on main
   # Each Thursday the tests run under strace besides, on dev's files (a schedule is always main's run), for the list of
@@ -71,29 +71,32 @@ jobs:
     strategy:
       fail-fast: false # a failure in one share doesn't hide another's
       matrix:
-        # The tests take 17 shares, dealt out by the time each file takes here (.github/ci/shares.py): 1429 files are 4.3
-        # hours of one worker's time (29.12.2026), 4 workers a machine. When a share nears 8 minutes, first make those times
-        # anew, as shares.py says, then add one here and to every OF (#5053, #5998): GitHub runs 20 jobs at once, so past 19
-        # the last ones wait.
+        # The tests take 19 shares, dealt out by the time each file takes here (.github/ci/shares.py): 1447 files are 4.3
+        # hours of one worker's time (29.12.2026), 4 workers a machine. When a share nears 8 minutes, look first whether its
+        # machine was only slow (one in ten takes 1.2 times as long or more, #6305), then make those times anew, as shares.py
+        # says. GitHub runs 20 jobs at once, so past 19 shares the last ones wait: from here on it is the longest files, the
+        # apps' key tests, that have to get shorter (#5053, #5998).
         include:
           - { part: scripts and secrets, args: --no-tests --secrets }
-          - { part: tests 1/17, args: --tests-only --shard 1/17 --limit 720 }
-          - { part: tests 2/17, args: --tests-only --shard 2/17 --limit 720 }
-          - { part: tests 3/17, args: --tests-only --shard 3/17 --limit 720 }
-          - { part: tests 4/17, args: --tests-only --shard 4/17 --limit 720 }
-          - { part: tests 5/17, args: --tests-only --shard 5/17 --limit 720 }
-          - { part: tests 6/17, args: --tests-only --shard 6/17 --limit 720 }
-          - { part: tests 7/17, args: --tests-only --shard 7/17 --limit 720 }
-          - { part: tests 8/17, args: --tests-only --shard 8/17 --limit 720 }
-          - { part: tests 9/17, args: --tests-only --shard 9/17 --limit 720 }
-          - { part: tests 10/17, args: --tests-only --shard 10/17 --limit 720 }
-          - { part: tests 11/17, args: --tests-only --shard 11/17 --limit 720 }
-          - { part: tests 12/17, args: --tests-only --shard 12/17 --limit 720 }
-          - { part: tests 13/17, args: --tests-only --shard 13/17 --limit 720 }
-          - { part: tests 14/17, args: --tests-only --shard 14/17 --limit 720 }
-          - { part: tests 15/17, args: --tests-only --shard 15/17 --limit 720 }
-          - { part: tests 16/17, args: --tests-only --shard 16/17 --limit 720 }
-          - { part: tests 17/17, args: --tests-only --shard 17/17 --limit 720 }
+          - { part: tests 1/19, args: --tests-only --shard 1/19 --limit 720 }
+          - { part: tests 2/19, args: --tests-only --shard 2/19 --limit 720 }
+          - { part: tests 3/19, args: --tests-only --shard 3/19 --limit 720 }
+          - { part: tests 4/19, args: --tests-only --shard 4/19 --limit 720 }
+          - { part: tests 5/19, args: --tests-only --shard 5/19 --limit 720 }
+          - { part: tests 6/19, args: --tests-only --shard 6/19 --limit 720 }
+          - { part: tests 7/19, args: --tests-only --shard 7/19 --limit 720 }
+          - { part: tests 8/19, args: --tests-only --shard 8/19 --limit 720 }
+          - { part: tests 9/19, args: --tests-only --shard 9/19 --limit 720 }
+          - { part: tests 10/19, args: --tests-only --shard 10/19 --limit 720 }
+          - { part: tests 11/19, args: --tests-only --shard 11/19 --limit 720 }
+          - { part: tests 12/19, args: --tests-only --shard 12/19 --limit 720 }
+          - { part: tests 13/19, args: --tests-only --shard 13/19 --limit 720 }
+          - { part: tests 14/19, args: --tests-only --shard 14/19 --limit 720 }
+          - { part: tests 15/19, args: --tests-only --shard 15/19 --limit 720 }
+          - { part: tests 16/19, args: --tests-only --shard 16/19 --limit 720 }
+          - { part: tests 17/19, args: --tests-only --shard 17/19 --limit 720 }
+          - { part: tests 18/19, args: --tests-only --shard 18/19 --limit 720 }
+          - { part: tests 19/19, args: --tests-only --shard 19/19 --limit 720 }
     permissions:
       contents: read
     # Fedora, as users run: its Python parses the scripts, and ShellCheck and gitleaks come as its signed packages,
