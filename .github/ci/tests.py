@@ -168,8 +168,14 @@ def limit_of(f):
     return WINDOWS_TIMEOUT if f.endswith(WINDOWS) else TIMEOUT
 
 
+def skips(out):
+    """(how many tests the file skipped by itself, their reasons) by its output: -v makes unittest name each one's reason."""
+    skipped = re.findall(r"skipped=(\d+)", out)
+    return int(skipped[-1]) if skipped else 0, sorted(set(re.findall(r"\bskipped ['\"](.*)['\"]$", out, re.M)))
+
+
 def run_one(root, f, running=None):
-    """(file, ok, seconds, summary, tests skipped, output) for one test file. -v makes unittest name each skip's reason."""
+    """(file, ok, seconds, summary, tests skipped, output) for one test file."""
     running = running or Running()
     start = time.monotonic()
     ok, out = False, ""
@@ -193,10 +199,9 @@ def run_one(root, f, running=None):
             out = read(output.name) + late
     seconds = time.monotonic() - start
     ran = re.findall(r"^Ran (\d+) tests?", out, re.M)
-    skipped = re.findall(r"skipped=(\d+)", out)
-    reasons = sorted(set(re.findall(r"\bskipped ['\"](.*)['\"]$", out, re.M)))
-    summary = f"{ran[-1] if ran else '?'} tests" + (f", {skipped[-1]} skipped: {'; '.join(reasons)}" if skipped else "")
-    return f, ok, seconds, summary, int(skipped[-1]) if skipped else 0, out
+    skipped, reasons = skips(out)
+    summary = f"{ran[-1] if ran else '?'} tests" + (f", {skipped} skipped: {'; '.join(reasons)}" if skipped else "")
+    return f, ok, seconds, summary, skipped, out
 
 
 def say(line):

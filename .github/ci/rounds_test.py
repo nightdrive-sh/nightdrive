@@ -37,6 +37,11 @@ class Rounds(unittest.TestCase):
         self.assertEqual(got["good"]["output"], "")
         self.assertEqual(len(self.said), 8)
 
+    def test_skipped_tests_and_why(self):
+        got = self.run_these(2, some="self.skipTest('needs Chromium')", good="pass")
+        self.assertEqual({f: (g["ran"], g["skipped"], g["reasons"]) for f, g in got.items()},
+                         {"some": (2, 1, ["needs Chromium"]), "good": (2, 0, [])})
+
     def test_a_hung_one_isnt_run_again(self):
         with mock.patch.object(tests, "limit_of", lambda f: 1):
             got = self.run_these(6, hung="__import__('time').sleep(60)")

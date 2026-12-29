@@ -7,7 +7,8 @@ core by container.py, which reads what this prints.
 A file's next round goes last in the queue, so that when LIMIT seconds have gone each has had about as many, and it never
 runs beside itself, which CI doesn't do either: two of one could want the same port. A
 file that hung (tests.py's TIMEOUT) isn't run again: four more would take the time of all the others. The last line is
-JSON: {file: {"ran": n, "failed": n, "seconds": the longest, "output": the first failure's}}.
+JSON: {file: {"ran": n, "failed": n, "seconds": the longest, "output": the first failure's, "skipped": the most tests it
+skipped by itself in a round, "reasons": why}}.
 """
 import concurrent.futures
 import json
@@ -31,7 +32,7 @@ def run(root, files, rounds, jobs, limit, say=lambda line: print(line, file=sys.
 
 
 def run_part(root, files, rounds, jobs, deadline, say):
-    found = {f: {"ran": 0, "failed": 0, "seconds": 0, "output": ""} for f in files}
+    found = {f: {"ran": 0, "failed": 0, "seconds": 0, "output": "", "skipped": 0, "reasons": []} for f in files}
     over = False
     with tests.ended_with_us() as running, concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         def begin(f):
@@ -47,6 +48,9 @@ def run_part(root, files, rounds, jobs, deadline, say):
                 got = found[f]
                 got["ran"] += 1
                 got["seconds"] = round(max(got["seconds"], seconds), 1)
+                skipped, reasons = tests.skips(out)
+                got["skipped"] = max(got["skipped"], skipped)
+                got["reasons"] = sorted({*got["reasons"], *reasons})
                 if not ok:
                     got["failed"] += 1
                     got["output"] = got["output"] or tests.telling(out, 40)

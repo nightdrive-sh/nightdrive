@@ -148,7 +148,8 @@ says how many are left to CI.
 
 The new and changed tests run five times each in CI's own container besides (Podman: Fedora 44, root, UTC), on one core, as a
 test that passes on a fast desktop may fail there. The first run of a week builds its image (~1 min, 2.3 GB). It counts as
-one of the three sandboxes, takes a light turn on the GPU, and ends after 15 minutes, saying which rounds weren't run.
+one of the three sandboxes, takes a light turn on the GPU, and ends after 15 minutes, saying which rounds weren't run. Tests that skip
+themselves there (it has no Chromium) are named with the reason.
 `--rounds 0` leaves it out, and `.github/ci/container.py FILE…` runs only it. It doesn't cover x86_64 on an arm64 machine.
 
 For example:

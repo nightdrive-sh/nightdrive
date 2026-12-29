@@ -188,7 +188,8 @@ def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LI
 
 
 def told(found, seconds, rounds):
-    """(findings, notes): a test that failed even once is a finding, as in CI it would be red or unsteady."""
+    """(findings, notes): a test that failed even once is a finding, as in CI it would be red or unsteady. One that
+    skipped tests is a note, as a skip is allowed, but without it the file would look tried (#6252: no Chromium there)."""
     problems = []
     for f, got in found.items():
         if got["failed"]:
@@ -201,6 +202,11 @@ def told(found, seconds, rounds):
     if short:
         notes.append("CI's container: out of time, so not every round was run: "
                      + ", ".join(f"{f} {n} of {rounds}" for f, n in short.items()))
+    for f, got in found.items():
+        if got.get("skipped"):
+            n = got["skipped"]
+            notes.append(f"CI's container: {f} skipped {n} {'test' if n == 1 else 'tests'} there, so not tried: "
+                         + ("; ".join(got["reasons"]) or "no reason given"))
     return problems, notes
 
 

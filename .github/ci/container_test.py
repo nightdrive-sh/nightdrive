@@ -178,6 +178,14 @@ class Told(unittest.TestCase):
         problems, _ = container.told({"a_test.py": {"ran": 0, "failed": 0, "output": ""}}, 900, 5)
         self.assertIn("not one round", problems[0])
 
+    def test_skipped_tests_are_a_note(self):
+        good = {"ran": 5, "failed": 0, "output": "", "skipped": 0, "reasons": []}
+        problems, notes = container.told({"a_test.py": {**good, "skipped": 3, "reasons": ["needs Chromium"]},
+                                          "b_test.py": good}, 60, 5)
+        self.assertEqual(problems, [])
+        self.assertEqual(notes[1:], ["CI's container: a_test.py skipped 3 tests there, so not tried: needs Chromium"])
+        self.assertEqual(len(container.told({"b_test.py": good}, 60, 5)[1]), 1)
+
 
 class SameAsCI(unittest.TestCase):
     """ci.yml and the container here differ only in what container.py says"""
