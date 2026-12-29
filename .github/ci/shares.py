@@ -20,6 +20,9 @@ WORKERS = 4     # the cores of a machine of CI's
 OTHER = 3       # s: what the rest take, on average
 # Its shared keys pressed in five places are a few windows at once: on a machine's 4 cores, after the rest (#5667)
 HEAVY = "appkeys_test.py"
+# These measure time against a limit: last of all and one by one, not even beside a heavy one. With three others beside it
+# Files' load, near its budget, came over it (#6215)
+ALONE = ("config/signals/signals_perf_test.py", "config/hypr/scripts/bench_budget_test.py")
 # These keep more than a core busy from start to end (rclone or a slicer started hundreds of times over), where a window's
 # test mostly waits. Side by side they slow each other: three on one machine took half as long again and more, and two of them went
 # over their limit (#5998)
@@ -48,13 +51,20 @@ def share(files, n, of, took=None):
     longest: those of a length go together, as many to a share as it takes. The busy ones go to the share with the least of
     them, so as few as can be run side by side; those of many windows are dealt before them, one to a share while
     there are shares enough, and weigh as much as all the cores do for their time, so that little that is long is beside
-    them. The others, from the longest, go to the share with the least so far."""
+    them. The others, from the longest, go to the share with the least so far. The ones that run alone are dealt first of
+    all, a share each while there are enough, and hold all the cores too."""
     took = times() if took is None else took
+    alone = sorted((f for f in files if f in ALONE), key=lambda f: (-took.get(f, OTHER), f))
+    files = [f for f in files if f not in ALONE]
     heavy, light = ([f for f in sorted(files, key=lambda f: (-took.get(f, OTHER), f)) if f.endswith(HEAVY) == h] for h in (True, False))
     each = -(-len(heavy) // of) or 1
     last = [heavy[i * each:(i + 1) * each] for i in range(of)]
     load = [wall(part, took) * WORKERS for part in last]
-    first = [[] for _ in range(of)]
+    first, end = [[] for _ in range(of)], [[] for _ in range(of)]
+    for f in alone:
+        least = min(range(of), key=lambda i: (len(end[i]), load[i], i))
+        end[least].append(f)
+        load[least] += took.get(f, OTHER) * WORKERS
     busy, many = [0.0] * of, [0] * of
     for f in sorted(light, key=lambda f: 0 if MANY.match(f) else 1 if BUSY.match(f) else 2):    # the longest first in each still
         if MANY.match(f):
@@ -70,7 +80,7 @@ def share(files, n, of, took=None):
         load[least] += took.get(f, OTHER)
     # The longest first here too, or a busy one that comes late would be what the share waits for
     first[n - 1].sort(key=lambda f: -took.get(f, OTHER))
-    return first[n - 1] + last[n - 1]
+    return first[n - 1] + last[n - 1] + end[n - 1]
 
 
 def read(lines):

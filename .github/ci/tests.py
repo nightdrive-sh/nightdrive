@@ -33,7 +33,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guard  # noqa: E402
-from shares import HEAVY, share  # noqa: E402
+from shares import ALONE, HEAVY, share  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -298,13 +298,18 @@ def run(root, jobs=None, only=None, shard=None, limit=None, retry=False, since=N
         files = share(files, *shard)
     todo = [f for f in files if f not in SKIP]
     # The ones that keep every core busy by themselves come after the rest, never beside them: a test that drags and waits
-    # in a window (Home's columns_test) timed out there (#5667)
+    # in a window (Home's columns_test) timed out there (#5667). The ones that measure time come last, one by one (#6215)
     heavy = [f for f in todo if f.endswith(HEAVY)]
     results, cut = [], []
-    light = [f for f in todo if f not in heavy]
-    for part in (light, heavy):
-        if part and (part is light or len(results) == len(light)):      # not after a run cut short
-            more, cut = run_files(root, part, jobs or min(8, len(os.sched_getaffinity(0))), limit and start + limit, trace=trace)
+    alone = [f for f in todo if f in ALONE]
+    light = [f for f in todo if f not in heavy and f not in alone]
+    jobs = jobs or min(8, len(os.sched_getaffinity(0)))
+    begun = 0
+    for part, side_by_side in (light, jobs), (heavy, jobs), (alone, 1):
+        # Not after a run cut short: told by the results, as cut is empty when the last ones were just cleaning up
+        if part and len(results) == begun:
+            begun += len(part)
+            more, cut = run_files(root, part, side_by_side, limit and start + limit, trace=trace)
             results += more
     first = {r[0]: r for r in results if not r[1]}
     second, cut_again = {}, []

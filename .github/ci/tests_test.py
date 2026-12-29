@@ -66,6 +66,27 @@ class Heavy(Repo):
         self.assertEqual(code, 0, out)
         self.assertLess(out.index("ok   b_slow_test.py"), out.index("ok   a_appkeys_test.py"), out)
 
+    def test_the_ones_that_measure_time_come_last_and_alone(self):
+        """After the key tests too, and not beside each other: each says when it began and ended"""
+        ok = ("import time, unittest\nclass T(unittest.TestCase):\n    def test_it(self):\n        print('AT', time.monotonic())\n"
+              "        time.sleep(0.5)\n        print('AT', time.monotonic())\n        self.fail()\nunittest.main()\n")
+        self.files(a_perf=ok, b_perf=ok, c_appkeys=ok, d_quick=ok)
+        _, out = self.whole("", "tests.ALONE = ('a_perf_test.py', 'b_perf_test.py')")
+        parts = out.split("test: FAIL ")[1:5]
+        self.assertEqual([p.split()[0] for p in parts], ["d_quick_test.py", "c_appkeys_test.py", "a_perf_test.py", "b_perf_test.py"], out)
+        at = [float(t) for p in parts for t in re.findall(r"AT ([\d.]+)", p)]
+        self.assertEqual(at, sorted(at), out)
+        self.assertEqual(len(at), 8, out)
+
+
+    def test_a_run_cut_short_goes_on_to_no_other_part(self):
+        """Also when no file was named as running: the last one had ended, and its home was being removed"""
+        self.files(a=OK, b_appkeys=OK, c_perf=OK)
+        _, out = self.whole("", "tests.ALONE = ('c_perf_test.py',)\n"
+                            "tests.run_files = lambda root, part, *a, **kw: (print('BEGUN', part), ([], []))[1]")
+        self.assertEqual(out.count("BEGUN"), 1, out)
+        self.assertIn("3 files have no result", out)
+
 
 class Report(Repo):
     def test_a_result_comes_while_others_run(self):
@@ -226,6 +247,14 @@ class Shards(Repo):
         # Each takes all the cores while it runs: with that counted the shares are as long, so the longest has the least beside it
         load = [sum(took[f] * (shares.WORKERS if f in many else 1) for f in s) for s in dealt]
         self.assertLess(max(load) - min(load), 0.2 * max(load), load)
+
+    def test_those_that_run_alone_are_apart_and_last(self):
+        files = [f"{n}_test.py" for n in range(30)] + ["a/appkeys_test.py", *shares.ALONE]
+        dealt = [shares.share(files, n, 3, {}) for n in (1, 2, 3)]
+        self.assertEqual(sorted(sum(dealt, [])), sorted(files))
+        self.assertEqual(sorted(s[-1] for s in dealt if s[-1] in shares.ALONE), sorted(shares.ALONE))
+        for f in shares.ALONE:      # a renamed one would run beside the others again
+            self.assertTrue(os.path.exists(os.path.join(tests.ROOT, f)), f)
 
     def test_in_cis_shares_too(self):
         """As ci.yml deals the files there are now. With more of them than shares, ci.yml needs another share"""
