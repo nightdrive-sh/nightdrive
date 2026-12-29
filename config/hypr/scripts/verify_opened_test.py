@@ -39,6 +39,13 @@ class Pick(unittest.TestCase):
         self.assertEqual(run, ["kept_test.py", "small0_test.py"])
         self.assertEqual(len(left), 8)
 
+    def test_the_parts_of_the_repo_take_turns(self):
+        """Photos' many cloud tests, each nearer to app.sh than Logs' alert_test, left it without a place"""
+        tests = {f"photos/{i}_test.py": ["app.sh"] for i in range(9)}
+        tests["logs/alert_test.py"] = ["app.sh", "a"]
+        run, _ = self.pick(tests, "app.sh", most=5)
+        self.assertEqual(run, [*(f"photos/{i}_test.py" for i in range(4)), "logs/alert_test.py"])
+
     def test_not_one_that_runs_anyway_or_is_gone(self):
         tests = {"a_test.py": ["x"], "b_test.py": ["x"], "gone_test.py": ["x"]}
         self.assertEqual(self.pick(tests, "x", named=["a_test.py"], known=["a_test.py", "b_test.py"]), (["b_test.py"], []))

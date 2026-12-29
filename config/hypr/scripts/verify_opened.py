@@ -14,7 +14,8 @@ import time
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "nightdrive", "ci-opened")
 ASK = 24 * 3600         # s between looks for a newer list
 OLD = 21 * 24 * 3600    # s: a list older than this is said: CI's weekly run doesn't make one
-MOST = 40       # tests that run for what they open, beside the ones by name
+MOST = 40       # tests that run for what they open, beside the ones by name: a kit file is opened by 319 (the median, #6212)
+ALIKE = 4       # of one part of the repo, before the other parts have had their turn
 
 
 def gh(root, *args):
@@ -90,11 +91,12 @@ def load(root, now=None):
     return valid(read(path))
 
 
-def pick(listed, files, all_tests, named):
+def pick(listed, files, all_tests, named, area=os.path.dirname):
     """(tests to run, tests left to CI) of those that open one of the changed files, besides the `named` ones, which run
     anyway. A kit file is opened by hundreds: MOST run, the nearest first, and that is the test that opens the fewest
     files. Its own subject is a larger part of it, and an app's whole window comes last. The changed files take turns,
-    the one with the fewest tests first, so that one the whole kit's tests open doesn't fill the places of the others."""
+    the one with the fewest tests first, so that one the whole kit's tests open doesn't fill the places of the others. Of each part of the repo (area) ALIKE
+    go first: Photos' 16 cloud tests are much the same to app.sh, and left alert_test 52nd."""
     if not listed:
         return [], []
     known, changed = set(all_tests) - set(named), set(files)
@@ -105,6 +107,13 @@ def pick(listed, files, all_tests, named):
             for i in places:
                 if i in place:
                     of[place[i]].append(t)
+    for f, tests in of.items():
+        seen = collections.Counter()
+        rounds = {}
+        for t in tests:
+            rounds[t] = seen[area(t)] // ALIKE
+            seen[area(t)] += 1
+        of[f] = sorted(tests, key=rounds.get)       # the nearest first still within each round
     turns = [iter(of[f]) for f in sorted(of, key=lambda f: (len(of[f]), f))]
     order = {}      # a dict for its order: each test once
     while turns:

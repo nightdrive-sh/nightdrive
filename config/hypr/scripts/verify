@@ -419,7 +419,7 @@ def main():
         gone = verify_apps.deleted_files(root, base)
         # git still tracks a test deleted or moved but not added, and each test opens itself
         there = [t for t in all_tests if t not in gone]
-        near, left = verify_opened.pick(listed, [*files, *gone], there, todo)
+        near, left = verify_opened.pick(listed, [*files, *gone], there, todo, area)
         notes = verify_opened.said(listed, near, left, area)
         todo = sorted({*todo, *near})
     runs = files        # what the runs in the guard go by: none without one
