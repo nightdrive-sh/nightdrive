@@ -43,7 +43,7 @@ class Cloud(cloud_window_case.Freed):
         self.app.press("d")
         s = self.until(lambda s: s["count"] == 2 and s["trash"] == 1 and not s["busy"])
         self.assertIn("1 photo moved to Trash", s["toast"])
-        self.stands("1 to go")
+        self.stands("1 to upload")
         self.app.press("ctrl+z")
         self.until(lambda s: s["count"] == 3 and s["trash"] == 0 and not s["busy"])
         self.app.press("Home", "d")

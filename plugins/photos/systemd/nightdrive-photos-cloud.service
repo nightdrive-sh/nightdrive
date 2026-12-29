@@ -2,7 +2,7 @@
 # oldest originals off this computer when that is on. It ends at once when there is nothing to do, or no network for it, and may
 # take days the first time. What goes wrong there Photos tells of itself; a failure here is a fault in the program.
 [Unit]
-Description=Nightdrive Photos: send new photos to the cloud
+Description=Nightdrive Photos: upload new photos to the cloud
 OnFailure=nightdrive-unit-failed@%n.service
 After=network-online.target
 

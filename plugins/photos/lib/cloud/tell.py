@@ -30,7 +30,7 @@ def failing(remote, f, failed, stop, now):
     if "error" in f["told"] or f["runs"] < RUNS or now - f["since"] < DAY:
         return []
     many = "1 photo hasn't" if len(failed) == 1 else f"{len(failed)} photos haven't"
-    emit("photos.cloud.error", {**data, "text": str(stop) if stop else f"{many} gone there. {failed[0]['file']}: {failed[0]['why']}"})
+    emit("photos.cloud.error", {**data, "text": str(stop) if stop else f"{many} been uploaded. {failed[0]['file']}: {failed[0]['why']}"})
     return ["error"]
 
 
@@ -41,4 +41,4 @@ def mismatch(remote, got):
         emit("photos.cloud.mismatch", {"remote": remote, "count": n, "lost": lost, "text":
              f"{n} of the files in the cloud {'is' if n == 1 else 'are'} missing or damaged. " + (
                  f"{lost} of them {'is' if lost == 1 else 'are'} only there." if lost else
-                 f"{'It is' if n == 1 else 'They are'} on this computer, and the next upload sends {'it' if n == 1 else 'them'} again.")})
+                 f"{'It is' if n == 1 else 'They are'} on this computer, and {'it is' if n == 1 else 'they are'} uploaded again next time.")})

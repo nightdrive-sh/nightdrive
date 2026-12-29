@@ -122,7 +122,7 @@ def _one(source, db, there, st, path, told):
             check.look_back(st["id"], there, st, [row], seen)
             if seen["mismatched"]:
                 raise (Damaged if row.state == "verified" else library.LibraryError)(
-                    "the cloud doesn't have it any more" if there.fault else "what the cloud has isn't the photo that was sent there")
+                    "the cloud doesn't have it any more" if there.fault else "what the cloud has isn't the photo that was uploaded there")
             raise library.LibraryError("it couldn't be fetched whole: try again")
         _dress(whole, row.mtime if row.mtime is not None else there.dated(at))
         _put(source, db, st, row, path, sums, whole)

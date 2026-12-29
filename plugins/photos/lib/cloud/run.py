@@ -44,7 +44,7 @@ def enter(cloud, there, st=None):
         if last > st["run"]:
             raise Stop("state", f"The record of what the cloud has is older than the cloud; {state.REBUILD}.")
         if last < (st["marked"] or 0):
-            raise Stop("state", f"{state.OLDER_COPY}; {state.REBUILD}, and the next upload sends what is missing.")
+            raise Stop("state", f"{state.OLDER_COPY}; {state.REBUILD}, and the next upload brings what is missing there.")
 
 
 def mark(there, st, cloud):
@@ -314,7 +314,7 @@ class Run:
                         self.problems[p] = e.strerror or str(e)
             self.batch(found, lambda n, before=gone: self.told(bytes=before + n))
             sent, gone = sent + len(some), gone + size(some)
-            self.told(f"{sent} of {total} sent", done=sent, bytes=gone)
+            self.told(f"{sent} of {total} uploaded", done=sent, bytes=gone)
 
     def batches(self, paths):
         some, size = [], 0
@@ -344,8 +344,8 @@ class Run:
         bad = self.checked(free)
         good = len(free) - len(bad)
         for p in bad:
-            self.problems[p] = "it was sent, but can't be read back yet" if bad[p] == remote.UNREAD else \
-                f"it didn't come to the cloud whole: {fault or 'it is sent again next time'}"
+            self.problems[p] = "it was uploaded, but can't be read back yet" if bad[p] == remote.UNREAD else \
+                f"it didn't come to the cloud whole: {fault or 'it is uploaded again next time'}"
         self.adopt({p: r for p, r in rows.items() if p in there}, there)
         # A batch that the remote won't take doesn't hold up the others, but when it takes nothing, that is it
         self.failing = self.failing + 1 if fault and free and not good else 0

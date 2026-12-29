@@ -85,7 +85,7 @@ def _found(st, root, here, some, looks, got):
         else:
             rows.append(r)          # as one that is only there, which it is
             got["only_cloud"] += 1
-            got["failed"].append({"file": r.path, "why": "the cloud has another version of it, which is left alone: rename this one to send it"})
+            got["failed"].append({"file": r.path, "why": "the cloud has another version of it, which is left alone: rename this one to upload it"})
     with st.at_once():
         st.put(rows)
 

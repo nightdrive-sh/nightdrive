@@ -2,6 +2,7 @@
 and sends to it by itself, and a run the window starts, which goes on when the window is closed."""
 import os
 import pwd
+import re
 import shutil
 import signal
 import subprocess
@@ -31,6 +32,12 @@ def _systemctl(*args):
         return subprocess.run(["systemctl", "--user", *args], timeout=30, **QUIET).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def every():
+    """How often the timer runs, in minutes, for what the window and the terminal say of it"""
+    got = re.search(r"^OnUnitInactiveSec=(\d+)min$", (SYSTEMD / f"{UNIT}.timer").read_text(encoding="utf-8"), re.MULTILINE)
+    return int(got.group(1))
 
 
 def follow():

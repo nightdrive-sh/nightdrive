@@ -3,7 +3,7 @@ import qs
 import qs.kit
 import "CloudWords.js" as CloudWords
 
-// Settings, once Photos Cloud is set up: whether new photos go by themselves, and whether the oldest originals leave this computer
+// Settings, once Photos Cloud is set up: whether new photos are uploaded by themselves, and whether the oldest originals leave this computer
 // over a limit. A switch is saved as it is made, the limit by ⏎ or its button, never half typed; what lets more originals go
 // asks first (removalAsked)
 Column {
@@ -77,8 +77,8 @@ Column {
         visible: root.s !== null
         width: parent.width
         spacing: 8
-        Choice { label: "Send new photos by themselves"; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggleAuto() }
-        Said { text: "Looked for every 15 minutes, whether Photos is open or not. They wait while the network is metered, as a phone’s is." }
+        Choice { label: "Upload new photos by themselves"; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggleAuto() }
+        Said { text: "Looked for every " + CloudWords.every(root.s) + " minutes, whether Photos is open or not. They wait while the network is metered, as a phone’s is." }
     }
     Column {
         visible: root.s !== null

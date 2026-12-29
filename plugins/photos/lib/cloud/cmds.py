@@ -70,16 +70,16 @@ def cmd_status(source, db, _args):
         if s.get("error"):
             print(f"photos: {s['error']['text']}", file=sys.stderr)
             return
-        rows = [("In the cloud", s["cloud"]), ("To be sent", s["waiting"]), ("Here", s["local"])]
+        rows = [("In the cloud", s["cloud"]), ("To upload", s["waiting"]), ("Here", s["local"])]
         for name, n in rows:
-            print(f"{name:<14}{n['count']:>8}  {_size(n['bytes'])}")
-        for name, n in (("Gone from here", s["gone"]), ("Only in cloud", s["only_cloud"]), ("Kept here", s["kept"]), ("Not as sent", len(s["wrong"]))):
+            print(f"{name:<16}{n['count']:>8}  {_size(n['bytes'])}")
+        for name, n in (("Gone from here", s["gone"]), ("Only in cloud", s["only_cloud"]), ("Kept here", s["kept"]), ("Not as uploaded", len(s["wrong"]))):
             if n:
-                print(f"{name:<14}{n:>8}")
+                print(f"{name:<16}{n:>8}")
         print(f"Originals over {_size(s['limit'])} leave this computer, the oldest first ({_size(s['here']['bytes'])} now)" if s["free"] else
               "All originals stay on this computer")
-        print("New photos are sent by themselves" + (f", but not now: {auto.WHY[s['hold']]}" if s["hold"] else "") if s["auto"] else
-              "Photos are sent only with photos cloud upload")
+        print("New photos are uploaded by themselves" + (f", but not now: {auto.WHY[s['hold']]}" if s["hold"] else "") if s["auto"] else
+              "Photos are uploaded only with photos cloud upload")
         print(f"Uploaded {_when(s['uploaded'])}, verified {_when(s['verified'])}")
         _unmounted(s)
         for f in s["problems"]:
@@ -95,7 +95,7 @@ def cmd_status(source, db, _args):
 def _freed(g):
     print(f"{g['removed']} removed from this computer ({_size(g['bytes'])}), and in the cloud")
     if g["over"]:
-        print(f"Still {_size(g['over'])} over the limit: what is left is kept here, was sent within a day, isn't checked in "
+        print(f"Still {_size(g['over'])} over the limit: what is left is kept here, was uploaded within a day, isn't checked in "
               "the cloud yet or isn't on the timeline (videos, raw files)", file=sys.stderr)
 
 
@@ -106,7 +106,7 @@ def _hold(source, set_up, by_itself):
         return lambda: auto.WHY.get(auto.waits(source.root), "")
     if auto.hold(set_up) == "metered":
         return None
-    return lambda: f"{auto.WHY['metered']}: start it again to send all the same" if auto.hold(set_up) == "metered" else ""
+    return lambda: f"{auto.WHY['metered']}: start it again to upload all the same" if auto.hold(set_up) == "metered" else ""
 
 
 def cmd_upload(source, db, args):
@@ -114,7 +114,7 @@ def cmd_upload(source, db, args):
     if disk is not None:
         disk = "" if disk in (".", source.root) else disk.removeprefix(f"{source.root}/").rstrip("/")
     def show(g):
-        print(f"{g['uploaded']} sent and checked ({_size(g['bytes'])}), {g['moved']} moved, {g['trashed']} to the cloud's trash")
+        print(f"{g['uploaded']} uploaded and checked ({_size(g['bytes'])}), {g['moved']} moved, {g['trashed']} to the cloud's trash")
         if g["held"]:
             print(f"{g['held']} photos have gone from this computer at once, so they are left as they are in the cloud. "
                   "If you deleted them: photos cloud upload --deleted", file=sys.stderr)
@@ -253,7 +253,7 @@ def cmd_forget(source, _db, args):
 
 def cmd_verify(source, _db, args):
     def show(g):
-        print(f"{g['checked']} read back, {g['checked'] - len(g['failed'])} as they were sent ({_size(g['bytes'])})")
+        print(f"{g['checked']} read back, {g['checked'] - len(g['failed'])} as they were uploaded ({_size(g['bytes'])})")
         _failed(g)
     set_up = conf.need(source.root)
     with ended.noted(set_up["id"], "verify"):
@@ -270,7 +270,7 @@ def cmd_setup(source, _db, args):
                   f"If {g['writer']} is out of use and this computer is to write it: photos cloud setup {g['remote']} --take-over")
             return
         print(f"Photos Cloud is at {g['remote']}. " + (
-            "photos cloud upload sends the library there." if g["record"] else
+            "photos cloud upload takes the library there." if g["record"] else
             "It has this library from before: photos cloud rebuild reads what is there first."))
     got = check.set_up(source, args.remote, args.moved, args.take_over)
     units.follow()

@@ -134,7 +134,7 @@ class Share:
         for i in range(0, len(keys), BATCH):
             if why := self.hold():
                 raise Stop("held", why)
-            self.told(f"{i} of {len(keys)} small pictures sent", done=i, of=len(keys))
+            self.told(f"{i} of {len(keys)} small pictures uploaded", done=i, of=len(keys))
             sizes = {}
             for k in keys[i:i + BATCH]:
                 with contextlib.suppress(OSError):          # the cache was emptied meanwhile

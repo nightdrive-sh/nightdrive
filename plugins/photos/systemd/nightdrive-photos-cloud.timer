@@ -1,11 +1,12 @@
-# Photos Cloud every 15 minutes (plugins/photos): new photos sent, or on a computer that only looks at a cloud, what is new there. On
+# Photos Cloud every 15 minutes (plugins/photos): new photos uploaded, or on a computer that only looks at a cloud, what is new there. On
 # while the library has one (lib/cloud/units.py)
 [Unit]
-Description=Nightdrive Photos: look for new photos to send to the cloud
+Description=Nightdrive Photos: look for new photos to upload to the cloud
 
 [Timer]
 OnBootSec=5min
 # From the end of one, however long it took
+# In minutes, as units.every reads it for the window's words
 OnUnitInactiveSec=15min
 
 [Install]

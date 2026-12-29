@@ -48,7 +48,7 @@ GLANCE = 0.3            # s a run waits for its lock, which running() holds for 
 OUTDATED = -1           # as run: another computer has written the cloud since, or may have
 OLD = "Another computer has written the cloud since this record of it"
 OLDER = -2              # the cloud is an older copy: the record knows all that was done in it, and more
-OLDER_COPY = "The cloud is an older copy than this computer has written, as one put back from a snapshot is, so photos sent since may not be there"
+OLDER_COPY = "The cloud is an older copy than this computer has written, as one put back from a snapshot is, so photos uploaded since may not be there"
 REBUILD = "photos cloud rebuild makes it again from the cloud, and changes nothing there"
 
 

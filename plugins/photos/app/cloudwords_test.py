@@ -35,9 +35,9 @@ class CloudWords(unittest.TestCase):
 
     def test_the_worst_comes_first(self):
         # Each is added to those before it, and is what is said
-        ladder = [({}, "Up to date"), ({"waiting": {"count": 7, "bytes": 1}}, "7 to go"), ({"wrong": ["a.jpg"]}, "Damaged in the cloud"),
+        ladder = [({}, "Up to date"), ({"waiting": {"count": 7, "bytes": 1}}, "7 to upload"), ({"wrong": ["a.jpg"]}, "Damaged in the cloud"),
                   ({"not_come": [{"file": "a.jpg", "why": "no"}]}, "1 can’t come"),
-                  ({"problems": [{"file": "a.jpg", "why": "no"}]}, "1 can’t go"),
+                  ({"problems": [{"file": "a.jpg", "why": "no"}]}, "1 can’t be uploaded"),
                   ({"ended": {"what": "verify", "kind": "unread", "text": "2 …"}}, "Not all could be read"),
                   ({"last_error": {"kind": "full", "text": "Full."}}, "The cloud is full"), ({"held": 300}, "300 gone from here"),
                   ({"error": {"kind": "state", "text": "Lost."}}, "The cloud’s record is lost")]
@@ -61,7 +61,8 @@ class CloudWords(unittest.TestCase):
     def test_what_waits_says_why(self):
         left = {"waiting": {"count": 2, "bytes": 1}}
         self.assertEqual([self.state(**left, **s)["note"] for s in ({}, {"hold": "offline"}, {"hold": "metered"}, {"auto": False, "hold": "metered"})],
-                         ["Goes in a moment", "Waits to be online", "Waits for Wi-Fi", "Sending is off"])
+                         ["Starts within 15 min", "Waiting to be online", "Waiting for Wi-Fi", "Uploading is off"])
+        self.assertEqual(self.state(**left, every=30)["note"], "Starts within 30 min")
 
     def test_far(self):
         far = lambda **n: self.state({"what": "verify", "done": 0, "of": 0, "bytes": 0, "all": 0, **n})["part"]     # noqa: E731
@@ -75,7 +76,7 @@ class CloudWords(unittest.TestCase):
         self.assertIn("only looks at it", said()["more"])
         self.assertEqual(said(none=True)["title"], "Nothing to show yet")
         self.assertEqual(said(writer="")["title"], "From another computer")
-        self.assertEqual(said(hold="metered")["note"], "Waits for Wi-Fi")
+        self.assertEqual(said(hold="metered")["note"], "Waiting for Wi-Fi")
         self.assertEqual(said(ended={"what": "refresh", "kind": "unreachable", "text": "No answer."})["tone"], "warn")
         facts = dict(self.js("W.facts(a, d => 'day ' + d)", s))
         self.assertEqual((facts["Written by"], facts["Last looked at"]), ("desk", "day 5"))

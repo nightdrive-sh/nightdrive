@@ -53,7 +53,7 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 
 ## Photos from iCloud
 
-What your iPhone takes comes to this computer by itself, without a Mac: to `iCloud/YEAR/MONTH` in your photos, where Photos shows it and Photos Cloud sends it on. Turn it on in Photos' settings (`⌘,`, then `→`):
+What your iPhone takes comes to this computer by itself, without a Mac: to `iCloud/YEAR/MONTH` in your photos, where Photos shows it and Photos Cloud uploads it. Turn it on in Photos' settings (`⌘,`, then `→`):
 
 1. **On the iPhone**, Settings › your name › iCloud › *Access iCloud Data on the Web* has to be on.
 2. **Sign in** with your Apple account and the code Apple shows on your devices, or sends to your phone. The first time installs [icloudpd](https://github.com/icloud-photos-downloader/icloud_photos_downloader), by which iCloud is read.
@@ -81,20 +81,20 @@ Set it up in Photos' settings (`⌘,` or the gear by the sidebar's title):
 
 From then on:
 
-- **New photos go by themselves**, looked for every 15 minutes, whether Photos is open or not (`nightdrive-photos-cloud.timer`). They wait while this computer is offline or the network is metered (*Upload Now* sends them all the same).
-- **The sidebar's last row** says how it stands. Click it for the details: how much is where, what couldn't go and why, *Upload Now* and *Check the Cloud*, which reads every file there back.
-- **A notification** comes only when the cloud is full, when photos haven't gone for a day, or when a file there isn't as it was sent. [Rules](../../docs/signals.md) can use the same (`photos.cloud.full`, `.error`, `.mismatch`).
+- **New photos are uploaded by themselves**, looked for every 15 minutes, whether Photos is open or not (`nightdrive-photos-cloud.timer`). They wait while this computer is offline or the network is metered (*Upload Now* uploads them all the same).
+- **The sidebar's last row** says how it stands. Click it for the details: how much is where, what couldn't be uploaded and why, *Upload Now* and *Check the Cloud*, which reads every file there back.
+- **A notification** comes only when the cloud is full, when photos haven't been uploaded for a day, or when a file there isn't as it was uploaded. [Rules](../../docs/signals.md) can use the same (`photos.cloud.full`, `.error`, `.mismatch`).
 - **Everything goes**, videos and raw files too, though the timeline doesn't show them. Hidden folders don't.
-- **Each file is checked** by its checksum, read back from the remote, before it counts as sent. A server that counts checksums itself (SFTP, Google Drive) answers with it; from others (S3) the file is downloaded again for the check.
-- **A move or a rename** here is done in the cloud too, without sending the photo again.
+- **Each file is checked** by its checksum, read back from the remote, before it counts as uploaded. A server that counts checksums itself (SFTP, Google Drive) answers with it; from others (S3) the file is downloaded again for the check.
+- **A move or a rename** here is done in the cloud too, without uploading the photo again.
 - **What you delete or change** isn't lost at once: the cloud's old copy goes to `.nightdrive-cloud/trash/DAY/` there, for 30 days. While a photo is in Photos' Trash, the cloud still has it, so a deleted one can be had back for 60 days in all.
 - **Many gone at once** (50 or more, and over a tenth of the library) look like a disk that is away, so nothing is done about them until they are back or you say `photos cloud upload --deleted`. So with many whose content changed at once, as a broken program leaves them (`--changed`). An emptied file never takes a photo's place.
 - **A disk mounted in the library** may be away. What was on it stays in the cloud then, and so does all else that has gone from here, as it may have been moved to that disk. When it is out of use for good: `photos cloud upload --forget-disk FOLDER`.
 - **Nothing else may sync that folder.** Were it one that Nextcloud or Dropbox keeps in step with `~/Pictures`, what leaves this computer would be deleted there too. Photos Cloud stops when it sees that.
-- **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
+- **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't uploaded, and `photos cloud` names it.
 - **One computer writes**, the one that set it up, and one library. [Another computer](#on-another-computer) only looks at it. When you moved the library on this computer: `photos cloud setup REMOTE --moved`.
 - **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud, the timeline of photos that are only there too. It also names the photos that are missing there or damaged: put one back in your photos if you find it elsewhere, or give up on it with `photos cloud forget`.
-- **A cloud put back from a snapshot**, or an older copy of it, is noticed: `photos cloud rebuild`, and the next upload sends what is missing.
+- **A cloud put back from a snapshot**, or an older copy of it, is noticed: `photos cloud rebuild`, and the next upload brings what is missing there.
 - **A list of the photos and their small pictures** go there at the end of each upload (`.nightdrive-cloud/`, about 5 GB for 60 000 photos). By them another computer shows the library, and this one after its disk is lost.
 
 ### Making room on this computer
@@ -104,7 +104,7 @@ From then on:
 - **At the end of each upload** the oldest originals leave this computer until the rest fit in the limit. The timeline has them as before, by their thumbnails, with a cloud on them. Files and other programs don't see them.
 - **Opening one** fetches it, and so does `photos cloud fetch`. It stays at least a day, and is among the first to go when room is needed.
 - **Keep on This Computer** is in a photo's right click. A kept photo stays also when you move or edit it, and counts towards the limit.
-- **An original goes** only after its copy has been read back from the cloud, right before. One that was sent less than a day ago, that has changed or that a program is writing to stays.
+- **An original goes** only after its copy has been read back from the cloud, right before. One that was uploaded less than a day ago, that has changed or that a program is writing to stays.
 - **Videos and raw files** stay, as the timeline doesn't show them yet, but count towards the limit.
 - **Not counted, and never removed:** Wallpapers, Photos' Trash, and folders linked in from another disk.
 - **Moving, deleting and restoring** one that is only in the cloud needs neither the original nor the network: the timeline has it at once, and the cloud follows at the next upload. Its 30 days in Trash are the same. Until that upload, `photos cloud rebuild` finds it at its old place if the record is lost.
@@ -118,9 +118,9 @@ Set up the same place in Photos' settings there. As another computer writes it, 
 
 - **The timeline** has the cloud's photos beside the computer's own. What is new comes within 15 minutes, or with *Look for New Photos*.
 - **Opening a photo** gets it from the cloud. It stays in the cache (`~/.cache/nightdrive/photos`), 10 GB of them unless you say, and never comes to `~/Pictures`. *Copy* and *Copy to Wallpapers* work on it too.
-- **Nothing there can be changed** from this computer: its photos can't be moved or deleted, and this computer's own photos aren't sent.
+- **Nothing there can be changed** from this computer: its photos can't be moved or deleted, and this computer's own photos aren't uploaded.
 - **Another photo of the same name** in this computer's `~/Pictures` shows in place of the cloud's. *Details* lists them.
-- **When the computer that writes is out of use:** *Write It from Here…* in *Details*, or `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. This computer's own photos are then sent too.
+- **When the computer that writes is out of use:** *Write It from Here…* in *Details*, or `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. This computer's own photos are then uploaded too.
 - **To stop:** *Stop Looking at It…* in the settings, or `photos cloud leave`.
 
 ### It isn't a backup
@@ -155,13 +155,13 @@ Once originals are only in the cloud, **that is their home and their only copy**
 | `photos icloud auto on\|off` | Whether new photos come by themselves |
 | `photos icloud start`, `photos icloud stop` | A fetch in the background, and its end |
 | `photos icloud show` | Its settings in the window |
-| `photos cloud` | How the copy in the cloud stands: what is there, what is still to be sent, and what is wrong |
+| `photos cloud` | How the copy in the cloud stands: what is there, what is still to be uploaded, and what is wrong |
 | `photos cloud storage-box USER` | A Storage Box as an rclone remote, tried first; asks for the password (`--host HOST:PORT` for another server by SFTP) |
 | `photos cloud remotes` | The remotes rclone has |
 | `photos cloud setup REMOTE` | Where it is, an rclone remote and a folder in it (`box:Photos`); `--moved`, `--take-over`. Where another computer writes, this one only looks |
 | `photos cloud refresh`, `photos cloud leave` | On a computer that only looks: see what is new there; stop looking |
-| `photos cloud upload` | Sends what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone, `--changed` when many have changed) |
-| `photos cloud auto on\|off` | Whether new photos go by themselves |
+| `photos cloud upload` | Uploads what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone, `--changed` when many have changed) |
+| `photos cloud auto on\|off` | Whether new photos are uploaded by themselves |
 | `photos cloud start upload` | The same as `upload`, `verify` or `rebuild`, in the background |
 | `photos cloud show`, `photos settings` | The details, and the settings, in the window |
 | `photos cloud verify` | Reads every photo in the cloud back and compares it (`--download` the bytes too, not the server's checksum) |

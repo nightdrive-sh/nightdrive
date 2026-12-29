@@ -8,7 +8,7 @@ from . import browse, conf, ended, units
 def cmd_refresh(source, db, args):
     def show(g):
         if g.get("none"):
-            print(f"{conf.looks(source.root).get('host') or 'The computer that writes'} hasn't sent the list of its photos yet: "
+            print(f"{conf.looks(source.root).get('host') or 'The computer that writes'} hasn't uploaded the list of its photos yet: "
                   "it does so at the end of its next upload", file=sys.stderr)
         else:
             print(f"{g['photos']} photos in the cloud, {g['pictures']} small pictures came")

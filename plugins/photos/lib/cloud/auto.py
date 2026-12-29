@@ -18,7 +18,7 @@ import library
 from . import Stop, conf, fetch, keep, state, tell
 
 RETRY, RETRY_MOST = 900, 7200   # s until the next try after a run that failed, twice as long each time
-WHY = {"offline": "this computer is offline", "metered": "this network is metered", "off": "sending by itself is turned off"}
+WHY = {"offline": "this computer is offline", "metered": "this network is metered", "off": "uploading by itself is turned off"}
 QUIET = ("held", "busy")        # Stops that say nothing of how the cloud is
 
 

@@ -17,7 +17,7 @@ class ICloudWords(unittest.TestCase):
         def code(name):
             return "\n".join(line for line in (HERE / name).read_text().splitlines() if not line.startswith("."))
         run = (f"const Words = (() => {{ {code('Words.js')}\nreturn {{ size, number, photos }} }})()\n"
-               f"const CloudWords = (() => {{ {code('CloudWords.js')}\nreturn {{ size }} }})()\n"
+               f"const CloudWords = (() => {{ {code('CloudWords.js')}\nreturn {{ size, HOLDS }} }})()\n"
                f"const W = (() => {{ {code('ICloudWords.js')}\nreturn {{ state, row, looked, came }} }})()\n"
                f"const [a, b] = {json.dumps([*args, None, None][:2])}\nconsole.log(JSON.stringify({expression}))")
         r = subprocess.run(["node", "-"], input=run, capture_output=True, text=True, timeout=60)
@@ -35,7 +35,7 @@ class ICloudWords(unittest.TestCase):
         self.assertIsNone(self.state(signed="no", setUp=False))
 
     def test_the_worst_comes_first(self):
-        ladder = [({}, "Up to date"), ({"hold": "metered"}, "Waits for Wi-Fi"), ({"auto": False}, "New photos don’t come by themselves"), ({"failed": [{"file": "a", "why": "no"}]}, "1 photo can’t come"),
+        ladder = [({}, "Up to date"), ({"hold": "metered"}, "Waiting for Wi-Fi"), ({"auto": False}, "New photos don’t come by themselves"), ({"failed": [{"file": "a", "why": "no"}]}, "1 photo can’t come"),
                   ({"trouble": {"kind": "full", "text": "Full."}}, "This computer’s disk is full"), ({"signed": "expired"}, "Sign in to iCloud again")]
         s = {}
         for more, title in ladder:

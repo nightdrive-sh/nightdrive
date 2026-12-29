@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "CloudWords.js" as CloudWords
 
 // Settings, where another computer writes the cloud and this one only looks at it: whose it is, whether what is new comes by itself,
 // how much room the opened originals may take, and the way out
@@ -53,7 +54,7 @@ Column {
         }
         AppButton { id: details; anchors.verticalCenter: parent.verticalCenter; c: root.c; label: "Details"; cap: "d"; onClicked: root.detailsAsked() }
     }
-    Said { text: "This computer only looks at it: its photos are on the timeline here, and opening one gets it from the cloud. They can’t be moved or deleted here, and this computer’s own photos aren’t sent there." }
+    Said { text: "This computer only looks at it: its photos are on the timeline here, and opening one gets it from the cloud. They can’t be moved or deleted here, and this computer’s own photos aren’t uploaded there." }
     Column {
         width: parent.width
         spacing: 8
@@ -69,7 +70,7 @@ Column {
             }
             KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "s" }
         }
-        Said { text: "Every 15 minutes, whether Photos is open or not. It waits while the network is metered, as a phone’s is." }
+        Said { text: "Every " + CloudWords.every(root.s) + " minutes, whether Photos is open or not. It waits while the network is metered, as a phone’s is." }
     }
     Column {
         width: parent.width

@@ -6,7 +6,7 @@ import time
 
 import library
 
-from . import Stop, aside, auto, browse, conf, ended, keep, local, progress, remote, state
+from . import Stop, aside, auto, browse, conf, ended, keep, local, progress, remote, state, units
 from .run import enter, in_step
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
@@ -40,7 +40,7 @@ def verify(source, download=False, told=None):
             for p, look in there.look(sent, download).items():
                 if look is not remote.MISSING:
                     got["unread"] += 1
-                    got["failed"].append({"file": p, "why": "it was sent, but hasn't been read back yet: the next upload does that"})
+                    got["failed"].append({"file": p, "why": "it was uploaded, but hasn't been read back yet: the next upload does that"})
             for some in batches(rows):
                 look_back(cloud, there, st, some, got, download)
                 now(f"{got['checked']} of {len(rows)} checked", done=got["checked"])
@@ -48,7 +48,7 @@ def verify(source, download=False, told=None):
                 st["verified"] = int(time.time())
             if got["unread"] and not got["mismatched"]:
                 return got, unread(got)
-            return got, Stop("mismatch", f"{len(got['failed'])} in the cloud aren't as they were sent") if got["failed"] else None
+            return got, Stop("mismatch", f"{len(got['failed'])} in the cloud aren't as they were uploaded") if got["failed"] else None
         except Stop as e:
             st.failed(e)
             return got, e
@@ -88,7 +88,7 @@ def _note(st, some, looks, got):
                 good.append(r._replace(state="verified", checked=now))
                 st.put(good[-1:])
                 continue
-            again = "the next upload sends it again" if r.here else "and it isn't on this computer"
+            again = "it is uploaded again next time" if r.here else "and it isn't on this computer"
             if look == remote.UNREAD:           # nothing is known of it, for bad or good: as it was, and first next time
                 why = "it couldn't be read back"
             elif look is remote.MISSING:
@@ -98,7 +98,7 @@ def _note(st, some, looks, got):
                 else:
                     st.put([r._replace(state="wrong", checked=now)])
             else:
-                why = f"the cloud's copy isn't what was sent: {again}"
+                why = f"the cloud's copy isn't what was uploaded: {again}"
                 st.put([r._replace(state="wrong", checked=now)])
             got["failed"].append({"file": st.place(r.path) or r.path, "why": why})
             if look == remote.UNREAD:
@@ -153,7 +153,8 @@ def status(source):
                 "unmounted": here.unmounted,
                 "wrong": [to for to, r in places.items() if r.state == "wrong"],
                 "problems": [{"file": p, "why": w} for p, w in st.problems().items()],
-                "writer": (st["error"] or {}).get("host") or os.uname().nodename, "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"]}
+                "writer": (st["error"] or {}).get("host") or os.uname().nodename, "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"],
+                "every": units.every()}
     finally:
         st.close()
 

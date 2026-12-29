@@ -260,7 +260,7 @@ ShellRoot {
             onClosed: win.keysBack(cloudPanel)
             onSettingsAsked: win.showSettings()
             onTakeOverAsked: confirm.ask("Write this library from this computer?",
-                "Only one computer can. Do this when " + cloud.writer + " is out of use: photos there that haven’t been sent yet stay only on it, and it can’t send any more. The photos on this computer go to the cloud too from then on.",
+                "Only one computer can. Do this when " + cloud.writer + " is out of use: photos there that haven’t been uploaded yet stay only on it, and it can’t upload any more. The photos on this computer are uploaded too from then on.",
                 "Write It from Here", () => cloud.takeOver(), "cloud-upload")
             onDeletedAsked: (n, key) => confirm.ask("Were these " + Words.photos(n) + " deleted?",
                 "The cloud’s copies then go to its trash, where they stay for 30 days. If they are on a disk that is away, cancel and connect it.",

@@ -13,7 +13,7 @@ import library
 from . import catalog, local, plan, state
 
 GONE = "it is missing from the cloud, and it isn't on this computer"
-DAMAGED = "the cloud's copy isn't what was sent, and it isn't on this computer"
+DAMAGED = "the cloud's copy isn't what was uploaded, and it isn't on this computer"
 OLDER = "the cloud has something else at its place, an older version of it or a damaged one, and it isn't on this computer"
 UNSURE = "it wasn't found in the cloud, where some files couldn't be read: rebuild again when they can"
 SECOND = "it is missing from the cloud, which has the same photo as {}"

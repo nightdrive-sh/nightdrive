@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cloud import Stop, auto, rebuild, remote, run, state  # noqa: E402
+from cloud import Stop, auto, rebuild, remote, run, state, units  # noqa: E402
 from cloud_auto_case import Auto, T  # noqa: E402
 from cloud_case import Server  # noqa: E402
 
@@ -23,6 +23,14 @@ class When(Auto):
         self.assertEqual(self.auto(), {"a.jpg"})
         self.command("auto", "on")
         self.assertEqual(self.auto(), {"a.jpg", "b.jpg"})
+
+    def test_the_window_is_told_how_often_the_timer_runs(self):
+        """"Starts within 15 min" follows the timer's own file, as another interval there would show"""
+        self.begin()
+        self.assertEqual(self.photos("status")["every"], 15)
+        (self.home / f"{units.UNIT}.timer").write_text("[Timer]\nOnBootSec=5min\nOnUnitInactiveSec=40min\n")
+        with mock.patch.object(units, "SYSTEMD", self.home):
+            self.assertEqual(units.every(), 40)         # `photos` is a process of its own, which has the real one
 
     def test_asks_nothing_of_the_cloud_when_nothing_is_new(self):
         self.begin()

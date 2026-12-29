@@ -19,7 +19,7 @@ function state(s, now) {
                                   more: "The others are here. These are tried again at each fetch:" }
     if (!s.setUp) return { glyph: "cloud", tone: "", title: "Signed in to iCloud", note: "", more: "" }
     if (!s.auto) return { glyph: "cloud-off", tone: "", title: "New photos don’t come by themselves", note: "", more: "" }
-    if (s.hold) return { glyph: "cloud-off", tone: "", title: s.hold === "metered" ? "Waits for Wi-Fi" : "Waits to be online", note: "",
+    if (s.hold) return { glyph: "cloud-off", tone: "", title: CloudWords.HOLDS[s.hold] || CloudWords.HOLDS.offline, note: "",
                          more: s.hold === "metered" ? "This network is metered, as a phone’s is. Fetch Now fetches all the same." : "New photos come once this computer is online." }
     if (!s.last) return { glyph: "cloud", tone: "", title: "Nothing fetched yet", note: "", more: "" }
     return { glyph: "cloud-check", tone: "", title: "Up to date", note: "", more: "" }
