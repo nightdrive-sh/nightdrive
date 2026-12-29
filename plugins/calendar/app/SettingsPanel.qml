@@ -22,12 +22,13 @@ AppSettings {
     function open() { load(); visible = true }
     function close() { visible = false; closed() }
     function load() { reader.running = true; google.load() }
-    // A choice shows at once, so a second ← → goes on from it; one made while the last is still being written waits
-    // for it (the latest only), rather than being dropped
-    property var pending: null
+    // A choice shows at once, so a second ← → goes on from it; those made while one is still being written wait for it, the latest of each
+    // setting
+    property var pending: ({})
+    readonly property bool waiting: Object.keys(pending).length > 0
     function set(key, value) {
         const shown = Object.assign({}, settings); shown[key] = value; settings = shown
-        if (writer.running) { pending = { key: key, value: value }; return }
+        if (writer.running) { pending = Object.assign({}, pending, { [key]: value }); return }
         writer.command = [app.command, "reminders", "--json"].concat(
             key === "reminders" ? [value ? "on" : "off"] : key === "join_notice" ? ["join", value ? "on" : "off"]
                 : ["default", value === null ? "none" : String(value)])
@@ -38,16 +39,21 @@ AppSettings {
         id: reader
         command: [root.app.command, "reminders", "--json"]
         // A write's own refresh (ipc refresh → load()) would put back the value before a choice still being written
-        stdout: StdioCollector { onStreamFinished: { if (root.pending || writer.running) return; try { root.settings = JSON.parse(text).settings } catch (e) {} } }
+        stdout: StdioCollector { onStreamFinished: { if (root.waiting || writer.running) return; try { root.settings = JSON.parse(text).settings } catch (e) {} } }
     }
     Process {
         id: writer
         // With a choice waiting, the written one would only flash back before it
-        stdout: StdioCollector { onStreamFinished: { if (root.pending) return; try { root.settings = JSON.parse(text).settings } catch (e) {} } }
+        stdout: StdioCollector { onStreamFinished: { if (root.waiting) return; try { root.settings = JSON.parse(text).settings } catch (e) {} } }
         stderr: StdioCollector { onStreamFinished: if (text.trim()) root.app.say(text.trim().split("\n").pop(), false, true) }
         // A failed write (no choice waiting) shows what is saved again, not the choice shown before it
         onExited: code => {
-            if (root.pending) { const p = root.pending; root.pending = null; root.set(p.key, p.value) }
+            if (root.waiting) {
+                const left = Object.assign({}, root.pending), key = Object.keys(left)[0], value = left[key]
+                delete left[key]
+                root.pending = left
+                root.set(key, value)
+            }
             else if (code !== 0) reader.running = true
         }
     }

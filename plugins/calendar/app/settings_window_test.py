@@ -34,12 +34,19 @@ elif a[0] == "events":
     print(json.dumps({"from": a[-2], "to": a[-1], "events": []}))
 elif a[0] == "reminders":
     if len(said) > 1:
+        time.sleep(0.3)             # the next key comes while this is written
         open(home + "asked", "a").write(" ".join(said) + "\\n")
         key = {"join": "join_notice", "default": "default_reminder"}.get(said[1], "reminders")
         settings[key] = None if said[-1] == "none" else int(said[-1]) if said[-1].isdigit() else said[-1] == "on"
         json.dump(settings, open(home + "settings.json", "w"))
     print(json.dumps({"settings": settings}))
 elif a[0] == "google" and len(said) == 1:
+    if "--check" in a:
+        if os.path.exists(home + "slow"):
+            open(home + "checking", "w").close()
+            while os.path.exists(home + "slow"):
+                time.sleep(0.05)
+        open(home + "checked", "a").write(".")
     print(json.dumps(accounts))
 elif a[0] == "google":
     open(home + "asked", "a").write(" ".join(a) + "\\n")
@@ -86,7 +93,7 @@ class Settings(unittest.TestCase):
         self.assertIn(command, text)
         text = text.replace(command, 'Quickshell.env("HOME") + "/.local/bin/calendar"', 1)
         # stays: a sign-in lasts until it is cancelled
-        self.app = appkeys.App("plugins/calendar/app", stubs={"calendar": COMMAND}, stays=("calendar google home",),
+        self.app = appkeys.App("plugins/calendar/app", stubs={"calendar": COMMAND}, stays=("calendar google home", "calendar google --check"),
                                stand_ins={SHELL: text.replace(mark, PROBE + mark, 1)})
         self.addCleanup(self.app.close)
         self.app.press("ctrl+,")
@@ -122,6 +129,32 @@ class Settings(unittest.TestCase):
         self.app.press("Escape")
         self.assertFalse(self.look()["shown"])
         self.assertNotRegex(self.app.output(), r"(TypeError|ReferenceError|Binding loop|Unable to assign|is not defined)")
+
+    def test_quick_changes(self):
+        self.app.press("Return", "j", "Right", "j", "Space")
+        until(lambda: self.asked() == ["reminders off", "reminders default 0", "reminders join off"], "each written")
+        self.wait(lambda s: s["settings"] == {"reminders": False, "default_reminder": 0, "join_notice": False}, "all three kept")
+
+    def test_a_slow_check(self):
+        """One that began before an account went doesn't bring it back."""
+        home = self.app.home
+        self.app.press("Escape")
+        (home / "slow").touch()
+        self.app.press("ctrl+,")
+        until((home / "checking").exists, "the check", said=self.app.output)
+        done = len((home / "checked").read_text()) if (home / "checked").exists() else 0
+        self.app.press("End", "k", "BackSpace", "Return")
+        self.wait(lambda s: len(s["rows"]) == 5, "the account gone")
+        (home / "slow").unlink()
+        until(lambda: len((home / "checked").read_text()) >= done + 2, "Google asked anew")
+        self.app.state(200)
+        self.assertEqual(len(self.look()["rows"]), 5)
+
+    def test_which_account(self):
+        both = [{"name": n, "address": a, "state": "signed_in", "calendars": 1} for n, a in (("one", "a@example.com"), ("two", "a@example.com"), ("bare", ""))]
+        (self.app.home / "accounts.json").write_text(json.dumps(both))
+        self.app.press("Escape", "ctrl+,")
+        self.wait(lambda s: [r["title"] for r in s["rows"]][3:6] == ["a@example.com (one)", "a@example.com (two)", "bare"], "their names")
 
     def test_accounts(self):
         s = self.look()

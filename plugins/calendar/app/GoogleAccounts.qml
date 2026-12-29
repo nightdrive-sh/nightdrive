@@ -17,13 +17,19 @@ AppSettingsSection {
     signal changed()                        // the accounts were read: a row may be gone
     title: "Google accounts"
 
-    function load() { quick.running = true }
+    // A check under way began with the accounts as they were: its answer is dropped and Google asked anew
+    function load() { if (check.running) check.again = true; quick.read() }
+    // Its address, and its name in calendars.conf where that doesn't tell which it is
+    function called(a) {
+        return !a.address ? a.name : accounts.filter(b => b.address === a.address).length > 1 ? a.address + " (" + a.name + ")" : a.address
+    }
     // The account of a row of Settings, asked about; false on another row
     function removeAt(row) {
         if (!row || !row.account) return false
-        if (!row.busy) removeAsked(row.account)
+        if (!row.busy) ask(row.account)
         return true
     }
+    function ask(a) { removeAsked(Object.assign({}, a, { called: called(a) })) }
     function parse(text) { try { accounts = JSON.parse(text) } catch (e) {} changed() }
     // How the account stands, and what to do about it
     function said(a) {
@@ -37,15 +43,22 @@ AppSettingsSection {
         return "Signed in. " + (a.calendars === 1 ? "1 calendar." : a.calendars + " calendars.")
     }
 
-    Process {
+    // One asked while it runs runs once more after, and only the last answer counts
+    component Reader: Process {
+        property bool again: false
+        function read() { if (running) again = true; else running = true }
+        function next() { if (again && !running) { again = false; running = true } }
+        onExited: Qt.callLater(next)
+    }
+    Reader {
         id: quick
         command: [root.app.command, "google", "--json"]
-        stdout: StdioCollector { onStreamFinished: { root.parse(text); if (root.accounts.length) check.running = true } }
+        stdout: StdioCollector { onStreamFinished: { if (quick.again) return; root.parse(text); if (root.accounts.length) check.read() } }
     }
-    Process {
+    Reader {
         id: check
         command: [root.app.command, "google", "--check", "--json"]
-        stdout: StdioCollector { onStreamFinished: root.parse(text) }
+        stdout: StdioCollector { onStreamFinished: if (!check.again) root.parse(text) }
     }
     Connections {
         target: root.signIn
@@ -62,7 +75,7 @@ AppSettingsSection {
             readonly property bool busy: root.signIn.name === modelData
             readonly property bool out: account.state === "expired" || account.state === "signed_out"
             c: root.c
-            glyph: "circle-user"; title: account.address
+            glyph: "circle-user"; title: root.called(account)
             tone: busy ? "" : out ? "bad" : account.state === "unknown" ? "warn" : ""
             note: root.said(account)
             // Off until there is a page to open, rather than hidden: a second ⏎ would press Cancel
@@ -71,7 +84,7 @@ AppSettingsSection {
             AppButton { c: root.c; visible: row.busy; label: "Cancel"; onClicked: root.signIn.cancel() }
             AppButton { c: root.c; visible: !row.busy; enabled: !root.signIn.busy; strong: row.out; glyph: "log-in"
                         label: row.account.state === "signed_out" ? "Sign in" : "Sign in again"; onClicked: root.signIn.start(row.account.name, []) }
-            AppButton { c: root.c; visible: !row.busy; quiet: true; glyph: "trash-2"; label: "Remove"; cap: "⌫"; onClicked: root.removeAsked(row.account) }
+            AppButton { c: root.c; visible: !row.busy; quiet: true; glyph: "trash-2"; label: "Remove"; cap: "⌫"; onClicked: root.ask(row.account) }
         }
     }
     AppSettingsRow {

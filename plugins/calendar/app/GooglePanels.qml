@@ -42,7 +42,7 @@ Item {
         behind: root.behind
         c: root.win.look
         visible: false
-        question: "Remove " + (account.address || "") + "?"
+        question: "Remove " + (account.called || "") + "?"
         detail: "Its calendars are removed from this computer. They stay in Google Calendar, and you can add the account again."
         action: "Remove"
         onAnswered: ok => {
@@ -56,7 +56,7 @@ Item {
         stderr: StdioCollector { id: removeErrors }
         onExited: code => {
             root.win.reload()
-            root.win.say(code === 0 ? "Removed " + googleRemove.account.address : removeErrors.text.trim().split("\n").pop(), false, code !== 0)
+            root.win.say(code === 0 ? "Removed " + googleRemove.account.called : removeErrors.text.trim().split("\n").pop(), false, code !== 0)
         }
     }
 }
