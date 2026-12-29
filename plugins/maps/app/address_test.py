@@ -102,7 +102,7 @@ class Address(unittest.TestCase):
         self.assertEqual(self.where(app)["asking"], "")
         app.press("Return")
         self.asks(app, "work")
-        app.press("Escape", "ctrl+,", "h")
+        app.press("Escape", "ctrl+,", "Return")
         self.asks(app, "home")          # and from the settings
 
     def test_a_home_there_is_opened_at_and_not_asked_for(self):

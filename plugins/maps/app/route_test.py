@@ -135,7 +135,7 @@ class Route(unittest.TestCase):
     def test_the_settings(self):
         app = self.open()
         app.call("maps", "openSettings")
-        app.press("m", "m", "m", "u", "u", "Escape")            # on foot, in miles
+        app.press("j", "j", "l", "l", "l", "j", "l", "l", "Escape")         # past the addresses: on foot, in miles
         kept = app.home / ".config/nightdrive/settings/maps.json"
         app.until(lambda s: kept.is_file() and json.loads(kept.read_text()) == {"homeAsked": True, "mode": "foot", "units": "miles"})
         app.press("4", "R", "Escape", "Tab", "k", "Return")

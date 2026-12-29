@@ -16,7 +16,7 @@ For an electric car it shows Finland's [charging points](#charging-points): thei
 
 ## Home and Work
 
-The first time, Maps asks where you live and where you work. `Esc` skips a question, and it isn't asked again. You can add or change an address later from the top of the sidebar or in ⌘, (`h`, `w`).
+The first time, Maps asks where you live and where you work. `Esc` skips a question, and it isn't asked again. You can add or change an address later from the top of the sidebar or in ⌘,.
 
 - They come first in the sidebar, and a route's empty end offers them. The search and `maps route home work` know them as *home* or *koti*, *work* or *työ*.
 - `⇧H` is the route home, from the open place or one you choose.
@@ -81,7 +81,7 @@ The empty search (`/`) has a button for each kind: restaurants, cafes, petrol st
 `⇧L`, or the locate button, moves the map to where the computer is. It is read once for each press, not followed, and goes off the map in 10 minutes.
 
 - **On the Wi-Fi of one of your [Locations](../../docs/reminders.md#locations)** that has an address or a centre, that is where you are: the dot has the Location's name, and nothing is sent anywhere.
-- **Elsewhere** it is looked up with [GeoClue](https://gitlab.freedesktop.org/geoclue/geoclue), Fedora's location service. It sends the names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, to BeaconDB (or the service set in `/etc/geoclue`), which sees your address on the net too. Maps asks you before the first time, and ⌘, (`l`) changes the answer, on all your computers.
+- **Elsewhere** it is looked up with [GeoClue](https://gitlab.freedesktop.org/geoclue/geoclue), Fedora's location service. It sends the names and ids of the Wi-Fi networks around you, and with a mobile modem its cell, to BeaconDB (or the service set in `/etc/geoclue`), which sees your address on the net too. Maps asks you before the first time, and ⌘, › Find my location changes the answer, on all your computers.
 - The circle is as wide as the answer is sure of. Known only to kilometres, as without Wi-Fi or where BeaconDB doesn't know the networks, it has no dot, and a card says so.
 - It isn't kept: Maps opens next where the map was before, and Recents don't have it. A route's empty *From* offers *My location*, and that route goes to Valhalla, its answer to the cache, as any.
 - `maps where` tells it in the terminal (`--json` for scripts).

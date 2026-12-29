@@ -2,158 +2,101 @@ import QtQuick
 import qs
 import qs.kit
 
-// Maps' settings (⌘, or `maps settings`): Home's and Work's address, the user's electric car, how a route begins, the units, which charging points show
-// and whether where this computer is may be looked up.
-// Saved as each is changed (Prefs; the addresses are Places, asked by HomeWorkCard; the car's numbers CarPanel).
-AppPanel {
+// Maps' settings (⌘,, `maps settings`), one page of the kit's AppSettings: Home's and Work's address, how a route begins and its units, the
+// user's electric car and which charging points show, and whether where this computer is may be looked up. Each is saved as it is changed
+// (Prefs); the addresses are Places, asked by HomeWorkCard, and the car's numbers CarPanel's.
+AppSettings {
     id: p
     required property QtObject favourites
     signal closed()
     signal addressAsked(string which)
     signal carAsked()
     visible: false
-    cardWidth: Math.min(500, parent ? parent.width - 32 : 500)
-    spacing: 20
-    readonly property var modes: [""].concat(Prefs.modes)
-    readonly property var units: ["", "km", "miles"]
-    function open() { visible = true; forceActiveFocus() }
+    function open() { visible = true }
     function close() { visible = false; closed() }
-    function next(list, now) { return list[(list.indexOf(now) + 1) % list.length] }
-    onOutsideTapped: close()
-    Keys.onPressed: e => {
-        const held = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Comma && held) close()
-        else if (held || e.modifiers & Qt.AltModifier) return
-        else if (e.text === "m") Prefs.setMode(next(modes, Prefs.mode))
-        else if (e.text === "p") Prefs.setPower(next(Prefs.powers, Prefs.power))
-        else if (e.text === "c") Prefs.setPlug(next(Prefs.plugs, Prefs.plug))
-        else if (e.text === "u") Prefs.setUnits(next(units, Prefs.units))
-        else if (e.text === "h") addressAsked("home")
-        else if (e.text === "w") addressAsked("work")
-        else if (e.text === "y") carAsked()
-        else if (e.text === "l") Prefs.setLocate(Prefs.locate !== true)
-        else return
-        e.accepted = true
-    }
+    onCloseAsked: close()
+    // The car's button has its letter on it. Home's and Work's have none: h is ← here, as in every app's settings
+    keys: e => { if (e.text !== "y" || e.modifiers) return false; carAsked(); return true }
 
-    component Name: Text { textFormat: Text.PlainText; color: p.c.text; font.family: p.c.font; font.pixelSize: Theme.size.body }
-
-    Text { text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-    Column {
-        width: parent.width
-        spacing: 8
+    AppSettingsSection {
+        c: p.c; title: "Addresses"
         Repeater {
             model: p.favourites.kinds
-            delegate: Item {
+            AppSettingsRow {
                 id: row
                 required property var modelData
                 readonly property var its: p.favourites.usual(modelData.which)
-                width: parent.width; height: change.height
-                Row {
-                    id: label
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-                    Name { anchors.verticalCenter: parent.verticalCenter; text: row.modelData.name }
-                    KeyCap { c: p.c; keys: row.modelData.which[0] }
-                }
-                Name {
-                    anchors { left: label.right; leftMargin: 14; right: change.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                    elide: Text.ElideRight
-                    text: !row.its ? "Not set" : row.its.brief || row.its.lat.toFixed(5) + ", " + row.its.lng.toFixed(5)
-                    color: p.c.dim
-                }
-                AppButton {
-                    id: change
-                    anchors.right: parent.right
-                    c: p.c; label: row.its ? "Change" : "Add address"
-                    onClicked: p.addressAsked(row.modelData.which)
-                }
+                c: p.c
+                glyph: modelData.glyph; title: modelData.name
+                note: !its ? "Not set" : its.brief || its.lat.toFixed(5) + ", " + its.lng.toFixed(5)
+                AppButton { c: p.c; label: row.its ? "Change" : "Add address"; onClicked: p.addressAsked(row.modelData.which) }
             }
         }
     }
-    Item {
-        width: parent.width; height: other.height
-        Row {
-            id: mine
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 8
-            Name { anchors.verticalCenter: parent.verticalCenter; text: "Your electric car" }
-            KeyCap { c: p.c; keys: "y" }
-        }
-        Name {
-            anchors { left: mine.right; leftMargin: 14; right: other.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-            elide: Text.ElideRight
-            text: Prefs.car ? Prefs.car.name : "None"
-            color: p.c.dim
-        }
-        AppButton {
-            id: other
-            anchors.right: parent.right
-            c: p.c; label: Prefs.car ? "Change" : "Add car"
-            tip: Prefs.car ? "" : "A route then tells the charge on arrival"; tipAlign: "right"
-            onClicked: p.carAsked()
-        }
-    }
-    Column {
-        z: 2
-        width: parent.width
-        spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Default travel mode" } KeyCap { c: p.c; keys: "m" } }
-        AppSegments {
+    AppSettingsSection {
+        c: p.c; title: "Routes"
+        AppSettingsRow {
             c: p.c
-            options: [{ label: "Last used" }, { label: "Car" }, { label: "Bike" }, { label: "Walk" }]
-            current: p.modes.indexOf(Prefs.mode)
-            onPicked: i => Prefs.setMode(p.modes[i])
+            glyph: "route"; title: "Default travel mode"
+            note: "How a new route starts."
+            AppSettingsChoice {
+                c: p.c
+                options: [{ id: "", name: "Last used" }, { id: "car", name: "Car" }, { id: "bike", name: "Bike" }, { id: "foot", name: "Walk" }]
+                value: Prefs.mode
+                onChosen: id => Prefs.setMode(id)
+            }
         }
-    }
-    Column {
-        z: 1
-        width: parent.width
-        spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Distances" } KeyCap { c: p.c; keys: "u" } }
-        AppSegments {
+        AppSettingsRow {
             c: p.c
-            options: [{ label: "Same as region", tip: (Prefs.regionImperial ? "Miles" : "Kilometres") + ", from Settings › Region" }, { label: "Kilometres" }, { label: "Miles" }]
-            current: p.units.indexOf(Prefs.units)
-            onPicked: i => Prefs.setUnits(p.units[i])
+            glyph: "ruler"; title: "Distances"
+            note: Prefs.units ? "" : (Prefs.regionImperial ? "Miles" : "Kilometres") + ", from Settings › Region."
+            AppSettingsChoice {
+                c: p.c
+                options: [{ id: "", name: "Same as region" }, { id: "km", name: "Kilometres" }, { id: "miles", name: "Miles" }]
+                value: Prefs.units
+                onChosen: id => Prefs.setUnits(id)
+            }
         }
     }
-    Column {
-        width: parent.width
-        spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Minimum charging power" } KeyCap { c: p.c; keys: "p" } }
-        AppSegments {
+    AppSettingsSection {
+        c: p.c; title: "Charging"
+        AppSettingsRow {
             c: p.c
-            options: [{ label: "Any" }, { label: "50 kW" }, { label: "150 kW" }]
-            current: Prefs.powers.indexOf(Prefs.power)
-            onPicked: i => Prefs.setPower(Prefs.powers[i])
+            glyph: "car"; title: "Your electric car"
+            note: Prefs.car ? Prefs.car.name : "Add it to see the charge left on arrival."
+            AppButton { c: p.c; label: Prefs.car ? "Change" : "Add car"; cap: "y"; onClicked: p.carAsked() }
         }
-    }
-    Column {
-        width: parent.width
-        spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Plug type" } KeyCap { c: p.c; keys: "c" } }
-        AppSegments {
+        AppSettingsRow {
             c: p.c
-            options: Prefs.plugs.map((plug, i) => ({ label: ["Any", "CCS", "Type 2", "CHAdeMO"][i], tip: plug && Prefs.car && Prefs.car.plug === plug ? "Your car's" : "" }))
-            current: Prefs.plugs.indexOf(Prefs.plug)
-            onPicked: i => Prefs.setPlug(Prefs.plugs[i])
+            glyph: "zap"; title: "Minimum charging power"
+            note: "Which charging points the map shows."
+            AppSettingsChoice {
+                c: p.c
+                options: Prefs.powers.map(kw => ({ id: String(kw), name: kw ? kw + " kW" : "Any" }))
+                value: String(Prefs.power)
+                onChosen: id => Prefs.setPower(Number(id))
+            }
         }
-    }
-    Column {
-        width: parent.width
-        spacing: 8
-        Row { spacing: 8; Name { anchors.verticalCenter: parent.verticalCenter; text: "Allow Maps to find my location" } KeyCap { c: p.c; keys: "l" } }
-        AppSegments {
+        AppSettingsRow {
             c: p.c
-            options: [{ label: "On", tip: "When you ask, the names and IDs of nearby Wi-Fi networks are sent to an outside service" }, { label: "Off", tip: "Works only on Wi-Fi linked to an address, such as home" }]
-            current: Prefs.locate === true ? 0 : Prefs.locate === false ? 1 : -1
-            onPicked: i => Prefs.setLocate(i === 0)
+            glyph: "plug"; title: "Plug type"
+            note: "Which charging points the map shows."
+            AppSettingsChoice {
+                c: p.c
+                options: Prefs.plugs.map((plug, i) => ({ id: plug, name: ["Any", "CCS", "Type 2", "CHAdeMO"][i], detail: plug && Prefs.car && Prefs.car.plug === plug ? "Your car’s" : "" }))
+                value: Prefs.plug
+                onChosen: id => Prefs.setPlug(id)
+            }
         }
     }
-    AppButton {
-        c: p.c; large: true; panelAnswer: true
-        glyph: "x"; label: "Close"; cap: "Esc"
-        onClicked: p.close()
+    AppSettingsSection {
+        c: p.c; title: "Location"
+        // What is sent, and that it goes to someone else, is always in sight here, as turning it on answers HereAsk's question too
+        AppSettingsRow {
+            c: p.c
+            glyph: "locate-fixed"; title: "Find my location"
+            note: "When you ask, the names and IDs of nearby Wi\u2011Fi networks are sent to an outside service. Nothing is sent on Wi\u2011Fi linked to an address, such as home."
+            AppSettingsSwitch { c: p.c; on: Prefs.locate === true; onToggled: Prefs.setLocate(Prefs.locate !== true) }
+        }
     }
 }
