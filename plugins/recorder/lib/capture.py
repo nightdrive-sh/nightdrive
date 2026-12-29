@@ -291,7 +291,7 @@ def save(name=None):
 
 
 def transcribe_saved(out):
-    """Settings' "Transcribe when saved" (on unless turned off): the saved recording goes to transcribe.py at once, when
+    """Settings' "Transcribe new recordings automatically" (on unless turned off): the saved recording goes to transcribe.py at once, when
     Voxtype and the model are there; out["transcribing"] is its job. Without them the recording is saved all the same,
     and the window's Settings says what to install."""
     saved = out.get("saved")

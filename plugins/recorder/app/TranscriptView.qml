@@ -68,13 +68,13 @@ Item {
                 font.family: tv.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                 color: tv.c.text
             }
-            // The model in use, in sight: a click opens Settings to pick the other one
+            // The quality in use, in sight: a click opens Settings to pick another
             AppBarButton {
                 c: tv.c
                 glyph: "settings"
                 label: (tv.store.models[tv.store.config.model] || {}).label || ""
                 compact: tv.compact
-                tip: "The model: Settings"
+                tip: "Transcription quality: Settings"
                 keys: "⌘,"
                 onClicked: tv.openSettings()
             }

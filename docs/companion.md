@@ -161,7 +161,7 @@ The tile has the day's events: today's (all-day first, past ones dimmed), then t
 - **Recorder:** with [Recorder](../plugins/recorder/README.md), record an idea on the device and read it as text a minute later.
   - In the iOS app: *Record*, then *Pause* (*Go on*) and *Save*. It goes on with the screen locked; a phone call pauses it.
   - A saved recording (AAC, about half a megabyte a minute) goes to the [Hub](hub.md), or with no Hub straight to the computer. Made offline, it waits and goes when it can.
-  - A computer with Recorder transcribes it (*Transcribe when saved*), and the transcript comes back to every device.
+  - A computer with Recorder transcribes it (*Transcribe new recordings automatically*), and the transcript comes back to every device.
   - The list shows each one's length, where it is (*Waiting to send*, *Transcribing*) and its first words. A transcript opens beside the list on an iPad; tap a paragraph's time to play from there, *Copy* to copy it.
   - In a browser the view only lists and reads the computer's recordings.
 - **Podcasts:** with [Podcasts](../plugins/podcasts/README.md), the same podcasts, *Up Next* and places as in its window on the computer.

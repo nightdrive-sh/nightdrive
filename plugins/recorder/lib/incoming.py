@@ -2,7 +2,7 @@
 """Recordings made on the phone or tablet with Companion (#5511), taken into Recorder: each waits as AAC in INCOMING,
 DEVICE/NAME.m4a (the Hub's `recorder-in` collection brings it, config/hub/lib/recorder_in_rule.py, or Companion's server
 puts it there when there is no Hub), and becomes NAME.wav in the recordings' folder, as Recorder writes its own (48 kHz
-mono 16-bit), then transcribed when Settings › Transcribe when saved is on.
+mono 16-bit), then transcribed when Settings › Transcribe new recordings automatically is on.
 
     incoming.py import [--json]           take in every recording waiting (what the Hub's sync starts after a pull)
     incoming.py put [--json] DEVICE NAME SIZE   one of SIZE bytes from stdin (Companion's POST /api/recorder/upload),

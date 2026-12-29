@@ -200,6 +200,9 @@ class Transcribe(unittest.TestCase):
                       self.py("transcribe.py", "start", "Talk", ok=False))
         check = self.py("voxtype.py", "check")
         self.assertEqual((check["parakeet"]["ready"], check["whisper"]["ready"]), (False, True))
+        # The window's words, without the command: README.md has it
+        self.assertEqual(check["parakeet"]["missing"],
+                         "Fast transcription isn't downloaded yet. See Recorder in Nightdrive's documentation.")
         self.assertEqual(self.status(), [])
 
     def test_unknown_recording_is_refused(self):

@@ -27,15 +27,16 @@ MODELS = DATA_HOME / "voxtype/models"
 BIN_DIR = Path(os.environ.get("RECORDER_VOXTYPE_DIR") or Path.home() / ".local/bin")
 POST_PROCESS = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "voxtype/post-process"
 FFMPEG = os.environ.get("RECORDER_FFMPEG", "ffmpeg")
-DOCS = "Nightdrive's docs › Dictation"
-
+# label and about are the window's words, for someone who doesn't know the models: their names are in README.md
 ENGINES = {
     "parakeet": {"program": "voxtype-onnx", "engine": "parakeet", "model": "parakeet-tdt-0.6b-v3-int8",
-                 "file": "parakeet-tdt-0.6b-v3-int8", "label": "Fast", "about": "Parakeet: finds the language itself"},
+                 "file": "parakeet-tdt-0.6b-v3-int8", "label": "Fast",
+                 "about": "An hour of audio takes a few minutes. The language is detected automatically."},
     "medium": {"program": "voxtype", "engine": "whisper", "model": "medium", "file": "ggml-medium.bin",
-               "label": "Medium", "about": "Whisper medium: nearly as exact, a third faster"},
+               "label": "Better", "about": "Almost as accurate, and faster than Best."},
     "whisper": {"program": "voxtype", "engine": "whisper", "model": "large-v3-turbo",
-                "file": "ggml-large-v3-turbo.bin", "label": "More exact", "about": "Whisper large-v3-turbo: about as long as the recording"},
+                "file": "ggml-large-v3-turbo.bin", "label": "Best",
+                "about": "Most accurate. Takes about as long as the recording."},
 }
 
 # Where a piece is cut: at the quietest moment between CUT_MIN and CUT_MAX seconds from the last cut (the longest
@@ -62,21 +63,31 @@ def program(name):
     return shutil.which(name)
 
 
-def missing(model):
-    """What the model still needs, in plain words with the command to run, or None when it is ready."""
+def needs(model):
+    """(what the model still needs, in plain words for the window, the command that gets it or ""), or None when it is
+    ready."""
     e = ENGINES[model]
     if not program(e["program"]):
-        return f"Transcribing needs Voxtype's {e['program']} in ~/.local/bin: see {DOCS}."
+        # Another quality may work already: then only this one isn't there
+        what = f"{e['label']} transcription" if any(program(o["program"]) for o in ENGINES.values()) else "Transcription"
+        return f"{what} isn't installed yet. See Dictation in Nightdrive's documentation.", ""
     if not (MODELS / e["file"]).exists():
-        return f"Transcribing needs the {e['model']} model: {e['program']} setup --download --model {e['model']}"
+        return (f"{e['label']} transcription isn't downloaded yet. See Recorder in Nightdrive's documentation.",
+                f"{e['program']} setup --download --model {e['model']}")
     return None
 
 
+def missing(model):
+    """The same as one line for a terminal, with the command to run; None when it is ready."""
+    need = needs(model)
+    return need and " To download it: ".join(filter(None, need))
+
+
 def check(model=None):
-    """{model: {label, about, ready, missing}} for both, or the one asked for."""
+    """{model: {label, about, ready, missing}} for all, or the one asked for."""
     names = [model] if model else list(ENGINES)
-    return {m: {"label": ENGINES[m]["label"], "about": ENGINES[m]["about"], "ready": not missing(m),
-                "missing": missing(m)} for m in names}
+    return {m: {"label": ENGINES[m]["label"], "about": ENGINES[m]["about"], "ready": not needs(m),
+                "missing": (needs(m) or (None,))[0]} for m in names}
 
 
 def silences(path):
@@ -176,7 +187,7 @@ def main(argv):
         print(json.dumps(out))
     else:
         for m, v in out.items():
-            print(f"{m}: {'ready' if v['ready'] else v['missing']}")
+            print(f"{m} ({v['label']}): {missing(m) or 'ready'}")
     return 0
 
 

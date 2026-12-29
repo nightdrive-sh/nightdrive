@@ -8,7 +8,7 @@ You talk, Recorder records. Pause and go on whenever you like, and it is still o
 
 Its launcher row opens it, and Launcher › Settings › Apps › App shortcuts gives it a Hyper key of your own ([App shortcuts](../../docs/desktop.md#app-shortcuts)); Hyper R is Reader's. It shows the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile, and again the strip. When it isn't recording, the level listens to the microphone only while the window has the keyboard.
 
-Recordings are saved in `~/Recordings` (Settings › the folder), each as one WAV (48 kHz mono), however often it was paused.
+Recordings are saved in `~/Recordings` (Settings › Save recordings in), each as one WAV (48 kHz mono), however often it was paused.
 
 | Key | What it does |
 | --- | --- |
@@ -23,7 +23,7 @@ Recordings are saved in `~/Recordings` (Settings › the folder), each as one WA
 | `e` | Export it beside the WAV: MP3 (128 kbps), M4A (AAC), FLAC or Opus; marked ones each beside their own WAV, in the format picked |
 | `o` | Show it in Files |
 | `t` | Transcribe it, or stop transcribing (the transcript before it stays) |
-| ⌘, | Settings (also the model's name over the transcript): the folder, the transcription model and Whisper's language, transcribing when saved |
+| ⌘, | Settings (also the quality's name over the transcript): the folder, automatic transcription, its quality and the spoken language |
 | `d`, `Delete` or ⌘⌫ | To the trash; ⌘Z puts it back (and undoes a rename) |
 | `?` | Every key |
 | Mouse back, or two fingers to the left on the touchpad | Narrow window: back to the recordings |
@@ -34,19 +34,28 @@ After a restart, an update or a crash Recorder opens on the same recording, paus
 
 ## Transcripts
 
-A saved recording is transcribed at once (Settings › Transcribe when saved), offline with Voxtype's models, into `NAME.txt` beside it: a paragraph for
+A saved recording is transcribed at once (Settings › Transcribe new recordings automatically), offline with Voxtype's models, into `NAME.txt` beside it: a paragraph for
 each minute or so, cut where you paused, each with its time (`[01:30]`); a click on the time plays it from there. It
 runs in the background with the window closed, one recording at a time, and goes through your own corrections as
-dictation does (Dictation › Your own corrections).
+dictation does (`~/.config/voxtype/post-process`, [Your own corrections](../../docs/dictation.md#your-own-corrections)).
 
-| Model | |
+| Transcription quality | Its model |
 | --- | --- |
-| Fast (default) | Parakeet int8 (`voxtype-onnx`): an hour in a few minutes; it finds the language itself |
-| Medium | Whisper medium (`voxtype`): nearly as exact, in about two thirds of the recording's length |
-| More exact | Whisper large-v3-turbo (`voxtype`): about as long as the recording takes (M2 Max CPU); Finnish, English or Auto |
+| Fast (default) | Parakeet int8 (`voxtype-onnx`): an hour in a few minutes; it finds the language itself and can't be told it |
+| Better | Whisper medium (`voxtype`): almost as accurate as Best, in about two thirds of the recording's length |
+| Best | Whisper large-v3-turbo (`voxtype`): about as long as the recording takes (M2 Max CPU) |
 
-All three are Voxtype's, installed by hand as for Dictation (the docs); Settings says what is missing. Whisper's
-models: `voxtype setup --download --model medium` (or `large-v3-turbo`).
+Better and Best take the spoken language from Settings: Finnish, English, or detected automatically, which is slower and
+may guess wrong.
+
+All three are Voxtype's, installed by hand as for [Dictation](../../docs/dictation.md); Settings says when one is missing, and
+`recorder models` with the command that downloads it:
+
+```sh
+voxtype-onnx setup --download --model parakeet-tdt-0.6b-v3-int8   # Fast
+voxtype setup --download --model medium                           # Better
+voxtype setup --download --model large-v3-turbo                   # Best
+```
 
 While a recording is made or paused, the top bar shows a sound wave and the time: a click pauses or goes on, a right click saves, a middle click opens the window.
 
@@ -63,7 +72,7 @@ recording goes in pieces, and one cut off goes on where it was. One being made, 
 [Companion](../../docs/companion.md)'s Recorder records on the phone or iPad (Nightdrive's iOS app), with the screen
 locked too. A saved recording comes here through the Hub, or with no Hub straight from the phone while Companion is on,
 and is taken in as one of your recordings, named by its day, time and device (*2026-12-20 09.14 iPhone 3f2a*): converted to
-Recorder's WAV and transcribed when *Transcribe when saved* is on. The transcript goes back to the phone. Taking it in
+Recorder's WAV and transcribed when *Transcribe new recordings automatically* is on. The transcript goes back to the phone. Taking it in
 needs `ffmpeg` (`sudo dnf install ffmpeg-free`); one that couldn't be is tried again at the next sync, or with
 `recorder import` (by itself every 15 minutes while one waits). With the Hub, one of your computers with Recorder takes
 it in, the first to claim it there; the others leave it to that one. A recording of more than about two hours doesn't
@@ -94,7 +103,7 @@ In Settings › Claude › Access, the Recorder row lets Claude list your record
 | `recorder import` | Take in the recordings from the phone that wait (the Hub's sync does it by itself) |
 | `recorder models` | The transcription models, and what each still needs |
 | `recorder headsets` | The Bluetooth headsets to record from: `--mic` takes their card (`bluez_card.…`) |
-| `recorder config [KEY VALUE]` | The settings: `folder`, `mic` (a node name, empty for the default), `model`, `language`, `transcribe_on_save` |
+| `recorder config [KEY VALUE]` | The settings: `folder`, `mic` (a node name, empty for the default), `model` (`parakeet`, `medium`, `whisper`: Fast, Better, Best), `language` (`auto`, `fi`, `en`), `transcribe_on_save` |
 
 Each takes `--json`; after `--` every word is a name (`recorder trash -- -x`). A saved name is never overwritten: the new one is `NAME (2)`, and a new name can't begin with `--`. If a recording is cut off (a crash, a power cut), the next `recorder` command saves what it had as `NAME (recovered)`. `RECORDINGS_DIR` points the commands at another folder.
 

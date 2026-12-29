@@ -11,7 +11,7 @@
         "seconds": "how long it is",
         "kind": "audio (a microphone recording)",
         "recovered": "true when it came back after a crash",
-        "transcribing": "true when it is being transcribed now (Settings › Transcribe when saved)",
+        "transcribing": "true when it is being transcribed now (Settings › Transcribe new recordings automatically)",
         "from": "computer, or phone for one recorded in Companion"
       },
       "examples": [
@@ -53,7 +53,7 @@
       "name": "recording.transcribed",
       "kind": "event",
       "area": "recorder",
-      "summary": "A recording's transcript was written (NAME.txt beside its WAV), after a save with Transcribe when saved or Transcribe in the window. The text is in the file, not in the signal.",
+      "summary": "A recording's transcript was written (NAME.txt beside its WAV), after a save (Settings › Transcribe new recordings automatically) or Transcribe in the window. The text is in the file, not in the signal.",
       "data": {
         "path": "the WAV",
         "name": "its name, as the recorder tools take it",

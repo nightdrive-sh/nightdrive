@@ -32,7 +32,7 @@ QtObject {
             Shared.line("delete", "To the trash (marked: all of them)"),
             Shared.line("undo", "Undo a rename or the trash")] },
         { title: "Window", keys: [
-            Shared.line("settings", "Settings: folder, transcription model and language"),
+            Shared.line("settings", "Settings: folder, transcription quality and language"),
             Shared.line("help"),
             Shared.line("quit", "Quit (a recording goes on: the top bar's icon)")] }
     ]

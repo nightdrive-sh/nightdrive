@@ -2,125 +2,72 @@ import QtQuick
 import qs
 import qs.kit
 
-// Recorder's settings (⌘, or `recorder settings`): the folder recordings go to, the transcription's model (Fast:
-// Parakeet, More exact: Whisper large-v3-turbo) and Whisper's language, and whether a saved recording is transcribed at
-// once. Each change is saved as it is made (`recorder config KEY VALUE`, Store.setConfig), the folder on ⏎ or when the
-// panel closes. A model that isn't installed says what to install (docs/dictation.md), selectable to copy.
-// Kit parts in today's style, as Files' Print panel (#4927, #4973): the folder's key a cap, the missing model an AppNote,
-// and Close (Esc) as the kit's answers are rather than an esc cap alone in the header.
-AppPanel {
+// Recorder's settings (⌘, or `recorder settings`), one page of the kit's AppSettings: the folder recordings go to, whether a new one is
+// transcribed at once, how well (settings.py's model) and the language spoken. Each change is saved as it is made (`recorder config KEY
+// VALUE`, Store.setConfig). What the models are called and need installed is in README.md, not here; one that isn't installed says so.
+AppSettings {
     id: p
     required property var store
     signal closed()
     visible: false
-    cardWidth: Math.min(520, parent ? parent.width - 32 : 520)
-    spacing: 18
+    onCloseAsked: close()
 
     readonly property var conf: store.config
-    readonly property var modelKeys: ["parakeet", "medium", "whisper"]
-    readonly property var languageKeys: ["fi", "en", "auto"]
     readonly property var picked: store.models[conf.model] || {}
-    readonly property bool whisper: conf.model === "whisper" || conf.model === "medium"   // they take a language
 
-    function open() { store.readSettings(); folder.text = conf.folder || "~/Recordings"; visible = true; forceActiveFocus() }
-    function saveFolder() {
-        const f = folder.text.trim() || "~/Recordings"
-        if (f !== conf.folder) store.setConfig("folder", f)
-    }
-    function close() { saveFolder(); visible = false; closed() }
-    function pickModel(i) { store.setConfig("model", modelKeys[i]) }
-    function pickLanguage(i) { store.setConfig("language", languageKeys[i]) }
+    function open() { store.readSettings(); visible = true }
+    function close() { forceActiveFocus(); visible = false; closed() }     // the keys leave the folder's field first, which saves it
 
-    onOutsideTapped: close()
-    Keys.onPressed: e => {
-        const k = e.key
-        if (k === Qt.Key_Escape || (k === Qt.Key_Comma && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)))) close()
-        else if (e.text === "m") pickModel((Math.max(0, modelKeys.indexOf(conf.model)) + 1) % modelKeys.length)
-        else if (e.text === "l" && p.whisper) pickLanguage((languageKeys.indexOf(conf.language) + 1) % 3)
-        else if (e.text === "t") store.setConfig("transcribe_on_save", !conf.transcribe_on_save)
-        else if (e.text === "f") { folder.input.forceActiveFocus(); folder.input.selectAll() }
-        else return
-        e.accepted = true
-    }
-
-    Text { text: "Settings"; color: p.c.title; font.family: p.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-
-    // Where recordings go: NAME.wav, its transcript and exports beside it
-    AppField {
-        id: folder
-        width: parent.width
+    AppSettingsSection {
         c: p.c
-        label: "Folder"
-        cap: "f"
-        onAccepted: { p.saveFolder(); p.forceActiveFocus() }
-        onEscaped: { folder.text = p.conf.folder; p.forceActiveFocus() }
-    }
-
-    // z: the segments' tips hang down over the rows after them
-    Column {
-        z: 2
-        width: parent.width
-        spacing: 8
-        Text { text: "Transcription"; color: p.c.text; font.family: p.c.font; font.pixelSize: Theme.size.body }
-        AppSegments {
-            z: 1
+        AppSettingsRow {
             c: p.c
-            options: p.modelKeys.map(m => ({ label: (p.store.models[m] || {}).label || m, tip: (p.store.models[m] || {}).about || "", keys: "m" }))
-            current: Math.max(0, p.modelKeys.indexOf(p.conf.model))
-            onPicked: i => p.pickModel(i)
+            glyph: "folder"; title: "Save recordings in"
+            below: AppSettingsField {
+                id: folder
+                c: p.c
+                value: p.conf.folder || "~/Recordings"
+                valid: text.trim() !== ""
+                onSaved: text => { const f = text.trim(); if (f !== value) p.store.setConfig("folder", f); else folder.text = value }
+            }
         }
-        Text {
-            width: parent.width; wrapMode: Text.Wrap
-            text: ({ whisper: "Whisper large-v3-turbo: the most exact, but takes about as long as the recording.",
-                     medium: "Whisper medium: nearly as exact, in about two thirds of the recording's length." })[p.conf.model]
-                  || "Parakeet: an hour in a few minutes, and it finds the language itself."
-            color: p.c.faint; font.family: p.c.font; font.pixelSize: Theme.size.caption
-        }
-        AppNote {
-            width: parent.width
+        AppSettingsRow {
             c: p.c
-            closable: false
-            selectable: true
-            text: p.picked.missing || ""
+            glyph: "captions"; title: "Transcribe new recordings automatically"
+            note: "Transcripts are saved next to the recording as text files."
+            AppSettingsSwitch { c: p.c; on: !!p.conf.transcribe_on_save; onToggled: p.store.setConfig("transcribe_on_save", !on) }
         }
-    }
-
-    // Parakeet can't be told the language; Whisper can, and guesses worse on its own
-    Column {
-        z: 1
-        visible: p.whisper
-        width: parent.width
-        spacing: 8
-        Text { text: "Whisper's language"; color: p.c.text; font.family: p.c.font; font.pixelSize: Theme.size.body }
-        AppSegments {
+        AppSettingsRow {
             c: p.c
-            options: [{ label: "Finnish", keys: "l" }, { label: "English", keys: "l" }, { label: "Auto", tip: "Whisper guesses: slower, and may guess wrong", keys: "l" }]
-            current: Math.max(0, p.languageKeys.indexOf(p.conf.language))
-            onPicked: i => p.pickLanguage(i)
+            glyph: "gauge"; title: "Transcription quality"
+            tone: p.picked.missing ? "warn" : ""
+            note: p.picked.about || ""
+            AppSettingsChoice {
+                c: p.c
+                options: ["parakeet", "medium", "whisper"].map(m => ({ id: m, name: (p.store.models[m] || {}).label || m }))
+                value: p.conf.model || ""
+                onChosen: id => p.store.setConfig("model", id)
+            }
+            below: AppNote {
+                x: 33; width: parent.width - x
+                c: p.c
+                tone: Theme.caution; glyph: "circle-alert"
+                closable: false; selectable: true
+                text: p.picked.missing || ""
+            }
         }
-    }
-
-    Row {
-        spacing: 10
-        AppCheck {
+        // Fast can't be told the language; the others can, and guess worse on their own
+        AppSettingsRow {
+            visible: p.conf.model === "whisper" || p.conf.model === "medium"
             c: p.c
-            label: "Transcribe when saved"
-            on: !!p.conf.transcribe_on_save
-            // The click turned on itself: the setting is the truth from here on
-            onToggled: { p.store.setConfig("transcribe_on_save", on); on = Qt.binding(() => !!p.conf.transcribe_on_save) }
+            glyph: "languages"; title: "Spoken language"
+            note: "Transcription is faster and more accurate when you choose the language."
+            AppSettingsChoice {
+                c: p.c
+                options: [{ id: "auto", name: "Detect automatically" }, { id: "fi", name: "Finnish" }, { id: "en", name: "English" }]
+                value: p.conf.language || ""
+                onChosen: id => p.store.setConfig("language", id)
+            }
         }
-        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: p.c; keys: "t" }
-    }
-
-    Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
-        text: "Transcripts go beside the recording as NAME.txt, through your own corrections as dictation is (~/.config/voxtype/post-process)."
-        color: p.c.faint; font.family: p.c.font; font.pixelSize: Theme.size.caption
-    }
-
-    AppButton {
-        c: p.c; large: true; panelAnswer: true
-        glyph: "x"; label: "Close"; cap: "Esc"
-        onClicked: p.close()
     }
 }
