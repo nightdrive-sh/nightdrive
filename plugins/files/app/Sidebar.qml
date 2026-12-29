@@ -23,7 +23,7 @@ AppSidebar {
             c: root.c
             glyph: "settings"; glyphColor: root.c.faint
             tip: "Settings"; keys: "⌘,"; tipAlign: "right"
-            onClicked: root.app.showSettings = true
+            onClicked: root.app.openSettings()
         }
     ]
 

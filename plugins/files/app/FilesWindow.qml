@@ -72,6 +72,8 @@ FloatingWindow {
     readonly property var settings: manager.settings
     function setting(key, value) { manager.setting(key, value) }
     property bool showSettings: false
+    // Not over another panel or a question: closing them would take the keys to the list, which that one holds back (#6254)
+    function openSettings() { if (content.enabled) showSettings = true }
     readonly property bool compact: settings.layout === "compact"
     readonly property int rowHeight: compact ? 30 : 40     // FileRow's; normal is near Nautilus's, easy to click
 

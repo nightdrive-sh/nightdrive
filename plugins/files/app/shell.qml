@@ -169,7 +169,7 @@ ShellRoot {
         function openSettings(): void {       // the kit's `files settings`
             const all = instances.instances
             const w = shell.last || all[all.length - 1]
-            if (w) w.showSettings = true
+            if (w) w.openSettings()
         }
         // The window last active as a list, grid or columns, as t turns it (for tests and screenshots)
         function setView(view: string): void {

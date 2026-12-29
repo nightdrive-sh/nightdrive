@@ -40,7 +40,7 @@ AppKeys {
         undo: () => win.undo(),
         claude: () => win.turnClaude(),
         sidebar: () => win.sidebarChoice = !win.sidebarShown,
-        settings: () => win.showSettings = !win.showSettings,
+        settings: () => { if (win.showSettings) win.showSettings = false; else win.openSettings() },
         quit: () => win.manager.quit(true)
     })
     does: Object.assign({
