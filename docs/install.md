@@ -123,10 +123,10 @@ new display or another scale, `config/splash/install.sh` draws it anew.
 On Aurora three wrong passwords stop the boot at a text screen: hold the power button and start again. A disk that the
 Secure Enclave opens asks without a limit, and says when it needs the recovery key or a passphrase instead.
 
-With `autologin` the login screen asks for yours. When they are the same, the
-second one is left out: the desktop opens straight away, with the keyring and Touch ID. A disk password of its own, or a
-disk opened without one (a TPM, a recovery key), leaves the login screen as it is. Locking, sleep and logging out always
-ask for the password.
+With `autologin` the login screen asks for yours. When they are the same, the second one is left out: the desktop opens
+straight away with the startup sound, the keyring and Touch ID. After a disk password of its own the login screen asks
+`USER PASSWORD?`. A disk opened without a password (a TPM) leaves the login screen as it is. Locking, sleep and logging
+out always ask for the password.
 
 ## What stays manual
 

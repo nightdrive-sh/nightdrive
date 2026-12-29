@@ -273,7 +273,7 @@ class Installed(unittest.TestCase):
     def test_the_greeter_gets_every_part(self):
         """A file of the login view that install.sh doesn't copy leaves the greeter without it"""
         installs = (HERE / "install.sh").read_text()
-        for name in ("LoginView.qml", "NightdriveLogo.qml", "FingerIcon.qml", "FocusedScreen.qml"):
+        for name in ("LoginView.qml", "NightdriveLogo.qml", "FingerIcon.qml", "FocusedScreen.qml", "startup-sound.sh"):
             self.assertIn('"$here/%s"' % name, installs)
 
 
