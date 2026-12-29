@@ -1,0 +1,156 @@
+"""Photos from iCloud by themselves: when a run goes, when it waits, and what the user is told (lib/icloud/auto.py, tell.py, units.py)"""
+import json
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from cloud import units as cloud_units  # noqa: E402
+from icloud import auto, session, tell, units  # noqa: E402
+from icloud_case import DAY, Case  # noqa: E402
+
+HOUR = 3600
+
+
+class When(Case):
+    def test_only_when_it_is_on_and_the_network_is_fit(self):
+        self.auto()                                     # nothing set up: nothing, and no failure
+        self.begin()
+        self.icloud.add("IMG_1.HEIC")
+        self.auto()
+        self.assertEqual(self.icloud.asked, [])
+        self.photos("auto", "on")
+        self.online = False
+        self.auto()
+        self.online, self.metered = True, True
+        self.auto()
+        self.assertEqual(self.icloud.asked, [])
+        self.metered = False
+        self.auto()
+        self.assertEqual(len(self.files()), 1)
+        self.assertEqual(self.photos("status")["last"]["photos"], 1)
+
+    def test_a_phones_network_midway_ends_it_and_it_hasnt_failed(self):
+        self.begin(auto_=True)
+        first = self.icloud.add("IMG_1.HEIC", "2027-01-11 12:00")
+        self.icloud.add("IMG_2.HEIC")
+        self.icloud.broken[first, "original"] = lambda: setattr(self, "metered", True)
+        with mock.patch.object(auto, "ASK", 0):
+            self.auto()
+        self.assertEqual(self.files(), ["iCloud/2027/01/IMG_1.HEIC"])
+        self.assertNotIn("stop", auto.state())
+        self.metered = False
+        self.auto()
+        self.assertEqual(len(self.files()), 2)
+
+    def test_setup_again_keeps_the_choice(self):
+        self.begin(auto_=True)
+        self.photos("setup", "--all")
+        self.assertTrue(self.photos("status")["auto"])
+
+    def test_a_computer_that_only_looks_at_anothers_cloud(self):
+        p = self.home / ".config/nightdrive/photos-cloud.json"
+        p.parent.mkdir(parents=True)
+        p.write_text(json.dumps({str(self.top): {"remote": "box:Photos", "id": "0" * 32, "reads": True, "host": "other"}}))
+        self.signed_in()
+        for command in (("setup", "--all"), ("signin", "--stdin"), ("fetch",)):
+            self.assertEqual(self.photos(*command, ok=False)["error"]["kind"], "writer")
+
+
+class Told(Case):
+    def test_an_expired_session_is_told_of_once(self):
+        self.begin(auto_=True)
+        self.icloud.add("IMG_1.HEIC")
+        self.icloud.broken["open"] = "signin"
+        for _ in range(30):
+            self.auto()
+            self.now += HOUR
+        self.assertEqual([topic for topic, _ in self.said], ["signin"])
+        self.assertEqual(self.icloud.asked, ["open"] * 2)               # once a day whether it is taken again, which asks for no code
+        self.assertEqual(self.photos("status")["signed"], "expired")
+        self.icloud.broken = {}
+        auto.signed()
+        self.auto()
+        self.assertEqual((len(self.files()), self.photos("status")["signed"]), (1, "yes"))
+
+    def test_expiring_in_the_middle(self):
+        self.begin(auto_=True)
+        self.icloud.broken["page"] = "signin"
+        self.auto()
+        self.assertEqual([topic for topic, _ in self.said], ["signin"])
+
+    def test_a_day_of_failures_is_told_of_once_until_it_goes_well(self):
+        self.begin(auto_=True)
+        self.icloud.broken["open"] = "network"
+        for _ in range(23):
+            self.auto()
+            self.now += HOUR
+        self.assertEqual(self.said, [])
+        for _ in range(40):
+            self.auto()
+            self.now += HOUR
+        self.assertEqual([topic for topic, _ in self.said], ["error"])
+        self.assertLess(len(self.icloud.asked), 16)                     # less often each time
+        self.assertEqual(self.photos("status")["trouble"]["kind"], "network")
+        self.icloud.broken = {}
+        self.now += DAY
+        self.auto()
+        self.assertIsNone(self.photos("status")["trouble"])
+
+    def test_a_photo_that_never_comes(self):
+        self.begin(auto_=True)
+        id = self.icloud.add("IMG_1.HEIC")
+        self.icloud.add("IMG_2.HEIC")
+        self.icloud.broken[id, "original"] = "part"
+        for _ in range(60):
+            self.auto()
+            self.now += HOUR
+        self.assertEqual([(topic, d["count"]) for topic, d in self.said], [("error", 1)])
+        self.assertIn("IMG_1.HEIC", self.said[0][1]["text"])
+        self.assertEqual(self.files(), ["iCloud/2027/01/IMG_2.HEIC"])
+
+    def test_what_the_user_saw_isnt_told_again(self):
+        self.begin(auto_=True)
+        self.icloud.broken["open"] = "signin"
+        self.assertEqual(self.photos("fetch", ok=False)["error"]["kind"], "signin")
+        self.now += 2 * DAY
+        self.auto()
+        self.assertEqual(self.said, [])
+
+    def test_the_signals_are_in_the_catalogue(self):
+        known = {s["name"]: s["data"].keys() for s in json.loads((Path(__file__).resolve().parents[1] / "signals.json").read_text())["signals"]}
+        tell.signin(self.now)
+        tell.error(self.now, "why", 1)
+        for topic, data in self.said:
+            self.assertEqual(data.keys(), known[f"photos.icloud.{topic}"])
+
+
+class Timer(Case):
+    def test_follows_the_choice_and_the_session(self):
+        did = []
+        with mock.patch.object(cloud_units, "own_home", return_value=True), mock.patch.object(cloud_units, "_systemctl", lambda *a: did.append(a[0])):
+            self.begin()
+            self.photos("auto")
+            self.assertEqual(did, ["disable"])
+            self.photos("auto", "on")
+            self.assertEqual(did[1:], ["link", "enable"])
+            self.photos("signout")
+            self.assertEqual(did[3:], ["disable"])
+        self.assertFalse(session.folder().exists())
+        self.assertEqual([self.photos("status")[k] for k in ("signed", "auto", "setUp")], ["no", False, True])
+
+    def test_never_from_a_throwaway_home(self):
+        with mock.patch.object(cloud_units, "_systemctl", side_effect=AssertionError("the user's units")):
+            self.begin(auto_=True)
+            units.follow()
+
+    def test_the_units_name_what_there_is(self):
+        folder = Path(__file__).resolve().parents[1] / "systemd"
+        self.assertIn("photos icloud fetch --auto", (folder / f"{units.UNIT}.service").read_text())
+        self.assertTrue(os.path.exists(folder / f"{units.UNIT}.timer"))
+
+
+if __name__ == "__main__":
+    unittest.main()

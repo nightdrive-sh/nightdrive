@@ -162,6 +162,7 @@ themselves.
 | VNC Display: `~/.config/nightdrive/vnc-display/` | the devices paired with this machine, and its key |
 | Backup: `backup.conf`, `backup-excludes.txt` | each machine backs up its own disk |
 | Photos Cloud: `photos-cloud.json` | one machine writes a library's cloud, the others only look at it |
+| Photos from iCloud: `photos-icloud.json` | one machine fetches them, and its session with Apple is its own |
 | Claude: `claude-leads`, `mcp-install.json` | the sessions running here; where Nightdrive is installed |
 | The update channel | the branch of this machine's checkout |
 

@@ -1,0 +1,15 @@
+# Photos' fetches from iCloud by themselves (plugins/photos, lib/icloud/auto.py): photos added there since the last time, to
+# ~/Pictures/iCloud. It ends at once when there is no network for it, and may take days the first time when everything is wanted. It never
+# signs in: when Apple asks for that, or nothing has come for a day, Photos tells it itself; a failure here is a fault in the program.
+[Unit]
+Description=Nightdrive Photos: fetch new photos from iCloud
+OnFailure=nightdrive-unit-failed@%n.service
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/photos icloud fetch --auto
+# `photos icloud auto off` and signout end one under way so
+SuccessExitStatus=SIGTERM
+Nice=10
+IOSchedulingClass=idle

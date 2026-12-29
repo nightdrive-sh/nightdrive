@@ -14,6 +14,7 @@ APP_IPC=photos
 . "$QS_DIR/kit/app.sh"
 TRASH_TIMER=nightdrive-photos-trash.timer               # systemd/: what is deleted goes for good after 30 days
 CLOUD_TIMER=nightdrive-photos-cloud.timer               # new photos to the cloud; lib/cloud/units.py turns it on
+ICLOUD_TIMER=nightdrive-photos-icloud.timer             # new photos from iCloud; lib/icloud/units.py turns it on
 
 # Photos among the desktop's apps, and its Trash's clean-up
 install_app() {
@@ -21,12 +22,15 @@ install_app() {
   # By its path in the folder: a unit disabled before has lost its link
   systemctl --user enable --now "$APP_DIR/systemd/$TRASH_TIMER"
   "$APP_DIR/lib/photos.py" cloud auto >/dev/null || true       # its uploads again, when Photos Cloud is set up
+  "$APP_DIR/lib/photos.py" icloud auto >/dev/null || true      # and its fetches, when they were on
 }
 
 # Takes Photos out of the desktop's apps; the photos stay, and so does the cache, which it would only make again
 uninstall_app() {
   app_command quit >/dev/null 2>&1 || true
-  systemctl --user disable --now "$TRASH_TIMER" "$CLOUD_TIMER" 2>/dev/null || true
+  systemctl --user disable --now "$TRASH_TIMER" "$CLOUD_TIMER" "$ICLOUD_TIMER" 2>/dev/null || true
+  # Its session opens the Apple account's iCloud data, so it doesn't stay behind; nor does the program that used it
+  "$APP_DIR/lib/photos.py" icloud signout --program >/dev/null || true
   entry_remove nightdrive-photos
   echo "Photos is out of your apps; your photos stay where they are, and so does its Trash (.photos-trash beside them).
 Originals that are only in Photos Cloud stay there: photos cloud fetch --all brings them here first."
@@ -72,6 +76,13 @@ Usage: photos [command]
     cloud rebuild        make the lost record of what the cloud has again
     cloud show           its details in the window
     cloud start RUN      upload, verify or rebuild on its own, which goes on when the terminal is closed
+  icloud             new photos from iCloud Photos, without a Mac: how that stands; and its
+    icloud signin        to an Apple account: its password, which isn't saved, and the code Apple shows on your devices
+    icloud setup --since YYYY-MM-DD   what comes: photos added to iCloud from that day on, or --all; to iCloud/YEAR/MONTH in the library
+    icloud fetch         fetch what is new: your own library and the Shared Library, not shared albums; --dry-run only lists it (with
+                         --since or --all before it is set up). Nothing in iCloud is changed, and what you delete here doesn't come again
+    icloud auto on|off   whether that is done by itself, once an hour (off at first)
+    icloud signout       remove the session from this computer; --program icloudpd too, by which it is read
   watch              stay and print a JSON line at each change in the library (the window's)
   install            Photos among the desktop's apps (the installer)
   uninstall          take it out again (your photos stay)
@@ -88,7 +99,7 @@ USAGE
 
 [[ "$*" == "cloud show" ]] && { open_ready; ipc openCloud; exit; }      # its details in the window (a notification's Open)
 case ${1:-open} in
-  timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper|cloud) exec "$APP_DIR/lib/photos.py" "$@" ;;
+  timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper|cloud|icloud) exec "$APP_DIR/lib/photos.py" "$@" ;;
   help|-h|--help) usage ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;

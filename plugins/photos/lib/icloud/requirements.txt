@@ -1,0 +1,16 @@
+# What apple.py runs on, installed by install.py with --require-hashes --no-deps: exactly these files, and nothing they would ask for.
+# Left out of what icloudpd asks for: its web server (Flask, waitress), keyring, where it would save the password (apple.py puts an empty
+# one in its place), and what only its command uses. The -any files: the platforms' own have a built program in them, no library.
+# After changing a version: check.py --test plugins/photos/lib/icloud_real_test.py, as its first lines tell.
+# 1.37.1 is to have #1586 (no sign-in tried again by itself after one that failed); apple.py sees to that itself, so 1.37.0 does till then.
+icloudpd==1.37.0 --hash=sha256:743dd598872c7a73cbb72796fb1cc99b71f6582801125f2ce308461923aa4fc5
+requests==2.34.2 --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0
+urllib3==2.8.0 --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
+certifi==2026.10.23 --hash=sha256:e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1
+charset-normalizer==3.5.3 --hash=sha256:96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132
+idna==3.22 --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
+srp==1.0.22 --hash=sha256:35aa8af053285a35683eb37182dcb2e46dbd85c7075d28e139f200d6bf16ea43
+six==1.17.0 --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274
+pytz==2026.5 --hash=sha256:e658af3757f9e26a9d25dd2aff38335acd92bc9104f890a894b2c1ba28311b03
+tzlocal==5.4.5 --hash=sha256:ecab534f6d65d9deb4c4ea52c121ab6dd5958e9b878e71dcb102578269752454
+typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8

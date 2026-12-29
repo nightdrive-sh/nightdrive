@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves 
 import cloud.cmds  # noqa: E402
 import cloud.pictures  # noqa: E402
 import commands  # noqa: E402
+import icloud.cmds  # noqa: E402
 import index  # noqa: E402
 import library  # noqa: E402
 import query  # noqa: E402
@@ -148,6 +149,7 @@ def parser():
             s.add_argument("--background", action="store_true")
     commands.add(sub)
     cloud.cmds.add(sub)
+    icloud.cmds.add(sub)
     return p
 
 
