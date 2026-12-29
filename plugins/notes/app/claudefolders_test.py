@@ -21,9 +21,24 @@ HANDS = r'''
                 const row = path => all(nav, []).find(i => i.modelData && i.modelData.path === path && i.countInset !== undefined)
                 const words = text => top().find(i => i.text === text && i.visible)
                 const click = (i, button) => events.mouseClick(i, i.width / 2, i.height / 2, button || Qt.LeftButton, Qt.NoModifier, -1)
-                const menu = path => then(() => row(path), () => click(row(path), Qt.RightButton))
-                const pick = () => then(() => words("Claude: full access"), () => click(words("Claude: full access")))
+                // Clicked only once a frame has been drawn with it, as for a person. A menu's words are there the moment
+                // it opens but get their places in the next frame: a step 2 ms after the opening clicked where the row
+                // wasn't yet, and nothing was picked (#6229). afterAnimating comes before a frame's layout, so the
+                // second one after the item was first seen tells that a whole frame has had it
+                let frames = 0
+                const press = (find, button) => {
+                    let seen = -1
+                    then(() => {
+                        if (!find()) { seen = -1; return false }
+                        if (seen < 0) seen = frames
+                        nav.Window.window.requestUpdate()       // nothing else may need drawing any more
+                        return frames >= seen + 2
+                    }, () => click(find(), button))
+                }
+                const menu = path => press(() => row(path), Qt.RightButton)
+                const pick = () => press(() => words("Claude: full access"))
                 win.width = 1300
+                then(() => nav.Window.window, () => nav.Window.window.afterAnimating.connect(() => frames++))
                 // A Claude, on a machine without one too: only once the window's own question is answered, as a late no
                 // would take the switch away again (#6166)
                 then(() => claude.canInfo.can !== undefined, () => { claude.canArgs = []; claude.can = true })
@@ -46,7 +61,8 @@ class Sidebar(unittest.TestCase):
         out, access = self.play('''
             menu("Shared"); pick()
             then(() => words("Allow"), () => { out.asked = !!words("Let Claude use Shared without asking?")
-                                               out.before = freeFolders.paths.length; click(words("Allow")) })
+                                               out.before = freeFolders.paths.length })
+            press(() => words("Allow"))
             then(() => freeFolders.paths.length, () => { out.given = freeFolders.paths; out.marked = [row("Shared").free, row("Shared/Topics").free, row("Work").free] })
             menu("Shared/Topics")
             then(() => words("Comes from Shared, the folder above"), () => {})
@@ -86,10 +102,10 @@ class Sidebar(unittest.TestCase):
     def test_what_it_writes_and_a_no(self):
         out, access = self.play('''
             menu("Work"); pick()
-            then(() => words("Cancel"), () => click(words("Cancel")))
+            press(() => words("Cancel"))
             then(() => !words("Cancel"), () => { out.after = freeFolders.paths.length })
             menu("Shared"); pick()
-            then(() => words("Allow"), () => click(words("Allow")))
+            press(() => words("Allow"))
             then(() => freeFolders.paths.length, () => {})''')
         self.assertEqual(out, {"after": 0})
         self.assertEqual(access["options"], {"notes": {"folders": ["Shared"]}})
