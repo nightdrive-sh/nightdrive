@@ -27,9 +27,10 @@ class CutOff(unittest.TestCase):
     def setUp(self):
         self.m = Mail()
         self.addCleanup(self.m.close)
-        # Says that the filing has begun, before it is held back
-        notmuch = self.m.bin / "notmuch"
-        notmuch.write_text(notmuch.read_text().replace("here=", f'echo "$1" >> {self.m.dir}/ran\nhere=', 1))
+        # Says that the filing has begun, once it knows how long it is held back: said before, quick() could take the
+        # time away first on a slow machine, and nothing was held (#6214)
+        self.m.stub("notmuch", '#!/bin/bash\nheld=$(cat "$(dirname "$0")/$1.slow" 2>/dev/null)\n'
+                    f'echo "$1" >> {self.m.dir}/ran\nsleep "${{held:-0}}"\nexec {shutil.which("notmuch")} "$@"\n')
         self.m.start()
         self.m.js(NEW)
 
@@ -134,6 +135,22 @@ class CutOff(unittest.TestCase):
         self.begun(SAVE, 3)
         self.m.js(THROW)
         self.drafts("First, and more")
+
+    def test_esc_twice_on_a_saved_message(self):
+        """Esc closes and saves one the user has saved. The second of two pressed while Mail was busy comes to the window
+        already closed, and saved it again beside the first (#6214): in CI, where AutoSave got in before the test."""
+        self.saved(KEEP)
+        self.write("First, and more")
+        self.begun(SAVE, 3)
+        self.m.js(THROW)
+        self.drafts("First, and more")
+
+    def test_sent_twice(self):
+        """Ctrl+Enter pressed twice while Mail was busy sends one message."""
+        self.m.js(SEND.replace("; 0", "; ") + SEND)
+        self.m.wait(lambda: self.m.smtp.got, "it never went")
+        self.drafts()
+        self.assertEqual(self.m.smtp.began, 1)
 
     def test_reload_during_a_save_and_killed(self):
         """The save goes on over both, so nobody is needed to take the copy before away."""

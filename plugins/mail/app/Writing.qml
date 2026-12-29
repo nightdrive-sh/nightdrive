@@ -184,7 +184,10 @@ QtObject {
     function sendMail(f) { leave("send", f) }
     // The outbox has the message on disk before its window is gone, and starts on it once a save under way has answered:
     // it replaces the newest copy in Drafts, not the one before it.
+    // Once per opening (done): a key pressed twice while Mail was busy reaches the window after the first has closed it, as
+    // Qt still hands it its keys, and the message was sent twice, or left two drafts (#6214).
     function leave(what, f) {
+        if (composeWin.done) return
         const id = outbox.add(what, f, composer.heading, composer.replyId, composer.forwardId)
         composeWin.done = true; composeWin.visible = false
         autosave.after(copy => outbox.start(id, copy))
@@ -194,6 +197,7 @@ QtObject {
     // saves in order, so it is the newest copy). One closed as it was saved or opened isn't written again: a draft made
     // in another app stays as that app wrote it (#4711).
     function saveDraft(f, close) {
+        if (composeWin.done) return         // a second key, as in leave()
         if (close) {
             if (!f.draft_id || composer.copies.length || autosave.gone || autosave.busy || autosave.snap() !== autosave.saved) { leave("save", f); return }
             composeWin.done = true; composeWin.visible = false
@@ -226,6 +230,7 @@ QtObject {
 
     // Esc twice, or closing with nothing written: what was written goes, with its copy saved while writing.
     function dismissCompose() {
+        if (composeWin.done) return
         // Its copies, also one of a save under way or whose answer never came (a reload). What the user saved stays: ⌘S's,
         // or the one a save while writing has put in its place since
         const auto = composer.copies.every(c => c.auto) && (composer.draftId === "" || composer.autoSaved)
