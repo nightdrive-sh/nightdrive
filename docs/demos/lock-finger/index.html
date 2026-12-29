@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The lock screen's finger: an icon that lights up in place of "OR TOUCH ID" (#6230)</title>
+<!--
+  A design demo for the lock screen (config/greeter/LoginView.qml): Lucide's fingerprint under the password while the
+  reader waits for a finger, in place of the text. Three ways:
+    a   dim; the right finger draws its lines light from the bottom up, and the lock opens
+    b   a, and while it waits it slowly lightens and dims
+    c   as it appears its lines are drawn light one by one, and stay so; the right finger makes it glow
+  The strip at the bottom: the way, the state (waiting, the right finger, a wrong one, too many), icon / icon and text /
+  the text as it is now, the size, and a quarter of the speed. The right finger opens the lock 250 ms after the touch, at
+  most, and the desk shows for a moment.
+  Keys: 1-3 the way, Space the right finger, M a wrong one, T too many, W waiting again, L what is shown, S slow, H hides
+  the strip. In the address: ?way=b &show=both &size=32 &state=lit|miss|locked &bare (no strip)
+  Files: lock.css the lock and the strip, finger.css the icon's motions, demo.js the states and the controls.
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="lock.css">
+<link rel="stylesheet" href="finger.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="lock">
+  <div id="stage">
+    <div id="logo">Nightdrive</div>
+    <div id="error"></div>
+    <div id="label">PASSWORD?</div>
+    <div id="cursor"></div>
+    <div id="finger"></div>
+  </div>
+</div>
+<div id="strip"></div>
+<script src="demo.js"></script>
+</body>
+</html>
