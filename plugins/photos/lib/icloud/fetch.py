@@ -14,6 +14,7 @@ import shutil
 from pathlib import Path
 
 import acts
+import library
 import moves
 
 from . import Stop, clock, here, names, same
@@ -181,7 +182,7 @@ class Run:
         if not missing:
             self.got["known"] += bool(found)
             return
-        perhaps = {part: at for part in missing if (at := self.here.perhaps(p, part))}
+        perhaps = {part: at for part in missing if (at := self.here.perhaps(p, part, new[part]))}
         size = sum(new[part]["size"] for part in missing)
         if self.dry:
             self.sums |= {(new[part]["sum"], new[part]["size"]) for part in missing if new[part]["sum"]}
@@ -227,7 +228,7 @@ class Run:
             for part, at in perhaps.items():
                 if had := next((f for f in at if same.picture(ready[part], os.path.join(self.root, f))), None):
                     ready.pop(part).unlink()
-                    self.ledger.put(zone, p["id"], part, p["parts"][part], had, "dated")
+                    self.ledger.put(zone, p["id"], part, p["parts"][part], had, "trash" if library.in_trash(had) else "dated")
             if ready:
                 self._place(zone, p, ready, again, beside)
             return list(ready)

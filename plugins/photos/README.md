@@ -65,7 +65,7 @@ From then on:
 - **New photos** are looked for every 30 minutes (`photos icloud every 15` or `60` for another time), whether Photos is open or not (`nightdrive-photos-icloud.timer`), and when you open Photos. They wait while this computer is offline or the network is metered (`⌘R` downloads them anyway).
 - **`⌘R`** downloads them at once, and then uploads what is new to Photos Cloud. Without photos from iCloud it only uploads.
 - **What was downloaded** goes to Photos Cloud at once, when automatic uploads are on.
-- **What you have already** from iCloud, brought by another tool too, isn't downloaded beside itself. When only its picture can tell whether an edit is the one you have, it is downloaded and compared first, and kept if it is another (`--dry-run` marks these).
+- **What you have already** from iCloud, brought by another tool too, isn't downloaded beside itself. When only its picture can tell whether an edit is the one you have, it is downloaded and compared first, and kept if it is another (`--dry-run` marks these) or if yours is only in Photos Cloud.
 - **iCloud is only read.** Nothing there is changed or deleted, and what you delete there stays here.
 - **Each photo is downloaded once.** One you delete or move here isn't downloaded again, nor is one that is here already.
 - **Edits:** a photo edited on the phone within 30 days of being added comes as `IMG_1_edited` beside the original. A Live Photo's video comes too.

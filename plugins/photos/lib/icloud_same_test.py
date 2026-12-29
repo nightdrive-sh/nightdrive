@@ -18,13 +18,13 @@ except Exception:       # the skip says it
     P = None
 
 
-def drawn(quality=95, spot=False, size=(1200, 900)):
-    """A picture's JPEG; spot: with a small thing painted over"""
+def drawn(quality=95, spot=0, size=(4000, 3000), more=0):
+    """A picture's JPEG; spot: with a small thing painted over, as much brighter; more: all of it brighter"""
     pb = P.Pixbuf.new(P.Colorspace.RGB, False, 8, *size)
     for n in range(12):
-        pb.new_subpixbuf(n * 100, 0, 100, size[1]).fill((n * 20 << 24) + (120 << 16) + (250 - n * 20 << 8))
+        pb.new_subpixbuf(n * 330, 0, 370, size[1]).fill((n * 20 + more << 24) + (120 + more << 16) + (230 - n * 20 + more << 8))
     if spot:
-        pb.new_subpixbuf(510, 400, 24, 24).fill(0xffffffff)
+        pb.new_subpixbuf(1710, 1400, 24, 24).fill((100 + spot << 24) + (120 + spot << 16) + (130 + spot << 8))
     return bytes(pb.save_to_bufferv("jpeg", ["quality"], [str(quality)])[1])
 
 
@@ -89,10 +89,10 @@ class Retold(Case):
 class Compared(Case):
     """By the picture: iCloud's HEIC of an edit that is a JPEG here, though named .heic"""
 
-    def edit(self, here, there):
+    def edit(self, here, there, folder=MONTH):
         self.begin()
         self.add(f"{MONTH}/IMG_1.HEIC", b"still", TAKEN)
-        self.add(f"{MONTH}/IMG_1_edited.heic", here, TAKEN)
+        self.add(f"{folder}/IMG_1_edited.heic", here, TAKEN)
         return self.icloud.add("IMG_1.HEIC", parts={"original": (HEIC, b"still"), "edited": (HEIC, there)})
 
     def test_the_same_picture_isnt_put_beside(self):
@@ -104,16 +104,26 @@ class Compared(Case):
         self.assertEqual(self.files(), [f"{MONTH}/IMG_1.HEIC", f"{MONTH}/IMG_1_edited.heic"])
         self.assertEqual(self.icloud.fetched(), [(id, "edited")])
         self.assertEqual((self.fetch()["photos"], self.icloud.fetched()), (0, []))      # once is enough
-        self.icloud.put(id, "edited", HEIC, drawn(80, spot=True))
+        self.icloud.put(id, "edited", HEIC, drawn(80, spot=20))
         self.assertEqual(self.fetch()["photos"], 1)
 
     def test_an_edit_made_since_comes(self):
-        for there in (drawn(80, spot=True), drawn(80, size=(1200, 880)), b"can't be drawn"):
+        for there in (drawn(90, spot=12), drawn(90, more=1), drawn(90, size=(4000, 2990)), b"can't be drawn"):
             with self.subTest(len(there)):
                 self.setUp()
                 id = self.edit(drawn(95), there)
                 self.assertEqual(self.fetch()["photos"], 1)
                 self.assertEqual(self.tree()[f"{MONTH}/IMG_1_{id[:8]}_edited.heic"], there)
+
+    def test_one_in_the_trash_is_compared_too(self):
+        self.edit(drawn(95), drawn(80), ".photos-trash/files")
+        self.assertEqual(self.fetch()["photos"], 0)
+        self.assertEqual(sorted(self.rows().values()), ["here", "trash"])
+
+    def test_one_that_is_a_heic_here_isnt_taken_for_it(self):
+        self.edit(b"\0\0\0\x18ftypheic", drawn(80))
+        self.assertEqual([f["compare"] for f in self.fetch("--dry-run")["files"]], [False])
+        self.assertEqual(self.fetch()["photos"], 1)
 
 
 if __name__ == "__main__":

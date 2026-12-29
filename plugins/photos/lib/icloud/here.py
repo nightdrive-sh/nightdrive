@@ -119,9 +119,16 @@ class Here:
                     return p, "dated"
         return None
 
-    def perhaps(self, photo, part):
-        """The files here that may be an edit find() didn't know, by their name and time: only its picture tells (same.py)"""
-        return [p for p in self._same_name(photo, part) if p in self.files and not library.in_trash(p)] if part == "edited" else []
+    def perhaps(self, photo, part, r):
+        """The files here that may be an edit find() didn't know: a JPEG by the name and time of one that is something else in iCloud. Only
+        its picture tells (same.py), so one that is only in Photos Cloud isn't among them, and the edit comes"""
+        def jpeg(p):
+            try:
+                with open(os.path.join(self.root, p), "rb") as f:
+                    return f.read(3) == b"\xff\xd8\xff"
+            except OSError:
+                return False
+        return [p for p in self._same_name(photo, part) if p in self.files and jpeg(p)] if part == "edited" and r["type"] != "public.jpeg" else []
 
     def _same_name(self, photo, part):
         """Where there is a file of a part's very name, in small or large letters (iCloud's .nef is .NEF here), and of its time"""

@@ -4,9 +4,11 @@ made since, so the pictures themselves are compared (#6279)"""
 import library
 import thumbs
 
-SIDE = 512      # px both are drawn at
-CELLS = 64      # and then this many squares each way, whose mean colours are compared
-MOST = 4        # of 255, that a square may differ. Of 60 such pairs the most was 2; a spot of 60 px retouched in 12 MP made 7 or more
+SIDE = 2048     # px both are drawn at
+CELLS = 256     # and then this many squares each way, whose mean colours are compared
+# How much of 255 a square may differ, and a colour over the whole picture. Of 60 such pairs of 12 MP the most were 5 and 0.06; a spot of
+# 20 px made 10 darker, as a faint blemish taken away is, gives 8, and the whole picture made one step brighter 1
+MOST, OVERALL = 6, 0.3
 
 
 def _cells(path):
@@ -27,4 +29,5 @@ def picture(a, b):
         (size, one), (other, two) = _cells(a), _cells(b)
     except (library.LibraryError, OSError, ValueError, TypeError, broken):
         return False
-    return size == other and all(abs(i - j) <= MOST for i, j in zip(one, two))
+    apart = [i - j for i, j in zip(one, two)]
+    return size == other and max(map(abs, apart)) <= MOST and all(abs(sum(apart[k::3])) <= OVERALL * CELLS ** 2 for k in range(3))
