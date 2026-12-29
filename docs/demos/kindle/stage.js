@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const WAYS = {
-  a: ["Front page", "suggested", `<p>The start answers “what now” in one look: the clock, the weather, the next event, the house, the top story and what plays. <b>Each thing is the door to its own view</b>, so the eye and the finger go to the same place. The five words at the foot are the same in every view, a tap from any to any.</p>
+  a: ["Front page", "picked", `<p>The start answers “what now” in one look: the clock, the weather, the next event, the house, the top story and what plays. <b>Each thing is the door to its own view</b>, so the eye and the finger go to the same place. The five words at the foot are the same in every view, a tap from any to any.</p>
     <p><b>Why this one:</b> it gives most for one look, and a device picked up now and then is mostly one look. Lists keep the page's full width, and the foot is only words, so nothing there has to be redrawn when a number changes.</p>
     <p><b>Its price:</b> the fullest page of the three, too small to read from across the room.</p>`],
   b: ["Thumb index", "", `<p>The start is a clock for the shelf, readable from across the room. The views are <b>tabs down the right edge</b>, where the thumb of the right hand already is, each with one number.</p>
