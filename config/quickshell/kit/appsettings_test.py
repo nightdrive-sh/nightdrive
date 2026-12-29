@@ -72,6 +72,7 @@ ShellRoot {
                 Repeater { model: 12; AppSettingsPick { required property int index; c: look; title: "Pick " + index; note: "Of twelve"; picked: win.many === "p" + index; onClicked: win.many = "p" + index } }
             }
         }
+        Window { id: other; width: 200; height: 100 }
         readonly property var named: ({ Down: Qt.Key_Down, Up: Qt.Key_Up, Left: Qt.Key_Left, Right: Qt.Key_Right, Tab: Qt.Key_Tab, Return: Qt.Key_Return, Escape: Qt.Key_Escape, Space: Qt.Key_Space, End: Qt.Key_End, Home: Qt.Key_Home })
         function keys(...all) { for (const k of all) named[k] ? events.keyClick(named[k], Qt.NoModifier, -1) : events.keyClickChar(k, Qt.NoModifier, -1) }
         function title(panel) { return panel.stop ? panel.stop.title || "numbers" : "" }
@@ -93,6 +94,9 @@ ShellRoot {
             ["field", () => keys("Return", "n", "e", "w"), () => [win.name, !one.activeFocus]],
             ["saved", () => keys("Return"), () => [win.name, one.activeFocus]],
             ["taken back", () => keys("Return", "x", "Escape"), () => [win.name, one.activeFocus, win.closed]],
+            ["another window", () => { keys("Return", "q"); other.visible = true; other.requestActivate() }, () => [win.name, kinds.field.text, kinds.field.input.activeFocus]],
+            ["back in the field", () => { other.visible = false; one.Window.window.requestActivate() }, () => [win.name, kinds.field.input.activeFocus]],
+            ["and taken back", () => keys("Escape"), () => [win.name, kinds.field.text, one.activeFocus]],
             ["left", () => keys("Return", "z", "Up"), () => [win.name, title(one)]],
             ["tab stays", () => keys("Tab"), () => one.aside],
             ["home", () => keys("Home"), () => title(one)],
@@ -177,6 +181,11 @@ class AppSettings(unittest.TestCase):
         self.assertEqual(self.said["a row gone"], "Field")
         self.assertEqual(self.said["taken back"], ["new", True, 0])
         self.assertEqual(self.said["left"], ["z", "Four"])
+
+    def test_another_window_is_not_leaving_a_field(self):
+        """Half a folder's path was saved as the user went to look the rest up (#6273)."""
+        self.assertEqual(self.said["another window"], ["new", "q", False])
+        self.is_(back_in_the_field=["new", True], and_taken_back=["new", "new", True])
 
     def test_several_pages(self):
         self.is_(pages=["first", "Switch", False, {"w": 860, "h": 500}], to_the_sidebar=["second", True], and_back=["numbers", False], numbers="third",

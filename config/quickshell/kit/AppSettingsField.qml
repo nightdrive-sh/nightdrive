@@ -16,6 +16,14 @@ AppField {
     Component.onCompleted: text = value
     onAccepted: if (valid) leave()
     onEscaped: { text = value; leave() }
-    // What isn't valid is taken back as the field is left
-    Connections { target: root.input; function onActiveFocusChanged() { if (!root.input.activeFocus) { root.keep(); if (!root.valid) root.text = root.value } } }
+    // What isn't valid is taken back as the field is left. Another window taking the keys isn't leaving it: what is half written waits for them
+    // to come back, unsaved. Qt then takes the focus from the window's contentItem, which going to another row doesn't
+    Connections {
+        target: root.input
+        function onActiveFocusChanged() {
+            if (root.input.activeFocus || root.Window.contentItem && !root.Window.contentItem.focus) return
+            root.keep()
+            if (!root.valid) root.text = root.value
+        }
+    }
 }

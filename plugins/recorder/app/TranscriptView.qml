@@ -42,6 +42,8 @@ Item {
     function toggle() {
         if (!rec) return
         if (working) store.cancelTranscript(rec.name)
+        // The window's words for it, not the command's own; read again, as it may have been installed since
+        else if (store.modelMissing) { store.failed(store.modelMissing); store.readSettings() }
         else store.transcribe(rec.name)
     }
 

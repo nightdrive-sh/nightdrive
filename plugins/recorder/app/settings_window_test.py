@@ -26,10 +26,15 @@ class Settings(unittest.TestCase):
             self.file = Path(env.get("XDG_CONFIG_HOME") or home / ".config") / "recorder/settings.json"
         self.app = appkeys.App(case.FOLDER, fill, stubs=case.STUBS, env=case.ENV)
         self.addCleanup(self.app.close)
-        self.app.until(lambda s: "Recording 4" in s["texts"])
+        self.shows(lambda s: "Recording 4" in s["texts"])
         self.app.press("ctrl+,")
         # The qualities' names come from `recorder models`
-        self.app.until(lambda s: FOLDER in s["texts"] and "Better" in s["texts"])
+        self.shows(lambda s: FOLDER in s["texts"] and "Better" in s["texts"])
+
+    def shows(self, test, why=None):
+        """until gives up without a word: the state it ended in is looked at"""
+        s = self.app.until(test, 15)
+        self.assertTrue(s and test(s), why or s.get("texts"))
 
     def kept(self, **want):
         def there(_):
@@ -38,7 +43,7 @@ class Settings(unittest.TestCase):
             except (OSError, ValueError):
                 return False
             return all(got[k] == v for k, v in want.items())
-        self.app.until(there)
+        self.shows(there, "settings.json has %s" % want)
 
     def test_each_row(self):
         self.assertNotIn(LANGUAGE, self.app.state()["texts"], "Fast finds the language itself")
@@ -46,19 +51,27 @@ class Settings(unittest.TestCase):
         self.kept(transcribe_on_save=False)
         self.app.press("Down", "Right")
         self.kept(model="medium")
-        self.app.until(lambda s: LANGUAGE in s["texts"])
+        self.shows(lambda s: LANGUAGE in s["texts"])
         self.app.press("Down", "Right")
         self.kept(model="medium", language="fi", transcribe_on_save=False)
         self.app.press("Escape")
-        self.app.until(lambda s: FOLDER not in s["texts"])
+        self.shows(lambda s: FOLDER not in s["texts"])
 
     def test_the_folder(self):
         self.app.press("Return", "End", "2", "Return")
         self.kept(folder="~/Recordings2")
         self.app.press("Return", "End", "3", "Escape")      # taken back
         self.app.press("Return", "End", "4", "ctrl+,")      # closed from the field: saved
-        self.app.until(lambda s: FOLDER not in s["texts"])
+        self.shows(lambda s: FOLDER not in s["texts"])
         self.kept(folder="~/Recordings24")
+
+    def test_t_without_the_model(self):
+        """What the window says is for its reader: no command, which the terminal has."""
+        self.app.press("Escape")
+        self.shows(lambda s: FOLDER not in s["texts"])
+        # The voxtype stand-in is the other qualities': only this one isn't there. Under Transcribe, and in the toast
+        texts = self.app.press("t")["texts"]
+        self.assertEqual(sum(t.startswith("Fast transcription isn't installed yet.") for t in texts), 2, texts)
 
 
 if __name__ == "__main__":
