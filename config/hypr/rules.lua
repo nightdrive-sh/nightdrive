@@ -60,8 +60,9 @@ hl.window_rule({
     size  = "monitor_w*0.85 monitor_h*0.85",
     center = true,
 })
--- Sushi sizes itself too small at scale 2 (a GTK3 bug, docs/known-issues.md), so it gets the size too; it briefly
--- flashes a zoomed frame as it opens, until Sushi 51 (GTK4)
+-- Nautilus's Space preview. Sushi 50 (Fedora 44, GTK3) sizes itself too small at scale 2, so it gets the size too, and
+-- flashes a zoomed frame as it opens (docs/known-issues.md). Sushi 51 (GTK4) does neither: without the size it opens at
+-- half the screen's width, so once Fedora 44 is gone the size is only a matter of taste (#6227)
 hl.window_rule({
     name  = "float-quicklook",
     match = { class = "^org\\.gnome\\.NautilusPreviewer$" },
