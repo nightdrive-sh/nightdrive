@@ -2,7 +2,9 @@
 """Which test files each of CI's shares runs: dealt out by how long each takes there, so that no share is much longer than
 the others (by name alone one took twice another's time, #5998).
 
-  gh run view RUN --log | .github/ci/shares.py     writes times.txt anew from a run of CI, passed or not
+  for r in RUN RUN RUN; do gh run view $r --log; done | .github/ci/shares.py
+                          writes times.txt anew from runs of CI, passed or not: each file's median over them. Give it
+                          three or more, as one's times are its machines' too: one may be 1.4 times slower than another (#6305)
 
 times.txt has the files of LISTED s or more, `seconds path`; one it doesn't have, a new test's too, counts as OTHER. So it
 may be old: a share only gets longer by what has changed since. Make it anew when a share nears 8 minutes (ci.yml); it says
@@ -10,6 +12,7 @@ then which files have grown too long for one."""
 import heapq
 import os
 import re
+import statistics
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -84,8 +87,11 @@ def share(files, n, of, took=None):
 
 
 def read(lines):
-    """{file: seconds} from CI's log"""
-    return {m[1]: float(m[2]) for m in map(RESULT.search, lines) if m}
+    """{file: seconds} from CI's log, the median where several runs' logs have it"""
+    took = {}
+    for m in filter(None, map(RESULT.search, lines)):
+        took.setdefault(m[1], []).append(float(m[2]))
+    return {f: statistics.median(s) for f, s in took.items()}
 
 
 def anew(took, old):
@@ -100,7 +106,7 @@ def main():
         sys.exit("shares.py: no test's result in the log")
     took = anew(took, times() if os.path.exists(TIMES) else {})
     with open(TIMES, "w") as fh:
-        fh.write(f"# Written by shares.py from a run of CI: {len(took)} files, {sum(took.values()):.0f} s\n")
+        fh.write(f"# Written by shares.py from runs of CI: {len(took)} files, {sum(took.values()):.0f} s\n")
         for s, f in sorted(((round(s), f) for f, s in took.items() if s >= LISTED), key=lambda x: (-x[0], x[1])):
             fh.write(f"{s} {f}\n")
     for f, s in sorted(took.items(), key=lambda x: -x[1]):

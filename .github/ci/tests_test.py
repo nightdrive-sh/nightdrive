@@ -269,6 +269,10 @@ class Shards(Repo):
                "tests 1/2\tCheck\t2026-12-25T21:00:00Z test: FAIL c_test.py (? tests, 300.0 s)\n", "test: 3 of 4 done\n"]
         self.assertEqual(shares.read(log), {"a/b_test.py": 20.9, "c_test.py": 300.0})
 
+    def test_the_median_of_several_runs(self):
+        log = [f"test: ok   a_test.py (1 tests, {s} s)" for s in ("20.0", "90.0", "22.0")] + ["test: ok   new_test.py (1 tests, 5.0 s)"]
+        self.assertEqual(shares.read(log), {"a_test.py": 22.0, "new_test.py": 5.0})
+
     def test_one_the_run_cut_short_keeps_its_time(self):
         here = ".github/ci/tests_test.py"
         self.assertEqual(shares.anew({"new_test.py": 30}, {here: 90, "gone_test.py": 50, "new_test.py": 10}), {here: 90, "new_test.py": 30})

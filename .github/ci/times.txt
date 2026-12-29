@@ -1,4 +1,4 @@
-# Written by shares.py from the median of four runs of CI (52510891830, 52533613689, 52570630526, 52609951614), as a machine of its may be 1.4 times slower than another: 1447 files, 15590 s (#6305)
+# Written by shares.py from runs of CI: 1447 files, 15590 s
 231 plugins/files/app/appkeys_test.py
 220 plugins/tasks/app/appkeys_test.py
 202 config/settings/appkeys_test.py
@@ -34,8 +34,8 @@
 84 plugins/notes/app/appkeys_test.py
 82 config/settings/backup_test.py
 81 plugins/photos/lib/cloud_auto_test.py
-80 plugins/maps/app/stops_test.py
 79 plugins/calendar/app/place_test.py
+79 plugins/maps/app/stops_test.py
 79 plugins/photos/app/actions_test.py
 79 plugins/photos/lib/cloud_held_test.py
 78 plugins/photos/lib/cloud_browse_test.py
@@ -87,13 +87,13 @@
 53 plugins/maps/app/services_test.py
 53 plugins/story/app/appkeys_test.py
 52 config/backup/lib/claude_test.py
-52 config/settings/apps_login_test.py
 52 plugins/notes/app/reload_test.py
 52 plugins/recorder/app/appkeys_test.py
 51 config/settings/access_test.py
+51 config/settings/apps_login_test.py
 51 plugins/forge/lib/model_accept_test.py
 50 plugins/files/lib/versions_test.py
-50 plugins/forge/lib/join_test.py
+49 plugins/forge/lib/join_test.py
 49 plugins/tasks/lib/remote_faults_test.py
 48 plugins/contacts/app/place_test.py
 48 plugins/maps/app/route_test.py
@@ -133,18 +133,19 @@
 36 config/hypr/scripts/ndsync_machines_test.py
 36 plugins/calendar/lib/chat_offer_test.py
 36 plugins/forge/lib/model_chat_follow_test.py
+35 plugins/reader/app/placeedge_test.py
 35 plugins/story/app/place_test.py
 34 config/hub/lib/podcasts_sync_test.py
 34 plugins/files/app/place_test.py
 34 plugins/photos/lib/cloud_fetch_test.py
 34 plugins/podcasts/app/place_test.py
 34 plugins/podcasts/lib/media_test.py
-34 plugins/reader/app/placeedge_test.py
 34 plugins/tasks/lib/action_store_test.py
 33 plugins/calendar/app/draft_test.py
 33 plugins/controllers/app/appkeys_test.py
 33 plugins/forge/lib/cli_test.py
 33 plugins/mail/app/place_gone_test.py
+33 plugins/mail/app/place_test.py
 33 plugins/maps/app/credit_test.py
 33 plugins/podcasts/app/claude_window_test.py
 32 config/hub/rules/computer_test.py
@@ -153,7 +154,6 @@
 32 plugins/deck/app/place_test.py
 32 plugins/forge/app/ownkeys_test.py
 32 plugins/inbox/app/appkeys_test.py
-32 plugins/mail/app/place_test.py
 32 plugins/photos/app/cloud_reads_window_test.py
 32 plugins/tasks/lib/landing_test.py
 31 bin/nightdrive.d/plugin_install_test.py
@@ -199,13 +199,13 @@
 24 plugins/mail/app/notes_kept_test.py
 24 plugins/mail/lib/chat_hostile_test.py
 24 plugins/reader/app/sidekeys_test.py
-24 plugins/tasks/lib/remote_open_test.py
 23 config/quickshell/kit/appplace_test.py
 23 plugins/controllers/app/window_test.py
 23 plugins/files/lib/picker_setup_test.py
 23 plugins/mail/lib/moves_test.py
 23 plugins/photos/app/drag_test.py
 23 plugins/tasks/lib/hypr_reload_test.py
+23 plugins/tasks/lib/remote_open_test.py
 22 config/settings/search_test.py
 22 plugins/recorder/lib/transcribe_test.py
 22 plugins/studio/app/place_test.py
