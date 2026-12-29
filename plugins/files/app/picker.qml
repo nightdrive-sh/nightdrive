@@ -20,7 +20,7 @@ ShellRoot {
     property bool answered: false
 
     // The settings are Files' own (shell.qml): the rows' size and the thumbnails' come along
-    readonly property var defaults: ({ layout: "normal" })
+    readonly property var defaults: ({ layout: "normal", trashAsk: "keys" })
     property var settings: defaults
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightdrive/files"
     FileView {

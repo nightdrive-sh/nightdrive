@@ -36,7 +36,7 @@ sed "${edits[@]}" -e '' "$here/hyprland-greeter.lua" | sudo install -m 0644 /dev
 # The text login it falls back to names switch.sh where this repo is
 sed "s|@SWITCH@|${here/#$HOME/\~}/switch.sh|" "$here/greeter.sh" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter.sh
 sed "s/@USER@/${SUDO_USER:-$USER}/" "$here/shell.qml" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter/shell.qml
-sudo install -m 0644 "$here/LoginView.qml" "$here/NightdriveLogo.qml" "$here/FingerIcon.qml" "$here/FocusedScreen.qml" "$here/background.jpg" /etc/greetd/greeter/
+sudo install -m 0644 "$here/LoginView.qml" "$here/NightdriveLogo.qml" "$here/FingerIcon.qml" "$here/FocusedScreen.qml" "$here/startup-sound.sh" "$here/background.jpg" /etc/greetd/greeter/
 sudo install -m 0644 -D -t /etc/greetd/greeter/sounds "$here"/sounds/*.wav
 # greetd waits at boot for the graphics driver (NVIDIA's may load after it starts: wait-gpu.sh)
 sudo install -m 0644 "$here/wait-gpu.sh" /etc/greetd/

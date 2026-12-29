@@ -13,21 +13,12 @@ Item {
     y: spot ? spot.y : 0
     width: spot ? spot.w : 0
     height: spot ? spot.h : 0
-    // Marked, the photo draws in a little on a ground of the theme's colour
     readonly property bool marked: photo !== null && grid.marks.set[photo.file] === true
-    readonly property real inset: marked ? Math.min(12, height * 0.07) : 0
     visible: spot !== null && !(grid.away !== "" && photo.file === grid.away)
 
-    Rectangle {
-        anchors.fill: parent
-        visible: tile.marked
-        radius: tile.big ? 5 : 0
-        color: Qt.rgba(tile.grid.c.primary.r, tile.grid.c.primary.g, tile.grid.c.primary.b, 0.32)
-    }
     // The place while the picture is drawn, loads and fades in
     Rectangle {
         anchors.fill: parent
-        anchors.margins: tile.inset
         visible: !image.ready || round.item !== null && round.item.opacity < 1
         radius: tile.big ? 5 : 0
         color: tile.grid.c.raised
@@ -38,7 +29,6 @@ Item {
         readonly property real pixels: tile.height * tile.grid.dpr
         visible: !tile.big
         anchors.fill: parent
-        anchors.margins: tile.inset
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         source: tile.photo ? tile.grid.store.thumb(tile.photo, pixels > 200 ? "large" : "small", tile.grid.store.drawnCount) : ""
@@ -48,10 +38,11 @@ Item {
     Loader {
         id: round
         anchors.fill: parent
-        anchors.margins: tile.inset
         active: tile.big
         sourceComponent: RoundPicture {
             picture: image
+            // Marked, its corners go further in than the frame's (below), whose soft edge they would show through
+            radius: tile.marked ? 7 : 5
             visible: image.ready
             opacity: image.ready ? 1 : 0
             Behavior on opacity { enabled: image.ready; NumberAnimation { duration: 140 } }
@@ -67,7 +58,7 @@ Item {
     }
     // Its original is only in the cloud: a click on it fetches it
     Loader {
-        anchors { right: parent.right; bottom: parent.bottom; margins: tile.inset + 5 }
+        anchors { right: parent.right; bottom: parent.bottom; margins: tile.marked ? 7 : 5 }
         active: tile.big && !!tile.photo && !tile.photo.here
         sourceComponent: Rectangle {
             width: 20; height: 16; radius: 8
@@ -82,17 +73,46 @@ Item {
     }
     // In the Trash a photo is dimmer
     Rectangle { anchors.fill: parent; visible: tile.grid.trash && !tile.marked; radius: tile.big ? 5 : 0; color: tile.grid.c.bg; opacity: 0.28 }
+    // Marked: a frame in the theme's bright colour on the photo's own edge, which keeps its size, and a check. A hairline
+    // of the window's ground inside the frame and around the check's disc keeps them apart from a photo as violet as they
     Loader {
-        x: tile.inset + 5; y: tile.inset + 5
+        anchors.fill: parent
         active: tile.marked
-        sourceComponent: Rectangle {
-            width: tile.big ? 20 : 12; height: width; radius: width / 2
-            color: tile.grid.c.primary
-            Text {
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: Icons.g("check"); font.family: Icons.family; font.pixelSize: tile.big ? 13 : 8
-                color: tile.grid.c.solid
+        sourceComponent: Item {
+            id: mark
+            readonly property int line: tile.big ? 3 : 2
+            readonly property int disc: tile.big ? 20 : tile.height > 30 ? 12 : 8      // the smallest are 22 high
+            readonly property color ground: Qt.rgba(tile.grid.c.solid.r, tile.grid.c.solid.g, tile.grid.c.solid.b, 0.45)
+            Rectangle {
+                anchors { fill: parent; margins: mark.line }
+                radius: tile.big ? 2 : 0
+                color: "transparent"
+                border { width: 1; color: mark.ground }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: tile.big ? 5 : 0
+                color: "transparent"
+                border { width: mark.line; color: tile.grid.c.primary }
+            }
+            Rectangle {
+                x: mark.line + (tile.big ? 4 : 1); y: x
+                width: mark.disc + 2; height: width; radius: width / 2
+                color: mark.ground
+                Rectangle {
+                    anchors { fill: parent; margins: 1 }
+                    radius: width / 2
+                    color: tile.grid.c.primary
+                    // In the disc's middle as it is drawn: Lucide's check is half a unit of 24 above its box's middle, and
+                    // centring by whole pixels, or a glyph drawn on them, put it up to a pixel up and left
+                    Text {
+                        anchors { centerIn: parent; alignWhenCentered: false; verticalCenterOffset: font.pixelSize / 48 }
+                        renderType: Text.QtRendering
+                        textFormat: Text.PlainText
+                        text: Icons.g("check"); font.family: Icons.family; font.pixelSize: mark.disc === 20 ? 14 : mark.disc === 12 ? 8 : 6
+                        color: tile.grid.c.solid
+                    }
+                }
             }
         }
     }

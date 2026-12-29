@@ -2,23 +2,35 @@
 # The lock at an autologin start (hypr/autostart.lua): the login screen (lock --boot), unless the disk was opened at this
 # boot with the login password, which has then been asked for already (#6178). Whether it was is for root to say:
 # greeter/disk-login.py, which checks the password and opens the keyring with it. Anything but its yes locks.
+# With no login screen the startup sound plays as the desktop opens. When the disk's password was asked but isn't the
+# login password, the login screen says which one it wants, and doesn't type in again the logo the splash just did (#6256).
 WAIT=60     # tenths of a second for its answer; autostart.lua's LOCK_TIMEOUT leaves room for the lock after that
 pending=${NIGHTDRIVE_DISK_PENDING:-/run/nightdrive-disk-login}   # replaced in tests
 runtime=${XDG_RUNTIME_DIR:-/run/user/$UID}
+splash=${NIGHTDRIVE_SPLASH:-/usr/share/plymouth/themes/nightdrive}
+splash_conf=${NIGHTDRIVE_SPLASH_CONF:-/etc/plymouth/plymouthd.conf}
+greeter=$HOME/.config/greeter
 lock() { exec "${BASH_SOURCE[0]%/*}/lock" --boot; }
+# After the disk's own question (lock.qml): "logo" if Nightdrive's splash asked it, a version of it that has the logo
+lock_after_disk() {
+  export NIGHTDRIVE_LOCK_DISK=asked
+  [[ -e $splash/logo-10.png ]] && grep -qs '^Theme=nightdrive$' "$splash_conf" && NIGHTDRIVE_LOCK_DISK=logo
+  lock
+}
 
 [[ -e $pending ]] || lock
 # As NightdriveLocked does later: without these parts PAM can't open the login keyring
 timeout 3 gnome-keyring-daemon --start --components=secrets,pkcs11 >/dev/null 2>&1
 : > "$runtime/nightdrive-disk-ask"
 for (( i = 0; i < WAIT; i++ )); do
-  [[ -e $pending ]] || lock    # it said no, or its yes has been used (Hyprland started again)
+  [[ -e $pending ]] || lock_after_disk    # it said no
   if rm "$runtime/nightdrive-disk-open" 2>/dev/null; then
     logger -t lock "the disk was opened with the login password: no first lock"
     hyprctl eval 'NightdriveLocked(); NightdriveUnlocked()' >/dev/null
     [[ -e $runtime/nightdrive-apps-started ]] || lock
+    setsid -f sh "$greeter/startup-sound.sh" "$greeter/sounds/startup.wav" >/dev/null 2>&1
     exit 0
   fi
   sleep 0.1
 done
-lock
+lock_after_disk

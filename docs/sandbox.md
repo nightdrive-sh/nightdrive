@@ -66,6 +66,15 @@ Nightdrive's has to be whole. What broke is a finding, and the cycles go on.
 - It ends by itself on a GPU timeout, on battery power (`--on-battery` allows half an hour), under 20 GB of free disk or 2.5 GB of memory, and when its container is removed. `soak --wait` stays until the end: exit 1 when something broke, 2 when it ended early.
 - A frozen container's clocks run on, as a sleeping computer's monotonic one doesn't, so a timeout may end sooner here than after a real sleep. Drivers and Wi-Fi's own reconnecting aren't tested.
 
+### The boot splash
+
+`config/sandbox/splash-vm` boots the splash (`config/splash`) in a virtual machine with an encrypted disk, types its
+password and takes pictures, as a mistake there would show only at the next boot, before the disk is open. It needs KVM
+and QEMU; `--help` lists the steps.
+
+    config/sandbox/splash-vm build /tmp/splash
+    config/sandbox/splash-vm run /tmp/splash prompt screen wait:4 shot:asked type:nightdrive key:ret root
+
 ### The repo inside
 
 The repo is mounted read-only, so an edit reloads in the sandbox as on the desktop: once the files have been quiet for a

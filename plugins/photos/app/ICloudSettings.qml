@@ -146,7 +146,7 @@ Column {
             }
             KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "s" }
         }
-        Said { text: "Looked for once an hour, whether Photos is open or not. They wait while the network is metered, as a phone’s is." }
+        Said { text: "Looked for " + ICloudWords.every(root.s ? root.s.every : 30) + ", whether Photos is open or not. They wait while the network is metered, as a phone’s is." }
     }
     Said { visible: root.set; text: !root.s || !root.s.setUp ? "" : root.s.since ? "What comes: photos added to iCloud since " + root.day(root.s.since) : "What comes: everything in iCloud" }
     Flow {

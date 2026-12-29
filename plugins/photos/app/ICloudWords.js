@@ -34,7 +34,7 @@ function working(now) {
 }
 function found(now) { return Words.photos(now.done || 0) + "  ·  " + CloudWords.size(now.bytes || 0) }
 
-// The sidebar's: only what needs the user, and photos on their way. The hourly look that finds nothing says nothing
+// The sidebar's: only what needs the user, and photos on their way. The timer's look that finds nothing says nothing
 function row(s, now) {
     const st = state(s, now)
     if (!st) return null
@@ -49,6 +49,16 @@ function looked(got) {
     const text = got.photos ? Words.photos(got.photos) + " would come, " + CloudWords.size(got.bytes) + "." + here + " This disk has " + CloudWords.size(got.free) + " free."
                             : "Nothing to fetch now." + here + " Photos added from now on will come."
     return { text: text, short: got.photos > 0 && got.bytes + SPARE > got.free }
+}
+// How often new photos are looked for, minutes
+function every(n) { return n === 60 ? "once an hour" : "every " + n + " minutes" }
+// What came of a fetch that has just ended: { text, bad, signIn: only signing in again helps }
+function fetched(s) {
+    const some = s.came ? Words.photos(s.came) + " came from iCloud. " : ""         // before it was cut short
+    if (s.signed === "expired") return { text: some + "Apple asks to sign in again", bad: true, signIn: true }
+    if (s.trouble) return { text: some + s.trouble.text, bad: true }
+    const n = s.last ? s.last.photos : 0
+    return { text: (n ? Words.photos(n) + " came from iCloud" : "Nothing new in iCloud") + (s.failed.length ? ", " + Words.photos(s.failed.length) + " can’t come" : ""), bad: s.failed.length > 0 }
 }
 // What the last fetch that went well brought, and all of them together
 function came(s) { return (s.last.photos ? Words.photos(s.last.photos) + " came" : "nothing new") + (s.fetched ? "  ·  " + Words.photos(s.fetched) + " in all" : "") }

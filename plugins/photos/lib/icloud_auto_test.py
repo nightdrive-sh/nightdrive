@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cloud import units as cloud_units  # noqa: E402
-from icloud import auto, session, tell, units  # noqa: E402
+from icloud import auto, onward, session, tell, units  # noqa: E402
 from icloud_case import DAY, Case  # noqa: E402
 
 HOUR = 3600
@@ -76,6 +76,110 @@ class When(Case):
         self.signed_in()
         for command in (("setup", "--all"), ("signin", "--stdin"), ("fetch",)):
             self.assertEqual(self.photos(*command, ok=False)["error"]["kind"], "writer")
+
+
+class HowOften(Case):
+    def fetches(self, ticks):
+        """The ticks of the timer, 15 minutes apart, at which it fetched"""
+        did = []
+        for n in range(ticks):
+            self.icloud.asked = []
+            self.command("fetch", "--auto", "--timer")
+            if self.icloud.asked:
+                did.append(n)
+            self.now += auto.TICK
+        return did
+
+    def test_the_timer_fetches_as_often_as_the_user_wants(self):
+        self.begin(auto_=True)
+        self.assertEqual(self.photos("status")["every"], 30)
+        self.assertEqual(self.fetches(7), [0, 2, 4, 6])
+        self.now += DAY
+        self.assertEqual(self.photos("every", "15")["every"], 15)
+        self.assertEqual(self.fetches(3), [0, 1, 2])
+        self.now += DAY
+        self.photos("every", "60")
+        self.assertEqual(self.fetches(9), [0, 4, 8])
+        self.photos("setup", "--all")                               # kept through other choices
+        self.photos("auto", "off")
+        self.assertEqual(self.photos("every")["every"], 60)
+        self.assertIn("once an hour", self.command("every")[1])
+
+    def test_one_asked_for_between_two_ticks(self):
+        self.begin(auto_=True)
+        self.fetches(1)
+        self.now -= 600                                             # 5 min after the first
+        self.photos("fetch")
+        self.now += 600
+        self.assertEqual(self.fetches(3), [1])
+
+    def test_a_clock_set_back(self):
+        self.begin(auto_=True)
+        self.fetches(1)
+        self.now -= 10 * DAY
+        self.assertEqual(self.fetches(1), [0])
+
+    def test_less_often_while_apple_asks_to_slow_down_and_as_before_after(self):
+        self.begin(auto_=True)
+        self.icloud.broken["page"] = "apple"
+        self.assertEqual(self.fetches(63), [0, 2, 6, 14, 30, 54])   # after 30 min, 1, 2, 4, and at most 6 hours
+        self.icloud.broken = {}
+        self.assertEqual(self.fetches(20), [15, 17, 19])            # the 6 hours that had begun, and then as always
+        self.assertEqual(self.said, [])
+
+    def test_each_run_that_ended_is_counted(self):
+        self.begin()
+        self.photos("fetch")
+        self.icloud.broken["open"] = "network"
+        self.photos("fetch", ok=False)
+        self.icloud.broken["open"] = "signin"
+        self.photos("fetch", ok=False)
+        self.assertEqual(self.photos("status")["ended"], 3)
+
+
+class Onward(Case):
+    def setUp(self):
+        super().setUp()
+        self.began, self.at_work = [], []
+        for patch in (mock.patch.object(onward.uploads, "start", lambda root, args: self.began.append(args)),
+                      mock.patch.object(onward.state, "running", lambda _: bool(self.at_work) and self.at_work.pop()), mock.patch.object(onward, "LOOK", 0)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def cloud(self, **more):
+        p = self.home / ".config/nightdrive/photos-cloud.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({str(self.top): {"remote": "box:Photos", "id": "0" * 32, **more}}))
+        record = onward.state.path("0" * 32)
+        if not record.exists():
+            onward.state.State.make(record, "0" * 32, str(self.top)).close()
+
+    def test_what_came_goes_to_the_cloud_at_once(self):
+        self.begin(auto_=True)
+        self.icloud.add("IMG_1.HEIC")
+        self.auto()
+        self.assertEqual(self.began, [])                            # no cloud
+        self.cloud()
+        self.auto()
+        self.assertEqual(self.began, [])                            # nothing new
+        self.icloud.add("IMG_2.HEIC")
+        self.at_work = [True, True]                                 # one that had looked before it came
+        self.auto()
+        self.assertEqual((self.began, self.at_work), ([["upload", "--auto"]], []))
+        self.cloud(auto=False)
+        self.icloud.add("IMG_3.HEIC")
+        self.auto()
+        self.assertEqual(len(self.began), 1)
+
+    def test_what_came_before_it_was_cut_short_too(self):
+        self.begin(auto_=True)
+        self.cloud()
+        older = self.icloud.add("IMG_1.HEIC", "2027-01-09 12:00")
+        self.icloud.add("IMG_2.HEIC")
+        self.icloud.broken[older, "original"] = "apple"
+        self.auto()
+        self.assertEqual((len(self.files()), self.photos("status")["came"]), (1, 1))
+        self.assertEqual(self.began, [["upload", "--auto"]])
 
 
 class Told(Case):
@@ -204,8 +308,8 @@ class Timer(Case):
 
     def test_the_units_name_what_there_is(self):
         folder = Path(__file__).resolve().parents[1] / "systemd"
-        self.assertIn("photos icloud fetch --auto", (folder / f"{units.UNIT}.service").read_text())
-        self.assertTrue(os.path.exists(folder / f"{units.UNIT}.timer"))
+        self.assertIn("photos icloud fetch --auto --timer\n", (folder / f"{units.UNIT}.service").read_text())
+        self.assertIn(f"OnUnitInactiveSec={auto.TICK // 60}min\n", (folder / f"{units.UNIT}.timer").read_text())
 
 
 if __name__ == "__main__":

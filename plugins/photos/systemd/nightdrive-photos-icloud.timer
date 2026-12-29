@@ -1,11 +1,12 @@
-# Photos from iCloud once an hour (plugins/photos). On while the user has turned that on and is signed in (lib/icloud/units.py)
+# Photos from iCloud (plugins/photos). On while the user has turned that on and is signed in (lib/icloud/units.py). Every 15 minutes it asks
+# whether it is time to fetch, which is every 30 unless the user says otherwise (photos icloud every, lib/icloud/auto.py)
 [Unit]
 Description=Nightdrive Photos: look for new photos in iCloud
 
 [Timer]
 OnBootSec=7min
 # From the end of one, however long it took
-OnUnitInactiveSec=1h
+OnUnitInactiveSec=15min
 
 [Install]
 WantedBy=timers.target

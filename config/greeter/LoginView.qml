@@ -44,6 +44,11 @@ Item {
     property bool main: true
     // false: the prompt straight away, without the logo typing itself in or the sounds (a lock later in the session)
     property bool intro: true
+    // The boot splash asked the disk's password with the same logo a moment ago (config/splash): here it is whole from the
+    // start, with the prompt under it, and only the startup sound is left of the intro
+    property bool logoReady: false
+    // What the prompt asks for: lock.qml says USER PASSWORD? right after the disk's own
+    property string prompt: "PASSWORD?"
     // The caller's: when another view of the same process started the intro (Date.now(), 0 = not yet). lock.qml sets it
     // from introStarted; the greeter has one view. The startup sound played once per view that became main: twice when the
     // focused screen became known only after the first screen's view had started it, and again for each screen that went
@@ -67,25 +72,12 @@ Item {
     // as the prompt is printed
     onPromptShownChanged: if (promptShown && promptBeep) beep("prompt")
 
-    // At boot the screen comes up before PipeWire has its outputs, and a sound started then went nowhere: the startup
-    // sound waits (at most 4 s) for the default output, on a Mac (asahi-audio, Aurora's sgv2) for the speakers' filter, the headphone jack
-    // or Bluetooth: the raw speakers come before the filter. The logo is timed to the sound, so it starts typing as the sound starts.
+    // startup-sound.sh waits for the sound's output (at most 4 s) and says when it plays: the logo is timed to the sound,
+    // so it starts typing as the sound starts.
     property bool soundStarted: false
     Process {
         id: startupSound
-        command: ["sh", "-c", `
-            i=0
-            while [ $i -lt 40 ]; do
-                case $(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/^.* node.name = "\\(.*\\)"$/\\1/p') in
-                    audio_effect.*|sgv2.voicing.*|bluez_*|*Headphones*) break ;;
-                    ?*) [ -d /usr/share/asahi-audio ] || break ;;
-                esac
-                sleep 0.1; i=$((i + 1))
-            done
-            [ $i -gt 0 ] && sleep 0.3    # just came up: a moment for it to be linked to the speakers
-            echo playing
-            # Apart from this Process: a view whose screen goes (a hotplug at boot) took the sound with it
-            exec setsid -f pw-play --volume 0.7 -P "{ node.dont-move = true }" "$1"`, "sh", view.sounds + "startup.wav"]
+        command: ["sh", Quickshell.shellDir + "/startup-sound.sh", view.sounds + "startup.wav"]
         stdout: SplitParser { onRead: view.soundStarted = true }
     }
     Timer { interval: 4500; running: !view.soundStarted; onTriggered: view.soundStarted = true }
@@ -109,6 +101,7 @@ Item {
             logo.finish(); view.promptShown = true
             return
         }
+        if (view.logoReady) { view.promptBeep = false; logo.finish(); view.promptShown = true }
         if (!view.intro) view.soundStarted = true
         else if (!view.soundDecided) { soundWait.start(); view.decideSound() }
         if (!view.intro) { logo.finish(); view.promptShown = true }
@@ -126,7 +119,7 @@ Item {
         anchors.fill: parent
         source: view.wallpaper
         fillMode: Image.PreserveAspectCrop
-        asynchronous: true
+        asynchronous: !view.logoReady      // it was on the splash too: no moment without it
     }
     // A retro prompt: the logo types itself in, its cursor flashes and fades, then PASSWORD? is printed with a cursor of
     // its own: one cursor on screen at a time.
@@ -209,7 +202,7 @@ Item {
             Text {
                 id: label
                 x: Math.round(stage.centre - implicitWidth / 2)
-                text: "PASSWORD?"
+                text: view.prompt
                 color: view.accent
                 font { family: view.font; pixelSize: view.promptSize; weight: Font.Bold }
             }

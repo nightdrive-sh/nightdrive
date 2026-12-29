@@ -198,11 +198,18 @@ class BootLockTest(Base):
         os.mkdir(tools)
         shutil.copy(BOOT_LOCK, scripts)
         self.script = os.path.join(scripts, "boot-lock")
-        self.tool(os.path.join(scripts, "lock"), f'echo "lock $*" >> {self.log}')
+        self.tool(os.path.join(scripts, "lock"), f'echo "lock $*${{NIGHTDRIVE_LOCK_DISK:+ after $NIGHTDRIVE_LOCK_DISK}}" >> {self.log}')
         self.tools = tools
         self.hyprctl(f"touch {self.runtime}/nightdrive-apps-started")
         for name in ("gnome-keyring-daemon", "logger"):
             self.tool(os.path.join(tools, name), "exit 0")
+        self.tool(os.path.join(tools, "wpctl"), "echo '  * node.name = \"audio_effect.x\"'")
+        self.played = os.path.join(self.dir, "played")
+        self.tool(os.path.join(tools, "pw-play"), f'echo "${{@: -1}}" >> {self.played}')
+        os.makedirs(self.dir + "/.config/greeter")
+        shutil.copy(os.path.join(HERE, "startup-sound.sh"), self.dir + "/.config/greeter")
+        self.splash, self.conf = os.path.join(self.dir, "splash"), os.path.join(self.dir, "plymouthd.conf")
+        os.mkdir(self.splash)
 
     def tool(self, path, body):
         with open(path, "w", encoding="utf-8") as f:
@@ -216,12 +223,14 @@ class BootLockTest(Base):
         open(self.log, "w", encoding="utf-8").close()
         subprocess.run([self.script], check=True, timeout=30, env={
             "PATH": self.tools + ":/usr/bin:/bin", "XDG_RUNTIME_DIR": self.runtime,
-            "NIGHTDRIVE_DISK_PENDING": self.pending})
+            "NIGHTDRIVE_DISK_PENDING": self.pending, "HOME": self.dir,
+            "NIGHTDRIVE_SPLASH": self.splash, "NIGHTDRIVE_SPLASH_CONF": self.conf})
         with open(self.log, encoding="utf-8") as f:
             return f.read().splitlines()
 
     OPENED = ["hyprctl eval NightdriveLocked(); NightdriveUnlocked()"]
     LOCKED = ["lock --boot"]
+    AFTER_DISK = ["lock --boot after asked"]
 
     def helper(self, answer):
         dl.TAKEN_S = 5
@@ -234,13 +243,34 @@ class BootLockTest(Base):
     def test_a_yes_opens_once(self):
         helper = self.helper(True)
         self.assertEqual(self.boot(), self.OPENED)
+        self.assertTrue(dl.until(lambda: os.path.exists(self.played), 10), "no startup sound")
+        with open(self.played, encoding="utf-8") as f:
+            self.assertEqual(f.read(), self.dir + "/.config/greeter/sounds/startup.wav\n")
         helper.join()
         os.remove(self.runtime + "/nightdrive-apps-started")
         self.assertEqual(self.boot(), self.LOCKED)     # Hyprland crashed and started again
 
     def test_a_no_locks(self):
         self.helper(False)
-        self.assertEqual(self.boot(), self.LOCKED)
+        self.assertEqual(self.boot(), self.AFTER_DISK)
+        self.assertFalse(os.path.exists(self.played))      # the login screen plays it
+
+    def test_the_logo_is_ready_only_after_our_splash_with_it(self):
+        logo, ours = self.splash + "/logo-10.png", "[Daemon]\nDeviceScale=1\nTheme=nightdrive\n"
+        for conf, drawn, said in ((ours, True, "logo"), (ours, False, "asked"),
+                                  ("[Daemon]\nTheme=bgrt\n#Theme=nightdrive\n", True, "asked")):
+            with self.subTest(conf=conf, drawn=drawn):
+                with open(self.conf, "w", encoding="utf-8") as f:
+                    f.write(conf)
+                if drawn:
+                    self.touch(logo)
+                elif os.path.exists(logo):
+                    os.remove(logo)
+                helper = self.helper(False)
+                self.assertEqual(self.boot(), ["lock --boot after " + said])
+                helper.join()
+                os.remove(self.ask)     # one left over would have the next helper answer before the session is up
+        self.assertEqual(self.boot(), self.LOCKED)         # the disk's password wasn't asked
 
     def test_without_roots_word_a_left_over_yes_locks(self):
         self.touch(self.open)
@@ -248,7 +278,7 @@ class BootLockTest(Base):
 
     def test_no_answer_locks(self):
         self.touch(self.pending)
-        self.assertEqual(self.boot(), self.LOCKED)
+        self.assertEqual(self.boot(), self.AFTER_DISK)
 
     def test_a_session_that_didnt_start_locks(self):
         self.hyprctl("exit 1")

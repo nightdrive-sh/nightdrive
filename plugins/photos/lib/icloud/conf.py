@@ -1,10 +1,10 @@
 """Whether each library on this computer gets new photos from iCloud: ~/.config/nightdrive/photos-icloud.json, this computer's own and never
 synced, as one computer fetches (docs/sync.md).
 
-  {"/home/me/Pictures": {"since": "2026-12-27", "auto": true}}
+  {"/home/me/Pictures": {"since": "2026-12-27", "auto": true, "every": 30}}
 
 since: photos added to iCloud from that day on; null for all of them. auto: whether the timer fetches (units.py), only once the user has
-turned it on."""
+turned it on. every: how often it does, in minutes, one of EVERY."""
 import datetime
 import json
 import os
@@ -15,6 +15,7 @@ from cloud import conf as cloud
 
 from . import Stop
 
+EVERY, USUAL = (15, 30, 60), 30
 UNSET = "Photos doesn't fetch from iCloud yet: photos icloud signin, then photos icloud setup --since DATE (or --all)"
 
 
@@ -36,13 +37,17 @@ def _load():
 
 
 def get(root):
-    """{"since", "auto"}; None when nothing is fetched for the library"""
+    """{"since", "auto", "every"}; None when nothing is fetched for the library"""
     got = _load().get(root)
     if got is None:
         return None
     if not isinstance(got, dict) or "since" not in got or not (got["since"] is None or isinstance(got["since"], str) and day(got["since"])):
         raise Stop("setup", f"{file()} has no usable day for {root}: photos icloud setup")
-    return {"since": got["since"], "auto": got.get("auto") is True}
+    return {"since": got["since"], "auto": got.get("auto") is True, "every": _every(got)}
+
+
+def _every(got):
+    return got["every"] if got.get("every") in EVERY else USUAL
 
 
 def need(root):
@@ -60,7 +65,7 @@ def may(root):
 def put(root, **what):
     had = _load()
     was = had.get(root) if isinstance(had.get(root), dict) else {}
-    cloud.write(file(), {**had, root: {"since": was.get("since"), "auto": was.get("auto") is True, **what}})
+    cloud.write(file(), {**had, root: {"since": was.get("since"), "auto": was.get("auto") is True, "every": _every(was), **what}})
 
 
 def day(text):

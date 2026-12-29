@@ -23,7 +23,8 @@ QtObject {
         if (isCut) app.marks = ({})
     }
     function paste() { if (!app.trashShown && !app.readOnly()) app.clip.paste(app.path) }
-    // now: ⌘⌫ (Ctrl+Backspace), which moves them at once, as Finder does; Undo (the message's, ⌘Z) brings them back
+    // now: ⌘⌫ (Ctrl+Backspace), which moves them at once, as Finder does, unless the settings have it ask too; Undo (the
+    // message's, ⌘Z) brings them back
     function trashPicked(now) {
         if (app.readOnly()) return
         const ps = app.selection()
@@ -32,15 +33,17 @@ QtObject {
     // A single key asks first (d, Delete, a drop on Trash): a window that took the keyboard unnoticed while one typed a
     // message sent a file there with one d, lost once the trash was emptied (#3711). ⌘⌫ is a chord, pressed on purpose,
     // and asking each time made clearing Downloads a ⌘⌫ ⏎ for every file (#4087): it moves at once, and Undo is there.
+    // That is the settings' "keys" (Except ⌘⌫); "always" asks for ⌘⌫ too, "never" for none of them (#6261).
     // The question names the files, a few and then how many more, so a stray d shows what it would take. Home's own
     // folders (Documents…), the sidebar's and home's hidden ones (.config…) get a line of their own and are always asked
-    // about, ⌘⌫ too: one d away, a running desktop's settings went. Home itself, the folders above it and the trash are
+    // about, whatever the setting: one d away, a running desktop's settings went. Home itself, the folders above it and the trash are
     // refused by lib/trash.py whatever asks.
     readonly property int namesShown: 3
     function kept(p) {
         const d = app.places.data
         const name = Format.base(p)
-        return d.standard.indexOf(p) >= 0 || d.pinned.some(e => e.path === p) || d.bookmarks.some(e => e.path === p)
+        const same = e => e.path.replace(/(.)\/+$/, "$1") === p      // a bookmark another program wrote may end in "/"
+        return d.standard.indexOf(p) >= 0 || d.pinned.some(same) || d.bookmarks.some(same)
             || (Format.parent(p) === app.home && name.startsWith("."))
     }
     // “a”, “b” and “c”, or “a”, “b”, “c” and 4 more
@@ -52,8 +55,12 @@ QtObject {
     }
     function trashPaths(ps, now) {
         const ask = ps.filter(kept)
+        const when = app.settings.trashAsk
+        // Another app's Open window comes up by itself and takes the keyboard, so a single key asks there with "never" too;
+        // and with the places not read, nothing is known to be the sidebar's or home's own
+        const asks = when === "always" || (!now && (when !== "never" || !!app.pickRequest)) || !app.places.known
         pending = () => { app.ops.trash(ps); app.marks = ({}) }   // a No keeps the marks
-        if (now && !ask.length) { answered(true); return }
+        if (!asks && !ask.length) { answered(true); return }
         confirm.question = ps.length === 1 ? "Move " + names(ps) + " to the trash?" : "Move " + ps.length + " items to the trash?"
         const which = ps.length === 1 ? "" : names(ps) + ". "
         const own = !ask.length ? "" : (ps.length === 1 ? "It is" : names(ask) + (ask.length === 1 ? " is" : " are"))
@@ -192,7 +199,8 @@ QtObject {
     // Files dropped on the list, a folder or a sidebar row: from Files moved, or copied with ⌥ held or onto another
     // disk, as in Finder (#5028; a window of Files' beside this one too); from another app copied; on the trash, trashed
     function dropped(e, into, toTrash) {
-        const ps = (e.urls || []).map(u => Format.path(u)).filter(p => p)
+        // A folder's URL may end in "/" (another app's), and kept() wouldn't know Documents by it
+        const ps = (e.urls || []).map(u => Format.path(u).replace(/(.)\/+$/, "$1")).filter(p => p)
         if (!ps.length) return
         if (app.archive.owner(into)) { app.archive.refuse(); return }
         e.accept(Qt.CopyAction)

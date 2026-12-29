@@ -38,8 +38,8 @@ new window on the workspace you are on.
 | `S` `,` | Sort by name, time, size or type; the other way round (a click on a column's title too) |
 | `s` | Mark the file and go on to the next; ⇧↑ ⇧↓ mark on the way, ⌘A marks all, Esc or a click on the free space beside the files or under the sidebar's places unmarks. With the mouse Ctrl-click (the Control key: ⌘-click moves the window) marks one, ⇧-click the files from the one last clicked or picked to it (in place of the marks before), ⌘⇧-click adds them; in a filter or a search only the files shown |
 | `c` `x` `v` (or `p`), ⌘C ⌘X ⌘V | Copy, cut, paste here: the marked files, else the picked one. A copy pastes as the files in a file browser, as their paths (one a line) in a terminal or a text field, and as attachments in Mail |
-| `d` or Delete | To the trash, after asking: the question names the files (a few, then how many more); ⏎ moves them, Esc or any letter typed keeps them |
-| ⌘⌫ | To the trash at once, as Finder does (Undo or ⌘Z brings them back); still asks about home's own folders and the sidebar's |
+| `d` or Delete | To the trash, after asking: the question names the files (a few, then how many more); ⏎ moves them, Esc or any letter typed keeps them. ⌘, has when it asks |
+| ⌘⌫ | To the trash at once, as Finder does (Undo or ⌘Z brings them back); still asks about home's own folders and the sidebar's, and about all with Always in ⌘, |
 | `r` or F2 | Rename (the name without its ending is picked) |
 | `n` or `a` | A new file; a name ending in `/` makes a folder (⌘⇧N: a folder) |
 | `z` | Compress the marked files, else the picked one, into an archive here: its name and format (zip, tar.gz, tar.xz, tar; ↑ ↓ change it) |
@@ -56,7 +56,7 @@ new window on the workspace you are on.
 | `T` | A terminal in the folder on show (the one chosen in Settings › Apps › Default apps); in an archive, the folder it is in |
 | ⌘B ⌘R | Hide the sidebar, read the folder again |
 | Right-click, a finger held still, Menu or ⇧F10 | A menu of what the keys do, each row with its key: on a file or folder Open, Open With…, Quick Look, Copy, Cut, Rename, Compress, Mail, Print, Bookmark, Copy Path, Previous Versions, Get Info, Move to Trash (only those that apply; on a marked one it acts on all the marked, on another it picks that one alone); on the free space under the rows or between tiles New File, New Folder, Paste, Previous Versions (the folder's), Open Terminal Here, the order and Hidden Files. In another app's Open or Save window, only New Folder; on a part of the path at the top Copy Path (that folder's whole path), Open Terminal Here and Bookmark |
-| ⌘, | Settings (also the gear on the sidebar's title): Normal rows, taller and easy to click, or Compact |
+| ⌘, | Settings (also the gear on the sidebar's title): Normal rows, taller and easy to click, or Compact; whether moving to the trash asks first |
 | ⌘J | Claude beside the files (also the robot at the top right); again, hides it ([below](#claude-beside-the-files)) |
 
 - **The sidebar:** your places and bookmarks, USB sticks, network drives and the trash; drag a folder in to keep it there.
@@ -136,7 +136,7 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
 - **3D models** (3MF and STL) show a picture in the previews and the grid: a 3MF's own thumbnail, the one its slicer saved in it, else a grey still of the model drawn by Forge's renderer. The still needs numpy (`python3-numpy`, which Forge's install brings); a model too big to draw in 25 s, or broken, keeps its icon.
 - **G-code** (`.gcode`, `.gco`) shows the thumbnail its slicer put in it (PrusaSlicer, OrcaSlicer, Bambu Studio, Cura, Creality Print), else its toolpath drawn from the front (needs numpy too), and the preview's lines give the print time, filament and layer height the slicer wrote. One too big to draw in 25 s shows its text.
 - **The trash** is the desktop's, the one other file managers and `gio trash` use (a USB stick's stays on the stick, and so does a network drive's mounted in home).
-- **Deleting:** `d` asks before anything goes to it, a drop on Trash too (Undo brings it back), and says so when home's own folders (Documents…), the sidebar's or home's hidden ones (`.config`…) are among them; home itself, the folders above it and the trash never go.
+- **Deleting:** `d`, the menu and a drop on Trash ask before anything goes to it, ⌘⌫ doesn't (Undo brings it back). *Ask before moving to the trash* in Settings (⌘,) changes that: Always (⌘⌫ too), Except ⌘⌫, or Never (`d` in another app's Open or Save window still asks). Whichever it is, Files asks, and says so, when home's own folders (Documents…), the sidebar's or home's hidden ones (`.config`…) are among them; home itself, the folders above it and the trash never go.
 - **In the trash,** `u` puts the picked files back where they were, `d` deletes them for good after asking, and ⌘⇧⌫ or Empty empties it; what can't be deleted (no permission) stays, and the message says which.
 - **Where you were:** after a restart, an update or a crash Files opens every window again, in its folder with its file picked, scrolled as it was. When you close the last one, the next opens at its place in the sidebar. A folder gone meanwhile leaves the one it was in.
 

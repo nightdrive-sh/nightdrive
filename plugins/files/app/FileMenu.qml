@@ -108,7 +108,7 @@ Item {
         case "versions": a.versions.ask(); break
         case "folderVersions": a.versions.askFolder(); break
         case "info": a.info.ask(); break
-        case "trash": acts.trashPicked(); break        // asks first, as d does
+        case "trash": acts.trashPicked(); break        // asks first or not, as d does
         case "restore": acts.restorePicked(); break
         case "delete": acts.askDelete(); break
         case "empty": acts.askEmpty(); break

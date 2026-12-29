@@ -22,6 +22,10 @@ ShellRoot {
     // a missing service would fall back to PAM's "other", which refuses every password
     // A lock later in the session (hypr/scripts/lock): straight to the prompt, the intro is for the boot
     readonly property bool quick: Quickshell.env("NIGHTDRIVE_LOCK_QUICK") === "1"
+    // The first lock after the disk's password was asked at this boot and didn't open the session too (hypr/scripts/boot-lock):
+    // "asked", or "logo" when the boot splash asked it with this screen's logo
+    readonly property string afterDisk: Quickshell.env("NIGHTDRIVE_LOCK_DISK") || ""
+    readonly property string prompt: afterDisk !== "" ? "USER PASSWORD?" : "PASSWORD?"
     readonly property string pamService: Quickshell.env("NIGHTDRIVE_LOCK_PAM") || "login"
     // A screensaver never sees the input that would close it while locked, so the lock ends it: once up, and at the
     // unlock for one that started in between (screensaver/start also won't start under the lock)
@@ -209,6 +213,8 @@ ShellRoot {
                 visible: !root.saving
                 main: surface.screen !== null && surface.screen.name === root.promptScreen
                 intro: !root.quick
+                logoReady: root.afterDisk === "logo"
+                prompt: root.prompt
                 introStartedAt: root.introStartedAt
                 onIntroStarted: root.introStartedAt = Date.now()
                 busy: root.busy
@@ -251,6 +257,8 @@ ShellRoot {
             LoginView {
                 anchors.fill: parent
                 visible: !root.saving
+                logoReady: root.afterDisk === "logo"
+                prompt: root.prompt
                 busy: root.busy
                 message: root.message
                 finger: fingerAuth.ready || fingerAuth.opening ? fingerAuth.name : ""
