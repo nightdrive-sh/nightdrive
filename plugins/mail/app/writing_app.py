@@ -242,10 +242,27 @@ class Mail:
     def parse(path):
         return message_from_bytes(path.read_bytes(), policy=policy.default)
 
+    def read(self, *boxes):
+        """The messages in these folders (two/Drafts), as (folder, message), all as they were at one moment. notmuch
+        renames a file under the reader (insert puts it in new/ and then in cur/ with its flags, and reading a message
+        changes them): one listed is then not there to read, or is in neither folder's list, though it was never gone.
+        So a file that has moved, or a list that is another afterwards, has them all read again (#6277)."""
+        def listed():
+            return [(box, p) for box in boxes for sub in ("cur", "new") if (self.root / box / sub).is_dir()
+                    for p in sorted((self.root / box / sub).iterdir())]
+
+        def look():
+            files = listed()
+            try:
+                got = [(box, self.parse(p)) for box, p in files]
+            except FileNotFoundError:
+                return None
+            return (got,) if listed() == files else None       # in a tuple: no messages is an answer too
+        return waituntil.until(look, f"{', '.join(boxes)} at rest", every=0)[0]
+
     def mail(self, folder):
         """The messages in a folder of either account, as (account, message)."""
-        return [(a, message_from_bytes(p.read_bytes(), policy=policy.default)) for a in ("one", "two")
-                for sub in ("cur", "new") for p in sorted((self.root / a / folder / sub).iterdir())]
+        return [(box.split("/")[0], m) for box, m in self.read(f"one/{folder}", f"two/{folder}")]
 
     def bodies(self, folder):
         return [m.get_body(("plain",)).get_content() for _, m in self.mail(folder)]

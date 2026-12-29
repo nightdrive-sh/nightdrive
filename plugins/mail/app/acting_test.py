@@ -51,10 +51,7 @@ class Base(unittest.TestCase):
         self.m.until(f"win.messages.length && win.messages[0].subject === '{name}'")
 
     def subjects(self, folder):
-        if not (self.m.root / "two" / folder).exists():
-            return ""
-        return "".join(sorted(m["Subject"] for p in (self.m.root / "two" / folder).glob("[cn]*/*")
-                              for m in [self.m.parse(p)]))
+        return "".join(sorted(m["Subject"] for _, m in self.m.read(f"two/{folder}")))
 
     def said(self):
         return self.m.js("toast.text")
