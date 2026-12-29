@@ -34,6 +34,7 @@ PROBE = r"""
 NIGHTDRIVE = appkeys_test.Today.STUBS["nightdrive"].replace("#!/bin/sh\n", """#!/bin/sh
 if [ "$1" = rules ]; then
     echo "$*" >> ~/rules
+    while [ -e ~/held ]; do sleep 0.05; done
     [ -e ~/broken ] && exit 1
     mkdir -p ~/.local/state/nightdrive
     if [ "$2" = mute ]; then muted='"default:today.morning"'; else muted=; fi
@@ -48,7 +49,7 @@ class Settings(unittest.TestCase):
     def setUp(self):
         text, mark = (ROOT / SHELL).read_text(), "        AppTestKeys {}"
         self.assertIn(mark, text)
-        self.app = appkeys.App("plugins/today/app", appkeys_test.Today.fill, stubs={**appkeys_test.Today.STUBS, "nightdrive": NIGHTDRIVE},
+        self.app = appkeys.App("plugins/today/app", appkeys_test.Today.fill, stubs={**appkeys_test.Today.STUBS, "nightdrive": NIGHTDRIVE}, stays=("nightdrive rules",),
                                stand_ins={SHELL: text.replace(mark, PROBE + mark, 1)})
         self.addCleanup(self.app.close)
         self.app.press("ctrl+,")
@@ -91,7 +92,10 @@ class Settings(unittest.TestCase):
 
     def test_not_saved_after_closing(self):
         (self.app.home / "broken").touch()
+        (self.app.home / "held").touch()            # it fails only once the panel has closed
         self.app.press("Return", "Escape")
+        self.wait(lambda s: not s["shown"], "closed")
+        (self.app.home / "held").unlink()
         until(lambda: any("Couldn’t save" in t for t in self.app.state()["texts"]), "said in the window", said=self.app.output)
 
     def test_quit_at_once(self):
