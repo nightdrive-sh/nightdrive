@@ -61,17 +61,20 @@ def say(what):
 
 class Teller:
     """Says when the index answers something else than when it last said so, whichever process changed it: a command
-    may read a new photo in before the watch does"""
+    may read a new photo in before the watch does. What the last scan left unread is said until the next one tells: the
+    drawing ends a round in the middle of a large library's reading, and nothing left would mean that it is all there"""
 
     def __init__(self):
-        self.lock, self.last = threading.Lock(), None
+        self.lock, self.last, self.pending = threading.Lock(), None, 0
 
     def look(self, db, got=None):
         with self.lock:
+            if got:
+                self.pending = got["pending"]
             now = index.stamp(db)
-            if now != self.last:
-                self.last = now
-                say({"changed": {"stamp": str(now), **(got or {"added": 0, "changed": 0, "removed": 0, "folders": 0, "pending": 0})}})
+            if (now, self.pending) != self.last:
+                self.last = now, self.pending
+                say({"changed": {"stamp": str(now), **(got or {"added": 0, "changed": 0, "removed": 0, "folders": 0, "pending": self.pending})}})
 
 
 class Drawer(threading.Thread):

@@ -100,7 +100,7 @@ ShellRoot {
                                         height: Math.round(grid.view.contentHeight), open: viewer.open ? viewer.photo.file : "", zoom: Math.round(viewer.stage.zoom * 100) / 100,
                                         whole: viewer.stage.front.whole, read: [viewer.stage.front.read.width, viewer.stage.front.read.height], failed: viewer.stage.front.failed,
                                         timeline: store.timelineCount, trash: store.trashCount, marks: grid.marks.count, busy: acts.busy, toast: toast.text, dragged: drag.photos.length,
-                                        folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, waiting: empty.shown, strip: grid.strip, wrong: store.wrong,
+                                        folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, waiting: empty.shown, strip: grid.strip, wrong: store.wrong || store.trouble,
                                         cloud: cloud.state, cloudBusy: cloud.busy })
             }
         }

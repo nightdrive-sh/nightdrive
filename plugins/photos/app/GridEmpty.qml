@@ -23,7 +23,8 @@ Item {
     onBareChanged: if (!bare) none = false
 
     // Another view on its way counts too: the photos still there are the last one's
-    readonly property bool waiting: !store.ready || bare && !none && !store.wrong
+    readonly property string wrong: store.wrong || store.trouble
+    readonly property bool waiting: !store.ready || bare && !none && !wrong
     property bool shown: false              // the wait is said
     onWaitingChanged: if (!waiting) shown = false
     Timer {
@@ -50,7 +51,7 @@ Item {
         }
     }
     AppEmpty {
-        readonly property string wrong: root.store.wrong
+        readonly property string wrong: root.wrong
         readonly property bool trash: root.view === root.store.trash
         anchors.centerIn: parent
         visible: root.bare && (wrong !== "" || root.none)

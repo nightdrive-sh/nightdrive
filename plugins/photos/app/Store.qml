@@ -21,6 +21,7 @@ Item {
     property int timelineCount: 0
     property int trashCount: 0
     property string wrong                           // why there is nothing to show
+    property string trouble                         // why the library can't be gone through, until the watch gets on with it
     signal arrived(string view)
     signal notFetched()                             // an original didn't come from the cloud: it may be damaged there
     signal upToDate(string view)                    // photos are what the library has now, changed or not
@@ -34,9 +35,10 @@ Item {
     readonly property bool current: !reading && list.stamp === stamp
 
     // Whether the photos shown are of an answer read after the library had been gone through: none of them then means that
-    // there are none. One stamp is after another by its number, too long for a JavaScript one
+    // there are none. A stamp is after another by its number, too long for a JavaScript one. One that is ahead of the watch's
+    // word by a billion is another index's, which starts from the time in ns: made anew, it hasn't been gone through
     property string seen                            // the stamp of the answer photos are of
-    readonly property bool sure: ready && !reading && !before(seen, stamp)
+    readonly property bool sure: ready && !reading && !before(seen, stamp) && seen.slice(0, -9) === stamp.slice(0, -9)
     function before(a, b) { return a.length !== b.length ? a.length < b.length : a < b }
 
     // Opened again, a view shows at once as it was last, and then as it is
@@ -172,10 +174,15 @@ Item {
                 root.stamp = d.changed.stamp        // first: gone through with the stamp before would be sure
                 root.pending = d.changed.pending
                 root.looked = true
+                root.trouble = ""
                 changes.start()
             }
         }
-        stderr: SplitParser { onRead: line => { console.warn(line); if (!root.looked) root.wrong = line.replace(/^photos: /, "") } }
+        stderr: SplitParser { onRead: line => {
+            console.warn(line)
+            // Of one that got on with it, only its own words on the scan: a thumbnail that failed holds nothing up
+            if (!root.looked || root.pending > 0 && /^photos: (?!thumbnails: )/.test(line)) root.trouble = line.replace(/^photos: /, "")
+        } }
         onExited: revive.start()
     }
     Timer { id: revive; interval: 5000; onTriggered: { watch.anew = true; watch.running = true } }

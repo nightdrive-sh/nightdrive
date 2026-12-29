@@ -9,6 +9,7 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from case import LIB, Case
@@ -173,6 +174,20 @@ class Watch(Case):
             self.add(f"Copy/{n}.jpg", data=b"n%d" % n)
             n += 1
             time.sleep(0.1)
+
+    def test_what_is_left_to_read_is_said_until_a_scan_tells(self):
+        """The drawing ends a round while a large library is still being read (#6228)"""
+        import follow
+        db, teller, said = self.open(), follow.Teller(), []
+        with mock.patch.object(follow, "say", said.append):
+            left = {"added": 1, "changed": 0, "removed": 0, "folders": 0, "pending": 7}
+            index.bump(db)
+            teller.look(db, left)
+            index.bump(db)
+            teller.look(db)                             # the drawing's
+            teller.look(db, {**left, "pending": 0})     # the last scan, which changed nothing more
+            teller.look(db)
+        self.assertEqual([d["changed"]["pending"] for d in said], [7, 7, 0])
 
 
 if __name__ == "__main__":

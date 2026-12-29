@@ -15,9 +15,10 @@ import waituntil  # noqa: E402
 
 APP = "plugins/photos/app/"
 COMMAND = 'Quickshell.shellDir + "/../bin/photos"'
-# The window's `photos`: a command named in ~/hold waits until it no longer is
+# The window's `photos`: a command named in ~/hold waits until it no longer is, and ~/watch is a watch of the test's own
 HELD = """#!/bin/sh
 while grep -qx -- "$1" "$HOME/hold" 2>/dev/null; do sleep 0.05; done
+[ "$1" = watch ] && [ -e "$HOME/watch" ] && exec sh "$HOME/watch"
 exec "%s" "$@"
 """ % (ROOT / "plugins/photos/bin/photos")
 READING, NONE = "Reading your photos…", "No photos yet"
@@ -39,7 +40,7 @@ LARGE = '''        IpcHandler {
 
 @unittest.skipUnless(appkeys.available() and case.READY, "needs Quickshell (qs), gdk-pixbuf2 and libgexiv2")
 class Waiting(unittest.TestCase):
-    def start(self, *photos, hold=(), patience=400):
+    def start(self, *photos, hold=(), patience=400, watch=None):
         def fill(home, env):
             (home / "Pictures").mkdir(exist_ok=True)
             for i, file in enumerate(photos):
@@ -48,6 +49,8 @@ class Waiting(unittest.TestCase):
                 p.write_bytes(sample.with_exif(sample.picture(80, 60), taken=f"2026:01:{i + 1:02} 12:00:00") + bytes([i]))
             (home / "photos").write_text(HELD)
             (home / "photos").chmod(0o755)
+            if watch:
+                (home / "watch").write_text(watch + "\nexec sleep 300\n")
             (home / "hold").write_text("\n".join(hold))
         store, empty, shell = ((ROOT / APP / f).read_text() for f in ("Store.qml", "GridEmpty.qml", "shell.qml"))
         place = "        IpcHandler {\n            target: \"photos\""
@@ -141,6 +144,24 @@ class Waiting(unittest.TestCase):
         self.says("No screenshots")
         self.app.call("photos", "view", "/trash")
         self.says("Trash is empty")
+
+    def test_a_scan_that_fails_says_why_in_each_view(self):
+        """At its start, and with a part read"""
+        for part in ("", """echo '{"changed": {"stamp": "1", "pending": 5}}'; """):
+            with self.subTest(part=part):
+                self.start(watch=part + "echo 'photos: the disk is full' >&2")
+                self.says("the disk is full")
+                self.app.call("photos", "view", "Screenshots")
+                self.until(lambda s: s["view"] == "Screenshots" and not self.asking("folder"))
+                texts = self.says("the disk is full")
+                self.assertNotIn(READING, texts)
+                self.assertFalse(self.said("none"))
+
+    def test_an_index_made_anew_is_not_an_empty_library(self):
+        # The watch had gone through another: the answer's stamp, from the time now, is far ahead of its word
+        self.start(watch="""echo '{"changed": {"stamp": "1000000000000000000", "pending": 0}}'""")
+        self.assertNotIn(NONE, self.says(READING))
+        self.assertFalse(self.said("none"))
 
     def test_a_large_library_is_laid_out_at_once(self):
         """In Qt's own engine, whose Map took 5 s for these: node's has no such fault (rows_test)"""
