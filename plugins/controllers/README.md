@@ -25,7 +25,7 @@ The Xbox controller's:
 | Xbox button | [Games](../games/README.md): there LB and RB change the view, X opens a game's page, and Y is Game Mode |
 | Xbox button held | Steam's [Big Picture](../games/README.md#big-picture) |
 | Left stick, A, B | Move in lists, open (Enter), back (Esc), in any window |
-| Right stick | Scroll |
+| Right stick | Scroll, gliding on as a touchpad does. Sideways never goes back or forward |
 | LB, RB | Previous, next window of the workspace |
 | LT, RT | Previous, next workspace |
 | D-pad ▲ ▼, ◀ ▶ | Volume, Deck's previous and next |

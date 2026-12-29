@@ -98,8 +98,19 @@ class WlTest(unittest.TestCase):
         d.scroll(0, -1.5)
         d.scroll(0, 0)
         got = [(o, n) for w, o, n in self.server.took() if w == "pointer"]
-        self.assertEqual([o for o, _ in got], [5, 3, 4, 5, 6, 6, 4])
-        self.assertEqual(got[1][1][1:], (0, 2 ** 32 - 384), "a fixed-point number, upwards")
+        self.assertEqual([o for o, _ in got], [3, 5, 4, 6, 5, 6, 5, 4], "the source after each axis: Hyprland gives it to the last one")
+        self.assertEqual([n for o, n in got if o == 5], [(1,)] * 3, "a touchpad's (wl_pointer's finger), so our apps glide on after it")
+        self.assertEqual(got[0][1][1:], (0, 2 ** 32 - 384), "a fixed-point number, upwards")
+
+    def test_sideways_is_a_wheels(self):
+        """A touchpad's would go back and forward (AppSwipeNav.qml). What is a touchpad's is never more across than along, so
+        the swipe's rule (Swipe.js: 1.5 times) can't be met by any run of them"""
+        d = self.desk()
+        for dx, dy, source in ((9, 0, 0), (-9, 0, 0), (9, 8, 0), (-9, -8, 0), (8, 9, 1), (-8, 9, 1), (9, 9, 1)):
+            d.scroll(dx, dy)
+            got = [(o, n) for w, o, n in self.server.took() if w == "pointer"]
+            self.assertEqual({n for o, n in got if o == 5}, {(source,)}, (dx, dy))
+            self.assertEqual([o for o, _ in got], [3, 5, 3, 5, 4] if dy else [3, 5, 4], (dx, dy))
 
     def test_nothing_into_the_lock(self):
         d = self.desk(locked=True)

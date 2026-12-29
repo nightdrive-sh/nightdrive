@@ -21,7 +21,8 @@ KEYMAP = ('xkb_keymap { xkb_keycodes { include "evdev+aliases(qwerty)" }; xkb_ty
 LAYOUT = re.compile(r"[a-z0-9_-]+(\([A-Za-z0-9_-]+\))?")
 IDLE = 10.0             # s unused until it is closed: the newest keyboard is the compositor's main one, and that is the user's
 ANSWER = 1.0            # s the compositor may take to answer at the start
-FINGER = 0              # wl_pointer's axis source of a touchpad: apps scroll by the pixel, a wheel's in lines of their own
+# wl_pointer's axis sources. A touchpad's: apps scroll by the pixel, and ours glide on after the end. A wheel's: neither
+WHEEL, FINGER = 0, 1
 
 
 def message(obj, opcode, *args):
@@ -198,15 +199,18 @@ class Desk:
         return self.send(b"".join(message(self.keyboard, 1, self.ms(), KEYS[name], down) for down in (1, 0)))
 
     def scroll(self, dx, dy):
-        """Pixels, right and down; 0, 0 as it ends"""
+        """Pixels, right and down; 0, 0 as it ends. Mostly sideways it is a wheel's: a touchpad's would be the swipe that goes
+        back and forward in our apps (AppSwipeNav.qml) and in browsers, and a stick pushed aside in a list isn't one"""
         if not self.open() or self.locked or not self.pointer:
             return False
-        out = message(self.pointer, 5, FINGER)
+        source = message(self.pointer, 5, WHEEL if abs(dx) > abs(dy) else FINGER)
+        out = b""
+        # The source after each axis: Hyprland gives it to the axis that came last, and one before them went to the wrong one
         for axis, by in ((0, dy), (1, dx)):
             if by:
-                out += message(self.pointer, 3, self.ms(), axis, float(by))
+                out += message(self.pointer, 3, self.ms(), axis, float(by)) + source
             elif not dx and not dy:
-                out += message(self.pointer, 6, self.ms(), axis)
+                out += message(self.pointer, 6, self.ms(), axis) + source
         return self.send(out + message(self.pointer, 4))
 
     def stir(self):
