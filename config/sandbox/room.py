@@ -44,7 +44,10 @@ def tried(repo):
 
 
 def busy(name):
-    """A command or a shell runs in it now, however long ago it began."""
+    """A command or a shell runs in it now, however long ago it began, or it is CI's container (.github/ci/container.py),
+    which ends by itself with its tests."""
+    if podman("container", "inspect", "-f", '{{index .Config.Labels "nightdrive.tests"}}', name).strip() == "1":
+        return True
     return podman("container", "inspect", "-f", "{{len .ExecIDs}}", name).strip() not in ("", "0")
 
 

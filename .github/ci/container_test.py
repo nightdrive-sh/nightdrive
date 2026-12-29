@@ -1,0 +1,176 @@
+"""container.py: what CI's container here is given, and that nothing of it stays (#6213). Podman is a stand-in: the
+container itself is tried by every verify of a change with tests."""
+import contextlib
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import types
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import container  # noqa: E402
+
+TURN = types.SimpleNamespace(take=lambda *_, **__: contextlib.nullcontext())
+# Its calls go to $CALLS; `run` prints RESULT, or stays until rm when there is none
+PODMAN = r"""#!/bin/bash
+printf '%s\n' "$*" >> "$CALLS"
+case "$1 $2" in
+  "image inspect") echo "$MADE" ;;
+  "container inspect") echo true ;;
+  "info --format") echo arm64 ;;
+  rm*) touch "$CALLS.gone" ;;
+  run*) [[ -n $RESULT ]] && { echo "$RESULT"; exit; }; while [[ ! -e $CALLS.gone ]]; do sleep 0.05; done; exit 137 ;;
+  build*) exit "${BUILD:-0}" ;;
+esac
+"""
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@localhost", *args], cwd=root, check=True,
+                          capture_output=True, text=True).stdout
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="container-test-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        self.root = self.repo()
+
+    def write(self, root, **texts):
+        for name, text in texts.items():
+            with open(os.path.join(root, name), "w") as fh:
+                fh.write(text)
+
+    def repo(self):
+        root = os.path.join(self.tmp, "repo")
+        os.makedirs(root)
+        git(root, "init", "-q")
+        self.write(root, kept="1", changed="1", deleted="1", **{".gitignore": "ignored\n"})
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", "first")
+        return root
+
+
+class Commit(Base):
+    def test_the_change_as_if_committed(self):
+        os.unlink(os.path.join(self.root, "deleted"))
+        self.write(self.root, changed="2", new="3", ignored="4")
+        before = git(self.root, "status", "--porcelain"), git(self.root, "count-objects")
+        folder = os.path.join(self.tmp, "change")
+        os.mkdir(folder)
+        sha, objects = container.commit(self.root, folder)
+        self.assertEqual((git(self.root, "status", "--porcelain"), git(self.root, "count-objects")), before)
+        # As inside.sh reads it
+        copy = os.path.join(self.tmp, "copy")
+        git(self.tmp, "init", "-q", copy)
+        self.write(copy, **{".git/objects/info/alternates": f"{objects}\n{folder}/objects\n"})
+        git(copy, "checkout", "-q", "--detach", sha)
+        self.assertEqual(sorted(os.listdir(copy)), [".git", ".gitignore", "changed", "kept", "new"])
+        with open(os.path.join(copy, "changed")) as fh:
+            self.assertEqual(fh.read(), "2")
+        self.assertEqual(git(copy, "rev-parse", "HEAD^"), git(self.root, "rev-parse", "HEAD"))
+
+
+class Started(Base):
+    def setUp(self):
+        super().setUp()
+        self.calls = os.path.join(self.tmp, "calls")
+        bin_ = os.path.join(self.tmp, "bin")
+        os.mkdir(bin_)
+        self.write(bin_, podman=PODMAN)
+        os.chmod(os.path.join(bin_, "podman"), 0o755)
+        os.makedirs(os.path.join(self.root, "config/sandbox"))
+        self.write(self.root, **{"config/sandbox/room.py": ""})
+        self.env(PATH=f"{bin_}:{os.environ['PATH']}", CALLS=self.calls, MADE=str(int(time.time())), RESULT="")
+        for name, value in ("CACHE", self.tmp), ("inputs", lambda root: "hash"):
+            p = mock.patch.object(container, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def env(self, **values):
+        p = mock.patch.dict(os.environ, values)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def called(self, word):
+        with open(self.calls) as fh:
+            return [line for line in fh.read().splitlines() if line.startswith(word)]
+
+    def start(self, **kw):
+        return container.started(self.root, ["a_test.py"], TURN, say=lambda _: None, **kw)
+
+    def test_the_result(self):
+        found = {"a_test.py": {"ran": 5, "failed": 0, "seconds": 1, "output": ""}}
+        self.env(RESULT=json.dumps(found))
+        with self.start() as job:
+            self.assertEqual(job.result()[0], found)
+        run = self.called("run")[0]
+        self.assertIn("--cpus 1 ", run)
+        self.assertRegex(run, r":/opt/nd-objects:ro .*:/opt/nd-change:ro ")
+        self.assertEqual(self.called("build"), [])
+
+    def test_it_goes_with_the_block(self):
+        with self.assertRaises(ZeroDivisionError), self.start():
+            1 / 0
+        self.assertEqual(len(self.called("rm -f -t 0 nightdrive-sandbox-ci-")), 1)
+
+    def test_it_goes_with_a_signal(self):
+        with self.assertRaises(SystemExit) as e, self.start():
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(10)
+        self.assertEqual(e.exception.code, 128 + signal.SIGTERM)
+        self.assertEqual(len(self.called("rm -f")), 1)
+        self.assertEqual(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
+
+    def test_no_room(self):
+        self.write(self.root, **{"config/sandbox/room.py": "import sys; sys.exit('three are up')"})
+        with self.assertRaisesRegex(container.NotRun, "three are up"), self.start():
+            self.fail("started")
+        self.assertEqual(self.called("run"), [])
+
+    def test_an_old_image_is_made_anew_and_does_when_that_fails(self):
+        self.env(MADE="1", BUILD="1")
+        self.assertEqual(container.image(self.root, lambda _: None), "nightdrive-ci:hash")
+        self.assertEqual(len(self.called("build")), 1)
+        self.env(MADE="0")
+        with self.assertRaisesRegex(container.NotRun, "wasn't built"):
+            container.image(self.root, lambda _: None)
+
+
+class Told(unittest.TestCase):
+    def test_a_failure_and_rounds_left_out(self):
+        got = {"a_test.py": {"ran": 5, "failed": 1, "output": "  why"}, "b_test.py": {"ran": 2, "failed": 0, "output": ""}}
+        problems, notes = container.told(got, 900, 5)
+        self.assertEqual(problems, ["test FAIL in CI's container: a_test.py (1 of 5 rounds)", "  why"])
+        self.assertIn("b_test.py 2 of 5", notes[1])
+
+
+class SameAsCI(unittest.TestCase):
+    """ci.yml and the container here differ only in what container.py says"""
+    def setUp(self):
+        with open(os.path.join(container.ROOT, ".github/workflows/ci.yml"), encoding="utf-8") as fh:
+            self.yml = fh.read()
+
+    def test_fedora_and_the_options(self):
+        self.assertEqual(re.search(r"image: .*\|\| '(\d+)' \}\}", self.yml)[1], container.FEDORA)
+        options = re.search(r"^ +options: (--.*)$", self.yml, re.M)[1].replace("=", " ").split()
+        here = " ".join(container.OPTIONS).replace("=", " ").split()
+        # AppArmor is Ubuntu's: Fedora has SELinux (label)
+        self.assertEqual([o for o in options if o not in here and o != "apparmor"], [])
+
+    def test_packages_come_from_the_one_list(self):
+        self.assertIn("sed 's/#.*//' .github/ci/packages.txt | xargs dnf", self.yml)
+        # git-core is needed before the checkout that has the list
+        self.assertEqual(re.findall(r"dnf .*install (.*)", self.yml), ["git-core"])
+
+
+if __name__ == "__main__":
+    unittest.main()

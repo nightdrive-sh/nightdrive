@@ -1,0 +1,21 @@
+# What the checks and the tests need in CI, on Fedora's bare image: installed by ci.yml and by the image of CI's
+# container here (.github/ci/container/Containerfile, #6213), so that the two can't differ. A new test's packages go here.
+# One line can have several; what follows a # is a comment.
+
+# The checks: syntax, shellcheck, the secret scan, and the tests' own file system (guard.py) and trace (opened.py)
+python3 git-core ShellCheck gitleaks bubblewrap util-linux strace
+
+# The Python libraries the plugins import
+python3-icalendar python3-dateutil python3-vobject python3-cryptography python3-numpy python3-gobject python3-cairo
+
+# The commands the scripts under test run: node for the apps' JavaScript, lua for Hyprland's config, gio (glib2) with the
+# MIME database, xdg-mime with mimetype, dbus-run-session, pgrep and ps …
+nodejs jq lua glib2 shared-mime-info xdg-user-dirs xdg-utils perl-File-MimeInfo desktop-file-utils dbus-daemon procps-ng
+openssl gnupg2 openssh-clients tzdata notmuch khal fd-find ripgrep restic rclone qemu-img playerctl openscad
+
+# Pictures, sound and paper
+ImageMagick ghostscript cups-filters ffmpeg-free gdk-pixbuf2 glycin-loaders exiv2 libgexiv2 turbojpeg poppler-utils alsa-lib
+
+# qs for the QML, which runs offscreen and is measured with the UI's own fonts; Viewer's with Qt's PDFium, on PDFs pycairo
+# makes, and Maps' with QtWebEngine. Quickshell comes from Nightdrive's COPR (setup-hyprland-repo.sh), as users have it
+quickshell qt6-qtpdf qt6-qtwebengine libxkbcommon rsms-inter-vf-fonts jetbrains-mono-fonts

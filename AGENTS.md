@@ -9,7 +9,7 @@ save valid, then check:
   check` (in a throwaway home too), a secret scan and the unit tests (every `*_test.py`, each as `python3 -I` with a
   throwaway home and no desktop variables): `.github/ci/check.py [--secrets]` runs the same locally (`dnf install ShellCheck gitleaks`; `--tests-only`,
   `--no-tests`, `--test FILE…`). CI runs the tests in shares (`--shard N/OF`): dealt out by the times in `.github/ci/times.txt`; one nearing 8 minutes needs them made anew (`shares.py`), or another share in ci.yml. A test that needs a missing tool skips itself with the reason (`skipUnless`); one that can't pass in
-  CI goes in `SKIP` in `.github/ci/tests.py` with its reason. A new test's packages go in ci.yml's install line.
+  CI goes in `SKIP` in `.github/ci/tests.py` with its reason. A new test's packages go in `.github/ci/packages.txt`, which ci.yml and CI's container here both install.
   A shellcheck warning not in its baseline fails it: fix it, or add a `# shellcheck disable=SCxxxx` with the reason. A
   made-up key in a test goes in `.gitleaks.toml`'s list of them (a test file isn't skipped); another harmless line ends in `gitleaks:allow (why)`,
   before it is pushed; one already pushed has its fingerprint in `.gitleaksignore` (landing changes a commit's id).
@@ -17,6 +17,8 @@ save valid, then check:
   (`summary.py`; also in the `check` job's log), and the run stays green unless that test is new or changed since the last green run. Whoever
   reads the run makes each unsteady one a bug (`tasks_add`) and looks for the fault in the product first, as it often was there;
   `.github/ci/history.py [--runs N]` lists how often each test has failed and whether the same code passed.
+- `verify` runs the new and changed tests 5 times each in CI's container on one core (`.github/ci/container.py`, #6213):
+  one that fails even once there would be red or unsteady in CI, so fix it before landing. `--rounds 0` on the way, never for the last verify.
 - Which files each test opens is listed by CI on Thursdays (strace, `.github/ci/opened.py`, #6212), or by hand after a big
   move of files: `gh workflow run ci.yml --ref dev -f opened=true`. `verify` picks tests by it, beside its rules by name.
 - No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through

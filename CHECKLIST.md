@@ -55,7 +55,7 @@ no (nothing to set)". Each line links to how it is done; this file only asks.
 
 ## Quality
 
-- Tests that CI runs, their packages in ci.yml, skipping without a tool, never on the user's bus? (AGENTS.md, the checks at the top)
+- Tests that CI runs, their packages in `.github/ci/packages.txt`, skipping without a tool, never on the user's bus? (AGENTS.md, the checks at the top)
 - `bin/nightdrive verify` clean, with shots at the widths it opens at (1400, 720, 560, 420)? (AGENTS.md)
 - Small files planned from the start, under the size guard? (AGENTS.md › Conventions)
 - Colours from `Theme.*`, text sizes by role, fonts `Theme.font` / `c.mono`, icons `Icons`, the kit's parts reused, a page's top `AppPageHeader` with `AppHeaderButton`s and `ClaudeButton` (no sizes of its own)? ([plugins/README.md › The menu](plugins/README.md#the-menu), [kit/README.md](config/quickshell/kit/README.md))

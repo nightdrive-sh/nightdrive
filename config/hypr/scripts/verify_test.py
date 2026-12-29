@@ -76,6 +76,39 @@ class OnGpuTest(unittest.TestCase):
         self.assertEqual(self.on_gpu(lambda kind: self.fail("took a turn"), use_sandbox=False), ([], [], [], []))
 
 
+class InCiTest(unittest.TestCase):
+    """The new and changed tests in CI's container (#6213): not run is said, never silent"""
+    def setUp(self):
+        class NotRun(Exception):
+            pass
+        self.box = types.SimpleNamespace(NotRun=NotRun, started=mock.MagicMock(), told=lambda found, seconds, rounds: ([found], [rounds]))
+        self.box.started.return_value.__enter__.return_value.result.return_value = ("found", 1)
+        self.box.started.return_value.__exit__.return_value = None
+
+    def told(self, files=("a_test.py",), rounds=5, podman="/usr/bin/podman"):
+        with mock.patch.object(verify.shutil, "which", lambda _: podman), \
+                verify.in_ci("/r", list(files), rounds, self.box, gpu_turn) as wait:
+            return wait()
+
+    def test_the_result(self):
+        self.assertEqual(self.told(), (["found"], [5]))
+        self.box.started.return_value.__exit__.assert_called_once()
+
+    def test_none_changed_or_none_wanted(self):
+        self.assertEqual((self.told(files=()), self.told(rounds=0)), (([], []), ([], [])))
+        self.box.started.assert_not_called()
+
+    def test_without_podman_a_note(self):
+        problems, notes = self.told(podman=None)
+        self.assertEqual((problems, len(notes)), ([], 1))
+
+    def test_not_started_or_no_turn_is_a_finding(self):
+        for e in self.box.NotRun("three are up"), gpu_turn.NoTurn("the GPU has failed"):
+            self.box.started.return_value.__enter__.side_effect = e
+            problems, _ = self.told()
+            self.assertIn(str(e), problems[0])
+
+
 class RelatedTestsTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()

@@ -163,12 +163,17 @@ def ended_with_us():
         yield running
 
 
+def limit_of(f):
+    """The seconds a test file may take."""
+    return WINDOWS_TIMEOUT if f.endswith(WINDOWS) else TIMEOUT
+
+
 def run_one(root, f, running=None):
     """(file, ok, seconds, summary, tests skipped, output) for one test file. -v makes unittest name each skip's reason."""
     running = running or Running()
     start = time.monotonic()
     ok, out = False, ""
-    limit = WINDOWS_TIMEOUT if f.endswith(WINDOWS) else TIMEOUT
+    limit = limit_of(f)
     # The output goes to a file, not a pipe: a process the test left behind would hold a pipe open, and reading it to
     # its end after the timeout waited for that process with no limit at all (#5053)
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,

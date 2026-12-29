@@ -1,0 +1,10 @@
+# CI's container on this machine (.github/ci/container.py builds it): Fedora with what ci.yml installs there, by the same
+# list and from the same COPR. Its build context is the repo root. The checkout isn't in the image: inside.sh makes it.
+ARG FEDORA=44
+FROM registry.fedoraproject.org/fedora:${FEDORA}
+
+COPY setup-hyprland-repo.sh .github/ci/packages.txt /tmp/nd/
+RUN /tmp/nd/setup-hyprland-repo.sh \
+ && sed 's/#.*//' /tmp/nd/packages.txt | xargs dnf -y -q install \
+ && rpm -q --qf '%{vendor}' quickshell | grep -qF '@nightdrive' \
+ && dnf clean all

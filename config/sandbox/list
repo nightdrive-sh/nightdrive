@@ -30,7 +30,10 @@ list() {
   [[ $json ]] && printf '{"containers":[' || printf '%-28s %-8s %-6s %-10s %-14s %s\n' NAME STATE VNC MEMORY AGE CHECKOUT
   while IFS=$'\t' read -r name st ports age; do
     [[ -z $name ]] && continue
-    repo=$(mounted "$name"); where=$repo; [[ -d $repo ]] || where="$repo (gone)"
+    repo=$(mounted "$name")
+    # CI's container (.github/ci/container.py) has a copy of the change, no checkout mounted
+    [[ $repo ]] || repo=$(podman container inspect -f '{{index .Config.Labels "nightdrive.repo"}}' "$name" 2>/dev/null)
+    where=$repo; [[ -d $repo ]] || where="$repo (gone)"
     port=$(grep -oE ':[0-9]+->5900' <<<"$ports" | sed -E 's/^:([0-9]+).*/\1/')
     mem=$(awk -F'\t' -v n="$name" '$1 == n {split($2, m, " / "); print m[1]}' <<<"$mems")
     if [[ $json ]]; then

@@ -144,7 +144,14 @@ Data for a picture:
 syntax, the changed files' tests, and a load of each changed app (offscreen, or here when it has a layer-shell window). It
 prints only the findings and the pictures' paths; its `--help` says the rest. Besides the tests that name a changed file it
 runs the 40 nearest of those that open one, by a list CI makes each Thursday (fetched with `gh`, if you are logged in), and
-says how many are left to CI. For example:
+says how many are left to CI.
+
+The new and changed tests run five times each in CI's own container besides (Podman: Fedora 44, root, UTC), on one core, as a
+test that passes on a fast desktop may fail there. The first run of a week builds its image (~1 min, 2.3 GB). It counts as
+one of the three sandboxes, takes a light turn on the GPU, and ends after 15 minutes, saying which rounds weren't run.
+`--rounds 0` leaves it out, and `.github/ci/container.py FILE…` runs only it. It doesn't cover x86_64 on an arm64 machine.
+
+For example:
 
     nightdrive verify --shot 'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'
 
@@ -186,7 +193,7 @@ On an Apple Silicon Mac a GPU that hangs takes the desktop with it, and many pro
 whom they wait for. On other computers nothing changes.
 
 - **Heavy**, alone: a game, a browser, an app with a web map. `testwin` knows these; `--heavy` says it of another program.
-- **Light**, two at once: an app of ours in a test window, a sandbox starting, `verify`'s app loads and shots.
+- **Light**, two at once: an app of ours in a test window, a sandbox starting, `verify`'s app loads and shots, its tests in CI's container.
 - A window left open with `--keep` keeps its turn until it is closed, so close it when done.
 - `sandbox crash`, `sandbox soak`, `games check` and `verify`'s tests also wait while the load is over the number of cores.
 - After half an hour without a turn they give up. Exit code 5 (`verify` lists it as a finding).
