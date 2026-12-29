@@ -1,7 +1,7 @@
 """The one part that talks to Apple. It runs in the environment of its own that install.py makes, with icloudpd's library, and is
 asked over its stdin and answers on its stdout, a JSON line each (remote.py). iCloud is only read: no request here changes anything.
 
-  apple.py signin SESSION     {"account", "password"}, then {"code"} or {"sms": a phone's id} when it asks; the session goes to SESSION
+  apple.py signin SESSION     {"account", "password"}, then {"code"} or {"sms": a phone's id, or null}; the session goes to SESSION
   apple.py serve SESSION      {"op": "open"} the libraries, "page" 100 photos by added date, "count", "get" one file of a photo
 
 An answer is {"ok": …}, {"ask": …} or {"error": {"kind", "text"}}. serve has no password, so it can't sign in: a session that Apple no
@@ -29,7 +29,7 @@ from pyicloud_ipd.services.photos import PhotoAlbum  # noqa: E402
 LIST, COUNT = "CPLAssetAndMasterByAddedDate", "CPLAssetByAddedDate"        # the newest first with ASCENDING (#6222)
 PAGE = 100              # photos: what icloudpd asks for at a time too
 CODES = 3               # wrong codes before it gives up: Apple stops taking them soon after
-WAIT = 900              # s signin waits for the user, as it holds the lock the timer's fetch needs
+WAIT = 900              # s signin waits for the user, as it holds the lock the timer's fetch needs (cmds.WAIT)
 EXPIRED = {"401", "403", "421", "450"}
 MOVIE = ("movie", "mpeg", "video", "avi", "3gpp")
 
@@ -157,9 +157,11 @@ def confirm(api, read, say):
     while True:
         say({"ask": {"what": "code", "phones": [{"id": i, "number": n} for i, n in phones.items()], "sent": sent, "sms": sms, "wrong": bad > 0}})
         given = read()
-        if given.get("sms") in phones:
-            sms = given["sms"]
-            sent = api.send_2fa_code_sms(sms)
+        if "sms" in given:          # null: on the devices after all
+            to = given["sms"]
+            sent = to in phones and api.send_2fa_code_sms(to) if to is not None else api.trigger_push_notification()
+            if sent:                # else a code goes on counting as what was sent before
+                sms = to
             continue
         code = "".join(str(given.get("code") or "").split())
         if not (len(code) == 6 and code.isascii() and code.isdigit()):

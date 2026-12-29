@@ -2,10 +2,12 @@
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 
 from . import Stop, install
 
+KEEP = 60       # s between two times that a run's session is saved
 PROGRAM = Path(__file__).resolve().parent / "apple.py"
 
 
@@ -59,8 +61,21 @@ class ICloud(Talk):
     def __init__(self, folder, lock):
         super().__init__("serve", folder, lock)
 
+        self.keep, self.kept, self.good = (lambda: None), None, False       # session.reading()'s, for the session as it is now
+
+    def __exit__(self, *_):
+        super().__exit__()
+        if self.good:
+            self.keep()
+
     def _ok(self, op, told=None, **more):
-        return self.ask({"op": op, **more}, told)["ok"]
+        self.good = False       # an answer that isn't one may have left the session's files halfway, or emptied
+        got = self.ask({"op": op, **more}, told)["ok"]
+        self.good = True
+        if self.kept is None or time.monotonic() - self.kept > KEEP:
+            self.keep()
+            self.kept = time.monotonic()
+        return got
 
     def open(self):
         """[{zone, shared, ready}]"""

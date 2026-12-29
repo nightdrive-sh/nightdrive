@@ -14,7 +14,6 @@ import shutil
 from pathlib import Path
 
 import acts
-import library
 import moves
 
 from . import Stop, clock, here, names
@@ -45,10 +44,22 @@ class Run:
     def run(self):
         """What came: {photos, bytes, known: how many were found here, files, failed}. Stop when it ended before the end; what came until
         then is in self.got"""
+        # A photo from before the last run that saw every disk of the library may be on one that is away now. One added since can't be
+        self.clear = clock.now() if not self.here.unread else self.ledger["clear"]
+        if self.clear is None:
+            raise Stop("library", f"{self.here.unread[0]} in the library can't be read, so what is here already can't be told. Connect its disk, "
+                                  "or if that is out of use, take the folder away and choose again what comes: photos icloud setup")
         self._clean()
+        start = clock.now()
         try:
-            for z in self.icloud.open():
+            zones = self.icloud.open()
+            for z in zones:
                 self._library(z)
+            if not self.dry:
+                self.ledger.libraries([z["zone"] for z in zones])
+                self.ledger["mounts"] = sorted(self.here.mounts | set(self.ledger["mounts"] or ()))
+                if not self.here.unread:
+                    self.ledger["clear"] = start
         finally:
             self._clean()
         return self.got
@@ -73,6 +84,8 @@ class Run:
         first = self.since if whole else max(self.since, (start - WINDOW) * 1000)
         for rank, photos in self._pages(zone, first):
             self._page(z, rank, photos)
+        if not self.dry:
+            self.ledger.gone(zone, first, self.seen)
         if whole and not self.dry:
             fine = z["ready"] and len(self.got["failed"]) == before
             self.ledger.whole(zone, start if fine else start - SOONER)
@@ -107,13 +120,14 @@ class Run:
                 bad[p["id"]] = p, why
         if bad and not self.dry:
             # The addresses of its files are good for a while only, and the page may have taken hours: asked again, they are new
+            self.cuts = 0
             for p in self.icloud.page(zone, rank):
                 if p["id"] in bad and not (why := self._try(z, p)):
                     del bad[p["id"]]
         for p, why in bad.values():
             self.got["failed"].append({"file": p["name"] or p["id"], "why": why})
             if not self.dry:
-                self.ledger.fail(zone, p["id"], p["name"] or p["id"], why)
+                self.ledger.fail(zone, p["id"], p["name"] or p["id"], p["added"], why)
 
     # ── A photo ──
 
@@ -124,8 +138,11 @@ class Run:
         except Stop as e:
             if e.kind == "network":
                 self.cuts += 1
-            if e.kind not in ("part", "network") or self.cuts >= CUTS:
+            if e.kind not in ("part", "network"):
                 raise
+            if self.cuts >= CUTS:
+                self.icloud.count(z["zone"])        # raises what is wrong when it is the network; else it is those photos, and the rest go on
+                self.cuts = 0
             return str(e)
         except (OverflowError, ValueError):
             return "its date can't be a file's"
@@ -146,16 +163,21 @@ class Run:
         if not new:
             return
         found = {part: at for part, r in new.items() if (at := self._found(p, part, r))}
-        if found.get("original", ("", ""))[1] == "trash":       # the photo was deleted here, and so its video and its edit too
-            found = {part: found.get(part, (None, "trash")) for part in new}
         missing = [part for part in new if part not in found]
+        beside = None
+        if missing and "original" not in missing:
+            place = found["original"][0] if "original" in found else self.ledger.place(zone, p["id"])
+            if not (beside := self.here.original(p, place)):
+                missing = []        # deleted here, and so its video and its edit too. Not on record, as it may come back from the Trash
+        if missing and self.here.unread and p["added"] < self.clear * 1000:
+            raise Stop("part", f"it may be in {self.here.unread[0]}, which can't be read now")
         # Edits before this one: they stay, and this one gets a number
         again = max(0, self.ledger.times(zone, p["id"], "edited") - ("edited" not in new))
         if not self.dry:
             for part, (place, how) in found.items():
                 self.ledger.put(zone, p["id"], part, new[part], place, how)
         if not missing:
-            self.got["known"] += 1
+            self.got["known"] += bool(found)
             return
         size = sum(new[part]["size"] for part in missing)
         if self.dry:
@@ -163,7 +185,7 @@ class Run:
             self.got["files"] += [{"file": f"{names.folder(p)}/{names.split(p)[0]}{names.tail(p, part, again)}", "size": new[part]["size"],
                                    "added": p["added"] // 1000, "shared": z["shared"], "burst": p["burst"]} for part in missing]
         else:
-            self._fetch(zone, p, missing, again, size)
+            self._fetch(zone, p, missing, again, size, beside)
         self.got["photos"] += 1
         self.got["bytes"] += size
         self.now(f"{self.got['photos']} fetched, {self.got['known']} here already", done=self.got["photos"], bytes=self.got["bytes"])
@@ -175,7 +197,7 @@ class Run:
             return None, "same"
         return self.here.find(p, part, r)
 
-    def _fetch(self, zone, p, missing, again, size):
+    def _fetch(self, zone, p, missing, again, size, beside):
         self._go_on()
         if shutil.disk_usage(self.root).free < size + SPARE:
             raise Stop("full", "This computer's disk is full: new photos stay in iCloud until there is room.")
@@ -188,7 +210,7 @@ class Run:
                 done = self.got["bytes"]
                 self.icloud.get(zone, p["id"], part, to, lambda n, done=done: self.now(bytes=done + n))
                 self._check(to, p, p["parts"][part])
-            self._place(zone, p, ready, again)
+            self._place(zone, p, ready, again, beside)
         finally:
             for to in ready.values():
                 to.unlink(missing_ok=True)
@@ -208,12 +230,9 @@ class Run:
         finally:
             os.close(fd)
 
-    def _place(self, zone, p, ready, again):
+    def _place(self, zone, p, ready, again, beside):
         """The files to their place, all under one name: beside the original when that is here already"""
         with acts.changing():
-            beside = self.ledger.place(zone, p["id"]) if "original" not in ready else None
-            if beside and (library.in_trash(beside) or not os.path.lexists(os.path.join(self.root, beside)) and beside not in self.here.away):
-                beside = None
             folder = os.path.dirname(beside) if beside else names.folder(p)
             os.makedirs(os.path.join(self.root, folder), exist_ok=True)
             self.here.look_again(folder)

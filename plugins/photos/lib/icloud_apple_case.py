@@ -35,7 +35,8 @@ class Scenario:
 
 
 def stub(scenario):
-    """An icloudpd whose Apple is the scenario: {password, code, validate: an error's code, phones, keys, trusted, init, zones, page: errors' codes}"""
+    """An icloudpd whose Apple is the scenario: {password, code, validate: an error's code, phones, keys, trusted, writes: the session's file,
+    no_sms, init, zones, page: errors' codes}"""
     how = json.loads(Path(scenario).read_text())
 
     def log(what):
@@ -100,10 +101,12 @@ def stub(scenario):
             if not (given := self.password()):
                 raise wrong.PyiCloudFailedLoginException(f"Cannot log in as {account}")
             self._authenticate_srp(given)
-            self.saved.write_text("half a session")
+            self.saved.write_text('{"made": "up"}')
 
         def _validate_token(self):
             log("validate")
+            if "writes" in how:         # as icloudpd does at each request, whatever comes of it
+                self.saved.write_text(how["writes"])
             if how.get("validate"):
                 raise API("me@example.com", how["validate"])
 
@@ -132,7 +135,7 @@ def stub(scenario):
 
         def send_2fa_code_sms(self, id_):
             log(f"sms {id_}")
-            return True
+            return not how.get("no_sms")
 
         def validate_2fa_code(self, code):
             log(f"code {code}")

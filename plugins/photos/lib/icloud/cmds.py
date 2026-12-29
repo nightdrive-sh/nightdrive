@@ -1,14 +1,18 @@
 """`photos icloud …`, for a terminal and with --json for the window. An answer that didn't go well has "error": {"kind", "text"}"""
 import argparse
 import contextlib
+import hashlib
 import json
 import shutil
+import signal
 import sys
 import time
 
 from cloud import local, progress
 
-from . import Stop, auto, clock, conf, fetch, install, ledger, remote, session, units
+from . import Stop, auto, clock, conf, fetch, install, ledger, session, units
+
+WAIT = 900      # s a sign-in waits for the user with the lock, which the timer's fetch needs
 
 
 def _size(n):
@@ -93,29 +97,50 @@ def _terminal():
     def code(asked):
         if asked["wrong"]:
             print("That wasn't it.", file=sys.stderr)
+        if not asked["sent"]:
+            print("Apple didn't send a code that way.", file=sys.stderr)
+        if asked["sms"] is not None:
+            print("  0: a code on your devices", file=sys.stderr)
         for n, phone in enumerate(asked["phones"], 1):
             print(f"  {n}: a text message to {phone['number']}", file=sys.stderr)
         got = input("The code Apple " + ("sent" if asked["sms"] is not None else "shows on your devices") + (
             ", or a number above: " if asked["phones"] else ": ")).strip()
+        if got == "0":
+            return {"sms": None}
         if got.isdigit() and 0 < int(got) <= len(asked["phones"]) and len(got) < 6:
             return {"sms": asked["phones"][int(got) - 1]["id"]}
         return {"code": got} if got else None
     return who, getpass.getpass("Password: ") if who else "", code
 
 
+@contextlib.contextmanager
+def _within(seconds):
+    def late(*_):
+        raise Stop("signin", "Not signed in: no code came in time.")
+    was = signal.signal(signal.SIGALRM, late)
+    signal.alarm(seconds)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, was)
+
+
 def cmd_signin(source, args):
     args.json = args.json or args.stdin
     conf.may(source.root)
+    # Before the lock: a question nobody answers would hold up every fetch
+    who, password, code = _window() if args.stdin else _terminal()
+    if not who or not password:
+        raise Stop("signin", "Not signed in.")
     with session.locked() as lock:
         install.ensure(None if args.json else lambda text: print(text, file=sys.stderr))
-        who, password, code = _window() if args.stdin else _terminal()
-        if not who or not password:
-            raise Stop("signin", "Not signed in.")
-        session.sign_in(lock, who, password, code)
+        with _within(WAIT):
+            session.sign_in(lock, who, password, code)
         auto.signed()
         out = {"account": session.account(), "libraries": [], "error": None}
         try:
-            with remote.ICloud(session.folder(), lock) as icloud:
+            with session.reading(lock) as icloud:
                 out["libraries"] = [{"shared": z["shared"]} for z in icloud.open()]
         except Stop as e:       # signed in, but the photos can't be read: Advanced Data Protection, or iCloud on the web turned off
             out["error"] = _error(e)
@@ -131,15 +156,16 @@ def cmd_signin(source, args):
 
 
 def cmd_signout(source, args):
-    if conf.get(source.root):
-        conf.put(source.root, auto=False)
     units.stop()
     with session.locked(wait=20):
-        session.forget()
-        auto.signed()
+        session.sign_out()          # first: whatever else can't be done, the session is gone
         if args.program:
             install.remove()
     units.follow()
+    with contextlib.suppress(Stop, OSError):        # settings that can't be read or written don't matter to a timer that is off
+        auto.signed()
+        if conf.get(source.root):
+            conf.put(source.root, auto=False)
     return {"signed": "no"}, lambda _: print("Signed out: the session is gone from this computer. Your photos stay here and in iCloud. "
                                              "To end it at Apple too, remove this browser from your devices at account.apple.com")
 
@@ -164,7 +190,7 @@ def cmd_setup(source, args):
     with session.locked():
         ledger.make(source.root)
         with ledger.using(source.root) as led:
-            led["mount"] = local.mounted(source.root, "")
+            led["mounts"] = [""] if local.mounted(source.root, "") else []
             if not had or had["since"] != since:
                 led.again()
         conf.put(source.root, since=since)
@@ -181,7 +207,7 @@ def _dry(source, args):
     since = conf.begins(_since(args) if asked else got["since"])
     with session.locked() as lock, ledger.using(source.root) if got else ledger.none() as led, \
             progress.Now("icloud", "look", _told(args)) as now, _icloud(lock) as icloud:
-        out = fetch.Run(source, icloud, led, since, now=now, dry=True, every=bool(asked)).run()
+        out = fetch.Run(source, icloud, led, since, now=now, dry=True, every=bool(asked) or led["account"] != _who()).run()
     out["free"] = shutil.disk_usage(source.root).free
 
     def show(g):
@@ -198,8 +224,13 @@ def _icloud(lock):
     if not session.account():
         raise Stop("signin", "Not signed in to iCloud: photos icloud signin")
     install.ensure()
-    with remote.ICloud(session.folder(), lock) as icloud:
+    with session.reading(lock) as icloud:
         yield icloud
+
+
+def _who():
+    """The account, as the ledger has it: only to tell whether it is another one than before"""
+    return hashlib.sha256((session.account() or "").casefold().encode()).hexdigest()[:16]
 
 
 def _line():
@@ -224,7 +255,10 @@ def cmd_fetch(source, args):
     try:
         with session.locked() as lock, ledger.using(source.root) as led:
             try:
-                with progress.Now("icloud", "fetch", _told(args)) as now, _icloud(lock) as icloud:
+                with progress.Now("icloud", units.AUTO if args.auto else "fetch", _told(args)) as now, _icloud(lock) as icloud:
+                    if led["account"] != (who := _who()):       # another account's libraries have the same names
+                        led.again()
+                        led["account"] = who
                     run = fetch.Run(source, icloud, led, conf.begins(set_up["since"]), auto.hold() if args.auto else None, now)
                     got = run.got
                     run.run()
@@ -256,7 +290,7 @@ def cmd_auto(source, args):
         conf.may(source.root)
         conf.put(source.root, auto=args.on == "on")
         if args.on == "off":
-            units.stop()
+            units.stop(by_itself=True)
     units.follow()
     on = bool((got := conf.get(source.root)) and got["auto"])
     return {"auto": on}, lambda g: print("New photos come by themselves, within an hour" + (

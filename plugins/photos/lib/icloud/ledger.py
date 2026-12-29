@@ -22,7 +22,7 @@ CREATE TABLE files (zone TEXT, id TEXT, part TEXT, sum TEXT, size INTEGER NOT NU
   PRIMARY KEY (zone, id, part, sum)) WITHOUT ROWID;
 CREATE INDEX files_sum ON files (sum, size);
 CREATE INDEX files_path ON files (path);
-CREATE TABLE failed (zone TEXT, id TEXT, name TEXT NOT NULL, why TEXT NOT NULL, since INTEGER NOT NULL, tries INTEGER NOT NULL,
+CREATE TABLE failed (zone TEXT, id TEXT, name TEXT NOT NULL, added INTEGER NOT NULL, why TEXT NOT NULL, since INTEGER NOT NULL, tries INTEGER NOT NULL,
   PRIMARY KEY (zone, id)) WITHOUT ROWID;
 CREATE TABLE zones (zone TEXT PRIMARY KEY, whole INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
@@ -64,12 +64,22 @@ class Ledger:
 
     # ── Photos that didn't come ──
 
-    def fail(self, zone, photo, name, why):
-        self.db.execute("INSERT INTO failed VALUES (?1, ?2, ?3, ?4, ?5, 1) ON CONFLICT DO UPDATE SET name = ?3, why = ?4, tries = tries + 1",
-                        (zone, photo, name, why, clock.now()))
+    def fail(self, zone, photo, name, added, why):
+        self.db.execute("INSERT INTO failed VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1) ON CONFLICT DO UPDATE SET name = ?3, why = ?5, tries = tries + 1",
+                        (zone, photo, name, added, why, clock.now()))
 
     def settled(self, zone, photo):
         self.db.execute("DELETE FROM failed WHERE zone = ? AND id = ?", (zone, photo))
+
+    def gone(self, zone, first, seen):
+        """Those that iCloud no longer has, when the library has been gone through down to first (ms): deleted there, or moved to another"""
+        for (photo,) in self.db.execute("SELECT id FROM failed WHERE zone = ? AND added >= ?", (zone, first)).fetchall():
+            if (zone, photo) not in seen:
+                self.settled(zone, photo)
+
+    def libraries(self, zones):
+        """The libraries there are now: of one the user has left nothing fails any more"""
+        self.db.execute(f"DELETE FROM failed WHERE zone NOT IN ({','.join('?' * len(zones))})", zones)
 
     def failed(self):
         return [{"file": n, "why": w, "since": s, "tries": t} for n, w, s, t in
@@ -92,7 +102,8 @@ class Ledger:
         """How many photos have been fetched, those that were here already apart"""
         return self.db.execute("SELECT count(DISTINCT zone || '/' || id) FROM files WHERE how = 'fetched'").fetchone()[0]
 
-    # ── Single values: mount, whether the library was on a disk of its own ──
+    # ── Single values: mounts, the library's folders that are other disks' ("" the library itself); clear, when a run last saw all of them;
+    # account, a hash of whose libraries these are ──
 
     def __getitem__(self, key):
         got = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

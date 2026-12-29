@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import icloud_apple_case as apple  # noqa: E402
-from icloud import auto, install, remote, session  # noqa: E402
+from icloud import auto, cmds, conf, install, remote, session  # noqa: E402
 from icloud_case import Case  # noqa: E402
 
 REAL = remote.ICloud
@@ -88,6 +88,17 @@ class SignIn(Signing):
         self.assertEqual([(a["sms"], a["wrong"]) for a in asked], [(None, False), (7, False), (7, True)])
         self.assertEqual(self.apple.asked()[2:6], ["push", "sms 7", "code 000000 by 7", "code 123456 by 7"])
 
+    def test_a_text_message_that_isnt_sent_and_back_to_the_devices(self):
+        self.how(no_sms=True)
+        asked, _ = self.signin({"sms": 7}, {"code": "123456"})
+        self.assertEqual([(a["sent"], a["sms"]) for a in asked], [(True, None), (False, None)])
+        self.assertEqual(self.apple.asked()[2:5], ["push", "sms 7", "code 123456"])
+        self.how()
+        self.apple.clear()
+        asked, _ = self.signin({"sms": 7}, {"sms": None}, {"code": "123456"})
+        self.assertEqual([a["sms"] for a in asked], [None, 7, None])
+        self.assertEqual(self.apple.asked()[2:6], ["push", "sms 7", "push", "code 123456"])
+
     def test_wrong_codes_and_giving_up_keep_the_session_there_was(self):
         self.signin({"code": "123456"})
         (session.folder() / "me.session").write_text("the good one")
@@ -128,6 +139,29 @@ class SignIn(Signing):
         self.assertEqual(code, 0, err)
         self.assertIn("sms 7", self.apple.asked())
         self.assertIn("photos icloud setup", out)
+
+    def test_a_password_nobody_types_holds_up_no_fetch(self):
+        def typed(*_):
+            with session.locked():
+                return PASSWORD
+        given = iter(["me@example.com", "123456"])
+        with mock.patch("builtins.input", lambda *_: next(given)), mock.patch("getpass.getpass", typed), \
+                mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: True)):
+            self.assertEqual(self.command("signin")[0], 0)
+
+    def test_a_code_that_never_comes_ends_it(self):
+        given = iter(["me@example.com"])
+
+        def typed(*_):
+            for line in given:
+                return line
+            threading.Event().wait(60)
+        with mock.patch("builtins.input", typed), mock.patch("getpass.getpass", lambda *_: PASSWORD), mock.patch.object(cmds, "WAIT", 1), \
+                mock.patch.object(sys, "stdin", mock.Mock(isatty=lambda: True)):
+            code, _, err = self.command("signin")
+        self.assertEqual(code, 1)
+        self.assertIn("no code came", err)
+        self.assertEqual(self.kept(), ["CACHEDIR.TAG"])
 
     def test_without_a_terminal_it_doesnt_wait(self):
         with mock.patch.object(sys, "stdin", io.StringIO("")):
@@ -215,6 +249,40 @@ class Session(Signing):
         self.assertEqual(self.kept(), ["CACHEDIR.TAG"])
         self.assertEqual(self.photos("fetch", ok=False)["error"]["kind"], "signin")
 
+    def test_signing_out_whatever_else_is_broken(self):
+        conf.file().write_text("{oops")
+        left = session.top() / "new-killed"
+        left.mkdir()
+        (left / "me.session").write_text("a session too")
+        self.command("signout", "--program")
+        self.assertEqual(self.kept(), ["CACHEDIR.TAG"])
+
+    def saved(self):
+        return (session.folder() / "me.session").read_text()
+
+    def test_what_a_fetch_renews_is_saved(self):
+        self.how(writes='{"new": 1}')
+        self.photos("fetch")
+        self.assertEqual(self.saved(), '{"new": 1}')
+        self.assertEqual(self.kept(), ["CACHEDIR.TAG", "account", "me.session"])
+
+    def test_a_session_emptied_or_cut_short_leaves_the_one_there_was(self):
+        for halfway in ("", '{"new": '):
+            self.how(writes=halfway)
+            self.photos("fetch")
+            self.assertEqual(self.saved(), "x")
+        self.how(writes='{"new": 1}', validate="500")           # nor is one kept that Apple gave an error with
+        self.photos("fetch", ok=False)
+        self.assertEqual(self.saved(), "x")
+
+    def test_a_disk_with_no_room_for_it(self):
+        self.how(writes='{"new": 1}')
+        with mock.patch.object(session.os, "fsync", side_effect=OSError(28, "No space left on device")), \
+                session.locked() as lock, session.reading(lock) as icloud:
+            icloud.open()
+        self.assertEqual(self.saved(), "x")
+        self.assertEqual(self.kept(), ["CACHEDIR.TAG", "account", "me.session"])
+
 
 class Install(unittest.TestCase):
     """install.py's own steps, without the package index"""
@@ -248,6 +316,14 @@ class Install(unittest.TestCase):
             install.ensure()
         install.remove()
         self.assertFalse(install.folder().exists())
+
+    def test_what_a_killed_install_left_goes(self):
+        left = install.folder().parent / ".icloud-killed"
+        for act in (install.ensure, install.remove):
+            left.mkdir(parents=True)
+            with mock.patch.object(install, "_run", self.make):
+                act()
+            self.assertFalse(left.exists())
 
     def test_why_it_couldnt_be_made(self):
         with self.assertRaises(session.Stop) as e:

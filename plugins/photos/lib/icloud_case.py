@@ -85,6 +85,10 @@ class ICloud:
         self._breaks("open")
         return [{"zone": z, "shared": z != OWN, "ready": self.ready} for z in self.zones]
 
+    def count(self, zone):
+        self._breaks("count")
+        return len(self.zones[zone])
+
     def page(self, zone, rank):
         self._breaks("page")
         got = sorted(self.zones[zone], key=lambda p: -p["added"])[rank:rank + fetch.PAGE]

@@ -108,7 +108,7 @@ class Known(Case):
         got = self.fetch()
         self.assertEqual((got["photos"], got["known"]), (1, 4))
         self.assertEqual(self.icloud.data[OWN, self.icloud.zones[OWN][4]["id"], "original"], self.tree()["iCloud/2027/01/IMG_5.HEIC"])
-        self.assertEqual(sorted(self.rows().values()), ["dated", "fetched", "here", "here", "trash", "trash"])
+        self.assertEqual(sorted(self.rows().values()), ["dated", "fetched", "here", "here", "trash"])
 
     def test_only_in_photos_cloud(self):
         self.begin()
@@ -155,7 +155,6 @@ class Known(Case):
         self.icloud.add("IMG_1.HEIC", parts={"original": (HEIC, b"still"), "edited": (HEIC, b"turned")})
         self.fetch()
         self.assertEqual(self.files(), ["Norway/fjord.HEIC", "Norway/fjord_edited.heic"])
-
 
     def test_two_of_one_name_and_one_second(self):
         self.begin()
@@ -267,8 +266,17 @@ class Trouble(Case):
         self.begin()
         for n in range(5):
             self.icloud.broken[self.icloud.add(f"IMG_{n}.HEIC"), "original"] = "network"
+        self.icloud.broken["count"] = "network"
         self.assertEqual(self.fetch(ok=False)["error"]["kind"], "network")
         self.assertEqual(len(self.icloud.fetched()), fetch.CUTS)
+
+    def test_a_few_that_never_come_whole_dont_stop_the_rest(self):
+        self.begin()
+        for n in range(fetch.CUTS + 1):
+            self.icloud.broken[self.icloud.add(f"bad{n}.HEIC", "2027-01-12 12:00"), "original"] = "network"
+        self.icloud.add("old.HEIC", "2027-01-02 12:00")
+        got = self.fetch()
+        self.assertEqual((got["photos"], len(got["failed"]), self.files()), (1, fetch.CUTS + 1, ["iCloud/2027/01/old.HEIC"]))
 
     def test_killed_between_the_photos_place_and_the_ledger(self):
         self.begin()

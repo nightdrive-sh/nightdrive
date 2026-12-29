@@ -141,6 +141,14 @@ class Timer(Case):
         self.assertFalse(session.folder().exists())
         self.assertEqual([self.photos("status")[k] for k in ("signed", "auto", "setUp")], ["no", False, True])
 
+    def test_off_ends_the_timers_fetch_and_not_the_users(self):
+        self.begin(auto_=True)
+        for what, ended in ((units.AUTO, 1), ("fetch", 0)):
+            with mock.patch.object(units.progress, "read", return_value={"what": what, "pid": 4242}), \
+                    mock.patch.object(units.Path, "read_bytes", return_value=b"python3 photos.py"), mock.patch.object(units.os, "kill") as kill:
+                units.stop(by_itself=True)
+            self.assertEqual(kill.call_count, ended)
+
     def test_never_from_a_throwaway_home(self):
         with mock.patch.object(cloud_units, "_systemctl", side_effect=AssertionError("the user's units")):
             self.begin(auto_=True)

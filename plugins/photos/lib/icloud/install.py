@@ -40,6 +40,7 @@ def ensure(told=None):
         told("Installing icloudpd …")
     place = folder()
     place.parent.mkdir(parents=True, exist_ok=True)
+    _clear()
     new = Path(tempfile.mkdtemp(dir=place.parent, prefix=".icloud-"))
     try:
         _run([sys.executable, "-I", "-m", "venv", str(new)])
@@ -68,5 +69,12 @@ def _run(command):
         raise Stop("install", f"icloudpd can't be installed: {why[:300]}")
 
 
+def _clear():
+    """What an install that was killed left"""
+    for left in folder().parent.glob(".icloud-*"):
+        shutil.rmtree(left, True)
+
+
 def remove():
+    _clear()
     shutil.rmtree(folder(), True)

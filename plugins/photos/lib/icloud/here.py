@@ -2,6 +2,7 @@
 whose originals are only in Photos Cloud"""
 import collections
 import os
+import time
 
 import library
 from cloud import conf as cloud
@@ -10,6 +11,7 @@ from cloud import local, state
 from . import Stop, names
 
 LARGE = 1 << 20
+STALE = 60      # s that a look at the library is good for, when it says that a photo has been deleted
 NEAR = 2        # s between two times of the same photo: the earlier ones here have theirs without the fraction
 
 
@@ -26,12 +28,18 @@ def _named(path, stem):
 class Here:
     def __init__(self, source, ledger):
         self.root, self.ledger = source.root, ledger
-        # A disk that is away leaves its folder: photos put there would be under it once it is back
-        if ledger["mount"] and not local.mounted(self.root, ""):
-            raise Stop("library", f"The disk the photos are on isn't there ({self.root}).")
+        self.look()
+        self.names = {}                                     # {folder: the names there, in small letters}
+
+    def look(self):
+        """The library as it is now"""
+        self.at = time.monotonic()
         walk = library.DiskSource(self.root, every=True).walk()
-        if "" in walk.unread:
-            raise Stop("library", f"The library can't be read ({self.root}).")
+        # A disk that is away leaves its folder, empty: photos put there would be under it once it is back
+        self.mounts = {d for d in ("", *walk.dirs) if local.mounted(self.root, d)}
+        self.unread = sorted({*walk.unread, *(set(self.ledger["mounts"] or ()) - self.mounts)})     # what may have photos that can't be seen
+        if "" in self.unread:
+            raise Stop("library", f"The disk the photos are on isn't there, or can't be read ({self.root}).")
         self.files = walk.files                             # {path: (size, mtime in ns)}
         self.sizes = collections.defaultdict(list)
         for p, (size, _) in walk.files.items():
@@ -40,7 +48,6 @@ class Here:
         self.away_sizes = collections.defaultdict(list)
         for p, size in self.away.items():
             self.away_sizes[size].append(p)
-        self.names = {}                                     # {folder: the names there, in small letters}
 
     def _away(self):
         """The photos that are only in Photos Cloud. When its record can't be read this stops, or they would all come again"""
@@ -67,6 +74,25 @@ class Here:
             if p in self.files and self._new(p, photo):
                 return p, "dated"
         return None
+
+    def original(self, photo, place):
+        """Where a photo that was here is now, first looked for at place; None when it has been deleted, or is in the Trash"""
+        def there(p):
+            return p is not None and not library.in_trash(p) and (p in self.away or os.path.lexists(os.path.join(self.root, p)))
+        for again in (False, True):
+            if there(place):
+                return place
+            got = self.find(photo, "original", photo["parts"]["original"])
+            if got and there(got[0]):
+                return got[0]
+            # Changed here and moved: its name and time tell. Not another photo's of that name, which the ledger knows where it is
+            stem, at = names.split(photo)[0].casefold(), names.taken(photo)
+            for p, (_, mtime) in self.files.items():
+                if abs(mtime / 1e9 - at) < NEAR and _named(p, stem) and self._alike(p, photo, "original") and there(p) and not self.ledger.knows(p):
+                    return p
+            if again or time.monotonic() - self.at < STALE:
+                return None
+            self.look()         # moved since the run began, perhaps, which may be hours ago
 
     def _new(self, p, photo):
         """Whether a file has the photo's time, and isn't known to be another one from iCloud: two can have one name and one second"""
