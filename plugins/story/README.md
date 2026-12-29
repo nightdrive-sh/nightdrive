@@ -25,7 +25,7 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 | ⌘End in Claude's field, the round ↓ | Claude's conversation back to its newest line; read back, new lines don't pull it down |
 | `Esc` in Claude's field (`←` in an empty one) | Back to the tree; ↑ in the empty field changes your message still queued |
 | ⌥⏎, ⌥⌫ or ⌘⌫ in a draft's line | Accept the line as your text, reject it; with ⇧ the whole draft |
-| Mouse back, or two fingers to the right on the touchpad | Narrow window: back to the tree |
+| Mouse back, or two fingers to the left on the touchpad | Narrow window: back to the tree |
 
 - **A story is a folder** of Markdown files: its overview, a page for each character, and chapters in a tree.
 - **The tree is your folders,** in the order you give them, so the story reads the same in Files or any editor.

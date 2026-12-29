@@ -354,7 +354,7 @@ ShellRoot {
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
-        // Two fingers to the right, and the mouse's back button: as the arrow in the header (#6210)
+        // Two fingers to the left, and the mouse's back button: as the arrow in the header (#6210)
         AppMouseNav {
             enabled: content.enabled && !preview.visible
             readonly property bool inTemplate: desk.visible

@@ -32,7 +32,7 @@ Install it from Launcher › System › Install or with `nightdrive apps install
 | `⌘K` | Go to a podcast |
 | `⌘R` | Fetch new episodes |
 | `⌘Z` | Undo |
-| Mouse back, or two fingers to the right on the touchpad | Back to the page before, or out of the player |
+| Mouse back, or two fingers to the left on the touchpad | Back to the page before, or out of the player |
 
 The rest are [every app's](../../docs/app-keys.md).
 

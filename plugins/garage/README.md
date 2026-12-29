@@ -23,7 +23,7 @@ Virtual machines from a ready-made Fedora image or any ISO, fast enough to forge
 | `d`, Delete or ⌘⌫ | Delete the snapshot; outside the snapshots, a stopped VM (you type its name) |
 | ⌘, | Memory, CPUs, disk, ISO and ssh user of a stopped VM |
 | `r` or F2 | Rename a stopped VM |
-| Mouse back, or two fingers to the right on the touchpad | Narrow window: back to the VMs |
+| Mouse back, or two fingers to the left on the touchpad | Narrow window: back to the VMs |
 
 - **Ready in a minute:** a ready-made Fedora image boots straight into your user, with sudo and your ssh key; or install from any ISO.
 - **Snapshots:** take one before you try something (`t`), and go back to it if that went wrong.

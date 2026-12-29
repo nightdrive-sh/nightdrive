@@ -3,8 +3,8 @@ import qs
 import "Swipe.js" as Swipe
 import "Scroll.js" as Scroll
 
-// Two fingers sideways on the touchpad go back and forward, as in a browser (#6210): fingers to the right back, to the
-// left forward. AppMouseNav has one, so an app gets both with it. The rule is Reader's page swipe's (Swipe.js): the
+// Two fingers sideways on the touchpad go back and forward (#6210): fingers to the left back, to the right forward (Jari,
+// 29.12.2026), as the same swipe turns Reader's pages: the way the desktop scrolls, natural_scroll being off. AppMouseNav has one, so an app gets both with it. The rule is Reader's page swipe's (Swipe.js): the
 // first few pixels decide between a swipe and a scroll, and it goes when the fingers lift far enough or fast enough.
 // One swipe is one step. An arrow at the window's edge follows the fingers and fills once lifting them would go;
 // where there is nothing to go to none comes, and the fingers' events go on as if this weren't here.
@@ -26,12 +26,13 @@ MouseArea {
     property real dx: 0             // content px, + = fingers to the right
     property real dy: 0
     property string axis: ""        // Swipe.lock's; "y" also for a swipe that isn't ours
-    property int way: 0             // the swipe is ours: -1 back, 1 forward
+    property int way: 0             // the swipe is ours: 1 fingers to the left (back), -1 to the right (forward)
     property var samples: []        // [time ms, dx] of the last speedWindow, for the lift's speed
     readonly property real gone: way === 0 ? 0 : Math.max(0, -way * dx)     // px towards its way
     readonly property bool ready: way !== 0 && gone >= Swipe.TUNING.distance
 
-    function can(d) { return d < 0 ? nav.canBack : nav.canForward }
+    readonly property int backWay: 1
+    function can(d) { return d === backWay ? nav.canBack : nav.canForward }
     function reset() { idle.stop(); live = false; dx = 0; dy = 0; axis = ""; way = 0; samples = [] }
     onEnabledChanged: if (!enabled) reset()
 
@@ -84,7 +85,7 @@ MouseArea {
     // What was there to go to may be gone by now, or a panel open over the window
     function step(to) {
         if (!enabled || !can(to)) return
-        if (to < 0) nav.back(); else nav.forward()
+        if (to === backWay) nav.back(); else nav.forward()
     }
 
     onWheel: e => take(e)
@@ -108,7 +109,7 @@ MouseArea {
     Rectangle {
         id: mark
         objectName: "swipeMark"
-        property int side: -1                   // the edge it comes from: -1 the left (back), 1 the right
+        property int side: -1                   // the edge it comes from, moving with the fingers: 1 the right (back), -1 the left
         property real out: Math.min(1, h.gone / Swipe.TUNING.distance)      // 0 behind the edge, 1 all in sight
         property bool full: h.ready || leaving.running
         // Gone somewhere: a quick flick shows it whole too, for a moment
@@ -127,7 +128,7 @@ MouseArea {
         Text {
             anchors.centerIn: parent
             textFormat: Text.PlainText
-            text: Icons.g(mark.side < 0 ? "arrow-left" : "arrow-right")
+            text: Icons.g(mark.side < 0 ? "arrow-right" : "arrow-left")
             font.family: Icons.family; font.pixelSize: 20
             color: mark.full ? Theme.bg : Theme.text
         }

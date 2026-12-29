@@ -229,7 +229,7 @@ ShellRoot {
 
         // While ⇧P types (minutes for a long text): what it does, and Stop, as ⇧P again (#4805)
         AppToast { id: typingToast; c: win.look }
-        // Two fingers to the right, and the mouse's back button: as the arrow in the header (#6210)
+        // Two fingers to the left, and the mouse's back button: as the arrow in the header (#6210)
         AppMouseNav { enabled: content.enabled; canBack: win.onePane && !win.listOpen && ctl.vms.length > 0; onBack: if (canBack) win.back() }
         Connections {
             target: ctl

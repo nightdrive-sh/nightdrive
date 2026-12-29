@@ -27,7 +27,7 @@ Nightdrive's own ([Inbox](../../docs/inbox.md)), so a session can leave one even
 | `h` (← when the message has no sounds), `Tab` | Keys to the sidebar: `j` `k` or `1`–`3` pick, `l` ⏎ → or `Esc` back to the messages |
 | `Space` ⇧Space | Scroll the message |
 | ⌘B | Hide or show the sidebars |
-| Mouse back, or two fingers to the right on the touchpad | Narrow window: back to the messages |
+| Mouse back, or two fingers to the left on the touchpad | Narrow window: back to the messages |
 
 - **Pictures large,** a before and an after side by side; sound files play right in the message.
 - **Buttons** open a file, a task or the session that left the message.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Two fingers sideways go back and forward (#6210, AppSwipeNav in AppMouseNav): right is back and left is forward, one
+"""Two fingers sideways go back and forward (#6210, AppSwipeNav in AppMouseNav): left is back and right is forward, one
 step a swipe, far or fast enough; a vertical scroll, drifting or not, never does; no arrow and no step where there is
 nothing to go to; a view that scrolls sideways, an item with ownsSwipe and a menu or panel over the window keep the
 swipe; a mouse's wheel does nothing and reaches the list under it, as clicks do.
@@ -91,29 +91,29 @@ ShellRoot {
             const out = root.out, g = root.gesture
             root.sw = root.find(nav, "swipeMark").parent
             out.direction = sw.direction
-            out.back = g([[12, 10, 0]])
-            out.forward = g([[12, -10, 0]])
-            out.long = g([[80, 12, 1]])
-            out.flick = g([[4, 8, 0]])
-            out.slowShort = g([[8, 4, 0]], 300, 200, 40)
-            out.returned = g([[12, 10, 0], [11, -10, 0]])
+            out.back = g([[12, -10, 0]])
+            out.forward = g([[12, 10, 0]])
+            out.long = g([[80, -12, 1]])
+            out.flick = g([[4, -8, 0]])
+            out.slowShort = g([[8, -4, 0]], 300, 200, 40)
+            out.returned = g([[12, -10, 0], [11, 10, 0]])
             out.vertical = g([[30, 0, 12]])
-            out.drift = g([[30, 5, 12]])
-            out.driftLater = g([[5, 0, 12], [30, 14, 2]])
-            out.turnedScroll = g([[3, 8, 0], [20, 1, 12]])
+            out.drift = g([[30, -5, 12]])
+            out.driftLater = g([[5, 0, 12], [30, -14, 2]])
+            out.turnedScroll = g([[3, -8, 0], [20, -1, 12]])
             // Nothing that way
-            root.at = 0; out.noBack = g([[12, 10, 0]])
-            root.at = 9; out.noForward = g([[12, -10, 0]])
+            root.at = 0; out.noBack = g([[12, -10, 0]])
+            root.at = 9; out.noForward = g([[12, 10, 0]])
             // What is under the pointer has it
-            out.overWide = g([[12, 10, 0]], 100, 50)
-            out.overFitting = g([[12, 10, 0]], 300, 50)
-            out.overOwner = g([[12, 10, 0]], 500, 50)
-            out.overHidden = g([[12, 10, 0]], 100, 350)
-            panel.visible = true; out.underPanel = g([[12, 10, 0]]); panel.visible = false
-            menu.open(list, [{ text: "One" }]); out.underMenu = g([[12, 10, 0]]); menu.close()
-            out.afterMenu = g([[12, 10, 0]])
+            out.overWide = g([[12, -10, 0]], 100, 50)
+            out.overFitting = g([[12, -10, 0]], 300, 50)
+            out.overOwner = g([[12, -10, 0]], 500, 50)
+            out.overHidden = g([[12, -10, 0]], 100, 350)
+            panel.visible = true; out.underPanel = g([[12, -10, 0]]); panel.visible = false
+            menu.open(list, [{ text: "One" }]); out.underMenu = g([[12, -10, 0]]); menu.close()
+            out.afterMenu = g([[12, -10, 0]])
             // Off, midway too
-            for (let i = 0; i < 12; i++) sw.feed(clock += 10, 10, 0, 300, 200)
+            for (let i = 0; i < 12; i++) sw.feed(clock += 10, -10, 0, 300, 200)
             nav.enabled = false
             sw.lift(clock + 5); root.flush()
             out.offMidway = root.at - 5
@@ -160,7 +160,7 @@ class SwipeNavTest(unittest.TestCase):
     def steps(self, **want):
         self.assertEqual({k: self.r[k]["step"] for k in want}, want)
 
-    def test_right_is_back_left_is_forward(self):
+    def test_left_is_back_right_is_forward(self):
         self.steps(back=-1, forward=1)
         self.assertTrue(self.r["back"]["ready"])
         self.assertAlmostEqual(self.r["back"]["gone"], 12 * 10 * 0.8, places=3)

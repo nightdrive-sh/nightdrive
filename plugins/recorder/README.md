@@ -26,7 +26,7 @@ Recordings are saved in `~/Recordings` (Settings › the folder), each as one WA
 | ⌘, | Settings (also the model's name over the transcript): the folder, the transcription model and Whisper's language, transcribing when saved |
 | `d`, `Delete` or ⌘⌫ | To the trash; ⌘Z puts it back (and undoes a rename) |
 | `?` | Every key |
-| Mouse back, or two fingers to the right on the touchpad | Narrow window: back to the recordings |
+| Mouse back, or two fingers to the left on the touchpad | Narrow window: back to the recordings |
 
 A Bluetooth headset (AirPods and the like) is in the microphone list even while it only plays: recording from it switches it to its headset mode, where music sounds poorer, until the recording is saved.
 

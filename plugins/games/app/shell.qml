@@ -328,7 +328,7 @@ ShellRoot {
         }
 
         AppToast { id: toast; c: win.look }
-        // Two fingers to the right, and the mouse's back button: from the game's page to the covers, never out (#6210)
+        // Two fingers to the left, and the mouse's back button: from the game's page to the covers, never out (#6210)
         AppMouseNav { canBack: win.onPage; onBack: if (canBack) win.back() }
     }
 

@@ -26,7 +26,7 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 | `d` or `Delete` | Delete, after asking |
 | ⌘R | Read the contacts again |
 | ⌘, | Settings: sort by first or last name (`F`, `L`), the accounts, Sync now (`S`), Add an account with Claude (`A`) |
-| Mouse back, or two fingers to the right on the touchpad | Narrow window: back to the list |
+| Mouse back, or two fingers to the left on the touchpad | Narrow window: back to the list |
 
 - All contacts shows each person once: their cards in iCloud and Google (the same name, and a number or address in common) are one. Under it each account has its own, with its groups.
 - They are kept as vCard files in `~/.local/share/contacts`, a folder per account, and vdirsyncer syncs them every 30 minutes. A change you make here goes to the server at once.

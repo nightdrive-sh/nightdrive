@@ -522,7 +522,7 @@ ShellRoot {
         SetupPanel { id: setupPanel; behind: content; win: win }
         SourcePanel { id: sourcePanel; behind: content; win: win }
         AppToast { id: toast; c: win.look }
-        // Two fingers to the right, and the mouse's back button: as the arrow in the header (#6210)
+        // Two fingers to the left, and the mouse's back button: as the arrow in the header (#6210)
         AppMouseNav { enabled: content.enabled; canBack: win.onePane && win.readerOpen && !win.covered; onBack: if (canBack) { win.readerOpen = false; win.list.forceActiveFocus() } }
         RowMenu { id: rowMenu; win: win; ops: ops }   // a right click on a thread (#4296)
         AppMenu { id: sortMenu; c: win.look; placeholder: "Folder"; menuWidth: 380; onPicked: item => item.run() }
