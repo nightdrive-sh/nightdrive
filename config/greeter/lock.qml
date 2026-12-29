@@ -123,7 +123,7 @@ ShellRoot {
     property real introStartedAt: 0
 
     function submit(pw) {
-        if (busy) return
+        if (busy || fingerAuth.opening) return
         busy = true; message = ""; pending = pw
         if (!pam.start()) fail("Can't check the password")
     }
@@ -174,8 +174,8 @@ ShellRoot {
                 Quickshell.execDetached(["hyprctl", "dispatch", 'hl.dsp.dpms({action = "on"})'])
                 Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/brightness", "screen", "undim"])
             }
-            root.unlock()
         }
+        onOpened: root.unlock()
         onMissed: last => {
             if (root.busy) return
             root.message = ""   // the same line again is an error of its own, with its sound
@@ -213,7 +213,9 @@ ShellRoot {
                 onIntroStarted: root.introStartedAt = Date.now()
                 busy: root.busy
                 message: root.message
-                finger: fingerAuth.ready ? fingerAuth.name : ""
+                finger: fingerAuth.ready || fingerAuth.opening ? fingerAuth.name : ""
+                fingerMatched: fingerAuth.opening
+                fingerMisses: fingerAuth.misses
                 errorCommand: [Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "event", "error"]
                 onTyping: root.message = ""
                 onSubmitted: password => root.submit(password)
@@ -250,7 +252,9 @@ ShellRoot {
                 visible: !root.saving
                 busy: root.busy
                 message: root.message
-                finger: fingerAuth.ready ? fingerAuth.name : ""
+                finger: fingerAuth.ready || fingerAuth.opening ? fingerAuth.name : ""
+                fingerMatched: fingerAuth.opening
+                fingerMisses: fingerAuth.misses
                 onTyping: root.message = ""
                 onSubmitted: password => root.submit(password)
                 onEscapePressed: root.endPreview()

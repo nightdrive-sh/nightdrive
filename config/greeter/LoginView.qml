@@ -12,6 +12,8 @@ Item {
     property string message: ""
     // The reader that waits for a finger too, by name ("Touch ID"); "" when only the password opens (always in the greeter)
     property string finger: ""
+    property bool fingerMatched: false      // the right finger: the lock is about to open
+    property int fingerMisses: 0            // counts the wrong ones
     signal submitted(string password)
     signal escapePressed()
     signal typing()
@@ -165,14 +167,23 @@ Item {
         }
 
         // Beside the column, not in it: the logo and the prompt stay where they are as it comes and goes
-        Text {
-            x: Math.round(stage.centre - implicitWidth / 2)
+        // A Loader, by file name: an error in it can't stop the lock from loading, and the greeter, where no finger is
+        // ever waited for, never loads it (install.sh copies it all the same)
+        Loader {
+            x: Math.round(stage.centre - width / 2)
             y: promptBlock.y + promptBlock.height + 26
-            text: view.finger === "" ? "" : "OR " + view.finger.toUpperCase()
-            visible: view.promptShown && view.finger !== ""
-            color: view.text
-            opacity: 0.6
-            font { family: view.font; pixelSize: 16 }
+            width: 32; height: 32
+            property bool asked: view.finger !== ""
+            onAskedChanged: if (asked) active = true    // and stays, to fade out
+            active: false
+            source: "FingerIcon.qml"
+            onLoaded: {
+                item.color = view.text; item.danger = view.danger; item.glow = view.accent
+                item.misses = view.fingerMisses     // before the binding: old ones are no new miss
+                item.misses = Qt.binding(() => view.fingerMisses)
+                item.matched = Qt.binding(() => view.fingerMatched)
+                item.shown = Qt.binding(() => view.promptShown && view.finger !== "")
+            }
         }
 
         Column {

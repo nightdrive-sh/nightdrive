@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 
 // The finger beside the lock's password (lock.qml, #6149): runs fingerprint.py, which waits for it, while the lock wants
-// one. The password never waits for this: a reader that is gone, hangs or crashes only takes the line under the prompt
+// one. The password never waits for this: a reader that is gone, hangs or crashes only takes the icon under the prompt
 // away.
 Scope {
     id: finger
@@ -12,11 +12,22 @@ Scope {
     // hypr/scripts/lock decides (locks.sh: finger_ready)
     readonly property string name: Quickshell.env("NIGHTDRIVE_LOCK_FINGER") || ""
     property bool wanted: false
-    readonly property bool listening: name !== "" && wanted
+    readonly property bool listening: name !== "" && wanted && !opening
     // The reader waits for a finger now
     property bool ready: false
-    signal matched()
     signal missed(bool last)    // last: too many, the password only until the unlock
+    property int misses: 0      // the wrong fingers so far
+    // The right finger: matched at once, opened when the lock is to open, after the moment its icon takes to light up
+    // (FingerIcon.qml). By a clock, never by the animation's end, and by two of them, the first opens: a QML Timer runs on
+    // the animations' clock, which may stand still while the screen is off, and a finger is how it is woken.
+    signal matched()
+    signal opened()
+    readonly property int openMs: 250
+    property bool opening: false
+    property bool done: false
+    function open() { if (opening && !done) { done = true; opened() } }
+    Timer { id: soon; interval: finger.openMs; onTriggered: finger.open() }
+    Process { id: soonToo; command: ["sleep", String(finger.openMs / 1000)]; onExited: finger.open() }
 
     onListeningChanged: if (!listening) ready = false
 
@@ -26,9 +37,15 @@ Scope {
         stdout: SplitParser {
             onRead: line => {
                 if (!finger.listening) return    // one said as it was being stopped
+                if (line === "match") {
+                    // The clocks first: whatever matched() runs into, the lock opens. Before ready goes, so the icon stays
+                    finger.opening = true
+                    soon.start(); soonToo.running = true
+                    finger.matched()
+                    return
+                }
                 finger.ready = line === "wait" || (line === "miss" && finger.ready)
-                if (line === "match") finger.matched()
-                else if (line === "miss") finger.missed(false)
+                if (line === "miss") { finger.misses++; finger.missed(false) }
                 else if (line === "locked") finger.missed(true)
             }
         }

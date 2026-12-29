@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""The fingerprint icon on the lock screen (#6230): `.github/ci/check.py --test config/greeter/finger_icon_test.py`.
+
+LoginView.qml, FingerIcon.qml and FingerAuth.qml themselves run in Quickshell (offscreen), wired as lock.qml wires them,
+with a fingerprint.py that says what the test writes to a file. No lock, no reader. What is seen: the icon only while
+the reader waits, drawn once and then still; red after a wrong finger; gone after too many; white at the right one, and the lock
+told to open once, also when the icon can't be loaded."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "quickshell/kit"))   # -I leaves the script's folder out
+from waituntil import until  # noqa: E402
+
+READER = """import os, time
+at = 0
+while True:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "says")) as f:
+        lines = f.read().split("\\n")[:-1]
+    for line in lines[at:]:
+        print(line, flush=True)
+    at = len(lines)
+    time.sleep(0.02)
+"""
+
+SHELL = """
+import QtQuick
+import Quickshell
+ShellRoot {
+    id: root
+    property var icon: null
+    property var label: null
+    property int opened: 0
+    property int changes: 0         // of the icon's drawing
+    property string message: ""
+    property string last: ""
+    property real matchedAt: 0
+    property int openedAfter: -1
+    FingerAuth {
+        id: auth
+        wanted: true
+        onMatched: root.matchedAt = Date.now()
+        onOpened: { root.opened++; root.openedAfter = Date.now() - root.matchedAt }
+        onMissed: last => root.message = last ? "Too many tries, type the password" : "Not recognised, try again"
+    }
+    Connections { target: root.icon; function onDrawnChanged() { root.changes++ } }
+    FloatingWindow {
+        implicitWidth: 700; implicitHeight: 500
+        LoginView {
+            id: view
+            anchors.fill: parent
+            intro: false
+            errorCommand: ["true"]
+            message: root.message
+            finger: auth.ready || auth.opening ? auth.name : ""
+            fingerMatched: auth.opening
+            fingerMisses: auth.misses
+        }
+    }
+    function find(it) {
+        for (const k of it.children) {
+            if (k.drawn !== undefined && k.misses !== undefined) icon = k
+            if (k.text === "PASSWORD?") label = k
+            find(k)
+        }
+    }
+    function shoot(name) { view.grabToImage(r => r.saveToFile(Quickshell.shellDir + "/" + name + ".png")) }
+    Timer {
+        running: true; repeat: true; interval: 20
+        onTriggered: {
+            root.find(view)
+            const i = root.icon
+            const s = JSON.stringify({ icon: i !== null, seen: i ? Math.round(i.opacity * 100) : 0, drawn: i ? i.drawn >= i.drawMs : false,
+                red: i ? i.red : false, matched: i ? i.matched : false, changes: root.changes, misses: auth.misses,
+                opened: root.opened, openedAfter: root.openedAfter, label: Math.round(root.label.mapToItem(view, 0, 0).y),
+                x: i ? Math.round(i.mapToItem(view, i.width / 2, 0).x) : 0, size: i ? i.width : 0 })
+            if (s !== root.last) { root.last = s; console.info("STATE" + s) }
+        }
+    }
+    // A picture a moment after each state came, its colours settled
+    property string state: !icon ? "" : icon.matched ? "matched" : icon.red ? "missed" : !auth.ready ? "gone"
+                         : icon.drawn >= icon.drawMs ? "waiting" : ""
+    onStateChanged: if (state) settle.restart()
+    Timer { id: settle; interval: 400; onTriggered: root.shoot(root.state) }
+}
+"""
+
+
+@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
+class Icon(unittest.TestCase):
+    def start(self, name="Touch ID", icon=None):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.app = Path(tmp.name)
+        for f in ("LoginView.qml", "NightdriveLogo.qml", "FingerAuth.qml", "FingerIcon.qml", "background.jpg"):
+            shutil.copy(HERE / f, self.app)
+        if icon is not None:
+            (self.app / "FingerIcon.qml").write_text(icon)
+        (self.app / "fingerprint.py").write_text(READER)
+        (self.app / "says").write_text("")
+        (self.app / "shell.qml").write_text(SHELL)
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", NIGHTDRIVE_LOCK_FINGER=name)
+        env.pop("WAYLAND_DISPLAY", None)
+        self.log = open(self.app / "log", "w+")
+        self.addCleanup(self.log.close)
+        self.qs = subprocess.Popen(["qs", "-p", str(self.app)], env=env, stdout=self.log, stderr=subprocess.STDOUT)
+        self.addCleanup(self.qs.wait)
+        self.addCleanup(self.qs.terminate)
+        self.until(lambda s: True, "the view")
+
+    def said(self):
+        return (self.app / "log").read_text()
+
+    def state(self):
+        lines = [x for x in self.said().split("\n")[:-1] if "STATE{" in x]
+        return json.loads(lines[-1].split("STATE", 1)[1]) if lines else None
+
+    def until(self, check, what):
+        def look():
+            s = self.state()
+            return s if s and check(s) else None
+
+        def alive():
+            if self.qs.poll() is not None:
+                raise AssertionError("qs ended:\n" + self.said())
+        return until(look, what, alive=alive, said=self.said)
+
+    def say(self, line):
+        with open(self.app / "says", "a") as f:
+            f.write(line + "\n")
+
+    def shot(self, name):
+        path = self.app / (name + ".png")
+        until(lambda: path.exists() and path.stat().st_size, "the picture " + name, said=self.said)
+        return path.read_bytes()
+
+    def test_waiting_wrong_right(self):
+        self.start()
+        before = self.state()
+        self.assertFalse(before["icon"])            # nothing until the reader waits
+        self.say("wait")
+        s = self.until(lambda s: s["drawn"] and s["seen"] == 100, "the icon, drawn")
+        self.assertEqual((s["label"], s["x"], s["size"]), (before["label"], 350, 32))
+        waiting = self.shot("waiting")
+        # Still while it waits: a new round of the reader's doesn't draw it again
+        self.say("wait")
+        time.sleep(0.5)     # nothing is to come of it, so there is no state to wait for
+        self.assertEqual(self.state()["changes"], s["changes"])
+        self.say("miss")
+        s = self.until(lambda s: s["red"], "red")
+        self.assertEqual((s["misses"], s["opened"]), (1, 0))
+        label = s["label"]                          # the error line has moved it, not the icon
+        missed = self.shot("missed")
+        self.until(lambda s: not s["red"] and s["seen"] == 100, "waiting again")
+        self.say("match")
+        s = self.until(lambda s: s["opened"], "the lock to open")
+        self.assertTrue(s["matched"])
+        self.assertEqual((s["seen"], s["label"]), (100, label))
+        self.assertGreaterEqual(s["openedAfter"], 200)
+        matched = self.shot("matched")              # past the second clock too
+        self.assertEqual(len({waiting, missed, matched}), 3)
+        self.assertEqual(self.state()["opened"], 1)
+
+    def test_too_many_and_back(self):
+        self.start("Fingerprint")
+        self.say("wait")
+        self.until(lambda s: s["drawn"], "the icon")
+        self.say("locked")
+        s = self.until(lambda s: s["seen"] == 0, "the icon gone")
+        self.assertEqual((s["opened"], s["matched"], s["misses"]), (0, False, 0))
+        self.shot("gone")
+        self.say("wait")                            # the reader back (a sleep): drawn anew
+        self.until(lambda s: s["changes"] > 1 and not s["drawn"], "drawing again")
+        self.until(lambda s: s["drawn"] and s["seen"] == 100, "the icon again")
+
+    def test_no_reader(self):
+        self.start("")
+        self.say("wait")
+        time.sleep(0.5)
+        self.assertFalse(self.state()["icon"])
+
+    def test_opens_with_a_broken_icon(self):
+        self.start(icon="import QtQuick\nNoSuchThing {}\n")
+        self.say("wait")
+        self.say("match")
+        self.assertFalse(self.until(lambda s: s["opened"], "the lock to open")["icon"])
+
+
+class Installed(unittest.TestCase):
+    def test_the_greeter_gets_every_part(self):
+        """A file of the login view that install.sh doesn't copy leaves the greeter without it"""
+        installs = (HERE / "install.sh").read_text()
+        for name in ("LoginView.qml", "NightdriveLogo.qml", "FingerIcon.qml", "FocusedScreen.qml"):
+            self.assertIn('"$here/%s"' % name, installs)
+
+
+if __name__ == "__main__":
+    unittest.main()

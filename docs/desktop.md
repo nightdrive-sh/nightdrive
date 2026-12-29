@@ -146,8 +146,9 @@ from the text console: Ctrl+Alt+F3, with Fn on a Mac keyboard.
 
 ### A finger on the lock screen
 
-With a finger enrolled (Touch ID on [Aurora](mac.md#aurora-fedora-remix), a PC's fingerprint reader), the lock screen says
-**or Touch ID** (**or Fingerprint**) under the password while it waits for one. Typing the password works all the time.
+With a finger enrolled (Touch ID on [Aurora](mac.md#aurora-fedora-remix), a PC's fingerprint reader), the lock screen
+shows a fingerprint under the password while it waits for one. It lights up as your finger opens the lock, and turns red
+for a wrong one. Typing the password works all the time.
 
 - The password alone opens the first lock after the computer starts: it opens the keyring too.
 - After five fingers that aren't yours, only the password opens it.

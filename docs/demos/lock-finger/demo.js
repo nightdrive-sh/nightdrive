@@ -13,7 +13,7 @@ const ABOUT = {
 const OPENS = 250;     // ms from the touch to the open lock: the most the build may take
 const SHOWS = { icon: "Icon", both: "Icon and text", text: "Text, as now" };
 
-const s = { way: WAYS[params.get("way")] ? params.get("way") : "b", show: SHOWS[params.get("show")] ? params.get("show") : "icon",
+const s = { way: WAYS[params.get("way")] ? params.get("way") : "c", show: SHOWS[params.get("show")] ? params.get("show") : "icon",
             size: Number(params.get("size")) || 32, slow: 1, state: "wait" };
 const $ = id => document.getElementById(id);
 let timers = [];
