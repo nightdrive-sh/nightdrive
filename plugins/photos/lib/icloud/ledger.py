@@ -3,7 +3,7 @@ deleted or moved here would look new, so a ledger that is missing or broken stop
 
 files     each file of a photo that is here, or was: the library it is in and its id there, which file (names.py's parts), iCloud's checksum
           of it, and the place it had then. how: fetched; here, cloud or trash, where it was found already; dated, one found by its name and
-          time, whose bytes have changed; same, one that another photo has. An edit has another checksum, so it is a new file
+          time, whose bytes have changed (an edit's by its size or its picture too); same, one that another photo has. An edit has another checksum, so it is a new file
 failed    photos that couldn't be fetched, and since when
 zones     whole: when a library was last gone through to its end"""
 import contextlib

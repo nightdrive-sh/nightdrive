@@ -114,7 +114,7 @@ class Known(Case):
         self.begin()
         self.icloud.add("IMG_1.HEIC", data=b"went to make room")
         self.icloud.add("IMG_2.HEIC", data=b"the name is taken")
-        row = lambda size: mock.Mock(here=0, size=size)         # noqa: E731
+        row = lambda size: mock.Mock(here=0, size=size, mtime=None)         # noqa: E731
         st = mock.MagicMock()
         st.__enter__.return_value.rows.return_value = {"iCloud/2027/01/IMG_1.HEIC": row(17), "iCloud/2027/01/IMG_2.HEIC": row(3)}
         st.__enter__.return_value.place = lambda p: p

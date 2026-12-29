@@ -12,6 +12,10 @@ from . import Stop, names
 
 LARGE = 1 << 20
 STALE = 60      # s that a look at the library is good for, when it says that a photo has been deleted
+# Bytes that a part here may differ by from iCloud's and still be it: the tool that brought the earlier ones wrote the date into them, which
+# laid out their EXIF anew (#6279). By 78 to 154 in a raw, whose picture nobody edits, and by 2 in an edit, where an edit made since has
+# the same name and time and only its size tells: so few that two edits hardly ever come so near
+RETOLD = {"raw": 4096, "edited": 16}
 NEAR = 2        # s between two times of the same photo: the earlier ones here have theirs without the fraction
 
 
@@ -69,10 +73,13 @@ class Here:
         self.sizes = collections.defaultdict(list)
         for p, (size, _) in walk.files.items():
             self.sizes[size].append(p)
-        self.away = self._away()                            # {path: size}
+        self.away = self._away()                            # {path: (size, mtime in ns or None)}
         self.away_sizes = collections.defaultdict(list)
-        for p, size in self.away.items():
+        for p, (size, _) in self.away.items():
             self.away_sizes[size].append(p)
+        self.named = collections.defaultdict(list)          # {a file's name in small letters: where there is one}
+        for p in (*self.files, *self.away):
+            self.named[os.path.basename(p).casefold()].append(p)
 
     def steady(self):
         """Whether the library's disks are there as when it was looked at; else it has been looked at again"""
@@ -87,7 +94,7 @@ class Here:
         if not got:
             return {}
         with state.beside(got["id"]) as st:
-            return {place: r.size for p, r in st.rows().items() if not r.here and (place := st.place(p))}
+            return {place: (r.size, r.mtime) for p, r in st.rows().items() if not r.here and (place := st.place(p))}
 
     def find(self, photo, part, r):
         """(where a part of the photo is already, how that is known: ledger.py's), or None"""
@@ -100,12 +107,29 @@ class Here:
         for p in self.away_sizes.get(r["size"], ()):        # its bytes aren't here to be read
             if _named(p, stem):
                 return p, "cloud"
+        same = self._same_name(photo, part)
+        if part in RETOLD and (part == "raw" or r["type"] == "public.jpeg"):
+            for p in same:
+                if abs(self._about(p)[0] - r["size"]) <= RETOLD[part]:
+                    return p, "trash" if library.in_trash(p) else "dated" if p in self.files else "cloud"
         if part in ("original", "live"):
             # Changed here since: a date written into it, a turn. An edit has the same name and time as the one before it, so not those
-            p = f"{names.folder(photo)}/{names.split(photo)[0]}{names.tail(photo, part)}"
-            if p in self.files and self._new(p, photo):
-                return p, "dated"
+            for p in same:
+                if p in self.files and os.path.dirname(p) == names.folder(photo):
+                    return p, "dated"
         return None
+
+    def perhaps(self, photo, part):
+        """The files here that may be an edit find() didn't know, by their name and time: only its picture tells (same.py)"""
+        return [p for p in self._same_name(photo, part) if p in self.files and not library.in_trash(p)] if part == "edited" else []
+
+    def _same_name(self, photo, part):
+        """Where there is a file of a part's very name, in small or large letters (iCloud's .nef is .NEF here), and of its time"""
+        name = names.split(photo)[0] + names.tail(photo, part)
+        return [p for p in self.named.get(name.casefold(), ()) if self._new(p, photo)]
+
+    def _about(self, p):
+        return self.files.get(p) or self.away[p]
 
     def original(self, photo, place):
         """Where a photo that was here is now, first looked for at place; None when it has been deleted, or is in the Trash"""
@@ -128,7 +152,8 @@ class Here:
 
     def _new(self, p, photo):
         """Whether a file has the photo's time, and isn't known to be another one from iCloud: two can have one name and one second"""
-        return abs(self.files[p][1] / 1e9 - names.taken(photo)) < NEAR and not self.ledger.knows(p)
+        mtime = self._about(p)[1]
+        return mtime is not None and abs(mtime / 1e9 - names.taken(photo)) < NEAR and not self.ledger.knows(p)
 
     @staticmethod
     def _alike(p, photo, part):
@@ -171,4 +196,5 @@ class Here:
         """A photo has been put there"""
         self.files[path] = size, mtime
         self.sizes[size].append(path)
+        self.named[os.path.basename(path).casefold()].append(path)
         self._there(os.path.dirname(path)).add(os.path.basename(path).casefold())

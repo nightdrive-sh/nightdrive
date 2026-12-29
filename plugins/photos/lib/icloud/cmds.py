@@ -231,7 +231,8 @@ def _dry(source, args):
     def show(g):
         _line()
         for f in g["files"]:
-            print(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(f['added']))}  {_size(f['size']):>9}  {f['file']}{'  (shared)' if f['shared'] else ''}")
+            print(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(f['added']))}  {_size(f['size']):>9}  {f['file']}{'  (shared)' if f['shared'] else ''}"
+                  f"{'  (compared first with the one here)' if f['compare'] else ''}")
         print(f"{g['photos']} photos would come ({_size(g['bytes'])}), {g['known']} are here already")
         _failed(g)
     return out, show

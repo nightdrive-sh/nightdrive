@@ -16,7 +16,7 @@ from pathlib import Path
 import acts
 import moves
 
-from . import Stop, clock, here, names
+from . import Stop, clock, here, names, same
 
 ASIDE = ".photos-icloud"
 DAY = 86400
@@ -181,13 +181,19 @@ class Run:
         if not missing:
             self.got["known"] += bool(found)
             return
+        perhaps = {part: at for part in missing if (at := self.here.perhaps(p, part))}
         size = sum(new[part]["size"] for part in missing)
         if self.dry:
             self.sums |= {(new[part]["sum"], new[part]["size"]) for part in missing if new[part]["sum"]}
             self.got["files"] += [{"file": f"{names.folder(p)}/{names.split(p)[0]}{names.tail(p, part, again)}", "size": new[part]["size"],
-                                   "added": p["added"] // 1000, "shared": z["shared"], "burst": p["burst"]} for part in missing]
+                                   "added": p["added"] // 1000, "shared": z["shared"], "burst": p["burst"],
+                                   "compare": part in perhaps} for part in missing]
         else:
-            self._fetch(zone, p, missing, again, size, beside)
+            came = self._fetch(zone, p, missing, again, size, beside, perhaps)
+            if not came:
+                self.got["known"] += 1
+                return
+            size = sum(new[part]["size"] for part in came)
         self.got["photos"] += 1
         self.got["bytes"] += size
         self.now(f"{self.got['photos']} downloaded, {self.got['known']} here already", done=self.got["photos"], bytes=self.got["bytes"])
@@ -204,7 +210,8 @@ class Run:
             return None, "same"
         return self.here.find(p, part, r)
 
-    def _fetch(self, zone, p, missing, again, size, beside):
+    def _fetch(self, zone, p, missing, again, size, beside, perhaps):
+        """The parts that went to the library: not an edit whose picture turned out to be here (perhaps: {part: the files it may be})"""
         self._go_on()
         if shutil.disk_usage(self.root).free < size + SPARE:
             raise Stop("full", "This computer's disk is full: new photos stay in iCloud until there is room.")
@@ -217,7 +224,13 @@ class Run:
                 done = self.got["bytes"]
                 self.icloud.get(zone, p["id"], part, to, lambda n, done=done: self.now(bytes=done + n))
                 self._check(to, p, p["parts"][part])
-            self._place(zone, p, ready, again, beside)
+            for part, at in perhaps.items():
+                if had := next((f for f in at if same.picture(ready[part], os.path.join(self.root, f))), None):
+                    ready.pop(part).unlink()
+                    self.ledger.put(zone, p["id"], part, p["parts"][part], had, "dated")
+            if ready:
+                self._place(zone, p, ready, again, beside)
+            return list(ready)
         finally:
             for to in ready.values():
                 to.unlink(missing_ok=True)
