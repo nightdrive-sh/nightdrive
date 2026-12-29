@@ -73,6 +73,13 @@ def soundfont(path):
     return [base + f for f in re.findall(r'"url": f"\{BASE\}([^"]+)"', text)]
 
 
+def wheels(path):
+    """Python packages pinned for pip, all of them for any machine"""
+    old = ("pytz", "six")       # made for Python 2 too, which their files' names say
+    return [f"https://files.pythonhosted.org/packages/{tag}/{name[0]}/{name}/{name.replace('-', '_')}-{version}-{tag}-none-any.whl"
+            for name, version in re.findall(r"(?m)^([a-z0-9-]+)==(\S+) --hash=", read(path)) for tag in ["py2.py3" if name in old else "py3"]]
+
+
 def models(path):
     """Where Voxtype fetches the models models.sh checks"""
     repo = {"PARAKEET": "istupakov/parakeet-tdt-0.6b-v3-onnx", "PARAKEET_INT8": "istupakov/parakeet-tdt-0.6b-v3-onnx",
@@ -87,6 +94,7 @@ SOURCES = {
     "plugins/ferry/release.conf": ferry,
     "plugins/garage/share/images.json": images,
     "plugins/lan-mouse/release.conf": lan_mouse,
+    "plugins/photos/lib/icloud/requirements.txt": wheels,
     "plugins/studio/soundfont_get.py": soundfont,
     "plugins/translate/lib/engines.json": engines,
     "setup-user.sh": setup_user,

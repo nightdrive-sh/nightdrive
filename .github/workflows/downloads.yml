@@ -16,6 +16,7 @@ on:
       - plugins/accurate-dictation/models.sh
       - plugins/*/release.conf
       - plugins/garage/share/images.json
+      - plugins/photos/lib/icloud/requirements.txt
       - plugins/studio/soundfont_get.py
       - plugins/translate/lib/engines.json
       - setup-user.sh
