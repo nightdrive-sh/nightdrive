@@ -23,7 +23,7 @@ learnt in one works in the next. `?` shows an app's own.
 | `Esc` | Close or go back |
 | ⌘B | Show or hide the sidebar |
 | ⌘R | Read again (mail, feeds, the calendar…) |
-| ⌘, | Settings: ↑ ↓ pick a row, ⏎ or Space changes it, ← → step its choice, Tab goes to the pages and back (Calendar, Files, Forge, Maps and Photos so far) |
+| ⌘, | Settings: ↑ ↓ pick a row, ⏎ or Space changes it, ← → step its choice, Tab goes to the pages, where there are any, and back. Garage and Studio open the machine's and the song's own form instead, Reader its Feeds page |
 | `?` ⌘Q | The app's keys; quit |
 
 ## The exceptions
