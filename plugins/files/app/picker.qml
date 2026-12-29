@@ -22,6 +22,7 @@ ShellRoot {
     // Files' own settings: its choices show here, and one made here (⌘,) is kept for Files too
     FilesSettings { id: prefs }
     readonly property var settings: prefs.values
+    readonly property string configDir: prefs.dir        // Views, the folders' own list or grid
     function setting(key, value) { prefs.set(key, value) }
 
     FileView { id: requestFile; path: shell.dir ? shell.dir + "/request.json" : ""; blockLoading: true; printErrors: false }

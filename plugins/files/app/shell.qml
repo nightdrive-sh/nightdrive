@@ -20,6 +20,7 @@ ShellRoot {
 
     FilesSettings { id: prefs }
     readonly property var settings: prefs.values
+    readonly property string configDir: prefs.dir        // Views, the folders' own list or grid
     function setting(key, value) { prefs.set(key, value) }
 
     // launch: open the picked file as ⏎ would; unpack: unpack the picked archive (`files extract`, #3719)

@@ -64,6 +64,7 @@ class PickerSettings(unittest.TestCase):
         self.app.until(lambda s: ASK in s["texts"])
         self.app.press("Right", "Down", "Right", "Escape")
         self.app.until(lambda s: ASK not in s["texts"])
+        self.assertNotIn("Unable to assign", self.app.output(), "all the window asks of its manager is there")
         self.assertEqual(self.kept(), {"layout": "compact", "trashAsk": "never"})
         self.app.call("picker", "cancel")
         self.app.proc.wait(30)
