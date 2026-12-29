@@ -37,6 +37,11 @@ def _network():
     return "offline" if not cloud._online() else "metered" if cloud._metered() else ""
 
 
+def waits_for(got):
+    """offline or metered while the timer's fetches wait for another network; "" when they don't, or are off (got: conf.get's)"""
+    return _network() if got and got["auto"] else ""
+
+
 def waits(root):
     """Why nothing is fetched by itself now; "" when it is time"""
     got = conf.get(root)
@@ -93,6 +98,13 @@ def after(got, stop, failed, by_itself):
     states.write(_file(), f)
     for tells, *what in say:
         tells(*what)
+
+
+def chosen():
+    """What comes was chosen anew: the first fetch of it doesn't wait for what failed before"""
+    f = state()
+    if "stop" in f:
+        states.write(_file(), {k: v for k, v in f.items() if k != "stop"})
 
 
 def signed():

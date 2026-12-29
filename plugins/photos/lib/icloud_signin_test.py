@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import sys
 import tempfile
 import threading
@@ -162,6 +163,25 @@ class SignIn(Signing):
         self.assertEqual(code, 1)
         self.assertIn("no code came", err)
         self.assertEqual(self.kept(), ["CACHEDIR.TAG"])
+
+    def test_one_the_window_gives_up_leaves_nothing(self):
+        """Ended while Apple's code is waited for: as any that fails, and the session there was stays"""
+        self.signin({"code": "123456"})
+        lines = iter([json.dumps({"account": "me@example.com", "password": PASSWORD}) + "\n"])
+
+        def readline():
+            for line in lines:
+                return line
+            os.kill(os.getpid(), signal.SIGTERM)
+            threading.Event().wait(60)
+        was = signal.getsignal(signal.SIGTERM)
+        with mock.patch.object(sys, "stdin", mock.Mock(readline=readline)):
+            code, out, _ = self.command("signin", "--stdin")
+        self.assertEqual((code, json.loads(out.splitlines()[-1])["error"]["kind"]), (1, "signin"))
+        self.assertEqual(self.kept(), ["CACHEDIR.TAG", "account", "me.session"])
+        self.assertIs(signal.getsignal(signal.SIGTERM), was)
+        with session.locked():
+            pass
 
     def test_without_a_terminal_it_doesnt_wait(self):
         with mock.patch.object(sys, "stdin", io.StringIO("")):

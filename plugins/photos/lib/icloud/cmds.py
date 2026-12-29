@@ -47,7 +47,8 @@ def cmd_status(source, _args):
     now = progress.read("icloud")
     out = {"signed": "no" if not account else "expired" if "signin" in f else "yes", "account": account, "installed": install.ready(),
            "setUp": bool(got), "since": got and got["since"], "auto": bool(got and got["auto"]), "running": now, "last": f.get("last"),
-           "fetched": count, "failed": failed, "trouble": trouble}
+           "fetched": count, "failed": failed, "trouble": trouble,
+           "hold": auto.waits_for(got), "now_file": str(progress.file("icloud"))}
 
     def show(g):
         print({"no": "Not signed in to iCloud: photos icloud signin", "yes": f"Signed in as {account}",
@@ -114,6 +115,18 @@ def _terminal():
 
 
 @contextlib.contextmanager
+def _ended():
+    """A sign-in the window gives up ends as any other that fails: nothing halfway is left, nor an install still running"""
+    def end(*_):
+        raise Stop("signin", "Not signed in.")
+    was = signal.signal(signal.SIGTERM, end)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, was)
+
+
+@contextlib.contextmanager
 def _within(seconds):
     def late(*_):
         raise Stop("signin", "Not signed in: no code came in time.")
@@ -133,7 +146,7 @@ def cmd_signin(source, args):
     who, password, code = _window() if args.stdin else _terminal()
     if not who or not password:
         raise Stop("signin", "Not signed in.")
-    with session.locked() as lock:
+    with _ended(), session.locked() as lock:
         install.ensure(None if args.json else lambda text: print(text, file=sys.stderr))
         with _within(WAIT):
             session.sign_in(lock, who, password, code)
@@ -194,6 +207,7 @@ def cmd_setup(source, args):
             if not had or had["since"] != since or was != led["mounts"]:        # what waited for a disk now out of use may come
                 led.again()
         conf.put(source.root, since=since)
+        auto.chosen()
     return {"since": since}, lambda g: print(
         f"Photos added to iCloud {'since ' + since if since else 'at any time'} come to {source.root}/iCloud.\n"
         "To see which first: photos icloud fetch --dry-run. To fetch: photos icloud fetch, and by itself: photos icloud auto on")
@@ -284,6 +298,20 @@ def cmd_fetch(source, args):
     return {k: v for k, v in got.items() if k != "files"} | {"error": _error(stop) if stop else None}, show
 
 
+def cmd_start(source, args):
+    conf.need(source.root)
+    conf.may(source.root)
+    if not session.account():
+        raise Stop("signin", "Not signed in to iCloud: photos icloud signin")
+    units.start(source.root, args.auto)
+    return {"started": True}, lambda _: print("Fetching in the background: photos icloud says how it goes, photos icloud stop ends it")
+
+
+def cmd_stop(_source, _args):
+    units.stop()
+    return {"stopped": True}, lambda _: print("Stopped. What had come stays, and the rest comes the next time")
+
+
 def cmd_auto(source, args):
     if args.on:
         conf.need(source.root)
@@ -312,7 +340,7 @@ def add(sub):
     p.add_argument("--json", action="store_true")
     which = p.add_subparsers(dest="what")
     for name, act in (("status", cmd_status), ("signin", cmd_signin), ("signout", cmd_signout), ("setup", cmd_setup), ("fetch", cmd_fetch),
-                      ("auto", cmd_auto)):
+                      ("start", cmd_start), ("stop", cmd_stop), ("auto", cmd_auto)):
         s = which.add_parser(name)
         s.set_defaults(act=act)
         s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)     # else it would undo the one before it
@@ -327,5 +355,7 @@ def add(sub):
         if name == "fetch":
             s.add_argument("--dry-run", action="store_true")
             s.add_argument("--auto", action="store_true")       # the timer's: only when it is time, and quiet about it
+        if name == "start":
+            s.add_argument("--auto", action="store_true")       # as the timer's: it waits for a network that isn't metered
         if name == "auto":
             s.add_argument("on", nargs="?", choices=("on", "off"))

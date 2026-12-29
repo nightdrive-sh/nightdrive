@@ -53,12 +53,17 @@ def start(root, args):
         if args[0] == "upload" and "--deleted" not in args and (progress.read(cloud) or {}).get("what") == "upload":
             return
         raise Stop("busy", "Photos Cloud is at work already.")
-    command = [sys.executable, "-I", str(HERE / "photos.py"), "cloud", *args]
+    apart(root, ["cloud", *args], f"{UNIT}-now", "the cloud, as asked in the window")
+
+
+def apart(root, args, unit, what):
+    """photos ARGS as a process of its own, which outlives the window and the terminal it was asked in"""
+    command = [sys.executable, "-I", str(HERE / "photos.py"), *args]
     if own_home() and shutil.which("systemd-run"):
         env = [f"--setenv=PHOTOS_DIR={root}"] if os.environ.get("PHOTOS_DIR") else []
         try:
-            if subprocess.run(["systemd-run", "--user", "--collect", f"--unit={UNIT}-now", "--property=Nice=10",
-                               "--description=Nightdrive Photos: the cloud, as asked in the window", *env, "--", *command],
+            if subprocess.run(["systemd-run", "--user", "--collect", f"--unit={unit}", "--property=Nice=10",
+                               f"--description=Nightdrive Photos: {what}", *env, "--", *command],
                               timeout=20, **QUIET).returncode == 0:
                 return
         except (OSError, subprocess.TimeoutExpired):

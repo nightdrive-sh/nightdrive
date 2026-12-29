@@ -68,7 +68,7 @@
       "source": "photos icloud fetch (plugins/photos/lib/icloud/tell.py, #6223)",
       "notify": {
         "title": "Sign in to iCloud again", "body": "{text}", "app": "Photos", "icon": "nightdrive-photos", "glyph": "cloud-alert",
-        "tag": "photos-icloud", "actions": [{"label": "Open", "run": ["photos", "settings"], "click": true}]
+        "tag": "photos-icloud", "actions": [{"label": "Sign In", "run": ["photos", "icloud", "show"], "click": true}]
       }
     },
     {
@@ -85,7 +85,7 @@
       "source": "photos icloud fetch (plugins/photos/lib/icloud/tell.py, #6223)",
       "notify": {
         "title": "Photos aren't coming from iCloud", "body": "{text}", "app": "Photos", "icon": "nightdrive-photos", "glyph": "cloud-alert",
-        "tag": "photos-icloud", "actions": [{"label": "Open", "run": ["photos", "settings"], "click": true}]
+        "tag": "photos-icloud", "actions": [{"label": "Open", "run": ["photos", "icloud", "show"], "click": true}]
       }
     }
   ]

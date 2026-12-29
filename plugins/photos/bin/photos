@@ -82,11 +82,13 @@ Usage: photos [command]
     icloud fetch         fetch what is new: your own library and the Shared Library, not shared albums; --dry-run only lists it (with
                          --since or --all before it is set up). Nothing in iCloud is changed, and what you delete here doesn't come again
     icloud auto on|off   whether that is done by itself, once an hour (off at first)
+    icloud start         fetch in the background, which goes on when the terminal is closed; icloud stop ends it
+    icloud show          its settings in the window
     icloud signout       remove the session from this computer; --program icloudpd too, by which it is read
   watch              stay and print a JSON line at each change in the library (the window's)
   install            Photos among the desktop's apps (the installer)
   uninstall          take it out again (your photos stay)
-  settings           open Photos' settings, with Photos Cloud's
+  settings           open Photos' settings: Photos Cloud and iCloud
   restart            close and open again (after a change to the app)
   quit               close Photos
   log                follow the app's log (QML errors show up here)
@@ -98,6 +100,7 @@ USAGE
 }
 
 [[ "$*" == "cloud show" ]] && { open_ready; ipc openCloud; exit; }      # its details in the window (a notification's Open)
+[[ "$*" == "icloud show" ]] && { open_ready; ipc openICloud; exit; }    # its settings there, or signing in again when Apple asks for it
 case ${1:-open} in
   timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper|cloud|icloud) exec "$APP_DIR/lib/photos.py" "$@" ;;
   help|-h|--help) usage ;;

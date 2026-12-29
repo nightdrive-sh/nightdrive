@@ -4,6 +4,7 @@ import json
 import os
 import runpy
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -36,7 +37,7 @@ class Scenario:
 
 def stub(scenario):
     """An icloudpd whose Apple is the scenario: {password, code, validate: an error's code, phones, keys, trusted, writes: the session's file,
-    no_sms, init, zones, page: errors' codes}"""
+    no_sms, slow: s before a password is looked at, init, zones, page: errors' codes, photos: [{id, name, added: ms, data}] of the user's own library}"""
     how = json.loads(Path(scenario).read_text())
 
     def log(what):
@@ -74,8 +75,22 @@ def stub(scenario):
         def raise_for_status(self):
             pass
 
+    class File(Answer):
+        status_code = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def iter_content(self, _):
+            yield self.got
+
     class Session:
         def get(self, url, **_):
+            if "/file/" in url:
+                return File(next(p for p in how["photos"] if url.endswith("/" + p["id"]))["data"].encode())
             log("get " + url.rsplit("/", 2)[-2] + "/" + url.rsplit("/", 1)[-1])
             return Answer({})
 
@@ -83,7 +98,21 @@ def stub(scenario):
             log("post " + url.split("?")[0])
             if how.get("page"):
                 raise API("me@example.com is not to be told", how["page"])
+            asked = json.loads(data)
+            if "rank" in asked:
+                mine = how.get("photos", []) if asked["zone"] == "PrimarySync" else []
+                got = sorted(mine, key=lambda p: -p["added"])[asked["rank"]:asked["rank"] + 100]
+                return Answer({"records": [r for p in got for r in records(p)]})
             return Answer({"records": [{"fields": {"state": {"value": "FINISHED"}}}]})
+
+    def records(p):
+        def fields(**what):
+            return {k: {"value": v} for k, v in what.items()}
+        file = {"size": len(p["data"]), "fileChecksum": "", "downloadURL": f"https://photos.invalid/file/{p['id']}"}
+        return ({"recordName": f"M{p['id']}", "recordType": "CPLMaster", "fields": {**fields(resOriginalRes=file, resOriginalFileType="public.jpeg"),
+                                                                                  "filenameEnc": {"type": "STRING", "value": p["name"]}}},
+                {"recordName": p["id"], "recordType": "CPLAsset", "fields": fields(masterRef={"recordName": f"M{p['id']}"}, addedDate=p["added"],
+                                                                                   assetDate=p["added"], timeZoneOffset=0)})
 
     class Service:
         AUTH_ENDPOINT = "https://apple.invalid/auth"
@@ -115,6 +144,7 @@ def stub(scenario):
 
         def _authenticate_srp(self, password):
             log("signin")
+            time.sleep(how.get("slow", 0))
             if how.get("init"):
                 raise wrong.PyiCloudFailedLoginException("Failed to initiate srp authentication.", API(f"no {self.account}", how["init"]))
             if password != how["password"]:
@@ -158,10 +188,10 @@ def stub(scenario):
 
     class Album:
         def __init__(self, params, session, endpoint, name, list_type, obj_type, page_size, zone_id):
-            pass
+            self.zone = zone_id["zoneName"]
 
         def _list_query_gen(self, rank, list_type):
-            return {"desiredKeys": []}
+            return {"desiredKeys": [], "rank": rank, "zone": self.zone}
     module("pyicloud_ipd")
     module("pyicloud_ipd.base", PyiCloudService=Service)
     module("pyicloud_ipd.services")

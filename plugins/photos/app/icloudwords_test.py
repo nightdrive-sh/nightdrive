@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""ICloudWords.js: how fetching from iCloud stands, in words, and what of it the sidebar says. Run in node, as the QML engine would run it (#6224)"""
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WELL = {"signed": "yes", "account": "me@example.com", "installed": True, "setUp": True, "since": "2026-12-27", "auto": True, "running": None,
+        "last": {"at": 1, "photos": 2, "known": 0, "bytes": 5}, "fetched": 7, "failed": [], "trouble": None, "hold": ""}
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class ICloudWords(unittest.TestCase):
+    def js(self, expression, *args):
+        def code(name):
+            return "\n".join(line for line in (HERE / name).read_text().splitlines() if not line.startswith("."))
+        run = (f"const Words = (() => {{ {code('Words.js')}\nreturn {{ size, number, photos }} }})()\n"
+               f"const CloudWords = (() => {{ {code('CloudWords.js')}\nreturn {{ size }} }})()\n"
+               f"const W = (() => {{ {code('ICloudWords.js')}\nreturn {{ state, row, looked, came }} }})()\n"
+               f"const [a, b] = {json.dumps([*args, None, None][:2])}\nconsole.log(JSON.stringify({expression}))")
+        r = subprocess.run(["node", "-"], input=run, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def state(self, now=None, **other):
+        return self.js("W.state(a, b)", {**WELL, **other}, now)
+
+    def row(self, now=None, **other):
+        return self.js("W.row(a, b)", {**WELL, **other}, now)
+
+    def test_nothing_before_it_is_used(self):
+        self.assertIsNone(self.js("W.state(a, b)"))
+        self.assertIsNone(self.state(signed="no", setUp=False))
+
+    def test_the_worst_comes_first(self):
+        ladder = [({}, "Up to date"), ({"hold": "metered"}, "Waits for Wi-Fi"), ({"failed": [{"file": "a", "why": "no"}]}, "1 photo can’t come"),
+                  ({"trouble": {"kind": "full", "text": "Full."}}, "This computer’s disk is full"), ({"signed": "expired"}, "Sign in to iCloud again")]
+        s = {}
+        for more, title in ladder:
+            s.update(more)
+            self.assertEqual(self.state(**s)["title"], title)
+        self.assertEqual(self.state({"what": "auto"}, **s)["title"], "Fetching from iCloud")
+
+    def test_the_sidebar_says_only_what_matters(self):
+        self.assertIsNone(self.row())
+        self.assertIsNone(self.row(hold="offline"))
+        self.assertIsNone(self.row({"what": "auto"}))                       # the hourly look, with nothing found
+        self.assertIsNone(self.row({"what": "look", "done": 9, "bytes": 9}))
+        self.assertIsNone(self.row(signed="no"))                            # signed out by the user
+        self.assertEqual(self.row({"what": "auto", "done": 3, "bytes": 4e6})["note"], "3 photos  ·  4 MB")
+        self.assertEqual(self.row(signed="expired")["tone"], "warn")
+        self.assertEqual(self.row(trouble={"kind": "denied", "text": "No."})["tone"], "bad")
+
+    def test_trouble_says_whether_it_is_tried_again(self):
+        t = {"trouble": {"kind": "network", "text": "iCloud can't be reached."}}
+        self.assertIn("tried again", self.state(**t)["more"])
+        self.assertNotIn("tried again", self.state(auto=False, **t)["more"])
+
+    def test_what_a_look_found(self):
+        got = self.js("W.looked(a)", {"photos": 1200, "bytes": 45e9, "known": 1, "free": 500e9})
+        self.assertEqual((got["text"].replace("\u202f", " "), got["short"]), ("1 200 photos would come, 45 GB. 1 photo is here already. This disk has 500 GB free.", False))
+        self.assertTrue(self.js("W.looked(a)", {"photos": 1, "bytes": 9e9, "known": 0, "free": 10e9})["short"])
+        self.assertFalse(self.js("W.looked(a)", {"photos": 0, "bytes": 0, "known": 3, "free": 1})["short"])
+
+
+if __name__ == "__main__":
+    unittest.main()

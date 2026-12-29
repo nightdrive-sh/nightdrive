@@ -17,6 +17,8 @@ AppSidebar {
     signal newFolderAsked()
     property var cloud: null                // CloudWords.state; null without Photos Cloud
     signal cloudAsked()
+    property var icloud: null               // ICloudWords.row; null while there is nothing to say of it
+    signal icloudAsked()
     signal settingsAsked()
     titleItems: AppIconButton {
         anchors.verticalCenter: parent.verticalCenter
@@ -27,7 +29,10 @@ AppSidebar {
         tip: "Settings"; keys: "⌘,"; tipAlign: "right"
         onClicked: root.settingsAsked()
     }
-    foot: CloudRow { Layout.fillWidth: true; c: root.c; state: root.cloud; onClicked: root.cloudAsked() }
+    foot: [
+        CloudRow { Layout.fillWidth: true; c: root.c; state: root.icloud; onClicked: root.icloudAsked() },
+        CloudRow { Layout.fillWidth: true; c: root.c; state: root.cloud; line: root.icloud === null; onClicked: root.cloudAsked() }
+    ]
     title: "Photos"
 
     // The library's folder as one would write it

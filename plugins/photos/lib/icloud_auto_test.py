@@ -45,6 +45,25 @@ class When(Case):
         self.auto()
         self.assertEqual(len(self.files()), 2)
 
+    def test_the_status_says_what_it_waits_for(self):
+        self.metered = True
+        self.begin()
+        self.assertEqual(self.photos("status")["hold"], "")             # the user's own fetches wait for nothing
+        self.photos("auto", "on")
+        self.assertEqual(self.photos("status")["hold"], "metered")
+
+    def test_a_new_choice_doesnt_wait_for_an_old_failure(self):
+        self.begin(auto_=True)
+        self.icloud.broken["open"] = "network"
+        self.auto()
+        self.icloud.broken = {}
+        self.icloud.add("IMG_1.HEIC")
+        self.auto()
+        self.assertEqual(self.files(), [])
+        self.photos("setup", "--all")
+        self.auto()
+        self.assertEqual(len(self.files()), 1)
+
     def test_setup_again_keeps_the_choice(self):
         self.begin(auto_=True)
         self.photos("setup", "--all")
@@ -148,6 +167,29 @@ class Timer(Case):
                     mock.patch.object(units.Path, "read_bytes", return_value=b"python3 photos.py"), mock.patch.object(units.os, "kill") as kill:
                 units.stop(by_itself=True)
             self.assertEqual(kill.call_count, ended)
+
+    def test_started_for_the_window(self):
+        began = []
+        with mock.patch.object(cloud_units, "apart", lambda root, args, *_: began.append(args)):
+            self.assertEqual(self.photos("start", ok=False)["error"]["kind"], "setup")
+            self.begin()
+            self.photos("start", "--auto")
+            self.photos("start")
+            self.assertEqual(began, [["icloud", "fetch", "--auto"], ["icloud", "fetch"]])
+            with units.progress.Now("icloud", units.AUTO):
+                self.photos("start")                                    # one that goes on will do
+            with units.progress.Now("icloud", "look"):
+                self.assertEqual(self.photos("start", ok=False)["error"]["kind"], "busy")
+            self.photos("signout")
+            self.assertEqual(self.photos("start", ok=False)["error"]["kind"], "signin")
+        self.assertEqual(len(began), 2)
+
+    def test_stopped_whoever_began_it(self):
+        for what in (units.AUTO, "fetch"):
+            with mock.patch.object(units.progress, "read", return_value={"what": what, "pid": 4242}), \
+                    mock.patch.object(units.Path, "read_bytes", return_value=b"python3 photos.py"), mock.patch.object(units.os, "kill") as kill:
+                self.photos("stop")
+            self.assertEqual(kill.call_count, 1)
 
     def test_never_from_a_throwaway_home(self):
         with mock.patch.object(cloud_units, "_systemctl", side_effect=AssertionError("the user's units")):

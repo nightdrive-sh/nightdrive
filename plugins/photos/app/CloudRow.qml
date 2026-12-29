@@ -3,20 +3,22 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// The sidebar's foot: how Photos Cloud stands, in two lines, and a thin bar while it works. A click shows the rest (CloudPanel)
+// The sidebar's foot: how Photos Cloud stands, in two lines, and a thin bar while it works. A click shows the rest (CloudPanel).
+// Another over it is iCloud's (ICloudWords.row), while it fetches or needs the user; line: whether it is parted from what is over it
 ColumnLayout {
     id: root
     required property QtObject c
     required property var state             // CloudWords.state
+    property bool line: true
     signal clicked()
     visible: state !== null
     spacing: 0
     readonly property color tone: !state ? c.dim : state.tone === "bad" ? c.danger : state.tone === "warn" ? Theme.caution : c.dim
 
-    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.c.divider }
+    Rectangle { visible: root.line; Layout.fillWidth: true; Layout.preferredHeight: 1; color: root.c.divider }
     Rectangle {
         Layout.fillWidth: true
-        Layout.topMargin: 8
+        Layout.topMargin: root.line ? 8 : 0
         Layout.leftMargin: root.c.compact ? 8 : 14
         Layout.rightMargin: root.c.compact ? 8 : 14
         implicitHeight: 48

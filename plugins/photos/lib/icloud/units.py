@@ -7,7 +7,7 @@ import library
 from cloud import progress
 from cloud import units as cloud
 
-from . import conf, session
+from . import Stop, conf, session
 
 UNIT = "nightdrive-photos-icloud"
 AUTO = "auto"       # progress.py's what of the timer's; one asked for is "fetch"
@@ -23,6 +23,15 @@ def follow():
         cloud._systemctl("enable", "--now", str(cloud.SYSTEMD / f"{UNIT}.timer"))
     else:
         cloud._systemctl("disable", "--now", f"{UNIT}.timer")
+
+
+def start(root, by_itself):
+    """A fetch on its own, for the window. One that goes on already will do; how it goes is in progress.py's file and auto.py's"""
+    if got := progress.read("icloud"):
+        if got["what"] == "look":
+            raise Stop("busy", "Photos is looking through iCloud already.")
+        return
+    cloud.apart(root, ["icloud", "fetch", *(["--auto"] if by_itself else [])], f"{UNIT}-now", "photos from iCloud, as asked in the window")
 
 
 def stop(by_itself=False):

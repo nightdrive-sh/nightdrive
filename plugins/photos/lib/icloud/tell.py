@@ -10,7 +10,7 @@ def _iso(t):
 
 def signin(since):
     cloud.emit("photos.icloud.signin", {"since": _iso(since), "text": "Apple asks to sign in again, as it does every few months. "
-                                        "Until then new photos stay in iCloud: photos icloud signin in a terminal."})
+                                        "Until then new photos stay in iCloud."})
 
 
 def error(since, text, count=0):

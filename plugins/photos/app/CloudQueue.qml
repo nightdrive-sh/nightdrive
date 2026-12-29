@@ -1,11 +1,12 @@
 import QtQuick
 import Quickshell.Io
 
-// `photos cloud …` for the window, one after another: a job is { args, then(got), input, told(line) }. got is the command's
+// `photos cloud …` (or icloud, by area) for the window, one after another: a job is { args, then(got), input, told(line) }. got is the command's
 // answer, with error { kind, text } when it couldn't be done; input goes to its stdin; told gets the lines of a fetch under way
 Item {
     id: root
     required property string command
+    property string area: "cloud"
     property var jobs: []                   // the first is under way
     signal did()
     function add(job) { jobs = jobs.concat([job]); if (jobs.length === 1) next() }
@@ -18,7 +19,7 @@ Item {
             property bool began: false
             property var got: null
             running: true
-            command: [root.command, "cloud", job.args[0], "--json"].concat(job.args.slice(1))
+            command: [root.command, root.area, job.args[0], "--json"].concat(job.args.slice(1))
             stdinEnabled: true
             // A line for each second of a fetch, and the answer last
             stdout: SplitParser {

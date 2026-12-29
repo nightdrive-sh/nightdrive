@@ -27,6 +27,7 @@ ShellRoot {
         KeyHelp { id: keyHelp }
         Store { id: store; onArrived: name => win.arrived(name) }
         Cloud { id: cloud; store: store; toast: toast }
+        ICloud { id: icloud; store: store; toast: toast }
 
         // The views ------------------------------------------------------------------------------------------------------
         property string view: ""                // as Store has it
@@ -75,6 +76,17 @@ ShellRoot {
             cloudPanel.open()
         }
         Connections { target: cloud; function onStatusChanged() { if (win.cloudAsked) win.showCloud() } }
+        // iCloud's settings, or signing in when Apple asks for it again (a notification's Open, the sidebar's row)
+        property bool icloudAsked: false
+        function showICloud() {
+            icloudAsked = icloud.status === null
+            if (icloudAsked) { icloud.refresh(); return }
+            for (const p of [boxPanel, cloudPanel, settings]) if (p.visible) p.close()
+            if (signIn.visible) return
+            settings.tab = "icloud"
+            if (icloud.again) signIn.open(); else settings.open()
+        }
+        Connections { target: icloud; function onStatusChanged() { if (win.icloudAsked) win.showICloud() } }
         function leave() { if (view && view !== store.trash && store.folders.length && !folder) show("") }
         // A panel closed: the keys where they were before it
         function keysBack(panel) { (panel.focusBefore || grid).forceActiveFocus() }
@@ -94,6 +106,7 @@ ShellRoot {
             function size(step: int): void { grid.zoomTo(step) }
             function openSettings(): void { if (win.going) win.going.open = false; win.showSettings() }        // the kit's `photos settings`
             function openCloud(): void { if (win.going) win.going.open = false; win.showCloud() }
+            function openICloud(): void { if (win.going) win.going.open = false; win.showICloud() }
             function openStorageBox(): void { boxPanel.open() }
             function state(): string {
                 return JSON.stringify({ view: win.view, count: grid.count, index: grid.index, file: grid.file, step: grid.step, y: Math.round(grid.contentY),
@@ -101,7 +114,7 @@ ShellRoot {
                                         whole: viewer.stage.front.whole, read: [viewer.stage.front.read.width, viewer.stage.front.read.height], failed: viewer.stage.front.failed,
                                         timeline: store.timelineCount, trash: store.trashCount, marks: grid.marks.count, busy: acts.busy, toast: toast.text, dragged: drag.photos.length,
                                         folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, waiting: empty.shown, strip: grid.strip, wrong: store.wrong || store.trouble,
-                                        cloud: cloud.state, cloudBusy: cloud.busy })
+                                        cloud: cloud.state, cloudBusy: cloud.busy, icloud: icloud.state, icloudRow: icloud.row, icloudBusy: icloud.busy })
             }
         }
 
@@ -139,6 +152,8 @@ ShellRoot {
                 onNewFolderAsked: acts.askNewFolder("")
                 cloud: cloud.state
                 onCloudAsked: win.showCloud()
+                icloud: icloud.row
+                onIcloudAsked: win.showICloud()
                 onSettingsAsked: win.showSettings()
             }
             ColumnLayout {
@@ -253,8 +268,11 @@ ShellRoot {
         }
         SettingsPanel {
             id: settings
-            c: win.look; behind: content; cloud: cloud
+            c: win.look; behind: content; cloud: cloud; icloud: icloud
             onClosed: win.keysBack(settings)
+            onSignInAsked: signIn.open()
+            onSignOutAsked: confirm.ask("Sign out of iCloud?",
+                "New photos then stay in iCloud until you sign in again. The photos that have come stay here, and nothing changes in iCloud.", "Sign Out", () => icloud.signOut(), "log-out")
             onBoxAsked: boxPanel.open()
             onDetailsAsked: win.showCloud()
             onLeavingAsked: confirm.ask("Stop looking at " + cloud.writer + "’s library?",
@@ -262,6 +280,12 @@ ShellRoot {
             onRemovalAsked: limit => confirm.ask("Keep only the newest " + CloudWords.size(limit) + " of originals here?",
                 "The oldest over that leave this computer at the end of each upload, each after its copy has been read back. The cloud then has their only copy, so keep another one somewhere else too.",
                 "Make Room", () => { cloud.set(["free", "on", "--limit", Math.max(1, Math.round(limit / 1e3)) + "KB"]); settings.saved(); cloud.start("upload", cloud.status.auto ? ["--auto"] : []) }, "cloud")
+        }
+        ICloudSignIn {
+            id: signIn
+            c: win.look; behind: content; icloud: icloud
+            onClosed: win.keysBack(signIn)
+            onSettled: { settings.tab = "icloud"; if (!settings.visible) settings.open(); win.keysBack(signIn) }
         }
         StorageBoxPanel { id: boxPanel; c: win.look; behind: content; cloud: cloud; onClosed: win.keysBack(boxPanel); onSettled: win.keysBack(boxPanel) }
         AppConfirm {

@@ -51,6 +51,25 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 - Folders whose name starts with a dot are left out. A folder linked in from another disk is part of the library.
 - The index and the thumbnails are in `~/.cache/nightdrive/photos`, and are made again if you delete them. Photos moves files but never changes what is in them.
 
+## Photos from iCloud
+
+What your iPhone takes comes to this computer by itself, without a Mac: to `iCloud/YEAR/MONTH` in your photos, where Photos shows it and Photos Cloud sends it on. Turn it on in Photos' settings (`⌘,`, then `→`):
+
+1. **On the iPhone**, Settings › your name › iCloud › *Access iCloud Data on the Web* has to be on.
+2. **Sign in** with your Apple account and the code Apple shows on your devices, or sends to your phone. The first time installs [icloudpd](https://github.com/icloud-photos-downloader/icloud_photos_downloader), by which iCloud is read.
+3. **Choose what comes:** photos added to iCloud from a day on, or everything. Photos first says how many that is, how much room they take and how much this disk has.
+
+From then on:
+
+- **New photos** are looked for once an hour, whether Photos is open or not (`nightdrive-photos-icloud.timer`). They wait while this computer is offline or the network is metered (*Fetch Now* fetches all the same).
+- **iCloud is only read.** Nothing there is changed or deleted, and what you delete there stays here.
+- **Each photo comes once.** One you delete or move here doesn't come again, and one that is here already isn't fetched.
+- **Edits:** a photo edited on the phone within 30 days of being added comes as `IMG_1_edited` beside the original. A Live Photo's video comes too.
+- **Apple asks to sign in again** every few months. A notification says so once, and its *Sign In* opens the window for it. When nothing has come for a day, another says why. [Rules](../../docs/signals.md) can use the same (`photos.icloud.signin`, `.error`). The sidebar has a row for it while something is wrong or photos are on their way.
+- **The password** goes to Apple only and isn't saved. The session that stays on this computer opens your iCloud data, so only you can read it and [Backup](../../docs/backup.md) leaves it out. *Sign Out* removes it.
+
+What doesn't come: shared albums and hidden photos (the Shared Library does). With **Advanced Data Protection** it hasn't been tried, and may not work. Accounts that sign in with security keys can't be used. One computer fetches: one that [only looks](#on-another-computer) at another's library can't.
+
 ## Photos Cloud
 
 The library's full copy in a place you choose: a Storage Box, S3, Google Drive or any other [rclone](https://rclone.org) remote, in the same folders as in `~/Pictures`. Nothing is removed from this computer unless you turn that on. It needs rclone: `sudo dnf install rclone`.
@@ -129,6 +148,13 @@ Once originals are only in the cloud, **that is their home and their only copy**
 | `photos move --to FOLDER FILE…` | Into a folder (`.` for none; `--new` makes it) |
 | `photos mkdir FOLDER`, `photos hide FOLDER`, `photos unhide FOLDER` | Make a folder; keep one off the timeline, and back |
 | `photos wallpaper FILE…` | A copy to Wallpapers |
+| `photos icloud` | How fetching from iCloud stands, and what couldn't come |
+| `photos icloud signin`, `photos icloud signout` | Sign in to an Apple account; remove the session from this computer |
+| `photos icloud setup --since DATE` | What comes: photos added to iCloud from that day on (`--all` for everything) |
+| `photos icloud fetch` | Fetches what is new; `--dry-run` only lists it (with `--since` or `--all` before it is set up) |
+| `photos icloud auto on\|off` | Whether new photos come by themselves |
+| `photos icloud start`, `photos icloud stop` | A fetch in the background, and its end |
+| `photos icloud show` | Its settings in the window |
 | `photos cloud` | How the copy in the cloud stands: what is there, what is still to be sent, and what is wrong |
 | `photos cloud storage-box USER` | A Storage Box as an rclone remote, tried first; asks for the password (`--host HOST:PORT` for another server by SFTP) |
 | `photos cloud remotes` | The remotes rclone has |
@@ -151,4 +177,4 @@ Once originals are only in the cloud, **that is their home and their only copy**
 
 Folders you hide are a list in `~/.config/nightdrive/settings/photos.json`, by their path in the library: `{"hidden": ["Shots", "Norway/Old"]}`.
 
-Needs: python3-gobject, gdk-pixbuf2, glycin-loaders, libgexiv2; rclone for Photos Cloud
+Needs: python3-gobject, gdk-pixbuf2, glycin-loaders, libgexiv2; rclone for Photos Cloud (icloudpd for iCloud comes when you first sign in)
