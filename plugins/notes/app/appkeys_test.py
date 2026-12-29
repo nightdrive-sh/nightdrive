@@ -19,6 +19,10 @@ class Notes(appkeys_case.Case):
     GOES = ((["Tab"], "hom", "Home"), (["Tab", "/", "p"], "wor", "Work"))
     NOTES = ["Plan", "Budget", "Garden", "Paint", "Loose"]       # as the list has them, the newest first
 
+    def anew(self, place):
+        # The list once asked for lies over a narrow window's note until one is opened from it
+        return ["Home", "j", "l"] if place == "narrow note" else super().anew(place)
+
     # A narrow window's note has no list beside it: its title says which it is, and the toast that it went
     def pick(self, s):
         shown = [self.NOTES.index(t) for t in s["texts"] if t in self.NOTES]

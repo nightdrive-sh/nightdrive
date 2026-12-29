@@ -8,7 +8,6 @@ import os
 import shutil
 import sys
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -102,7 +101,7 @@ def fill(home, env):
 class Window:
     """Calendar's window, put in a place before each key."""
 
-    def __init__(self, place):
+    def __init__(self, place={}):
         text = (HERE / SHELL).read_text()
         probe = PROBE.replace("PANE", "panes" if "Panes {" in text else "win")
         mark = '        AppTestKeys {}'
@@ -113,18 +112,21 @@ class Window:
         text = text.replace(toast, toast + " duration: 3600000; dangerDuration: duration; actionDuration: duration;", 1)
         self.app = appkeys.App("plugins/calendar/app", fill, stubs=appkeys_test.Calendar.STUBS, root=HERE,
                                stand_ins={SHELL: text.replace(mark, probe + mark, 1)})
-        self.place = {"day": DAY.isoformat(), **place}
         self.app.until(lambda s: len(s["nav"]) == 3)
+        self.go(place)
+
+    def go(self, place):
+        self.place = {"day": DAY.isoformat(), **place}
         self.put()
         self.app.state(400)
 
     def state(self):
-        return json.loads(self.app.call("probe", "state"))
+        return json.loads(self.app.inside("probe", "state"))
 
     def put(self, **more):
-        self.app.call("probe", "put", json.dumps({**self.place, **more}))
+        self.app.inside("probe", "put", json.dumps({**self.place, **more}))
         self.app.state(20)
-        self.app.call("probe", "pick", 1)
+        self.app.inside("probe", "pick", 1)
 
     def did(self, *keys, **more):
         """What the keys changed."""
@@ -141,12 +143,16 @@ class Window:
         return out
 
 
-def table(name):
-    w = Window(WANT[name][0])
+def tables(names):
+    """What each key changed in each of these places, and the log, in one window."""
+    w, out = Window(), []
     try:
-        got = {k: w.did(k) for k in KEYS}
-        got["gg"] = w.did("g", "g")
-        return {k: v for k, v in got.items() if v}, w.app.output()
+        for name in names:
+            w.go(WANT[name][0])
+            got = {k: w.did(k) for k in KEYS}
+            got["gg"] = w.did("g", "g")
+            out.append(({k: v for k, v in got.items() if v}, w.app.output()))
+        return out
     finally:
         w.app.close()
 
@@ -156,14 +162,13 @@ class OwnKeys(unittest.TestCase):
     maxDiff = None
 
     def test_places(self):
-        with ThreadPoolExecutor(len(WANT)) as pool:
-            for name, (got, log) in zip(WANT, pool.map(table, WANT)):
-                want = dict(WANT[name][1])
-                if name == "results" and HERE != ROOT:
-                    want.pop("?")               # AppKeys' sheet, new there
-                with self.subTest(place=name):
-                    self.assertEqual(got, want)
-                    self.assertNotIn("AppKeys: ", log)
+        for name, (got, log) in zip(WANT, appkeys.lanes([*WANT], tables)):
+            want = dict(WANT[name][1])
+            if name == "results" and HERE != ROOT:
+                want.pop("?")               # AppKeys' sheet, new there
+            with self.subTest(place=name):
+                self.assertEqual(got, want)
+                self.assertNotIn("AppKeys: ", log)
 
     def test_elsewhere(self):
         w = Window({})
@@ -207,6 +212,6 @@ class OwnKeys(unittest.TestCase):
 if __name__ == "__main__":
     if "--table" in sys.argv:
         for place in WANT:
-            print(place, json.dumps(table(place)[0], indent=1, ensure_ascii=False))
+            print(place, json.dumps(tables([place])[0][0], indent=1, ensure_ascii=False))
     else:
         unittest.main()

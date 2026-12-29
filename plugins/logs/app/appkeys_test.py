@@ -30,6 +30,7 @@ class Logs(appkeys_case.Case):
     APP, FOLDER = "logs", "plugins/logs/app"
     PLACES = {"list": ["Home", "j"], "sidebar": ["Tab"], "narrow list": ["Home", "j"], "narrow sidebar": ["Tab"]}
     GOES = ((["j"], "two", "~/two.log"), (["/", "x"], "sys", "System"), (["Tab"], "made", "made-up"), (["j"], "oth", "other"))
+    START = ["1", "4"]          # as go(); from another, as the one shown is read anew and followed again only so
     STUBS = {"journalctl": JOURNAL, "systemctl": UNITS, "docker": NONE, "podman": NONE, "wl-copy": "#!/bin/sh\ncat >/dev/null\n"}
 
     STAYS = ("cli.py show -f",)     # started anew for each log opened. The rows come through it: loading() tells when
@@ -61,9 +62,12 @@ class Logs(appkeys_case.Case):
     def loading(s):
         return any("loading" in t for t in s["texts"])
 
-    def back(self, app, now, base, place):
+    def settled(self, app, s):
         # A log opened or read anew shows its rows a moment later, and no command's end says so
-        return super().back(app, app.until(lambda s: not self.loading(s)) if self.loading(now) else now, base, place)
+        return app.until(lambda s: not self.loading(s), still=True) if s and self.loading(s) else s
+
+    def undone(self, app, token, now, base):
+        return self.settled(app, super().undone(app, token, self.settled(app, now), base))
 
     def pick(self, s):
         # Following (⇧G, End), no row is picked: the list keeps to the newest, its last

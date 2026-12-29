@@ -459,13 +459,13 @@ def table(name):
     with appkeys.App(APP.rstrip("/"), fill, stubs=appkeys_test.Tasks.STUBS, root=HERE, stand_ins=stand_ins(apart),
                      stays=appkeys_test.Tasks.STAYS) as app:
         app.until(lambda s: any(n["label"] == "Plain" for n in s["nav"]))
-        app.resize(width)
+        app.resize(width, soon=True)
         if apart:
             app.call("probe", "apart")
-            app.state(600)
+            app.press(quiet=600, soon=True)
         target = "apart" if apart else "probe"
         app.call(target, "put", json.dumps(place))      # its page has read what it shows
-        app.state(400)
+        app.press(quiet=400, soon=True)
         got, keys = {}, pressed(name)
         for i in range(0, len(keys), 20):               # a busy machine is slow: a call has 20 s
             out = app.call(target, "did", json.dumps(place), " ".join(keys[i:i + 20]))

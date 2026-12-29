@@ -9,7 +9,6 @@ import shutil
 import sys
 import time
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -218,7 +217,7 @@ ODD_KEYS = {"magazine, zoomed": "shift+Down", "shelf": "shift+l"}
 class Window:
     """Reader's window, put in a place before each key."""
 
-    def __init__(self, place):
+    def __init__(self, place={}):
         text = (HERE / SHELL).read_text()
         mark = "        AppTestKeys {}"
         note = "id: noteTimer; interval: 3500;"
@@ -227,30 +226,33 @@ class Window:
         text = text.replace(note, "id: noteTimer; interval: 3600000;")
         self.app = appkeys.App("plugins/reader/app", fill, stubs={"python3": STUB}, root=HERE,
                                stand_ins={SHELL: text.replace(mark, PROBE.replace("FEED", "f1") + mark, 1)})
-        self.place, self.fresh = place, False
         self.app.until(lambda s: len(s["nav"]) > 8)
+        self.go(place)
+
+    def go(self, place):
+        self.place, self.fresh = place, False
         self.put()
         self.app.state(500)
 
     def state(self):
         # Offscreen nothing opens a link: Qt's word of it is what tells
         log = Path(self.app.root, "log").read_text(errors="replace")
-        return dict(json.loads(self.app.call("probe", "state")), browser=log.count("QPlatformServices::openUrl()"))
+        return dict(json.loads(self.app.inside("probe", "state")), browser=log.count("QPlatformServices::openUrl()"))
 
     def put(self, **more):
         """The window in the place, and what it says there."""
-        self.app.call("probe", "put", json.dumps({**self.place, **more}))
-        self.app.state(400)
+        self.app.inside("probe", "put", json.dumps({**self.place, **more}))
+        self.app.press(quiet=400, soon=True)
         end = time.monotonic() + appkeys.DATA
         while (s := self.state())["putting"]:
             assert time.monotonic() < end, "%s never came: %s\n%s" % ({**self.place, **more}, s, self.app.output())
-        self.app.state(60)
+        self.app.still(60)
         return s
 
     def did(self, *keys, **more):
         """What the keys changed."""
         was = self.last if self.fresh and not more else self.put(**more)
-        self.app.press(*keys, quiet=160)
+        self.app.press(*keys, quiet=160, soon=True)
         now = self.state()
         self.last, self.fresh = now, now == was and not more        # a key that did nothing leaves the window ready for the next
         out = {k: v for k, v in now.items() if v != was[k]}
@@ -262,12 +264,16 @@ class Window:
         return next(({k: out[k]} for k in ("source", "feeds", "sidebar") if k in out), out)
 
 
-def table(name):
-    w = Window(WANT[name][0])
+def tables(names):
+    """What each key changed in each of these places, and the log, in one window."""
+    w, out = Window(), []
     try:
-        got = {k: w.did(k) for k in KEYS}
-        got.update(gg=w.did("g", "g"), G=w.did("G"))
-        return {k: v for k, v in got.items() if v}, w.app.output()
+        for name in names:
+            w.go(WANT[name][0])
+            got = {k: w.did(k) for k in KEYS}
+            got.update(gg=w.did("g", "g"), G=w.did("G"))
+            out.append(({k: v for k, v in got.items() if v}, w.app.output()))
+        return out
     finally:
         w.app.close()
 
@@ -277,17 +283,16 @@ class OwnKeys(unittest.TestCase):
     maxDiff = None
 
     def test_places(self):
-        with ThreadPoolExecutor(len(WANT)) as pool:
-            for name, (got, log) in zip(WANT, pool.map(table, WANT)):
-                want = dict(WANT[name][1])
-                if HERE != ROOT and not {"front page", "list"} & set(name.split(",")):
-                    want = {k: v for k, v in want.items() if k not in NEW_KEYS}
-                if HERE != ROOT:
-                    for d in (got, want):
-                        d.pop(ODD_KEYS.get(name), None)
-                with self.subTest(place=name):
-                    self.assertEqual(got, want)
-                    self.assertNotIn("AppKeys: ", log)
+        for name, (got, log) in zip(WANT, appkeys.lanes([*WANT], tables, len(WANT))):
+            want = dict(WANT[name][1])
+            if HERE != ROOT and not {"front page", "list"} & set(name.split(",")):
+                want = {k: v for k, v in want.items() if k not in NEW_KEYS}
+            if HERE != ROOT:
+                for d in (got, want):
+                    d.pop(ODD_KEYS.get(name), None)
+            with self.subTest(place=name):
+                self.assertEqual(got, want)
+                self.assertNotIn("AppKeys: ", log)
 
     def test_elsewhere(self):
         """(where, the keys pressed there one after another, what they changed)"""
@@ -311,22 +316,19 @@ class OwnKeys(unittest.TestCase):
             want += [({"sheet": True}, "j", {"sheet": False, "at": 2}), ({"sheet": True}, "ctrl+BackSpace", {"sheet": False, **ASKS})]
 
         def part(cases):
-            w = Window({})
+            w = Window()
             try:
                 return [w.did(*keys.split(), **at) for at, keys, _ in cases]
             finally:
                 w.app.close()
-        parts = [want[n::3] for n in range(3)]
-        with ThreadPoolExecutor(3) as pool:
-            for cases, got in zip(parts, pool.map(part, parts)):
-                for (at, keys, does), did in zip(cases, got):
-                    with self.subTest(at=at, keys=keys):
-                        self.assertEqual(did, does)
+        for (at, keys, does), did in zip(want, appkeys.lanes(want, part, 3)):
+            with self.subTest(at=at, keys=keys):
+                self.assertEqual(did, does)
 
 
 if __name__ == "__main__":
     if "--table" in sys.argv:
         for name in WANT:
-            print("##", name, *("%-16s %s" % x for x in table(name)[0].items()), sep="\n")
+            print("##", name, *("%-16s %s" % x for x in tables([name])[0][0].items()), sep="\n")
     else:
         unittest.main()

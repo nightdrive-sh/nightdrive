@@ -7,7 +7,6 @@ import os
 import shutil
 import sys
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -245,7 +244,7 @@ def fill(home, env):
 class Window:
     """Notes' window, put in a place before each key."""
 
-    def __init__(self, width, place):
+    def __init__(self):
         files = {}
         for name, changes in ASKED.items():
             text = (HERE / APP / name).read_text()
@@ -254,22 +253,24 @@ class Window:
                 text = text.replace(old, new)
             files["%s/%s" % (APP, name)] = text
         self.app = appkeys.App(APP, fill, root=HERE, stand_ins=files)
-        self.place, self.was = place, None
         self.app.until(lambda s: len(s["rows"]) > 5)
-        self.app.resize(width)
+
+    def go(self, width, place, *_):
+        self.place, self.was = place, None
+        self.app.resize(width, soon=True)
 
     def state(self):
-        out = self.app.call("probe", "state")
+        out = self.app.inside("probe", "state")
         assert out.startswith("{"), out + self.app.output()
         return json.loads(out)
 
     def did(self, *keys):
         """What the keys changed."""
-        self.app.call("probe", "put", json.dumps(self.place))
+        self.app.inside("probe", "put", json.dumps(self.place))
         self.app.state(60)
         if "text" in self.place or "title" in self.place:
-            self.app.until(lambda s: s["field"])
-        # The place is the same before each key: read once, as each reading starts a program
+            self.app.until(lambda s: s["field"], quiet=60)
+        # The place is the same before each key: read once
         self.was = was = self.was or self.state()
         self.app.press(*keys)
         now = self.state()
@@ -284,12 +285,14 @@ class Window:
         return out
 
 
-def part(job):
-    """What some of a place's keys did there, in a window of their own, and its log."""
-    name, keys = job
-    w = Window(*PLACES[name][:2])
+def part(jobs):
+    """What some of a place's keys did there and the log, for each of jobs, in one window."""
+    w, out = Window(), []
     try:
-        return {k: w.did(*("g", "g") if k == "gg" else (k,)) for k in keys}, w.app.output()
+        for name, keys in jobs:
+            w.go(*PLACES[name])
+            out.append(({k: w.did(*("g", "g") if k == "gg" else (k,)) for k in keys}, w.app.output()))
+        return out
     finally:
         w.app.close()
 
@@ -306,13 +309,12 @@ def wanted(name):
 
 
 def tables():
-    """{place: ({key: what it did, but for nothing}, the windows' logs)}, in parts side by side: they mostly wait."""
+    """{place: ({key: what it did, but for nothing}, the windows' logs)}"""
     jobs = [(name, pressed(name)[i::n]) for name in PLACES for n in [-(-len(pressed(name)) // PART)] for i in range(n)]
     out = {name: ({}, []) for name in PLACES}
-    with ThreadPoolExecutor(min(16, 2 * len(os.sched_getaffinity(0)))) as pool:
-        for (name, _), (got, log) in zip(jobs, pool.map(part, jobs)):
-            out[name][0].update({k: v for k, v in got.items() if v})
-            out[name][1].append(log)
+    for (name, _), (got, log) in zip(jobs, appkeys.lanes(jobs, part)):
+        out[name][0].update({k: v for k, v in got.items() if v})
+        out[name][1].append(log)
     return out
 
 
@@ -325,7 +327,7 @@ class OwnKeys(unittest.TestCase):
             want = wanted(name)
             wrong = [k for k in pressed(name) if got.get(k) != want.get(k)]
             if wrong:           # once more, alone: a busy machine is slow to show what a key did
-                again, log = part((name, wrong))
+                [(again, log)] = part([(name, wrong)])
                 got = {k: v for k, v in {**got, **again}.items() if v}
                 logs.append(log)
             with self.subTest(place=name):

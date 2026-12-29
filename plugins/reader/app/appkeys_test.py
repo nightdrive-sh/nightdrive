@@ -44,11 +44,11 @@ exec %s "$@"
 
         def and_place(*chords, **how):
             s = press(*chords, **how)
-            if s:       # a program of its own to start: only where the probe can't tell
-                s["place"] = json.loads(app.call("reader", "place") or "{}") if "Front" in s["focus"] and not s["rows"] else {}
+            if s:       # only where the probe can't tell
+                s["place"] = json.loads(app.inside("reader", "place") or "{}") if "Front" in s["focus"] and not s["rows"] else {}
             return s
         app.press = and_place
-        app.until(lambda s: s["place"].get("pages"))
+        app.first = app.until(lambda s: s["place"].get("pages"))
         return app
 
     def pick(self, s):

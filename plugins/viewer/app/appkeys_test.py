@@ -39,7 +39,7 @@ class Viewer(appkeys_case.Case):
             return s
         app.press = and_viewer
         app.call("viewer", "open", app.home / "book.pdf")
-        app.until(lambda s: s["viewer"].get("pages") == PAGES)
+        app.first = app.until(lambda s: s["viewer"].get("pages") == PAGES)
         return app
 
     def pick(self, s):

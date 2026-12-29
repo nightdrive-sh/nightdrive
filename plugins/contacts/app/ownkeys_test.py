@@ -6,7 +6,6 @@ import json
 import os
 import sys
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -132,27 +131,29 @@ PLACES = {
 class Window:
     """Contacts' window, put in a place before each key."""
 
-    def __init__(self, width, place):
+    def __init__(self):
         text = (HERE / SHELL).read_text()
         probe = PROBE.replace("PANE", "win.panes" if "Panes {" in text else "keys")
         mark = '        AppTestKeys {}'
         assert mark in text
         self.app = appkeys.App("plugins/contacts/app", fill, stubs=appkeys_test.Contacts.STUBS, root=HERE,
                                stand_ins={SHELL: text.replace(mark, probe + mark, 1)})
-        self.place, self.was = place, None
         self.app.until(lambda s: len(s["nav"]) == 3)
-        self.app.resize(width)
+
+    def go(self, width, place, *_):
+        self.place, self.was = place, None
+        self.app.resize(width, soon=True)
 
     def state(self):
-        out = self.app.call("probe", "state")
+        out = self.app.inside("probe", "state")
         assert out.startswith("{"), out + self.app.output()
         return json.loads(out)
 
     def did(self, *keys):
         """What the keys changed."""
-        self.app.call("probe", "put", json.dumps(self.place))
+        self.app.inside("probe", "put", json.dumps(self.place))
         self.app.state(20)
-        # The place is the same before each key: read once, as each reading starts a program
+        # The place is the same before each key: read once
         self.was = was = self.was or self.state()
         self.app.press(*keys)
         now = self.state()
@@ -163,12 +164,16 @@ class Window:
         return out
 
 
-def table(name):
-    w = Window(*PLACES[name][:2])
+def tables(names):
+    """What each key changed in each of these places, and the log, in one window."""
+    w, out = Window(), []
     try:
-        got = {k: w.did(k) for k in KEYS}
-        got["gg"] = w.did("g", "g")
-        return {k: v for k, v in got.items() if v}, w.app.output()
+        for name in names:
+            w.go(*PLACES[name])
+            got = {k: w.did(k) for k in KEYS}
+            got["gg"] = w.did("g", "g")
+            out.append(({k: v for k, v in got.items() if v}, w.app.output()))
+        return out
     finally:
         w.app.close()
 
@@ -178,16 +183,15 @@ class OwnKeys(unittest.TestCase):
     maxDiff = None
 
     def test_places(self):
-        with ThreadPoolExecutor(6) as pool:
-            for name, (got, log) in zip(PLACES, pool.map(table, PLACES)):
-                want = PLACES[name][2]
-                if name == "field":         # a letter is written: which contacts it finds is the search's
-                    for k in TYPED:
-                        self.assertIn("words", got.pop(k), k)
-                    want = {k: v for k, v in want.items() if v}
-                with self.subTest(place=name):
-                    self.assertEqual(got, want)
-                    self.assertNotIn("AppKeys: ", log)
+        for name, (got, log) in zip(PLACES, appkeys.lanes([*PLACES], tables, 6)):
+            want = PLACES[name][2]
+            if name == "field":         # a letter is written: which contacts it finds is the search's
+                for k in TYPED:
+                    self.assertIn("words", got.pop(k), k)
+                want = {k: v for k, v in want.items() if v}
+            with self.subTest(place=name):
+                self.assertEqual(got, want)
+                self.assertNotIn("AppKeys: ", log)
 
     def test_sheet(self):
         """With the sheet up a key closes it and does its own thing; never is it over the question a delete asks."""
@@ -196,21 +200,17 @@ class OwnKeys(unittest.TestCase):
                   # Over a text, what it leaves alone
                   ({"field": True}, {"Up": {}, "Next": {}, "ctrl+Up": {}}))
 
-        def did(case):
-            w = Window(1200, {**case[0], "sheet": True})
-            try:
-                return {key: w.did(key) for key in case[1]}
-            finally:
-                w.app.close()
-        with ThreadPoolExecutor(len(places)) as pool:
-            for (place, keys), got in zip(places, pool.map(did, places)):
-                with self.subTest(place=place):
-                    self.assertEqual(got, {key: {**want, "sheet": False} for key, want in keys.items()})
+        w = Window()
+        self.addCleanup(w.app.close)
+        for place, keys in places:
+            w.go(1200, {**place, "sheet": True})
+            with self.subTest(place=place):
+                self.assertEqual({key: w.did(key) for key in keys}, {key: {**want, "sheet": False} for key, want in keys.items()})
 
 
 if __name__ == "__main__":
     if "--table" in sys.argv:
         for name in PLACES:
-            print(name, json.dumps(table(name)[0], indent=1, ensure_ascii=False))
+            print(name, json.dumps(tables([name])[0][0], indent=1, ensure_ascii=False))
     else:
         unittest.main()

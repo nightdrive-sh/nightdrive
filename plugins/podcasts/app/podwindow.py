@@ -51,7 +51,7 @@ class App(appkeys.App):
         s = super().press(*chords, **how)
         if s:
             try:
-                s["pod"] = json.loads(self.call("podcasts", "state") or "")
+                s["pod"] = json.loads(self.inside("podcasts", "state") or "")
             except ValueError:
                 return {}               # it quit after answering the key
         return s

@@ -21,6 +21,7 @@ class Photos(appkeys_case.Case):
     APP, FOLDER = "photos", "plugins/photos/app"
     PLACES = {"grid": ["j", "l"], "photo": ["l", "l", "Return"], "sidebar": ["Tab", "j"],
               "narrow grid": ["j", "l"], "narrow photo": ["l", "l", "Return"], "narrow sidebar": ["Tab", "j"]}
+    STAYS = ("photos.py watch",)
     # An open photo covers the window, the sidebar too
     STILL = {(p, t): "the photo is over it" for p in ("photo", "narrow photo") for t in ("⌘B", "Ctrl↑", "Ctrl↓")}
 
@@ -42,13 +43,13 @@ class Photos(appkeys_case.Case):
             s = press(*chords, **how)
             if s:
                 try:
-                    said = json.loads(app.call("photos", "state") or "{}")
+                    said = json.loads(app.inside("photos", "state") or "{}")
                 except ValueError:
                     return {}               # it quit after answering
                 s["photos"] = {k: said.get(k) for k in ("view", "count", "index", "open", "zoom", "info", "step", "marks", "trash")}
             return s
         app.press = and_photos
-        app.until(lambda s: s["photos"]["count"] == COUNT)
+        app.first = app.until(lambda s: s["photos"]["count"] == COUNT)
         return app
 
     def pick(self, s):

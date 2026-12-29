@@ -6,6 +6,9 @@ and what it did is read from the window (AppTestProbe.qml):
   right    what the list says it means (the sidebar has the keys, the pick moved on, the sheet opened, …)
   nothing  the window is as it was
   other    anything else: a deviation, which fails unless SharedKeys.js has an exception for the app's key
+Between two keys the window is taken back to that state by the app's own keys (back()), and only one that doesn't come
+back is started anew: starts were most of these tests' time (#6310). How many there were is said on stderr; an app whose way back
+is its own says so with START, anew(), settled() or back().
 A place named "narrow …" is in a window 560 px wide, where an app shows one pane.
 Where one of a meaning's keys works, so must the others (gg where Home does, o where ⏎ does), and ? / ⌘F ⌘K ⌘B Ctrl ↑ ↓ work wherever
 the keys are. A key on the app's own sheet (Shared.line, Shared.group, Shared.like) must be right in one place at least, and one that
@@ -30,6 +33,9 @@ EVERYWHERE = {"help", "search", "goto", "sidebar", "stepView"}
 APART = {"select", "views", "cut", "copy", "paste", "undo", "reload", "close"}
 BY_PROGRAM = {"new", "newFolder", "rename", "delete", "claude"}     # done by the app's command, mostly
 QUIET = APART - {"select", "views"}
+# The key that takes back what another did, for back(): most often one press, where the way round takes four or more
+UNDOES = {"↓": "Up", "j": "k", "↑": "Down", "k": "j", "→": "Left", "l": "h", "←": "Right", "h": "l", "Tab": "Tab", "⌘B": "ctrl+b",
+          "⌘J": "ctrl+j", "Ctrl↑": "ctrl+Down", "Ctrl↓": "ctrl+Up"}
 DATA = sheets.load()
 OWNER = {t: k["id"] for k in DATA["keys"] for t in sheets.tokens(k["keys"])}
 USED = re.compile(r'\bShared\.(line|like)\(\s*(\[[^\]]*\]|"[^"]*")(?:\s*,\s*"((?:[^"\\]|\\.)*)")?')
@@ -100,6 +106,7 @@ class Case(unittest.TestCase):
     APP = ""                # its name in SharedKeys.js and sharedkeys_test's APPS
     FOLDER = ""             # its Quickshell config, from the repo
     PLACES = {"list": [], "sidebar": ["Tab"]}       # the keys that lead there from a fresh window
+    START = []              # the keys that lead from anywhere to the view a fresh window shows, if not its row in the sidebar
     STUBS, ENV, STAND_INS = {}, {}, {}       # appkeys.App's
     STAYS = ()              # its commands that run as long as it does, which no key is waited for (appkeys.stays)
     SKIP = {}               # key: why it can't be read here (an outside program, a device)
@@ -138,7 +145,7 @@ class Case(unittest.TestCase):
         app = appkeys.App(self.FOLDER, self.fill, self.STUBS, self.ENV, root=self.ROOT, stand_ins=self.STAND_INS,
                           stays=self.STAYS)
         self.addCleanup(app.close)
-        s = app.until(self.ready)
+        s = app.until(self.ready, still=True)
         if not s or not self.ready(s):
             self.fail("%s's data never showed:\n%s\n%s" % (self.APP, s, app.output()))
         return app
@@ -168,7 +175,7 @@ class Case(unittest.TestCase):
     def go(self, place):
         app = self.fresh()
         if place.startswith("narrow"):
-            app.resize(NARROW)
+            app.resize(NARROW, soon=True)
         return app, app.press(*self.PLACES[place])
 
     def back(self, app, now, base, place):
@@ -176,31 +183,65 @@ class Case(unittest.TestCase):
         a key that doesn't do its part costs a start and hides nothing."""
         path = self.PLACES[place]
         steps = [["Escape"], ["Escape"], ["Tab"] if self.side(now) != self.side(base) else [], ["Home"], path[-1:]]
-        for keys in steps:
+        for keys in steps if self.nav(now) == self.nav(base) else []:       # another view: straight to the way round
             if keys:
                 now = app.press(*keys)
             if not now or self.same(now, base):
                 break
         if now and not self.same(now, base):
-            now = self.again(app, now, base, path)
+            now = self.again(app, now, base, self.anew(place))
         return now if now and self.same(now, base) else None
 
+    def anew(self, place):
+        """The keys that lead to the place from START, in a window that has been there already."""
+        return self.PLACES[place]
+
+    def undone(self, app, token, now, base):
+        """The window after the key that takes token's back, where there is one and nothing is open that would get it, and
+        with the notice of it gone."""
+        key = "ctrl+z" if OWNER[token] in ("delete", "paste") else UNDOES.get(token)
+        if base["field"] and now["typed"] != base["typed"]:
+            key = "ctrl+z"                          # written in a text
+        if key and (base["field"] or not now["field"]) and not now["sheet"] and now["panels"] == base["panels"]:
+            now = app.press(key)
+        return app.hush() if now and now["toast"] and not base["toast"] else now
+
     def again(self, app, now, base, path):
-        """The longer way back, still far shorter than a start (Mail's takes 6 s): what was taken out put back, the
-        sidebar's first row, the list's, and the place's own keys from there; then a toast waited away."""
-        if self.count(now) < self.count(base):
+        """The longer way back, still far shorter than a start (Mail's takes 6 s): what was taken out put back, the view
+        that a fresh window has (START, or its row in the sidebar), and from there the place's own keys, with the pick where
+        a view leaves it as it opens and then from the first row; then a toast that isn't the kit's waited away."""
+        if self.count(now) < self.count(base) and self.nav(now) == self.nav(base):
             now = app.press("ctrl+z")
-        for keys in (["Escape"], ["Escape"], ["Tab"], ["Home"], ["Escape"], ["Home"], path):
-            if not now:
+        if now and now["toast"] and not base["toast"]:
+            now = app.hush()
+        view = [self.START] if self.START else [["Tab"], ["Home", *["j"] * max(0, self.nav(app.first))], ["Escape"]]
+        # In a fresh window with no row picked the first j may be what Home does
+        rows = [path[1:], path] if path[:1] == ["j"] and self.pick(app.first) < 0 else [path]
+        for keys in (["Escape", "Escape"], *view, path, *(keys for row in rows for keys in (["Escape"], ["Home"], row))):
+            now = self.near(app, now, base)
+            if not now or self.same(now, base):
                 return now
-            if keys == ["Home"] and len(now["panels"]) > len(base["panels"]) or now["field"] and not base["field"]:
+            if keys[:1] != ["Escape"] and (keys[:1] == ["Home"] and len(now["panels"]) > len(base["panels"])
+                                           or now["field"] and not base["field"]):
                 return None                         # a panel or a field that Esc left: no more keys into it
-            now = app.press(*keys) if keys else now
+            now = self.settled(app, app.press(*keys))
+        now = self.near(app, now, base)
         end = time.monotonic() + 5
         while now and not self.same(now, base) and {**now, "texts": 0} == {**base, "texts": 0} and time.monotonic() < end:
             time.sleep(0.2)
             now = app.state()
         return now
+
+    def settled(self, app, s):
+        """s, or the state once the window has what no command's end tells of (an app whose rows come through a watch)."""
+        return s
+
+    def near(self, app, now, base):
+        """The window with its pick stepped to where it was, when that alone may be left: a view may open with the row picked
+        that it had, and its first j is then the second."""
+        off = self.pick(now) - self.pick(base) if now else 0
+        alike = off and min(self.pick(now), self.pick(base)) >= 0 and all(now[k] == base[k] for k in ("focus", "field", "panels", "nav"))
+        return app.press(*["k" if off > 0 else "j"] * abs(off)) if alike and not self.side(now) else now
 
     def digit(self, a):
         """A number key that picks another row of the sidebar than the one picked."""
@@ -284,19 +325,26 @@ class Case(unittest.TestCase):
     def pressed(self, place, tokens, quiet=60):
         """{(place, key): (what it did, the window before, after)}, each key from the same state."""
         out, sheet = {}, on_sheet(self.APP)
+        tokens = sorted(tokens, key=lambda t: t == "⌘Q")        # last, as it ends the window
         app, base = self.go(place)
-        now = base = app.state(200)
+        now = base = app.still()
         for token in tokens:
             if now is None:
                 app.close()
+                self.lost.append((place, before))
                 app, now = self.go(place)
-                base = now = app.state(200)
+                base = now = app.still()
             b = app.press(*self.chords(token, now), quiet=quiet)
             if b and self.same(now, b):
                 # A program's answer takes longer to show, on a busy machine a second
                 slow = OWNER[token] in BY_PROGRAM and token in sheet
-                b = app.until(lambda s: not self.same(now, s), 2) if slow else app.state(quiet=200)
+                b = app.until(lambda s: not self.same(now, s), 2) if slow else app.still()
             out[place, token] = (self.did(token, now, b), now, b)
+            if token == tokens[-1]:
+                break
+            before = token
+            if b and not self.same(b, base):
+                b = self.undone(app, token, b, base)
             now = b if b and self.same(b, base) else self.back(app, b, base, place) if b else None
         app.close()
         return out
@@ -304,6 +352,7 @@ class Case(unittest.TestCase):
     def results(self):
         """Every place's, in parts side by side, each with a window and a home of its own."""
         tokens = [t for t in OWNER if t not in self.SKIP]
+        self.lost = []          # (place, key) after which the window was started anew
         parts = [(place, tokens[i::PARTS]) for place in self.PLACES for i in range(PARTS)]
         with ThreadPoolExecutor(min(len(parts), 2 * len(os.sched_getaffinity(0)))) as pool:
             done = {k: v for part in pool.map(lambda p: self.pressed(*p), parts) for k, v in part.items()}
@@ -311,6 +360,10 @@ class Case(unittest.TestCase):
 
     def test_shared_keys(self):
         results = self.results()
+        said = {p: " ".join(t for at, t in self.lost if at == p) for p, _ in self.lost}
+        print("appkeys: %d windows started, %d for a key that left its own elsewhere: %s" % (
+            PARTS * len(self.PLACES) + len(self.lost), len(self.lost),
+            "; ".join("%s %s" % at for at in said.items()) or "none"), file=sys.stderr)
         wrong = self.wrong(results)
         # Once more, alone and slowly, what was wrong: a deviation is there again, what a busy machine made of it isn't
         suspects = {}

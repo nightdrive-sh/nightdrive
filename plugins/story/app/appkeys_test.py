@@ -18,6 +18,13 @@ class Story(appkeys_case.Case):
     GOES = ((["j"], "epi", "Epilogue"), (["g", "g", "j", "h"], "day", "Day 1"))
     SKIP = {k: "the tree marks nothing: ⇧ held moves as without it" for k in ("⇧↑", "⇧↓")}
 
+    def back(self, app, now, base, place):
+        # Esc goes from the text and Claude's field to the tree, and from the tree to the text again
+        if now["field"]:
+            now = app.press("Escape")
+        now = now and app.press("Home", "j", *self.PLACES[place])     # a fresh window is on the first text, the second row
+        return now if now and self.same(now, base) else None
+
     @classmethod
     def fill(cls, home, env):
         story = home / "Documents/Stories/Island"

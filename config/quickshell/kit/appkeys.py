@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -133,6 +134,7 @@ class App:
             path.write_text(text)
             path.chmod(0o755)
         self.proc = self.sock = None
+        self.first = None                   # the state its first until() came to: the window with its data, no key pressed
         self.steady, self.stays = set(), (*STAYS, *stays)
         try:
             self.folder = mirror(root, folder, os.path.join(self.root, "tree"), {**STAND_INS, **(stand_ins or {})})
@@ -184,6 +186,15 @@ class App:
                            cwd=self.home, capture_output=True, text=True, timeout=ANSWER)
         return r.stdout.strip()
 
+    def inside(self, target, *args):
+        """call() to an IpcHandler in the window's items, over the keys' socket: with no `qs ipc` to start each time."""
+        out = self.ask({"call": [target, *args]})
+        if "missing" in out:
+            raise AssertionError("no %s %s in the window:\n%s" % (target, args[0], self.output()))
+        if "failed" in out:
+            raise AssertionError("%s %s: %s" % (target, args[0], out["failed"]))
+        return out.get("said", "").strip()          # "" once the program has ended, as call()'s
+
     def busy(self):
         """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch),
         known by their names: finding one out costs press()'s RESTS each time it starts (#5713, #5715)."""
@@ -196,10 +207,10 @@ class App:
                 pass
         return pids - self.steady
 
-    def press(self, *chords, quiet=60, width=0):
+    def press(self, *chords, quiet=60, **more):
         """The keys, and the window's state once the commands they started are done and it holds still for quiet ms; {}
         when the program ended. A machine busy with other tests is slow to show what a key did: time alone can't tell."""
-        s = self.ask({"keys": chords, "quiet": quiet, "width": width})
+        s = self.ask({"keys": chords, "quiet": quiet, **more})
         began = rested = time.monotonic()
         before, worked = None, False
         while s:
@@ -249,15 +260,27 @@ class App:
     def state(self, quiet=60):
         return self.press(quiet=quiet)
 
-    def resize(self, width):
-        return self.press(quiet=200, width=width)
+    def still(self, quiet=200):
+        """The state once it has been as the last answer for quiet ms, or holds still again: only when nothing was done to the
+        app since that answer, which is then the first of the two looks."""
+        return self.press(quiet=quiet, since=True)
 
-    def until(self, test, seconds=DATA):
-        """The state once test holds and it is still, or as it is when the time is out."""
+    def hush(self):
+        """The state with the notice (the kit's AppToast) sent away, as its time would."""
+        return self.press(hush=True)
+
+    def resize(self, width, **more):
+        return self.press(quiet=200, width=width, **more)
+
+    def until(self, test, seconds=DATA, quiet=200, still=False):
+        """The state once test holds and it is still, or as it is when the time is out. still: the look that found it so is
+        the first of the last two."""
         end, s = time.monotonic() + seconds, self.state()
         while s and not test(s) and time.monotonic() < end:
             s = self.state()
-        return self.state(200) if s else s
+        s = (self.still(quiet) if still else self.state(quiet)) if s else s
+        self.first = self.first or s
+        return s
 
     def close(self):
         if self.sock:
@@ -299,6 +322,16 @@ class App:
                     os.kill(int(pid), signal.SIGKILL)
             except OSError:
                 pass
+
+
+def lanes(jobs, run, windows=0):
+    """What run says of each of jobs, in their order: run(part) takes every nth of them in one window of its own, one after
+    another, and gives a list. For places a test's own probe puts the window in, whatever it was in before: a window each
+    took most of such a test's time (#6310). By turns and not by who is free, so that a place always comes after the same."""
+    windows = min(len(jobs), windows or min(8, 2 * len(os.sched_getaffinity(0))))
+    with ThreadPoolExecutor(windows) as pool:
+        done = list(pool.map(run, [jobs[i::windows] for i in range(windows)]))
+    return [done[i % windows][i // windows] for i in range(len(jobs))]
 
 
 def available():

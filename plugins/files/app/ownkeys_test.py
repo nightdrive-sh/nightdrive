@@ -9,7 +9,6 @@ import re
 import sys
 import time
 import unittest
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -232,25 +231,27 @@ PLACES = {
 }
 
 
-PART = 45                       # keys to a window: it takes a while to start, and the parts run side by side
+PART = 45                       # keys to a job: a window takes the next once it has done one
 
 
 class Window:
     """Files' window, put in a place before each key."""
 
-    def __init__(self, place):
-        self.app = appkeys.App(APP.rstrip("/"), fill, stubs=STUBS, root=HERE, stand_ins=stand_ins(), stays=("listing.py",))
-        self.place, self.was = json.dumps(place), None
+    def __init__(self):
+        self.app = appkeys.App(APP.rstrip("/"), fill, stubs=STUBS, root=HERE, stand_ins=stand_ins(), stays=appkeys_test.Files.STAYS)
         self.app.until(lambda s: len(s["nav"]) == 4)
 
+    def go(self, place):
+        self.place, self.was = json.dumps(place), None
+
     def state(self):
-        out = self.app.call("probe", "state")
+        out = self.app.inside("probe", "state")
         assert out.startswith("{"), out + self.app.output()
         return json.loads(out)
 
     def put(self):
         end = time.monotonic() + appkeys.DATA
-        while (out := self.app.call("probe", "put", self.place)) != "ok":
+        while (out := self.app.inside("probe", "put", self.place)) != "ok":
             assert out == "wait" and time.monotonic() < end, out + self.app.output()
             time.sleep(0.03)
         self.app.state(20)
@@ -258,7 +259,7 @@ class Window:
     def did(self, key):
         """What the key changed."""
         self.put()
-        # The place is the same before each key: read once, as each reading starts a program
+        # The place is the same before each key: read once
         self.was = self.was or self.state()
         self.app.press(*(key if key in PAIRS else key.split()))
         now = self.state()
@@ -270,10 +271,14 @@ class Window:
         return {k: v for k, v in out.items() if not ("path" in out and k in ("at", "on", "view") or "scope" in out and k == "at")}
 
 
-def table(place, keys):
-    w = Window(PLACES[place][0])
+def part(jobs):
+    """What each job's keys changed in its place, and the log, in one window."""
+    w, out = Window(), []
     try:
-        return {k: w.did(k) for k in keys}, w.app.output()
+        for place, keys in jobs:
+            w.go(PLACES[place][0])
+            out.append(({k: w.did(k) for k in keys}, w.app.output()))
+        return out
     finally:
         w.app.close()
 
@@ -282,10 +287,9 @@ def tables(places):
     """{place: ({key: what it changed}, the logs)}"""
     parts = [(p, PLACES[p][1][i::n]) for p in places for n in [len(PLACES[p][1]) // PART + 1] for i in range(n)]
     out = {p: ({}, []) for p in places}
-    with ThreadPoolExecutor(min(len(parts), 2 * len(os.sched_getaffinity(0)))) as pool:
-        for (p, _), (did, log) in zip(parts, pool.map(lambda x: table(*x), parts)):
-            out[p][0].update({k: v for k, v in did.items() if v})
-            out[p][1].append(log)
+    for (p, _), (did, log) in zip(parts, appkeys.lanes(parts, part)):
+        out[p][0].update({k: v for k, v in did.items() if v})
+        out[p][1].append(log)
     return out
 
 

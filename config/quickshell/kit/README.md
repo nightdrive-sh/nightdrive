@@ -219,6 +219,13 @@ in testwin's throwaway home, presses every shared key in every place, and reads 
 it, unless it is an exception; so does one that works but isn't on the sheet, or the other way round, or works in the
 list and not in the sidebar. `python3 appkeys_test.py --table` prints what each key did.
 
+Its keys share a window, taken back to the same state between them; one that doesn't come back is started anew, which is
+slow, and the test says how many (`appkeys: 12 windows started, …`). When that is many more than the places take, say the
+way back with the Case's `START`, `anew()`, `settled()` or `back()`. A command that runs as long as the window goes in
+`STAYS`, or each window waits seconds for it (`appkeys: waited …`). An app's `ownkeys_test.py`, whose probe puts the
+window in any place, does several places in a window (`appkeys.lanes`) and asks its probe over the keys' socket
+(`App.inside`), not with a `qs ipc` for each question.
+
 ### An app's settings
 
     AppSettings {

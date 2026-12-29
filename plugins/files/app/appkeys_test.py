@@ -32,9 +32,11 @@ def look(text):
 class Files(appkeys_case.Case):
     APP, FOLDER = "files", "plugins/files/app"
     PLACES = {"list": ["j"], "grid": ["t", "l"], "columns": ["t", "t", "j"], "sidebar": ["Tab", "j"], "preview": ["j", "Space"]}
+    START = ["1"]               # a row of the sidebar opens with a key of its own
     STUBS = {"python3": PYTHON, **{n: "#!/bin/sh\nexit 1\n" for n in ("wl-copy", "wl-paste", "xdg-open", "gio", "gdbus", "udisksctl")}}
     STAND_INS = {LOOK: look((appkeys_case.Case.ROOT / LOOK).read_text())}
-    STAYS = ("listing.py",)         # the folder's watch, started anew for each
+    # The folder's watch, started anew for each, the drives' (Mounts.qml), and the look for changes under way as a window opens
+    STAYS = ("listing.py", "findmnt --poll", "cli.py jobs")
     # The preview is a layer over the whole screen, with the window it would search or explain under it
     GOES = ((["j"], "res", "Rest"), (["Tab"], "pla", "Play"), (["2", "/", "a"], "wor", "Work"), (["j"], "tra", "Trash"))
     STILL = {("preview", t): "the window is under it" for t in ("/", "⌘F", "?", "Ctrl↑", "Ctrl↓")}
@@ -49,6 +51,9 @@ class Files(appkeys_case.Case):
         places += [{**places[0], "name": n, "path": str(home / n)} for n in ("Play", "Rest")]
         (home / "places.json").write_text(json.dumps({"pinned": places, "bookmarks": [], "devices": [], "trash": 0,
                                                       "downloads": "", "standard": []}))
+
+    def anew(self, place):
+        return [k for k in self.PLACES[place] if k != "t"]      # the view stays from folder to folder
 
     def ready(self, s):
         return len(s["nav"]) == 4 and "Alpha" in s["texts"]

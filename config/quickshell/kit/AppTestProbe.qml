@@ -52,9 +52,13 @@ Item {
 
     // Every item that shows, in the tree's order: fn(item), depth first
     function each(o, fn) {
-        if (!o.visible || o === probe) return
+        // The kit's notice fades with its last words in it once it is gone (AppToast's held)
+        if (!o.visible || o === probe || o.heldActions !== undefined && !o.shown) return
         fn(o)
-        const kids = o.children
+        // A list's rows from the top down: it makes them anew as it scrolls or its model changes, and the same window came
+        // to have them in another order
+        const list = o.parent && has(o.parent, "currentIndex", "count", "contentY")
+        const kids = list ? Array.from(o.children).sort((a, b) => a.y - b.y || a.x - b.x) : o.children
         for (let i = 0; i < kids.length; i++) each(kids[i], fn)
     }
     function words(o) {
@@ -65,7 +69,7 @@ Item {
     }
 
     function state() {
-        const focus = [], out = { focus: focus, field: false, sheet: false, panels: [], nav: [], rows: [], lists: [], texts: [] }
+        const focus = [], out = { focus: focus, field: false, sheet: false, panels: [], nav: [], rows: [], lists: [], texts: [], toast: "" }
         const at = Window.activeFocusItem
         for (let p = at; p; p = p.parent) focus.push(typeOf(p))
         // A field that takes letters: a TextInput or TextEdit that can be written in
@@ -74,7 +78,9 @@ Item {
         each(whole, i => {
             const type = typeOf(i)
             if (type === "KeySheet") out.sheet = true
-            if (has(i, "behind", "outsideTapped") || has(i, "wentBack", "asidePicked") && i.items && i.items.length) out.panels.push(type)
+            if (type === "AppToast") out.toast = String(i.text)
+            // A menu closed again (AppMenu) keeps its rows and still counts as visible: shown says whether it is open
+            if (has(i, "behind", "outsideTapped") || has(i, "wentBack", "asidePicked") && i.shown) out.panels.push(type)
             if (has(i, "glyphItem", "dropTarget", "selected")) out.nav.push({ label: i.label, selected: i.selected, active: i.active })
             else if (has(i, "cursorOnly", "checked", "marked")) out.rows.push({ text: words(i), selected: i.selected, marked: i.marked, checked: i.checked, active: i.active })
             else if (has(i, "currentIndex", "count", "contentY")) out.lists.push({ type: type, current: i.currentIndex, count: i.count })
@@ -85,20 +91,28 @@ Item {
 
     // A request a line, {"keys": ["g", "g"], "quiet": 60, "width": 560}: the window that wide, the keys, then the window's state once it has held still for
     // quiet ms (a program's answer may change it after the key), or as it is after 3 s and a few looks (a busy machine takes
-    // seconds for one, and two that differ are no sign that it never holds still)
+    // seconds for one, and two that differ are no sign that it never holds still). "since": from the state answered last,
+    // with nothing done in between: still then once quiet ms have gone, with no first look to wait for as well.
+    // "soon": the first look at most 60 ms after the keys, and the next quiet ms after it: a long quiet once and not twice.
+    // {"call": [TARGET, FUNCTION, ARGUMENT…]}: a window's own IpcHandler, and {"said": what it returned}
     property var out: null
     property string was: ""
     property double until: 0
     property int looks: 0
+    property int quiet: 60
     function ask(line, socket) {
         const q = JSON.parse(line)
         out = socket
+        if (q.call) return answer(JSON.stringify(call(...q.call)))
+        // A notice goes by itself, after 4 to 8 s, and no key takes it away
+        if (q.hush) each(whole, i => { if (typeOf(i) === "AppToast") i.hide() })
         if (q.width) Window.window.width = q.width
         type(q.keys)
-        was = ""
+        if (!q.since) was = ""
         until = Date.now() + 3000
         looks = 0
-        still.interval = q.quiet || 60
+        quiet = q.quiet || 60
+        still.interval = q.soon ? Math.min(60, quiet) : quiet
         still.restart()
     }
     Timer {
@@ -106,10 +120,34 @@ Item {
         repeat: true
         onTriggered: {
             const now = JSON.stringify(probe.state())
+            interval = probe.quiet
             if (now !== probe.was && (++probe.looks < 5 || Date.now() < probe.until)) { probe.was = now; return }
             stop()
-            if (probe.out) { probe.out.write(now + "\n"); probe.out.flush() }
+            probe.answer(now)
         }
+    }
+    function answer(text) { if (out) { out.write(text + "\n"); out.flush() } }
+
+    // `qs ipc` is a program to start for each call, and an app's own keys' test makes two or three a key: more of the
+    // machine's time than its window took (#6310)
+    function call(target, name, ...args) {
+        const h = handler(whole, target, name)
+        if (!h) return { missing: true }
+        try {
+            const said = h[name](...args)
+            return { said: said === undefined ? "" : String(said) }
+        } catch (e) { return { failed: String(e) } }            // unanswered, the test would wait for its ceiling
+    }
+    property var handlers: ({})
+    function handler(o, target, name) {
+        if (o === whole && handlers[target] && typeof handlers[target][name] === "function") return handlers[target]
+        if (o.target === target && typeof o[name] === "function") return handlers[target] = o
+        for (const list of [o.resources, o.children]) {
+            let n = 0
+            try { n = list ? list.length : 0 } catch (e) { continue }       // as in AppTestKeys' widen
+            for (let i = 0; i < n; i++) { const h = handler(list[i], target, name); if (h) return h }
+        }
+        return null
     }
     SocketServer {
         id: server
