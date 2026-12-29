@@ -33,14 +33,14 @@ const pageD = () => S.sub || "overview";
 function drawD() {
   const at = pageD(), wrong = { icloud: APPLE[S.apple] && APPLE[S.apple].tone, cloud: CLOUD[S.cloud].tone };
   const nav = `<aside><h1>Settings</h1>${PAGES.map(([k, t, i]) => `<button class="${k === at ? "on" : ""}" data-act="sub:${k}">${Desk.icon(i, 17)}<span>${t}</span>${wrong[k] ? `<i class="dot ${wrong[k]}"></i>` : ""}</button>`).join("")}</aside>`;
-  const rows = at === "overview" ? overview() : at === "icloud" ? (S.apple === "out" || S.apple === "choose" || S.changing ? "" : heading("New photos")) + appleRows()
+  const rows = at === "overview" ? overviewD() : at === "icloud" ? (S.apple === "out" || S.apple === "choose" || S.changing ? "" : heading("New photos")) + appleRows()
     : at === "cloud" ? heading("Your copy in the cloud") + cloudRows(false) : heading("Originals") + group(roomRows());
   return `${nav}<section class="pane"><header><h2>${PAGES.find(p => p[0] === at)[1]}</h2><button class="x" data-act="close" title="Close (esc)">${Desk.icon("x", 16)}</button></header><div class="tabs-d">${segments(PAGES.map(([k, t]) => [k, { icloud: "iCloud", cloud: "Cloud", room: "Here" }[k] || t]), at, "sub")}</div>${rows}</section>`;
 }
 
 const WAYS = {
   d: { name: "D  As Settings", about: "Nightdrive’s Settings’ own layout: the pages in a sidebar, Overview first, and the picked one’s rows beside it. It stays a panel over Photos, and its size doesn’t change from page to page.",
-       good: "Looks and works as the settings you know. Overview says at a glance how all of it stands, and a dot in the sidebar which page needs you.", bad: "Large for how little there is: the pages are short.", wide: true, draw: drawD },
+       good: "Looks and works as the settings you know. Overview says how all of it stands and how much is where, and a dot in the sidebar which page needs you.", bad: "Large for how little there is: the pages are short.", wide: true, draw: drawD },
   a: { name: "A  Rows", about: "Rows in groups, as in Nightdrive’s own Settings. What it is stands at the left, and what changes it at the right of the same row, always in the same place.",
        good: "Nothing to look for: one column of words, one of buttons. Both pages are built alike, and it is what Settings and Calendar already do.", bad: "How it stands isn’t larger than the rest.",
        draw: () => top_(segments(TABS, S.page, "page")) + (S.page === "cloud" ? cloudRows() : appleRows()) },
