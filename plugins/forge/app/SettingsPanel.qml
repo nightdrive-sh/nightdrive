@@ -107,7 +107,8 @@ AppSettings {
         AppSettingsRow {
             c: p.c
             glyph: "key-round"; title: "API key"
-            note: p.conf.key ? "Saved. Enter a new one to replace it." : "Make one in OctoPrint: Settings › Application Keys"
+            // The one there is belongs to the saved address
+            note: p.conf.key && (p.typed === p.conf.address || !p.typed) ? "Saved. Enter a new one to replace it." : "Make one in OctoPrint: Settings › Application Keys"
             below: AppSettingsField {
                 id: key
                 c: p.c; input.echoMode: TextInput.Password
