@@ -52,6 +52,19 @@ class Summary(unittest.TestCase):
         self.assertIn("| 🔴 | Check | it failed without saying why: see its log | a |", table)
         self.assertIn("| 🔴 | No result | it left no report", table)
 
+    def test_never_green_over_a_red_run(self):
+        table, _ = summary.page({"a": part()}, ["a"], "failure")
+        self.assertTrue(table.startswith("### Red: "), table)
+        self.assertIn("GitHub says of the parts: failure", table)
+
+    def test_many_outputs_leave_the_page_under_githubs_limit(self):
+        many = [test(f"{n}_test.py", tries=2) | {"output": "<ä" * 4000} for n in range(300)]
+        table, outputs = self.page(a=part(False, failed=many))
+        self.assertLess(len((table + outputs).encode()), 1 << 20)
+        self.assertIn("299_test.py", table)
+        self.assertIn("The rest of the outputs", outputs)
+        self.assertEqual(outputs.count("<details>"), outputs.count("</details>"))
+
     def test_what_a_test_prints_stays_text(self):
         _, outputs = self.page(a=part(False, failed=[test("f_test.py", tries=2) | {"output": "\x1b[31m</pre><b>x"}]))
         self.assertIn("<pre>&lt;/pre&gt;&lt;b&gt;x</pre>", outputs)

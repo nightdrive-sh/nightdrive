@@ -2,7 +2,7 @@
 """The CI run's summary page: one table of what every part found, so that a red run says at a glance which kind it is
 (#6211): a test that failed twice, one that is unsteady, no result (cut short, or no report at all), or a check.
 
-  summary.py DIR     DIR has each part's ci-result.json (check.py --report) somewhere under it, as ci.yml downloads them
+  summary.py DIR RESULT     RESULT is what GitHub says of the parts together; DIR has each part's ci-result.json (check.py --report) somewhere under it, as ci.yml downloads them
 
 Written to $GITHUB_STEP_SUMMARY, and without the tests' output to the log, which gh can read and the page it can't."""
 import glob
@@ -14,7 +14,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKFLOW = os.path.join(HERE, "..", "workflows", "ci.yml")
-LONGEST = 8000     # characters of one test's output: GitHub drops a summary over 1 MiB
+LONGEST = 8000     # characters of one test's output
+ROOM = 900_000     # bytes of the page: GitHub drops one over 1 MiB whole, its table too
 ESCAPES = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|[\x00-\x08\x0b-\x1f\x7f]")
 
 
@@ -59,9 +60,12 @@ def cell(text):
     return html.escape(ESCAPES.sub("", text)).replace("|", "&#124;").replace("\n", " ")
 
 
-def page(reports, parts):
+def page(reports, parts, result="success"):
     """The page's table, and the failures' outputs under it."""
     found = rows(reports, parts)
+    if result != "success" and not any(red for red, *_ in found):
+        # A part that failed after its report, or run again and ended before it had one: never Green over a red run
+        found.insert(0, (True, "No result", f"GitHub says of the parts: {result}. Their reports don't tell why: see the jobs", "", ""))
     kinds = {}
     for red, kind, *_ in found:
         if red:
@@ -82,13 +86,21 @@ def page(reports, parts):
     for _, kind, what, _, output in found:
         if output:
             text = html.escape(ESCAPES.sub("", output)[-LONGEST:])
-            outputs += [f"<details><summary>{cell(what)}: {kind.lower()}, its first failure</summary>", "",
-                        f"<pre>{text}</pre>", "", "</details>", ""]
-    return "\n".join(lines), "\n".join(outputs)
+            outputs.append(f"<details><summary>{cell(what)}: {kind.lower()}, its first failure</summary>\n\n"
+                           f"<pre>{text}</pre>\n\n</details>\n")
+    table = "\n".join(lines)
+    room, kept = ROOM - len(table.encode()), []
+    for o in outputs:
+        room -= len(o.encode()) + 1
+        if room < 0:
+            kept.append("The rest of the outputs are in the parts' logs.")
+            break
+        kept.append(o)
+    return table, "\n".join(kept)
 
 
 def main():
-    table, outputs = page(read(sys.argv[1]), expected())
+    table, outputs = page(read(sys.argv[1]), expected(), sys.argv[2])
     print(table)
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:

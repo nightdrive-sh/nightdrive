@@ -208,8 +208,8 @@ class Cut(Exception):
 
 
 def changed_since(root, commits):
-    """The test files that differ from the nearest of these commits HEAD comes from: the last one CI ran to its end, not
-    the push's own start, as a run cancelled by the next push has tried none of its tests. None when it has none of them."""
+    """The test files that differ from the nearest of these commits HEAD comes from: the last one CI passed, not the
+    push's own start, as a run cancelled by the next push, or red for a new test, hasn't shown that it passes. None when it has none of them."""
     git = ["git", "-C", root]
     known = set(commits)
     log = subprocess.run([*git, "rev-list", "--topo-order", "HEAD"], capture_output=True, text=True)

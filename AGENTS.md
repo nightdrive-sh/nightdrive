@@ -14,7 +14,7 @@ save valid, then check:
   made-up key in a test goes in `.gitleaks.toml`'s list of them (a test file isn't skipped); another harmless line ends in `gitleaks:allow (why)`,
   before it is pushed; one already pushed has its fingerprint in `.gitleaksignore` (landing changes a commit's id).
 - In CI a failed test file runs once more by itself (#6211): one that passes then is *unsteady*, named on the run's summary page
-  (`summary.py`; also in the `check` job's log), and the run stays green unless the push brought or changed that test. Whoever
+  (`summary.py`; also in the `check` job's log), and the run stays green unless that test is new or changed since the last green run. Whoever
   reads the run makes each unsteady one a bug (`tasks_add`) and looks for the fault in the product first, as it often was there;
   `.github/ci/history.py [--runs N]` lists how often each test has failed and whether the same code passed.
 - No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through

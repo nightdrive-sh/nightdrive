@@ -27,9 +27,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The commits CI has run to the end: a test new or changed since the nearest of them must pass the first time (tests.py,
-  # #6211). Not the push's own start: the tests of a run the next push cancelled would count as tried. A job of its own,
-  # as the parts, which run the tests, get no right to read the runs. A pull request's is where it starts from
+  # The commits CI has passed: a test new or changed since the nearest of them must pass the first time (tests.py, #6211).
+  # Not the push's own start, nor a red run: a test its run was cancelled before, or was red for, would count as an old one
+  # in the next push. A job of its own, as the parts, which run the tests, get no right to read the runs. A pull request's
+  # is where it starts from
   before:
     name: before
     runs-on: ubuntu-24.04
@@ -43,9 +44,8 @@ jobs:
         run: |
           commits=$BASE
           if [ -z "$commits" ]; then
-            commits=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=completed&per_page=100" --jq '
-              [.workflow_runs[] | select(.event != "pull_request" and (.conclusion == "success" or .conclusion == "failure"))
-               | .head_sha] | unique | join(" ")') || commits=$PUSHED_ON
+            commits=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=success&per_page=100" --jq '
+              [.workflow_runs[] | select(.event != "pull_request") | .head_sha] | unique | join(" ")') || commits=$PUSHED_ON
           fi
           echo "commits=$commits" >> "$GITHUB_OUTPUT"
         env:
@@ -56,6 +56,7 @@ jobs:
   parts:
     name: ${{ matrix.part }}
     needs: before
+    if: ${{ !cancelled() }} # without its commits too: then no unsteady test passes
     runs-on: ubuntu-24.04
     # GitHub ends a container's job without a signal, so nothing says what was running: --limit below ends the tests
     # first, naming them. It leaves the job 3 minutes for the install (~45 s) and the clean-up.
@@ -106,6 +107,13 @@ jobs:
         with:
           fetch-depth: 0 # gitleaks reads every commit
           persist-credentials: false
+      # What the summary says of a part that ends before check.py writes its own. Without it a part run again would show
+      # its last attempt's
+      - name: No result yet
+        run: |
+          printf '{"part": "%s", "ok": false, "problems": ["it ended before its result: its install, or a limit"]}' "$PART" > ci-result.json
+        env:
+          PART: ${{ matrix.part }}
       # Quickshell comes from here, as users have it: Fedora's own is an older snapshot, on which Maps doesn't start and
       # an app crashes as it is closed (#5998)
       - name: Nightdrive's COPR
@@ -141,9 +149,10 @@ jobs:
           ARGS: ${{ matrix.args }}
           PART: ${{ matrix.part }}
           SINCE: ${{ needs.before.outputs.commits }}
-      # For the summary below. A part that ended before its report has none, and the summary says so
+      # For the summary below; no fault of the tests when it can't be kept
       - name: Keep the result
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: result-${{ strategy.job-index }}
@@ -178,7 +187,9 @@ jobs:
           path: results
       - name: Summary
         continue-on-error: true
-        run: python3 -I .github/ci/summary.py results
+        run: python3 -I .github/ci/summary.py results "$RESULT"
+        env:
+          RESULT: ${{ needs.parts.result }}
       - name: Every part passed
         if: always()
         run: '[ "$RESULT" = success ] || { echo "The parts: $RESULT"; exit 1; }'
