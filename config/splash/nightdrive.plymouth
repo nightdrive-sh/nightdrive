@@ -1,48 +1,14 @@
 [Plymouth Theme]
 Name=Nightdrive
-Description=The login screen while it loads: its background and a spinner in the middle.
-ModuleName=two-step
+Description=The login screen while it loads: its background and a spinner, and its logo and prompt for an encrypted disk's password.
+ModuleName=script
 
-# The images come from images.sh (install.sh draws them) and are drawn at device pixels (DeviceScale=1 in plymouthd.conf):
-# a Retina screen would otherwise scale them up 2x and blur them. No watermark: the login screen's logo types itself in.
-[two-step]
-Font=Cantarell 24
-TitleFont=Cantarell Light 48
+# The pictures come from images.sh and are drawn at device pixels (DeviceScale=1 in plymouthd.conf): a Retina screen would
+# otherwise scale them up 2x and blur them. Font: copied to the initramfs for the text there is no picture of.
+[script]
 ImageDir=/usr/share/plymouth/themes/nightdrive
-DialogHorizontalAlignment=.5
-DialogVerticalAlignment=.62
-TitleHorizontalAlignment=.5
-TitleVerticalAlignment=.38
-HorizontalAlignment=.5
-VerticalAlignment=.5
-ScaleBackgroundImage=true
-Transition=none
-TransitionDuration=0.0
-BackgroundStartColor=0x1a1b26
-BackgroundEndColor=0x1a1b26
-ProgressBarBackgroundColor=0x2e2833
-ProgressBarForegroundColor=0xe0bff2
-MessageBelowAnimation=true
-
-[boot-up]
-UseEndAnimation=false
-
-[shutdown]
-UseEndAnimation=false
-
-[reboot]
-UseEndAnimation=false
-
-[updates]
-SuppressMessages=true
-ProgressBarShowPercentComplete=true
-UseProgressBar=true
-Title=Installing Updates...
-SubTitle=Do not turn off your computer
-
-[system-upgrade]
-SuppressMessages=true
-ProgressBarShowPercentComplete=true
-UseProgressBar=true
-Title=Upgrading System...
-SubTitle=Do not turn off your computer
+ScriptFile=/usr/share/plymouth/themes/nightdrive/nightdrive.script
+Font=JetBrains Mono 15
+MonospaceFont=JetBrains Mono 15
+ConsoleLogTextColor=0xc0caf5ff
+ConsoleLogBackgroundColor=0x1a1b26

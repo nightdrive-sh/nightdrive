@@ -1,0 +1,404 @@
+# The boot splash (Plymouth's script plugin): the login screen's background with a spinner, and where the disk is
+# encrypted, its password asked as the login screen asks one (greeter/LoginView.qml): the logo types itself in, the
+# prompt is printed under it, and what is typed is ***█ in the middle. One difference: "DISK PASSWORD?", as the login
+# screen comes after it when its password is another.
+#
+# install.sh puts two lines before this file: SCALE (the screen's, which images.sh drew the pictures for) and CAPSLOCK
+# (1 where asking Plymouth for it is safe). Lengths here are the login screen's logical px, times SCALE.
+#
+# The password works without this script: Plymouth reads the keys, the script only draws. Esc shows the boot's messages
+# with a plain text prompt instead, whatever happens here.
+
+FRAME = 20;             # ms: Plymouth calls refresh 50 times a second, less often where a frame takes long to draw
+LONGEST = 80;           # ms one frame may take the animation on by
+
+# LoginView.qml's sizes
+LOGO_LETTERS = 10; LOGO_W = 246.4; LOGO_H = 59; LOGO_PITCH = 24.64; GLOW = 48;
+CURSOR_GAP = 5.28; CURSOR_Y = 8;
+CELL = 12; LINE = 27;
+LOGO_GAP = 34; LINE_GAP = 10; ERROR_H = 22;
+STAGE_H = LOGO_H + LOGO_GAP + LINE + LINE_GAP + LINE;
+FIELD_CELLS = 24;
+
+# ... and its times, in ms from the first question
+T_FIRST = 600;                                  # the cursor alone, then the first letter
+T_LETTER = 75;
+T_DONE = T_FIRST + (LOGO_LETTERS - 1) * T_LETTER;
+T_FLASH = 70; T_VIOLET = 260;                   # the cursor flashes white and goes back to violet
+T_FADE = 600;                                   # and fades out
+T_PROMPT = T_DONE + 1400;
+BLINK = 550; BLINK_BUSY = 120;
+T_GIVE_UP = 8000;                               # nothing heard after a password: the spinner, not a cursor for ever
+
+Window.SetBackgroundTopColor(0.102, 0.106, 0.149);      # #1a1b26
+Window.SetBackgroundBottomColor(0.102, 0.106, 0.149);
+
+fun px(v) { return Math.Int(v * SCALE + 0.5); }
+
+# ---------------------------------------------------------------- pictures
+
+FONT = "JetBrains Mono ";
+fun text_image(text, r, g, b, size) { return Image.Text(text, r, g, b, 1, FONT + Math.Int(size * SCALE * 0.75 + 0.5)); }
+
+# A picture images.sh drew, or the words themselves should it be missing: a prompt is never left out
+fun words(name, text, r, g, b)
+  {
+    local.image = Image(name + ".png");
+    if (image) return image;
+    return text_image(text, r, g, b, 20);
+  }
+
+background = Image("background.png");
+prompt_image = words("prompt", "DISK PASSWORD?", 0.88, 0.75, 0.95);
+pin_image = words("prompt-pin", "DISK PIN?", 0.88, 0.75, 0.95);
+error_image = words("error", "?WRONG PASSWORD ERROR", 0.97, 0.46, 0.56);
+error_pin_image = words("error-pin", "?WRONG PIN ERROR", 0.97, 0.46, 0.56);
+capslock_image = words("capslock", "CAPS LOCK ON", 0.75, 0.79, 0.96);
+star_image = words("star", "*", 0.75, 0.79, 0.96);
+cursor_image = words("cursor", "_", 0.75, 0.44, 0.92);
+
+for (i = 1; i <= LOGO_LETTERS; i++)
+  {
+    if (i < 10) logo_image[i] = Image("logo-0" + i + ".png");
+    else logo_image[i] = Image("logo-" + i + ".png");
+  }
+FLASHES = 6;
+for (i = 0; i <= FLASHES; i++) logo_cursor_image[i] = Image("logo-cursor-" + i + ".png");
+SPINS = 30;
+for (i = 0; i < SPINS; i++) spinner_image[i] = Image("spinner-" + i + ".png");
+
+wallpaper = Sprite();
+logo = Sprite();
+logo_cursor = Sprite();
+prompt = Sprite();
+error = Sprite();
+cursor = Sprite();
+capslock = Sprite();
+detail = Sprite();
+answer = Sprite();
+spinner = Sprite();
+message = Sprite();
+title = Sprite();
+subtitle = Sprite();
+percent = Sprite();
+bar = Sprite();
+bar_back = Sprite();
+
+# ------------------------------------------------------------------- state
+
+# splash: the spinner; ask: a question on screen; busy: answered, not known yet if right; open: the disk opened, the
+# spinner under the logo until the desktop
+stage = "splash";
+clock = 0;              # ms from the first question: the logo's intro
+stage_clock = 0;        # ms from the stage's start
+blink_clock = 0;        # ms from the last key: the cursor starts lit
+time = 0;               # ms: the frames counted, moved on to Plymouth's own clock when that is ahead
+real = 0;
+lag = 0;                # what of that clock is left out: the boot before the first frame, and long stops
+ticks = 0;
+spin = 0;
+intro_over = 0;         # the prompt is printed
+secret = 1;
+typed = 0;
+asked = "";             # the question on screen, and the first one there was
+first_asked = "";
+wrong = 0;
+width = 0; height = 0;
+
+fun hide(sprite) { sprite.SetOpacity(0); }
+
+fun show(sprite, image, x, y, z)
+  {
+    if (!image) { sprite.SetOpacity(0); return; }
+    sprite.SetImage(image);
+    sprite.SetPosition(Math.Int(x), Math.Int(y), z);
+    sprite.SetOpacity(1);
+  }
+
+fun centred(sprite, image, y, z)
+  {
+    if (!image) { sprite.SetOpacity(0); return; }
+    show(sprite, image, (width - image.GetWidth()) / 2, y, z);
+  }
+
+# The screens share one canvas, as large as the largest, and each shows its middle: laid out anew when that changes
+fun lay_out()
+  {
+    global.width = Window.GetWidth();
+    global.height = Window.GetHeight();
+    global.logo_x = px(Math.Int((width / SCALE - LOGO_W) / 2 + 0.5));
+    global.logo_y = px(Math.Int((height / SCALE - STAGE_H) / 2));
+    global.prompt_y = logo_y + px(LOGO_H + LOGO_GAP);
+    global.field_y = prompt_y + px(LINE + LINE_GAP);
+    global.below_y = field_y + px(LINE + 26);
+    if (!background) return;
+    # Covers the screen, its proportions kept (images.sh drew it for the screen there was: mostly nothing to do)
+    local.w = background.GetWidth();
+    local.h = background.GetHeight();
+    local.picture = background;
+    if (w != width || h != height)
+      {
+        local.ratio = Math.Max(width / w, height / h);
+        picture = background.Scale(Math.Int(w * ratio + 0.5), Math.Int(h * ratio + 0.5));
+      }
+    show(wallpaper, picture, (width - picture.GetWidth()) / 2, (height - picture.GetHeight()) / 2, -100);
+  }
+
+fun contains(text, word)
+  {
+    local.size = String(word).Length();
+    local.last = String(text).Length() - size;
+    for (local.at = 0; at <= last; at++)
+      if (String(text).SubString(at, at + size) == word) return 1;
+    return 0;
+  }
+
+# -------------------------------------------------------------------- draw
+
+fun draw_logo()
+  {
+    if (intro_over || clock >= T_DONE) local.shown = LOGO_LETTERS;
+    else if (clock < T_FIRST) shown = 0;
+    else shown = 1 + Math.Int((clock - T_FIRST) / T_LETTER);
+
+    if (shown > 0) show(logo, logo_image[shown], logo_x - px(GLOW), logo_y - px(GLOW), 1);
+    else hide(logo);
+
+    # One cursor on screen at a time: the prompt has its own
+    local.since = clock - T_DONE;
+    if (intro_over || since >= T_FLASH + T_VIOLET + T_FADE) { hide(logo_cursor); return; }
+    local.colour = FLASHES;
+    local.light = 1;
+    if (since >= 0 && since < T_FLASH) colour = 0;
+    else if (since >= T_FLASH && since < T_FLASH + T_VIOLET) colour = Math.Int(FLASHES * (since - T_FLASH) / T_VIOLET);
+    else if (since >= T_FLASH + T_VIOLET)
+      {
+        # InOutQuad
+        local.t = (since - T_FLASH - T_VIOLET) / T_FADE;
+        if (t < 0.5) light = 1 - 2 * t * t;
+        else light = 2 * (1 - t) * (1 - t);
+      }
+    show(logo_cursor, logo_cursor_image[colour], logo_x + px(shown * LOGO_PITCH + CURSOR_GAP) - px(GLOW),
+         logo_y + px(CURSOR_Y) - px(GLOW), 2);
+    logo_cursor.SetOpacity(light);
+  }
+
+fun hide_stars(from) { for (local.i = from; star[i]; i++) hide(star[i]); }
+
+fun hide_prompt()
+  {
+    hide(prompt); hide(error); hide(cursor); hide(capslock); hide(detail); hide(answer);
+    hide_stars(0);
+  }
+
+fun draw_prompt()
+  {
+    local.pin = contains(asked, "PIN");
+    local.disk = contains(asked, "for disk");
+    # Something else than the disk's password (another program's question) is asked in its own words
+    if (pin) centred(prompt, pin_image, prompt_y, 3);
+    else if (disk) centred(prompt, prompt_image, prompt_y, 3);
+    else if (asked != "") centred(prompt, text_image(asked, 0.88, 0.75, 0.95, 20), prompt_y, 3);
+    else centred(prompt, prompt_image, prompt_y, 3);
+
+    if (wrong && typed == 0 && stage == "ask")
+      {
+        local.line = error_image;
+        if (pin) line = error_pin_image;
+        centred(error, line, prompt_y - px(LINE_GAP + ERROR_H), 3);
+      }
+    else hide(error);
+
+    # A second disk: which one, as the prompt is the same
+    if ((pin || disk) && asked != first_asked) centred(detail, text_image(asked, 0.75, 0.79, 0.96, 14), below_y + px(LINE + LINE_GAP), 3);
+    else hide(detail);
+
+    if (secret)
+      {
+        # The cursor needs a cell too; a longer password shows as a full line
+        local.count = Math.Min(typed, FIELD_CELLS - 1);
+        local.x = Math.Int(width / 2) - px((count + 1) * CELL / 2);
+        for (local.i = 0; i < count; i++)
+          {
+            if (!star[i]) global.star[i] = Sprite();
+            show(star[i], star_image, x + px(i * CELL), field_y, 3);
+          }
+        hide_stars(count);
+        hide(answer);
+        global.cursor_x = x + px(count * CELL);
+      }
+    else
+      {
+        hide_stars(0);
+        local.image = NULL;
+        if (answer_text != "") image = text_image(answer_text, 0.75, 0.79, 0.96, 20);
+        local.w = 0;
+        if (image) w = image.GetWidth();
+        local.x = (width - w - px(CELL)) / 2;
+        show(answer, image, x, field_y, 3);
+        global.cursor_x = x + w;
+      }
+    show(cursor, cursor_image, cursor_x, field_y, 3);
+  }
+
+fun draw_spinner(y)
+  {
+    centred(spinner, spinner_image[Math.Int(spin) % SPINS], y - spinner_image[0].GetHeight() / 2, 4);
+  }
+
+fun set_stage(name)
+  {
+    global.stage = name;
+    global.stage_clock = 0;
+    global.blink_clock = 0;
+  }
+
+fun refresh()
+  {
+    if (Window.GetWidth() != width || Window.GetHeight() != height)
+      {
+        lay_out();
+        if (stage == "ask" && intro_over) draw_prompt();
+      }
+    local.before = time;
+    global.time += FRAME;
+    if (real - lag > time)
+      {
+        # A long stop isn't made up for: the letters would come all at once
+        if (real - lag > before + LONGEST) global.lag = real - before - LONGEST;
+        global.time = real - lag;
+      }
+    local.step = time - before;
+    global.stage_clock += step;
+    global.blink_clock += step;
+    global.spin += step / 40;           # 12° in 40 ms: a turn in 1.2 s
+
+    if (stage == "splash")
+      {
+        if (!updating) draw_spinner(height / 2);
+        return;
+      }
+    if (stage == "busy" && stage_clock >= T_GIVE_UP) opened();
+    if (stage == "open") { draw_spinner(field_y); return; }
+
+    global.clock += step;
+    if (!intro_over)
+      {
+        if (clock >= T_PROMPT) { global.intro_over = 1; global.blink_clock = 0; draw_prompt(); }
+        draw_logo();
+        if (!intro_over) return;
+      }
+
+    local.period = BLINK;
+    if (stage == "busy") period = BLINK_BUSY;
+    cursor.SetOpacity(1 - Math.Int(blink_clock / period) % 2);
+
+    if (CAPSLOCK && secret && stage == "ask" && Plymouth.GetCapslockState()) centred(capslock, capslock_image, below_y, 3);
+    else hide(capslock);
+  }
+
+# ------------------------------------------------------------------ events
+
+fun ask(question, count, is_secret, text)
+  {
+    if (stage != "ask")
+      {
+        # The same question again right after an answer: the answer was wrong. Plymouth isn't told so in any other way.
+        global.wrong = (stage == "busy" || stage == "open") && question == asked;
+        if (first_asked == "") global.first_asked = question;
+        hide(spinner);
+        set_stage("ask");
+      }
+    if (count != typed || text != answer_text) global.blink_clock = 0;
+    if (count > 0) global.wrong = 0;
+    global.asked = question;
+    global.typed = count;
+    global.secret = is_secret;
+    global.answer_text = text;
+    # A key before the logo is ready: the prompt at once, with what was typed
+    if (count > 0) global.intro_over = 1;
+    draw_logo();
+    if (intro_over) draw_prompt();
+  }
+
+fun display_password(question, bullets) { ask(question, bullets, 1, ""); }
+fun display_question(question, text) { ask(question, String(text).Length(), 0, text); }
+
+fun display_normal()
+  {
+    if (stage != "ask") return;
+    # Answered: an empty field and a hurried cursor, as the login screen has while it checks
+    global.typed = 0;
+    global.answer_text = "";
+    global.wrong = 0;
+    global.intro_over = 1;
+    set_stage("busy");
+    draw_logo();
+    draw_prompt();
+  }
+
+fun opened()
+  {
+    if (stage != "busy") return;
+    hide_prompt();
+    set_stage("open");
+  }
+
+fun display_message(text)
+  {
+    global.message_text = text;
+    centred(message, text_image(text, 0.75, 0.79, 0.96, 14), height - px(80), 5);
+  }
+
+# Seconds since the boot's start; it stands still while Plymouth's progress is paused, and the frames count alone
+fun tick(duration, progress)
+  {
+    global.real = duration * 1000;
+    if (!ticks) global.lag = real - time;
+    global.ticks = 1;
+  }
+
+fun hide_message(text) { if (text == message_text) hide(message); }
+
+Plymouth.SetRefreshFunction(refresh);
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayQuestionFunction(display_question);
+Plymouth.SetDisplayNormalFunction(display_normal);
+Plymouth.SetRootMountedFunction(opened);
+Plymouth.SetDisplayMessageFunction(display_message);
+Plymouth.SetHideMessageFunction(hide_message);
+Plymouth.SetBootProgressFunction(tick);
+
+# ----------------------------------------------------------------- updates
+
+# Installed at boot (systemd's offline updates): what is going on, and how far it is
+mode = Plymouth.GetMode();
+updating = 0;
+if (mode == "updates") updating = "Installing Updates...";
+else if (mode == "system-upgrade") updating = "Upgrading System...";
+else if (mode == "firmware-upgrade") updating = "Upgrading Firmware...";
+else if (mode == "system-reset") updating = "Resetting System...";
+
+bar_image = Image("bar.png");
+bar_back_image = Image("bar-back.png");
+BAR_W = 400; BAR_H = 4;
+
+fun draw_update(progress)
+  {
+    local.y = height / 2;
+    centred(percent, text_image(Math.Int(progress) + " %", 0.75, 0.79, 0.96, 16), y + px(20), 5);
+    if (!bar_image || !bar_back_image) return;
+    local.left = (width - px(BAR_W)) / 2;
+    show(bar_back, bar_back_image.Scale(px(BAR_W), px(BAR_H)), left, y, 4);
+    if (progress > 0) show(bar, bar_image.Scale(Math.Max(1, px(BAR_W * progress / 100)), px(BAR_H)), left, y, 5);
+    else hide(bar);
+  }
+
+lay_out();
+if (updating)
+  {
+    centred(title, text_image(updating, 0.88, 0.75, 0.95, 28), height * 0.38, 5);
+    centred(subtitle, text_image("Do not turn off your computer", 0.75, 0.79, 0.96, 16), height * 0.38 + px(48), 5);
+    draw_update(0);
+    Plymouth.SetSystemUpdateFunction(draw_update);
+  }

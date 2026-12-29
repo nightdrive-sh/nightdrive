@@ -116,7 +116,11 @@ If it can't start (Hyprland can't, say for a missing graphics driver), a text lo
 
 ### An encrypted disk
 
-At boot the disk asks for its password, and with `autologin` the login screen asks for yours. When they are the same, the
+At boot the disk's password is asked as the login screen asks yours, with `DISK PASSWORD?`. If the prompt doesn't show,
+Esc brings a plain text one, and an older kernel in the GRUB menu (Esc or Shift at boot) has the splash it had. After a
+new display or another scale, `config/splash/install.sh` draws it anew.
+
+With `autologin` the login screen asks for yours. When they are the same, the
 second one is left out: the desktop opens straight away, with the keyring and Touch ID. A disk password of its own, or a
 disk opened without one (a TPM, a recovery key), leaves the login screen as it is. Locking, sleep and logging out always
 ask for the password.
