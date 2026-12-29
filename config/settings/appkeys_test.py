@@ -25,7 +25,7 @@ class Settings(appkeys_case.Case):
               # Arrange displays, and Claude's access on its second area
               "displays": ["2", "j", "j", "j", "Return"],
               # Claude › Your instructions, on the second of those in use, which d may remove
-              "instructions": [*INSTRUCTIONS, "Return", "j"], "access": ["8", "Return", "j"],
+              "instructions": [*INSTRUCTIONS, "Return", "Home", "j"], "access": ["8", "Return", "j"],
               "narrow list": ["j"], "narrow sidebar": ["Tab", "j"]}
     STUBS = testhome.STUBS
     STAND_INS = testhome.STAND_INS
@@ -38,11 +38,13 @@ class Settings(appkeys_case.Case):
         own.write_text("Be brief.\nNo exclamation marks.\nWrite British English.\n")
 
     def go(self, place):
-        if place == "instructions":             # they are read as the page opens
+        if place == "instructions":
+            # They are read as the page opens, and the pick goes down with the row it was on if they come after it: by Home,
+            # as without it the place was the last row in one run and the second in another
             app = self.fresh()
-            app.press(*self.PLACES[place][:-1])
+            app.press(*self.PLACES[place][:-2])
             app.until(lambda s: len(s["rows"]) == 5)
-            return app, app.press("j")
+            return app, app.press(*self.PLACES[place][-2:])
         if place != "grid":
             return super().go(place)
         app = self.fresh()                      # the pictures are read first: l on the one tile there is goes nowhere
