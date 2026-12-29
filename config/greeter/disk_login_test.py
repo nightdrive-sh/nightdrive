@@ -136,12 +136,15 @@ class HelperTest(Base):
                 "s.loader.exec_module(d); d.KEYS = (b'nd-test-6178',); k = d.Keys()\n"
                 "subprocess.run(['keyctl', 'add', 'user', 'nd-test-6178', 'x', '@s'], check=True, stdout=2)\n"
                 "a = len(k.find()); k.forget()\n"
-                "import ctypes; ctypes.set_errno(0); print(a, len(k.find()), ctypes.get_errno())\n")
+                # The kernel takes it out in the background, a moment later; a revoked one would stay for minutes
+                "import ctypes\n"
+                "gone = lambda: not k.find() and ctypes.get_errno() == 126\n"
+                "print(a, d.until(gone, 10))\n")
         r = subprocess.run(["keyctl", "session", "-", "python3", "-I", "-c", code, os.path.join(HERE, "disk-login.py")],
                            capture_output=True, text=True, timeout=20)
         if "Joined" not in r.stderr:
             self.skipTest("no kernel keyring here")
-        self.assertEqual(r.stdout.split(), ["1", "0", "126"], r.stderr)   # ENOKEY, not EKEYREVOKED (128)
+        self.assertEqual(r.stdout.split(), ["1", "True"], r.stderr)   # 126: ENOKEY, not EKEYREVOKED
 
 
 class BootLockTest(Base):
