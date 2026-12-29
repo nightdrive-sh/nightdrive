@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs
 import qs.kit
 
@@ -7,14 +8,16 @@ import qs.kit
 AppSettingsSection {
     id: root
     required property var win
+    required property AppSettings frame     // the panel: the row its keys are on
     readonly property var rules: win.sorter.rules.filter(r => r.account === win.account.id)
         .slice().sort((a, b) => (a.folder + (a.sender || a.domain)).localeCompare(b.folder + (b.sender || b.domain)))
     title: "Sorting rules"
 
-    // ⌫ on a rule's row (stop: the row AppSettings' keys are on)
-    function key(e, stop) {
-        if (e.key !== Qt.Key_Backspace && e.key !== Qt.Key_Delete || !stop || !stop.rule) return false
-        stop.act()
+    // ⌫ on a rule's row, not from the sidebar beside it
+    function key(e) {
+        const row = frame.stop
+        if (e.key !== Qt.Key_Backspace && e.key !== Qt.Key_Delete || !row || !row.rule || !row.here) return false
+        row.act()
         return true
     }
 
@@ -26,11 +29,14 @@ AppSettingsSection {
               + "from these senders goes straight to a folder. You get no notification."
     }
     Repeater {
-        model: root.rules
+        // As texts, by which ScriptModel keeps the rows of the rules that stay: made anew with each reading of rules.json, they had no place
+        // yet as the keys looked for theirs, which went to the last rule, for the next ⌫ to end
+        model: ScriptModel { values: root.rules.map(r => JSON.stringify(r)) }
+        onItemRemoved: Qt.callLater(root.frame.settle)
         AppSettingsRow {
             id: row
-            required property var modelData
-            readonly property var rule: modelData
+            required property string modelData
+            readonly property var rule: JSON.parse(modelData)
             c: root.c
             glyph: "folder"
             title: rule.sender || "Everyone at " + rule.domain

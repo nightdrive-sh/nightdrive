@@ -268,7 +268,7 @@ QtObject {
     property bool used: false
     property var quitting: () => Qt.quit()      // shell.qml: once what is written to Claude is on the disk (AppDraft)
     function composeEnded() {
-        if (used && !win.visible && !composeWin.visible && autosave.idle && !throwing.length && !outbox.busy && !win.operations.steps.working && !queue.length) quitting()
+        if (used && !win.visible && !composeWin.visible && autosave.idle && !throwing.length && !outbox.busy && !win.operations.steps.working && !queue.length && win.settingsSaved()) quitting()
     }
     // Asked for nothing (a reload while the last message went): no process is left without a window
     readonly property Timer unused: Timer {

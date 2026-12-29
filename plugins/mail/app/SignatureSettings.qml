@@ -11,6 +11,10 @@ Column {
     required property QtObject c
     required property var win
     signal finished()                     // the field gave the keyboard back to the panel
+    signal settled()                      // no save is under way any more
+    property int saving: 0
+    // Saves what is written, and says whether it is on the disk. One that failed isn't tried again: Mail would never quit
+    function kept() { if (error === "") save(); return saving === 0 }
     width: parent ? parent.width : 0
     spacing: 14
     // The account's signature as compose.py gives it, without the separator line it starts with
@@ -36,20 +40,25 @@ Column {
         const id = forId, t = area.text, was = forSaved
         if (!id || t.replace(/\s+$/, "") === forSaved) return
         forSaved = t.replace(/\s+$/, "")      // not saved twice as the focus moves on; back if it fails
+        saving++
         // On stdin ("-"): as an argument a signature of just "-" was read as "take it from stdin" and emptied it
         win.mailer.nightmail(["signature", id, "--set", "-", "--json"], out => {
             let r
             try { r = JSON.parse(out) } catch (e) { r = { error: out.trim() || "No answer from nightmail signature" } }
-            // Another account on show meanwhile, another page, or Settings closed: a failure is said in the toast, not
-            // under the next account's field or where nobody sees it
-            if (r.error && (root.forId !== id || !root.visible)) win.say("Signature of " + id + " not saved: " + r.error, { danger: true })
-            if (root.forId !== id) return
-            root.error = r.error || ""
-            if (r.error) { root.forSaved = was; return }
-            root.justSaved = true
-            savedTimer.restart()
-            win.reloadAccounts()
+            answered(id, was, r)
+            if (--saving === 0) settled()
         }, t)
+    }
+    function answered(id, was, r) {
+        // Another account on show meanwhile, another page, or Settings closed: a failure is said in the toast, not
+        // under the next account's field or where nobody sees it
+        if (r.error && (root.forId !== id || !root.visible)) win.say("Signature of " + id + " not saved: " + r.error, { danger: true })
+        if (root.forId !== id) return
+        root.error = r.error || ""
+        if (r.error) { root.forSaved = was; return }
+        root.justSaved = true
+        savedTimer.restart()
+        win.reloadAccounts()
     }
 
     // The field follows the account's (a reload) unless it is being written in
@@ -87,6 +96,7 @@ Column {
                 width: parent.width
                 c: root.c
                 boxHeight: 140
+                input.onTextChanged: root.error = ""
                 enabled: root.forId !== ""      // no account yet: what is written would be lost as it loads
                 onSave: root.finished()
                 onEscaped: root.finished()

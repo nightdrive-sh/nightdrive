@@ -60,6 +60,27 @@ class RulesSettings(unittest.TestCase):
         self.assertIn(NONE, app.until(lambda s: NONE in s["texts"])["texts"])
         self.kept(app, "rules.json", lambda r: [x.get("sender") for x in r["rules"]], ["other@example.com"])
 
+    def test_the_next_rule(self):
+        """The keys go to the rule after the one removed, stay on theirs as another goes, and end none from the sidebar"""
+        def names(app):
+            return [x["sender"][0] for x in json.loads((app.home / ".config/nightmail/rules.json").read_text())["rules"]]
+        rules = [{"account": "one", "folder": "Work", "sender": f"{x}@example.com"} for x in "abcdef"]
+        app = self.settings("one", rules=rules)
+        app.press("3")
+        app.until(lambda s: "f@example.com" in s["texts"])
+        app.press("Down", "Down", "BackSpace")
+        app.until(lambda s: "c@example.com" not in s["texts"])
+        app.press("BackSpace")
+        app.until(lambda s: "d@example.com" not in s["texts"])
+        self.assertEqual(names(app), ["a", "b", "e", "f"])
+        new = app.home / ".config/nightmail/new"        # as the sync writes it, whole at once
+        new.write_text(json.dumps({"rules": [r for r in rules if r["sender"][0] in "bef"]}))
+        new.replace(new.with_name("rules.json"))
+        app.until(lambda s: "a@example.com" not in s["texts"])
+        app.press("Tab", "BackSpace", "Tab", "Return")
+        app.until(lambda s: "e@example.com" not in s["texts"])
+        self.assertEqual(names(app), ["b", "f"])
+
 
 if __name__ == "__main__":
     unittest.main()

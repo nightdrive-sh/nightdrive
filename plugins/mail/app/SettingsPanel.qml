@@ -8,6 +8,9 @@ import qs.kit
 AppSettings {
     id: root
     required property var win
+    // Before Mail quits (Writing.composeEnded): a signature being written is saved first, and settled says when it is
+    function saved() { return signature.kept() }
+    signal settled()
     visible: win.showSettings
     c: win.look
     page: "general"
@@ -18,7 +21,7 @@ AppSettings {
     // The keys first: the signature's field is saved as it is left, and one out of sight would keep them
     onPicked: id => { forceActiveFocus(); page = id }
     onCloseAsked: win.showSettings = false
-    keys: e => page === "sorting" && rules.key(e, stop)
+    keys: e => page === "sorting" && rules.key(e)
 
     AppSettingsSection {
         visible: root.page === "general"
@@ -59,13 +62,15 @@ AppSettings {
         }
     }
     SignatureSettings {
+        id: signature
         visible: root.page === "signature"
         c: root.c; win: root.win
         onFinished: root.forceActiveFocus()
+        onSettled: root.settled()
     }
     RulesSettings {
         id: rules
         visible: root.page === "sorting"
-        c: root.c; win: root.win
+        c: root.c; win: root.win; frame: root
     }
 }

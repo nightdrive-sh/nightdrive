@@ -83,6 +83,13 @@ class SignatureSettings(unittest.TestCase):
         app.until(lambda s: PAGE + "one@example.org." not in s["texts"])
         self.kept(app, "one", "Me of one\nExample Ltdh")
 
+    def test_quit_while_writing(self):
+        app = self.settings("one")
+        app.press("h")
+        app.call("mail", "quit")
+        app.proc.wait(60)
+        self.kept(app, "one", "Me of one\nExample Ltdh")
+
     def test_switched_while_writing(self):
         """What is being written goes to the account it was written for, and the next one's is shown"""
         app = self.settings("one", "two")

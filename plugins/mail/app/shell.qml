@@ -517,7 +517,8 @@ ShellRoot {
         // Settings (SettingsPanel.qml), confirming a delete for good (ConfirmPanel.qml) and the first start (SetupPanel.qml)
         property bool showSettings: false
         onShowSettingsChanged: if (showSettings) settingsPanel.forceActiveFocus(); else list.forceActiveFocus()
-        SettingsPanel { id: settingsPanel; behind: content; win: win }
+        SettingsPanel { id: settingsPanel; behind: content; win: win; onSettled: writer.composeEnded() }
+        function settingsSaved() { return settingsPanel.saved() }
         ConfirmPanel { id: confirmPanel; behind: content; win: win }
         SetupPanel { id: setupPanel; behind: content; win: win }
         SourcePanel { id: sourcePanel; behind: content; win: win }
