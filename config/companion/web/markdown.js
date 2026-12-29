@@ -53,6 +53,10 @@ function list(lines, at, base) {
   const own = BULLET.test(lines[at]) ? BULLET : NUMBERED;    // a list of the other kind next to it is a list of its own
   const first = lines[at].match(own);
   const tag = own === BULLET ? "ul" : "ol";
+  // It goes on from its first number, as on the desktop (kit/Markdown.js openItem): a code block or a paragraph between
+  // two items ends the list here, and the next one began at 1 again (#6217)
+  const n = tag === "ol" ? parseInt(lines[at].trim(), 10) : 1;
+  const start = n === 1 ? "" : ` start="${n}"`;
   const indent = first[1].length;
   const items = [];
   let i = at;
@@ -69,7 +73,7 @@ function list(lines, at, base) {
     items.push({ html: inline(m[2]), line: i });
     i++;
   }
-  return [`<${tag}>${items.map(t => `<li${base === null ? "" : ` data-line="${base + t.line}"`}>${t.html}</li>`).join("")}</${tag}>`, i];
+  return [`<${tag}${start}>${items.map(t => `<li${base === null ? "" : ` data-line="${base + t.line}"`}>${t.html}</li>`).join("")}</${tag}>`, i];
 }
 
 // A command written inline (`sudo rpm -e …`) as a fenced block of its own, so it gets its copy button: a question

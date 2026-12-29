@@ -6,6 +6,7 @@ and code spans stay as they are.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -80,6 +81,18 @@ class Inline(unittest.TestCase):
         self.assertIn(block("sudo dnf upgrade"), render(["1. Run:\n\n   ```bash\n   sudo dnf upgrade\n   ```\n2. Then"])[0])
         self.assertIn(block("for a in b:\n    c(a)\n\nd()"),
                       render(["- Run:\n  ```\n  for a in b:\n      c(a)\n\n  d()\n  ```"])[0])
+
+    def test_a_numbered_list_goes_on(self):
+        """#6217: after a code block or a paragraph the numbers go on, as on the desktop; one that begins at 1 does so"""
+        def starts(text):
+            return re.findall(r"<ol[^>]*>", render([text])[0])
+        going = ["<ol>", '<ol start="2">', '<ol start="3">']
+        block = "\n\n   ```bash\n   ls\n   ```\n"
+        self.assertEqual(starts(f"1. a{block}2. b{block}3. c{block}"), going)
+        self.assertEqual(starts(f"1. a{block}\nThen this:\n\n2. b{block}\n   And this\n\n3. c"), going)
+        self.assertEqual(starts("1. a\n2. b\n\nAnother:\n\n1. c\n2. d"), ["<ol>", "<ol>"])
+        self.assertEqual(starts("- a\n  3) b\n  4) c"), ['<ol start="3">'])
+        self.assertEqual(render(["2 a\n\n- 2. b"])[0], "<p>2 a</p><ul><li>2. b</li></ul>")
 
     def test_lines_of_a_note_stay_counted(self):
         self.assertIn('data-line="3"', self.based("`systemctl --user restart a.service`\n\ntext\n- [ ] box"))
