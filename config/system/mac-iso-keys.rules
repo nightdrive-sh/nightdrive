@@ -4,7 +4,8 @@
 # Max's device tree in Aurora has no place for it, so the kernel reads 00, "not known", and leaves them.
 # config/system/sync puts this in place only on a Mac whose keyboard is an ISO one (`platform mac-keys`), never on ANSI.
 # Here rather than hid_apple's iso_layout=1, which would swap an external Apple keyboard's keys too, or keyd, which not
-# everyone has. It does nothing once the kernel swaps them itself: with a country code (0d), or an iso_layout the user set.
+# everyone has. It does nothing once the kernel swaps them itself: with a country code (0d), or an iso_layout the user set
+# for the boot (modprobe.d). One set to 1 later comes on top of this and turns the two round again, until it is -1.
 # 61-: after 60-evdev.rules, whose `keyboard` builtin is run here again, with these keys.
 ACTION=="remove", GOTO="nightdrive_iso_keys_end"
 SUBSYSTEM!="input", GOTO="nightdrive_iso_keys_end"
