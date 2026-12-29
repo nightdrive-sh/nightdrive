@@ -6,7 +6,7 @@ import "Scroll.js" as Scroll
 // Two fingers sideways on the touchpad go back and forward (#6210): fingers to the left back, to the right forward (Jari,
 // 29.12.2026), as the same swipe turns Reader's pages: the way the desktop scrolls, natural_scroll being off. AppMouseNav has one, so an app gets both with it. The rule is Reader's page swipe's (Swipe.js): the
 // first few pixels decide between a swipe and a scroll, and it goes when the fingers lift far enough or fast enough.
-// One swipe is one step. An arrow at the window's edge follows the fingers and fills once lifting them would go;
+// One swipe is one step. An arrow slides in from the window's edge as far as the fingers go, and fills once lifting them would go;
 // where there is nothing to go to none comes, and the fingers' events go on as if this weren't here.
 //
 // A MouseArea over the window that lets the wheel's events through, not a WheelHandler, which at rest isn't given an
@@ -64,7 +64,7 @@ MouseArea {
             axis = Swipe.lock(dx, dy)
             if (axis === "x") {
                 const at = h.mapToItem(null, x, y)
-                if (can(to) && !owned(h.Window.contentItem, at.x, at.y)) { mark.side = to; way = to }
+                if (can(to) && !owned(h.Window.contentItem, at.x, at.y)) { mark.side = to === backWay ? -1 : 1; way = to }
                 else axis = "y"
             }
         } else if (way !== 0 && Swipe.lock(dx, dy) === "y") {      // it turned into a scroll: the list's again
@@ -109,7 +109,7 @@ MouseArea {
     Rectangle {
         id: mark
         objectName: "swipeMark"
-        property int side: -1                   // the edge it comes from, moving with the fingers: 1 the right (back), -1 the left
+        property int side: -1                   // the edge it slides in from, as Brave's: -1 the left (back), 1 the right, whichever way the fingers go
         property real out: Math.min(1, h.gone / Swipe.TUNING.distance)      // 0 behind the edge, 1 all in sight
         property bool full: h.ready || leaving.running
         // Gone somewhere: a quick flick shows it whole too, for a moment
@@ -128,7 +128,7 @@ MouseArea {
         Text {
             anchors.centerIn: parent
             textFormat: Text.PlainText
-            text: Icons.g(mark.side < 0 ? "arrow-right" : "arrow-left")
+            text: Icons.g(mark.side < 0 ? "arrow-left" : "arrow-right")
             font.family: Icons.family; font.pixelSize: 20
             color: mark.full ? Theme.bg : Theme.text
         }

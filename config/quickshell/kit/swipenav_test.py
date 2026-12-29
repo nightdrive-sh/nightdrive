@@ -74,7 +74,7 @@ ShellRoot {
         const from = at
         const took = []
         for (const s of steps) for (let i = 0; i < s[0]; i++) { clock += every || 10; took.push(sw.feed(clock, s[1], s[2], x ?? 300, y ?? 200)) }
-        const r = { gone: sw.gone, ready: sw.ready, way: sw.way, first: took[0], last: took[took.length - 1] }
+        const r = { side: find(sw, "swipeMark").side, gone: sw.gone, ready: sw.ready, way: sw.way, first: took[0], last: took[took.length - 1] }
         clock += liftAfter ?? 5
         sw.lift(clock)
         r.inside = at - from        // while Qt still hands the lift on: nothing may go yet
@@ -162,6 +162,7 @@ class SwipeNavTest(unittest.TestCase):
 
     def test_left_is_back_right_is_forward(self):
         self.steps(back=-1, forward=1)
+        self.assertEqual((self.r["back"]["side"], self.r["forward"]["side"]), (-1, 1))     # the arrow's edge
         self.assertTrue(self.r["back"]["ready"])
         self.assertAlmostEqual(self.r["back"]["gone"], 12 * 10 * 0.8, places=3)
 
