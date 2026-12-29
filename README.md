@@ -12,8 +12,8 @@ managed from the keyboard, one launcher for everything, apps that look and work 
 all of it within reach from my phone.
 
 > **Work in progress.** Nightdrive is my daily setup, published so others can use it or borrow from it. It's made for a PC
-> and an Apple Silicon Mac: used every day on a MacBook Pro 14″ (M2 Max), and tested on PCs and in virtual machines.
-> [Aurora](docs/mac.md#aurora-fedora-remix), for newer Macs, is new: in use on one so far, a MacBook Pro with an M5 Max.
+> and an Apple Silicon Mac: used on two MacBook Pros, an M2 Max (Fedora Asahi Remix) and, since December 2026, an M5 Max
+> ([Aurora Silicon](docs/mac.md#aurora-fedora-remix), whose support is new), and tested on PCs and in virtual machines.
 > Feedback, issues and ideas are very welcome.
 
 ## Why Nightdrive?

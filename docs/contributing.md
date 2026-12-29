@@ -2,7 +2,8 @@
 
 Nightdrive is work in progress, and help of almost any kind moves it forward:
 
-- **Try it on your machine.** It's used daily on a MacBook Pro 14″ (M2 Max) and tested on a PC and in virtual machines.
+- **Try it on your machine.** It's used on two MacBook Pros, an M2 Max (Fedora Asahi Remix) and an M5 Max (Aurora
+  Silicon, new), and tested on PCs and in virtual machines.
   A report from your PC (NVIDIA, AMD or Intel graphics) or Apple Silicon Mac is valuable (in Discussions), whether
   everything worked or something broke.
 - **Ask or share in [Discussions](https://github.com/nightdrive-sh/nightdrive/discussions):** questions, ideas, how it runs
