@@ -40,6 +40,7 @@ class Read(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("strace"), "strace is not installed")
+@unittest.skipIf(os.environ.get(opened.TRACED), "strace runs this test itself, and can't run another")
 class Traced(Repo):
     def test_the_files_a_test_opens(self):
         for name in ("real", "unopened", "module.py"):

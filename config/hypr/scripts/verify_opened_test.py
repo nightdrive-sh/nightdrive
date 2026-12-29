@@ -114,6 +114,15 @@ class Load(unittest.TestCase):
             os.utime(os.path.join(self.cache, "artifact"), (0, 0))
             self.assertEqual(self.load(gh=lambda *_, a=answer: a)["files"], ["x"], answer)
 
+    def test_a_list_lost_here_is_fetched_again(self):
+        self.artifact(1, "2026-12-01")
+        self.load()
+        for damage in (os.unlink, lambda p: open(p, "w").close()):
+            damage(os.path.join(self.cache, "opened.json"))
+            self.assertIsNone(self.load())
+            self.assertEqual(self.load(later=2 * DAY)["files"], ["x"])
+            os.utime(os.path.join(self.cache, "artifact"))
+
     def test_a_broken_list_isnt_taken(self):
         self.artifact(1, "2026-12-01")
         self.load()

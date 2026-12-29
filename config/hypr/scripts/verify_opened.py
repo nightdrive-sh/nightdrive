@@ -79,7 +79,7 @@ def load(root, now=None):
     try:
         os.makedirs(CACHE, exist_ok=True)
         if not os.path.exists(asked) or not 0 <= now - os.path.getmtime(asked) < ASK:
-            have = read(asked)
+            have = read(asked) if valid(read(path)) else b""      # a list lost or broken here is fetched again
             got = fetch(root, have.decode(errors="replace"))
             new = got and valid(got[1])
             if new:

@@ -24,6 +24,8 @@ import summary  # noqa: E402
 # Only what is opened stops the test (--seccomp-bpf), and only opens that worked are written. -y tells the opened file's
 # own path, its links followed: a test that links or copies an app's parts into its folder opens the app's
 STRACE = ("strace", "-f", "--seccomp-bpf", "-y", "-z", "-qqq", "-s", "0", "-e", "signal=none", "-e", "trace=?open,openat,?openat2")
+# Set for a test that runs traced: strace can't trace what another strace does already, and /proc doesn't tell in the guard
+TRACED = "NIGHTDRIVE_TEST_TRACED"
 OPENED = re.compile(r"= \d+<(/.*?)>(?:\(deleted\))?$")
 # A module compiled before the run (guard.py's keep_compiled) is opened in place of its source
 COMPILED = re.compile(r"__pycache__/([^/]+)\.[a-z]+-\d+(?:\.opt-\d)?\.pyc$")
@@ -31,7 +33,7 @@ COMPILED = re.compile(r"__pycache__/([^/]+)\.[a-z]+-\d+(?:\.opt-\d)?\.pyc$")
 
 def command(output):
     """The start of a command whose opens go to the file output."""
-    return [shutil.which(STRACE[0]) or STRACE[0], *STRACE[1:], "-o", output, "--"]
+    return [shutil.which(STRACE[0]) or STRACE[0], *STRACE[1:], "-o", output, "-E", f"{TRACED}=1", "--"]
 
 
 def read(lines, root, tracked):
