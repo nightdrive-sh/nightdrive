@@ -103,7 +103,10 @@ def image(root, say):
 def commit(root, folder):
     """The change as a commit on HEAD, whose new objects go to folder: the user's index and git folder stay as they are."""
     def git(*args, **env):
-        return subprocess.run(["git", *args], cwd=root, env={**os.environ, **env}, capture_output=True, text=True, check=True).stdout.strip()
+        r = subprocess.run(["git", *args], cwd=root, env={**os.environ, **env}, capture_output=True, text=True)
+        if r.returncode:
+            raise NotRun(f"the change can't be taken as a commit: git {args[0]}: {r.stderr.strip()}")
+        return r.stdout.strip()
     objects, index = (git("rev-parse", "--path-format=absolute", "--git-path", p) for p in ("objects", "index"))
     own = {"GIT_INDEX_FILE": os.path.join(folder, "index"), "GIT_OBJECT_DIRECTORY": os.path.join(folder, "objects"),
            "GIT_ALTERNATE_OBJECT_DIRECTORIES": objects}
@@ -157,7 +160,9 @@ def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LI
                "-v", f"{objects}:/opt/nd-objects:ro", "-v", f"{folder}/objects:/opt/nd-change:ro",
                ref, "bash", "-c", script, "inside.sh", sha, str(rounds), str(jobs), str(limit), *files]
         with gpu_turn.take("light", with_load=True):
-            process, before = None, {n: signal.signal(n, end) for n in (signal.SIGTERM, signal.SIGHUP)}
+            # One that is ignored (nohup) stays so
+            process, before = None, {n: signal.signal(n, end) for n in (signal.SIGTERM, signal.SIGHUP)
+                                     if signal.getsignal(n) != signal.SIG_IGN}
             try:
                 with locked("sandbox-up.lock"):     # sandbox's: one start at a time looks for room, until its container counts
                     room = subprocess.run([sys.executable, "-I", os.path.join(root, "config/sandbox/room.py"), name],
@@ -172,9 +177,10 @@ def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LI
                         time.sleep(0.1)
                 yield Rounds(process, log)
             finally:
-                if process and process.poll() is None:
+                while process and process.poll() is None:
                     podman("rm", "-f", "-t", "0", name)
-                    process.wait()
+                    with contextlib.suppress(subprocess.TimeoutExpired):    # again: Podman may not have made it yet
+                        process.wait(1)
                 if process:
                     process.stdout.close()
                 for n, handler in before.items():
@@ -187,7 +193,10 @@ def told(found, seconds, rounds):
     for f, got in found.items():
         if got["failed"]:
             problems += [f"test FAIL in CI's container: {f} ({got['failed']} of {got['ran']} rounds)", got["output"]]
-    short = {f: got["ran"] for f, got in found.items() if got["ran"] < rounds and not got["failed"]}
+        elif not got["ran"]:
+            problems.append(f"test not run in CI's container: {f}: not one round ended in its time "
+                            "(.github/ci/container.py --limit SECONDS runs it longer)")
+    short = {f: got["ran"] for f, got in found.items() if 0 < got["ran"] < rounds and not got["failed"]}
     notes = [f"CI's container: {len(found)} new or changed tests, {rounds} rounds on one core, {seconds:.0f} s"]
     if short:
         notes.append("CI's container: out of time, so not every round was run: "

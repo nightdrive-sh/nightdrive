@@ -18,12 +18,20 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guard  # noqa: E402
 import tests  # noqa: E402
+from shares import HEAVY  # noqa: E402
 
 
 def run(root, files, rounds, jobs, limit, say=lambda line: print(line, file=sys.stderr, flush=True)):
-    """{file: what came of it}, as above."""
+    """{file: what came of it}, as above. The heavy ones one by one after the rest, as tests.run has them (#5667)."""
+    deadline = time.monotonic() + limit
+    heavy = [f for f in files if f.endswith(HEAVY)]
+    found = run_part(root, [f for f in files if f not in heavy], rounds, jobs, deadline, say)
+    return {**found, **run_part(root, heavy, rounds, 1, deadline, say)}
+
+
+def run_part(root, files, rounds, jobs, deadline, say):
     found = {f: {"ran": 0, "failed": 0, "seconds": 0, "output": ""} for f in files}
-    deadline, over = time.monotonic() + limit, False
+    over = False
     with tests.ended_with_us() as running, concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         def begin(f):
             return pool.submit(tests.run_one, root, f, running)

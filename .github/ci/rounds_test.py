@@ -43,6 +43,21 @@ class Rounds(unittest.TestCase):
         self.assertEqual((got["hung"]["ran"], got["hung"]["failed"]), (1, 1))
         self.assertIn("timed out after 1 s", got["hung"]["output"])
 
+    def test_the_heavy_ones_come_last_and_alone(self):
+        ran = []
+
+        def one(root, f, running):
+            ran.append(f"{f} begins")
+            __import__("time").sleep(0.1)
+            ran.append(f"{f} ends")
+            return f, True, 0.1, "", 0, ""
+        with mock.patch.object(tests, "run_one", one):
+            rounds.run(self.root, ["x/appkeys_test.py", "y/appkeys_test.py", "a_test.py", "b_test.py"], 2, 4, 50, lambda _: None)
+        heavy = [i for i, line in enumerate(ran) if "appkeys" in line]
+        self.assertEqual(heavy, list(range(8, 16)))
+        for i in heavy[::2]:
+            self.assertEqual(ran[i].split()[0], ran[i + 1].split()[0])
+
     def test_the_limit(self):
         got = self.run_these(3, limit=2, slow="__import__('time').sleep(60)", good="pass")
         self.assertEqual((got["slow"]["ran"], got["slow"]["failed"]), (0, 0))

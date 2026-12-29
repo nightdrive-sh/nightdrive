@@ -79,6 +79,15 @@ class Commit(Base):
         self.assertEqual(git(copy, "rev-parse", "HEAD^"), git(self.root, "rev-parse", "HEAD"))
 
 
+    def test_git_says_why_it_cant(self):
+        git(self.root, "init", "-q", "nested")      # a repo with no commit, which git won't add
+        self.write(os.path.join(self.root, "nested"), f="1")
+        folder = os.path.join(self.tmp, "change")
+        os.mkdir(folder)
+        with self.assertRaisesRegex(container.NotRun, "git add: .*nested"):
+            container.commit(self.root, folder)
+
+
 class Started(Base):
     def setUp(self):
         super().setUp()
@@ -130,6 +139,19 @@ class Started(Base):
         self.assertEqual(len(self.called("rm -f")), 1)
         self.assertEqual(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
 
+    def test_an_ignored_hangup_stays_ignored(self):
+        self.addCleanup(signal.signal, signal.SIGHUP, signal.signal(signal.SIGHUP, signal.SIG_IGN))
+        with self.start():
+            os.kill(os.getpid(), signal.SIGHUP)
+
+    def test_removed_until_it_is_gone(self):
+        """Podman hadn't made it yet at the first rm"""
+        with open(os.path.join(self.tmp, "bin/podman"), "w") as fh:
+            fh.write(PODMAN.replace("rm*)", 'rm*) [[ -e $CALLS.first ]] || { touch "$CALLS.first"; exit 1; };'))
+        with self.start():
+            pass
+        self.assertEqual(len(self.called("rm -f")), 2)
+
     def test_no_room(self):
         self.write(self.root, **{"config/sandbox/room.py": "import sys; sys.exit('three are up')"})
         with self.assertRaisesRegex(container.NotRun, "three are up"), self.start():
@@ -151,6 +173,10 @@ class Told(unittest.TestCase):
         problems, notes = container.told(got, 900, 5)
         self.assertEqual(problems, ["test FAIL in CI's container: a_test.py (1 of 5 rounds)", "  why"])
         self.assertIn("b_test.py 2 of 5", notes[1])
+
+    def test_not_one_round_is_a_finding(self):
+        problems, _ = container.told({"a_test.py": {"ran": 0, "failed": 0, "output": ""}}, 900, 5)
+        self.assertIn("not one round", problems[0])
 
 
 class SameAsCI(unittest.TestCase):

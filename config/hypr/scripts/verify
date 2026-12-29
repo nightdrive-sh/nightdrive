@@ -289,19 +289,21 @@ def in_ci(root, files, rounds, container, gpu_turn):
     if not shutil.which("podman"):      # said, not a problem, as gitleaks: CI runs them all the same
         yield lambda: ([], ["CI's container: not run: Podman is not installed (sudo dnf install podman)"])
         return
+    said = []       # an image made, or an old one used as no new one could be
     with contextlib.ExitStack() as stack:
         try:
-            job, why = stack.enter_context(container.started(root, files, gpu_turn, rounds, say=lambda _: None)), ""
+            job, why = stack.enter_context(container.started(root, files, gpu_turn, rounds, say=said.append)), ""
         except (container.NotRun, gpu_turn.NoTurn) as e:
             job, why = None, f"tests not run in CI's container: {e}"
 
         def wait():
             if not job:
-                return [why], []
+                return [why], said
             try:
-                return container.told(*job.result(), rounds)
+                problems, notes = container.told(*job.result(), rounds)
+                return problems, [*said, *notes]
             except container.NotRun as e:
-                return [f"tests not run in CI's container: {e}"], []
+                return [f"tests not run in CI's container: {e}"], said
         yield wait
 
 
@@ -495,7 +497,7 @@ def main():
         summary += ", secrets not checked: gitleaks is not installed (sudo dnf install gitleaks)"
     if args.json:
         print(json.dumps({"ok": not findings, "problems": problems, "shots": paths, "files": files,
-                          "commits": commits, "base": base, "tests": todo, "tests_left": left, "sandbox": bool(use_sandbox), "secrets": scan,
+                          "commits": commits, "base": base, "tests": todo, "tests_left": left, "notes": notes, "sandbox": bool(use_sandbox), "secrets": scan,
                           "apps": loaded, "apps_unloaded": dict(unloaded),
                           "review": rv}, indent=1))
     else:
