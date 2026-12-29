@@ -103,7 +103,7 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 - **WebP pictures** are kept there as JPEG or PNG, read by GdkPixbuf's glycin loaders in a sandbox: Qt reads no WebP without qt6-qtimageformats, which Nightdrive leaves out of every Qt app.
 - **Offline:** each new story's text and pictures are fetched with it, a few at a time after the list has shown, so the stories open without a network, on a flight too.
 - **Without a network** the header says Offline, and the list, stories and pictures come from the cache. The fetch tries again every minute, with no error, until the network is back.
-- **How much is kept:** the bottom of the Feeds page sets it, 7–45 days and 250 MB–5 GB (30 days and 1 GB at first; `offlineDays`, `offlineMB` in `~/.config/reader/settings.json`).
+- **How much is kept:** *Offline reading* at the bottom of the Feeds page sets it, 7–45 days and 250 MB–5 GB (30 days and 1 GB at first; `offlineDays`, `offlineMB` in `~/.config/reader/settings.json`).
 - **Past either,** the oldest stories' texts and pictures go first. Saved stories and Read later's always stay, their texts copied into `~/.local/share/reader` too, for the backup. A story trimmed so still opens from its page with a network.
 
 ### Your library

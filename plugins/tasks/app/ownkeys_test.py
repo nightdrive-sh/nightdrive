@@ -404,6 +404,7 @@ DOES = {
         "Down Return shift+Return shift+Down alt+Down": {"at": 0, "on": "keys", "typed": ""},
         "Escape shift+Escape": {"view": "Today", "on": "keys", "typed": ""}}),
     "settings": ({}, {
+        "Return Space": {"menu": False},                # its one row: Edit, over it
         "ctrl+, Escape": {"menu": False, "on": "keys"}}),
     "a menu": ({}, {
         "Return shift+Return shift+Escape Escape": {"menu": False, "on": "keys"}}),

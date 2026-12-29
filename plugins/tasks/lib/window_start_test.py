@@ -92,7 +92,7 @@ DRIVER = r"""
             out.toast = toast.z > 1
             out.pm = [pmPane.visible, pmPane.item !== null, has("Project Manager")]
             win.openSettings()
-            out.settings = [has("Edit the Ask menu"), win.panelled]
+            out.settings = [has("Choose what Ask offers"), win.panelled]
             keyClick(Qt.Key_Escape)
             until(() => !win.panelled)
             out.settingsShut = [win.panelled, keyRoot.activeFocus]

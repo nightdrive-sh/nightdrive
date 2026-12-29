@@ -7,7 +7,7 @@ import "kit/PlainLine.js" as PlainLine
 
 // What Today shows: the day's review from `today show --json` (lib/gather.py), read on opening, on ⌘R, every few
 // minutes while the window is open and after something here changed a task; Claude's suggestions from `today suggest
-// --json` on a light day (lib/suggest.py), which takes seconds and is kept for the day. `rows` (a ListModel) is the view
+// --json` on a quiet day (lib/suggest.py; light in its JSON), which takes seconds and is kept for the day. `rows` (a ListModel) is the view
 // picked in the sidebar as one list: a heading per section, its items, and a line for an empty or failed one.
 Item {
     id: root
@@ -60,6 +60,9 @@ Item {
     }
 
     function reload() { if (!showProc.running) { loading = true; showProc.running = true } }
+    // After a change to the settings: a reading under way may have begun before it, so that one is passed over and another made
+    property bool again: false
+    function reread() { if (showProc.running) again = true; else reload() }
     function suggest(force) {
         if (force) asked = true
         if (suggestProc.running) return
@@ -71,8 +74,10 @@ Item {
     Process {
         id: showProc
         command: [root.today, "show", "--json"]
+        onRunningChanged: if (!running && root.again) Qt.callLater(() => { root.again = false; root.reload() })
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.again) return
                 root.loading = false
                 try { root.data = JSON.parse(text) } catch (e) { root.error = "Couldn't read the day: " + e; return }
                 root.error = ""

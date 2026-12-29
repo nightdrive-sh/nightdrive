@@ -124,7 +124,7 @@ PLACES = {
     "editor": (1200, {"edit": True}, {"Escape": {"on": "list", "edit": ""}, **{k: CMD[k] for k in ("ctrl+f", "ctrl+b", "ctrl+,")}}),
     "question": (1200, {"ask": True}, {"Return": {"on": "list", "asks": False, "toast": True}, "Escape": {"on": "list", "asks": False},
                                        "ctrl+n": {"edit": "new"}, "ctrl+e": {"edit": "old"}, "ctrl+b": {"sidebar": False}, "ctrl+,": {"settings": True}}),
-    "settings": (1200, {"settings": True}, {"s": {"toast": True}, **each("a ctrl+a Escape ctrl+,", {"on": "list", "settings": False}),
+    "settings": (1200, {"settings": True}, {"s": {"toast": True}, **each("a Escape ctrl+,", {"on": "list", "settings": False}),
                                             "ctrl+n": {**NEW, "settings": False}, "ctrl+e": {"edit": "old"}, "ctrl+b": {"sidebar": False}}),
 }
 

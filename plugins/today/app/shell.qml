@@ -6,7 +6,7 @@ import qs
 import qs.kit
 
 // Today (#3287): the day's review in one window, gathered from the apps that have it (Store: `today show --json`):
-// the calendar, tasks due, what needs you in Tasks, Claude's suggestions on a light day, unread mail, Inbox and the
+// the calendar, tasks due, what needs you in Tasks, Claude's suggestions on a quiet day, unread mail, Inbox and the
 // Claude sessions waiting. The views in the sidebar (Sidebar), the review in a list (ReviewList, ItemRow). This file
 // holds the window together: the narrow window's turns, the IPC (`today settings`), the keys (their sheet:
 // KeyHelp.qml), Ask Claude.

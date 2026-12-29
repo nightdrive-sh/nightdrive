@@ -16,7 +16,7 @@ AppPanel {
     property string problem: ""         // what is wrong with what was typed: the panel stays open
     signal done()
     signal deleteVm()
-    cardWidth: 540
+    cardWidth: 600            // room for Delete machine…'s name beside the answers
     // The panel is the window's size: below this the card is narrow (#2030), the fields share its width instead of
     // keeping their fixed ones, and Choose…, Eject and Delete machine… become their glyphs
     readonly property bool narrow: width < 520
@@ -46,7 +46,7 @@ AppPanel {
         if (!stopped) { done(); return }
         const whole = t => /^[0-9]+$/.test(t.trim())
         if (!whole(mem.text) || !whole(cpus.text) || !whole(disk.text)) { problem = "Memory, CPUs and disk are whole numbers"; return }
-        if (+disk.text < vm.disk) { problem = "The disk only grows: " + vm.disk + " GB or more"; return }
+        if (+disk.text < vm.disk) { problem = "The disk can't be made smaller: " + vm.disk + " GB or more"; return }
         // Only the bottoms, as the steppers' from and to are for counting: the memory's top is the host's (garage-ctl
         // says it), and a disk whose size can't be read (0) mustn't stop the other changes
         if (+mem.text < 1) { problem = "Memory: at least 1 GB"; return }
@@ -79,8 +79,8 @@ AppPanel {
     Text {
         width: parent.width
         wrapMode: Text.Wrap
-        text: "The disk only grows" + (root.vm && root.vm.used !== undefined ? " (" + root.vm.used + " GB of it in use)" : "")
-            + ". Its root partition grows to it at the next start (a Linux with systemd 256 or newer); another guest grows it itself."
+        text: "The disk can be made larger, not smaller." + (root.vm && root.vm.used !== undefined ? " " + root.vm.used + " GB is in use." : "")
+            + " Most Linux systems use the new space after a restart; in others, extend the partition yourself."
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption; lineHeight: 1.3
     }
 
@@ -93,7 +93,7 @@ AppPanel {
             id: iso
             c: root.c
             width: parent.width - choose.width - 8 - (eject.visible ? eject.width + 8 : 0)
-            label: "ISO in its drive"; hint: root.narrow ? "boots after the disk" : "boots when the disk has nothing to boot"
+            label: "Install disc (ISO)"; hint: root.narrow ? "for a disk with no system" : "Used when the disk has no system yet"
             input.readOnly: !root.stopped
             onRefused: root.whenStopped("change the ISO")
             onAccepted: root.save(); onEscaped: root.done()
@@ -118,7 +118,7 @@ AppPanel {
         id: user
         c: root.c
         width: Math.min(200, parent.width)
-        label: "SSH user"; hint: "ssh " + (root.vm ? root.vm.name : "NAME") + " logs in as"
+        label: "SSH user"; hint: "The user name for ssh " + (root.vm ? root.vm.name : "NAME")
         onAccepted: root.save(); onEscaped: root.done()
     }
 
@@ -127,7 +127,7 @@ AppPanel {
     AppCheck {
         id: clip
         c: root.c
-        label: "Share the clipboard with it, both ways"
+        label: "Share the clipboard with this machine"
         onAccepted: root.save()
     }
 

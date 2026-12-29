@@ -1,7 +1,7 @@
 """`today`'s commands that aren't the window (#3287), run by bin/today:
   cli.py show [--json]              the day's review (gather.py): the window's Store reads --json, with the counts,
                                     the invitation's line and the suggestions kept for today
-  cli.py suggest [--force] [--json] [-q]   Claude's suggestions for a light day (suggest.py); --force asks again
+  cli.py suggest [--force] [--json] [-q]   Claude's suggestions for a quiet day (suggest.py); --force asks again
                                     whatever the day
   cli.py invite                     the morning invitation (invite.py), which the default rule runs
   cli.py settings [--json]          Today's settings; set KEY VALUE … changes them (suggest on|off, few N)
@@ -91,7 +91,7 @@ def main(argv):
                 print(r["error"], file=sys.stderr)
             elif r["state"] != "ready":
                 print({"off": "Suggestions are off (today set suggest on)",
-                       "not-light": "Not a light day: no suggestions (--force asks anyway)"}.get(r["state"], r["state"]))
+                       "not-light": "Not a quiet day: no suggestions (--force asks anyway)"}.get(r["state"], r["state"]))
             for x in r["suggestions"]:
                 print(f"#{x['task']}  {x['title']}: {x['why']}")
         return 1 if r["state"] == "failed" else 0

@@ -1,7 +1,7 @@
 #!/bin/bash
 # today: Nightdrive's Today (plugins/today, README.md), the day's review in one window: the calendar, tasks, unread mail,
 # Inbox and the Claude sessions waiting for you, gathered from their apps (lib/gather.py), Claude's suggestions on a
-# light day (lib/suggest.py), and the morning invitation on the day's first unlock (lib/invite.py).
+# quiet day (lib/suggest.py), and the morning invitation on the day's first unlock (lib/invite.py).
 set -uo pipefail
 
 APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
@@ -30,13 +30,13 @@ Usage: today [command]
   (none), open           open Today, or bring it forward if it is open
   show [--json]          the day's review: events, tasks, Needs you, unread mail, Inbox, sessions waiting
   suggest [--force] [--json]
-                         Claude's suggestions for a light day (fewer tasks due than Settings' few), once a day;
+                         Claude's suggestions for a quiet day (fewer tasks due than Settings' few), once a day;
                          --force asks again, whatever the day
   invite                 the morning invitation (the default rule default:today.morning runs it on the day's first
                          unlock; nightdrive rules mute default:today.morning turns it off)
   settings [--json]      Today's settings in its window (--json: as they are kept)
-  set suggest on|off     Claude's suggestions on a light day
-  set few N              a light day has fewer than N tasks due
+  set suggest on|off     Claude's suggestions on a quiet day
+  set few N              a quiet day has fewer than N tasks due
   install, uninstall     Today among the desktop's apps, or out of them
   restart, quit, log     after a change to the app; close it; follow its log
   help                   this text

@@ -25,7 +25,7 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 | ⌘E or `e` | Edit |
 | `d` or `Delete` | Delete, after asking |
 | ⌘R | Read the contacts again |
-| ⌘, | Settings: sort by first or last name (`F`, `L`), the accounts, Sync now (`S`), Add an account with Claude (`A`) |
+| ⌘, | Settings: sort by first or last name, the accounts, Sync now (`S`), Add an account with Claude (`A`) |
 | Mouse back, or two fingers to the left on the touchpad | Narrow window: back to the list |
 
 - All contacts shows each person once: their cards in iCloud and Google (the same name, and a number or address in common) are one. Under it each account has its own, with its groups.

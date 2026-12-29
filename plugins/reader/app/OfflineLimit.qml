@@ -16,15 +16,15 @@ Column {
     spacing: 10
 
     Text {
-        text: "Kept for reading offline"
+        text: "Offline reading"
         font.family: lim.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
         color: lim.c.title
     }
     Text {
         width: lim.width
         wrapMode: Text.WordWrap
-        text: "Each new story's text and pictures are fetched with it, so they open without a network. "
-              + "The oldest go first past these days or this size; saved stories and Read later's always stay."
+        text: "New stories are downloaded with their pictures. The oldest are deleted when they pass this age or size. "
+              + "Saved stories and Read later are always kept."
         font.family: lim.c.font; font.pixelSize: Theme.size.small
         color: lim.c.dim
     }
@@ -33,7 +33,7 @@ Column {
         spacing: 12
         AppSegments {
             c: lim.c
-            options: lim.days.map(d => ({ label: d + " days", tip: "Kept " + d + " days at most" }))
+            options: lim.days.map(d => ({ label: d + " days", tip: "Deleted after " + d + " days" }))
             current: Math.max(0, lim.days.indexOf(lim.dayNow))
             onPicked: i => lim.app.setting("offlineDays", lim.days[i])
         }

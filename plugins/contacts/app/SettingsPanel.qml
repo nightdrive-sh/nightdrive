@@ -4,22 +4,20 @@ import Quickshell
 import Quickshell.Io
 import qs.kit
 
-// Contacts' settings (⌘, or launcher › Settings › Apps › Contacts): the list's order (first or last name, F and L), the
-// accounts with how many contacts each has here, when the sync last ran, and the two things to do about them: sync now,
-// and add an account (with Claude, as the first start does). The accounts themselves are the user's accounts.conf
+// Contacts' settings (⌘, or launcher › Settings › Apps › Contacts), one page of the kit's AppSettings: the list's order (first or last name),
+// the accounts with how many contacts each has here, when the sync last ran, and the two things to do about them: sync now (S),
+// and add an account (A, with Claude, as the first start does). The accounts themselves are the user's accounts.conf
 // (README.md › Setting up an account); the order is lib/settings.py's, which cards.py sorts by.
-AppPanel {
+AppSettings {
     id: root
     required property var app           // the window: accounts, sortBy, command, load(), startSetup(), say()
     signal closed()
     visible: false
-    cardWidth: 520
-    spacing: 22
 
     property string lastSync: ""        // the timer's last round: its time today, else its day and time
     property bool syncing: false
 
-    function open() { visible = true; forceActiveFocus(); when.running = true }
+    function open() { visible = true; when.running = true }
     function close() { visible = false; closed() }
     function syncNow() {
         if (syncing) return
@@ -29,21 +27,22 @@ AppPanel {
     function addAccount() { close(); app.startSetup() }
     // The switch moves at once; the list follows once cards.py has read the cards again in the new order
     function sortBy(by) {
-        if (by === app.sortBy || sorter.running) return
+        if (by === app.sortBy) return
         app.sortBy = by
+        if (!sorter.running) writeOrder(by)     // else once it is through
+    }
+    function writeOrder(by) {
+        sorter.by = by
         sorter.command = ["python3", Quickshell.shellDir + "/../lib/settings.py", "sort", by]
         sorter.running = true
     }
 
-    onOutsideTapped: close()
-    Keys.onPressed: e => {
-        const k = e.key
-        if (k === Qt.Key_Escape || ((k === Qt.Key_Comma) && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)))) close()
-        else if (k === Qt.Key_S) syncNow()
-        else if (k === Qt.Key_A) addAccount()
-        else if (k === Qt.Key_F) sortBy("first")
-        else if (k === Qt.Key_L) sortBy("last")
-        e.accepted = true
+    onCloseAsked: close()
+    keys: e => {
+        if (e.key === Qt.Key_S) syncNow()
+        else if (e.key === Qt.Key_A) addAccount()
+        else return false
+        return true
     }
 
     // The sync timer's last round (systemd's): "Mon 2026-10-26 14:30:12 EET"
@@ -61,8 +60,11 @@ AppPanel {
     }
     Process {
         id: sorter
+        property string by: ""
         stderr: StdioCollector { id: sortErr }
         onExited: code => {
+            // Changed again while it was written: that one now
+            if (code === 0 && root.app.sortBy !== by) { Qt.callLater(root.writeOrder, root.app.sortBy); return }
             if (code !== 0) root.app.say(sortErr.text.trim() || "Couldn't change the order.")
             root.app.load()     // also after a failure: the switch goes back to what the file says
         }
@@ -72,65 +74,48 @@ AppPanel {
         command: [root.app.command, "sync"]
         onExited: code => {
             root.syncing = false
-            root.app.say(code === 0 ? "Synced" : "Some accounts couldn't be reached: they sync at the next round.")
+            root.app.say(code === 0 ? "Synced" : "Couldn't reach some accounts. Contacts tries again within 30 minutes.")
             when.running = true
         }
     }
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Settings"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
-    }
-
-    Item {
-        width: parent.width
-        implicitHeight: order.implicitHeight
-        Text { anchors.verticalCenter: parent.verticalCenter; text: "Sort by"; color: c.text; font.family: c.font; font.pixelSize: Theme.size.body }
-        AppSegments {
-            id: order
-            anchors.right: parent.right
+    AppSettingsSection {
+        c: root.c
+        AppSettingsRow {
             c: root.c
-            tipAlign: "right"
-            options: [{ label: "First name", tip: "Anna Virtanen under A", keys: "F" },
-                      { label: "Last name", tip: "Anna Virtanen under V", keys: "L" }]
-            current: root.app.sortBy === "last" ? 1 : 0
-            onPicked: i => root.sortBy(i === 1 ? "last" : "first")
-        }
-    }
-
-    Column {
-        width: parent.width
-        spacing: 10
-        Text { text: "Accounts"; color: c.text; font.family: c.font; font.pixelSize: Theme.size.body }
-        Repeater {
-            model: root.app.accounts
-            delegate: Row {
-                required property var modelData
-                width: parent.width
-                Text { textFormat: Text.PlainText; width: parent.width - count.width; elide: Text.ElideRight; text: modelData.name; color: c.title; font.family: c.font; font.pixelSize: Theme.size.small }
-                Text { id: count; text: modelData.count + " contacts"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small }
+            glyph: "arrow-down-a-z"; title: "Sort by"
+            note: root.app.sortBy === "last" ? "Anna Virtanen is under V." : "Anna Virtanen is under A."
+            AppSettingsChoice {
+                c: root.c
+                options: [{ id: "first", name: "First name" }, { id: "last", name: "Last name" }]
+                value: root.app.sortBy
+                onChosen: id => root.sortBy(id)
             }
         }
-        Text {
-            textFormat: Text.PlainText
-            width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
-            text: root.syncing ? "Syncing…"
-                : "Synced both ways every 30 minutes" + (root.lastSync ? ", last at " + root.lastSync : "") + ". A change made here goes at once."
+    }
+    AppSettingsSection {
+        c: root.c; title: "Accounts"
+        // Only shown: an account is changed in accounts.conf
+        Repeater {
+            model: root.app.accounts
+            AppSettingsRow {
+                required property var modelData
+                c: root.c
+                glyph: "circle-user"; title: modelData.name
+                note: modelData.count === 1 ? "1 contact" : modelData.count + " contacts"
+            }
         }
-    }
-
-    // The kit's large pill answers with their keys as caps (as Files' Print panel, #4927); Sync now turns while it runs.
-    // A Flow: a narrow window's card puts the second under the first
-    Flow {
-        width: parent.width
-        spacing: 8
-        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; glyph: "refresh-cw"; busy: root.syncing; label: "Sync now"; cap: "S"; onClicked: root.syncNow() }
-        AppButton { c: root.c; large: true; panelAnswer: true; glyph: "sparkles"; label: "Add an account with Claude"; cap: "A"; onClicked: root.addAccount() }
-    }
-
-    Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
-        text: "Your contacts are in the Launcher's search too (Launcher › Settings › Launcher), and Mail completes addresses from them."
+        AppSettingsRow {
+            c: root.c
+            glyph: "refresh-cw"; title: "Sync"
+            note: "Synced every 30 minutes. Changes you make here are sent right away." + (root.lastSync ? " Last synced: " + root.lastSync + "." : "")
+            AppButton { c: root.c; glyph: "refresh-cw"; busy: root.syncing; label: root.syncing ? "Syncing…" : "Sync now"; cap: "S"; onClicked: root.syncNow() }
+        }
+        AppSettingsRow {
+            c: root.c
+            glyph: "user-plus"; title: "Add an account"
+            note: "Claude sets it up with you, one step at a time."
+            AppButton { c: root.c; glyph: "sparkles"; label: "Add with Claude"; cap: "A"; onClicked: root.addAccount() }
+        }
     }
 }

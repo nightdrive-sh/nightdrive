@@ -2,7 +2,7 @@
 
 The day's review in one window, to get going in the morning: today's events, the tasks due or overdue, what needs you
 in Tasks, your quick tasks, unread mail, Inbox and the Claude sessions waiting for you. It gathers what Calendar, Tasks, Mail, Inbox and
-the bottom bar already have, so it opens at once and costs no tokens. On a light day Claude suggests what to do from
+the bottom bar already have, so it opens at once and costs no tokens. On a quiet day Claude suggests what to do from
 your open tasks, and on the day's first unlock a notification invites you to the review. It never opens by itself.
 
 ![Today: the day's events, the tasks due, Needs you, quick tasks, unread mail and Inbox](today.jpg)
@@ -51,8 +51,8 @@ with `nightdrive rules mute default:today.morning`.
 
 ## Claude's suggestions
 
-When fewer tasks are due than Settings' light day (3), Claude picks up to five of your open tasks without a day, or due
-later, and says why, once a day (the invitation asks, so they are ready when you open Today). A day whose tasks couldn't be read isn't light. `t` puts one on today.
+When fewer tasks are due than Settings' *Quiet day* says (3), Claude picks up to five of your open tasks without a day, or due
+later, and says why, once a day (the invitation asks, so they are ready when you open Today). A day whose tasks couldn't be read isn't quiet. `t` puts one on today.
 
 - Claude gets the day's events and tasks and up to 80 open tasks in its prompt, and no tools: nothing it reads can make it act. Each part only as Settings › Claude › Access lets Claude read it; without Tasks there are no suggestions. No mail.
 - Kept in `~/.cache/nightdrive/today` for the day; `r` or `today suggest --force` asks again.
@@ -63,7 +63,7 @@ later, and says why, once a day (the invitation asks, so they are ready when you
 | --- | --- |
 | `today` | The window |
 | `today show [--json]` | The day's review; `--json` as the window reads it: `date`, `now`, `sources`, `events`, `tasks`, `needs`, `quick`, `mail`, `inbox`, `sessions`, `counts`, `summary`, `light`, `suggestions`, `settings`, and `errors` for a source that failed |
-| `today suggest [--force] [--json]` | Claude's suggestions for a light day |
+| `today suggest [--force] [--json]` | Claude's suggestions for a quiet day |
 | `today invite` | The morning invitation, as the rule sends it |
 | `today set suggest on\|off`, `today set few N` | Settings (`~/.config/nightdrive/today.json`); both at once: `today set suggest off few 5` |
 | `today settings` | The window's Settings |
