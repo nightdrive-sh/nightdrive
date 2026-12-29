@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photos' settings, made clearer: Photos Cloud and From iCloud (#6259)</title>
+<!--
+  A design demo for Photos' settings window (plugins/photos/app/SettingsPanel.qml and what it holds). Three ways, and the
+  window as it was on 29.12.2026 to compare with:
+    a     rows in groups, as in Nightdrive's Settings: what it is at the left, what changes it at the right of the same row
+    b     how it stands first and large, and making room as numbered steps
+    c     no tabs: one page with a row for iCloud, the cloud and the room here, each opening its own page
+    now   as it was
+  The same in all three: the limit is asked when making room is turned on, with what would stay and go; what comes from iCloud is
+  picked with nothing ready for it; the code has six boxes, and waiting for Apple is seen on every page of the sign-in.
+  Everything is made up. In the sign-in any password goes, any code but 000000 is right, and Apple answers in 2.5 s.
+  Keys: the app's own, as its caps show (s r l c d u x i, ← → the page, ⏎, Esc); V the next way, N the notes.
+  In the address: ?way=a|b|c|now &page=cloud|icloud &cloud=ok|first|reading|room|error &apple=out|password|code|choose|on|fetching|again
+                  &width=1400|420 &sub=cloud|icloud|room (way c) &limit=GB (the question of the limit) &pick=all|day|new &found
+                  &busy &wrong (the sign-in) &notes=off &still (Apple never answers)
+  Files: data.js the made-up facts and words, parts.js the kit's parts, room.js making room, apple.js the sign-in and the choice of
+  what comes, views.js the ways, now.js the window as it was, app.js the state, clicks and keys; settings.css.
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="stage"><div id="window"><div id="behind"></div><div id="scrim"><div id="card"></div></div><div id="toast"></div></div><div id="notes"></div></div>
+<script src="data.js"></script>
+<script src="parts.js"></script>
+<script src="room.js"></script>
+<script src="apple.js"></script>
+<script src="views.js"></script>
+<script src="now.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
