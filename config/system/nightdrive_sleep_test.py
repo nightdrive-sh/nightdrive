@@ -26,7 +26,10 @@ class FailedSleep(unittest.TestCase):
         self.env = dict(os.environ, NIGHTDRIVE_DRYRUN="1", NIGHTDRIVE_SLEEP_RUN=self.run_dir,
                         NIGHTDRIVE_SUSPEND_STATS=self.stats, NIGHTDRIVE_SLEEP_NOTIFY=self.notifier,
                         NIGHTDRIVE_SLEEP_LOG=os.path.join(d, "log"), NIGHTDRIVE_BATTERY=os.path.join(d, "nobattery"),
-                        NIGHTDRIVE_RADIOS="0")
+                        NIGHTDRIVE_RADIOS="0", NIGHTDRIVE_MEM_SLEEP=os.path.join(d, "mem_sleep"))
+        # Asahi's, never this machine's own: in deep sleep (Aurora on an M5) the hook leaves the radios alone (#6220)
+        with open(self.env["NIGHTDRIVE_MEM_SLEEP"], "w") as f:
+            f.write("[s2idle]\n")
         self.stat(fail=0, dev="", errno=0)
 
     def tearDown(self):
