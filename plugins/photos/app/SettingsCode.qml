@@ -37,6 +37,7 @@ Item {
         id: field
         anchors.fill: parent
         opacity: 0
+        selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
         activeFocusOnTab: true
         inputMethodHints: Qt.ImhDigitsOnly
         // What isn't a digit falls away, so "123 456" pasted is the code. No maximumLength: it would cut that before this
