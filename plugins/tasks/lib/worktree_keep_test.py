@@ -203,7 +203,10 @@ except Exception as e:
         self.assertEqual(out, "TimeoutExpired")
         pid = int(mark.read_text())
         time.sleep(0.2)
-        state = Path(f"/proc/{pid}/stat").read_text().split()[2] if Path(f"/proc/{pid}/stat").exists() else "gone"
+        try:
+            state = Path(f"/proc/{pid}/stat").read_text().split()[2]
+        except (FileNotFoundError, ProcessLookupError):     # the latter: it ended between the open and the read
+            state = "gone"
         self.assertIn(state, ("gone", "Z"))
 
     def test_a_kept_folder_half_made_isnt_taken(self):

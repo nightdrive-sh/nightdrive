@@ -95,8 +95,13 @@ class Queue(Case):
         os.kill(p.pid, signal.SIGKILL)
         with gpu_turn.take("heavy") as t:
             self.assertEqual(t.kind, "heavy")
-        self.until(lambda: not os.path.exists(f"/proc/{child}") or gpu_turn.parent(child) == 0 or
-                   b"sleep" not in Path(f"/proc/{child}/cmdline").read_bytes())      # its command went with it
+
+        def ended():
+            try:
+                return gpu_turn.parent(child) == 0 or b"sleep" not in Path(f"/proc/{child}/cmdline").read_bytes()
+            except (FileNotFoundError, ProcessLookupError):     # gone, maybe between the look and the read
+                return True
+        self.until(ended)       # its command went with it
 
     def test_the_first_in_the_queue_isnt_passed(self):
         # A light one would fit beside the light holder, but a heavy one waits before it
