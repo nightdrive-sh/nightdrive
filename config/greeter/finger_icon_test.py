@@ -38,6 +38,8 @@ ShellRoot {
     id: root
     property var icon: null
     property var label: null
+    property var logo: null
+    property var error: null
     property int opened: 0
     property int changes: 0         // of the icon's drawing
     property string message: ""
@@ -87,6 +89,8 @@ ShellRoot {
         for (const k of it.children) {
             if (k.drawn !== undefined && k.misses !== undefined) icon = k
             if (k.text === "PASSWORD?") label = k
+            if (k.text && k.text[0] === "?") error = k
+            if (k.pixelSize !== undefined && k.keepsCursor !== undefined) logo = k
             find(k)
         }
     }
@@ -100,7 +104,10 @@ ShellRoot {
             if (plug.item) root.look(plug.item)
             const s = JSON.stringify({ icon: i !== null, seen: i ? Math.round(i.opacity * 100) : 0, drawn: i ? i.drawn >= i.drawMs : false,
                 red: i ? i.red : false, matched: i ? i.matched : false, changes: root.changes, pluggedSeen: root.pluggedSeen, pluggedRed: root.pluggedRed, misses: auth.misses,
-                opened: root.opened, openedAfter: root.openedAfter, label: Math.round(root.label.mapToItem(view, 0, 0).y),
+                opened: root.opened, openedAfter: root.openedAfter, label: root.label.mapToItem(view, 0, 0).y,
+                logo: root.logo.mapToItem(view, 0, 0).y, logoEnd: root.logo.mapToItem(view, 0, root.logo.height).y,
+                error: root.error ? root.error.mapToItem(view, 0, 0).y : -1, errorEnd: root.error ? root.error.mapToItem(view, 0, root.error.height).y : -1,
+                iconY: i ? i.mapToItem(view, 0, 0).y : -1,
                 x: i ? Math.round(i.mapToItem(view, i.width / 2, 0).x) : 0, size: i ? i.width : 0 })
             if (s !== root.last) { root.last = s; console.info("STATE" + s) }
         }
@@ -169,6 +176,7 @@ class Icon(unittest.TestCase):
         self.say("wait")
         s = self.until(lambda s: s["drawn"] and s["seen"] == 100, "the icon, drawn")
         self.assertEqual((s["label"], s["x"], s["size"]), (before["label"], 350, 32))
+        icon_y = s["iconY"]
         waiting = self.shot("waiting")
         # Still while it waits: a new round of the reader's doesn't draw it again
         self.say("wait")
@@ -177,7 +185,10 @@ class Icon(unittest.TestCase):
         self.say("miss")
         s = self.until(lambda s: s["red"], "red")
         self.assertEqual((s["misses"], s["opened"]), (1, 0))
-        label = s["label"]                          # the error line has moved it, not the icon
+        # The error line moves nothing: it comes between the logo and the prompt (#6235)
+        self.assertEqual([s[k] for k in ("logo", "label", "iconY")], [before["logo"], before["label"], icon_y])
+        self.assertLessEqual(s["logoEnd"], s["error"])
+        self.assertLess(s["errorEnd"], s["label"])
         missed = self.shot("missed")
         self.until(lambda s: not s["red"] and s["seen"] == 100, "waiting again")
         s = self.until(lambda s: s["pluggedSeen"], "another screen's icon")
@@ -185,7 +196,7 @@ class Icon(unittest.TestCase):
         self.say("match")
         s = self.until(lambda s: s["opened"], "the lock to open")
         self.assertTrue(s["matched"])
-        self.assertEqual((s["seen"], s["label"]), (100, label))
+        self.assertEqual((s["seen"], s["label"]), (100, before["label"]))
         self.assertGreaterEqual(s["openedAfter"], 200)
         matched = self.shot("matched")              # past the second clock too
         self.assertEqual(len({waiting, missed, matched}), 3)

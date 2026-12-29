@@ -185,20 +185,24 @@ Item {
             }
         }
 
+        // In the gap between the logo and the prompt, not in the column: there the line coming and going changed the
+        // stage's height, and the centred logo and prompt jumped 16 px apart (#6235)
+        Text {
+            x: Math.round(stage.centre - implicitWidth / 2)
+            y: promptBlock.y - 10 - height
+            height: 22
+            visible: view.promptShown
+            text: view.message === "" ? "" : view.message === "Wrong password" ? "?WRONG PASSWORD ERROR"
+                                                                               : "?" + view.message.toUpperCase()
+            color: view.danger
+            font { family: view.font; pixelSize: view.promptSize }
+        }
+
         Column {
             id: promptBlock
             y: logo.height + 34
             spacing: 10
             visible: view.promptShown
-
-            Text {
-                x: Math.round(stage.centre - implicitWidth / 2)
-                height: 22
-                text: view.message === "" ? "" : view.message === "Wrong password" ? "?WRONG PASSWORD ERROR"
-                                                                                   : "?" + view.message.toUpperCase()
-                color: view.danger
-                font { family: view.font; pixelSize: view.promptSize }
-            }
 
             Text {
                 id: label
