@@ -65,6 +65,7 @@ class ICloudWords(unittest.TestCase):
         self.assertEqual(got(last={"photos": 1}), {"text": "1 photo came from iCloud", "bad": False})
         self.assertEqual(got(last={"photos": 2}, failed=[{}]), {"text": "2 photos came from iCloud, 1 photo can’t come", "bad": True})
         self.assertEqual(got(trouble={"kind": "apple", "text": "No."}), {"text": "No.", "bad": True})
+        self.assertEqual(got(trouble={"kind": "apple", "text": "No."}, came=4)["text"], "4 photos came from iCloud. No.")
         self.assertTrue(got(signed="expired")["signIn"])
 
     def test_how_often(self):

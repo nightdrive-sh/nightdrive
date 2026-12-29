@@ -50,7 +50,7 @@ def cmd_status(source, _args):
         trouble = {"kind": f["stop"]["kind"], "text": f["stop"]["text"], "since": f["stop"]["since"]}
     now = progress.read("icloud")
     out = {"signed": "no" if not account else "expired" if "signin" in f else "yes", "account": account, "installed": install.ready(),
-           "setUp": bool(got), "since": got and got["since"], "auto": bool(got and got["auto"]), "every": got["every"] if got else conf.USUAL, "ended": f.get("ended", 0), "running": now, "last": f.get("last"),
+           "setUp": bool(got), "since": got and got["since"], "auto": bool(got and got["auto"]), "every": got["every"] if got else conf.USUAL, "ended": f.get("ended", 0), "came": f.get("came", 0), "running": now, "last": f.get("last"),
            "fetched": count, "failed": failed, "trouble": trouble,
            "hold": auto.waits_for(got), "now_file": str(progress.file("icloud"))}
 

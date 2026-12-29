@@ -8,7 +8,8 @@ How it has gone is in ~/.local/state/nightdrive/photos/icloud.json:
   signin   Apple no longer takes the session: {since, until, told}. Told of once, at once. A look a day is all that is made after that, in
            case it was Apple's trouble: it has no password, so it can't be a try to sign in
   some     whether photos that don't come have been told of; which they are is in the ledger
-  ended    how many runs have ended, well or not: by it the window knows that the one it asked for has"""
+  ended    how many runs have ended, well or not: by it the window knows that the one it asked for has
+  came     how many photos the last of them brought, though it was cut short"""
 import json
 import time
 
@@ -106,7 +107,7 @@ def after(got, stop, failed, by_itself, every=conf.USUAL):
             f["some"] = True
             many = "1 photo doesn't" if len(old) == 1 else f"{len(old)} photos don't"
             say = [(tell.error, old[0]["since"], f"{many} come from iCloud. {old[0]['file']}: {old[0]['why']}", len(old))]
-    states.write(_file(), {**f, "ended": ended})
+    states.write(_file(), {**f, "ended": ended, "came": got["photos"]})
     for tells, *what in say:
         tells(*what)
 

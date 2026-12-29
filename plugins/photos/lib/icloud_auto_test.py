@@ -178,7 +178,7 @@ class Onward(Case):
         self.icloud.add("IMG_2.HEIC")
         self.icloud.broken[older, "original"] = "apple"
         self.auto()
-        self.assertEqual(len(self.files()), 1)
+        self.assertEqual((len(self.files()), self.photos("status")["came"]), (1, 1))
         self.assertEqual(self.began, [["upload", "--auto"]])
 
 

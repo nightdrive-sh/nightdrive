@@ -123,7 +123,7 @@ class SignIn(Signing):
 
     def test_the_old_trouble_is_over(self):
         self.begin(auto_=True)
-        auto.after(None, session.Stop("signin", "x"), [], True)
+        auto.after({"photos": 0}, session.Stop("signin", "x"), [], True)
         self.assertEqual(self.photos("status")["signed"], "expired")
         self.signin({"code": "123456"})
         self.assertEqual(self.photos("status")["signed"], "yes")
@@ -240,12 +240,14 @@ class Session(Signing):
     def test_asked_to_slow_down_it_asks_for_no_more_photos(self):
         self.begin()
         now = clock.now() * 1000
-        for code, asked in (("429", 1), ("410", 6)):                    # an address grown old says nothing of the next one: each twice
-            self.how(file=code, photos=[{"id": f"P{i}", "name": f"IMG_{i}.JPG", "added": now, "data": "x"} for i in range(3)])
+        # An address grown old says nothing of the next one: each is asked for twice. shared: before any photo
+        for how, asked in (({"file": "429"}, 1), ({"status": 429}, 1), ({"shared": "429"}, 0), ({"file": "410"}, 6)):
+            slower = "429" in map(str, how.values())
+            self.how(**how, photos=[{"id": f"P{i}", "name": f"IMG_{i}.JPG", "added": now, "data": "x"} for i in range(3)])
             self.apple.clear()
-            got = self.photos("fetch", ok=code != "429")
+            got = self.photos("fetch", ok=not slower)
             self.assertEqual(self.apple.asked().count("file"), asked)
-            self.assertEqual((got["error"] or {}).get("text"), "iCloud asks to slow down." if code == "429" else None)
+            self.assertEqual((got["error"] or {}).get("text"), "iCloud asks to slow down." if slower else None)
 
     def test_the_timers_fetch_tells_of_it_once(self):
         self.how(validate="421")

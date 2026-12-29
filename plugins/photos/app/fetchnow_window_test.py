@@ -1,5 +1,6 @@
 """New photos fetched from iCloud at once and sent on to Photos Cloud (⌘R, FetchNow.qml), and fetched as Photos is opened (#6260), over the
 made-up icloudpd of icloud_window_test.py"""
+import fcntl
 import json
 import sys
 import time
@@ -59,6 +60,18 @@ class Now(icloud_window_test.ICloud):
         self.how(validate="421")
         self.app.press("ctrl+r")
         self.card("Apple asks to sign in again")
+
+    def test_the_cloud_at_something_else(self):
+        """What came is still said, and nothing is wrong"""
+        self.ready()
+        self.how(photos=photos(4))
+        lock = next((self.app.home / ".local/state/nightdrive/photos").glob("cloud-*.lock"))
+        with open(lock) as f:
+            fcntl.flock(f, fcntl.LOCK_EX)               # as a verify has it
+            self.app.press("ctrl+r")
+            self.assertIn("Photos Cloud is at work", self.card("1 photo came from iCloud"))
+            time.sleep(0.5)                             # nothing comes over it
+            self.assertIn("1 photo came", self.state()["toast"])
 
     def test_without_icloud_it_only_uploads(self):
         self.app.press("ctrl+r")

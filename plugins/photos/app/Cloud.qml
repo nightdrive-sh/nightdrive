@@ -75,8 +75,10 @@ Item {
     CloudQueue { id: originals; command: root.store.command; onDid: root.refresh() }
     function run(args, then, input) { settings.add({ args: args, then: then || (() => {}), input: input || "" }) }
     function said_(got) { if (got.error) toast.show(got.error.text, { danger: true }); return !got.error }
-    // upload, verify, rebuild or refresh, apart from the window
-    function start(what, more) { run(["start", what].concat(more || []), got => { if (said_(got)) begun.restart() }) }
+    // upload, verify, rebuild or refresh, apart from the window. then(got) says itself what is wrong, if anything
+    function start(what, more, then) {
+        run(["start", what].concat(more || []), got => { if (then) then(got); if (then ? !got.error : said_(got)) begun.restart() })
+    }
     // Its file comes a moment after it: one that ended before that is seen here
     Timer { id: begun; interval: 1500; onTriggered: root.refresh() }
     function set(args) { run(args, said_) }

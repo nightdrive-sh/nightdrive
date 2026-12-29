@@ -20,7 +20,7 @@ Item {
 
     function go() {
         if (busy) return
-        if (!known) { early = true; say("Looking for new photos…"); icloud.refresh(); return }
+        if (!known) { early = true; say("Looking for new photos…"); icloud.refresh(); cloud.refresh(); return }
         if (cloud.reads || !icloud.signedIn || !icloud.status.setUp) { send(null); return }
         if (icloud.again) { send({ text: "Apple asks to sign in again", bad: true, signIn: true }); return }
         asks = 0
@@ -30,6 +30,8 @@ Item {
     }
     function say(text) { card = text; toast.show(text, { busy: true }) }
 
+    // One of them can't be asked how it stands (a full disk): ⌘R is there to be pressed again
+    Timer { interval: 20000; running: root.early; onTriggered: { root.early = false; root.end({ text: "Photos can’t tell how iCloud and Photos Cloud stand", bad: true }) } }
     onKnownChanged: {
         if (early) { early = false; go(); return }
         const s = icloud.status
@@ -82,9 +84,12 @@ Item {
             if (!what) return
             root.told = null
             if (s && s.error) { root.end(what.bad ? what : { text: (what.text ? what.text + "  ·  " : "") + s.error.text, bad: true }); return }
-            if (n) root.cloud.start("upload")
-            const up = n ? "uploading " + CloudWords.files(n) : ""
-            root.end({ bad: what.bad, signIn: what.signIn, text: what.text ? what.text + (up ? "  ·  " + up : "") : up ? "U" + up.slice(1) : "Nothing new to upload" })
+            if (!n) { root.end(what.text ? what : { text: "Nothing new to upload", bad: false }); return }
+            root.cloud.start("upload", [], got => {
+                // Busy with something else, or with the end of the fetch's own upload: these go by themselves after it
+                const wrong = got.error && got.error.kind !== "busy" ? got.error.text : "", up = got.error ? wrong || "Photos Cloud is at work" : "uploading " + CloudWords.files(n)
+                root.end({ bad: what.bad || wrong !== "", signIn: what.signIn, text: what.text ? what.text + "  ·  " + up : up[0].toUpperCase() + up.slice(1) })
+            })
         }
     }
     function end(what) { card = ""; toast.show(what.text, what.signIn ? { danger: true, action: "Sign In", run: () => signInAsked() } : { danger: what.bad }) }

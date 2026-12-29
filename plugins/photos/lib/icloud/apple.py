@@ -31,6 +31,7 @@ PAGE = 100              # photos: what icloudpd asks for at a time too
 CODES = 3               # wrong codes before it gives up: Apple stops taking them soon after
 WAIT = 900              # s signin waits for the user, as it holds the lock the timer's fetch needs (cmds.WAIT)
 EXPIRED = {"401", "403", "421", "450"}
+SLOWER = "iCloud asks to slow down."
 MOVIE = ("movie", "mpeg", "video", "avi", "3gpp")
 
 
@@ -60,7 +61,7 @@ def told(e):
     if code in EXPIRED:
         return Told("signin", "Apple asks to sign in again.")
     if code == "429":
-        return Told("apple", "iCloud asks to slow down.")
+        return Told("apple", SLOWER)
     if code == "ACCESS_DENIED":
         return Told("denied", "Apple doesn't let the photos be read. Is Access iCloud Data on the Web on (iPhone: Settings › your name › iCloud)? "
                     "With Advanced Data Protection it hasn't been tried. If it has worked before, Apple may only be slowing it down.")
@@ -223,8 +224,8 @@ class Libraries:
         for kind in ("private", "shared"):
             try:
                 ids = self.photos._fetch_zone_ids(kind)
-            except wrong.PyiCloudAPIResponseException:
-                if kind == "private":
+            except wrong.PyiCloudAPIResponseException as e:
+                if kind == "private" or str(e.code) == "429":
                     raise
                 ids = []        # where a library someone else shared with the user is; without one it may not answer at all
             for z in ids:
@@ -286,6 +287,8 @@ class Libraries:
         try:
             with self.api.session.get(url, stream=True, timeout=60) as r, open(to, "xb", opener=private) as f:
                 n = 0
+                if r.status_code == 429:        # with an answer in JSON it comes here
+                    raise Told("apple", SLOWER)
                 if r.status_code != 200:
                     raise Told("part", f"iCloud didn't give it ({r.status_code})")
                 for block in r.iter_content(1 << 20):

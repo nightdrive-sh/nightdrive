@@ -54,8 +54,9 @@ function looked(got) {
 function every(n) { return n === 60 ? "once an hour" : "every " + n + " minutes" }
 // What came of a fetch that has just ended: { text, bad, signIn: only signing in again helps }
 function fetched(s) {
-    if (s.signed === "expired") return { text: "Apple asks to sign in again", bad: true, signIn: true }
-    if (s.trouble) return { text: s.trouble.text, bad: true }
+    const some = s.came ? Words.photos(s.came) + " came from iCloud. " : ""         // before it was cut short
+    if (s.signed === "expired") return { text: some + "Apple asks to sign in again", bad: true, signIn: true }
+    if (s.trouble) return { text: some + s.trouble.text, bad: true }
     const n = s.last ? s.last.photos : 0
     return { text: (n ? Words.photos(n) + " came from iCloud" : "Nothing new in iCloud") + (s.failed.length ? ", " + Words.photos(s.failed.length) + " can’t come" : ""), bad: s.failed.length > 0 }
 }
