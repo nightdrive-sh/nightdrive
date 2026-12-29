@@ -8,7 +8,7 @@ import "Format.js" as Format
 // last cut (Clip), so files cut in one window and pasted in another move. Hyper F, the Launcher, `files DIR` and
 // FileManager1 each open a new window (IPC newWindow), which Hyprland puts on the workspace the user is on, rather than
 // bringing up one on another workspace (#3427). Closing the last one ends Files. The settings (⌘,) are
-// here too, for every window: ~/.config/nightdrive/files/settings.json.
+// here too, for every window (FilesSettings).
 ShellRoot {
     id: shell
     property var cut: []                  // the paths of the last cut, while the clipboard still holds them (Clip)
@@ -18,21 +18,9 @@ ShellRoot {
     property int made: 0
     property var last: null               // the window last active
 
-    readonly property var defaults: ({ layout: "normal", trashAsk: "keys" })
-    property var settings: defaults
-    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightdrive/files"
-    FileView {
-        id: settingsFile
-        path: shell.configDir + "/settings.json"
-        watchChanges: true
-        printErrors: false                // none yet: the defaults
-        onFileChanged: reload()
-        onLoaded: { try { shell.settings = Object.assign({}, shell.defaults, JSON.parse(text())) } catch (e) {} }
-    }
-    function setting(key, value) {
-        const s = Object.assign({}, settings); s[key] = value; settings = s
-        settingsFile.setText(JSON.stringify(s, null, 2) + "\n")
-    }
+    FilesSettings { id: prefs }
+    readonly property var settings: prefs.values
+    function setting(key, value) { prefs.set(key, value) }
 
     // launch: open the picked file as ⏎ would; unpack: unpack the picked archive (`files extract`, #3719)
     // kept: where a window was before a restart, a crash or a reload (AppPlace below)
@@ -81,8 +69,6 @@ ShellRoot {
     }
     // A change to the sidebar's folders (a bookmark, one moved) reaches every window's
     function placesChanged() { for (const w of instances.instances) w.places.refresh() }
-    // The settings' folder made before the first write could need it (FileView doesn't make it)
-    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", configDir])
 
     // The changes under way that no window here began (Running): a moment after the window, so it isn't slower to open
     readonly property alias running: running

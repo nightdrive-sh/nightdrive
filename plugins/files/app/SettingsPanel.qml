@@ -3,7 +3,7 @@ import qs
 import qs.kit
 
 // Files' settings (⌘,, the sidebar title's gear, `files settings`): one row per choice, as Mail's; ←/→ or a click
-// changes it, ↑/↓ go between rows, Esc or ⌘, closes. shell.qml keeps the settings themselves (settings.json), shared by
+// changes it, ↑/↓ go between rows, Esc or ⌘, closes. FilesSettings keeps the settings themselves (settings.json), shared by
 // every window, so a change shows in all of them at once.
 AppPanel {
     id: panel

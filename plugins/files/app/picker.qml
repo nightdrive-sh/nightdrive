@@ -19,17 +19,10 @@ ShellRoot {
     property var last: null
     property bool answered: false
 
-    // The settings are Files' own (shell.qml): the rows' size and the thumbnails' come along
-    readonly property var defaults: ({ layout: "normal", trashAsk: "keys" })
-    property var settings: defaults
-    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightdrive/files"
-    FileView {
-        path: shell.configDir + "/settings.json"
-        blockLoading: true
-        printErrors: false
-        onLoaded: { try { shell.settings = Object.assign({}, shell.defaults, JSON.parse(text())) } catch (e) {} }
-    }
-    function setting(key, value) { const s = Object.assign({}, settings); s[key] = value; settings = s }
+    // Files' own settings: its choices show here, and one made here (⌘,) is kept for Files too
+    FilesSettings { id: prefs }
+    readonly property var settings: prefs.values
+    function setting(key, value) { prefs.set(key, value) }
 
     FileView { id: requestFile; path: shell.dir ? shell.dir + "/request.json" : ""; blockLoading: true; printErrors: false }
     readonly property var request: { try { return JSON.parse(requestFile.text()) } catch (e) { return null } }
