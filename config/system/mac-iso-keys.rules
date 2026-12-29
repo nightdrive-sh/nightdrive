@@ -1,0 +1,15 @@
+# The § key (under Esc) and the < key (beside the left ⇧) of a MacBook with an ISO keyboard, where the kernel gives them
+# the wrong way round (#6263). Apple's ISO keyboards send the two crosswise; hid_apple swaps them back, but only if the
+# keyboard says it is an ISO one, by a country code the boot loader writes in the device tree. The MacBook Pro 16" M5
+# Max's device tree in Aurora has no place for it, so the kernel reads 00, "not known", and leaves them.
+# config/system/sync puts this in place only on a Mac whose keyboard is an ISO one (`platform mac-keys`), never on ANSI.
+# Here rather than hid_apple's iso_layout=1, which would swap an external Apple keyboard's keys too, or keyd, which not
+# everyone has. It does nothing once the kernel swaps them itself: with a country code (0d), or an iso_layout the user set.
+# 61-: after 60-evdev.rules, whose `keyboard` builtin is run here again, with these keys.
+ACTION=="remove", GOTO="nightdrive_iso_keys_end"
+SUBSYSTEM!="input", GOTO="nightdrive_iso_keys_end"
+KERNEL!="event*", GOTO="nightdrive_iso_keys_end"
+ATTR{[module/hid_apple]parameters/iso_layout}!="-1", GOTO="nightdrive_iso_keys_end"
+# The built-in keyboard: Apple's (05AC) on the host bus (0019). An external one is on USB (0003) or Bluetooth (0005)
+KERNELS=="0019:05AC:*", DRIVERS=="apple", ATTRS{country}=="00", ENV{KEYBOARD_KEY_70035}="102nd", ENV{KEYBOARD_KEY_70064}="grave", RUN{builtin}+="keyboard"
+LABEL="nightdrive_iso_keys_end"
