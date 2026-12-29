@@ -120,7 +120,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Screen recording's sound | in `settings/`: the microphone and the computer's sound, recorded or not | `screen-recording.json` | – (read when it records) |
 | Translate | `~/.config/nightdrive/translate/` | `translate/` | – |
 | Files | `~/.config/nightdrive/files/` | `files/` | – (when it starts) |
-| Files as the Open and Save window | in `settings/` (from what `files picker` had put in place); unset it is on | `files.json` (`picker`: `on` \| `off`) | `files picker apply` (off at once, on from the next login) |
+| Files as the Open and Save window | in `settings/` (from what `files picker` had put in place; an off from then is this machine's own); unset it is on | `files.json` (`picker`: `on` \| `off`) | `files picker apply` (off at once, on from the next login) |
 | Companion's buttons | `~/.config/nightdrive/companion.json` | `companion.json` | – |
 | Companion's home | in `settings/`: the order and sizes of its tiles, a phone's and an iPad's | `companion.json` (`home-phone`, `home-pad`, `home-phone-sizes`, `home-pad-sizes`) | – (read when used) |
 | Claude's access | `~/.config/nightdrive/claude-access.json`, `claude-allowed.json` | `claude/` | – |

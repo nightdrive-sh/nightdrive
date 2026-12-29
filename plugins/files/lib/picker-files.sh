@@ -158,11 +158,12 @@ works() {      # SECONDS
   return 1
 }
 
-# What a failure depends on: the portal, its backends, and this code. When one of them changes, a login tries again
+# What a failure depends on: the portal, its backends, PyGObject and this code. When one of them changes, a login tries again
 signature() {
   { stat -c '%Y %s' /usr/libexec/xdg-desktop-portal
     ls "$SYSTEM_PORTALS/portals"
-    cat "$LIB/picker-files.sh" "$LIB/portal.py"; } 2>/dev/null | cksum
+    rpm -q python3 python3-gobject
+    cat "$LIB/picker-files.sh" "$LIB/portal.py" "$LIB"/pick*.py; } 2>/dev/null | cksum
 }
 failed() { [[ -f $FAILED && $(cat "$FAILED") == "$(signature)" ]]; }
 

@@ -69,13 +69,13 @@ tell_hyprland() {
 # This machine made to match the choice, the running portal left alone
 apply() {
   local want
-  if ! { seed && want=$(choice); }; then echo "files picker: the setting couldn't be read; nothing changed." >&2; return 1; fi
-  files_off && return 0      # portal.py sees it by itself, and `plugins on` needs nothing from here
+  if ! { seed && want=$(wanted); }; then echo "files picker: the setting couldn't be read; nothing changed." >&2; return 1; fi
   if [[ $want == off ]] || ! files_here; then
     # In place it stays: the portal that runs may have it, and would lose its FileChooser with the backend's service
     if installed; then : > "$OFF"; fi
     return 0
   fi
+  files_off && return 0      # portal.py sees it by itself, and `plugins on` needs nothing from here
   [[ -d $SYSTEM_PORTALS/portals ]] || return 0
   failed && return 0
   rm -f "$OFF"
@@ -160,10 +160,10 @@ remove() {
 yesno() { if "$@"; then echo true; else echo false; fi; }
 
 status() {
-  local chosen here=true picker=off live broken=false waits=false
-  if ! { seed && chosen=$(choice); }; then echo "files picker: the setting couldn't be read." >&2; exit 1; fi
+  local chosen want here=true picker=off live broken=false waits=false
+  if ! { seed && chosen=$(choice) && want=$(wanted); }; then echo "files picker: the setting couldn't be read." >&2; exit 1; fi
   if ! files_here || files_off; then here=false; fi
-  [[ $here == true && $chosen != off ]] && picker=on
+  [[ $here == true && $want == on ]] && picker=on
   live=$(yesno running)
   if [[ $picker == on && $live == false ]]; then
     # A portal that hasn't started yet has it as soon as it does
@@ -174,6 +174,8 @@ status() {
       "$picker" "$chosen" "$here" "$(yesno installed)" "$live" "$waits" "$broken" "$PORTALS" "$LIB/portal.py"
   elif [[ $here == false ]]; then
     echo "Off: Files isn't among this computer's apps, and the Open and Save window is GTK's."
+  elif [[ $picker == off && -z $chosen ]]; then
+    echo "Off: your own $(conf_of hyprland) says whose window opens. files picker on: Files'."
   elif [[ $picker == off ]]; then
     echo "Off: the Open and Save window is GTK's."
   elif [[ $broken == true ]]; then

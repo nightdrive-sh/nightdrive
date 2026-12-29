@@ -234,9 +234,12 @@ esac""")
     def test_the_state_from_before_is_read_in_once(self):
         self.from_before(off=True)
         self.run_setup("apply")
-        self.assertEqual(self.chosen(), "off")
+        self.assertEqual((self.chosen(), self.chosen("machines/here/files.json")), (None, "off"))
         self.assertTrue(self.flag.exists())
-        self.choose("on")                       # chosen elsewhere since: the flag isn't read again
+        self.choose("on")                       # as joining a sync brings it: off was this machine's own
+        self.run_setup("apply")
+        self.assertTrue(self.flag.exists())
+        self.run_setup("on", "--no-restart")    # the flag from before isn't read again
         self.run_setup("apply")
         self.assertFalse(self.flag.exists())
 
@@ -250,6 +253,34 @@ esac""")
         self.choose("on")
         self.run_setup("apply")
         self.assertEqual((self.chosen(), self.chosen("machines/here/files.json")), ("on", "off"))
+        self.assertTrue(self.flag.exists())
+
+    def test_an_off_while_files_is_off_holds_when_it_is_on_again(self):
+        self.run_setup("apply")
+        marker = self.tmp / ".local/state/nightdrive/plugins-off/files"
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+        self.choose("off")
+        self.run_setup("apply")
+        marker.unlink()                         # plugins on, which runs nothing of ours
+        self.assertTrue(self.flag.exists())
+
+    def test_the_default_leaves_the_users_own_backend(self):
+        own = self.config / "xdg-desktop-portal/hyprland-portals.conf"
+        own.parent.mkdir(parents=True)
+        own.write_text("[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.FileChooser=kde\n")
+        self.run_setup("apply")
+        self.assertFalse(self.portals.exists())
+        self.assertEqual(self.status()["picker"], "off")
+        self.assertIn(str(own), self.run_setup("status").stdout)
+        self.run_setup("on", "--no-restart")
+        self.assertTrue(self.portals.exists())
+
+    def test_a_damaged_settings_file_isnt_an_on(self):
+        self.run_setup("apply")
+        self.run_setup("off")
+        (self.settings / "files.json").write_text('{"picker": "of')
+        self.assertEqual(self.run_setup("apply", ok=False).returncode, 1)
         self.assertTrue(self.flag.exists())
 
     def test_unreadable_settings_change_nothing(self):
