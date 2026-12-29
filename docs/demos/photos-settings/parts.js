@@ -10,8 +10,8 @@ const toggle = (on, act, key) => `<button class="switch" data-act="${act}" data-
 const segments = (options, on, act) => `<div class="segments">${options.map(([k, t]) => `<button class="${k === on ? "on" : ""}" data-act="${act}:${k}">${t}</button>`).join("")}</div>`;
 const note = (text, tone = "warn") => `<div class="note ${tone}">${Desk.icon("triangle-alert", 13)}<span>${text}</span></div>`;
 const progress = part => part === undefined ? "" : `<div class="progress ${part < 0 ? "any" : ""}"><i style="width:${part < 0 ? 30 : part}%"></i></div>`;
-// A row: a glyph where it says how something stands, the words, and at its right what changes it; below: what opens in it
-const row = r => `<div class="row ${r.tone || ""} ${r.act ? "opens" : ""}" ${r.act ? `data-act="${r.act}"` : ""}><div class="line">${r.icon ? Desk.icon(r.icon, 19) : ""}<div class="words"><b>${r.title}</b>${r.note ? `<p>${r.note}</p>` : ""}</div>${r.end || ""}</div>${progress(r.part)}${r.below || ""}</div>`;
+// A row: a glyph where it says how something stands, the words, and at its right what changes it; below: what opens in it; glyph: an icon that only way d shows
+const row = r => `<div class="row ${r.tone || ""} ${r.act ? "opens" : ""}" ${r.act ? `data-act="${r.act}"` : ""}><div class="line">${r.icon ? Desk.icon(r.icon, 19) : r.glyph ? `<i class="glyph">${Desk.icon(r.glyph, 19)}</i>` : ""}<div class="words"><b>${r.title}</b>${r.note ? `<p>${r.note}</p>` : ""}</div>${r.end || ""}</div>${progress(r.part)}${r.below || ""}</div>`;
 const group = (...rows) => `<div class="group">${rows.filter(Boolean).join("")}</div>`;
 const heading = t => `<h4>${t}</h4>`;
 const said = t => `<p class="said">${t}</p>`;

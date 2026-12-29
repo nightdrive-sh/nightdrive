@@ -1,7 +1,7 @@
 // The state, Photos' window behind the card, the clicks, the keys and the bottom bar's choices
 "use strict";
 const $ = id => document.getElementById(id), P = new URLSearchParams(location.search), STILL = P.has("still");
-const S = { way: "a", page: "cloud", cloud: "first", apple: "on", width: "1400", sub: "", open: true, notes: true, auto: true, appleAuto: true, limit: 600, set: 600, asking: false,
+const S = { way: "d", page: "cloud", cloud: "first", apple: "on", width: "1400", sub: "", open: true, notes: true, auto: true, appleAuto: true, limit: 600, set: 600, asking: false,
             pick: "", picked: "day", day: "2026-12-27", looking: false, found: false, changing: false, sign: null };
 const fresh = () => ({ busy: "", wrong: "", digits: "", sms: false });
 S.sign = fresh();
@@ -21,14 +21,14 @@ function answer(what) {         // Apple's, in its own time
   });
 }
 const ACTS = {
-  way: v => { calm(); S.way = v; S.sub = ""; S.open = true; }, page: v => { calm(); S.page = v; S.open = true; }, width: v => { S.width = v; }, notes: () => { S.notes = !S.notes; },
-  state: v => { calm(); S[S.page === "cloud" ? "cloud" : "apple"] = v; S.open = true; if (S.way === "c") S.sub = S.page === "cloud" && v !== "error" ? "room" : S.page; if (v === "day") S.day = ""; if (v === "choose") S.day = ""; else S.day = S.day || "2026-12-27"; },
-  sub: v => { calm(); S.sub = v; if (v) S.page = v === "icloud" ? "icloud" : "cloud"; }, close: () => { calm(); S.open = false; }, open: () => { S.open = true; },
+  way: v => { calm(); S.way = v; S.sub = ""; S.open = true; }, page: v => { calm(); S.page = v; if (S.way === "d") S.sub = v; S.open = true; }, width: v => { S.width = v; }, notes: () => { S.notes = !S.notes; },
+  state: v => { calm(); S[S.page === "cloud" ? "cloud" : "apple"] = v; S.open = true; if (S.way === "c" || S.way === "d") S.sub = S.page === "cloud" && v !== "error" && !(S.way === "d" && v === "ok") ? "room" : S.page; if (v === "day") S.day = ""; if (v === "choose") S.day = ""; else S.day = S.day || "2026-12-27"; },
+  sub: v => { calm(); S.sub = v === "overview" ? "" : v; if (S.sub) S.page = v === "icloud" ? "icloud" : "cloud"; }, close: () => { calm(); S.open = false; }, open: () => { S.open = true; },
   auto: () => { S.auto = !S.auto; }, appleAuto: () => { S.appleAuto = !S.appleAuto; }, details: () => toast("Opens Photos Cloud’s details, as now"),
   room: () => { if (S.cloud === "room") { S.cloud = "ok"; S.asking = false; } else if (S.asking) S.asking = false; else ask(); }, ask, roomNo: () => { S.asking = false; },
   roomYes: () => { S.set = S.limit; S.cloud = "room"; S.asking = false; }, less: () => { S.limit = Math.max(20, S.limit - 20); }, more: () => { S.limit += 20; },
   read: () => { S.cloud = "reading"; wait(5000, () => { S.cloud = "ok"; }); },
-  signOpen: () => { calm(); S.apple = "password"; }, signBack: () => { const code = S.apple === "code"; calm(); S.apple = code ? "password" : "out"; }, signOut: () => { calm(); S.apple = "out"; toast("Asks first, as now. Signed out of iCloud"); },
+  signOpen: () => { calm(); S.page = "icloud"; S.sub = "icloud"; S.apple = "password"; }, signBack: () => { const code = S.apple === "code"; calm(); S.apple = code ? "password" : "out"; }, signOut: () => { calm(); S.apple = "out"; toast("Asks first, as now. Signed out of iCloud"); },
   signNext: () => { if (!S.sign.busy && (S.apple === "password" || S.sign.digits.length === 6)) answer("next"); }, sms: () => answer("sms"), show: () => answer("show"),
   fetch: () => { S.apple = "fetching"; wait(5000, () => { S.apple = "on"; }); }, fetchStop: () => { clearTimeout(later); S.apple = "on"; },
   change: () => { S.changing = true; S.pick = S.picked; }, keep: () => calm(), pick: v => { if (v !== S.pick) { clearTimeout(later); Object.assign(S, { pick: v, looking: false, found: false }); if (v === "day" && !S.changing) S.day = ""; } },
@@ -45,12 +45,12 @@ function draw() {
   const html = !S.open ? "" : signing ? signIn() : W.draw(), card = $("card");
   if (card.was !== html) {
     const at = document.activeElement && card.contains(document.activeElement) ? document.activeElement.id : "";
-    card.innerHTML = html; card.was = html;
+    card.innerHTML = html; card.was = html; card.className = W.wide && !signing ? "wide" : "";
     const f = S.sign.busy ? null : S.apple === "code" && signing ? $("code") : signing ? $(at || "password") : S.asking ? $("limit") : null;
     if (f) { f.focus(); if (f.id === "limit" && at !== "limit") f.select(); else if (f.type !== "date") f.setSelectionRange(f.value.length, f.value.length); }
   }
   $("notes").hidden = !S.notes;
-  $("notes").innerHTML = `<h2>${W.name}</h2><p>${W.about}</p>${W.good ? `<h5>For</h5><p>${W.good}</p><h5>Against</h5><p>${W.bad}</p><h5>In all three</h5><p>The limit is asked when making room is turned on, with what would stay and go. Try one under ${FIXED} GB.</p><p>What comes from iCloud has nothing picked ready.</p><p>The sign-in: six boxes for the code, and everything waits while Apple does.</p>` : ""}<h5>The demo</h5><p>The states are in the bottom bar, and the buttons work. Any code but 000000 is right.</p>`;
+  $("notes").innerHTML = `<h2>${W.name}</h2><p>${W.about}</p>${W.good ? `<h5>For</h5><p>${W.good}</p><h5>Against</h5><p>${W.bad}</p><h5>In all of them</h5><p>The limit is asked when making room is turned on, with what would stay and go. Try one under ${FIXED} GB.</p><p>What comes from iCloud has nothing picked ready.</p><p>The sign-in: six boxes for the code, and everything waits while Apple does.</p>` : ""}<h5>The demo</h5><p>The states are in the bottom bar, and the buttons work. Any code but 000000 is right.</p>`;
   const part = (id, options, on) => `<div class="choice">${options.map(([k, t]) => `<button class="${k === on ? "on" : ""}" data-act="${id}:${k}">${t}</button>`).join("")}</div>`;
   Desk.bottom.left.innerHTML = part("way", Object.entries(WAYS).map(([k, v]) => [k, v.name]), S.way) + part("page", TABS, S.page) + part("state", STATES[S.page], S.page === "cloud" ? S.cloud : S.apple) + part("width", [["1400", "1400"], ["420", "420"]], S.width) + part("notes", [["", "Notes"]], S.notes ? "" : null);
 }
@@ -66,6 +66,7 @@ addEventListener("keydown", e => {
   const b = key && $("card").querySelector(`[data-cap="${key}"]:not(:disabled)`);
   if (b) { e.preventDefault(); act(b.dataset.act); } else if (key === "esc") act(S.way === "c" && S.sub ? "sub:" : "close");
   else if (typing) return;
+  else if (e.key.startsWith("Arrow") && S.way === "d") { const all = PAGES.map(p => p[0]), i = all.indexOf(pageD()) + (e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1); if (all[i]) act("sub:" + all[i]); }
   else if (e.key.startsWith("Arrow") && S.way !== "c") act("page:" + (e.key === "ArrowLeft" ? "cloud" : "icloud"));
   else if (key === "v") { const all = Object.keys(WAYS); act("way:" + all[(all.indexOf(S.way) + 1) % all.length]); } else if (key === "n") act("notes");
 });

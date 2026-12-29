@@ -13,12 +13,12 @@ function roomQuestion() {
 const ROOM = "The oldest originals leave this computer and open from the cloud.";
 // Ways a and c: one row, whose right end is what can be done now
 function roomRows() {
-  if (S.cloud === "first") return row({ title: "Make room on this computer", note: `${ROOM} First the whole cloud is read back once, to be sure of every file.`, end: button("Read It Back", "read", "c") });
-  if (S.cloud === "reading") return row({ title: "Make room on this computer", note: "It can be turned on once the cloud has been read back.", end: '<span class="value">34 %</span>' });
-  if (S.cloud === "error") return row({ title: "Make room on this computer", note: "It can be turned on once everything is in the cloud.", end: '<span class="value">Not yet</span>' });
+  if (S.cloud === "first") return row({ glyph: "hard-drive", title: "Make room on this computer", note: `${ROOM} First the whole cloud is read back once, to be sure of every file.`, end: button("Read It Back", "read", "c") });
+  if (S.cloud === "reading") return row({ glyph: "hard-drive", title: "Make room on this computer", note: "It can be turned on once the cloud has been read back.", end: '<span class="value">34 %</span>' });
+  if (S.cloud === "error") return row({ glyph: "hard-drive", title: "Make room on this computer", note: "It can be turned on once everything is in the cloud.", end: '<span class="value">Not yet</span>' });
   const on = S.cloud === "room";
-  return row({ title: "Make room on this computer", note: ROOM, end: toggle(on, "room", "r"), below: S.asking && !on ? roomQuestion() : "" })
-    + (on ? row({ title: `At most ${S.set} GB here`, note: `${HERE} GB now, ${FIXED} GB of it videos and raw files that always stay`, end: S.asking ? "" : button("Change", "ask", "l"), below: S.asking ? roomQuestion() : "" }) : "");
+  return row({ glyph: "hard-drive", title: "Make room on this computer", note: ROOM, end: toggle(on, "room", "r"), below: S.asking && !on ? roomQuestion() : "" })
+    + (on ? row({ glyph: "sliders-horizontal", title: `At most ${S.set} GB here`, note: `${HERE} GB now, ${FIXED} GB of it videos and raw files that always stay`, end: S.asking ? "" : button("Change", "ask", "l"), below: S.asking ? roomQuestion() : "" }) : "");
 }
 // Way b: what has to be done, in its order
 function roomSteps() {
