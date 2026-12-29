@@ -93,6 +93,23 @@ class Settings(unittest.TestCase):
         self.sees(SILENT)
         self.assertEqual(self.kept()["octoprint"], "http://127.0.0.1:1")
 
+    def test_an_address_without_its_beginning(self):
+        # Shown as it was saved, and nothing is left to save; an emptied one comes back
+        self.open(printer=False)
+        self.app.press("Tab", *KEY, "shift+Tab", *self.url.removeprefix("http://"), "Return")
+        self.sees(ANSWERS, self.url)
+        self.app.press("Return", "BackSpace", "Down")
+        self.sees(ANSWERS, self.url)
+
+    def test_another_commands_failure(self):
+        # One that waits in the same queue as a setting is told in the window, not lost
+        self.open()
+        self.app.call("forge", "add", "/none.stl")
+        self.app.press("End", "Left")
+        s = self.app.until(lambda s: any("none.stl" in t for t in s["texts"]))
+        self.assertTrue(any("none.stl" in t for t in s["texts"]), s["texts"])
+        self.assertEqual(self.kept()["guard_sure"], "pause")
+
     def test_a_wrong_key(self):
         self.open()
         self.app.press("Down", "Return", *"wrong", "Return")
@@ -117,6 +134,9 @@ class Settings(unittest.TestCase):
         s = self.app.until(lambda s: any(t.startswith("Quiet hours are two times") for t in s["texts"]))
         self.assertTrue(any(t.startswith("Quiet hours are two times") for t in s["texts"]), s["texts"])
         self.assertEqual(self.kept()["quiet"], "22:00-06:00")
+        # Esc takes the error away with what was typed
+        s = self.app.press("Return", "Escape")
+        self.assertFalse(any(t.startswith("Quiet hours are two times") for t in s["texts"]), s["texts"])
         self.app.press("Return", "BackSpace", "Return")
         self.assertEqual(self.kept()["quiet"], "off")
         self.app.press("Escape")

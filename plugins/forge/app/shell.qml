@@ -21,7 +21,7 @@ ShellRoot {
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
-        Store { id: store; onFailed: text => { if (!settingsPanel.saving && !materialPanel.saving) toast.show(text, { danger: true }) } }    // the panel says its own
+        Store { id: store; onFailed: text => { if (!materialPanel.saving) toast.show(text, { danger: true }) } }    // the panel says its own
         Draft { id: draft; store: store }
         Form { id: form; store: store }
         Actions { id: actions; app: win; store: store; toast: toast; prompt: namePanel; stopper: stopPanel }

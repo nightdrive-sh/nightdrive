@@ -147,15 +147,15 @@ Item {
     function readMaterials() { materialsCli.run(["materials", "--json"], d => { if (d) store.materials = d }) }
 
     // --- Changing: then gets the command's answer; a failure comes out as failed, in the command's own words; input
-    // goes to its stdin (the API key) ---
+    // goes to its stdin (the API key); own: true when otherwise says the failure itself, so it isn't told twice ---
     signal failed(string text)
     readonly property bool busy: changer.job !== null
     // --json goes before a "--", after which every word is a positional value: a name that starts with "-" (#4790)
-    function act(args, then, otherwise, input) {
+    function act(args, then, otherwise, input, own) {
         const end = args.indexOf("--")
         const words = end < 0 ? args.concat(["--json"]) : args.slice(0, end).concat(["--json"], args.slice(end))
         changer.run(words, (d, error) => {
-            if (error) { failed(clean(error)); if (otherwise) otherwise() }
+            if (error) { if (!own || !own()) failed(clean(error)); if (otherwise) otherwise(clean(error)) }
             else if (then) then(d)
             refresh()
         }, input)
