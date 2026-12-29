@@ -15,29 +15,34 @@ export const map = { view: null, light: localStorage.getItem(LIGHT) === "1", fai
 
 // tiles.openfreemap.org/planet/20261216_001001_pt/14/9331/4737.pbf: the version, and the tile
 const TILE = /\/planet\/([^/]+)\/(\d+\/\d+\/\d+)\.pbf$/;
-// The map asks for one tile for two of its zooms at once: one request does for both, and stops when neither wants it
+// The map asks for one tile for two of its zooms at once: one request does for both, and stops when neither wants it.
+// It is there until its answer is kept, not only until it comes: one who looked for the tile just before that found none,
+// and would fetch it again (#6133)
 const going = new Map();
-function once(url, signal) {
+function once(url, signal, keeping) {
   let g = going.get(url);
   if (!g) {
-    const end = new AbortController();
-    g = { end, wanted: 0 };
-    g.answer = request(url, { signal: end.signal }).finally(() => { if (going.get(url) === g) going.delete(url); });
+    const end = new AbortController(), forget = () => { if (going.get(url) === g) going.delete(url); };
+    g = { end, forget, wanted: 0, came: false };
+    g.answer = request(url, { signal: end.signal });
+    g.answer.then(async r => {
+      g.came = true;
+      if (good(r)) await keeping(r);
+      forget();
+    });
     going.set(url, g);
   }
   g.wanted++;
-  signal.addEventListener("abort", () => { if (!--g.wanted) { going.delete(url); g.end.abort(); } }, { once: true });
+  signal.addEventListener("abort", () => { if (!--g.wanted && !g.came) { g.forget(); g.end.abort(); } }, { once: true });
   return g.answer;
 }
+const good = r => r.status === 200 || r.status === 204;
 async function fetched({ url, type, fresh = false }, end) {
   const from = url.replace(/^kept:/, "https:"), m = TILE.exec(from), key = m ? m[2] : from;
   const old = await kept("tiles", key);
   if (old && !fresh && (m ? old.version === m[1] : Date.now() - old.at < VERSION_MS)) return given(old.data, type);
-  const r = await once(from, end.signal);
-  if (r.status === 200 || r.status === 204) {
-    keep("tiles", key, r.body, m ? { version: m[1] } : {});
-    return given(r.body.slice(0), type);         // a copy: the map hands it on to its worker, which empties it here
-  }
+  const r = await once(from, end.signal, r => keep("tiles", key, r.body, m ? { version: m[1] } : {}));
+  if (good(r)) return given(r.body.slice(0), type);         // a copy: the map hands it on to its worker, which empties it here
   if (old) return given(old.data, type);
   throw Object.assign(new Error(r.status ? `The map service returned an error (${r.status}).` : "Can't connect to the map service."), { status: r.status });
 }

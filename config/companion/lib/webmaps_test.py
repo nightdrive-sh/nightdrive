@@ -19,6 +19,14 @@ HARBOUR = {"id": "N9", "name": "Test Harbour", "kind": "Ferry terminal", "glyph"
 
 
 DRIVE = r"""
+// The tiles kept, one for each fetched to its end; over the page's loads, so not in a variable of its own
+await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `if (window === top) {
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (row) {
+    if (this.name === "tiles") localStorage.setItem("test.tiles", JSON.stringify([...JSON.parse(localStorage.getItem("test.tiles") || "[]"), row.key]));
+    return put.call(this, row);
+  };
+}` });
 await open();
 out.tile = await until(`/2 places/.test(document.querySelector('[data-tile="maps"] .tile-state')?.textContent || "")`);
 out.early = await ev(`performance.getEntriesByType("resource").filter(r => /\\/maps\\/|openfreemap|photon|nominatim/.test(r.name)).length + document.querySelectorAll("iframe").length`);
@@ -129,6 +137,7 @@ out.left = await until(`!document.querySelector(".detail.maps")`);
 await click('[data-tile="maps"]');
 await sleep(1200);
 out.again = await until(`document.querySelectorAll(".mv-map .mark").length === 4 && !!document.querySelector(".mv-map canvas")`);
+out.tiles = await ev(`localStorage.getItem("test.tiles")`);
 """
 
 
@@ -190,8 +199,10 @@ class MapsPageTest(MapsPage):
             self.assertNotIn("Cookie", heads)
         self.assertEqual(1, sum(p.startswith("/lookup") for _, p, _ in Service.asked), "a place's details are kept")
         self.assertEqual(3, sum(h == SEARCH for h, _, _ in Service.asked), "one search for each of the three times typed")
-        tiles = [p for _, p, _ in Service.asked if p.endswith(".pbf")]
-        self.assertEqual(len(tiles), len(set(tiles)), "a tile was fetched again")
+        # Not by what the service was asked: a tile the map stopped asking for, as it moved on, is rightly asked for again (#6133)
+        tiles = [t for t in json.loads(s["tiles"]) if not t.startswith("https:")]
+        self.assertTrue(tiles, "no tile was kept")
+        self.assertEqual(sorted(set(tiles)), sorted(tiles), "a tile was fetched again")
 
     def test_ipad_landscape(self):
         self.check(*self.drive(1180, 820), True)
