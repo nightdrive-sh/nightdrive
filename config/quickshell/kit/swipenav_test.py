@@ -67,6 +67,8 @@ ShellRoot {
     }
     property var sw: null
     property double clock: 1000
+    // What was left for after the event, run now: a callLater of the same function goes with it
+    function flush() { tc.wait(0) }
     // steps: [n, px, py] runs of events 10 ms apart. Gives the step made, whether the events were taken, and the arrow
     function gesture(steps, x, y, every, liftAfter) {
         const from = at
@@ -75,6 +77,8 @@ ShellRoot {
         const r = { gone: sw.gone, ready: sw.ready, way: sw.way, first: took[0], last: took[took.length - 1] }
         clock += liftAfter ?? 5
         sw.lift(clock)
+        r.inside = at - from        // while Qt still hands the lift on: nothing may go yet
+        flush()
         r.step = at - from
         at = 5
         clock += 1000
@@ -111,7 +115,7 @@ ShellRoot {
             // Off, midway too
             for (let i = 0; i < 12; i++) sw.feed(clock += 10, 10, 0, 300, 200)
             nav.enabled = false
-            sw.lift(clock + 5)
+            sw.lift(clock + 5); root.flush()
             out.offMidway = root.at - 5
             nav.enabled = true
             nav.swipe = false; out.swipeOff = sw.enabled; nav.swipe = true
@@ -168,6 +172,10 @@ class SwipeNavTest(unittest.TestCase):
 
     def test_one_swipe_is_one_step(self):
         self.steps(long=-1)
+
+    def test_the_step_waits_for_the_event_to_end(self):
+        # A step in the middle of the wheel's delivery destroyed items Qt had yet to give it to: Tasks crashed
+        self.assertEqual([self.r[k]["inside"] for k in ("back", "forward", "flick")], [0, 0, 0])
 
     def test_far_or_fast_enough(self):
         self.steps(flick=-1, slowShort=0, returned=0)

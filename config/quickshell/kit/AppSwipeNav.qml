@@ -72,16 +72,23 @@ MouseArea {
         }
         return way !== 0
     }
-    // The fingers lifted at `now`
+    // The fingers lifted at `now`. The step comes once Qt is done with the event: it goes on from here to what is under
+    // the pointer, by a list of items made before, and a page left at once took its rows from that list (Tasks crashed)
     function lift(now) {
         const to = way, fires = to !== 0 && can(to) && Swipe.decide(dx, Swipe.speedAt(samples, now)) === to
         reset()
         if (!fires) return
         mark.went()
+        Qt.callLater(step, to)
+    }
+    // What was there to go to may be gone by now, or a panel open over the window
+    function step(to) {
+        if (!enabled || !can(to)) return
         if (to < 0) nav.back(); else nav.forward()
     }
 
-    onWheel: e => {
+    onWheel: e => take(e)
+    function take(e) {
         const now = Date.now()
         // The lift goes on too: a Flickable that had the first pixels would be left mid-scroll without it
         e.accepted = false
