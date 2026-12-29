@@ -17,7 +17,7 @@ from mailplace import THREADS  # noqa: E402
 class Place(mailplace.Place, placeapp.Case):
     def test_a_search_in_every_folder(self):
         self.start()
-        until(lambda: self.m.js("win.folders.length") > 6)
+        self.folders_read()
         self.m.js('win.pickAccount(0); win.search.text = "subject:Offers"; win.searchAgain(); 0')
         self.assertTrue(until(lambda: self.read()["rows"] == THREADS), self.read())
         self.m.js("win.open(20); 0")

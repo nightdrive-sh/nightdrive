@@ -70,9 +70,14 @@ class Place(placeapp.Base):
     def there(self, now):
         return now.get("title") == self.folder and now["rows"] == THREADS and now["shown"]
 
+    def folders_read(self):
+        """The account's own folders are known. Not by win.folders: Mail starts with every account's mail, where it never
+        has them, and a wait for that ran to its ceiling in each test, 60 s, unsaid (#6215)"""
+        self.assertTrue(until(lambda: self.m.js(f'(win.sorter.byAccount.one || []).includes("{self.folder}")')), self.log())
+
     def went(self):
         self.start()
-        until(lambda: self.m.js("win.folders.length") > 6)
+        self.folders_read()
         self.ipc("go")
         self.assertTrue(until(lambda: self.there(self.read())), f"{self.read()}\n{self.log()}")
         self.m.js("win.open(20); 0")
