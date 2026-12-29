@@ -116,6 +116,17 @@ ANEW = """
         ["", () => sh("sleep 1; mv '%(dir)s3' '%(dir)s'")],
         ["more|other", () => sh("rm '%(dir)s/other'")],
 """ + END % "more"
+# Into the folder from one that listing.py lists (a name not UTF-8 here, a network drive's as a rule); then many go at
+# once, one comes, one is written in place, and the rest go
+AFTER_HELPER = """
+        ["odd", () => f.path = "%(dir)s"],
+        ["1|2|3|4|5|kept", () => sh("cd '%(dir)s'; rm 1 2 3 4 5")],
+        ["kept", () => sh("touch '%(dir)s/new'")],
+        ["kept|new", () => { f.path = "%(raw)s" }],
+        ["odd", () => f.path = "%(dir)s"],
+        ["kept|new", () => sh("rm '%(dir)s/kept'")],
+        ["new", () => sh("rm '%(dir)s/new'")],
+""" + END % ""
 IN_NAMESPACE = ["unshare", "-Urm", "sh", "-ec", 'touch "$0/under"; mount -t tmpfs none "$0"; touch "$0/old"; exec "$@"']
 
 
@@ -170,6 +181,16 @@ class Missed(unittest.TestCase):
         folder.mkdir()
         (folder / "old").touch()
         self.said(STEPS % {"first": folder, "steps": ANEW % {"dir": folder}})
+
+    def test_a_folder_entered_from_one_the_helper_lists(self):
+        folder, raw = self.tmp / "d", os.fsencode(self.tmp) + b"/r\xe4"
+        folder.mkdir()
+        os.mkdir(raw)
+        Path(os.fsdecode(raw), "odd").touch()
+        for n in (*"12345", "kept"):
+            (folder / n).touch()
+        in_js = f"{self.tmp}/r\\udce4"
+        self.said(STEPS % {"first": in_js, "steps": AFTER_HELPER % {"dir": folder, "raw": in_js}})
 
 
 if __name__ == "__main__":

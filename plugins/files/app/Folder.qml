@@ -32,7 +32,11 @@ Item {
     property bool slow: false
     onWaitingChanged: if (waiting) rebuild()     // the folder before's rows aren't this one's
     Timer { interval: 1500; running: root.drive !== "" && !root.ready; onRunningChanged: if (running) root.slow = false; onTriggered: root.slow = true }
-    readonly property bool ready: raw ? extraPath === path : model.status === FolderListModel.Ready
+    readonly property bool ready: isReady()
+    // Asked anew where the model's own signal is answered: ready is told of it after that, once raw has been true and is
+    // not any more (its binding is then the last to listen). In a folder entered from a network drive's, rebuild() took
+    // each read just ended for one still going on, and the list never changed again (#6221)
+    function isReady() { return raw ? extraPath === path : model.status === FolderListModel.Ready }
     readonly property bool loading: (raw ? !ready : model.status === FolderListModel.Loading || missing() && extraPath !== path) || later.running
     // The folder isn't there (deleted, its disk unmounted): no rows, and EmptyNote says so
     readonly property bool gone: path !== "" && extraPath === path && !there
@@ -115,7 +119,7 @@ Item {
         helper = null
         due = false
         if (old) { if (old.running) old.running = false; else old.destroy() }
-        if (extraPath !== path) { extra = []; extraPath = ""; unmatched = {} }
+        if (extraPath !== path) { extra = []; extraPath = ""; unmatched = {}; recheck.stop() }
         if (!path) return
         // byHelper here, not raw: in onPathChanged that binding still has the folder before's value (found in review)
         const all = byHelper(path)
@@ -162,25 +166,39 @@ Item {
     // comes just as its thread ends a read: Qt's dirChanged() wakes it, but it isn't waiting yet, and nothing says that
     // a read is due. Sixteen pictures trashed at once stayed in the list until Files was closed (#6176). A read asked
     // for with its sort isn't lost. Only the model: list() would start the helper that says so again. What comes before
-    // the rows are read waits in unmatched; each is compared once, so a drive that gives odd times, or a kind of file
-    // the model doesn't list (a broken link), can't go round and round
+    // the rows are read waits in unmatched, and stays there until the rows have it so, whatever became of the read asked
+    // for (#6221). Three reads at most, further and further apart: a drive that gives odd times, or a kind of file the
+    // model doesn't list (a broken link), can't go round and round
     property var unmatched: ({})            // name → listing.py's row, or { gone: true }
+    property int asked: 0                   // reads asked for since the last told
     function told(files) {
         for (const f of files) unmatched[f.name] = f
-        if (ready && readPath === path && !later.running) matchTold()
+        asked = 0
+        recheck.stop()
+        if (isReady() && readPath === path && !later.running) matchTold()
     }
+    // Built anew from the model, not only compared: its rows may be right and the list not. Still reading: rebuild()
+    // compares once it is through
+    Timer { id: recheck; onTriggered: if (Object.keys(root.unmatched).length) root.rebuild() }
     function matchTold() {
-        const names = Object.keys(unmatched).filter(n => showHidden || !n.startsWith("."))
+        const names = raw ? [] : Object.keys(unmatched).filter(n => showHidden || !n.startsWith("."))
         const have = {}
         if (names.length) for (const r of all) if (unmatched[r.name]) have[r.name] = r
-        const stale = names.some(n => {
+        const stale = names.filter(n => {
             const f = unmatched[n], r = have[n]
             if (!r || f.gone) return !r !== !!f.gone
             // A folder's time says nothing here: it changes with what is in it. 1 ms: Python's and Qt's rounding
             return f.dir !== r.dir || !r.dir && (f.size !== r.size || Math.abs(f.modified - r.modified) > 1)
         })
-        unmatched = {}
-        if (stale) readModel()
+        const left = {}
+        for (const n of stale) left[n] = unmatched[n]
+        unmatched = left
+        if (!stale.length) { recheck.stop(); return }
+        if (recheck.running) return             // a read is on its way
+        if (asked === 3) { unmatched = {}; return }
+        recheck.interval = [300, 1000, 3000][asked++]
+        recheck.start()
+        readModel()
     }
     // Rows come and go one by one as a folder is read: one rebuild for the lot
     Timer { id: later; interval: 40; onTriggered: root.rebuild() }
@@ -207,7 +225,7 @@ Item {
     property string readPath: ""
     function rebuild() {
         if (later.running) later.stop()
-        const known = gone || ready && !missing()
+        const known = gone || isReady() && !missing()
         if (!known && readPath === path && rows.length) return
         readPath = known ? path : ""
         const out = []

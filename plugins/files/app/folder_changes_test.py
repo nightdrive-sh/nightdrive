@@ -85,6 +85,14 @@ class Changes(draftapp.Base):
         rest = ["notes.txt", "political.zip"]
         self.open()
         self.ipc("view", view)
+        # By way of a folder that listing.py lists (a # in its name; a network drive's is one too): the list of the next
+        # one never changed again (#6221)
+        odd = self.home / "Odd #1"
+        odd.mkdir()
+        (odd / "one").touch()
+        self.ipc("to", str(odd))
+        self.lists("one")
+        self.ipc("to", str(self.dir))
         self.lists(*PICTURES, *rest)
         self.ipc("trash", "|".join(PICTURES))
         self.lists(*rest)
