@@ -121,7 +121,12 @@ class InstallTest(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("git") and shutil.which("tar"), "needs git and tar")
     def test_on_then_off(self):
-        self.assertEqual(install.on("jari@hub", ssh=self.machine), 0)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(install.on("jari@hub", ssh=self.machine), 0)
+        self.assertRegex(out.getvalue(), r"\nAsk Claude runs on the Hub's machine at https://\S+\. nightdrive hub setup "
+                         r"jari@hub ask off removes it\.\n\nNightdrive is now syncing your app data with the Hub\. "
+                         r"It may take a while\.\n\Z")
         base = self.home / install.BASE
         self.assertTrue((base / "src/config/hub/ask/server.py").is_file(), "the code is copied")
         self.assertTrue((base / "token-set").is_file())

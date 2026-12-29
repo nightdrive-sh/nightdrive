@@ -315,7 +315,7 @@ def on(target, limit=30, again=False, ssh=None):
             return 1
         print("\nAsk Claude runs on the Hub's machine at %s. nightdrive hub setup %s ask off removes it." %
               (url, target))
-        print("Its first sync with the Hub goes on there: with much data, the first answers may say it isn't done yet.")
+        print("\nNightdrive is now syncing your app data with the Hub. It may take a while.")
         return 0
     finally:
         ssh.close()
