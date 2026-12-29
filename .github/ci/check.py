@@ -9,6 +9,8 @@
   check.py --test FILE…       only these test files, as the whole run has them: the way to run one by hand
   check.py --tests-only --shard 1/3 --limit 600
                               a third of the test files, ended after 600 s naming those still running: CI's jobs
+  check.py --tests-only --retry --since "SHA…" --report FILE
+                              a failed file gets a second try, and FILE what summary.py shows (tests.py, #6211): CI's too
   check.py --update-baseline  write the shellcheck findings there are now as the baseline
 
 Shellcheck runs at severity warning against a baseline (shellcheck-baseline.txt): the findings that were there when
@@ -152,6 +154,13 @@ def shard(text):
     return n, of
 
 
+def write_report(path, part, report, ok):
+    """What this part of the run found, for the summary of them all (summary.py)."""
+    if path:
+        with open(path, "w") as fh:
+            json.dump({**report, "part": part, "ok": ok}, fh)
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)   # in order with gitleaks' own lines, and kept when a run is cut short
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -162,17 +171,26 @@ def main():
     ap.add_argument("--test", nargs="+", metavar="FILE", help="run only these *_test.py files")
     ap.add_argument("--shard", type=shard, metavar="N/OF", help="only the Nth of OF shares of the test files")
     ap.add_argument("--limit", type=int, metavar="SECONDS", help="end the tests after this long, saying what was running")
+    ap.add_argument("--retry", action="store_true", help="a failed test file runs once more by itself")
+    ap.add_argument("--since", type=str.split, metavar="SHAS", help="a test changed since the nearest of these commits "
+                    "may not need its second try")
+    ap.add_argument("--report", metavar="FILE", help="write the findings there as JSON, for summary.py")
+    ap.add_argument("--part", default="", help="this part's name in the report")
     args = ap.parse_args()
+    report = {"problems": []}
+    how = {"shard": args.shard, "limit": args.limit, "retry": args.retry, "since": args.since, "report": report}
     if args.test:
         only = [os.path.relpath(os.path.abspath(f), ROOT) for f in args.test]
         return 1 if tests.run(ROOT, only=only) else 0
     if args.tests_only:
-        return 1 if tests.run(ROOT, shard=args.shard, limit=args.limit) else 0
+        bad = tests.run(ROOT, **how)
+        write_report(args.report, args.part, report, not bad)
+        return 1 if bad else 0
     if not shutil.which("shellcheck"):
         sys.exit("shellcheck is not installed (sudo dnf install ShellCheck)")
 
     sh, py = tracked_scripts()
-    bad = bash_syntax(sh) + python_syntax(py)
+    checks = {"syntax": bash_syntax(sh) + python_syntax(py), "shellcheck": 0}
 
     comments = shellcheck(sh)
     found = collections.Counter((c["file"], f"SC{c['code']}") for c in comments)
@@ -188,17 +206,20 @@ def main():
             for c in comments:
                 if (c["file"], f"SC{c['code']}") == key:
                     print(f"  {f}:{c['line']}: {c['message']}")
-            bad += 1
+            checks["shellcheck"] += 1
     fixed = sum(base[k] - found[k] for k in base if found[k] < base[k])
     if fixed:
         print(f"shellcheck: {fixed} baseline findings are gone: run --update-baseline to keep them out")
 
-    bad += plugin_check()
-    bad += guard_try()
+    checks["plugin check"] = plugin_check()
+    checks["the tests' guard"] = guard_try()
     if args.secrets:
-        bad += secrets()
+        checks["secrets (gitleaks)"] = secrets()
+    report["problems"] += [name for name, n in checks.items() if n]
+    bad = sum(checks.values())
     if not args.no_tests:
-        bad += tests.run(ROOT, shard=args.shard, limit=args.limit)
+        bad += tests.run(ROOT, **how)
+    write_report(args.report, args.part, report, not bad)
     print(f"{len(sh)} shell and {len(py)} Python scripts: " + ("ok" if not bad else f"{bad} problems"))
     return 1 if bad else 0
 

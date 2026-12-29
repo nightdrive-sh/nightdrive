@@ -13,6 +13,10 @@ save valid, then check:
   A shellcheck warning not in its baseline fails it: fix it, or add a `# shellcheck disable=SCxxxx` with the reason. A
   made-up key in a test goes in `.gitleaks.toml`'s list of them (a test file isn't skipped); another harmless line ends in `gitleaks:allow (why)`,
   before it is pushed; one already pushed has its fingerprint in `.gitleaksignore` (landing changes a commit's id).
+- In CI a failed test file runs once more by itself (#6211): one that passes then is *unsteady*, named on the run's summary page
+  (`summary.py`; also in the `check` job's log), and the run stays green unless the push brought or changed that test. Whoever
+  reads the run makes each unsteady one a bug (`tasks_add`) and looks for the fault in the product first, as it often was there;
+  `.github/ci/history.py [--runs N]` lists how often each test has failed and whether the same code passed.
 - No test reaches the user's signal bus, where a signal sets off their rules (#3816). Run a test only through
   `check.py --test FILE`, never as `python3 FILE`: by hand it has the desktop's `XDG_RUNTIME_DIR`, and so the bus.
   Checking that it fails on the old code too (in a worktree of HEAD): unsetting `DBUS_SESSION_BUS_ADDRESS` isn't enough,

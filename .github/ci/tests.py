@@ -14,6 +14,10 @@ emit.sock there, and a sender given a bare environment (no XDG_RUNTIME_DIR) send
 /run/user/UID. bus_isolation_test.py holds both. Nor the user's files, disks, session or processes (#6177): each runs in
 guard.py's file system, where none of them is; with no guard to be had, no test runs. Run a single test through `check.py --test FILE`, not by hand: by
 hand it has the desktop's XDG_RUNTIME_DIR, and its signals reach the user's bus and set off their rules.
+
+In CI (--retry) a file that failed runs once more by itself after the rest (#6211): with 1,400 files, one that fails once
+in a thousand runs made 7 runs in 10 red. One that passes then is unsteady: named, with its first failure, and the run
+stays green, unless the push itself brought or changed that test. It is still a fault to look into, often the product's.
 """
 import concurrent.futures
 import contextlib
@@ -203,9 +207,24 @@ class Cut(Exception):
     """The run ends before its tests: its time limit, or a signal."""
 
 
-def run_files(root, todo, jobs, deadline):
+def changed_since(root, commits):
+    """The test files that differ from the nearest of these commits HEAD comes from: the last one CI ran to its end, not
+    the push's own start, as a run cancelled by the next push has tried none of its tests. None when it has none of them."""
+    git = ["git", "-C", root]
+    known = set(commits)
+    log = subprocess.run([*git, "rev-list", "--topo-order", "HEAD"], capture_output=True, text=True)
+    base = next((c for c in log.stdout.split() if c in known), None)
+    if not base:
+        return None
+    out = subprocess.run([*git, "diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--", "*_test.py"],
+                         capture_output=True, check=True).stdout
+    return set(out.decode().split("\0")) - {""}
+
+
+def run_files(root, todo, jobs, deadline, again=""):
     """Run the files side by side and say each one's result as it ends. Returns the results, and the files that were
-    running when the run was cut short (by the deadline or a signal), none when it wasn't."""
+    running when the run was cut short (by the deadline or a signal), none when it wasn't. again marks the lines of a
+    second try, so that whoever reads the log (shares.py, history.py) doesn't take one for the first."""
     running, results, cut = Running(), [], []
     signals = []   # only noted: an exception raised by a handler can land inside a lock of the pool's and break it
     with on_signals(lambda number, _: signals.append(number)):
@@ -218,7 +237,7 @@ def run_files(root, todo, jobs, deadline):
                 for future in done:
                     f, ok, seconds, summary, _, out = result = future.result()
                     results.append(result)
-                    say(f"test: {'ok  ' if ok else 'FAIL'} {f} ({summary}, {seconds:.1f} s)")
+                    say(f"test: {again}{'ok  ' if ok else 'FAIL'} {f} ({summary}, {seconds:.1f} s)")
                     if not ok:
                         say(telling(out, 60))
                 if left and signals:
@@ -242,20 +261,25 @@ def run_files(root, todo, jobs, deadline):
     return results, [f for f, _, _ in cut]
 
 
-def run(root, jobs=None, only=None, shard=None, limit=None):
+def run(root, jobs=None, only=None, shard=None, limit=None, retry=False, since=None, report=None):
     """Run every test file (or only those, paths relative to root), report each as it ends, and return the number that
     failed. shard (n, of) takes the nth of so many shares, for CI's jobs side by side; limit ends the run after that many
-    seconds, saying what was running."""
+    seconds, saying what was running. retry gives a failed file its second try; since is the commits changed_since takes.
+    report, a dict, gets what summary.py shows of the run."""
     start = time.monotonic()
+    report = {} if report is None else report
+    problems = report.setdefault("problems", [])
     try:
         guard.check(os.path.realpath(root))
     except guard.Refused as e:
         say(f"test: no test was run: {e} (.github/ci/guard.py)")
+        problems.append(f"no test was run: {e}")
         return 1
     files = tracked = discover(root)
     for f in SKIP:
         if f not in tracked:
             say(f"test: SKIP lists {f}, which is no longer tracked: remove it there")
+            problems.append(f"SKIP in tests.py lists {f}, which is no longer tracked")
     if only:
         missing = [f for f in only if f not in tracked]
         for f in missing:
@@ -275,6 +299,17 @@ def run(root, jobs=None, only=None, shard=None, limit=None):
         if part and (part is light or len(results) == len(light)):      # not after a run cut short
             more, cut = run_files(root, part, jobs or min(8, len(os.sched_getaffinity(0))), limit and start + limit)
             results += more
+    first = {r[0]: r for r in results if not r[1]}
+    second, cut_again = {}, []
+    if retry and first and len(results) == len(todo):      # not after a run cut short: it is red, and out of time
+        say(f"test: {len(first)} failed, each once more by itself:")
+        more, cut_again = run_files(root, sorted(first), 1, limit and start + limit, "again ")
+        second = {r[0]: r for r in more}
+    unsteady = sorted(f for f, r in second.items() if r[1])
+    changed = changed_since(root, since) if unsteady and since is not None else set()
+    if changed is None:
+        say("test: what the push changed isn't known, so no test that is unsteady passes")
+        changed = set(unsteady)
     for f in sorted(SKIP):
         if f in files:
             say(f"test: skip {f}: {SKIP[f]}")
@@ -282,15 +317,25 @@ def run(root, jobs=None, only=None, shard=None, limit=None):
         say("test: the slowest:")
         for f, _, seconds, _, _, _ in sorted(results, key=lambda r: -r[2])[:SLOWEST]:
             say(f"  {seconds:6.1f} s  {f}")
-    failed = sorted(r[0] for r in results if not r[1])
-    if failed and len(results) > 1:   # their output is above, where each ended
+    failed = sorted(set(first) - set(unsteady))
+    if failed and (len(results) > 1 or cut_again):   # their output is above, where each ended
         say("test: failed (the output is at its FAIL line above):")
         for f in failed:
-            say(f"  {f}")
+            say(f"  {f}" + (" (its second try was cut short)" if f in cut_again else ""))
+    if unsteady:
+        say("test: unsteady, failed and then passed by itself (the output is at its FAIL line above):")
+        for f in unsteady:
+            say(f"  {f}" + (": new or changed in this push, so the run is red" if f in changed else ""))
     say(f"test: {len(results) - len(failed)} of {len(todo)} files passed, {sum(r[4] for r in results)} tests skipped by "
         f"their own check, {len(set(SKIP) & set(files))} files left out by SKIP ({time.monotonic() - start:.0f} s)")
     unrun = len(todo) - len(results)
     if unrun:
         say(f"test: {unrun} files have no result, as the run was cut short: {', '.join(cut) or 'none'} running, "
             f"{unrun - len(cut)} not begun")
-    return len(failed) + unrun + sum(1 for f in SKIP if f not in tracked)
+
+    def told(f):
+        return {"file": f, "output": telling(first[f][5], 60)}
+    report.update(files=len(todo), cut=cut, unbegun=unrun - len(cut),
+                  failed=[{**told(f), "tries": 2 if f in second else 1} for f in failed],
+                  unsteady=[{**told(f), "changed": f in changed} for f in unsteady])
+    return len(failed) + sum(f in changed for f in unsteady) + unrun + sum(1 for f in SKIP if f not in tracked)
