@@ -45,7 +45,8 @@ set -euo pipefail
 kver=$(ls /lib/modules | sort -V | tail -1)
 dir=/usr/share/plymouth/themes/nightdrive
 if [[ -d /theme ]]; then cp -r /theme "$dir"; else /repo/config/splash/install.sh theme "$dir" $SCREEN; fi
-printf '[Daemon]\nDeviceScale=1\nTheme=nightdrive\n' >/etc/plymouth/plymouthd.conf
+printf '[Daemon]\nDeviceScale=1\n' >/etc/plymouth/plymouthd.conf
+plymouth-set-default-theme nightdrive
 echo 'root:nightdrive' | chpasswd
 echo 'KEYMAP=us' >/etc/vconsole.conf
 : >/etc/fstab
