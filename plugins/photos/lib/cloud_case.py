@@ -217,7 +217,11 @@ class Case(unittest.TestCase):
 
 class Server:
     """rclone's own SFTP server over a folder: a remote that can go away in the middle, and that counts checksums itself as a
-    Storage Box does"""
+    Storage Box does.
+
+    slow: its --bwlimit, until hurry(). What it has taken in counts as sent, also before the limit lets it through: without its
+    buffer (16 MiB a file) that is some 2 MiB a file, and the 4 MiB of the limit that it saves up while it idles. A copy is
+    slow only when it is well over these (#6247)"""
 
     def __init__(self, case, slow=None, more=""):
         self.case, self.slow, self.process = case, slow, None
@@ -234,7 +238,8 @@ class Server:
         self.start()
 
     def start(self):
-        more = [f"--bwlimit={self.slow}"] if self.slow else []
+        # It writes a file in order, and a piece that comes before its turn fails after --vfs-write-wait: 1 s, too short here
+        more = [f"--bwlimit={self.slow}", "--buffer-size=0", "--vfs-write-wait=5m"] if self.slow else []
         self.process = subprocess.Popen(
             [REAL, "serve", *self.command, f"--addr=127.0.0.1:{self.port}", *more], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end = time.monotonic() + 20
@@ -243,6 +248,10 @@ class Server:
                 return
             time.sleep(0.05)
         raise AssertionError(f"rclone serve {self.command[0]} doesn't answer")
+
+    def hurry(self):
+        """No limit from here on (rclone's own signal for it)"""
+        self.process.send_signal(signal.SIGUSR2)
 
     def stop(self):
         if self.process:

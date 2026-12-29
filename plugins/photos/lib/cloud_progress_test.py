@@ -3,57 +3,60 @@ import json
 import os
 import signal
 import sys
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "config/quickshell/kit"))
 import library  # noqa: E402
 from cloud import Stop, conf, progress, state, units  # noqa: E402
 from cloud_case import Case, Server  # noqa: E402
+from waituntil import until  # noqa: E402
+
+SIZE = 6_000_000        # of each of three files: together well over what a slow Server lets through at once
 
 
 class Progress(Case):
-    def test_a_copy_tells_how_far_it_is(self):
+    def slow_upload(self):
+        """An upload begun that takes minutes, unless the server is told to hurry: (the server, the cloud's id)"""
         for n in range(3):
-            self.add(f"{n}.mov", os.urandom(2_000_000))
-        Server(self, slow="1M")
+            self.add(f"{n}.mov", os.urandom(SIZE))
+        server = Server(self, slow="100k")
         self.set_up("box:")
         self.photos("start", "upload")
-        id_, seen = conf.get(str(self.top))["id"], []
-        end = time.monotonic() + 40
-        while time.monotonic() < end and not (seen and progress.read(id_) is None):
+        return server, conf.get(str(self.top))["id"]
+
+    def test_a_copy_tells_how_far_it_is(self):
+        server, id_ = self.slow_upload()
+        seen = []
+
+        def look():
             got = progress.read(id_)
-            if got and got != (seen or [None])[-1]:
+            if got and got not in seen[-1:]:
                 seen.append(got)
-            time.sleep(0.1)
-        between = [g["bytes"] for g in seen if 0 < g.get("bytes", 0) < 6_000_000]
-        self.assertTrue(between, seen)
-        self.assertEqual(between, sorted(between))
-        self.assertEqual({(g["of"], g["all"]) for g in seen if "of" in g}, {(3, 6_000_000)})
+            return got
+
+        def between():
+            return [g["bytes"] for g in seen if 0 < g.get("bytes", 0) < 3 * SIZE]
+        until(lambda: look() and len(between()) > 1, "two looks at a copy half way", said=lambda: str(seen))
+        server.hurry()
+        until(lambda: not look(), "the upload's end", said=lambda: str(seen))
+        self.assertEqual(between(), sorted(between()))
+        self.assertEqual({(g["of"], g["all"]) for g in seen if "of" in g}, {(3, 3 * SIZE)})
         self.assertEqual(self.photos("status")["cloud"]["count"], 3)
 
     def test_sending_turned_off_ends_a_run_and_the_next_goes_on(self):
-        for n in range(3):
-            self.add(f"{n}.mov", os.urandom(2_000_000))
-        Server(self, slow="500k")
-        self.set_up("box:")
-        self.photos("start", "upload")
-        id_, end = conf.get(str(self.top))["id"], time.monotonic() + 20
-        while not (progress.read(id_) or {}).get("bytes"):
-            self.assertLess(time.monotonic(), end)
-            time.sleep(0.1)
+        server, id_ = self.slow_upload()
+        until(lambda: (progress.read(id_) or {}).get("bytes"), "a copy on its way")
         self.photos("start", "upload")                                              # it is on its way already
         self.assertIn("at work", self.photos("start", "verify", ok=False)["error"]["text"])
         self.photos("auto", "off")
-        while state.running(id_):
-            self.assertLess(time.monotonic(), end)
-            time.sleep(0.1)
+        until(lambda: not state.running(id_), "the run's end")
         self.assertEqual(self.photos("status")["now"], None)
+        server.hurry()
         # rclone's server still has the beginnings open for a moment, and won't have them moved: a later run's work
-        while self.photos("upload")["failed"]:
-            self.assertLess(time.monotonic(), end + 60)
+        until(lambda: not self.photos("upload")["failed"], "an upload with nothing failed")
         self.assertMirrored()
 
     def test_what_a_killed_run_left_is_not_one(self):
