@@ -4,8 +4,9 @@ task finished: #4061 split itself into 8 tasks and said done, and showed Finishe
 
 - **Plan ready:** X-NIGHTDRIVE-PLAN, when Claude said so. The task is in the user's Needs you as Plan ready · #N, with
   Accept plan where Done would be. Its next turn doesn't clear it, unlike Ready (#6233): a question about the plan and
-  its answer left #6162 with no Accept plan, though the plan still held. While a turn runs the views show that instead
-  (Status.js planReady), and why it waits when the session says so (shown); then the plan, changed or not, is back.
+  its answer left #6162 with no Accept plan, though the plan still held. While a turn runs or asks, the views
+  show that instead (Status.js planReady); then the plan, changed or not, is back. Why it waits (track.waiting) doesn't
+  hide it: that may well be "accept the plan", and Done in its place would close the whole effort.
 - **Accepted:** X-NIGHTDRIVE-PLAN-ACCEPTED, when the user accepted it (`tasks accept ID`, the page's and row's Accept
   plan). The task stays open as an effort: out of Needs you, its state its progress (0/8) instead of Finished or Ready,
   until the last task inside is done and it goes to Review for the user's Done (inner_done.review: All 8 done).
@@ -24,12 +25,6 @@ ACCEPTED = "X-NIGHTDRIVE-PLAN-ACCEPTED"
 def ready(task):
     """When Claude said the plan is ready ("" when it hasn't, or it has been accepted)"""
     return task.get(PLAN).strip()
-
-
-def shown(task):
-    """ready(), as the views have it: "" while the task's session waits for an answer (track.waiting), which comes first"""
-    import track        # track's importers reach this module too
-    return "" if track.waiting(task) else ready(task)
 
 
 def accepted(task):

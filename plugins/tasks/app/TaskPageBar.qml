@@ -198,7 +198,7 @@ Item {
             c: page.c
             // Claude said it is done (#4054): Done is what the page leads to, your check's tick. A plan ready (#4121)
             // has Accept plan in its place: the task stays open as an effort, whose Done comes back here
-            readonly property bool plan: page.st.kind === "plan" && !page.task.done
+            readonly property bool plan: Status.planReady(page.task, page.st)
             strong: page.st.kind === "ready" || plan
             quiet: !strong
             glyph: page.task.done ? "rotate-ccw" : plan ? "list-checks" : "check"

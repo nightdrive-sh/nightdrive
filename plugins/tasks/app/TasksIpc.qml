@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Status.js" as Status
 
 // `qs ipc call tasks …`, which the `tasks` command and the launcher use. Split from shell.qml (#3932). An Item round
 // it: the handler's own properties are its IPC, and app (a QVariant) can't be one.
@@ -81,7 +82,7 @@ Item {
         function accept(number: int): void {
             root.app.whenRead(() => {
                 const t = root.app.tasks.find(x => x.number === number)
-                if (t && t.plan_ready && !t.done) root.app.edits.accept(t)
+                if (t && Status.planReady(t, (root.app.states || {})[t.id] || {})) root.app.edits.accept(t)
             })
         }
         // A task's page by its number, as a click on #N does; in a window just started, once its tasks are read

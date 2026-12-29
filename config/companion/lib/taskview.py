@@ -95,7 +95,7 @@ def needs(task):
     done = store.is_done(task)
     return {"session": task.get(SESSION).strip(), "waiting": "" if done else track.waiting(task),
             "waiting_at": "" if done else track.waiting_at(task), "waiting_by": track.waiting_by(task),
-            "ready_at": "" if done else track.ready(task), "plan_at": "" if done else plan.shown(task),
+            "ready_at": "" if done else track.ready(task), "plan_at": "" if done else plan.ready(task),
             "accepted": bool(plan.accepted(task)), "steps": steps.of(task),
             "waits_for": [] if done else waits_for.of(task)}
 

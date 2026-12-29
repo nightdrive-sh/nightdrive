@@ -92,10 +92,8 @@ class Plan(unittest.TestCase):
         self.ok("done", str(top["number"]), **CLAUDE)
         self.turn(top)
         self.assertEqual(self.state(top), (False, False, True, False))
-        # The session asks something back: that first, and the plan again once it is answered
-        self.ok("edit", "--waiting", "Which one?", str(top["number"]))
-        self.assertEqual((self.show(top)["plan_ready"], self.show(top)["plan_at"]), (False, ""))
-        self.ok("edit", "--waiting", "", str(top["number"]))
+        # Why it waits, set by the session, may be the plan itself: Accept plan stays beside it
+        self.ok("edit", "--waiting", "Accept the plan", str(top["number"]))
         self.assertTrue(self.show(top)["plan_ready"])
         self.assertTrue(self.ok("accept", str(top["number"]))["accepted"])
 

@@ -103,7 +103,7 @@ class Read(unittest.TestCase):
         write(self.root / "home/p.ics", "SUMMARY:Planned", plan, uid="p")
         write(self.root / "home/q.ics", "SUMMARY:Asks of its plan", plan, "X-NIGHTDRIVE-WAITING:Which one?", uid="q")
         by = {t["uid"]: t for t in self.files.read(now=self.now)["tasks"]}
-        self.assertEqual((by["p"]["plan_at"], by["q"]["plan_at"]), ("20261202T081000Z", ""), "its question first (#6233)")
+        self.assertEqual((by["p"]["plan_at"], by["q"]["plan_at"]), ("20261202T081000Z",) * 2, "why it waits doesn't hide it (#6233)")
         e = by["e"]
         self.assertEqual((e["session"], e["waiting"], e["waiting_at"], e["ready_at"], e["plan_at"], e["accepted"]),
                          ("s-1", "Which one?", "20261202T090000Z", "20261202T100000Z", "", True))

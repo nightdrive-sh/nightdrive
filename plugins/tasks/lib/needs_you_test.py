@@ -70,7 +70,12 @@ class Rules(unittest.TestCase):
                 {"running": False, "status": "error", "at": 1234}]
         got = status([["state", t, [], {"s1": r}] for r in runs])
         self.assertEqual([st["kind"] for st in got], ["working", "asking", "plan", "plan", "failed"])
-        self.assertEqual(status([["planReady", t, st] for st in got]), [False, False, True, True, False])
+        self.assertEqual(status([["planReady", t, st] for st in got]), [False, False, True, True, True],
+                         "the page has Accept plan after a broken turn too")
+        # A branch to land comes first in the state, its page's button is Accept plan all the same, as Ctrl+D is
+        land = dict(t, to_land=1)
+        st = status([["state", land, [], {"s1": runs[2]}]])[0]
+        self.assertEqual((st["kind"], status([["planReady", land, st]])[0]), ("land", True))
         self.assertTrue(self.needs(dict(t, seen={"last": "Done.", "at": 9e15}), got[2]), "read or not")
         # The broken turn seen: the plan again
         st = status([["state", dict(t, seen={"last": "", "at": 2000}), [], {"s1": runs[-1]}]])[0]
