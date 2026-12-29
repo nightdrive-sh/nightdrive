@@ -3,8 +3,9 @@
 
 LoginView.qml, FingerIcon.qml and FingerAuth.qml themselves run in Quickshell (offscreen), wired as lock.qml wires them,
 with a fingerprint.py that says what the test writes to a file. No lock, no reader. What is seen: the icon only while
-the reader waits, drawn once and then still; red after a wrong finger; gone after too many; white at the right one, and the lock
-told to open once, also when the icon can't be loaded."""
+the reader waits, dim and still; red after a wrong finger; gone after too many; filled line by line at the right one
+in the time the lock takes to open (#6257), and the lock told to open once by its own clocks, also when the icon isn't
+full yet or can't be loaded."""
 
 import json
 import os
@@ -46,14 +47,26 @@ ShellRoot {
     property string last: ""
     property real matchedAt: 0
     property int openedAfter: -1
+    property real openedAt: -1      // how full the icon was then
+    property bool inTurn: false     // seen half full, the first line done and the last not begun
     FingerAuth {
         id: auth
         wanted: true
         onMatched: root.matchedAt = Date.now()
-        onOpened: { root.opened++; root.openedAfter = Date.now() - root.matchedAt }
+        onOpened: { root.opened++; root.openedAfter = Date.now() - root.matchedAt; root.openedAt = root.icon ? root.icon.filled : -1 }
         onMissed: last => root.message = last ? "Too many tries, type the password" : "Not recognised, try again"
     }
-    Connections { target: root.icon; function onDrawnChanged() { root.changes++ } }
+    Connections { target: root.icon; function onFilledChanged() {
+        root.changes++
+        const n = root.icon.lines.length, f = root.icon.filled
+        if (f > 0.4 && f < 0.6 && root.part(0) === 1 && root.part(n - 1) === 0) root.inTurn = true
+    } }
+    function part(index) {
+        const all = []
+        const walk = it => { for (const k of it.children) { if (k.part !== undefined && k.index === index) all.push(k); walk(k) } }
+        walk(icon)
+        return all.length ? all[0].part : -1
+    }
     FloatingWindow {
         implicitWidth: 700; implicitHeight: 500
         LoginView {
@@ -64,6 +77,7 @@ ShellRoot {
             message: root.message
             finger: auth.ready || auth.opening ? auth.name : ""
             fingerMatched: auth.opening
+            fingerOpenMs: Number(Quickshell.env("ICON_MS")) || auth.openMs
             fingerMisses: auth.misses
         }
     }
@@ -81,13 +95,13 @@ ShellRoot {
     }
     function look(it) {
         for (const k of it.children) {
-            if (k.drawn !== undefined && k.misses !== undefined) { pluggedSeen = k.shown && k.misses > 0; if (k.red) pluggedRed = true }
+            if (k.filled !== undefined && k.misses !== undefined) { pluggedSeen = k.shown && k.misses > 0; if (k.red) pluggedRed = true }
             look(k)
         }
     }
     function find(it) {
         for (const k of it.children) {
-            if (k.drawn !== undefined && k.misses !== undefined) icon = k
+            if (k.filled !== undefined && k.misses !== undefined) icon = k
             if (k.text === "PASSWORD?") label = k
             if (k.text && k.text[0] === "?") error = k
             if (k.pixelSize !== undefined && k.keepsCursor !== undefined) logo = k
@@ -105,7 +119,8 @@ ShellRoot {
             const i = root.icon
             if (auth.misses > 0 && i && !i.red) root.plugged = true
             if (plug.item) root.look(plug.item)
-            const s = JSON.stringify({ icon: i !== null, seen: i ? Math.round(i.opacity * 100) : 0, drawn: i ? i.drawn >= i.drawMs : false,
+            const s = JSON.stringify({ icon: i !== null, seen: i ? Math.round(i.opacity * 100) : 0, filled: i ? i.filled : -1, openedAt: root.openedAt, inTurn: root.inTurn,
+                openMs: auth.openMs, iconMs: i ? i.fillMs + i.fullMs : -1, fillMs: i ? i.fillMs : -1,
                 red: i ? i.red : false, matched: i ? i.matched : false, changes: root.changes, pluggedSeen: root.pluggedSeen, pluggedRed: root.pluggedRed, misses: auth.misses,
                 opened: root.opened, openedAfter: root.openedAfter, label: root.label.mapToItem(view, 0, 0).y,
                 logo: root.logo.mapToItem(view, 0, 0).y, logoEnd: root.logo.mapToItem(view, 0, root.logo.height).y,
@@ -116,8 +131,8 @@ ShellRoot {
         }
     }
     // A picture a moment after each state came, its colours settled
-    property string state: !icon ? "" : icon.matched ? "matched" : icon.red ? "missed" : !auth.ready ? "gone"
-                         : icon.drawn >= icon.drawMs ? "waiting" : ""
+    property string state: !icon ? "" : icon.matched ? (icon.filled === 1 ? "matched" : "") : icon.red ? "missed" : !auth.ready ? "gone"
+                         : icon.opacity === 1 ? "waiting" : ""
     onStateChanged: if (state) settle.restart()
     Timer { id: settle; interval: 400; onTriggered: root.shoot(root.state) }
 }
@@ -126,7 +141,7 @@ ShellRoot {
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class Icon(unittest.TestCase):
-    def start(self, name="Touch ID", icon=None):
+    def start(self, name="Touch ID", icon=None, icon_ms=""):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.app = Path(tmp.name)
@@ -137,7 +152,7 @@ class Icon(unittest.TestCase):
         (self.app / "fingerprint.py").write_text(READER)
         (self.app / "says").write_text("")
         (self.app / "shell.qml").write_text(SHELL)
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", NIGHTDRIVE_LOCK_FINGER=name)
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", NIGHTDRIVE_LOCK_FINGER=name, ICON_MS=icon_ms)
         env.pop("WAYLAND_DISPLAY", None)
         self.log = open(self.app / "log", "w+")
         self.addCleanup(self.log.close)
@@ -177,14 +192,14 @@ class Icon(unittest.TestCase):
         before = self.state()
         self.assertFalse(before["icon"])            # nothing until the reader waits
         self.say("wait")
-        s = self.until(lambda s: s["drawn"] and s["seen"] == 100, "the icon, drawn")
+        s = self.until(lambda s: s["seen"] == 100, "the icon")
         self.assertEqual((s["label"], s["x"], s["size"]), (before["label"], 350, 32))
         icon_y = s["iconY"]
         waiting = self.shot("waiting")
-        # Still while it waits: a new round of the reader's doesn't draw it again
+        # Dim and still while it waits: nothing is filled, not by a new round of the reader's either
         self.say("wait")
         time.sleep(0.5)     # nothing is to come of it, so there is no state to wait for
-        self.assertEqual(self.state()["changes"], s["changes"])
+        self.assertEqual((self.state()["changes"], self.state()["filled"]), (0, 0))
         self.say("miss")
         s = self.until(lambda s: s["red"], "red")
         self.assertEqual((s["misses"], s["opened"]), (1, 0))
@@ -200,7 +215,13 @@ class Icon(unittest.TestCase):
         s = self.until(lambda s: s["opened"], "the lock to open")
         self.assertTrue(s["matched"])
         self.assertEqual((s["seen"], s["label"]), (100, before["label"]))
-        self.assertGreaterEqual(s["openedAfter"], 200)
+        self.assertEqual(s["openMs"], 450)
+        self.assertGreaterEqual(s["openedAfter"], 400)
+        # The icon's time is the lock's own, its last moment full. How full it was as the lock opened is only seen on a
+        # GPU: a machine that stood still for a while may open by the second clock before a frame
+        self.assertEqual(s["iconMs"], s["openMs"])
+        self.assertLess(s["fillMs"], s["openMs"])
+        self.until(lambda s: s["filled"] == 1, "the icon full")
         matched = self.shot("matched")              # past the second clock too
         # Offscreen draws without a GPU, where the matched icon's glow (MultiEffect) leaves it out of the picture: that it
         # is white is known here by its state alone. With one it is drawn (seen in the sandbox, #6251)
@@ -210,14 +231,24 @@ class Icon(unittest.TestCase):
     def test_too_many_and_back(self):
         self.start("Fingerprint")
         self.say("wait")
-        self.until(lambda s: s["drawn"], "the icon")
+        self.until(lambda s: s["seen"] == 100, "the icon")
         self.say("locked")
         s = self.until(lambda s: s["seen"] == 0, "the icon gone")
         self.assertEqual((s["opened"], s["matched"], s["misses"]), (0, False, 0))
         self.shot("gone")
-        self.say("wait")                            # the reader back (a sleep): drawn anew
-        self.until(lambda s: s["changes"] > 1 and not s["drawn"], "drawing again")
-        self.until(lambda s: s["drawn"] and s["seen"] == 100, "the icon again")
+        self.say("wait")                            # the reader back (a sleep)
+        self.assertEqual(self.until(lambda s: s["seen"] == 100, "the icon again")["changes"], 0)
+
+    def test_opens_by_its_own_clock(self):
+        """An icon far slower than the lock: it opens all the same, and the lines are seen to fill one by one"""
+        self.start(icon_ms="6000")
+        self.say("wait")
+        self.until(lambda s: s["seen"] == 100, "the icon")
+        self.say("match")
+        s = self.until(lambda s: s["opened"], "the lock to open")
+        self.assertLess(s["openedAt"], 1)
+        self.until(lambda s: s["inTurn"], "half full, in turn")
+        self.assertEqual(self.until(lambda s: s["filled"] == 1, "the icon full")["opened"], 1)
 
     def test_no_reader(self):
         self.start("")
@@ -233,6 +264,12 @@ class Icon(unittest.TestCase):
 
 
 class Installed(unittest.TestCase):
+    def test_the_lock_tells_its_time(self):
+        """Every view the lock makes is given its opening time, or the icon would fill in one of its own"""
+        lock = (HERE / "lock.qml").read_text()
+        self.assertGreater(lock.count("fingerMatched: fingerAuth.opening"), 0)
+        self.assertEqual(lock.count("fingerOpenMs: fingerAuth.openMs"), lock.count("fingerMatched: fingerAuth.opening"))
+
     def test_the_greeter_gets_every_part(self):
         """A file of the login view that install.sh doesn't copy leaves the greeter without it"""
         installs = (HERE / "install.sh").read_text()

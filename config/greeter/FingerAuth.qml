@@ -17,12 +17,13 @@ Scope {
     property bool ready: false
     signal missed(bool last)    // last: too many, the password only until the unlock
     property int misses: 0      // the wrong fingers so far
-    // The right finger: matched at once, opened when the lock is to open, after the moment its icon takes to light up
+    // The right finger: matched at once, opened when the lock is to open, after the time its icon takes to fill
     // (FingerIcon.qml). By a clock, never by the animation's end, and by two of them, the first opens: a QML Timer runs on
     // the animations' clock, which may stand still while the screen is off, and a finger is how it is woken.
     signal matched()
     signal opened()
-    readonly property int openMs: 250
+    // The icon is told this time and is full just before it. Longer would feel slow
+    readonly property int openMs: 450
     property bool opening: false
     property bool done: false
     function open() { if (opening && !done) { done = true; opened() } }

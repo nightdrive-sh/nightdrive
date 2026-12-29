@@ -215,6 +215,7 @@ ShellRoot {
                 message: root.message
                 finger: fingerAuth.ready || fingerAuth.opening ? fingerAuth.name : ""
                 fingerMatched: fingerAuth.opening
+                fingerOpenMs: fingerAuth.openMs
                 fingerMisses: fingerAuth.misses
                 errorCommand: [Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "event", "error"]
                 onTyping: root.message = ""
@@ -254,6 +255,7 @@ ShellRoot {
                 message: root.message
                 finger: fingerAuth.ready || fingerAuth.opening ? fingerAuth.name : ""
                 fingerMatched: fingerAuth.opening
+                fingerOpenMs: fingerAuth.openMs
                 fingerMisses: fingerAuth.misses
                 onTyping: root.message = ""
                 onSubmitted: password => root.submit(password)

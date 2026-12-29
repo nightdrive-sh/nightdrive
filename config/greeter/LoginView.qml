@@ -13,6 +13,7 @@ Item {
     // The reader that waits for a finger too, by name ("Touch ID"); "" when only the password opens (always in the greeter)
     property string finger: ""
     property bool fingerMatched: false      // the right finger: the lock is about to open
+    property int fingerOpenMs: 450          // ms from the right finger to the opening (FingerAuth.qml: openMs)
     property int fingerMisses: 0            // counts the wrong ones
     signal submitted(string password)
     signal escapePressed()
@@ -180,6 +181,7 @@ Item {
             onLoaded: {
                 item.color = view.text; item.danger = view.danger; item.glow = view.accent
                 item.misses = Qt.binding(() => view.fingerMisses)   // before shown: the old ones are no new miss
+                item.openMs = Qt.binding(() => view.fingerOpenMs)     // before matched, which starts the filling
                 item.matched = Qt.binding(() => view.fingerMatched)
                 item.shown = Qt.binding(() => view.promptShown && view.finger !== "")
             }
