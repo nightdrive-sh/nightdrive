@@ -283,7 +283,7 @@ def cmd_fetch(source, args):
         stop = e
     except OSError as e:
         stop = Stop("failed", str(e))
-    auto.after(got, stop, failed, args.auto)
+    auto.after(got, stop, failed, args.auto or args.apart)
     if args.auto:           # what is wrong has been told: the unit itself hasn't failed
         if stop and stop.kind not in auto.QUIET:
             print(f"photos: {stop}", file=sys.stderr)
@@ -355,6 +355,7 @@ def add(sub):
         if name == "fetch":
             s.add_argument("--dry-run", action="store_true")
             s.add_argument("--auto", action="store_true")       # the timer's: only when it is time, and quiet about it
+            s.add_argument("--apart", action="store_true")      # the window's (units.start), which may have been closed since
         if name == "start":
             s.add_argument("--auto", action="store_true")       # as the timer's: it waits for a network that isn't metered
         if name == "auto":

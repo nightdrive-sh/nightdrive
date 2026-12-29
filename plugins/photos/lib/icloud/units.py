@@ -31,7 +31,7 @@ def start(root, by_itself):
         if got["what"] == "look":
             raise Stop("busy", "Photos is looking through iCloud already.")
         return
-    cloud.apart(root, ["icloud", "fetch", *(["--auto"] if by_itself else [])], f"{UNIT}-now", "photos from iCloud, as asked in the window")
+    cloud.apart(root, ["icloud", "fetch", "--auto" if by_itself else "--apart"], f"{UNIT}-now", "photos from iCloud, as asked in the window")
 
 
 def stop(by_itself=False):

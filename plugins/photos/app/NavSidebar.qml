@@ -29,10 +29,12 @@ AppSidebar {
         tip: "Settings"; keys: "⌘,"; tipAlign: "right"
         onClicked: root.settingsAsked()
     }
-    foot: [
-        CloudRow { Layout.fillWidth: true; c: root.c; state: root.icloud; onClicked: root.icloudAsked() },
+    foot: ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 0
+        CloudRow { Layout.fillWidth: true; c: root.c; state: root.icloud; onClicked: root.icloudAsked() }
         CloudRow { Layout.fillWidth: true; c: root.c; state: root.cloud; line: root.icloud === null; onClicked: root.cloudAsked() }
-    ]
+    }
     title: "Photos"
 
     // The library's folder as one would write it

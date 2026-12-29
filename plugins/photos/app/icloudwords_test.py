@@ -35,7 +35,7 @@ class ICloudWords(unittest.TestCase):
         self.assertIsNone(self.state(signed="no", setUp=False))
 
     def test_the_worst_comes_first(self):
-        ladder = [({}, "Up to date"), ({"hold": "metered"}, "Waits for Wi-Fi"), ({"failed": [{"file": "a", "why": "no"}]}, "1 photo can’t come"),
+        ladder = [({}, "Up to date"), ({"hold": "metered"}, "Waits for Wi-Fi"), ({"auto": False}, "New photos don’t come by themselves"), ({"failed": [{"file": "a", "why": "no"}]}, "1 photo can’t come"),
                   ({"trouble": {"kind": "full", "text": "Full."}}, "This computer’s disk is full"), ({"signed": "expired"}, "Sign in to iCloud again")]
         s = {}
         for more, title in ladder:

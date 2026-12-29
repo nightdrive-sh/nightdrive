@@ -17,8 +17,8 @@ Column {
     readonly property var s: icloud.status
     readonly property var state: icloud.state
     property bool changing: false
-    readonly property bool choosing: icloud.signedIn && !writer && !icloud.again && (!s.setUp || changing)
-    readonly property bool set: icloud.signedIn && !writer && s.setUp && !changing
+    readonly property bool choosing: !!s && icloud.signedIn && !writer && !icloud.again && (!s.setUp || changing)
+    readonly property bool set: !!s && icloud.signedIn && !writer && s.setUp && !changing
     readonly property bool fetching: icloud.now !== null && icloud.now.what !== "look"
 
     function show() { changing = false; choice.show() }

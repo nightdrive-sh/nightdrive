@@ -103,6 +103,16 @@ class ICloud(cloud_window_case.Base):
         self.says("What comes: everything in iCloud", "Up to date")
         self.app.press("s")
         self.becomes(lambda s: not s["auto"])
+        self.says("New photos don’t come by themselves")
+        # Another choice leaves that off
+        self.app.press("c")
+        self.says("What comes", "Keep as It Was")
+        self.app.press("a", "Return")
+        self.says("Nothing to fetch now.")
+        self.app.press("Return")
+        self.becomes(lambda s: s["since"])
+        self.says("What comes: photos added to iCloud since", "Fetch Now")
+        self.assertFalse(self.icloud("status")["auto"])
         self.app.press("x")
         self.says("Sign out of iCloud?")
         self.app.press("Return")
@@ -175,6 +185,18 @@ class ICloud(cloud_window_case.Base):
         self.app.press("Return")
         self.becomes(lambda s: s["signed"] == "yes")
         self.until(lambda s: s["icloudRow"] is None)
+        self.says("From iCloud", "Fetch Now")
+        self.app.press("Escape")                        # Settings has the keys
+        self.assertNotIn("From iCloud", self.app.state()["texts"])
+
+    def test_a_look_that_apple_refuses_says_why(self):
+        self.sign_in()
+        self.type("123456")
+        self.app.press("Return")
+        self.says("What comes")
+        self.how(validate="421")
+        self.app.press("Return")
+        self.says("Sign in to iCloud again. Apple asks for it", "Sign In Again…")
 
 
 if __name__ == "__main__":

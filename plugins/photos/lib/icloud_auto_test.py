@@ -138,6 +138,12 @@ class Told(Case):
         self.auto()
         self.assertEqual(self.said, [])
 
+    def test_what_a_closed_window_didnt_see_is_told(self):
+        self.begin(auto_=True)
+        self.icloud.broken["open"] = "signin"
+        self.photos("fetch", "--apart", ok=False)
+        self.assertEqual([topic for topic, _ in self.said], ["signin"])
+
     def test_the_signals_are_in_the_catalogue(self):
         known = {s["name"]: s["data"].keys() for s in json.loads((Path(__file__).resolve().parents[1] / "signals.json").read_text())["signals"]}
         tell.signin(self.now)
@@ -175,7 +181,7 @@ class Timer(Case):
             self.begin()
             self.photos("start", "--auto")
             self.photos("start")
-            self.assertEqual(began, [["icloud", "fetch", "--auto"], ["icloud", "fetch"]])
+            self.assertEqual(began, [["icloud", "fetch", "--auto"], ["icloud", "fetch", "--apart"]])
             with units.progress.Now("icloud", units.AUTO):
                 self.photos("start")                                    # one that goes on will do
             with units.progress.Now("icloud", "look"):

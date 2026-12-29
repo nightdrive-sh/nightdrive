@@ -11,8 +11,10 @@ Item {
     required property var toast
     property var status: null               // `photos icloud status --json`; null until it is known
     property var now: null                  // what is under way
-    readonly property var state: ICloudWords.state(status, now)
-    readonly property var row: ICloudWords.row(status, now)
+    readonly property var state: ICloudWords.state(stands, now)
+    readonly property var row: ICloudWords.row(stands, now)
+    // The look's answer isn't on record, and it is to be said as any other
+    readonly property var stands: again ? Object.assign({}, status, { signed: "expired" }) : status
     readonly property bool signedIn: !!status && status.signed !== "no"
     // Apple asks to sign in again: a fetch has seen it, or the look did
     readonly property bool again: !!status && (status.signed === "expired" || signedIn && looked !== null && !!looked.error && looked.error.kind === "signin")
@@ -88,13 +90,14 @@ Item {
             root.refresh()
         }
     }
-    // What was looked at is what comes from now on, by itself; then(error's text, "" when it is so)
+    // What was looked at is what comes from now on, by itself unless the user has turned that off; then(error's text, "" when it is so)
     function choose(then) {
+        const off = status.setUp && !status.auto
         run(["setup"].concat(lookedSince ? ["--since", lookedSince] : ["--all"]), got => {
             if (got.error) { then(got.error.text); return }
             looked = null
             then("")
-            auto(true)
+            if (off) start(false); else auto(true)
         })
     }
 }

@@ -272,7 +272,7 @@ ShellRoot {
             onClosed: win.keysBack(settings)
             onSignInAsked: signIn.open()
             onSignOutAsked: confirm.ask("Sign out of iCloud?",
-                "New photos then stay in iCloud until you sign in again. The photos that have come stay here, and nothing changes in iCloud.", "Sign Out", () => icloud.signOut(), "log-out")
+                "New photos then stay in iCloud, and fetching them by themselves is turned off: turn it on again once you have signed in. The photos that have come stay here, and nothing changes in iCloud.", "Sign Out", () => icloud.signOut(), "log-out")
             onBoxAsked: boxPanel.open()
             onDetailsAsked: win.showCloud()
             onLeavingAsked: confirm.ask("Stop looking at " + cloud.writer + "’s library?",
@@ -285,7 +285,8 @@ ShellRoot {
             id: signIn
             c: win.look; behind: content; icloud: icloud
             onClosed: win.keysBack(signIn)
-            onSettled: { settings.tab = "icloud"; if (!settings.visible) settings.open(); win.keysBack(signIn) }
+            // Opened over Settings or, from a notification, without it: opened now, it takes the keys itself
+            onSettled: { settings.tab = "icloud"; if (settings.visible) win.keysBack(signIn); else settings.open() }
         }
         StorageBoxPanel { id: boxPanel; c: win.look; behind: content; cloud: cloud; onClosed: win.keysBack(boxPanel); onSettled: win.keysBack(boxPanel) }
         AppConfirm {

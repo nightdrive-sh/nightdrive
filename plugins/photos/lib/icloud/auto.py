@@ -70,7 +70,7 @@ def hold():
 
 
 def after(got, stop, failed, by_itself):
-    """A run has ended. failed: the ledger's photos that don't come. What is told is on record first, so it is told once"""
+    """A run has ended. by_itself: nobody may have seen how, the timer's or one apart from the window that asked for it. failed: the ledger's photos that don't come. What is told is on record first, so it is told once"""
     if stop and (stop.kind in QUIET or stop.kind == "signin" and not session.account()):
         return
     f, say = state(), []
