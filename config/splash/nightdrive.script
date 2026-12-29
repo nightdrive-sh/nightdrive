@@ -20,7 +20,7 @@ LOGO_GAP = 34; LINE_GAP = 10; ERROR_H = 22;
 STAGE_H = LOGO_H + LOGO_GAP + LINE + LINE_GAP + LINE;
 FIELD_CELLS = 24;
 MESSAGE_CELLS = 100;
-REFUSED = "The Secure Enclave did not open the disk: type its recovery key";
+REFUSED = "The Secure Enclave did not open the disk: type its recovery key or passphrase";
 
 # ... and its times, in ms from the first question
 T_FIRST = 600;                                  # the cursor alone, then the first letter
@@ -106,7 +106,7 @@ typed = 0;
 asked = "";             # the question on screen, and the first one there was
 first_asked = "";
 kind = "disk";          # what the question asks for (kind_of)
-refused = "";           # the question that came as the Secure Enclave didn't open the disk
+refused = 0;            # it came as the Secure Enclave didn't open the disk (is_refused)
 wrong = 0;
 answered = 0;           # something was typed before Enter
 answer_text = "";
@@ -180,6 +180,16 @@ fun kind_of(question)
     return "other";
   }
 
+# Where the Secure Enclave opens Aurora's root, systemd asks its password again after a wrong one, and goes on to the
+# passphrase when the enclave gave no answer or won't give the key, which can be before it asked anything: the password
+# isn't wrong, and only the recovery key or a passphrase helps. A root without the enclave has Aurora's own question.
+# systemd names a disk "LABEL (VOLUME) on MOUNT", or its volume alone; Aurora's volume is always root.
+fun is_refused(question)
+  {
+    if (!ENCLAVE || !contains(question, "for disk")) return 0;
+    return contains(question, "disk root:") || contains(question, "disk root on ") || contains(question, "(root)");
+  }
+
 # Text on as many lines as it needs, broken at spaces
 fun wrapped(text, cells)
   {
@@ -251,7 +261,7 @@ fun draw_prompt()
 
     # The prompt is the same for a second disk, so it says which; and once the Secure Enclave didn't open this one
     local.more = "";
-    if (refused != "" && asked == refused) more = REFUSED;
+    if (refused) more = REFUSED;
     else if (kind != "other" && asked != first_asked) more = asked;
     if (more != "") centred(detail, text_image(more, 0.75, 0.79, 0.96, 14), below_y + px(LINE + LINE_GAP), 3);
     else hide(detail);
@@ -350,12 +360,8 @@ fun ask(question, count, is_secret, text)
   {
     if (question != asked)
       {
-        # systemd asks the enclave's question again after a wrong password, but goes on to the passphrase's when the
-        # enclave gave no answer or won't give the key: the password wasn't wrong, and only the recovery key helps. A
-        # disk that isn't the root is the next one, the root having opened.
-        local.before = kind;
         global.kind = kind_of(question);
-        if (before == "enclave" && stage != "ask" && kind == "disk" && contains(question, "root")) global.refused = question;
+        global.refused = is_refused(question);
       }
     if (stage != "ask")
       {
@@ -416,13 +422,15 @@ fun display_message(text)
     draw_message();
     if (stage != "busy" && stage != "open") return;
     # Said after an answer. Aurora's "... did not unlock this installation" is the last one's: nothing is asked any more,
-    # so no prompt, nor a spinner as if the boot went on. Anything else is said once the disk is open.
+    # so no prompt, nor a spinner as if the boot went on. "The root passphrase did not" is after three wrong ones; with
+    # the enclave it asks for ever, so it stopped for another reason, which the message is left to say. Anything else is
+    # said once the disk is open.
     if (contains(text, "did not unlock"))
       {
         hide_prompt();
         hide(spinner);
         set_stage("failed");
-        centred(error, error_image, prompt_y, 3);
+        if (contains(text, "root passphrase did not unlock")) centred(error, error_image, prompt_y, 3);
       }
     else opened();
   }

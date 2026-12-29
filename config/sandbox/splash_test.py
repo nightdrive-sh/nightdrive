@@ -98,6 +98,15 @@ class Questions(unittest.TestCase):
         self.assertEqual(self.kind("Please enter LUKS2 token PIN:", True), "enclave")
         self.assertRegex(self.script, r'(?s)fun draw_prompt\(\).*?if \(kind == "pin"\) centred\(prompt, pin_image')
 
+    def test_the_root_the_enclave_did_not_open(self):
+        """Its passphrase question isn't a wrong password's: the splash says what to type. Another disk's names that disk."""
+        body = re.search(r"^fun is_refused\(question\)\n(.*?)^  \}", self.script, re.S | re.M).group(1)
+        self.assertIn('if (!ENCLAVE || !contains(question, "for disk")) return 0;', body)
+        words = re.findall(r'contains\(question, "([^"]+)"\)', body.split("return 0;")[1])
+        for q, yes in (("root:", True), ("Aurora (root):", True), ("Aurora (root) on /:", True), ("root on /:", True),
+                       ("fedora-root (luks-1):", False), ("home:", False)):
+            self.assertEqual(any(w in "Please enter passphrase for disk " + q for w in words), yes, q)
+
     def test_a_pin_is_a_pin(self):
         self.assertEqual(self.kind("Please enter LUKS2 token PIN:", False), "pin")
         for enclave in False, True:
@@ -114,7 +123,10 @@ class Questions(unittest.TestCase):
         self.assertIn("'Unlock Aurora root:'", text)
         said = re.findall(r"omarchy_mac_encrypt_fail '([^']* did not unlock [^']*)'", text)
         self.assertGreaterEqual(len(said), 2)
-        self.assertIn('contains(text, "did not unlock")', self.script)
+        # Only the one after three tries is a wrong password
+        self.assertEqual(len([x for x in said if "root passphrase did not unlock" in x]), 1)
+        for words in "did not unlock", "root passphrase did not unlock":
+            self.assertIn(f'contains(text, "{words}")', self.script)
 
     @unittest.skipUnless(os.path.exists(CRYPTSETUP), "no systemd-cryptsetup")
     def test_systemds_words(self):
