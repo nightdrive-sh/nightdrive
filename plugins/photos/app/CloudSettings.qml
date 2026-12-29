@@ -4,7 +4,7 @@ import qs.kit
 import "CloudWords.js" as CloudWords
 
 // Settings' Photos Cloud, once it is set up here: how it stands, and whether new photos are uploaded automatically
-SettingsSection {
+AppSettingsSection {
     id: root
     required property var cloud             // Cloud.qml
     signal detailsAsked()
@@ -20,7 +20,7 @@ SettingsSection {
     }
     function toggle() { cloud.set(["auto", s.auto ? "off" : "on"]) }
 
-    SettingsRow {
+    AppSettingsRow {
         c: root.c
         glyph: root.state ? root.state.glyph : "cloud"; tone: root.state ? root.state.tone : ""
         title: root.state ? root.state.title : ""
@@ -30,10 +30,10 @@ SettingsSection {
         part: root.state ? root.state.part : undefined
         AppButton { c: root.c; label: "Details"; cap: "d"; onClicked: root.detailsAsked() }
     }
-    SettingsRow {
+    AppSettingsRow {
         visible: root.s !== null
         c: root.c
         glyph: "cloud-upload"; title: "Upload new photos automatically"; note: "Every " + CloudWords.every(root.s) + " minutes, but not on mobile data"
-        SettingsSwitch { c: root.c; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggle() }
+        AppSettingsSwitch { c: root.c; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggle() }
     }
 }

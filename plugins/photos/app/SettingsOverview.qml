@@ -25,17 +25,17 @@ Column {
         for (const b of [details, signIn]) if (b.visible && e.text === b.cap) { b.clicked(); return true }
         return false
     }
-    SettingsLead {
+    AppSettingsLead {
         c: root.c
         glyph: root.first.glyph; tone: root.first.tone; title: root.first.title; text: root.first.text; part: root.first.part
         AppButton { id: details; visible: root.first.page === "cloud" && root.first.tone !== ""; c: root.c; label: "Details"; cap: "d"; onClicked: root.detailsAsked() }
         AppButton { id: signIn; visible: root.first.page === "icloud" && root.icloud.again; c: root.c; strong: true; label: "Sign In…"; cap: "i"; onClicked: root.signInAsked() }
     }
-    SettingsNumbers { c: root.c; tiles: SettingsWords.tiles(root.cloud.status, root.cloud.state, root.icloud.stands, root.apple, root.icloud.again, root.count, root.day); onPicked: page => root.picked(page) }
-    SettingsSection {
+    AppSettingsNumbers { c: root.c; tiles: SettingsWords.tiles(root.cloud.status, root.cloud.state, root.icloud.stands, root.apple, root.icloud.again, root.count, root.day); onPicked: page => root.picked(page) }
+    AppSettingsSection {
         visible: root.bars !== null
         c: root.c; title: "Storage"
         Item { width: 1; height: 6 }
-        SettingsBars { width: parent.width; c: root.c; bars: root.bars }
+        AppSettingsBars { width: parent.width; c: root.c; bars: root.bars }
     }
 }

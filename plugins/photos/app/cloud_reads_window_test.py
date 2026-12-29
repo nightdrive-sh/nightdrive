@@ -34,9 +34,9 @@ class Reads(cloud_window_case.Base):
         self.box, self.top = self.app.home / "store", self.app.home / "Pictures"
         self.until(lambda s: s["count"] == 1)
         self.before = self.there()
-        self.app.press("ctrl+,", "Down", "Down")
+        self.app.press("ctrl+,", "3")
         self.says("Use here:Photos")
-        self.app.press("Tab", "Tab", "Tab", "Return")
+        self.app.press("Down", "Down", "Return", "Return")
         self.stands("From desk")
         self.until(lambda s: s["count"] == 4)
 
@@ -67,11 +67,11 @@ class Reads(cloud_window_case.Base):
         self.until(lambda s: s["count"] == 3 and s["trash"] == 1)
 
     def test_its_settings_and_leaving(self):
-        self.app.press("Down")
+        self.app.press("4")
         self.says("Use at most 10 GB for opened photos")
         self.app.press("l", "2", "5", "Return")
         self.becomes(lambda s: s["limit"] == 25 * 10**9)
-        self.app.press("Up")
+        self.app.press("3")
         self.app.press("s")
         self.becomes(lambda s: not s["auto"])
         self.app.press("x")

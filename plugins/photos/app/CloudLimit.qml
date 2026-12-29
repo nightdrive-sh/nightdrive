@@ -36,8 +36,8 @@ Column {
         Word { text: root.s ? "GB on this computer" : "GB for opened photos" }
     }
     Connections { target: field.input; function onTextEdited() { root.typed = true } }
-    SettingsText { visible: root.kept && root.base % 1e9 !== 0; c: root.c; text: "The limit is now " + CloudWords.size(root.base) + ". It stays so unless you change it." }
-    SettingsBar {
+    AppSettingsText { visible: root.kept && root.base % 1e9 !== 0; c: root.c; text: "The limit is now " + CloudWords.size(root.base) + ". It stays so unless you change it." }
+    AppSettingsBar {
         visible: root.split !== null
         width: parent.width
         c: root.c
@@ -51,7 +51,7 @@ Column {
         Repeater {
             model: !root.split ? [] : [["quiet", "Videos and raw files (always stay here)", root.split.fixed], ["main", root.split.low ? "Photos that stay here" : "Newest photos (stay here)", root.split.stay],
                                        ["ghost", (root.split.low ? "All photos" : "Oldest photos") + " (only in the cloud)", root.split.go]]
-            SettingsBarKey { required property var modelData; width: root.width; c: root.c; look: modelData[0]; text: modelData[1]; amount: modelData[2] ? CloudWords.size(modelData[2]) : "0 GB" }
+            AppSettingsBarKey { required property var modelData; width: root.width; c: root.c; look: modelData[0]; text: modelData[1]; amount: modelData[2] ? CloudWords.size(modelData[2]) : "0 GB" }
         }
     }
     AppNote {
@@ -60,8 +60,8 @@ Column {
         tone: Theme.caution
         text: root.split && root.split.low ? CloudWords.size(root.limit) + " is too little. Videos and raw files always stay here, and they take " + CloudWords.size(root.split.fixed) + ". All your photos would be only in the cloud." : ""
     }
-    SettingsText { visible: root.split !== null && !root.split.now; c: root.c; text: "Nothing is removed now. Your photos already fit." }
-    SettingsText { visible: root.s !== null; c: root.c; text: "Photos that are only in the cloud still show here, and are downloaded when you open them. Keep another backup too: the cloud has the only full copy of them." }
+    AppSettingsText { visible: root.split !== null && !root.split.now; c: root.c; text: "Nothing is removed now. Your photos already fit." }
+    AppSettingsText { visible: root.s !== null; c: root.c; text: "Photos that are only in the cloud still show here, and are downloaded when you open them. Keep another backup too: the cloud has the only full copy of them." }
     Row {
         anchors.right: parent.right
         spacing: 8

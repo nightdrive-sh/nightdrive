@@ -45,6 +45,13 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `AppSearchField` | The search glyph and a field; Return, ↓ and Esc come out as signals; `keyFilter` sees each key first; `collapsed` hides it (no height, no clicks) while it still takes the focus, for a narrow list's head with a search button |
 | `AppPanel` | A card over the dimmed window (settings, a question, a first start); a click outside comes out as a signal. Never taller than the window: its content scrolls, and its last row of `AppPanelButton`s stays in sight under it. `cardTop`, `padX` `padY`, `cardRadius` and `footerGap` (more room over the answers) give a panel its own place and room (AppPrompt); `bare` makes the card a whole window of its own, moved by a drag on it (Tasks' New task) |
 | `AppPanelButton` | A panel's answer (Create, Cancel) as a list of keys (`["Ctrl", "Enter"]`) and a word; `strong` for the one Return gives. It is a large `AppButton` with its keys as a cap (an Esc-only one quiet); a new panel can use `AppButton { large; panelAnswer; cap }` itself |
+| `AppSettings` | An app's settings, an `AppPanel` with its keys ([An app's settings](#an-apps-settings)): one page of rows 560 wide and as high as they are, or with `pages` `[{ id, name, short, glyph, tone }]` and `page` a sidebar beside them (tabs in a narrow window). `picked(id)`, `closeAsked()`; `keys`, a function of a key's event, for a page's own letters |
+| `AppSettingsSection`, `AppSettingsRow` | A heading and the rows under it: `glyph`, `title`, `note`, `tone` (`"warn"`, `"bad"`), `part` (how far it is), what changes it at its end (put inside), `below` what is under the words. What doesn't fit beside the words goes under them |
+| `AppSettingsSwitch`, `AppSettingsChoice`, `AppSettingsField` | What changes a row: a switch (`on`, `toggled()`, `cap`; link `Toggle.qml` into the app too), one of several (`options` `[{ id, name }]`, `value`, `chosen(id)`: segments for 2–3, a menu for 4 or more), a field in its `below` (`value`, `valid`, `saved(text)` on ⏎ or as it is left). Each shows the setting as it is, not the click. An `AppButton` does too |
+| `AppSettingsPick`, `AppSettingsStop` | One of a few under each other with a line about each (`picked`, `clicked()`, a field of its own inside); and what ↑ ↓ stop at when it is no row: a field or a button on the page goes inside one |
+| `AppSettingsLead`, `AppSettingsNumbers`, `AppSettingsBars`, `AppSettingsBar`, `AppSettingsBarKey` | An Overview's: how all of it stands in one large line, large numbers that open their pages (`tiles`), and bars of one scale with what they stand for |
+| `AppSettingsText`, `AppSettingsGlyph`, `AppSettingsDot` | Their small parts: a line of words, a glyph level with the title's capitals, the dot of what needs the user |
+| `AppCodeField` | A code of a few digits (`digits`) in a box each, a pasted one too: `whole`, `wrong`, `clear()`, `accepted()` |
 | `AppConfirm` | A yes-or-no `AppPanel` before what can't be undone: `question`, `detail`, `action` with its `glyph` on the strong button; Return yes, Esc no; `other` a second answer on Ctrl+Return (`otherChosen`). The answers are large `AppButton`s with their keys as caps |
 | `AppPrompt` | An `AppPanel` that asks for a name: `ask(title, initial, then, pickTo, hint)`, the question as a heading over a big field with the text picked (only up to `pickTo` when given, -1 all: a name without its suffix), the hint under it; `then` gets it trimmed. `altLabel`, set when it is made, adds a second answer on Shift+Return, `ask(…, hint, alt)` (Tasks' Add and do), and `thirdLabel` beside it a third on Ctrl+Shift+Return, `ask(…, alt, third)` (Add and open), shown as buttons under the field; without them `okLabel` (OK) shows with Cancel, on every prompt. The answers are large `AppButton`s with their keys as caps |
 | `AppPrintPanel` | A print, as Files' and Viewer's ⌘P ask it: `open(rows)` (`[{ name, path, dir }]`) asks the printer (this network's, its default picked), the copies, one file's pages and two-sided where the printer can (`duplex`, the app's last choice; `duplexChosen(on)` a new one); ⏎ prints, Esc doesn't. What can't be printed is left out with a word (`Printable.js`: `kind(name)`, `split(rows, hasOffice)`, `pagesOk(text)`; tests in `printable_test.py`). `AppPrintJobs` sends through `nightdrive printers`; `said(text, danger)` for the toast, `sent()`, `ended()` as it closes |
@@ -210,6 +217,37 @@ in testwin's throwaway home, presses every shared key in every place, and reads 
 (`AppTestProbe.qml`: the focus, the picked rows, panels, fields). A key that does something else than the list says fails
 it, unless it is an exception; so does one that works but isn't on the sheet, or the other way round, or works in the
 list and not in the sidebar. `python3 appkeys_test.py --table` prints what each key did.
+
+### An app's settings
+
+    AppSettings {
+        c: win.look; behind: content; visible: win.showSettings
+        onCloseAsked: win.showSettings = false
+        AppSettingsRow {
+            c: win.look; glyph: "rows-3"; title: "Row height"; note: "Compact shows more files at once."
+            AppSettingsChoice { c: win.look; options: […]; value: win.settings.layout; onChosen: id => win.setting("layout", id) }
+        }
+    }
+
+- ⌘, opens `AppSettings`, a panel over the window, never a window of its own. Esc, ⌘, × and a click outside close it. No Close button.
+- **One page** while everything fits without scrolling (about 8 rows), with section headings for two topics or more. **A sidebar** when it
+  doesn't fit, or when a part needs a view of its own (a long text, a list that grows).
+- **Overview**, the first page, only with a sidebar, when something runs in the background that can fail or wait for the user and there are
+  amounts to show. Otherwise the row says how its thing stands.
+- **A row:** icon, title, one line about it, and what changes it at the right. On or off is a switch, 2–3 short choices are segments, 4 or
+  more a menu. An action is on the row it is about.
+- **Saving:** a change is saved at once, a field on ⏎ or when it is left. Values that only work together (an address and its key) have one
+  button of their own.
+- **Words:** the title says what it is, in sentence case ("Skip forward"). The line says what happens, in one or two whole sentences. No
+  model names, paths or commands: they go to the README. Say automatically, download, delete, upload; not by itself, fetch, goes.
+- What is sent to someone else is always in sight on the row, never only in a tip.
+- **Keys**, all done by `AppSettings`: ↑ ↓ (j k) a row, ⏎ or Space changes it, ← → a choice, Tab to the sidebar (or the tabs) and back,
+  1–9 a page. A letter only for an action's button, shown as its cap and done in `keys`. A row with nothing to change is passed by. A field
+  that goes from sight (a question in the row) gives the keys back (`forceActiveFocus()` on the panel), or its ⏎ answers what nobody sees.
+- Under 640 px the sidebar becomes tabs, and what doesn't fit beside a row's words goes under them. Take a picture at 420.
+- An app without settings has no settings panel.
+
+Files is the example of one page, Photos of a sidebar and an Overview.
 
 ### The shared keys in an app
 

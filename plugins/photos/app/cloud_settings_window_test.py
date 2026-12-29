@@ -19,11 +19,11 @@ class Settings(cloud_window_case.Freed):
         self.assertNotIn("Last full check", self.says("Overview", "On this computer"))
         self.app.press("s", "r")                            # not on this page
         self.assertEqual([self.cloud("status")[k] for k in ("auto", "free")], [True, True])
-        self.app.press("Down", "Down")
+        self.app.press("3")
         self.says("Upload new photos automatically")
         self.app.press("s")
         self.becomes(lambda s: not s["auto"])
-        self.app.press("Down")
+        self.app.press("4")
         self.says("Use at most")
         self.app.press("r")
         self.becomes(lambda s: not s["free"])
@@ -43,7 +43,7 @@ class Settings(cloud_window_case.Freed):
         self.stands("Up to date")
         def opened():
             self.app.call("photos", "openSettings")
-            self.app.press("Down", "Down", "Down")
+            self.app.press("4")
             return self.says("Free up space", "Use at most")
         opened()
         limits = lambda: {self.cloud("status")["limit"] for _ in range(6)}      # noqa: E731
@@ -79,7 +79,7 @@ class Settings(cloud_window_case.Freed):
         """Its field had the keys, and ⏎ then turned freeing up space on (the review of #6259)"""
         self.stands("Up to date")
         self.app.call("photos", "openSettings")
-        self.app.press("Down", "Down", "Down", "r")
+        self.app.press("4", "r")
         self.becomes(lambda s: not s["free"])
         self.app.until(lambda s: "Change" not in s["texts"])
         self.app.press("r")
@@ -108,7 +108,7 @@ class Settings(cloud_window_case.Freed):
         self.app.press("Down", "Down", "Down", "Down", "Down", quiet=0)
         self.app.ask({"keys": ["Return"], "quiet": 0})
         self.app.call("photos", "openSettings")
-        self.app.ask({"keys": ["Down", "Down", "Down"], "quiet": 0})
+        self.app.ask({"keys": ["4"], "quiet": 0})
         began = time.monotonic()
         self.app.ask({"keys": ["r"], "quiet": 0})
         self.becomes(lambda s: not s["free"])

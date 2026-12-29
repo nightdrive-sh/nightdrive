@@ -4,8 +4,9 @@ import qs.kit
 
 // Photos' settings (⌘,, the gear by the sidebar's title, `photos settings`): Overview, how all of it stands; new photos from iCloud; Photos
 // Cloud, set up here (CloudPlace), as it is (CloudSettings) or as this computer only looks at it (CloudReading); and how much of the
-// library this computer keeps (CloudRoom). A page's keys work on that page only
-SettingsFrame {
+// library this computer keeps (CloudRoom). A page's keys work on that page only; the
+// rows' and the sidebar's are the kit's (AppSettings)
+AppSettings {
     id: root
     required property var cloud             // Cloud.qml
     required property var icloud            // ICloud.qml
@@ -42,18 +43,8 @@ SettingsFrame {
         const d = new Date(seconds * 1000), two = n => String(n).padStart(2, "0"), iso = Regional.iso(d)
         return (iso === Regional.iso(new Date()) ? "today" : Regional.format(iso, "medium")) + " at " + Regional.time(two(d.getHours()) + ":" + two(d.getMinutes()))
     }
-    Keys.onPressed: e => {
-        const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-        if (cmd && e.key === Qt.Key_Comma) close()
-        else if (cmd || e.isAutoRepeat) return
-        // The page first: ⏎ and Esc answer its question while it asks one
-        else if (shown.key(e)) {}
-        else if (e.key === Qt.Key_Escape) close()
-        else if (e.key === Qt.Key_Left || e.key === Qt.Key_Up) step(-1)
-        else if (e.key === Qt.Key_Right || e.key === Qt.Key_Down) step(1)
-        else return
-        e.accepted = true
-    }
+    // The page's own keys first: ⏎ and Esc answer its question while it asks one
+    keys: e => shown.key(e)
 
     SettingsOverview {
         id: overview

@@ -37,12 +37,12 @@ Column {
     }
     function toggle() { if (!icloud.busy) icloud.auto(!s.auto) }
 
-    SettingsText { visible: root.writer !== ""; c: root.c; font.pixelSize: Theme.size.body; text: root.writer + " writes this library, and this computer only looks at it. Turn on photos from iCloud there." }
+    AppSettingsText { visible: root.writer !== ""; c: root.c; font.pixelSize: Theme.size.body; text: root.writer + " writes this library, and this computer only looks at it. Turn on photos from iCloud there." }
 
-    SettingsSection {
+    AppSettingsSection {
         visible: root.s !== null && !root.writer && !root.changing
         c: root.c; title: "New photos"
-        SettingsRow {
+        AppSettingsRow {
             c: root.c
             glyph: root.out || !root.state ? "cloud" : root.state.glyph; tone: root.state ? root.state.tone : ""
             title: root.out && !(root.state && root.state.tone) ? "Not signed in" : root.state ? root.state.title : ""
@@ -67,26 +67,26 @@ Column {
                         width: failed.width
                         spacing: 2
                         Text { width: parent.width; elide: Text.ElideMiddle; textFormat: Text.PlainText; text: one.modelData.file; font.family: root.c.mono; font.pixelSize: Theme.size.small; color: root.c.text }
-                        SettingsText { c: root.c; text: one.modelData.why }
+                        AppSettingsText { c: root.c; text: one.modelData.why }
                     }
                 }
-                SettingsText { visible: failed.rows.length > failed.most; c: root.c; text: "and " + (failed.rows.length - failed.most) + " more (photos icloud in a terminal has them all)" }
+                AppSettingsText { visible: failed.rows.length > failed.most; c: root.c; text: "and " + (failed.rows.length - failed.most) + " more (photos icloud in a terminal has them all)" }
             }
         }
-        SettingsRow {
+        AppSettingsRow {
             visible: root.set
             c: root.c
             glyph: "cloud-download"; title: "Download new photos automatically"; note: root.often[0].toUpperCase() + root.often.slice(1) + ", but not on mobile data"
-            SettingsSwitch { c: root.c; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggle() }
+            AppSettingsSwitch { c: root.c; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggle() }
         }
-        SettingsRow {
+        AppSettingsRow {
             visible: root.set
             c: root.c
             glyph: "images"; title: "Which photos"; note: !root.s || !root.s.setUp ? "" : root.s.since ? "Photos added since " + Regional.format(root.s.since, "medium") : "All photos"
             AppButton { id: change; visible: !root.fetching && !root.icloud.again; c: root.c; label: "Change"; cap: "c"; onClicked: { choice.show(); root.changing = true } }
         }
     }
-    SettingsText { visible: root.out; c: root.c; text: "First, on your iPhone, turn on Settings › your name › iCloud › Access iCloud Data on the Web. Photos never changes or deletes anything in iCloud. Shared albums and hidden photos are not downloaded." }
+    AppSettingsText { visible: root.out; c: root.c; text: "First, on your iPhone, turn on Settings › your name › iCloud › Access iCloud Data on the Web. Photos never changes or deletes anything in iCloud. Shared albums and hidden photos are not downloaded." }
     ICloudChoice {
         id: choice
         visible: root.choosing
@@ -98,10 +98,10 @@ Column {
         onChosen: { root.changing = false; root.done() }
         onGivenUp: { root.changing = false; root.done() }
     }
-    SettingsSection {
+    AppSettingsSection {
         visible: root.icloud.signedIn && !root.changing
         c: root.c; title: "Account"
-        SettingsRow {
+        AppSettingsRow {
             c: root.c
             glyph: "circle-user"; title: root.s ? root.s.account || "" : ""; note: "Your Apple account"
             AppButton { id: leave; enabled: !root.icloud.busy; c: root.c; label: "Sign Out…"; cap: "x"; onClicked: root.signOutAsked() }

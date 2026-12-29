@@ -23,7 +23,7 @@ learnt in one works in the next. `?` shows an app's own.
 | `Esc` | Close or go back |
 | ⌘B | Show or hide the sidebar |
 | ⌘R | Read again (mail, feeds, the calendar…) |
-| ⌘, | Settings |
+| ⌘, | Settings: ↑ ↓ pick a row, ⏎ or Space changes it, ← → step its choice, Tab goes to the pages and back (Files and Photos so far) |
 | `?` ⌘Q | The app's keys; quit |
 
 ## The exceptions

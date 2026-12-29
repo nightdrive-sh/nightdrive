@@ -39,7 +39,7 @@ function tiles(s, cloud, i, icloud, again, count, day) {
     return out
 }
 
-// Overview's bars (SettingsBars), or null when there is nothing to compare. tone: the cloud's, as what waits only for its turn is no trouble
+// Overview's bars (AppSettingsBars), or null when there is nothing to compare. tone: the cloud's, as what waits only for its turn is no trouble
 function bars(s, tone) {
     if (!s || !s.remote || s.reads || !s.cloud) return null
     const fixed = s.cloud_not_photos.bytes, late = s.waiting.bytes, here = s.not_photos.bytes, away = s.only_cloud_bytes

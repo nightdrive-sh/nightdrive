@@ -77,7 +77,7 @@ class ICloud(cloud_window_case.Base):
         """From Settings' page to Apple's question for a code"""
         self.app.press("ctrl+,")
         self.says("Overview", "Only on this computer")      # first
-        self.app.press("Down")
+        self.app.press("2")
         self.says("Sign in to download new photos")
         self.app.press("i")
         self.says("Sign in to iCloud")
@@ -95,7 +95,9 @@ class ICloud(cloud_window_case.Base):
         self.type("123456")
         self.app.press("Return")
         self.says("Which photos", "Choose one to continue.")      # none is, by itself
-        self.app.press("Return", "a", "Return")
+        self.app.press("Return")                                # the first, where the keys are: picked, and nothing begun
+        self.assertNotIn("Choose one to continue.", self.says("Count Photos"))
+        self.app.press("Return")
         self.says("3 photos to download")
         self.assertEqual(self.icloud("status")["setUp"], False)         # looked, and nothing else yet
         self.app.press("Return")
@@ -153,7 +155,7 @@ class ICloud(cloud_window_case.Base):
 
     def test_a_wrong_password_is_said_and_sent_once(self):
         self.how(password="other")
-        self.app.press("ctrl+,", "Right")
+        self.app.press("ctrl+,", "2")
         self.says("Sign in to download new photos")
         self.app.press("i")
         self.type("me")
@@ -216,7 +218,7 @@ class ICloud(cloud_window_case.Base):
         self.app.press("Escape")
         self.icloud("setup", "--all")
         self.app.call("photos", "openSettings")
-        self.app.press("Down")
+        self.app.press("2")
         self.says("Download Now")
         self.how(validate="421")
         self.app.press("c", "Return")

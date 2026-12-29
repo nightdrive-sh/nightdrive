@@ -5,7 +5,7 @@ import "CloudWords.js" as CloudWords
 
 // Settings' Photos Cloud where another computer writes the cloud and this one only looks at it: whose it is, whether what is new shows
 // automatically, and the way out. How much room its opened photos may take is on CloudRoom's page
-SettingsSection {
+AppSettingsSection {
     id: root
     required property var cloud             // Cloud.qml
     signal detailsAsked()
@@ -23,7 +23,7 @@ SettingsSection {
     }
     function toggle() { cloud.set(["auto", s.auto ? "off" : "on"]) }
 
-    SettingsRow {
+    AppSettingsRow {
         c: root.c
         glyph: root.state ? root.state.glyph : "cloud"; tone: root.state ? root.state.tone : ""
         title: root.cloud.writer + " writes this library"
@@ -31,12 +31,12 @@ SettingsSection {
         part: root.state ? root.state.part : undefined
         AppButton { c: root.c; label: "Details"; cap: "d"; onClicked: root.detailsAsked() }
     }
-    SettingsRow {
+    AppSettingsRow {
         c: root.c
         glyph: "refresh-cw"; title: "Look for new photos automatically"; note: "Every " + CloudWords.every(root.s) + " minutes, but not on mobile data"
-        SettingsSwitch { c: root.c; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggle() }
+        AppSettingsSwitch { c: root.c; cap: "s"; on: !!root.s && root.s.auto; onToggled: root.toggle() }
     }
-    SettingsRow {
+    AppSettingsRow {
         c: root.c
         glyph: "eye"; title: "This computer only looks at it"; note: "You can’t move or delete its photos here. This computer’s own photos are not uploaded."
         AppButton { c: root.c; label: "Stop…"; cap: "x"; onClicked: root.leavingAsked() }

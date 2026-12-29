@@ -5,14 +5,16 @@ import qs
 Rectangle {
     id: root
     required property QtObject c
-    property var tile                       // { glyph, name, number, unit, note, tone (SettingsGlyph's) }
+    property var tile                       // { glyph, name, number, unit, note, tone (AppSettingsGlyph's) }
+    property bool current: false            // the keys are on it
     readonly property bool small: width < 130
     readonly property color tint: tile.tone === "bad" ? c.danger : tile.tone === "warn" ? Theme.caution : c.dim
     signal clicked()
     implicitHeight: words.height + 28
     radius: c.radius
-    color: hover.hovered && !c.pointerAway ? c.hover : Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.5)
-    border.color: c.line
+    color: current ? c.sel : hover.hovered && !c.pointerAway ? c.hover : Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.5)
+    border.color: c.rowFramed(current, current) ? c.frame : c.line
+    border.width: c.rowFramed(current, current) ? 2 : 1
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: root.clicked() }
     Column {

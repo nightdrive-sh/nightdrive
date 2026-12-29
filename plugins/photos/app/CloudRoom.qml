@@ -7,7 +7,7 @@ import "SettingsWords.js" as SettingsWords
 // Settings' On This Computer: whether the oldest originals are only in the cloud, and how much this computer may keep. The limit is asked in
 // the row as that is turned on or changed (CloudLimit), never before it can be, and nothing is on until it is answered. Where this
 // computer only looks at another's library, how much room the opened photos may take
-SettingsSection {
+AppSettingsSection {
     id: root
     required property var cloud             // Cloud.qml
     signal placeAsked()                     // Photos Cloud's page, where it is set up
@@ -44,26 +44,26 @@ SettingsSection {
     // Turned off or lost meanwhile, by another program
     onWritesChanged: if (!writes && !cloud.reads) asking = false
 
-    SettingsRow {
+    AppSettingsRow {
         visible: !root.cloud.on
         c: root.c
         glyph: "hard-drive"; title: "Everything is on this computer"; note: "When you have set up Photos Cloud, you can keep the oldest photos only there to free up space."
         AppButton { c: root.c; label: "Photos Cloud"; onClicked: root.placeAsked() }
     }
-    SettingsRow {
+    AppSettingsRow {
         visible: root.cloud.on && root.s === null
         c: root.c
         glyph: "hard-drive"; title: "Free up space"; note: "You can change this when Photos Cloud works again."
     }
-    SettingsRow {
+    AppSettingsRow {
         visible: root.writes
         c: root.c
         glyph: "hard-drive"; title: "Free up space"; note: root.room ? root.room.note : ""
-        SettingsSwitch { visible: !!root.room && root.room.can; c: root.c; cap: "r"; on: !!root.room && root.room.on; onToggled: root.toggle() }
+        AppSettingsSwitch { visible: !!root.room && root.room.can; c: root.c; cap: "r"; on: !!root.room && root.room.on; onToggled: root.toggle() }
         AppButton { id: check; visible: !!root.room && root.room.check; enabled: !root.cloud.busy; c: root.c; label: "Check the Cloud"; cap: "c"; onClicked: root.cloud.start("verify") }
         Text { visible: !!root.room && !root.room.can && !root.room.check; textFormat: Text.PlainText; text: root.room ? root.room.value : ""; font.family: root.c.font; font.pixelSize: Theme.size.body; font.features: { "tnum": 1 }; color: root.c.dim }
     }
-    SettingsRow {
+    AppSettingsRow {
         visible: root.writes && root.s.free || root.cloud.reads && root.s !== null
         c: root.c
         glyph: "sliders-horizontal"

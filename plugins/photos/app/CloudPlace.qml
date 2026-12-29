@@ -21,11 +21,12 @@ Column {
         cloud.run(["remotes"], got => {
             if (got.error) { wrong = got.error.text; return }
             places = got
-            if (!remotes.some(r => r.name === remote.picked)) remote.picked = remotes.length ? remotes[0].name : ""
+            if (!remotes.some(r => r.name === remote)) remote = remotes.length ? remotes[0].name : ""
         })
     }
     function key(e) { if (e.text !== "b" || !ready) return false; boxAsked(); return true }
-    readonly property string spec: remote.picked ? remote.picked + ":" + folder.text.trim().replace(/^\/+|\/+$/g, "") : ""
+    property string remote: ""             // rclone's name of the place picked
+    readonly property string spec: remote ? remote + ":" + folder.text.trim().replace(/^\/+|\/+$/g, "") : ""
     function use() {
         if (!spec || busy) return
         busy = true
@@ -40,42 +41,48 @@ Column {
     }
     Said { text: "Keep a copy of all your photos in a place of your own: a Storage Box, S3 or Google Drive. New photos are uploaded there automatically, and each file is checked after it is uploaded. Nothing is removed from this computer unless you turn that on. If another computer’s library is already there, this computer only looks at it." }
     AppNote { width: parent.width; c: root.c; closable: false; selectable: true; text: root.places && !root.places.rclone ? "Photos Cloud needs rclone: sudo dnf install rclone" : root.wrong }
-    AppButton {
+    AppSettingsStop {
         visible: root.ready
-        c: root.c; large: true; strong: !root.remotes.length
-        glyph: "server"; label: "Set Up a Storage Box…"; cap: "b"
-        onClicked: root.boxAsked()
+        c: root.c
+        AppButton { c: root.c; large: true; strong: !root.remotes.length; glyph: "server"; label: "Set Up a Storage Box…"; cap: "b"; onClicked: root.boxAsked() }
     }
     Said { visible: root.ready && !root.remotes.length; font.pixelSize: Theme.size.small; text: "To use another place, add it with rclone config in a terminal. It is then listed here." }
     Rectangle { visible: root.remotes.length > 0; width: parent.width; height: 1; color: root.c.divider }
-    AppSelect {
-        id: remote
-        z: 1
+    AppSettingsStop {
         visible: root.remotes.length > 0
-        width: parent.width
         c: root.c
-        label: "Or use a place you have in rclone"
-        options: root.remotes.map(r => ({ id: r.name, name: r.name, detail: CloudWords.KINDS[r.type] || r.type }))
-        onAccepted: root.use()
-        onEscaped: root.escaped()
+        AppSettingsChoice {
+            width: parent.width; menu: true
+            c: root.c
+            label: "Or use a place you have in rclone"
+            options: root.remotes.map(r => ({ id: r.name, name: r.name, detail: CloudWords.KINDS[r.type] || r.type }))
+            value: root.remote
+            onChosen: id => root.remote = id
+        }
     }
-    AppField {
-        id: folder
+    AppSettingsStop {
         visible: root.remotes.length > 0
-        width: parent.width
         c: root.c
-        label: "Folder there"
-        hint: "it is made if it isn’t there"
-        text: "Photos"
-        onAccepted: root.use()
-        onEscaped: root.escaped()
+        AppField {
+            id: folder
+            width: parent.width
+            c: root.c
+            label: "Folder there"
+            hint: "it is made if it isn’t there"
+            text: "Photos"
+            onAccepted: root.use()
+            onEscaped: root.escaped()
+        }
     }
-    AppButton {
+    AppSettingsStop {
         visible: root.remotes.length > 0
-        c: root.c; large: true; strong: true
-        enabled: root.spec !== "" && !root.busy
-        busy: root.busy
-        glyph: root.busy ? "loader-circle" : "cloud-upload"; label: root.busy ? "Setting up…" : "Use " + root.spec; maxWidth: root.width
-        onClicked: root.use()
+        c: root.c
+        AppButton {
+            c: root.c; large: true; strong: true
+            enabled: root.spec !== "" && !root.busy
+            busy: root.busy
+            glyph: root.busy ? "loader-circle" : "cloud-upload"; label: root.busy ? "Setting up…" : "Use " + root.spec; maxWidth: root.width
+            onClicked: root.use()
+        }
     }
 }

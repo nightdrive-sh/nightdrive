@@ -143,7 +143,7 @@ AppPanel {
         width: parent.width
         spacing: 14
         Said { text: root.phone ? "Apple sent a code as a text message to " + root.phone.number + "." : "Apple shows a code on your devices. Allow the sign-in there, then type the code here." }
-        SettingsCode { id: code; width: parent.width; c: root.c; enabled: !root.busy; wrong: root.wrong !== ""; onAccepted: root.next(); onEscaped: root.back() }
+        AppCodeField { id: code; width: parent.width; c: root.c; enabled: !root.busy; wrong: root.wrong !== ""; onAccepted: root.next(); onEscaped: root.back() }
         Flow {
             width: parent.width
             spacing: 4
