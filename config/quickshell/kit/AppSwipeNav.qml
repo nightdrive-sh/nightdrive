@@ -117,9 +117,10 @@ MouseArea {
         readonly property real shown: leaving.running ? 1 : out
         Behavior on out { enabled: h.way === 0; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
+        readonly property real travel: 104      // px from behind the edge to where it stops, once letting go would go
         width: 40; height: 40; radius: 20
         y: (h.height - height) / 2
-        x: side < 0 ? -width + shown * (width + 12) : h.width - shown * (width + 12)
+        x: side < 0 ? -width + shown * travel : h.width - shown * travel
         visible: shown > 0
         opacity: leaving.running ? leaving.left : 0.35 + 0.65 * shown
         color: full ? Theme.accent : Theme.bg
