@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 import "Markdown.js" as Markdown
+import "CodeBlock.js" as CodeBlock
 
 // Claude's reply in a conversation (ClaudeThread): its Markdown, with each fenced code block taken out as a block of
 // its own, two sizes under the text, and a copy button in its top right corner. In one rich text a block can't hold a
@@ -42,19 +43,20 @@ Column {
         return link.startsWith(refScheme) ? refTip(decodeURIComponent(link.slice(refScheme.length))) || "" : ""
     }
 
-    // [{ code, text }] in order: the words between the fences, and each block's lines (an unclosed one to the end)
+    // [{ code, text }] in order: the words between the fences, and each block's text without the indent
+    // a list gave it (CodeBlock.js, #6216; an unclosed one to the end)
     function parts(md) {
         const out = []
-        let words = [], code = null
+        let words = [], code = null, fence = ""
         const flushWords = () => { if (words.join("").trim()) out.push({ code: false, text: words.join("\n") }); words = [] }
         for (const line of md.replace(/\r\n?/g, "\n").split("\n")) {
             if (/^\s*(```|~~~)/.test(line)) {
-                if (code === null) { flushWords(); code = [] }
-                else { out.push({ code: true, text: code.join("\n") }); code = null }
+                if (code === null) { flushWords(); code = []; fence = line }
+                else { out.push({ code: true, text: CodeBlock.text(fence, code) }); code = null }
             } else if (code !== null) code.push(line)
             else words.push(line)
         }
-        if (code !== null) out.push({ code: true, text: code.join("\n") })
+        if (code !== null) out.push({ code: true, text: CodeBlock.text(fence, code) })
         flushWords()
         return out
     }

@@ -3,6 +3,7 @@
 .import "MarkdownSyntax.js" as Syntax
 .import "MarkdownDomains.js" as Domains
 .import "WebAddress.js" as WebAddress
+.import "CodeBlock.js" as CodeBlock
 
 // A note's Markdown as the HTML Qt's rich text shows (Notes' NoteView.qml, Inbox's MessageView.qml). Qt's own MarkdownText would do, but it colours links
 // its own blue whatever the theme, and it passes HTML in the note through, pictures from the web and all. This one knows
@@ -164,7 +165,7 @@ function closeList(lists, out) {
 function html(md, c) {
     const lines = md.replace(/\r\n?/g, "\n").split("\n")
     const out = []
-    let para = [], fence = null, quote = [], boxes = 0
+    let para = [], fence = null, opening = "", quote = [], boxes = 0
     // The lists open, outermost first: each one's kind (ol, ul) and its marker's column. An item stays open (no </li>)
     // until the next one at its level, so a list nested in it is inside it and Qt numbers the outer one on after it
     // (with each item closed, every "1." under a nested list started again at 1).
@@ -189,13 +190,13 @@ function html(md, c) {
         const line = lines[i]
         if (fence !== null) {
             if (Syntax.FENCE.test(line)) {
-                out.push(`${pre}${escape(fence.join("\n"))}${endPre}`)
+                out.push(`${pre}${escape(CodeBlock.text(opening, fence))}${endPre}`)
                 fence = null
             } else fence.push(line)
             continue
         }
         let m
-        if (Syntax.FENCE.test(line)) { flush(); fence = []; continue }
+        if (Syntax.FENCE.test(line)) { flush(); fence = []; opening = line; continue }
         // A blank line between items keeps the list going ("1. a", "", "2. b" is one list): it ends at what isn't in it
         if (!line.trim()) { flushPara(); flushQuote(); gap = lists.length > 0; continue }
         if ((m = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/))) {
@@ -240,7 +241,7 @@ function html(md, c) {
         flushList(); flushQuote()
         para.push(line.trim())
     }
-    if (fence !== null) out.push(`${pre}${escape(fence.join("\n"))}${endPre}`)
+    if (fence !== null) out.push(`${pre}${escape(CodeBlock.text(opening, fence))}${endPre}`)
     flush()
     return out.join("\n")
 }

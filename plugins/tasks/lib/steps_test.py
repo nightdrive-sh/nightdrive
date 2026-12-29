@@ -40,6 +40,12 @@ class Field(unittest.TestCase):
         steps.remove(t, "all")
         self.assertIsNone(t.line(steps.STEPS))
 
+    def test_a_commands_shared_indent_goes(self):
+        # One copied from under a list (#6216): not the first line's alone, and a continued line keeps its own
+        t = Task.new("x")
+        steps.add(t, "Run", "\n   rsync -a \\\n     --delete a b\n   echo done\n")
+        self.assertEqual(steps.of(t)[0]["cmd"], "rsync -a \\\n  --delete a b\necho done")
+
     def test_wrong_ones_are_refused(self):
         t = Task.new("x")
         with self.assertRaises(ValueError):

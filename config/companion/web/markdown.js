@@ -6,6 +6,9 @@
 import { esc } from "./api.js";
 import { copyButton } from "./copy.js";
 import { linkAddresses, linkAngled, webLink } from "./weblinks.js";
+// A block's text without the indent a list gave it, the desktop's own rule (#6216). Without the file (a server not
+// started again since it came) the lines are as written
+const CodeBlock = await import("./shared/CodeBlock.js").catch(() => null);
 
 const FENCE = /^\s*(```|~~~)/;
 const BULLET = /^(\s*)[-*+]\s+(.*)$/;
@@ -112,7 +115,7 @@ export function markdown(text, base = null) {
       const code = [];
       for (i++; i < lines.length && !lines[i].trim().startsWith(close); i++) code.push(lines[i]);
       i++;
-      out.push(codeBlock(code.join("\n")));
+      out.push(codeBlock(CodeBlock ? CodeBlock.text(line, code) : code.join("\n")));
       continue;
     }
     const h = line.match(HEADING);

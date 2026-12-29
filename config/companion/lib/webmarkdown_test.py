@@ -34,8 +34,9 @@ def render(texts):
         for name in ("markdown.js", "weblinks.js"):
             shutil.copy(os.path.join(WEB, name), d)
         os.mkdir(os.path.join(d, "shared"))
-        with open(os.path.join(d, "shared", "WebAddress.js"), "wb") as f:
-            f.write(sharedjs.served("shared/WebAddress.js"))
+        for name in ("WebAddress.js", "CodeBlock.js"):
+            with open(os.path.join(d, "shared", name), "wb") as f:
+                f.write(sharedjs.served("shared/" + name))
         for name, text in STUBS.items():
             with open(os.path.join(d, name), "w") as f:
                 f.write(text)
@@ -70,6 +71,15 @@ class Inline(unittest.TestCase):
                      f"| `{cmd}` |\n| --- |\n| x |", f"`{cmd}` and `{cmd}`"):
             self.assertNotIn("<button", render([text])[0], text)
         self.assertEqual(render([f"```\n`{cmd}`\n```"])[0].count("<button"), 1)
+
+    def test_a_block_under_a_lists_item(self):
+        """#6216: the indent the list gave it is neither shown nor copied (copy.js takes the block's text); the code's
+        own stays. The rule's own cases: kit/codeblock_test.py"""
+        def block(code):
+            return f'<div class="pre"><pre><code>{code}</code></pre><button></button></div>'
+        self.assertIn(block("sudo dnf upgrade"), render(["1. Run:\n\n   ```bash\n   sudo dnf upgrade\n   ```\n2. Then"])[0])
+        self.assertIn(block("for a in b:\n    c(a)\n\nd()"),
+                      render(["- Run:\n  ```\n  for a in b:\n      c(a)\n\n  d()\n  ```"])[0])
 
     def test_lines_of_a_note_stay_counted(self):
         self.assertIn('data-line="3"', self.based("`systemctl --user restart a.service`\n\ntext\n- [ ] box"))

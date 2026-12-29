@@ -18,6 +18,7 @@ past them unseen.
 
 import json
 import re
+import textwrap
 import uuid
 
 import ics
@@ -70,7 +71,8 @@ def put(task, steps):
 
 def add(task, text, cmd=""):
     text = " ".join((text or "").split())
-    cmd = (cmd or "").strip()
+    # The indent its lines share goes first (one copied from under a list): strip alone takes the first line's only (#6216)
+    cmd = textwrap.dedent(cmd or "").strip()
     if not text:
         raise ValueError("A step needs its words: what the user does.")
     if len(text) > TEXT_MAX:
