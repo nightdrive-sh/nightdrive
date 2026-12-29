@@ -38,6 +38,20 @@ const ACTS = {
 const TINTS = [265, 210, 28, 145, 320, 190, 48, 240, 12, 95];
 $("behind").innerHTML = `<nav><h1>Photos</h1>${["Timeline", "iCloud", "Trips", "Trash"].map((t, i) => `<div class="${i ? "" : "on"}">${Desk.icon(["images", "folder", "folder", "trash-2"][i], 16)}${t}</div>`).join("")}<button data-act="open">${Desk.icon("sliders-horizontal", 15)}Settings</button></nav><main>${Array.from({ length: 60 }, (_, i) => `<i style="background:linear-gradient(${i * 47}deg, hsl(${TINTS[i % 10]} 34% 34%), hsl(${TINTS[(i * 3 + 1) % 10]} 38% 20%))"></i>`).join("")}</main>`;
 
+// An icon's top is its title's: what is drawn of it, as each has its own empty room in its box, level with the capitals
+const ink = document.createElement("canvas").getContext("2d");
+function level() {
+  if (S.way === "now") return;
+  for (const mark of document.querySelectorAll("#card .row > .line > svg:first-child, #card .row > .line > .glyph svg, #card .row > .line > .radio, #card .hero > svg")) {
+    const title = mark.closest(".line, .hero").querySelector("b"), css = getComputedStyle(title), words = document.createRange();
+    if (!mark.getClientRects().length) continue;
+    const hold = mark.closest(".glyph") || mark; hold.style.alignSelf = "flex-start"; hold.style.marginTop = "0";
+    ink.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`; words.selectNodeContents(title);
+    const m = ink.measureText("H"), capitals = words.getClientRects()[0].top + m.fontBoundingBoxAscent - m.actualBoundingBoxAscent, box = mark.getBoundingClientRect();
+    const drawn = mark.tagName === "svg" ? (mark.getBBox().y - parseFloat(getComputedStyle(mark).strokeWidth) / 2) * box.height / 24 : 0;
+    hold.style.marginTop = capitals - box.top - drawn + "px";
+  }
+}
 function draw() {
   const signing = S.page === "icloud" && (S.apple === "password" || S.apple === "code"), W = WAYS[S.way], w = $("window");
   w.style.width = S.width + "px"; w.className = +S.width < 480 ? "narrow" : "";
@@ -49,6 +63,7 @@ function draw() {
     const f = S.sign.busy ? null : S.apple === "code" && signing ? $("code") : signing ? $(at || "password") : S.asking ? $("limit") : null;
     if (f) { f.focus(); if (f.id === "limit" && at !== "limit") f.select(); else if (f.type !== "date") f.setSelectionRange(f.value.length, f.value.length); }
   }
+  level();
   $("notes").hidden = !S.notes;
   $("notes").innerHTML = `<h2>${W.name}</h2><p>${W.about}</p>${W.good ? `<h5>For</h5><p>${W.good}</p><h5>Against</h5><p>${W.bad}</p><h5>In all of them</h5><p>The limit is asked when freeing up space is turned on, with what stays and what goes. Try one under ${FIXED} GB.</p><p>Which photos to download has nothing chosen ready.</p><p>The sign-in: six boxes for the code, and everything waits while Apple does.</p>` : ""}<h5>The demo</h5><p>The states are in the bottom bar, and the buttons work. Any code but 000000 is right.</p>`;
   const part = (id, options, on) => `<div class="choice">${options.map(([k, t]) => `<button class="${k === on ? "on" : ""}" data-act="${id}:${k}">${t}</button>`).join("")}</div>`;
@@ -60,6 +75,7 @@ document.addEventListener("input", e => {
   const t = e.target, digits = t.value.replace(/\D/g, "");
   if (t.id === "code") { S.sign.digits = digits.slice(0, 6); S.sign.wrong = ""; draw(); } else if (t.id === "limit") { S.limit = +digits || 0; draw(); } else if (t.id === "day") { S.day = t.value; S.found = false; draw(); }
 });
+document.fonts.ready.then(level); addEventListener("resize", level);
 addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const typing = e.target.tagName === "INPUT", key = { Enter: "enter", Escape: "esc" }[e.key] || (typing ? "" : e.key.toLowerCase());
