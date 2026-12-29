@@ -61,7 +61,7 @@ Item {
     function stop() { run(["stop"]) }
     function auto(on) { run(["auto", on ? "on" : "off"], got => { if (said_(got) && on) start(true) }) }
     function signOut() { forget(); run(["signout"], got => { if (said_(got)) toast.show("Signed out of iCloud") }) }
-    // Signed in: what was wrong before says nothing any more, and new photos needn't wait for the next hour
+    // Signed in: what was wrong before says nothing any more, and new photos needn't wait for the timer
     function signed() { looked = null; refresh(); if (status && status.setUp && status.auto) start(true) }
 
     // What would come: { photos, bytes, known, free } or { error }, for the days asked (since: YYYY-MM-DD, "" for all)

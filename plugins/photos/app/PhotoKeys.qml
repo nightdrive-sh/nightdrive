@@ -14,8 +14,10 @@ AppKeys {
     signal viewPicked(string view)
     signal settingsAsked()
     signal quitAsked()
+    signal fetchAsked()
 
     app: "photos"
+    overPanel: ["reload"]                   // from the settings too, which say how it goes
     list: grid
     sidebar: side
     marking: grid.marks.keys
@@ -33,7 +35,7 @@ AppKeys {
     // What is done to photos is the same on the timeline and with one open (acts.targets())
     readonly property var changing: ({
         "delete": () => acts.remove(), copy: () => acts.copy(), undo: () => acts.undo(),
-        "new": () => acts.askNewFolder(""), newFolder: () => acts.askNewFolder(""), settings: () => settingsAsked(), quit: () => quitAsked()
+        "new": () => acts.askNewFolder(""), newFolder: () => acts.askNewFolder(""), reload: () => fetchAsked(), settings: () => settingsAsked(), quit: () => quitAsked()
     })
     does: Object.assign({}, changing, viewing ? ({
         move: d => viewer.go(d),

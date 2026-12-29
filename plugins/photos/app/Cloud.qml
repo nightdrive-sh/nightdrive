@@ -21,6 +21,7 @@ Item {
 
     // How it stands ------------------------------------------------------------------------------------------------------
     // It goes through the library's files, so not at each change of a library being copied in
+    signal asked()                          // it has been, whatever came of it
     function refresh() { if (asker.running) asker.again = true; else asker.running = true }
     Component.onCompleted: refresh()
     Connections {
@@ -51,7 +52,7 @@ Item {
                 // Looked at since: what came from there is on no disk that the watch looks at
                 if (got.reads && !got.running && !(was && was.reads && !was.running && was.read === got.read && was.pictures === got.pictures)) { store.asked = ({}); store.again() }
             }
-            if (again) { again = false; running = true }
+            if (again) { again = false; running = true } else root.asked()
         }
     }
     FileView {

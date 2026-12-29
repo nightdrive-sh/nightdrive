@@ -10,13 +10,17 @@ import time
 
 from cloud import progress
 
-from . import Stop, auto, clock, conf, fetch, here, install, ledger, session, units
+from . import Stop, auto, clock, conf, fetch, here, install, ledger, onward, session, units
 
 WAIT = 900      # s a sign-in waits for the user with the lock, which the timer's fetch needs
 
 
 def _size(n):
     return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB"
+
+
+def _every(minutes):
+    return "once an hour" if minutes == 60 else f"every {minutes} minutes"
 
 
 def _error(stop):
@@ -46,7 +50,7 @@ def cmd_status(source, _args):
         trouble = {"kind": f["stop"]["kind"], "text": f["stop"]["text"], "since": f["stop"]["since"]}
     now = progress.read("icloud")
     out = {"signed": "no" if not account else "expired" if "signin" in f else "yes", "account": account, "installed": install.ready(),
-           "setUp": bool(got), "since": got and got["since"], "auto": bool(got and got["auto"]), "running": now, "last": f.get("last"),
+           "setUp": bool(got), "since": got and got["since"], "auto": bool(got and got["auto"]), "every": got["every"] if got else conf.USUAL, "ended": f.get("ended", 0), "running": now, "last": f.get("last"),
            "fetched": count, "failed": failed, "trouble": trouble,
            "hold": auto.waits_for(got), "now_file": str(progress.file("icloud"))}
 
@@ -57,7 +61,7 @@ def cmd_status(source, _args):
             print(trouble["text"] if trouble else conf.UNSET)
             return
         print(f"Photos added {'since ' + g['since'] if g['since'] else 'at any time'}: {count} fetched, "
-              f"{'by itself once an hour' if g['auto'] else 'only with photos icloud fetch (by itself: photos icloud auto on)'}")
+              f"{'by itself ' + _every(g['every']) if g['auto'] else 'only with photos icloud fetch (by itself: photos icloud auto on)'}")
         if now:
             print(f"Fetching now: {now.get('done', 0)} photos, {_size(now.get('bytes', 0))}")
         if g["last"]:
@@ -258,7 +262,7 @@ def _failed(got):
 
 
 def cmd_fetch(source, args):
-    if args.auto and auto.waits(source.root):
+    if args.auto and (auto.waits(source.root) or args.timer and auto.early(source.root)):
         return None, None
     conf.may(source.root)
     if args.dry_run:
@@ -283,7 +287,9 @@ def cmd_fetch(source, args):
         stop = e
     except OSError as e:
         stop = Stop("failed", str(e))
-    auto.after(got, stop, failed, args.auto or args.apart)
+    auto.after(got, stop, failed, args.auto or args.apart, set_up["every"])
+    if got["photos"]:       # those that came before it was cut short too
+        onward.send(source.root, args.auto or args.apart)
     if args.auto:           # what is wrong has been told: the unit itself hasn't failed
         if stop and stop.kind not in auto.QUIET:
             print(f"photos: {stop}", file=sys.stderr)
@@ -321,8 +327,17 @@ def cmd_auto(source, args):
             units.stop(by_itself=True)
     units.follow()
     on = bool((got := conf.get(source.root)) and got["auto"])
-    return {"auto": on}, lambda g: print("New photos come by themselves, within an hour" + (
+    return {"auto": on, "every": got["every"] if got else conf.USUAL}, lambda g: print("New photos come by themselves, " + _every(g["every"]) + (
         "" if session.account() else " once you have signed in: photos icloud signin") if g["auto"] else "Photos come only with photos icloud fetch")
+
+
+def cmd_every(source, args):
+    if args.minutes:
+        conf.need(source.root)
+        conf.put(source.root, every=args.minutes)
+    got = conf.get(source.root) or {"every": conf.USUAL, "auto": False}
+    return {"every": got["every"]}, lambda g: print(f"New photos are looked for {_every(g['every'])}" + (
+        "" if got["auto"] else ", once they come by themselves: photos icloud auto on"))
 
 
 def cmd_icloud(_db, source, args):
@@ -340,7 +355,7 @@ def add(sub):
     p.add_argument("--json", action="store_true")
     which = p.add_subparsers(dest="what")
     for name, act in (("status", cmd_status), ("signin", cmd_signin), ("signout", cmd_signout), ("setup", cmd_setup), ("fetch", cmd_fetch),
-                      ("start", cmd_start), ("stop", cmd_stop), ("auto", cmd_auto)):
+                      ("start", cmd_start), ("stop", cmd_stop), ("auto", cmd_auto), ("every", cmd_every)):
         s = which.add_parser(name)
         s.set_defaults(act=act)
         s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)     # else it would undo the one before it
@@ -355,8 +370,11 @@ def add(sub):
         if name == "fetch":
             s.add_argument("--dry-run", action="store_true")
             s.add_argument("--auto", action="store_true")       # the timer's: only when it is time, and quiet about it
+            s.add_argument("--timer", action="store_true")      # with --auto: only when it is time by how often the user wants it
             s.add_argument("--apart", action="store_true")      # the window's (units.start), which may have been closed since
         if name == "start":
             s.add_argument("--auto", action="store_true")       # as the timer's: it waits for a network that isn't metered
         if name == "auto":
             s.add_argument("on", nargs="?", choices=("on", "off"))
+        if name == "every":
+            s.add_argument("minutes", nargs="?", type=int, choices=conf.EVERY)

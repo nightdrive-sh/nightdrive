@@ -18,7 +18,7 @@ class ICloudWords(unittest.TestCase):
             return "\n".join(line for line in (HERE / name).read_text().splitlines() if not line.startswith("."))
         run = (f"const Words = (() => {{ {code('Words.js')}\nreturn {{ size, number, photos }} }})()\n"
                f"const CloudWords = (() => {{ {code('CloudWords.js')}\nreturn {{ size }} }})()\n"
-               f"const W = (() => {{ {code('ICloudWords.js')}\nreturn {{ state, row, looked, came }} }})()\n"
+               f"const W = (() => {{ {code('ICloudWords.js')}\nreturn {{ state, row, looked, came, fetched, every }} }})()\n"
                f"const [a, b] = {json.dumps([*args, None, None][:2])}\nconsole.log(JSON.stringify({expression}))")
         r = subprocess.run(["node", "-"], input=run, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -46,7 +46,7 @@ class ICloudWords(unittest.TestCase):
     def test_the_sidebar_says_only_what_matters(self):
         self.assertIsNone(self.row())
         self.assertIsNone(self.row(hold="offline"))
-        self.assertIsNone(self.row({"what": "auto"}))                       # the hourly look, with nothing found
+        self.assertIsNone(self.row({"what": "auto"}))                       # the timer's look, with nothing found
         self.assertIsNone(self.row({"what": "look", "done": 9, "bytes": 9}))
         self.assertIsNone(self.row(signed="no"))                            # signed out by the user
         self.assertEqual(self.row({"what": "auto", "done": 3, "bytes": 4e6})["note"], "3 photos  ·  4 MB")
@@ -57,6 +57,18 @@ class ICloudWords(unittest.TestCase):
         t = {"trouble": {"kind": "network", "text": "iCloud can't be reached."}}
         self.assertIn("tried again", self.state(**t)["more"])
         self.assertNotIn("tried again", self.state(auto=False, **t)["more"])
+
+    def test_what_came_of_a_fetch(self):
+        def got(**other):
+            return self.js("W.fetched(a)", {**WELL, "failed": [], "trouble": None, **other})
+        self.assertEqual(got(last={"photos": 0}), {"text": "Nothing new in iCloud", "bad": False})
+        self.assertEqual(got(last={"photos": 1}), {"text": "1 photo came from iCloud", "bad": False})
+        self.assertEqual(got(last={"photos": 2}, failed=[{}]), {"text": "2 photos came from iCloud, 1 photo can’t come", "bad": True})
+        self.assertEqual(got(trouble={"kind": "apple", "text": "No."}), {"text": "No.", "bad": True})
+        self.assertTrue(got(signed="expired")["signIn"])
+
+    def test_how_often(self):
+        self.assertEqual([self.js("W.every(a)", n) for n in (15, 30, 60)], ["every 15 minutes", "every 30 minutes", "once an hour"])
 
     def test_what_a_look_found(self):
         got = self.js("W.looked(a)", {"photos": 1200, "bytes": 45e9, "known": 1, "free": 500e9})

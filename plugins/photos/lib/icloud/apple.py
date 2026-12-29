@@ -59,6 +59,8 @@ def told(e):
         return Told("denied", "This account has no iCloud Photos that can be read. Is it on (iPhone: Settings › your name › iCloud › Photos)?")
     if code in EXPIRED:
         return Told("signin", "Apple asks to sign in again.")
+    if code == "429":
+        return Told("apple", "iCloud asks to slow down.")
     if code == "ACCESS_DENIED":
         return Told("denied", "Apple doesn't let the photos be read. Is Access iCloud Data on the Web on (iPhone: Settings › your name › iCloud)? "
                     "With Advanced Data Protection it hasn't been tried. If it has worked before, Apple may only be slowing it down.")
@@ -294,7 +296,10 @@ class Libraries:
                     say({"got": n})
                 f.flush()
                 os.fsync(f.fileno())
-        except wrong.PyiCloudAPIResponseException as e:     # an address that has grown old; of the session it says nothing
+        except wrong.PyiCloudAPIResponseException as e:
+            if str(e.code) == "429":        # asked to slow down: the next photo would be one request more
+                raise told(e) from None
+            # an address that has grown old; of the session it says nothing
             raise Told("part", f"iCloud didn't give it ({plain(e.code or '')})") from None
         if n != size:
             raise Told("network", "it didn't come whole")

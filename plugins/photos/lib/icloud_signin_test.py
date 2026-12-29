@@ -14,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import icloud_apple_case as apple  # noqa: E402
-from icloud import auto, cmds, conf, install, remote, session  # noqa: E402
+from icloud import auto, clock, cmds, conf, install, remote, session  # noqa: E402
 from icloud_case import Case  # noqa: E402
 
 REAL = remote.ICloud
@@ -236,6 +236,16 @@ class Session(Signing):
                     icloud.page("PrimarySync", 0)
             self.assertEqual(e.exception.kind, kind)
             self.assertNotIn("me@example.com", str(e.exception))
+
+    def test_asked_to_slow_down_it_asks_for_no_more_photos(self):
+        self.begin()
+        now = clock.now() * 1000
+        for code, asked in (("429", 1), ("410", 6)):                    # an address grown old says nothing of the next one: each twice
+            self.how(file=code, photos=[{"id": f"P{i}", "name": f"IMG_{i}.JPG", "added": now, "data": "x"} for i in range(3)])
+            self.apple.clear()
+            got = self.photos("fetch", ok=code != "429")
+            self.assertEqual(self.apple.asked().count("file"), asked)
+            self.assertEqual((got["error"] or {}).get("text"), "iCloud asks to slow down." if code == "429" else None)
 
     def test_the_timers_fetch_tells_of_it_once(self):
         self.how(validate="421")
