@@ -15,7 +15,7 @@ import appkeys  # noqa: E402
 import waituntil  # noqa: E402
 
 STUBS = {name: "#!/bin/sh\nexit 1\n" for name in ("mbsync", "secret-tool", "systemctl", "xdg-open", "wl-copy", "wl-paste")}
-DOWN = ["Down"] * 3         # past the three settings, to the signature's row
+PAGE = "Added to the end of messages from "
 
 
 def fill(*accounts):
@@ -45,9 +45,12 @@ class SignatureSettings(unittest.TestCase):
         app = appkeys.App("plugins/mail/app", fill(*accounts), STUBS)
         self.addCleanup(app.close)
         app.call("mail", "openSettings")
+        app.until(lambda s: "Open messages in" in s["texts"])
+        app.press("2")
         s = app.until(lambda s: "Me of one\nExample Ltd" in s["texts"])
         self.assertIn("Me of one\nExample Ltd", s["texts"])
-        s = app.press(*DOWN, "Return")
+        self.assertIn(PAGE + "one@example.org.", s["texts"])
+        s = app.press("Return")
         self.assertEqual((s["field"], s["typed"]), (True, "Me of one\nExample Ltd"))
         return app
 
@@ -64,6 +67,21 @@ class SignatureSettings(unittest.TestCase):
         self.assertFalse(s["field"])
         self.kept(app, "one", "Me of one\nExample Ltdhei")
         self.assertIn("Me of one\nExample Ltdhei", app.state()["texts"])
+
+    def test_left_by_tab(self):
+        """Tab goes to the sidebar, writes no tab and saves; ↑ on the first line stays in the text"""
+        app = self.settings("one")
+        self.assertTrue(app.press("h", "Up", "Up", "Up")["field"])
+        self.assertFalse(app.press("Tab")["field"])
+        self.kept(app, "one", "Me of one\nExample Ltdh")
+        s = app.press("Up")
+        self.assertIn("Open messages in", s["texts"], "the keys were in the sidebar")
+
+    def test_closed_while_writing(self):
+        app = self.settings("one")
+        app.press("h", "ctrl+,")
+        app.until(lambda s: PAGE + "one@example.org." not in s["texts"])
+        self.kept(app, "one", "Me of one\nExample Ltdh")
 
     def test_switched_while_writing(self):
         """What is being written goes to the account it was written for, and the next one's is shown"""

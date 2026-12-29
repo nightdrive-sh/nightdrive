@@ -534,7 +534,7 @@ Item {
                 Choice {
                     visible: !consent.more
                     active: consent.sel === 0
-                    key: "1"; title: "The whole thread"
+                    key: "1"; title: "The whole conversation"
                     detail: "Every message in it: names, addresses and all that is written in them, with your draft. "
                           + "The best replies, but sensitive details in the thread are sent to Claude too."
                     onPicked: consent.pick("thread")
@@ -542,7 +542,7 @@ Item {
                 Choice {
                     visible: !consent.more
                     active: consent.sel === 1
-                    key: "2"; title: "Only what I select"
+                    key: "2"; title: "Only selected text"
                     detail: "Just the text you select in the reply (⌘A selects all of it). The thread stays on this computer."
                     onPicked: consent.pick("selection")
                 }

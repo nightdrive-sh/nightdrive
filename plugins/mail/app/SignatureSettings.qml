@@ -2,18 +2,17 @@ import QtQuick
 import qs
 import qs.kit
 
-// Settings' signature of the account shown (#3314): a few lines in a frame, saved into account.conf (lib/signature.py,
-// which keeps the file's other lines and comments) when it is left: Esc, ⌘⏎, a click elsewhere or the panel closing.
-// Mail adds the "-- " line above it when it signs, so it isn't typed here. The accounts are read again after a save,
-// so the next message is signed with it without a restart. Apart from SettingsPanel.qml, which places it between the
-// settings and the sorting rules and gives it the keyboard on ⏎ (edit()). On the kit's row ground as the settings above
-// it, lit where the keys are, with Edit (⏎) as the kit's button with its key as a cap (#4968).
-Rectangle {
+// Settings' Signature: the signature of the account shown (#3314), a few lines in a frame, saved into account.conf (lib/signature.py, which
+// keeps the file's other lines and comments) when it is left: Esc, ⌘⏎, a click elsewhere, another page or the panel closing. Mail adds the
+// "-- " line above it when it signs, so it isn't typed here. The accounts are read again after a save, so the next message is signed with it
+// without a restart
+Column {
     id: root
+    required property QtObject c
     required property var win
-    property bool current: false        // the row the panel's keys are on
     signal finished()                     // the field gave the keyboard back to the panel
-    readonly property QtObject c: win.look
+    width: parent ? parent.width : 0
+    spacing: 14
     // The account's signature as compose.py gives it, without the separator line it starts with
     readonly property string saved: typed(win.account)
     function typed(account) {
@@ -23,11 +22,6 @@ Rectangle {
     property string error: ""
     property bool justSaved: false
     readonly property bool editing: area.input.activeFocus
-    height: body.implicitHeight + 20
-    radius: c.radius
-    color: c.rowFill(false, current || editing, false, false)
-    border.color: c.rowLine(false, current || editing, false, true)
-    border.width: c.rowFramed(current || editing, true) ? 2 : 1
 
     // The account the field's text is of, and its signature as loaded: another account (a notification's message
     // opened) while it is being written saves it to the account it was written for, not over the next one's, and
@@ -76,37 +70,32 @@ Rectangle {
     }
     Timer { id: savedTimer; interval: 2000; onTriggered: root.justSaved = false }
 
-    Column {
-        id: body
-        x: 12; y: 10; width: parent.width - 24
-        spacing: 10
-        Text {
-            width: parent.width; elide: Text.ElideRight
-            text: "Signature"
-            color: root.current || root.editing ? c.title : c.text; font.family: c.font; font.pixelSize: Theme.size.body
-        }
-        AppTextArea {
-            id: area
+    AppSettingsText { c: root.c; text: "Added to the end of messages from " + root.win.account.address + "." }
+    AppSettingsStop {
+        c: root.c
+        Column {
+            // ⏎ on it goes on from the end of the text: the row's own way selects all of it, for the next key to write over
+            function act() { root.edit() }
             width: parent.width
-            c: root.c
-            boxHeight: 96
-            enabled: root.forId !== ""      // no account yet: what is written would be lost as it loads
-            onSave: root.finished()
-            onEscaped: root.finished()
-        }
-        Text {
-            width: parent.width; wrapMode: Text.Wrap
-            textFormat: Text.PlainText
-            text: root.error || (root.justSaved ? "Saved" :
-                  "Under what you write from " + win.account.address + ", after a “-- ” line Mail adds"
-                  + (root.editing ? ". Esc or ⌘⏎ saves" : ""))
-            color: root.error ? c.danger : c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
-        }
-        AppButton {
-            visible: !root.editing
-            c: root.c
-            glyph: "pencil"; label: "Edit"; cap: "⏎"; tipAlign: "left"
-            onClicked: root.edit()
+            spacing: 8
+            // ↑ on the first line and ↓ on the last stay in the text: AppSettings would leave it for another row
+            Keys.onUpPressed: {}
+            Keys.onDownPressed: {}
+            AppTextArea {
+                id: area
+                width: parent.width
+                c: root.c
+                boxHeight: 140
+                enabled: root.forId !== ""      // no account yet: what is written would be lost as it loads
+                onSave: root.finished()
+                onEscaped: root.finished()
+            }
+            Text {
+                width: parent.width; wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.error || (root.justSaved ? "Saved" : root.editing ? "Press Esc to save." : "Press ⏎ to edit.")
+                color: root.error ? c.danger : c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
+            }
         }
     }
 }

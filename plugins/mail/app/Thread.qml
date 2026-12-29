@@ -285,7 +285,7 @@ Flickable {
                 visible: iconBar.implicitWidth + 12 + browserButton.width + 2 + implicitWidth + viewRow.spacing + viewText.implicitWidth + 24
                          <= viewButton.edge - bar.start   // start, not x: x follows the width in one pane
             }
-            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Text", "HTML, dark", "HTML as sent"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.text }
+            Text { id: viewText; anchors.verticalCenter: parent.verticalCenter; text: ["Plain text", "Dark", "Original"][root.htmlMode]; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.text }
         }
     }
     // The HTML as sent, in the browser: tables and pictures sent with it as the sender laid them out, still with

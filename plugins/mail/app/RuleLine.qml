@@ -18,7 +18,7 @@ Item {
         spacing: 8
         Text {
             textFormat: Text.PlainText
-            text: root.rule ? "Mail from " + (root.rule.sender || "all of " + root.rule.domain) + " comes to " + root.rule.folder : ""
+            text: root.rule ? "Mail from " + (root.rule.sender || "everyone at " + root.rule.domain) + " comes to " + root.rule.folder : ""
             color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         Text { text: "·"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small }

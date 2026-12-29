@@ -250,8 +250,8 @@ def line(out):
         n = len(out["moved"])
         return f"{n} message{'s' if n != 1 else ''} moved from the inbox to {out['folder']}" if n else "Nothing changed"
     if not out["added"]:
-        return "Mail from " + ", ".join(r.get("sender") or "all of " + r["domain"] for r in out["removed"]) + " comes to the inbox again"
-    who = ", ".join(r.get("sender") or "all of " + r["domain"] for r in out["added"])
+        return "Mail from " + ", ".join(r.get("sender") or "everyone at " + r["domain"] for r in out["removed"]) + " comes to the inbox again"
+    who = ", ".join(r.get("sender") or "everyone at " + r["domain"] for r in out["added"])
     more = f" ({len(out['moved'])} from the inbox too)" if out["moved"] else ""
     return f"Mail from {who} goes to {out['folder']} from now on{more}"
 

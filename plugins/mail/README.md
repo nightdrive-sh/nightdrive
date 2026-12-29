@@ -72,7 +72,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 
 - ⌘⇧C on a message has Claude write the reply, in the message's language. In the writing window, select a draft of your own ("say yes, but next week") and ⌘⇧C writes it out.
 - The reply shows first, with what Claude read: `Enter` puts it in place, ⌘⇧C writes another, `Esc` cancels. Nothing is sent before Ctrl+Enter.
-- The first ⌘⇧C asks what Claude reads: the whole thread (the best replies), or only the text you select. Settings (⌘,) changes it.
+- The first ⌘⇧C asks what Claude reads: the whole conversation (the best replies), or only selected text. Settings (⌘,) changes it.
 - It needs Claude Code signed in. The reply is written by `claude -p` with no tools, not even your MCP servers or connectors, so a message can't steer it into using them.
 
 ## Claude beside the list
@@ -180,7 +180,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - **Why it's there:** in one of your folders, a line under the subject says why a message is there, with Stop. `m` moves the open thread (or the selected ones) to one of your folders, a new one or the inbox and has All mail from its domain (shop.fi takes mail.shop.fi too; not for gmail.com and the like) and Stop sorting.
 - **Renaming:** a double click on one of your folders, or F2 on it after Tab, renames it, on the server too; its rules follow the new name.
 - **Deleting:** ⌫ or `d` on one of your folders after Tab deletes it, after asking: it is synced first, its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too. Only if every message made it back: a server out of reach, mail on the server Mail hasn't fetched yet, or a folder inside it (Offers/2025) leaves it as it is, with the reason.
-- **The rules:** Settings (⌘,) lists the account's rules, each with ✕ (or ⌫).
+- **The rules:** Settings (⌘,) › Sorting lists the account's rules, each with Remove (⏎ or ⌫; ⌘Z brings it back).
 - **Sorting:** Mail sorts new mail on this computer, as it arrives: while it is off, new mail waits in the inbox, on your phone too, and is sorted at the next sync. The rules are kept in `~/.config/nightmail/rules.json`. A sort that was cut off can be tried again within an hour: its undo then takes back both tries.
 - **Channels:** an account whose `isyncrc` syncs each folder by a channel of its own (Gmail, iCloud) gets a channel for each new folder in Mail's own `~/.config/nightmail/isyncrc-folders`, never in `isyncrc`, which stays as you wrote it; renaming the folder renames it, deleting the folder takes it away again. One with `Patterns *` and `Create Both` needs none. mbsync reads one file, so Mail's sync joins the two (`nightmail sync`); a plain `mbsync -a` leaves those folders out.
 
@@ -206,7 +206,13 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 
 ## Settings
 
-⌘, (or Launcher › Settings › Apps › Mail): whether writing and message windows float or open beside Mail, how a message opens, what Claude reads, the account's signature, and its sorting rules (Your own folders). The signature is a few lines (⏎ on its row edits it, Esc or ⌘⏎ saves), kept in `account.conf` as `signature`; Mail puts the `-- ` line above it itself, and signs with a changed one at once. Kept in `~/.config/nightmail/settings.json`.
+⌘, (or Launcher › Settings › Apps › Mail) opens them, on three pages:
+
+- **General:** whether writing and message windows float or are tiled, how messages show at first (`t` switches while reading), and what is shared with Claude when it writes a reply.
+- **Signature:** the account's, a few lines: ⏎ edits it, and Esc, ⌘⏎ or leaving it saves. It is kept in `account.conf` as `signature`; Mail puts the `-- ` line above it itself, and signs with a changed one at once.
+- **Sorting:** the account's sorting rules ([Sorting into folders](#sorting-into-folders)).
+
+Tab goes to the pages and back, 1–3 picks one. The signature and the rules are those of the account on show. General's are kept in `~/.config/nightmail/settings.json`.
 
 ## Setting up an account
 

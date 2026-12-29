@@ -66,5 +66,5 @@ QtObject {
         return mine.find(r => r.sender === a)
             || mine.find(r => r.domain && (d === r.domain || d.endsWith("." + r.domain))) || null
     }
-    function describe(rule) { return rule.sender || "all of " + rule.domain }
+    function describe(rule) { return rule.sender || "everyone at " + rule.domain }
 }

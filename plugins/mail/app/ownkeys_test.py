@@ -264,8 +264,9 @@ PLACES = {
         **each("ctrl+b meta+b Escape", asks("showClaude false"))}),
     "Claude's cards": (1440, {"claude": True, "on": "claude"}, {**CMD, **CLAUDE_HIDES, "/": FIELD}),
     "settings": (1440, {"settings": True}, {
-        **{k: v for k, v in CMD.items() if k not in ("ctrl+f", "ctrl+j", "meta+j", "ctrl+alt+u", "ctrl+?")}, "Right": {"html": 1},
-        **each("Tab shift+Tab shift+Return", {"on": ""}), **each("Escape ctrl+,", {"on": "list", "settings": False})}),
+        **{k: v for k, v in CMD.items() if k not in ("ctrl+f", "ctrl+j", "meta+j", "ctrl+alt+u", "ctrl+?")},
+        # What its rows change is in rules_settings_test.py: opened anew for each key, only the first one is reached here
+        **each("Escape ctrl+,", {"on": "list", "settings": False})}),
     "sheet": (1440, {"sheet": True}, under_sheet(LIST, "ctrl+n meta+n ctrl+shift+n ctrl+f ctrl+b meta+b ctrl+j meta+j ctrl+r ctrl+z ctrl+, ctrl+q ctrl+shift+c ctrl+alt+u")),
 }
 APARTS = {"window": ({}, APART), "window's message": ({"note": ""}, {**APART, "Escape": NOTE["Escape"]}),

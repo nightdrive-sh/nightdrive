@@ -1,9 +1,11 @@
 import QtQuick
 import qs
+import "SettingsFrame.js" as Frame
 
 // A labelled text of a few lines in a frame, for the panels (a task's note), as AppField is one line only. ⏎ is a new
 // line here, so Ctrl+⏎ comes out as save; Tab leaves for the next field rather than typing a tab, as in the panel's
-// other fields, and Esc comes out as escaped. A long text scrolls inside the frame.
+// other fields (in AppSettings to its sidebar, as from its rows), and Esc comes out as escaped. A long text scrolls inside
+// the frame.
 Column {
     id: root
     required property QtObject c
@@ -14,6 +16,10 @@ Column {
     signal save()
     signal escaped()
     spacing: 6
+    function next(forward) {
+        const f = Frame.of(root)
+        if (f) { f.aside = !f.single; f.forceActiveFocus() } else edit.nextItemInFocusChain(forward).forceActiveFocus()
+    }
     Text { textFormat: Text.PlainText; visible: root.label !== ""; text: root.label; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
     Rectangle {
         width: root.width; height: root.boxHeight; radius: 7
@@ -45,8 +51,8 @@ Column {
                     const ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
                     if (ctrl && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) root.save()
                     else if (e.key === Qt.Key_Escape) root.escaped()
-                    else if (e.key === Qt.Key_Tab) nextItemInFocusChain(true).forceActiveFocus()
-                    else if (e.key === Qt.Key_Backtab) nextItemInFocusChain(false).forceActiveFocus()
+                    else if (e.key === Qt.Key_Tab) root.next(true)
+                    else if (e.key === Qt.Key_Backtab) root.next(false)
                     else return
                     e.accepted = true
                 }

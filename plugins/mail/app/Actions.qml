@@ -287,7 +287,7 @@ QtObject {
         const to = folders[i].dir, acc = win.account.id
         moveThread(to, "Moved to " + to, ts, finish => sorter.learn(acc, to, ts.map(t => "thread:" + t.thread), domain, r => {
             if (r.error) { finish(null); win.say(r.error, { danger: true }); return }
-            const who = domain ? "all of " + r.added.concat(r.removed).map(x => x.domain).filter(x => x).join(", ")
+            const who = domain ? "everyone at " + r.added.concat(r.removed).map(x => x.domain).filter(x => x).join(", ")
                                : r.senders.length === 1 ? r.senders[0] : r.senders.length + " senders"
             const more = r.moved.length ? " (" + r.moved.length + " from the inbox too)" : ""
             finish({ text: "Mail from " + who + " goes to " + to + " from now on" + more, failed: r.failed,

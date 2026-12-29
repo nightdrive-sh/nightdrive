@@ -159,7 +159,7 @@ ShellRoot {
             readerOpen = false
             if (!onePane && current >= 0 && !picked.length && !reading.isCurrent(reading.shown)) reading.open(current, null, { quiet: true })
         }
-        property int htmlMode: 0            // h cycles: 0 text, 1 HTML on the dark page, 2 HTML on light paper; each thread opens in settings.view
+        property int htmlMode: 0            // t cycles: 0 text, 1 HTML on the dark page, 2 HTML on light paper; each thread opens in settings.view
         // The accounts (compose.py accounts: { id, name, address, maildir, signature }), each with its own folders: Mail
         // shows one at a time, its mail being what lies under its folder in ~/Mail. Tab changes it.
         property var accounts: []
