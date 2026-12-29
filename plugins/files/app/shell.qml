@@ -18,7 +18,7 @@ ShellRoot {
     property int made: 0
     property var last: null               // the window last active
 
-    readonly property var defaults: ({ layout: "normal" })
+    readonly property var defaults: ({ layout: "normal", trashAsk: "keys" })
     property var settings: defaults
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightdrive/files"
     FileView {

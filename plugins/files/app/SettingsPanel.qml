@@ -10,7 +10,10 @@ AppPanel {
     required property var win             // FilesWindow: settings, setting(), showSettings, look
     readonly property var settingRows: [
         { key: "layout", title: "Layout", choices: [["normal", "Normal"], ["compact", "Compact"]],
-          hint: "Normal rows are taller and easier to click; compact ones fit more files in the window" }
+          hint: "Normal rows are taller and easier to click; compact ones fit more files in the window" },
+        // What asks: FileActions' trashPaths
+        { key: "trashAsk", title: "Ask before moving to the trash", choices: [["always", "Always"], ["keys", "Except ⌘⌫"], ["never", "Never"]],
+          hint: "⌘Z brings files back. Home's own folders, the sidebar's and deleting for good are always asked about" }
     ]
     property bool up: false                // showSettings, once this is made (FilesPanels)
     visible: up
