@@ -42,7 +42,8 @@ QtObject {
     function kept(p) {
         const d = app.places.data
         const name = Format.base(p)
-        return d.standard.indexOf(p) >= 0 || d.pinned.some(e => e.path === p) || d.bookmarks.some(e => e.path === p)
+        const same = e => e.path.replace(/(.)\/+$/, "$1") === p      // a bookmark another program wrote may end in "/"
+        return d.standard.indexOf(p) >= 0 || d.pinned.some(same) || d.bookmarks.some(same)
             || (Format.parent(p) === app.home && name.startsWith("."))
     }
     // “a”, “b” and “c”, or “a”, “b”, “c” and 4 more
@@ -55,7 +56,9 @@ QtObject {
     function trashPaths(ps, now) {
         const ask = ps.filter(kept)
         const when = app.settings.trashAsk
-        const asks = when === "always" || (when !== "never" && !now)
+        // Another app's Open window comes up by itself and takes the keyboard, so a single key asks there with "never" too;
+        // and with the places not read, nothing is known to be the sidebar's or home's own
+        const asks = when === "always" || (!now && (when !== "never" || !!app.pickRequest)) || !app.places.known
         pending = () => { app.ops.trash(ps); app.marks = ({}) }   // a No keeps the marks
         if (!asks && !ask.length) { answered(true); return }
         confirm.question = ps.length === 1 ? "Move " + names(ps) + " to the trash?" : "Move " + ps.length + " items to the trash?"

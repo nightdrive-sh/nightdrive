@@ -12,6 +12,7 @@ QtObject {
     id: root
     required property var app              // the window: helper, active
     property var data: ({ pinned: [], bookmarks: [], devices: [], trash: 0, downloads: "", standard: [] })
+    property bool known: false             // data was read, now or for the cache: until then nothing says what is kept
     readonly property var pinnedRows: data.pinned.map(p => ({ kind: "place", name: p.name, path: p.path, glyph: p.glyph }))
     readonly property var bookmarkRows: data.bookmarks.map((b, i) => ({ kind: "bookmark", name: b.name, path: b.path,
                                                                         glyph: b.missing ? "folder-x" : b.glyph || "bookmark", gap: i === 0 }))
@@ -42,7 +43,7 @@ QtObject {
     }
     // From the window's Component.onCompleted: every part is made by then, and the cache's path set
     function loadCache() {
-        try { data = JSON.parse(cache.text()); cached = true } catch (e) {}
+        try { data = JSON.parse(cache.text()); cached = known = true } catch (e) {}
     }
 
     readonly property Process reader: Process {
@@ -51,6 +52,7 @@ QtObject {
             onStreamFinished: {
                 try {
                     root.data = JSON.parse(text)
+                    root.known = true
                     if (text !== root.cache.text()) root.cache.setText(text)
                 } catch (e) { console.warn("places: " + e) }
                 root.read()

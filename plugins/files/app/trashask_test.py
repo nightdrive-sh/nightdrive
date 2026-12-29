@@ -25,6 +25,8 @@ PROBE = """
             return "ok"
         }
         function drop(url: string): void { win.acts.dropped({ urls: [url], accept: () => {} }, "", true) }
+        function picker(on: bool): void { win.pickRequest = on ? { title: "Open", mode: "open" } : null }
+        function known(on: bool): void { places.known = on }
         function asks(): string { return win.settings.trashAsk }
     }
     function pickedByProbe(name) { return win.rows.findIndex(r => r.name === name) }
@@ -39,8 +41,10 @@ def fill(home, env):
         for way in WAYS:
             (home / "Work" / f"{choice}-{way}.txt").write_text("Made up\n")
     (home / "Work" / "Kept").mkdir()
+    (home / "Work" / "Slashed").mkdir()
     places = json.loads((home / "places.json").read_text())
-    places["bookmarks"] = [{"name": "Kept", "path": str(home / "Work/Kept"), "glyph": "folder", "missing": False}]
+    places["bookmarks"] = [{"name": "Kept", "path": str(home / "Work/Kept"), "glyph": "folder", "missing": False},
+                           {"name": "Slashed", "path": str(home / "Work/Slashed") + "/", "glyph": "folder", "missing": False}]
     (home / "places.json").write_text(json.dumps(places))
 
 
@@ -56,7 +60,7 @@ class TrashAsk(unittest.TestCase):
         self.app = appkeys.App(APP, fill, stubs=appkeys_test.Files.STUBS, stays=("listing.py", "findmnt"),
                                stand_ins={WINDOW: text.replace("    AppTestKeys {}", PROBE, 1)})
         self.addCleanup(self.app.close)
-        self.app.until(lambda s: len(s["nav"]) == 5)
+        self.app.until(lambda s: len(s["nav"]) == 6)
         self.settings = Path(self.app.env.get("XDG_CONFIG_HOME") or self.app.home / ".config") / "nightdrive/files/settings.json"
 
     def move(self, name, way):
@@ -104,6 +108,14 @@ class TrashAsk(unittest.TestCase):
         self.app.call("probe", "drop", (self.app.home / "Work/Kept").as_uri() + "/")
         self.assertIn("Kept", question(self.app.state(200)), "named with a slash at its end too")
         self.app.press("Escape")
+        self.assertIn("Slashed", question(self.move("Slashed", "d")), "a bookmark written with a slash at its end")
+        self.app.press("Escape")
+        # What asks with "never" too: d in another app's Open window, and all while the places aren't read
+        for target, on, off, way in (("picker", "true", "false", "d"), ("known", "false", "true", "chord")):
+            self.app.call("probe", target, on)
+            self.assertIn("Beta", question(self.move("Beta", way)), target)
+            self.app.press("Escape")
+            self.app.call("probe", target, off)
         # Undo brings back what went unasked
         self.move("Alpha", "d")
         self.app.until(lambda s: not (self.app.home / "Work/Alpha").exists())
@@ -120,7 +132,7 @@ class TrashAsk(unittest.TestCase):
         self.app.sock.close()
         Path(self.app.root, "log").write_text("")       # start() waits for the probe's line in it
         self.app.start()
-        self.app.until(lambda s: len(s["nav"]) == 5)
+        self.app.until(lambda s: len(s["nav"]) == 6)
         self.assertEqual(self.app.call("probe", "asks"), "never")
 
 
