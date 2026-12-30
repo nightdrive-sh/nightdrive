@@ -53,7 +53,8 @@ AppKeys {
             else win.markMove(d)
         },
         // → and l go into an archive as into a folder; ⏎ and o extract it
-        open: (row, i, t) => win.openPicked(false, t === "→" || t === "l"),
+        // In a picker's window ⏎ with no row picked saves (PickBar)
+        open: (row, i, t) => { if (t !== "⏎" || !win.pickBar.enter()) win.openPicked(false, t === "→" || t === "l") },
         back: () => win.out(),             // up a folder; at a place's top, to the sidebar (#4129)
         panes: () => turn(),
         stepView: d => win.stepPlace(d),

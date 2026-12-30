@@ -235,7 +235,9 @@ FloatingWindow {
     }
     function settle() {
         const paths = rows.map(r => r.path)
-        const i = Settle.place(shown, current, paths, keep)
+        // A picker's folder that can be the answer itself keeps no row picked until the user picks one (PickBar.wantsFolder)
+        const none = pickBar.wantsFolder && current < 0 && !filter && paths.indexOf(keep) < 0
+        const i = none ? -1 : Settle.place(shown, current, paths, keep)
         if (!keep || paths[i] === keep) keep = ""
         let y = heldY
         const at = heldAt

@@ -13,7 +13,8 @@ import "Format.js" as Format
 // Save: the name is picked without its ending, as Rename does; ⏎ in it saves into the folder on show, and a name
 // that is there already asks first. A name with a / in it is a path (from the folder, or ~ and / as they are), and one
 // that is a folder goes into it. Open: ⏎ on a file (or the button) takes the marked files, else the picked one; for a
-// folder (directory) the picked folder, else the one on show.
+// folder (directory) the picked folder, else the one on show. In the list ⏎ with no row picked is the app's button too
+// when the folder on show is an answer (enter).
 //
 // The app's file types (its filters: lib/pickfilters.py gives each a regex) are a button at the buttons' left, a menu on
 // a click (or ⌘T): the list shows the folders and the files of the type picked. In Save a new type takes the name's
@@ -29,6 +30,9 @@ Rectangle {
     readonly property var req: app.pickRequest
     readonly property bool saving: req !== null && req.mode !== "open"
     readonly property bool naming: req !== null && req.mode === "save"
+    // The folder on show is itself an answer: Save, or a folder asked for. No row is picked there by itself then
+    // (FilesWindow.settle), as ⏎ would go into it and not save (#6338)
+    readonly property bool wantsFolder: saving || (req !== null && req.directory)
     readonly property bool small: width < 560
     readonly property alias field: nameField.input
     readonly property Item input: nameField.input   // the TextInput, as its functions name it
@@ -144,6 +148,13 @@ Rectangle {
     // Where the files go: the folder on show, which the trash, an archive or a search's results aren't
     function folderOk() {
         if (app.trashShown || app.inArchive) { app.say("Pick a folder to save in", true); return false }
+        return true
+    }
+    // ⏎ in the list or the grid (FileKeys): whether it was the button's. With a filter on it isn't: its rows are what is
+    // looked for, and may not have come yet
+    function enter() {
+        if (!wantsFolder || app.picked || app.filter) return false
+        accept()
         return true
     }
     function accept() {

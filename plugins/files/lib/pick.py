@@ -4,10 +4,11 @@ shell without the portal. So it is Files' window whether or not `files picker on
 
     files pick [--folder] [--multiple] [--title T] [--accept LABEL] [--json] [START]
 
-START is shown picked in its folder (the one there is now, so ⏎ keeps it); one that ends in / opens inside, as zenity's
---filename does. --folder asks for a folder: ⏎ takes the picked folder, else the one on show (PickBar.open). The answer is the paths,
-one a line, exit 0; Esc or closing the window is exit 1 with nothing out; a picker that didn't come up (no Quickshell,
-no display) exit 2, so the caller can ask its own way. --json gives {"paths": […]} or {"cancel": true} on stdout.
+START is shown picked in its folder (the one there is now, so the button keeps it); one that ends in / opens inside, as
+zenity's --filename does. --folder asks for a folder: the button takes the picked folder, else the one on show
+(PickBar.open); ⏎ goes into a picked one, and with none picked takes the one on show. The answer is the paths, one a
+line, exit 0; Esc or closing the window is exit 1 with nothing out; a picker that didn't come up (no Quickshell, no
+display) exit 2, so the caller can ask its own way. --json gives {"paths": […]} or {"cancel": true} on stdout.
 """
 import argparse
 import json
