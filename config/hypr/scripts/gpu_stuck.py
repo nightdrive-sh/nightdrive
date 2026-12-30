@@ -49,6 +49,11 @@ def used(pid):
     return out
 
 
+def clients():
+    """Those that are open now, whoever has them. A game started by Hyprland is given one of Hyprland's: not its own."""
+    return {c for d in os.listdir("/proc") if d.isdigit() for c in used(d)}
+
+
 def below(pids):
     """Those of pids that live and all they have started."""
     children = {}
@@ -75,11 +80,11 @@ def runs(pid):
 
 class Watch:
     """Looks at pid in a thread until over(). held_up(): whether anyone waits for its turn; heavy: a pattern for the names
-    of games and browsers."""
+    of games and browsers; others: clients() before pid began."""
 
-    def __init__(self, pid, held_up, heavy, say):
+    def __init__(self, pid, held_up, heavy, others, say):
         self.held_up, self.heavy, self.say, self.why = held_up, heavy, say, ""
-        self.start = gpu_who.began(pid)
+        self.others, self.start = others, gpu_who.began(pid)
         self.known = {pid: gpu_who.began(pid)}      # {pid: when it began}: one whose parent has gone is still its
         self.times, self.moved = {}, time.monotonic()       # monotonic stands still while the Mac sleeps
         self.done = threading.Event()
@@ -113,7 +118,7 @@ class Watch:
         """Whether it is stuck: it has had the GPU open, and its time there hasn't grown for STUCK s."""
         now = {}
         for pid in self.living() + self.beside():
-            now.update(used(pid))
+            now.update((c, ns) for c, ns in used(pid).items() if c not in self.others)
         if any(ns > self.times.get(client, 0) for client, ns in now.items()) or not (self.times or now):
             self.moved = time.monotonic()
         self.times.update(now)

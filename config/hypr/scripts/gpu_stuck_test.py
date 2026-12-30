@@ -83,6 +83,14 @@ class Stuck(Case):
         self.assertIn("stopped as stuck: no time on the GPU in", gpu_history.ending(
             next(iter(gpu_history.turns(gpu_history.read()).values())), gpu_history.boot()))
 
+    def test_who_waits_for_its_queues_waits_for_it_too(self):
+        self.set(queues="24")
+        p = self.gpu_run("echo $$ > $D/game; exec sleep 60")
+        self.time(self.pid("game"), 5)
+        self.set(queues="26")
+        self.run_(name="next")
+        self.assertEqual(p.wait(15), 143)
+
     def test_nobody_waits_or_it_hasnt_had_the_gpu(self):
         for opened in True, False:
             p = self.gpu_run("echo $$ > $D/game; exec sleep 60")
@@ -91,7 +99,7 @@ class Stuck(Case):
                 self.time(game, 5)
             else:
                 self.run_(name="next")
-                self.until(gpu_turn.held_up)
+                self.until(lambda: gpu_turn.everyone()[1])
             time.sleep(2.5)
             self.assertIsNone(p.poll(), opened)
             p.terminate()
@@ -112,7 +120,7 @@ class Stuck(Case):
         p = self.gpu_run("echo $$ > $D/game; exec sleep 60", "--light")
         self.time(self.pid("game"), 5)
         self.run_(name="next")
-        self.until(gpu_turn.held_up)
+        self.until(lambda: gpu_turn.everyone()[1])
         time.sleep(2.5)
         self.assertIsNone(p.poll())
 
@@ -129,12 +137,20 @@ class Beside(Case):
         self.until(lambda: all(gpu_stuck.runs(p.pid)[0] == "godot" for p in (game, other)))
         with mock.patch.multiple(gpu_stuck, STUCK=0.5, LOOK=0.05, END=0.3,
                                  used=lambda pid: {"1": 5} if pid == game.pid else {}):
-            watch = gpu_stuck.Watch(script.pid, lambda: True, gpu_turn.HEAVY, self.lines.append)
+            watch = gpu_stuck.Watch(script.pid, lambda: True, gpu_turn.HEAVY, {"11"}, self.lines.append)
             self.until(lambda: watch.beside() == [game.pid] or watch.why)
             self.assertEqual(script.wait(10), -signal.SIGTERM)
             self.assertIn("no time on the GPU", watch.over())
         self.assertIsNone(game.poll())
         self.assertIn("still running: godot", self.lines[-1])
+
+    def test_a_gpu_file_from_hyprland_isnt_its_own(self):
+        script = self.start("sleep", "60", cwd=self.dir)
+        with mock.patch.multiple(gpu_stuck, STUCK=0.2, LOOK=0.05, used=lambda pid: {"11": 0}):
+            watch = gpu_stuck.Watch(script.pid, lambda: True, gpu_turn.HEAVY, {"11"}, self.lines.append)
+            time.sleep(1)
+            self.assertIsNone(script.poll())
+            self.assertEqual(watch.over(), "")
 
 
 if __name__ == "__main__":

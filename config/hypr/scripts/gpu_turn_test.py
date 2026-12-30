@@ -279,9 +279,9 @@ class Queues(Case):
         self.refused("light")
         with gpu_turn.take("light", need=0) as t:
             self.assertFalse(t.waited)
-        self.set(queues="27 a=7")       # but the user's own come first
-        with mock.patch.object(gpu_turn, "WAIT", 0.2), self.assertRaises(gpu_turn.NoTurn):
-            gpu_turn.take("light", need=0)
+        self.set(queues="30 a=5")       # its end may be what frees some
+        with gpu_turn.take("light", need=0) as t:
+            self.assertFalse(t.waited)
 
     def test_it_starts_once_some_are_free(self):
         self.set(queues="30 a=15")
@@ -307,17 +307,16 @@ class Queues(Case):
 
     def test_one_that_waits_for_them_keeps_no_work_in_a_sandbox_out(self):
         """That work's end is what lets the sandbox go, whose queues the other waits for (#6368)"""
-        self.set(queues="26 a=7")
+        self.set(queues="29 a=7")
         first, started = self.run_(name="a")
         self.until(lambda: gpu_turn.everyone() == ([], [first.pid]))
         second, later = self.run_("--light", name="b")
         self.until(lambda: gpu_turn.everyone() == ([], sorted([first.pid, second.pid])))
-        self.assertFalse(gpu_turn.held_up())        # it isn't the turn they wait for
         _, child = self.holder("--light", "--in-sandbox", name="box")
         self.assertFalse(started.exists() or later.exists())
         self.set(queues="19")
         # In their order: the heavy one for the light one's end now, and the light one behind it
-        self.until(gpu_turn.held_up)
+        self.until(lambda: gpu_turn.locks(first.pid, {gpu_turn.path("gate")}))
         time.sleep(0.5)
         self.assertFalse(started.exists() or later.exists())
         os.kill(child, signal.SIGKILL)
@@ -325,6 +324,20 @@ class Queues(Case):
         self.assertFalse(later.exists())
         first.terminate()
         self.until(later.exists)
+
+    def test_with_enough_of_them_work_in_a_sandbox_keeps_its_place(self):
+        holder, _ = self.holder(name="x")
+        there, marks = [], []
+        for name, args in (("a", ()), ("b", ()), ("box", ("--light", "--in-sandbox"))):
+            p, mark = self.run_(*args, name=name)
+            there.append(p)
+            marks.append(mark)
+            self.until(lambda: len(gpu_turn.everyone()[1]) == len(there))
+        for p, mark, later in zip((holder, *there), marks, (marks[1:], marks[2:], ())):
+            p.terminate()
+            self.until(mark.exists)
+            time.sleep(0.2)
+            self.assertFalse(any(m.exists() for m in later))
 
     def test_inside_a_turn_nothing_waits(self):
         with gpu_turn.take("light"):

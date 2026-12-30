@@ -213,7 +213,7 @@ whom they wait for. On other computers nothing changes.
 - On an M5 the GPU has 32 queues in all: a window takes one until it is closed, and the one that gets none stays empty.
   So 6 stay free for the desktop and your own windows: a turn waits, and a sandbox isn't started, when it would leave
   fewer. A sandbox counts as 7, so on a normal desktop there is room for one at a time: remove yours once done.
-  `nightdrive gpu` shows how many are taken. Work in a sandbox that is up doesn't wait behind those who wait for queues.
+  `nightdrive gpu` shows how many are taken. Work in a sandbox that is up never waits for them.
 - Once the kernel's log has a GPU timeout (Asahi's or Aurora's words for one), none of them starts until the Mac is restarted.
 
 `nightdrive gpu` shows who has the turn and who waits (`--json`). A script of your own takes one with
