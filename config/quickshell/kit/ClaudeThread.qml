@@ -56,6 +56,7 @@ Rectangle {
     property Component fromReply: plainReply  // another session's message (transcript.said_line's from): text, from
     property var refs: null           // ClaudeReply.refs, for the kit's own reply and your lines
     property var refTip: null         // ClaudeReply.refTip: a ref's tip (id => its words), the same in both
+    property var refDone: null        // ClaudeReply.refDone: refs are pills, one done with a check; a question's too (#6371)
     signal openRef(string id)
     // What the app added in the conversation, a card where it happened (ClaudeItemCard, #5469): how one looks now,
     // ref => {name, facts, picture, glyph} or null once it is gone; a click on one, openItem(ref)
@@ -335,6 +336,7 @@ Rectangle {
         onAnswered: (allow, chosen, request) => thread.answered(allow, chosen, request)
         refsOnly: thread.refsOnly
         refs: thread.refs
+        refDone: thread.refDone
         onOpenRef: id => thread.openRef(id)
         onLeave: thread.leave()
         onToField: thread.focusField()
@@ -485,6 +487,7 @@ Rectangle {
             c: thread.c
             refs: thread.refs
             refTip: thread.refTip
+            refDone: thread.refDone
             refsOnly: thread.refsOnly
             onOpenRef: id => thread.openRef(id)
         }

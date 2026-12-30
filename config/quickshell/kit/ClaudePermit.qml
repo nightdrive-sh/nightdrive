@@ -36,6 +36,7 @@ Rectangle {
     property real maxHeight: Infinity   // the whole card's: the room its pane has for it
     property bool refsOnly: false       // ClaudeReply's: a question's links, an app's own alone (#5133)
     property var refs: null
+    property var refDone: null          // ClaudeReply's: the names in a question are pills, as in the replies (#6371)
     signal openRef(string id)
     property bool expanded: false       // Show all pressed: the whole input, not its first lines
     onExpandedChanged: if (!expanded) view.contentY = 0    // its first lines again, whatever the heights
@@ -336,6 +337,7 @@ Rectangle {
                         c: card.c
                         refsOnly: card.refsOnly
                         refs: card.refs
+                        refDone: card.refDone
                         onOpenRef: id => card.openRef(id)
                         text: Markdown.liftCommands(q.modelData.question || "")
                     }

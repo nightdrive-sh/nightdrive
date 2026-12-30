@@ -96,7 +96,7 @@ Item {
             links: !pane.refsOnly    // an address you wrote opens too (#3984)
             refs: pane.refs      // and an app's own names, as in its replies (#4148)
             linkTip: pane.refTip ? link => link.startsWith("ref:") ? pane.refTip(decodeURIComponent(link.slice(4))) || "" : "" : null
-            refDone: pane.refDone || null      // the app's thread may have them (Tasks' Thread, #6369)
+            refDone: pane.refDone
             linkMenu: said.menu
             onLinkActivated: link => {
                 if (link.startsWith("ref:")) pane.openRef(decodeURIComponent(link.slice(4)))

@@ -29,7 +29,7 @@ ClaudeThread {
     // Each is a pill, one marked done by the user dimmer, a check in place of its # (AppText.refDone, #6369), so nobody opens it to see whether it
     // is; Ready, which waits for the user's look, isn't done. The window's tasks have every done one, however old; one
     // not among them (deleted, or not read yet) has no mark
-    property var refDone: id => false
+    refDone: id => false
     // A new function only when a task was done or opened again: the rows look at their numbers again then (ClaudeSaid),
     // not at each read of the tasks
     property string doneNumbers: ""

@@ -2,8 +2,8 @@
 """A #N in a conversation shows that its task is done (#6369): `.github/ci/check.py --test
 plugins/tasks/app/donerefs_test.py`.
 
-Tasks' Thread runs in Quickshell offscreen over made-up tasks and lines: Claude's reply, your own line and another
-session's message.
+Tasks' Thread runs in Quickshell offscreen over made-up tasks and lines: Claude's reply, your own line, another
+session's message and the question over the field (#6371).
 - Done: the number is dim and has a check in place of its #, drawn over the text; open, Ready and unknown numbers have
   their #, and a number in code is no link. Each link is a pill.
 - Marked done, the check comes to the lines already there; opened again, it goes. Only the texts that name the task are
@@ -52,13 +52,16 @@ ShellRoot {
         Thread {
             id: t; anchors.fill: parent; anchors.margins: 16; c: look; hasSession: true; where: "a"
             tasks: w.made([2]); lines: w.few
+            ask: ({ id: "q", tool: "AskUserQuestion", input: { questions: [
+                { question: "Question: land #1 after #2?", header: "Land", multiSelect: false, options: [{ label: "Yes" }, { label: "No" }] }] } })
             onOpenNumber: n => w.opened = w.opened.concat([n])
         }
         function all(it, test, out) {
             for (const k of it.children) { if (test(k)) out.push(k); w.all(k, test, out) }
             return out
         }
-        function texts() { return w.all(t, k => k.hasOwnProperty("refDone") && k.hasOwnProperty("linkSent") && k.length > 0, []) }
+        // Those in sight: the question's card has its raw input too, hidden
+        function texts() { return w.all(t, k => k.hasOwnProperty("refDone") && k.hasOwnProperty("linkSent") && k.length > 0 && k.visible, []) }
         function textOf(words) { return w.texts().find(x => x.getText(0, x.length).startsWith(words)) }
         function marksOf(x) { return w.all(x, k => k.hasOwnProperty("spots"), [])[0] }
         // Each text's done names, its size, and the names a pill and a check are drawn for
@@ -167,21 +170,24 @@ class DoneRefs(unittest.TestCase):
         self.assertEqual(self.checks("first", "Reply"), ["#2"], "not Ready #3, unknown #99, nor the one in code")
         self.assertEqual(self.checks("first", "Other"), [])
         self.assertEqual(self.checks("first", "Session"), [])
+        self.assertEqual(self.checks("first", "Question"), ["#2"])
+        self.assertEqual(self.r["first"]["Question"]["pills"], ["#1", "#2"])
         self.assertEqual(sorted(self.r["first"]["Reply"]["pills"]), ["#1", "#2", "#3", "#53", "#5353", "#99"])
 
     def test_marked_done_and_opened_again(self):
         self.assertEqual(self.checks("marked", "Mine"), ["#1", "#2"])
         self.assertEqual(self.checks("marked", "Reply"), ["#1", "#2"])
         self.assertEqual(self.checks("marked", "Session"), ["#1"])
-        for words in ("Mine", "Reply", "Other", "Session"):
+        self.assertEqual(self.checks("marked", "Question"), ["#1", "#2"])
+        for words in ("Mine", "Reply", "Other", "Session", "Question"):
             self.assertEqual((self.r["none"][words]["done"], self.checks("none", words)), ("", []), words)
 
     def test_only_what_changed_is_laid_out_again(self):
         self.assertEqual(self.r["same"], [])
-        self.assertEqual(sorted(set(self.r["laid"])), ["Mine", "Reply", "Session"])
+        self.assertEqual(sorted(set(self.r["laid"])), ["Mine", "Question", "Reply", "Session"])
 
     def test_the_text_is_as_it_was(self):
-        for words in ("Mine", "Reply", "Session"):
+        for words in ("Mine", "Reply", "Session", "Question"):
             for what in ("text", "width", "height"):
                 self.assertEqual(self.r["marked"][words][what], self.r["none"][words][what], (words, what))
         self.assertIn("#1:n viimeistely, #2, #3 ja #99.", self.r["picked"])
@@ -206,7 +212,7 @@ class DoneRefs(unittest.TestCase):
         self.assertEqual(self.r["lineHeights"]["pills"], self.r["lineHeights"]["flat"])
 
     def test_no_qml_warnings(self):
-        self.assertNotRegex(self.log, r"(AppText|RefMarks|Thread|MessageText|SessionMessage|ClaudeReply|ClaudeSaid)\.qml:\d+")
+        self.assertNotRegex(self.log, r"(AppText|RefMarks|Thread|MessageText|SessionMessage|ClaudeReply|ClaudeSaid|ClaudeThread|ClaudePermit)\.qml:\d+")
         self.assertNotRegex(self.log, r"RefMark\.js:\d+")
         self.assertNotIn("Binding loop", self.log)
 
