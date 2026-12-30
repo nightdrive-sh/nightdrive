@@ -15,6 +15,9 @@ ShellRoot {
     property var copying: null            // the c / x still taking the clipboard (ClipCopier), for every window
     readonly property Component copier: Component { ClipCopier {} }   // here, so a closed window doesn't end it
     property var windows: []              // [{ id, path, select, launch }]: what Variants makes a window for
+    property var parting: []              // those closed while a drag out of them goes on: out of sight, until it is over
+    // The open ones, for all that speaks to a window
+    readonly property var shown: instances.instances.filter(w => windows.some(x => x.id === w.key))
     property int made: 0
     property var last: null               // the window last active
 
@@ -35,48 +38,57 @@ ShellRoot {
         if (windows.length === 1) place.close()     // the user's own close, said while the window is there to ask
         if (last === w) last = null
         if (w.ops.going) looking.restart()          // its copy goes on: the others' now
+        // The file stays on the pointer though its window closes (#6348): the drag needs the window's items to its end
+        if (w.drag.active) {
+            parting = parting.concat(windows.filter(x => x.id === w.key))
+            AppDrags.after(() => { parting = [] })
+        }
         windows = windows.filter(x => x.id !== w.key)
         if (!windows.length) { looking.stop(); running.stop(); quit() }
     }
     // Files ends, but not while a c / x is still taking the clipboard: clipboard.py would die with it, leaving what was
     // there before, which p in another app then pastes (#4722). It ends once that copy has (a second or so), unless
-    // a window opened meanwhile (ever: ⌘Q quits all the same).
+    // a window opened meanwhile (ever: ⌘Q quits all the same). Nor while a file dragged out is still on the pointer.
     function quit(ever) {
         place.close()       // after a leave() (a restart) it says nothing
-        for (const w of instances.instances) w.leaveClaude()
-        if (copying) copying.over.connect(() => { if (ever || !windows.length) Qt.quit() })
-        else Qt.quit()
+        for (const w of shown) w.leaveClaude()
+        const end = () => {
+            if (!ever && windows.length) return
+            if (copying) copying.over.connect(() => { if (ever || !windows.length) Qt.quit() })
+            else Qt.quit()
+        }
+        if (ever) end(); else AppDrags.after(end)
     }
     // Windows back from a restart or a crash: a folder asked for then (`files DIR` started Files) gets one of its own
     // beside them, not theirs
     property bool cameBack: false
     // Where IPC goes: the window last active, else the newest; with none open (closed while Quickshell stayed), a new one
     function go(path, select) {
-        const all = instances.instances
+        const all = shell.shown
         const w = cameBack ? null : last || (all.length ? all[all.length - 1] : null)
         if (w) w.go(path, select); else open(path, select)
     }
     // The same for a file to open as ⏎ would: no-app's, for a document no app opens (#3715)
     function goOpening(path) {
-        const all = instances.instances
+        const all = shell.shown
         const w = cameBack ? null : last || (all.length ? all[all.length - 1] : null)
         if (w) { w.go(Format.parent(path), path); w.openFile(path) } else open(Format.parent(path), path, true)
     }
     // The same for an archive to unpack beside itself: another app's, through `files extract` (#3719)
     function goExtracting(path) {
-        const all = instances.instances
+        const all = shell.shown
         const w = cameBack ? null : last || (all.length ? all[all.length - 1] : null)
         if (w) { w.go(Format.parent(path), path); w.extractFile(path) } else open(Format.parent(path), path, false, true)
     }
     // A change to the sidebar's folders (a bookmark, one moved) reaches every window's
-    function placesChanged() { for (const w of instances.instances) w.places.refresh() }
+    function placesChanged() { for (const w of shell.shown) w.places.refresh() }
 
     // The changes under way that no window here began (Running): a moment after the window, so it isn't slower to open
     readonly property alias running: running
     Running {
         id: running
         helper: Quickshell.shellDir + "/../lib/cli.py"
-        onEnded: r => { const all = instances.instances, w = shell.last || all[all.length - 1]; if (w) w.ops.ended(r) }
+        onEnded: r => { const all = shell.shown, w = shell.last || all[all.length - 1]; if (w) w.ops.ended(r) }
     }
     Timer { id: looking; interval: 600; onTriggered: running.look() }
 
@@ -86,9 +98,9 @@ ShellRoot {
     AppPlace {
         id: place
         name: "files"
-        state: ({ windows: instances.instances.map(w => w.place), last: instances.instances.indexOf(shell.last) })
+        state: ({ windows: shell.shown.map(w => w.place), last: shell.shown.indexOf(shell.last) })
         rest: {
-            const w = shell.last || instances.instances[instances.instances.length - 1]
+            const w = shell.last || shell.shown[shell.shown.length - 1]
             return w && w.side ? { windows: [w.side], rest: true } : null
         }
         more: ({ reload: true })
@@ -110,7 +122,8 @@ ShellRoot {
 
     Variants {
         id: instances
-        model: shell.windows
+        // One just closed is in both for a moment, and has to stay the same window
+        model: shell.windows.concat(shell.parting.filter(p => !shell.windows.some(x => x.id === p.id)))
         FilesWindow {
             required property var modelData
             manager: shell
@@ -143,24 +156,24 @@ ShellRoot {
         // from another app, #3719); extractHere into the first window
         function newWindowExtracting(path: string): void { shell.open(Format.parent(path), path, false, true) }
         function extractHere(path: string): void { shell.goExtracting(path) }
-        function refresh(): void { for (const w of instances.instances) w.reload() }
+        function refresh(): void { for (const w of shell.shown) w.reload() }
         // The window last active's marked files, else its picked one, as a JSON list (a name may hold a newline): what Ask Claude offers to attach
         // as Hyper Space opens it over Files (hypr/scripts/send-capture, #5156), read without touching the clipboard.
         // Nothing from the trash or inside an archive: their paths aren't files Claude could read
         function selection(): string {
-            const all = instances.instances
+            const all = shell.shown
             const w = shell.last || all[all.length - 1]
             if (!w || w.trashShown || w.inArchive) return "[]"
             return JSON.stringify(w.selection())
         }
         function openSettings(): void {       // the kit's `files settings`
-            const all = instances.instances
+            const all = shell.shown
             const w = shell.last || all[all.length - 1]
             if (w) w.openSettings()
         }
         // The window last active as a list, grid or columns, as t turns it (for tests and screenshots)
         function setView(view: string): void {
-            const all = instances.instances
+            const all = shell.shown
             const w = shell.last || all[all.length - 1]
             if (w) w.showView(view)
         }

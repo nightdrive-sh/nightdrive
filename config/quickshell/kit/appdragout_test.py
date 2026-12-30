@@ -50,27 +50,32 @@ ShellRoot { FloatingWindow {
     property AppDragOut d: plain
     property Item row: null
     property int n: 0
+    property var waited: []
     Timer {
         id: during
         interval: 30; repeat: true
         onTriggered: {
             win.n++
+            // A window closed in the middle of it (#6348)
+            if (win.n === 3) AppDrags.after(() => win.waited.push([win.d.active, AppDrags.on, !!win.got]))
             if (win.n === 2 && win.row) { win.row.destroy(); win.row = null }
             if (win.n < 6) tc.mouseMove(root, 320 + win.n * 10, 220 + win.n * 10, 0, Qt.LeftButton)
             else { stop(); tc.mouseRelease(root, 370, 270) }
         }
     }
     function drag(which, mime) {
-        d = which; got = null; n = 0
+        d = which; got = null; n = 0; waited = []
         row = rows.createObject(root)
         d.picture("file", "a name")
         tc.wait(150)
         const chip = [d.chip.width > 60, d.chip.room, !!d.grab]
+        const order = []
+        AppDrags.after(() => order.push("at once"))
         during.start()
         tc.mousePress(root, 20, 20)
         d.carry(row, mime)
-        for (let i = 0; i < 100 && (d.active || during.running); i++) tc.wait(20)
-        return { got: got, chip: chip, after: [d.active, d.chain.length] }
+        for (let i = 0; i < 100 && (d.active || during.running || !waited.length); i++) tc.wait(20)
+        return { got: got, chip: chip, after: [d.active, d.chain.length], order: order, waited: waited }
     }
     TestCase { id: tc; when: false; parent: root }
     Timer {
@@ -111,6 +116,10 @@ class DragOut(unittest.TestCase):
     def test_nothing_is_left_of_it_after(self):
         for one in self.out.values():
             self.assertEqual(one["after"], [False, 0])
+
+    def test_what_a_closed_window_puts_off_runs_once_after_the_drop(self):
+        for one in self.out.values():
+            self.assertEqual((one["order"], one["waited"]), (["at once"], [[False, False, True]]))
 
     def test_the_chip_is_drawn_as_the_drag_may_begin(self):
         self.assertEqual([self.out["text"]["chip"], self.out["files"]["chip"]], [[True, 24, True], [True, 0, True]])

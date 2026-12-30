@@ -24,7 +24,7 @@ FloatingWindow {
     Timer { running: true; interval: 400; onTriggered: mw.opening = false }
     color: win.look.bg
     visible: true
-    onClosed: destroy()
+    onClosed: AppDrags.after(() => mw.destroy())     // a drag out of it goes on (#6348)
 
     // A message a sync brought, or a reply sent, shows here too (#3615): after each of the main window's reloads the
     // thread's messages are counted, and read again when the count has changed (a count is cheaper than a show every

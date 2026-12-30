@@ -19,7 +19,9 @@ Item {
     readonly property bool active: source.Drag.active
     property var grab: null                // the chip's picture: kept alive, its url is the drag's image
     property var chain: []                 // the row that started it and its parents, as they were at the start
-    onActiveChanged: if (!active) chain = []
+    // A window closed meanwhile waits for it (AppDrags.after)
+    onActiveChanged: if (active) AppDrags.began(root); else { chain = []; AppDrags.ended(root) }
+    Component.onDestruction: AppDrags.ended(root)
 
     function picture(glyph, label) {
         chip.glyph = glyph

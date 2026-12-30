@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit
 import "twins.js" as Twins
 
 // Writing: a new message, a reply (or one Claude drafts), a forward or a draft taken up again, in the writing window
@@ -268,7 +269,13 @@ QtObject {
     property bool used: false
     property var quitting: () => Qt.quit()      // shell.qml: once what is written to Claude is on the disk (AppDraft)
     function composeEnded() {
-        if (used && !win.visible && !composeWin.visible && autosave.idle && !throwing.length && !outbox.busy && !win.operations.steps.working && !queue.length && win.settingsSaved()) quitting()
+        if (used && !win.visible && !composeWin.visible && autosave.idle && !throwing.length && !outbox.busy && !win.operations.steps.working && !queue.length && win.settingsSaved() && !AppDrags.on) quitting()
+    }
+    // A thread or an attachment dragged out goes on though its window closed, and Mail with it (#6348). Once out of the
+    // drag's own handler, as Mail may quit on it
+    readonly property Connections dragged: Connections {
+        target: AppDrags
+        function onOnChanged() { if (!AppDrags.on) Qt.callLater(composeEnded) }
     }
     // Asked for nothing (a reload while the last message went): no process is left without a window
     readonly property Timer unused: Timer {
