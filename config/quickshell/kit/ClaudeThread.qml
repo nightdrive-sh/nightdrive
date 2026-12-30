@@ -84,6 +84,7 @@ Rectangle {
     // ⌘End and the ↓ button (ClaudeToEnd, #4948): back to the newest line, following it again; atEnd: there already
     function toEnd() { list.follow.glideToNewest() }
     readonly property bool atEnd: list.follow.on
+    property bool takesDrops: true      // false: a panel lies over it, so a drop there isn't its (Tasks, #6349)
     // Text dropped on the thread goes in where the cursor is, a space before it after a word, and the keys go there
     // (its own drop place below; Tasks' PM pane takes a drop anywhere on it, #4290)
     function insertText(text) {
@@ -362,6 +363,7 @@ Rectangle {
         DropArea {
             id: textDrop
             anchors.fill: parent
+            enabled: thread.takesDrops
             onEntered: d => { if (!d.hasText || d.hasUrls || field.readOnly) d.accepted = false }
             onDropped: d => {
                 if (!d.hasText || d.hasUrls || !d.text) return

@@ -108,6 +108,12 @@ DRIVER = r"""
             away()
             until(() => !win.pmShown, "the list again")
             out.left = { kept: win.pmKept, choice: win.pmChoice, peek: win.pmPeek, region: textDrop.region }
+            // Begun on it (its first event before the place shows) and held still
+            const at = keyRoot.mapFromItem(taskList, taskList.width / 2, taskList.height - 40)
+            carrier.x = at.x; carrier.y = at.y; carrier.Drag.active = true
+            until(() => win.pmShown, "the manager, from a drag that began on its place")
+            away()
+            until(() => !win.pmShown, "the list again")
             // Turned, then let go
             over(place(), 0.5, 0.5); over(taskList, 0.5, 0.4); over(place(), 0.5, 0.5)
             until(() => win.pmShown, "the manager")
@@ -125,7 +131,7 @@ DRIVER = r"""
             // On the list as before: New task
             over(taskList, 0.5, 0.4); drop()
             out.list = { prompt: panels.askNew.shown, shown: win.pmShown }
-            panels.askNew.card.parent.visible = false
+            keyClick(Qt.Key_Escape)
             // A task of this window dragged isn't one from elsewhere
             until(() => !panels.askNew.shown, "the prompt closed")
             win.pickSource(win.sources.findIndex(s => s.name === "Today")); wait(100)
@@ -182,6 +188,16 @@ DRIVER = r"""
             over(page, 0.5, 0.7); over(sw, 0.8, 0.5); until(() => page.pane === 1, "Claude's side")
             over(page, 0.5, 0.5); drop()
             out.textClaude = { pane: page.pane, draft: page.draft }
+            // New task over the page, on Claude's side: the prompt's, not the message's behind it
+            const had = pastes(page)
+            files(); jumpMenu.newTask("")
+            until(() => panels.askNew.shown, "the prompt")
+            over(page, 0.5, 0.85)
+            out.prompt = { region: textDrop.region }
+            drop()
+            until(() => pastes(panels.askNew.card) === 1, "the file in the prompt")
+            out.prompt.message = pastes(page) - had
+            keyClick(Qt.Key_Escape)
         }
         function runWide() {
             size(1500); wait(200)
@@ -189,6 +205,9 @@ DRIVER = r"""
             files(); page.pane = 0
             over(page, 0.2, 0.7); wait(700)
             out.widePage = { pane: page.pane, lit: held(page).containsDrag, sw: sw.visible }
+            away()
+            text("some words"); over(page, 0.2, 0.7)
+            out.wideText = carrier.Drag.target !== null
             away()
         }
     }
@@ -255,6 +274,10 @@ class DragTurn(unittest.TestCase):
 
     def test_a_wide_page_is_as_it_was(self):
         self.assertEqual(self.r["widePage"], {"pane": 0, "lit": True, "sw": False})
+        self.assertFalse(self.r["wideText"], "text over the note looked as if it could be let go there")
+
+    def test_a_panel_over_the_page_has_the_drop(self):
+        self.assertEqual(self.r["prompt"], {"region": "new", "message": 0})
 
 
 if __name__ == "__main__":

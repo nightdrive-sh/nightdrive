@@ -125,7 +125,9 @@ Item {
         onEntered: d => {
             if (!root.takes(d)) { d.accepted = false; return }
             root.place(d)
-            d.accepted = true           // refused here, it isn't asked again as it moves on to a place that takes it
+            // Refused here, it isn't asked again as it moves on to a place that takes it. Over a task's page there is
+            // none for it to come to (the page's own drops refused it), so there it is refused
+            d.accepted = root.region !== "" || !root.app.openTask
         }
         onPositionChanged: d => root.place(d)
         onExited: root.leave()
@@ -150,6 +152,8 @@ Item {
         z: 98
         x: root.list.x + 16; width: root.list.width - 32
         y: root.list.y + root.list.height - height - 16
+        // It comes with the drag, whose first event was before it: one that begins on it and holds still is on it too
+        onShownChanged: if (shown && root.region === "list") root.place({ x: root.spot.x, y: root.spot.y, accepted: true })
         onStayed: {
             root.app.peekPm()
             root.place({ x: root.spot.x, y: root.spot.y, accepted: true })

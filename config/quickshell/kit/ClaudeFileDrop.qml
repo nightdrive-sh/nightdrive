@@ -12,6 +12,7 @@ DropArea {
     required property var thread
     required property var c
     keys: ["text/uri-list"]
+    enabled: thread.takesDrops !== false
     // A drag from within the app (a QML Drag) carries no URLs, as its mimeData is only for a drag to another program:
     // an item that drags files here gives them as its dropUrls (Tasks' page_drop_test.py)
     function urls(d) {

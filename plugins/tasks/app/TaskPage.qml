@@ -469,6 +469,7 @@ Item {
         tasks: page.tasks
         tasksAt: page.tasksAt
         own: page.task.number || 0
+        takesDrops: !page.covered
         kind: page.st.kind
         working: page.st.kind === "working"
         hasSession: !!page.task.session
