@@ -42,6 +42,8 @@ JOBS = 4                # side by side on that core, as CI has four workers a ma
 LIMIT = 900             # s
 FULL = 2                # room.py's exit code when there is no place
 LOOK = 2                # s between looks for one
+PLACE_WAIT = 2700       # s for one before giving up: with six at work, the last waits for two that take LIMIT each
+BUILT = 5               # s after which the image was made, or waited for, and the load seen before it is an old one
 # As ci.yml's options for its container. Podman hides parts of /proc besides, without which bwrap makes none (guard.py),
 # and SELinux would keep the container from git's objects
 OPTIONS = ("--init", "--cap-add", "SYS_ADMIN", "--security-opt", "seccomp=unconfined", "--security-opt", "unmask=ALL",
@@ -144,25 +146,36 @@ class Rounds:
 
 
 @contextlib.contextmanager
-def placed(root):
+def placed(root, gpu_turn):
     """A place among CI's containers, for the start of one: the block is to have it running at its end, when the next one
-    looks. Whether it waited. Who came first starts first, by the lock, and the one before ends in its --timeout."""
+    looks. Whether it waited. Who came first starts first, by the lock. NotRun after PLACE_WAIT."""
     os.makedirs(CACHE, exist_ok=True)
-    with open(os.path.join(CACHE, "ci-start.lock"), "w") as fh:
-        waited = False
+    until, waited, none = time.monotonic() + PLACE_WAIT, False, f"no place for CI's container in {PLACE_WAIT // 60} min: "
+    with open(os.path.join(CACHE, "ci-start.lock"), "a+") as fh:
         try:
             fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             waited = True
-            say_now("Waiting for a place for CI's container: another waits or starts before this")
-            fcntl.flock(fh, fcntl.LOCK_EX)
+            fh.seek(0)
+            first = f"{fh.read().strip() or 'another'} waits or starts before this"
+            say_now(f"Waiting for a place for CI's container: {first}")
+            try:
+                gpu_turn.lock(fh.fileno(), fcntl.LOCK_EX, until, lambda: None)
+            except gpu_turn.NoTurn:
+                raise NotRun(none + first) from None
+        fh.truncate(0)
+        fh.write(os.path.basename(root))
+        fh.flush()
         told = False
         while (room := subprocess.run([sys.executable, "-I", os.path.join(root, "config/sandbox/room.py"), "--tests"],
                                       capture_output=True, text=True)).returncode:
+            why = room.stderr.strip().removeprefix("nightdrive sandbox: ")
             if room.returncode != FULL:
-                raise NotRun(room.stderr.strip())
+                raise NotRun(why)
+            if time.monotonic() >= until:
+                raise NotRun(none + why)
             if not told:
-                say_now("Waiting for a place for CI's container: " + room.stderr.strip().removeprefix("nightdrive sandbox: "))
+                say_now("Waiting for a place for CI's container: " + why)
             waited = told = True
             time.sleep(LOOK)
         yield waited
@@ -175,7 +188,9 @@ def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LI
     it. show: each round's line goes to stderr as it comes. load_seen: the caller has just waited for the load."""
     if not shutil.which("podman"):
         raise NotRun("Podman is not installed (sudo dnf install podman)")
+    began = time.monotonic()
     ref = image(root, say)      # before the place, which it doesn't need
+    load_seen = load_seen and time.monotonic() - began < BUILT
     name = f"{NAME}-{os.getpid()}"
 
     def end(number, _frame):
@@ -196,7 +211,7 @@ def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LI
         process, before = None, {n: signal.signal(n, end) for n in (signal.SIGTERM, signal.SIGHUP)
                                  if signal.getsignal(n) != signal.SIG_IGN}
         try:
-            with placed(root) as waited:
+            with placed(root, gpu_turn) as waited:
                 if waited or not load_seen:
                     gpu_turn.wait_load()
                 process = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,

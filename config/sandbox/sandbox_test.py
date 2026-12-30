@@ -19,13 +19,15 @@ PODMAN = """#!{python}
 import sys
 a = sys.argv[1:]
 containers, images, used = {containers!r}, {images!r}, {used!r}
+if a[0] == "ps" and "index .Labels" in a[-1]:      # as 6.2 (#6359)
+    sys.exit("cannot index slice/array with type string")
 if a[0] == "ps" and "StartedAt" in a[-1]:
     if "status=paused" not in a:      # a soak's is frozen between its cycles, and counts (#5927)
         sys.exit("ps without the frozen ones")
     print("\\n".join(f"{{n}}\\t{{1000 + i}}\\t{{r}}\\t{{n[19:] or 'main'}}\\t{{'1' if '-ci-' in n else ''}}"
                     for i, (n, r) in enumerate(containers.items())))
 elif a[0] == "ps" and "label=nightdrive.tests=1" in a:
-    print("\\n".join(n for n in containers if "-ci-" in n))
+    print("\\n".join(f"{{n}}\\t{{r}}" for n, r in containers.items() if "-ci-" in n))
 elif "ExecIDs" in " ".join(a):
     print(1 if a[-1].endswith("-shell") else 0)
 elif a[:2] == ["container", "inspect"]:
@@ -187,12 +189,23 @@ class Sandbox(unittest.TestCase):
         self.assertEqual(room("--tests", {**boxes, "nightdrive-sandbox-ci-1": "/w/a"}), (0, ""))
         code, said = room("--tests", ci)
         self.assertEqual(code, 2)
-        self.assertIn("nightdrive-sandbox-ci-1, nightdrive-sandbox-ci-2", said)
+        self.assertIn("nightdrive-sandbox-ci-1 of a, nightdrive-sandbox-ci-2 of a", said)
         two = dict(list(boxes.items())[:2])
         self.assertEqual(room("nightdrive-sandbox-new", {**two, **ci}), (0, ""))
         code, said = room("nightdrive-sandbox-new", {**boxes, **ci})
         self.assertEqual(code, 2)
         self.assertIn("3 sandboxes are up", said)
+
+    def test_none_starts_when_podman_cant_say_what_is_up(self):
+        self.mac()
+        f = self.home / "bin/podman"
+        f.write_text("#!/bin/sh\necho 'database is locked' >&2; exit 125\n")
+        f.chmod(0o755)
+        for who in "--tests", "nightdrive-sandbox-new":
+            p = subprocess.run([sys.executable, "-I", str(self.repo / "config/sandbox/room.py"), who], env=self.env,
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual((p.returncode, p.stdout), (1, ""))
+            self.assertIn("can't tell what is up: podman ps: database is locked", p.stderr)
 
     def test_none_starts_after_a_failed_gpu(self):
         log = self.mac() / "kernel.log"

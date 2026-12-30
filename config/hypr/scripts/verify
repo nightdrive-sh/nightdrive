@@ -387,6 +387,8 @@ def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps
     shoot = args.shot and not args.no_sandbox
     if not (settings or todo or use_sandbox):
         return [], [], [], []
+    if use_sandbox:     # its image first, which takes ten minutes and no GPU; what fails there the check says
+        sandbox(root, args.name, "_image")
     try:
         turn = gpu_turn.take("light")
     except gpu_turn.NoTurn as e:

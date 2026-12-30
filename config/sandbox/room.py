@@ -24,8 +24,24 @@ TESTS_MOST = 2  # as many as when they took the GPU's two light turns; each has 
 IDLE = 600      # s since its last command
 
 
+class Unknown(Exception):
+    """Podman didn't say what is up, so nothing more may start: why, for the user."""
+
+
 def podman(*args):
     return subprocess.run(["podman", *args], capture_output=True, text=True, timeout=30).stdout
+
+
+def listed(form, *args):
+    """`podman ps`'s lines. Unknown when it fails: Podman 6.2 took no `index .Labels` and said so on stderr only, and no
+    sandbox was one too many (#6359)."""
+    try:
+        r = subprocess.run(["podman", "ps", *args, "--format", form], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise Unknown(f"can't tell what is up: {e}") from None
+    if r.returncode:
+        raise Unknown(f"can't tell what is up: podman ps: {r.stderr.strip() or f'exit code {r.returncode}'}")
+    return r.stdout.splitlines()
 
 
 def used(name, started):
@@ -62,18 +78,18 @@ def ago(t):
 
 def full_of_tests():
     """Why one more of CI's containers can't start, or ""."""
-    up = podman("ps", "--filter", f"label={TESTS}=1", "--format", "{{.Names}}").split()
-    return f"{len(up)} of CI's containers run already, {TESTS_MOST} at most: {', '.join(up)}" if len(up) >= TESTS_MOST else ""
+    up = [line.split("\t") for line in listed('{{.Names}}\t{{.Label "nightdrive.repo"}}', "--filter", f"label={TESTS}=1")]
+    who = ", ".join(f"{n} of {os.path.basename(repo)}" for n, repo in up)
+    return f"{len(up)} of CI's containers run already, {TESTS_MOST} at most: {who}" if len(up) >= TESTS_MOST else ""
 
 
 def full(name):
     """Why NAME can't start, or ""."""
     boxes = []
-    form = ('{{.Names}}\t{{.StartedAt}}\t{{index .Labels "nightdrive.repo"}}\t{{index .Labels "nightdrive.sandbox"}}'
-            f'\t{{{{index .Labels "{TESTS}"}}}}')
+    form = "\t".join(("{{.Names}}", "{{.StartedAt}}", *(f'{{{{.Label "{x}"}}}}' for x in ("nightdrive.repo", "nightdrive.sandbox", TESTS))))
     # A frozen one too (a soak's, between its cycles), which `ps` alone leaves out: it is back on the GPU in a moment
     up = ("-a", "--filter", "status=running", "--filter", "status=paused")
-    for line in podman("ps", *up, "--filter", f"name=^{IMAGE}", "--format", form).splitlines():
+    for line in listed(form, *up, "--filter", f"name=^{IMAGE}"):
         n, started, repo, box, tests = (line.split("\t") + [""] * 4)[:5]
         if n and n != name and tests != "1":
             boxes.append((used(n, float(started) if started.isdigit() else 0), n, repo, box))
@@ -89,7 +105,10 @@ def full(name):
 
 
 if __name__ == "__main__":
-    why = "" if not gpu_turn.applies() else full_of_tests() if sys.argv[1] == "--tests" else full(sys.argv[1])
+    try:
+        why = "" if not gpu_turn.applies() else full_of_tests() if sys.argv[1] == "--tests" else full(sys.argv[1])
+    except Unknown as e:
+        sys.exit(f"nightdrive sandbox: {e}")
     if why:
         print(f"nightdrive sandbox: {why}", file=sys.stderr)
         sys.exit(2)

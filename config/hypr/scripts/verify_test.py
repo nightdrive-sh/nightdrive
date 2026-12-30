@@ -45,6 +45,9 @@ class OnGpuTest(unittest.TestCase):
         self.args = types.SimpleNamespace(no_sandbox=False, name=None, shot=["a"])
         self.apps = mock.Mock(reach=lambda *_: (set(), set()), touched=lambda *_: ["plugins/deck/app"], deleted_files=lambda *_: [],
                               check=lambda *_: (self.ran.append("apps"), ([], ["plugins/deck/app"], []))[1])
+        p = mock.patch.object(verify, "sandbox", lambda _root, _name, *what: self.ran.append(what[0]))
+        p.start()
+        self.addCleanup(p.stop)
         for name, back in (("sandbox_check", ["sandbox: x"]), ("shots", (["shot b"], ["a.png"]))):
             p = mock.patch.object(verify, name, lambda *_, n=name, b=back: (self.ran.append(n), b)[1])
             p.start()
@@ -56,15 +59,16 @@ class OnGpuTest(unittest.TestCase):
                              mock.Mock(over=lambda *_, **__: "deck costs"))
 
     def test_all_in_one_turn(self):
-        out = self.on_gpu(lambda kind: gpu_turn.Turn())
-        self.assertEqual(self.ran, ["sandbox_check", "apps", "shots"])
+        # The sandbox's image is built before it (#6359)
+        out = self.on_gpu(lambda kind: (self.ran.append("turn"), gpu_turn.Turn())[1])
+        self.assertEqual(self.ran, ["_image", "turn", "sandbox_check", "apps", "shots"])
         self.assertEqual(out, (["sandbox: x", "budget: deck costs", "shot b"], ["a.png"], ["plugins/deck/app"], []))
 
     def test_no_turn_is_a_finding(self):
         def take(kind):
             raise gpu_turn.NoTurn("the GPU has failed")
         out = self.on_gpu(take)
-        self.assertEqual((self.ran, len(out[0])), ([], 1))
+        self.assertEqual((self.ran, len(out[0])), (["_image"], 1))
         self.assertIn("the GPU has failed", out[0][0])
         turns = types.SimpleNamespace(NoTurn=gpu_turn.NoTurn, take=take, weight=gpu_turn.weight)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(verify, "SHOT_DIR", tmp):

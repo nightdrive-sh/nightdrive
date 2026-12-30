@@ -1,6 +1,6 @@
 """container.py: what CI's container here is given, and that nothing of it stays (#6213). Podman is a stand-in: the
 container itself is tried by every verify of a change with tests."""
-import contextlib
+import fcntl
 import json
 import os
 import re
@@ -16,6 +16,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import container  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "../../config/hypr/scripts"))
+import gpu_turn  # noqa: E402
 
 # No take: a turn on the GPU isn't the container's to ask for (#6359)
 TURN = types.SimpleNamespace(wait_load=lambda: False)
@@ -170,6 +172,28 @@ class Started(Base):
                 container.started(self.root, ["a_test.py"], turn, load_seen=True, say=lambda _: None):
             self.assertEqual(len(self.called("run")), 1)
         self.assertEqual((loads, said), ([True], ["Waiting for a place for CI's container: two run already"]))
+
+    def test_it_gives_up_on_a_place(self):
+        """Both on room and on the one before it, whom it names"""
+        self.write(self.root, **{"config/sandbox/room.py": "import sys; print('two run', file=sys.stderr); sys.exit(2)"})
+        with mock.patch.object(container, "PLACE_WAIT", 0), mock.patch.object(container, "say_now", lambda _: None):
+            with self.assertRaisesRegex(container.NotRun, "no place .*: two run"), self.start():
+                self.fail("started")
+            with open(os.path.join(self.tmp, "ci-start.lock"), "w") as other:
+                other.write("dotfiles-1")
+                other.flush()
+                fcntl.flock(other, fcntl.LOCK_EX)
+                with self.assertRaisesRegex(container.NotRun, "no place .*: dotfiles-1 waits or starts"), \
+                        container.started(self.root, ["a_test.py"], gpu_turn, load_seen=True, say=lambda _: None):
+                    self.fail("started")
+        self.assertEqual(self.called("run"), [])
+
+    def test_the_load_is_looked_at_again_after_a_build(self):
+        turn = mock.Mock(spec=["wait_load"])
+        with mock.patch.object(container, "BUILT", 0), \
+                container.started(self.root, ["a_test.py"], turn, load_seen=True, say=lambda _: None):
+            pass
+        turn.wait_load.assert_called_once()
 
     def test_the_load_is_waited_for_once(self):
         for seen, times in (True, 0), (False, 1):
