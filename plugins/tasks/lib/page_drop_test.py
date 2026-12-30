@@ -5,7 +5,8 @@ plugins/tasks/lib/page_drop_test.py`.
 The page's own drop lay over the whole page, Claude's thread too, so the thread's field never got a file: every drop
 was attached to the task, and the whole page lit up. Now the thread's pane is its own target (kit/ClaudeFileDrop.qml):
 a file let go there goes into the message, as a paste does, and only that pane lights up; one let go on the note's side
-is attached to the task, and only that side lights up. The whole window (app/shell.qml) runs in Quickshell offscreen,
+is attached to the task, and only that side lights up. Narrow, the page's own area has both sides (app/PageDrop.qml, #6349;
+turning the page during a drag: drag_turn_test.py). The whole window (app/shell.qml) runs in Quickshell offscreen,
 wide and narrow, with a QML Drag carrying file:// URLs as a file manager's does, on a task with no session yet.
 PAGE_DROP_SHOTS=DIR saves the page's pictures while a file is held over each side."""
 
@@ -135,9 +136,9 @@ class PageDrop(unittest.TestCase):
         cls.r = json.loads(found.group(1))
         assert "error" not in cls.r, (cls.r, cls.log[-2000:])
 
-    def into_message(self, tag):
+    def into_message(self, tag, by="thread"):
         got = self.r.get(tag) or {}
-        self.assertEqual(got.get("lit"), {"thread": True, "page": False}, (tag, self.r))
+        self.assertEqual(got.get("lit"), {"thread": by == "thread", "page": by == "page"}, (tag, self.r))
         self.assertTrue(got.get("went"), (tag, got))
         self.assertEqual((got["pasted"], got["attached"]), (1, 1), (tag, got))     # one attachment: the message's
 
@@ -154,7 +155,7 @@ class PageDrop(unittest.TestCase):
         self.attached("wideNote")
 
     def test_narrow_drop_on_claude_goes_into_the_message(self):
-        self.into_message("narrowThread")
+        self.into_message("narrowThread", by="page")
 
     def test_narrow_drop_on_the_note_is_attached(self):
         self.attached("narrowNote")

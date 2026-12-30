@@ -6,7 +6,9 @@ import "FileUrl.js" as FileUrl
 // - on a project in the sidebar (its row lit, as for a task moved there: TaskDrag): New task in that project;
 // - on the task list (framed): New task in the project on show, or the one n would use (JumpMenu.newTask);
 // - on the project manager's pane (framed): into its message at the cursor, to ask it about or hand over as work;
-// - with New task open (its card framed): into its field.
+// - with New task open (its card framed): into its field;
+// - in a narrow window, where the manager takes turns with the list: on its place at the list's foot (PmDropPlace,
+//   #6349), into its message. Held there the manager comes to the list's place; a drag that leaves puts the list back.
 // Elsewhere it isn't taken. What comes:
 // - text: a thread or message from Mail's list comes as its line (Mail's refs.js, #3611), which Claude reads the mail
 //       Mail: "Lunch on Friday" – Maija Meikäläinen, 25.11.2026 (thread:0000000000001a2b, read it with mail_thread)
@@ -30,7 +32,7 @@ Item {
     property Item frameParent: null
     anchors.fill: parent
 
-    property string region: ""           // where a drop would go now: new, pm, project, list; "": nowhere
+    property string region: ""           // where a drop would go now: new, pm, pmplace, project, list; "": nowhere
     property string target: ""           // the frame's words
 
     // The lines of the text, trimmed, the empty ones left out
@@ -47,12 +49,8 @@ Item {
     }
     // {text, paths}: files when any came (a file manager sends their paths as text too), else the text, else links
     function payload(d) {
-        const urls = d.hasUrls ? d.urls.map(u => u.toString()) : []
-        const paths = FileUrl.paths(urls)
-        if (paths.length) return { text: "", paths: paths }
-        const text = d.hasText ? d.text : ""
-        if (lines(text).length) return { text: text, paths: [] }
-        return { text: urls.filter(u => /^https?:/.test(u)).join("\n"), paths: [] }
+        const paths = FileUrl.paths(FileUrl.dropped(d))
+        return paths.length ? { text: "", paths: paths } : { text: FileUrl.words(d), paths: [] }
     }
     function takes(d) {
         if (ownDrag.active || app.overlaid && !askNew.shown) return false
@@ -68,8 +66,11 @@ Item {
     // The region under the pointer, and the sidebar's row lit for a project
     function place(d) {
         let i = -1
+        spot = Qt.point(d.x, d.y)
         if (askNew.shown) region = "new"
-        else if (inside(pm, d)) region = "pm"
+        else if (pmPlace.over(drop, d)) region = "pmplace"
+        // In the list's place it takes its margins too: under them is only the list it hides
+        else if (inside(pm, d) || pm.visible && !app.pmWide && inside(list, d) && drop.mapToItem(pm, d.x, d.y).y >= 0) region = "pm"
         else if ((i = sidebar.dropAt(drop.mapToItem(null, d.x, d.y), k => sidebar.sources[k].kind === "list")) >= 0)
             region = "project"
         else if (inside(list, d)) region = "list"
@@ -77,17 +78,21 @@ Item {
         sidebar.dropIndex = i
         const here = region === "project" ? sidebar.sources[i] : jump.here()
         target = region === "new" ? "Drop into New task"
-               : region === "pm" ? "Drop into the Project Manager's message"
+               : region === "pm" || region === "pmplace" ? "Drop into the Project Manager's message"
                : here ? "Drop for a new task in " + here.name : "Drop for a new task"
         // Elsewhere the drag says it can't be let go here
         d.accepted = region !== ""
     }
     function clear() { region = ""; sidebar.dropIndex = -1; posed = false }
+    // Gone without a drop: the list back, when the drag had turned it to the manager
+    function leave() { clear(); if (app.pmPeek) app.endPeek(false) }
+    readonly property bool held: drop.containsDrag || posed
+    property point spot: Qt.point(0, 0)     // where it is held, asked again once the manager has come under it
     // A drag held at x, y of the window, without one (TasksIpc dragOver): the frame and the lit row as for a real
     // one, for tests and screenshots; x < 0 ends it
     property bool posed: false
     function pose(x, y) {
-        if (x < 0) { clear(); return }
+        if (x < 0) { leave(); return }
         const p = drop.mapFromItem(null, x, y)
         place({ x: p.x, y: p.y, accepted: true })
         posed = true
@@ -100,8 +105,10 @@ Item {
         const t = split(text)
         if (!t.title && !paths.length) return
         if (askNew.shown) { if (paths.length) askNew.dropFiles(paths); else askNew.insert(text); return }
-        if (where === "pm") {
+        if (where === "pm" || where === "pmplace") {
+            if (where === "pmplace") app.peekPm()
             if (!pm.visible) return
+            app.endPeek(true)
             if (paths.length) pm.takeFiles(paths)
             else pm.insertText(String(text).trim())
             return
@@ -118,16 +125,34 @@ Item {
         onEntered: d => {
             if (!root.takes(d)) { d.accepted = false; return }
             root.place(d)
+            d.accepted = true           // refused here, it isn't asked again as it moves on to a place that takes it
         }
         onPositionChanged: d => root.place(d)
-        onExited: root.clear()
+        onExited: root.leave()
         onDropped: d => {
             const where = root.region, i = root.sidebar.dropIndex
             root.clear()
-            if (!where || !root.takes(d)) return
-            d.acceptProposedAction()
-            const p = root.payload(d)
-            root.make(p.text, p.paths, where, i)
+            if (where && root.takes(d)) {
+                d.acceptProposedAction()
+                const p = root.payload(d)
+                root.make(p.text, p.paths, where, i)
+            }
+            root.leave()                // let go elsewhere than on the manager: nothing left turned
+        }
+    }
+
+    PmDropPlace {
+        id: pmPlace
+        c: root.c
+        shown: root.held && !root.askNew.shown && root.app.pmAway
+        lit: root.region === "pmplace"
+        parent: root.frameParent || root
+        z: 98
+        x: root.list.x + 16; width: root.list.width - 32
+        y: root.list.y + root.list.height - height - 16
+        onStayed: {
+            root.app.peekPm()
+            root.place({ x: root.spot.x, y: root.spot.y, accepted: true })
         }
     }
 
@@ -143,9 +168,9 @@ Item {
         readonly property rect at: on && parent ? on.mapToItem(parent, 0, 0, on.width, on.height) : Qt.rect(0, 0, 0, 0)
         parent: root.frameParent || root
         z: 99
-        visible: (drop.containsDrag || root.posed) && on !== null
+        visible: root.held && on !== null
         x: at.x + inset; y: at.y + inset
-        width: at.width - 2 * inset; height: at.height - 2 * inset
+        width: at.width - 2 * inset; height: at.height - 2 * inset - (pmPlace.shown ? pmPlace.height + 16 : 0)
         radius: root.region === "new" ? 16 : root.region === "pm" ? 14 : 12
         color: root.region === "list" ? Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.06) : "transparent"
         border.color: root.c.primary; border.width: 2

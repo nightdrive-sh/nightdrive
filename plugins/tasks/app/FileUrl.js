@@ -23,3 +23,10 @@ function dropped(d) {
     const urls = Array.from(d.urls || [])
     return urls.length ? urls : Array.from((d.source && d.source.dropUrls) || [])
 }
+
+// A drop's words, "" with none: its text, else its web links (a browser often gives no text). dropText as dropUrls above
+function words(d) {
+    const text = d.hasText ? d.text : String((d.source && d.source.dropText) || "")
+    if (text.trim()) return text
+    return dropped(d).map(u => u.toString()).filter(u => /^https?:/.test(u)).join("\n")
+}

@@ -19,6 +19,11 @@ Rectangle {
     property bool large: false           // a page's size, as AppButton's large: 36 high, 14 px words (Calendar, #3977)
     property string tipAlign: "left"     // the tip's edge that lines up with its part's: "left" or "right"
     signal picked(int i)
+    // The part at x, the nearest beyond the ends: what is dragged over the switch (Tasks' PageDrop, #6349)
+    function partAt(x) {
+        for (let i = 0; i < parts.count - 1; i++) { const p = repeater.itemAt(i); if (p && x < parts.x + p.x + p.width) return i }
+        return Math.max(0, parts.count - 1)
+    }
 
     // The widest part's glyph and word, from the texts' own widths: what is shown and how wide the parts are follow from
     // them, never the other way, so the measure doesn't loop back

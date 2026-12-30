@@ -219,6 +219,13 @@ ShellRoot {
             if (pmRoom) pmKept = null
         }
         function choosePm(on) { pmChoice = on; pmKept = null }
+        // Narrow, the list in the manager's place: a drag has a place for it (TextDrop, #6349). Held there, the manager
+        // comes forward as if it had been in use (pmKept, this project's alone), and goes again with the drag unless
+        // something was let go on it
+        readonly property bool pmAway: view.kind === "list" && !openTask && !sideOnly && !pmWide && !pmShown
+        property var pmPeek: null               // { kept }: pmKept before the drag
+        function peekPm() { if (!pmAway) return; if (!pmPeek) pmPeek = { kept: pmKept }; pmKept = view.id }
+        function endPeek(stays) { const was = pmPeek; pmPeek = null; if (was && !stays && !pmWide) pmKept = was.kept }
         readonly property bool pmShown: view.kind === "list" && !openTask
                                         && (pmKept !== null ? pmKept === view.id : pmChoice !== null ? pmChoice : pmWide)
         // Half a screen (~1260) left the manager ~440 px: there the sidebar takes its compact width and the manager

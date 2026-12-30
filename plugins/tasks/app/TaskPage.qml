@@ -2,7 +2,6 @@ import QtQuick
 import qs
 import qs.kit
 import "Status.js" as Status
-import "FileUrl.js" as FileUrl
 import "Kinds.js" as Kinds
 import "PlainLine.js" as PlainLine
 
@@ -500,54 +499,14 @@ Item {
         onAnswered: (allow, chosen, request) => page.permit(allow, chosen, request)
     }
 
-    // Files dropped from Files (or another file manager) on the note's side are attached to the task (#3894). The
-    // note's side shows them, so a narrow page turns to it. Claude's side is the thread's own (ClaudeFileDrop): they go
-    // with the message there, and only that side lights up (#4954: this area over the whole page took them all). A
-    // narrow page showing Claude is all conversation, so the thread takes them anywhere (#4436); without a place to
-    // keep them there, this area does, and attaches them. dropFiles is IPC's "page" drop (TasksIpc).
-    readonly property bool dropToClaude: !page.wide && page.pane === 1 && !!thread.pasteCli && thread.pasteWhere.length > 0
     // ⌘V on the page, out of its fields (#5570): the clipboard's files or picture attached, the note's side shown
     function pasteFiles() {
         if (!page.task.id) return
         page.pane = 0
         note.attachments.paste(null)
     }
-    function dropFiles(paths) {
-        if (!paths.length) return false
-        if (page.dropToClaude && thread.takeFiles(paths)) return true
-        page.pane = 0
-        note.attachments.attach(paths)
-        return true
-    }
-    DropArea {
-        id: drop
-        objectName: "pageDrop"          // tests find it by name
-        anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-        // Wide: up to the middle of the gap before the thread's column
-        width: page.wide ? thread.x - 18 : parent.width
-        enabled: !!page.task.id && !page.dropToClaude
-        keys: ["text/uri-list"]
-        // Only files are attached: a web link dragged here would show "Drop to attach" and then do nothing
-        onEntered: drag => { if (!FileUrl.paths(FileUrl.dropped(drag)).length) drag.accepted = false }
-        onDropped: e => {
-            const paths = FileUrl.paths(FileUrl.dropped(e))
-            if (!paths.length) return
-            e.acceptProposedAction()
-            page.pane = 0
-            note.attachments.attach(paths)
-        }
-    }
-    Rectangle {
-        visible: drop.containsDrag
-        anchors.fill: drop; anchors.margins: 8
-        radius: 12
-        color: Qt.rgba(page.c.primary.r, page.c.primary.g, page.c.primary.b, 0.08)
-        border.color: page.c.primary; border.width: 2
-        Text {
-            anchors.centerIn: parent
-            text: "Drop to attach to " + (page.task.number ? "#" + page.task.number : "the task")
-            font.family: page.c.font; font.pixelSize: Theme.size.large; font.weight: Theme.weight.medium
-            color: page.c.primary
-        }
-    }
+    // IPC's "page" drop (TasksIpc): files let go on the side on show
+    function dropFiles(paths) { return paths.length > 0 && pageDrop.give(!page.wide ? page.pane : 0, paths, "") }
+    property bool covered: false            // a panel over the page (OpenPage)
+    PageDrop { id: pageDrop; page: page; thread: thread; note: note; panes: panes; blocked: page.covered }
 }

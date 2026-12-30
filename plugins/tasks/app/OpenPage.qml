@@ -23,6 +23,7 @@ TaskPage {
     tasks: app.tasks
     tasksAt: app.tasksAt
     now: app.now
+    covered: app.panelled
     look: app.openTask ? app.looks[app.openTask.list_id] || ({}) : ({})
     onCopyNumber: edits.copyNumber(app.openTask)
     onOpenNumber: n => app.openNumber(n)
