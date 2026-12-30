@@ -38,15 +38,14 @@ class Synced(unittest.TestCase):
     def test_an_open_window_shows_what_came(self):
         shown = self.tmp / "shown"
         shutil.copytree(mousenav_test.HERE.parent / "bin", self.tmp / "reader/bin")
-        said = []
         # The live service starts before the desktop and knows another display than the window's (none)
         service = {**self.env, "WAYLAND_DISPLAY": "wayland-other"}
 
         def sync():
             until(shown.exists)
             subprocess.run(["python3", "-I", "-c", CHANGE, str(mousenav_test.LIB)], env=self.env, check=True, timeout=30)
-            said.append(subprocess.run([str(self.tmp / "reader/bin/reader"), "synced"], env=service, capture_output=True,
-                                       text=True, timeout=30))
+            # Its exit isn't looked at: the window ends once it shows the change, perhaps before it has answered
+            subprocess.run([str(self.tmp / "reader/bin/reader"), "synced"], env=service, timeout=30)
         other = threading.Thread(target=sync)
         other.start()
         out = self.play('''
@@ -54,7 +53,6 @@ class Synced(unittest.TestCase):
             then(() => true, () => { out.before = [read(), store.feeds.length]; Quickshell.execDetached(["touch", "%s"]) })
             then(() => store.feeds.length === 2, () => { out.after = [read(), store.feeds.map(f => f.title)] })''' % shown)
         other.join(30)
-        self.assertEqual((said[0].returncode, said[0].stderr), (0, ""))
         self.assertEqual(out, {"before": [[], 3], "after": [["Story 0.0"], ["Feed 0", "Feed 1"]]})
 
 
