@@ -305,6 +305,27 @@ class Queues(Case):
         self.set(queues="20 a=7")
         self.until(started.exists)
 
+    def test_one_that_waits_for_them_keeps_no_work_in_a_sandbox_out(self):
+        """That work's end is what lets the sandbox go, whose queues the other waits for (#6368)"""
+        self.set(queues="26 a=7")
+        first, started = self.run_(name="a")
+        self.until(lambda: gpu_turn.everyone() == ([], [first.pid]))
+        second, later = self.run_("--light", name="b")
+        self.until(lambda: gpu_turn.everyone() == ([], sorted([first.pid, second.pid])))
+        self.assertFalse(gpu_turn.held_up())        # it isn't the turn they wait for
+        _, child = self.holder("--light", "--in-sandbox", name="box")
+        self.assertFalse(started.exists() or later.exists())
+        self.set(queues="19")
+        # In their order: the heavy one for the light one's end now, and the light one behind it
+        self.until(gpu_turn.held_up)
+        time.sleep(0.5)
+        self.assertFalse(started.exists() or later.exists())
+        os.kill(child, signal.SIGKILL)
+        self.until(started.exists)
+        self.assertFalse(later.exists())
+        first.terminate()
+        self.until(later.exists)
+
     def test_inside_a_turn_nothing_waits(self):
         with gpu_turn.take("light"):
             self.set(queues="32 a=15")

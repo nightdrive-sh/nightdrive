@@ -213,12 +213,16 @@ whom they wait for. On other computers nothing changes.
 - On an M5 the GPU has 32 queues in all: a window takes one until it is closed, and the one that gets none stays empty.
   So 6 stay free for the desktop and your own windows: a turn waits, and a sandbox isn't started, when it would leave
   fewer. A sandbox counts as 7, so on a normal desktop there is room for one at a time: remove yours once done.
-  `nightdrive gpu` shows how many are taken.
+  `nightdrive gpu` shows how many are taken. Work in a sandbox that is up doesn't wait behind those who wait for queues.
 - Once the kernel's log has a GPU timeout (Asahi's or Aurora's words for one), none of them starts until the Mac is restarted.
 
 `nightdrive gpu` shows who has the turn and who waits (`--json`). A script of your own takes one with
 `nightdrive gpu run [--light] [--load] -- CMD`; without `--light` it is heavy, `--load` waits for the load too. `CMD` finds
-`NIGHTDRIVE_GPU_TURN` set. A turn ends with the program that has it, however that ends.
+`NIGHTDRIVE_GPU_TURN` set. A turn ends with the program that has it, however that ends. `--in-sandbox` is for work in a
+sandbox that is up, which needs no more of the GPU's queues.
+
+A heavy `CMD` that has used no GPU time in 5 minutes is stopped when someone waits for its turn, with all it started, and
+the log says so. One that hasn't opened the GPU yet isn't judged, nor any on Asahi's driver, which doesn't tell the time.
 
 `nightdrive gpu log [N]` prints the last turns (20, or `N`; `--json`): who had each, how long, and how it ended: an exit
 code, a signal and who sent it, or killed without a word. After a GPU timeout it also says who had the turn then, who

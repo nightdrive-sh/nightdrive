@@ -46,8 +46,8 @@ usage() { sed -n '4,26p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "nightdrive sandbox: $*" >&2; exit 2; }
 # This script again in a light turn on the GPU (gpu_turn.py: Apple Silicon Macs only), for the time of its start or crash's
 # run: a command with an underscore is the one that does it. It takes this one's place (exec), so a signal reaches it
-in_turn() { exec python3 -I "$repo/config/hypr/scripts/gpu_turn.py" run --light "${load[@]}" -- "$here/sandbox" ${named:+--name "$named"} "$@"; }
-load=()
+in_turn() { exec python3 -I "$repo/config/hypr/scripts/gpu_turn.py" run --light "${load[@]}" "${own[@]}" -- "$here/sandbox" ${named:+--name "$named"} "$@"; }
+load=() own=()
 
 # Which container is this checkout's. The main checkout keeps the names it always had; a linked worktree is named after
 # its folder without the dotfiles- prefix, so parallel sessions in ~/dotfiles and ~/dotfiles-ask don't take over each
@@ -313,8 +313,8 @@ soak_up() {
 }
 need_up() { running || { echo "(sandbox not up, starting it)" >&2; ( up_in_turn ) >&2 || exit; }; }
 # Room is looked for before the turn too, not to wait for one only to be refused; and the image is built before it, as that
-# takes ten minutes and no GPU
-up_in_turn() { python3 -I "$here/room.py" "$NAME" || exit; prebuilt; in_turn _up; }
+# takes ten minutes and no GPU. One that is up already has its queues on the GPU, and gives them back as it starts again
+up_in_turn() { python3 -I "$here/room.py" "$NAME" || exit; prebuilt; running && own=(--in-sandbox); in_turn _up; }
 prebuilt() {
   command -v podman >/dev/null || return 0      # up says it
   mkdir -p "$state/shots"; image || exit

@@ -117,11 +117,13 @@ def ask(kind, inside):
     return turn
 
 
-def outcome(code, asked=None, killed=""):
+def outcome(code, asked=None, killed="", stuck=""):
     """How a program ended, from Popen's code (below 0: a signal's). asked: {signal, by} of the first signal it was asked
-    to end with, through the one that held its turn; killed: why it was ended with SIGKILL after that."""
+    to end with, through the one that held its turn; killed: why it was ended with SIGKILL after that; stuck: why gpu_stuck.py
+    ended it."""
     how = {"code": code} if code >= 0 else {"signal": name(-code)}
-    return {**how, **({"asked": asked} if asked else {}), **({"killed": killed} if killed else {})}
+    return {**how, **({"asked": asked} if asked else {}), **({"killed": killed} if killed else {}),
+            **({"stuck": stuck} if stuck else {})}
 
 
 def name(number):
@@ -183,6 +185,8 @@ def ending(t, now):
             f", noticed at {time.strftime('%H:%M:%S', time.localtime(t['ended']))}" if "ended" in t else "")
     if "refused" in how:
         return f"got none: {how['refused']}"
+    if "stuck" in how:
+        return f"stopped as stuck: {how['stuck']}"
     if "signal" in how:
         text = f"ended by {how['signal']}"
     elif "code" in how:

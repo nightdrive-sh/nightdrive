@@ -33,7 +33,7 @@ elif "ExecIDs" in " ".join(a):
 elif a[:2] == ["container", "inspect"]:
     if a[-1] not in containers:
         sys.exit(1)
-    print(containers[a[-1]])
+    print("true" if "State.Running" in " ".join(a) else containers[a[-1]])
 elif a[0] == "ps":
     print("\\n".join(used if "ImageID" in a[-1] else containers))
 elif a[0] == "images":
@@ -146,7 +146,7 @@ class Sandbox(unittest.TestCase):
         """As on an Apple Silicon Mac, with a load and a kernel log of its own (gpu_turn.py), and its scripts there."""
         scripts = self.repo / "config/hypr/scripts"
         scripts.mkdir(parents=True)
-        for f in ("gpu_turn.py", "gpu_log.py", "gpu_history.py", "gpu_queues.py", "gpu_who.py", "signal_from.py"):
+        for f in ("gpu_turn.py", "gpu_log.py", "gpu_history.py", "gpu_queues.py", "gpu_stuck.py", "gpu_who.py", "signal_from.py"):
             shutil.copy(HERE.parent / "hypr/scripts" / f, scripts)
         gpu = self.home / "gpu"
         gpu.mkdir()
@@ -218,6 +218,17 @@ class Sandbox(unittest.TestCase):
         self.assertIn("7 more are kept", up("12 a=10", "a", "b")[1])
         # Started again, all of its own go first
         self.assertEqual(up("28 a=14", "a", name="nightdrive-sandbox-a"), (0, ""))
+
+    def test_one_started_again_waits_for_no_more_queues(self):
+        """Its own are what it waits for otherwise (#6368)"""
+        self.mac()
+        turn = self.repo / "config/hypr/scripts/gpu_turn.py"
+        turn.write_text(turn.read_text().replace('if __name__ == "__main__":', 'if __name__ == "__main__" and sys.argv[1:2] == ["run"]:\n'
+                                                 '    print(*sys.argv[1:], file=sys.stderr)\nelif __name__ == "__main__":'))
+        self.run_("up", containers={"nightdrive-sandbox": str(self.repo)})
+        self.assertIn("run --light --in-sandbox -- ", self.said)
+        self.run_("up")
+        self.assertIn("run --light -- ", self.said)
 
     def test_none_starts_when_podman_cant_say_what_is_up(self):
         self.mac()

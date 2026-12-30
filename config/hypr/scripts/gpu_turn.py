@@ -18,7 +18,11 @@ the first in the queue only, or light ones coming one after another would keep a
 OLD is the lock Cold Start's sessions take by hand (`flock /tmp/cold-start-gpu.lock CMD`): every turn takes it too, until
 Cold Start uses `gpu run`. A tool started by something that has a turn already (that flock, verify) doesn't wait for it.
 
-On an M5 a turn also waits until enough of the GPU's queues are free to leave the desktop its own (gpu_queues.py, #6360).
+On an M5 a turn also waits until enough of the GPU's queues are free to leave the desktop its own (gpu_queues.py, #6360):
+before the gate, in a line of its own (`queues`), as a sandbox may have to end its work, in a turn, to free them (#6368).
+Work that needs no more of them has another line (`queues-0`).
+
+A heavy one of `gpu run` that has stopped using the GPU is ended when others wait for it (gpu_stuck.py, #6368).
 
 After a GPU timeout in this boot's kernel log no turn is given: the next one may hang the desktop too.
 
@@ -42,6 +46,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import gpu_history  # noqa: E402
 import gpu_log  # noqa: E402
 import gpu_queues  # noqa: E402
+import gpu_stuck  # noqa: E402
 import gpu_who  # noqa: E402
 import signal_from  # noqa: E402
 from gpu_who import ancestors, parent, words  # noqa: E402,F401  (parent: the tests')
@@ -51,6 +56,7 @@ LIGHT_MOST = 2
 WAIT = 1800             # s for a turn, or for the load to come down, before giving up
 TICK = 15               # s between looks at who has it while waiting
 SETTLE = 20             # s between two that waited for the load: it is a minute's average, and would let all in at once
+LINES = ("queues", "queues-0")      # who waits for the GPU's queues, and who needs no more of them
 NO_TURN = 5             # the exit code without a turn
 # Programs known to be heavy by their name; an app of ours is when its QML has a WebEngine view (Maps)
 HEAVY = re.compile(r"(.*\.)?(godot|steam|muvm|brave|chrom(e|ium)|google-chrome|firefox|electron|blender)([-_.\d].*)?", re.I)
@@ -169,17 +175,23 @@ def above():
 
 def everyone():
     """([(pid, "heavy" | "light")] with a turn, [pid] waiting for one): of a family (flock and what it runs) the first."""
-    turn, wanted = {path("turn"), path("old")}, {path("turn"), path("old"), path("gate")}
-    have, wait = {}, set()
+    turn, lines = {path("turn"), path("old")}, {path(n) for n in ("gate", *LINES)}
+    wanted, have, wait = turn | lines, {}, set()
     for d in os.listdir("/proc"):
         if d.isdigit() and (found := locks(d, wanted)):
             kinds = {k for p, k in found.items() if p in turn}
-            if kinds - {""} and path("gate") not in found:
+            if kinds - {""} and not lines & set(found):
                 have[int(d)] = "heavy" if "heavy" in kinds else "light"
-            else:       # one with the gate may have half of its turn: it still waits for the rest
+            else:       # one still in a line may have half of its turn: it still waits for the rest
                 wait.add(int(d))
     first = lambda pids: sorted(p for p in pids if not any(a in pids for a in ancestors(p)))    # noqa: E731
     return [(p, have[p]) for p in first(have)], first(wait - set(have))
+
+
+def held_up():
+    """Whether anyone waits for the turn itself, not only for the GPU's queues, which its holder's end may not free."""
+    wanted = {path("turn"), path("old"), path("gate")}
+    return any(locks(p, wanted) for p in everyone()[1])
 
 
 # Taking it
@@ -328,7 +340,7 @@ def give_way(turn, until, tell):
 
 
 def wait_queues(turn, need, until):
-    """Until the GPU has the queues for it: only the gate's holder waits, so nobody comes before it."""
+    """Until the GPU has the queues for it: only the first in its line waits, so nobody comes before it."""
     told = False
     while why := no_queues(need):
         turn.waited = True
@@ -377,9 +389,11 @@ def take_now(kind, need=None):
     tell = lambda: told(kind)       # noqa: E731
     op = fcntl.LOCK_EX if kind == "heavy" else fcntl.LOCK_SH
     try:
-        grab(turn, "gate", fcntl.LOCK_EX, until, tell)
+        line = LINES[0] if need else LINES[1]
+        grab(turn, line, fcntl.LOCK_EX, until, tell)
         while True:
             wait_queues(turn, need, until)
+            grab(turn, "gate", fcntl.LOCK_EX, until, tell)
             if kind == "light":
                 give_way(turn, until, tell)
                 place(turn, until, tell)
@@ -390,9 +404,11 @@ def take_now(kind, need=None):
                 say(f"(the old GPU lock isn't used: {e})")
             if not no_queues(need):
                 break
-            for name in [n for n in turn.held if n != "gate"]:      # taken while it waited: not held meanwhile
+            # Taken while it waited: nothing but its place in the line is held meanwhile
+            for name in [n for n in turn.held if n != line]:
                 turn.drop(name)
         turn.drop("gate")
+        turn.drop(line)
         if turn.waited:
             refuse_failed()         # by the one waited for
     except BaseException as e:
@@ -468,7 +484,7 @@ def weight(cmd):
 
 # The command
 
-def run(cmd, kind, with_load):
+def run(cmd, kind, with_load, need=None):
     env = {**os.environ, IN_TURN: kind}
     if not applies():
         os.execvpe(cmd[0], cmd, env)
@@ -478,7 +494,7 @@ def run(cmd, kind, with_load):
     for sig in (signal.SIGTERM, signal.SIGHUP):
         if signal.getsignal(sig) != signal.SIG_IGN:     # nohup's
             signal.signal(sig, end)     # while it waits: the log says so
-    with take(kind, with_load) as turn:
+    with take(kind, with_load, need) as turn:
         # Ended with this process, whose turn is over then. Its locks aren't passed on: what the command leaves running
         # (a sandbox's container) would hold them
         libc, passed, asked = ctypes.CDLL(None), {signal.SIGTERM, signal.SIGHUP}, []
@@ -491,8 +507,12 @@ def run(cmd, kind, with_load):
             asked.append({"signal": gpu_history.name(sig), "by": by})
             child.send_signal(sig)
         signal_from.listen(passed, pass_on)
+        # Inside another's turn it is that one's to end; and a light one's program is mostly a sandbox's start, whose
+        # container's time on the GPU isn't its own
+        watch = gpu_stuck.Watch(child.pid, held_up, HEAVY, say) if kind == "heavy" and turn.held else None
         code = child.wait()
-        turn.how = gpu_history.outcome(code, asked[0] if asked else None)
+        stuck = watch.over() if watch else ""       # the turn is held until all of a stuck one has ended
+        turn.how = gpu_history.outcome(code, asked[0] if asked else None, stuck=stuck)
     return code if code >= 0 else 128 - code
 
 
@@ -537,10 +557,11 @@ def main(argv):
     p = argparse.ArgumentParser(prog="nightdrive gpu run")
     p.add_argument("--light", action="store_true", help="shares the GPU with another light one")
     p.add_argument("--load", action="store_true", help="waits until the load is under the core count too")
+    p.add_argument("--in-sandbox", action="store_true", help="works in a sandbox that is up, so it needs no more of the GPU's queues")
     p.add_argument("cmd", nargs="+", metavar="CMD")
     a = p.parse_args(argv[1:])
     try:
-        return run(a.cmd, "light" if a.light else "heavy", a.load)
+        return run(a.cmd, "light" if a.light else "heavy", a.load, 0 if a.in_sandbox else None)
     except NoTurn as e:
         say(f"nightdrive gpu: {e}")
         return NO_TURN
