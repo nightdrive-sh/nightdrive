@@ -27,8 +27,8 @@ APP_GLOBS = [
 ]
 
 EDITOR = re.compile(r"\b(TextEdit|TextInput)\s*\{")
-# Never shown, only there to measure with: nothing in it is ever selected
-MEASURES = {"plugins/reader/app/Headline.qml"}
+# Never shown, so no selection in it is ever seen: one only there to measure with, and the one a copy goes through
+MEASURES = {"plugins/reader/app/Headline.qml", "config/quickshell/kit/AppSelection.qml"}
 # What may follow `selectionColor:`: the kit's colour, or the mail paper's light one beside it
 SELECTION = re.compile(r"selectionColor:[^\n;]*\b(textSel|paperSelection)\b")
 SELECTED_TEXT = re.compile(r"selectedTextColor:[^\n;]*\b(textSelText|paperText)\b")
