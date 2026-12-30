@@ -78,9 +78,11 @@ def isolated_env(home):
     # CI's checkout belongs to another user than the container's root, and git refuses such a repo unless it is named
     # safe. ci.yml names it in root's ~/.gitconfig, which a throwaway home doesn't have (#4540)
     env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="safe.directory", GIT_CONFIG_VALUE_0=ROOT)
-    # Chromium won't start as root with its own sandbox, and Maps' map (QtWebEngine) starts with the app (#5998)
+    # Chromium won't start as root with its own sandbox. Maps' map (QtWebEngine) starts with the app (#5998); Chromium
+    # itself takes its flags from here through Fedora's start script, so that the apps' own command lines, which must
+    # keep the sandbox on a user's machine, stay as they are (#6311)
     if os.geteuid() == 0:
-        env.update(QTWEBENGINE_DISABLE_SANDBOX="1")
+        env.update(QTWEBENGINE_DISABLE_SANDBOX="1", CHROMIUM_USER_FLAGS="--no-sandbox")
     return env
 
 

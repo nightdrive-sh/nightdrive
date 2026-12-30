@@ -19,3 +19,6 @@ ImageMagick ghostscript cups-filters ffmpeg-free gdk-pixbuf2 glycin-loaders exiv
 # qs for the QML, which runs offscreen and is measured with the UI's own fonts; Viewer's with Qt's PDFium, on PDFs pycairo
 # makes, and Maps' with QtWebEngine. Quickshell comes from Nightdrive's COPR (setup-hyprland-repo.sh), as users have it
 quickshell qt6-qtpdf qt6-qtwebengine libxkbcommon rsms-inter-vf-fonts jetbrains-mono-fonts
+
+# Companion's web pages and Mail's Save as PDF, in a headless Chromium: 200 tests skipped themselves without it (#6311)
+chromium

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -284,6 +285,12 @@ class AsRoot(Repo):
         self.files(a="import os\nopen('x', 'w').close()\nos.chmod('x', 0)\ntry:\n    open('x')\nexcept PermissionError:\n    pass\nelse:\n    raise SystemExit(1)")
         _, ok, _, _, _, out = tests.run_one(self.root, "a_test.py")
         self.assertTrue(ok, out)
+
+    def test_only_root_goes_without_chromiums_sandbox(self):
+        for uid, flags in (0, "--no-sandbox"), (1000, None):
+            with mock.patch.object(os, "geteuid", lambda uid=uid: uid), mock.patch.dict(os.environ):
+                os.environ.pop("CHROMIUM_USER_FLAGS", None)
+                self.assertEqual(tests.isolated_env("/tmp/h").get("CHROMIUM_USER_FLAGS"), flags)
 
 
 class Refused(unittest.TestCase):

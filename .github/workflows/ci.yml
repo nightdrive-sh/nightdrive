@@ -130,8 +130,10 @@ jobs:
       - name: Nightdrive's COPR
         run: ./setup-hyprland-repo.sh
       # The tests' own needs besides, as a Nightdrive desktop has them: packages.txt, which CI's container on a developer's
-      # machine is made of too (container.py). Chromium is too big and the Hub's checkout is another repo: the tests that
-      # need them skip themselves, and the log names each skip's reason.
+      # machine is made of too (container.py). The Hub's checkout is another repo: the tests that need it skip themselves,
+      # and the log names each skip's reason. Every share gets Chromium too, though the 68 files that need it would fit in
+      # three or four (#6311): it adds a fifth to the install, some 10 s of a job, less than it would cost to keep those
+      # files apart, as a new one in a share without it would skip itself unseen, as all of them did until then
       - name: Install the tools
         run: sed 's/#.*//' .github/ci/packages.txt | xargs dnf -y -q install
       # The COPR's repo file lets dnf go on without it when it doesn't answer, and Fedora's Quickshell would come instead
