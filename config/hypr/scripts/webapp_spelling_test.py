@@ -114,7 +114,7 @@ class Spelling(base.Home):
         waiter = subprocess.Popen([str(HERE / "webapp-browser"), "spelling", "--wait"], env=self.env)
         self.addCleanup(lambda: (waiter.kill(), waiter.wait()))
         # It holds a pidfd once it waits
-        until(lambda: any("pidfd" in os.readlink(f) for f in fds(waiter.pid)))
+        until(lambda: any("pidfd" in f for f in fds(waiter.pid)))
         self.assertIsNone(self.value())
         path.write_text('{"a": 2}')                             # what the browser writes as it quits
         self.close(p)
@@ -185,10 +185,14 @@ class Spelling(base.Home):
 
 
 def fds(pid):
-    try:
-        return list(Path(f"/proc/{pid}/fd").iterdir())
-    except OSError:
-        return []
+    """What the process has open. One closed between the listing and the look is none."""
+    found = []
+    for f in Path(f"/proc/{pid}/fd").iterdir():
+        try:
+            found.append(os.readlink(f))
+        except FileNotFoundError:
+            pass
+    return found
 
 
 if __name__ == "__main__":
