@@ -379,6 +379,17 @@ def windows(root, wanted, size, data, gpu_turn):
     return out, paths
 
 
+def box_up(root, name):
+    """Whether this checkout's sandbox is up: it has its queues of the GPU already, and must not wait for them (#6360)."""
+    try:
+        r = subprocess.run(["podman", "ps", "--filter", f"label=nightdrive.repo={root}", "--format",
+                            '{{.Label "nightdrive.sandbox"}}\t{{.Label "nightdrive.tests"}}'], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    boxes = [box for box, tests in (line.split("\t") for line in r.stdout.splitlines() if "\t" in line) if tests != "1"]
+    return name in boxes if name else bool(boxes)
+
+
 def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps, bench_budget, guarded=lambda home: []):
     """The sandbox check, the app loads, their budget and the shots, in a light turn on the GPU when there are any:
     (problems, pictures, apps loaded, apps not loaded). Taken here, as what a sandbox says of its wait isn't shown."""
@@ -390,7 +401,7 @@ def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps
     if use_sandbox:     # its image first, which takes ten minutes and no GPU; what fails there the check says
         sandbox(root, args.name, "_image")
     try:
-        turn = gpu_turn.take("light")
+        turn = gpu_turn.take("light", need=0) if use_sandbox and box_up(root, args.name) else gpu_turn.take("light")
     except gpu_turn.NoTurn as e:
         return [f"no sandbox check, app loads or shots: {e}"], [], [], []
     with turn:

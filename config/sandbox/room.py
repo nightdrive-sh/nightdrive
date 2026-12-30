@@ -88,29 +88,32 @@ def full_of_tests():
 
 def full(name):
     """Why NAME can't start, or ""."""
-    boxes, again = [], False
-    form = "\t".join(("{{.Names}}", "{{.StartedAt}}", *(f'{{{{.Label "{x}"}}}}' for x in ("nightdrive.repo", "nightdrive.sandbox", TESTS))))
+    boxes, ids, again = [], [], ""
+    form = "\t".join(("{{.Names}}", "{{.StartedAt}}", *(f'{{{{.Label "{x}"}}}}' for x in ("nightdrive.repo", "nightdrive.sandbox", TESTS)), "{{.ID}}"))
     # A frozen one too (a soak's, between its cycles), which `ps` alone leaves out: it is back on the GPU in a moment
     up = ("-a", "--filter", "status=running", "--filter", "status=paused")
     for line in listed(form, *up, "--filter", f"name=^{IMAGE}"):
-        n, started, repo, box, tests = (line.split("\t") + [""] * 4)[:5]
-        again = again or n == name
-        if n and n != name and tests != "1":
+        n, started, repo, box, tests, i = (line.split("\t") + [""] * 5)[:6]
+        if n == name:
+            again = i
+        elif n and tests != "1":
+            ids.append(i)
             boxes.append((used(n, float(started) if started.isdigit() else 0), n, repo, box))
     if len(boxes) >= MOST:
         said = f"{len(boxes)} sandboxes are up, and this Mac's GPU takes {MOST} at most (docs/sandbox.md › The GPU's turn)."
     else:
         now = gpu_queues.taken(gpu_turn.fake("queues"))
-        if now and again:       # its own go before it takes new ones
-            own = min(gpu_queues.STARTING, now[1])
-            now = now[0] - own, now[1] - own
-        # Two started in the same second on 30.12.2026: one that is up but hasn't opened its queues yet counts too
-        coming = max(0, len(boxes) * gpu_queues.STARTING - now[1]) if now else 0
-        if not (why := gpu_queues.short(gpu_queues.SANDBOX, now, coming)):
+        if now:
+            # Its own go before it takes new ones. Two started in the same second on 30.12.2026: one that is up but has
+            # no queue yet counts too
+            total, had = now
+            now = total - had.get(again, 0), {**dict.fromkeys(ids, 0), **{b: n for b, n in had.items() if b != again}}
+        # And a turn's, or an idle sandbox would keep every turn waiting
+        if not (why := gpu_queues.short(gpu_queues.SANDBOX + gpu_queues.NEED["light"], now)):
             return ""
         said = f"{why} (docs/sandbox.md › The GPU's turn)."
         if not boxes:
-            return f"{said}\nNo sandbox is up: it is the open programs that have them (nightdrive gpu)"
+            return f"{said}\nNo other sandbox is up: it is the open programs that have them"
     for last, n, repo, box in sorted(boxes):
         if time.time() - last < IDLE or tried(repo) or busy(n):
             continue

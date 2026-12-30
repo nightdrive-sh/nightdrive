@@ -135,7 +135,7 @@ class FakeBox:
 
 class FakeTurns:
     def __init__(self, did): self.did = did
-    def take(self, load=True): self.did.append("take")
+    def take(self, load=True, need=None): self.did.append("take")
     def give(self): self.did.append("give")
 
 

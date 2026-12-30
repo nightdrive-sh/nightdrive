@@ -38,6 +38,9 @@ TESTS = {
 }
 
 
+REAL_BOX_UP = verify.box_up     # patched away in a test's setUp
+
+
 class OnGpuTest(unittest.TestCase):
     """What draws runs in a turn on the GPU, and without one it is a finding, not run (#5967)"""
     def setUp(self):
@@ -48,7 +51,7 @@ class OnGpuTest(unittest.TestCase):
         p = mock.patch.object(verify, "sandbox", lambda _root, _name, *what: self.ran.append(what[0]))
         p.start()
         self.addCleanup(p.stop)
-        for name, back in (("sandbox_check", ["sandbox: x"]), ("shots", (["shot b"], ["a.png"]))):
+        for name, back in (("sandbox_check", ["sandbox: x"]), ("shots", (["shot b"], ["a.png"])), ("box_up", False)):
             p = mock.patch.object(verify, name, lambda *_, n=name, b=back: (self.ran.append(n), b)[1])
             p.start()
             self.addCleanup(p.stop)
@@ -61,18 +64,31 @@ class OnGpuTest(unittest.TestCase):
     def test_all_in_one_turn(self):
         # The sandbox's image is built before it (#6359)
         out = self.on_gpu(lambda kind: (self.ran.append("turn"), gpu_turn.Turn())[1])
-        self.assertEqual(self.ran, ["_image", "turn", "sandbox_check", "apps", "shots"])
+        self.assertEqual(self.ran, ["_image", "box_up", "turn", "sandbox_check", "apps", "shots"])
         self.assertEqual(out, (["sandbox: x", "budget: deck costs", "shot b"], ["a.png"], ["plugins/deck/app"], []))
 
     def test_no_turn_is_a_finding(self):
         def take(kind):
             raise gpu_turn.NoTurn("the GPU has failed")
         out = self.on_gpu(take)
-        self.assertEqual((self.ran, len(out[0])), (["_image"], 1))
+        self.assertEqual((self.ran, len(out[0])), (["_image", "box_up"], 1))
         self.assertIn("the GPU has failed", out[0][0])
         turns = types.SimpleNamespace(NoTurn=gpu_turn.NoTurn, take=take, weight=gpu_turn.weight)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(verify, "SHOT_DIR", tmp):
             self.assertEqual(verify.windows("/r", ["w=qs -p x"], None, [], turns), (["win w: the GPU has failed"], []))
+
+    def test_a_sandbox_that_is_up_has_its_queues(self):
+        # Waiting for as many again, it would wait for its own (#6360)
+        needs = []
+        with mock.patch.object(verify, "box_up", lambda *_: True):
+            self.on_gpu(lambda kind, need=None: (needs.append(need), gpu_turn.Turn())[1])
+        self.assertEqual(needs, [0])
+
+    def test_whose_sandbox_is_up(self):
+        for said, name, up in (("main\t\n", None, True), ("ci-7\t1\n", None, False), ("", None, False),
+                               ("a\t\nci-7\t1\n", "a", True), ("a\t\n", "b", False)):
+            with mock.patch.object(verify.subprocess, "run", lambda *_, **__: mock.Mock(stdout=said)):
+                self.assertEqual(REAL_BOX_UP("/r", name), up, (said, name))
 
     def test_nothing_to_draw_takes_none(self):
         self.apps.touched = lambda *_: []

@@ -7,7 +7,8 @@ kernel's log. On 30.12.2026 four sandboxes took so many that Inbox opened empty,
 didn't come up.
 
 So SPARE of them are the user's: the tools that start programs for tests (gpu_turn.py, the sandbox's room.py) wait, or
-start nothing, when it would leave fewer.
+start nothing, when it would leave fewer. A sandbox counts as SANDBOX from its start, whatever it has open just then: the
+apps opened in it later ask nobody.
 
 The driver tells the count nowhere. A queue has a page its program reads the progress from, and so has each address space
 (VM), of which a client that holds memory has one: a program's read-only GPU pages less its VMs are its queues. Measured
@@ -21,9 +22,10 @@ import gpu_who
 
 POOL = 32       # MAX_QUEUE_POOL in the driver's chip.rs
 SPARE = 6       # for the desktop's menus and launcher, and the windows the user opens
-NEED = {"light": 1, "heavy": 2}     # Godot takes two
-STARTING = 5    # a sandbox's desktop: KWin, Hyprland, Xwayland and two of Quickshell's
-SANDBOX = STARTING + 2      # and the apps opened in it later
+# What a turn may take: Godot has two, and a light one counts the light one beside it, which may not have its own yet
+NEED = {"light": 2, "heavy": 2}
+STEAM = 4       # its own windows, before any game
+SANDBOX = 7     # its desktop's five (KWin, Hyprland, Xwayland, two of Quickshell's) and two for the apps opened in it
 M5 = {b"apple,agx-t8142", b"apple,agx-t6050", b"apple,agx-g17s"}
 
 
@@ -82,29 +84,39 @@ def users():
     return out
 
 
-def boxed(pid):
-    """Whether it runs in one of Podman's containers."""
+def box(pid):
+    """The Podman container it runs in, by the ID `podman ps` prints, or ""."""
     try:
         with open(f"/proc/{pid}/cgroup", encoding="utf-8") as f:
-            return "/libpod-" in f.read()
+            found = re.search(r"/libpod-([0-9a-f]{12})", f.read())
     except OSError:
-        return False
+        return ""
+    return found[1] if found else ""
 
 
 def taken(fake=None):
-    """(all that are taken, those of them in containers), or None without a limit. fake: a test's own, "24 10"; "" none."""
+    """(all that are taken, {container: those of them it has}), or None without a limit. fake: a test's own, "24 a=5 b=5";
+    "" for none."""
     if fake is not None:
-        return tuple(int(n) for n in fake.split()) if fake else None
+        total, *boxes = fake.split() or [""]
+        return (int(total), {b: int(n) for b, n in (x.split("=") for x in boxes)}) if total else None
     if not pool():
         return None
-    have = users()
-    return sum(have.values()), sum(n for pid, n in have.items() if boxed(pid))
+    have, boxes = users(), {}
+    for pid, n in have.items():
+        if b := box(pid):
+            boxes[b] = boxes.get(b, 0) + n
+    return sum(have.values()), boxes
 
 
-def short(need, now, coming=0):
-    """Why `need` more can't be taken now, or "". now: taken()'s; coming: what others that just start will take."""
-    if now is None or POOL - now[0] - coming - need >= SPARE:
+def short(need, now):
+    """Why `need` more can't be taken now, or "". now: taken()'s."""
+    if now is None:
         return ""
-    soon = f", {coming} more go to what is starting" if coming else ""
-    return (f"{now[0]} of the GPU's {POOL} queues are taken ({now[1]} by sandboxes){soon}, this needs {need}, and {SPARE} stay "
-            "free for the desktop and the user's windows")
+    total, boxes = now
+    later = sum(max(0, SANDBOX - n) for n in boxes.values())
+    if POOL - total - later - need >= SPARE:
+        return ""
+    kept = f", {later} more are kept for the sandboxes' own apps" if later else ""
+    return (f"{total} of the GPU's {POOL} queues are taken ({sum(boxes.values())} by sandboxes){kept}, this needs {need}, and "
+            f"{SPARE} stay free for the desktop and the user's windows")

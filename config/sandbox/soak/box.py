@@ -215,7 +215,7 @@ class Box:
         # Others may use the GPU while this one sleeps
         self.turns.give()
         time.sleep(seconds)
-        self.turns.take(load=False)
+        self.turns.take(load=False, need=0)
         wake()
 
 

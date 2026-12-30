@@ -36,9 +36,16 @@ class Count(unittest.TestCase):
 
     def test_short(self):
         self.assertEqual(gpu_queues.short(1, None), "")        # no limit on this GPU
-        self.assertEqual(gpu_queues.short(2, (24, 10)), "")
-        self.assertIn("this needs 2", gpu_queues.short(2, (25, 10)))
-        self.assertIn("3 more go to what is starting", gpu_queues.short(2, (22, 0), 3))
+        self.assertEqual(gpu_queues.short(2, (24, {"a": 9})), "")
+        self.assertIn("this needs 2", gpu_queues.short(2, (25, {})))
+        # One's many don't stand for another's that are still to come
+        self.assertIn("(10 by sandboxes), 7 more are kept", gpu_queues.short(2, (19, {"a": 10, "b": 0})))
+
+    def test_which_container(self):
+        ident = "25ab34b7d437" + "0" * 52
+        for cgroup, box in ((f"0::/user.slice/x/libpod-{ident}.scope/container\n", ident[:12]), ("0::/user.slice/app.scope\n", "")):
+            with mock.patch.object(gpu_queues, "open", mock.mock_open(read_data=cgroup), create=True):
+                self.assertEqual(gpu_queues.box(1), box)
 
     def test_only_an_m5_has_the_limit(self):
         for compatible, pool in ((b"apple,agx-g17c\0apple,agx-g17s\0", 32), (b"apple,agx-t6021\0", 0)):

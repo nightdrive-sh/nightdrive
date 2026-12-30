@@ -261,39 +261,53 @@ class Queues(Case):
     """An M5's GPU has 32 queues in all, and the desktop keeps 6 (gpu_queues.py, #6360)."""
 
     def test_a_turn_leaves_the_desktop_its_own(self):
-        for kind, most in (("light", 25), ("heavy", 24)):
-            self.set(queues=f"{most} 10")
+        for kind in ("light", "heavy"):
+            most = 24
+            self.set(queues=f"{most} a=7 b=7")
             with gpu_turn.take(kind) as t:
                 self.assertFalse(t.waited)
-            self.set(queues=f"{most + 1} 10")
-            self.assertIn(f"{most + 1} of the GPU's 32 queues are taken (10 by sandboxes)", self.refused(kind))
+            self.set(queues=f"{most + 1} a=7 b=7")
+            self.assertIn(f"{most + 1} of the GPU's 32 queues are taken (14 by sandboxes), this needs 2", self.refused(kind))
         self.assertIn("Waiting for the GPU", self.lines[0])
 
+    def test_what_a_sandbox_opens_later_is_kept(self):
+        self.set(queues="23 a=5")
+        self.assertIn("2 more are kept for the sandboxes' own apps", self.refused("light"))
+
+    def test_work_in_a_sandbox_that_is_up_needs_none(self):
+        self.set(queues="26 a=7")
+        self.refused("light")
+        with gpu_turn.take("light", need=0) as t:
+            self.assertFalse(t.waited)
+        self.set(queues="27 a=7")       # but the user's own come first
+        with mock.patch.object(gpu_turn, "WAIT", 0.2), self.assertRaises(gpu_turn.NoTurn):
+            gpu_turn.take("light", need=0)
+
     def test_it_starts_once_some_are_free(self):
-        self.set(queues="30 15")
+        self.set(queues="30 a=15")
         p, started = self.run_()
         self.until(lambda: gpu_turn.everyone() == ([], [p.pid]))
         time.sleep(0.5)
         self.assertFalse(started.exists())
-        self.set(queues="20 5")
+        self.set(queues="20 a=7")
         self.until(started.exists)
 
     def test_those_taken_while_it_waited_for_its_turn_count(self):
         first, _ = self.holder(name="a")
         second, started = self.run_(name="b")
         self.until(lambda: gpu_turn.everyone()[1] == [second.pid])
-        self.set(queues="30 15")
+        self.set(queues="30 a=15")
         first.terminate()
         self.until(lambda: gpu_turn.everyone() == ([], [second.pid]))
         # Not held while it waits: Cold Start's own flock gets through
         self.until(lambda: self.start("flock", "-n", str(self.dir / "old.lock"), "true").wait(10) == 0)
         self.assertFalse(started.exists())
-        self.set(queues="20 5")
+        self.set(queues="20 a=7")
         self.until(started.exists)
 
     def test_inside_a_turn_nothing_waits(self):
         with gpu_turn.take("light"):
-            self.set(queues="32 15")
+            self.set(queues="32 a=15")
             with gpu_turn.take("light") as t:
                 self.assertEqual(t.held, {})
 

@@ -24,7 +24,7 @@ if a[0] == "ps" and "index .Labels" in a[-1]:      # as 6.2 (#6359)
 if a[0] == "ps" and "StartedAt" in a[-1]:
     if "status=paused" not in a:      # a soak's is frozen between its cycles, and counts (#5927)
         sys.exit("ps without the frozen ones")
-    print("\\n".join(f"{{n}}\\t{{1000 + i}}\\t{{r}}\\t{{n[19:] or 'main'}}\\t{{'1' if '-ci-' in n else ''}}"
+    print("\\n".join(f"{{n}}\\t{{1000 + i}}\\t{{r}}\\t{{n[19:] or 'main'}}\\t{{'1' if '-ci-' in n else ''}}\\t{{n[19:]}}"
                     for i, (n, r) in enumerate(containers.items())))
 elif a[0] == "ps" and "label=nightdrive.tests=1" in a:
     print("\\n".join(f"{{n}}\\t{{r}}" for n, r in containers.items() if "-ci-" in n))
@@ -206,18 +206,18 @@ class Sandbox(unittest.TestCase):
             p = subprocess.run([sys.executable, "-I", str(self.repo / "config/sandbox/room.py"), name], env=self.env,
                                capture_output=True, text=True, timeout=60)
             return p.returncode, p.stderr
-        self.assertEqual(up("14 0"), (0, ""))
-        self.assertEqual(up("19 5", "a"), (0, ""))
-        code, said = up("24 10", "a", "b")
+        self.assertEqual(up("15"), (0, ""))
+        self.assertIn("No other sandbox is up", up("18")[1])
+        code, said = up("20 a=5", "a")      # its own 7 and a turn's 2 would leave the desktop 1
         self.assertEqual(code, 2)
-        self.assertIn("24 of the GPU's 32 queues are taken (10 by sandboxes), this needs 7, and 6 stay free", said)
-        # One that is just starting has none yet, but will
-        code, said = up("15 0", "a")
-        self.assertEqual(code, 2)
-        self.assertIn("5 more go to what is starting", said)
-        # Started again, its own go first
-        self.assertEqual(up("24 10", "a", "b", name="nightdrive-sandbox-b"), (0, ""))
-        self.assertIn("No sandbox is up", up("28 0")[1])
+        self.assertIn("20 of the GPU's 32 queues are taken (5 by sandboxes), 2 more are kept for the sandboxes' own apps, "
+                      "this needs 9, and 6 stay free", said)
+        self.assertEqual(up("10 a=5", "a"), (0, ""))
+        # One just started has none yet, but will; another's many don't stand for it
+        self.assertEqual(up("12 a=10", "a"), (0, ""))
+        self.assertIn("7 more are kept", up("12 a=10", "a", "b")[1])
+        # Started again, all of its own go first
+        self.assertEqual(up("28 a=14", "a", name="nightdrive-sandbox-a"), (0, ""))
 
     def test_none_starts_when_podman_cant_say_what_is_up(self):
         self.mac()

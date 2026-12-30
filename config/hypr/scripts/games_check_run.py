@@ -26,6 +26,7 @@ import games_check
 import games_check_steam as steamlog
 import games_library
 import games_running
+import gpu_queues
 import gpu_turn
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -129,7 +130,9 @@ class Desk:
     def turn(self):
         """The GPU to the game alone, on an Apple Silicon Mac (gpu_turn.py): a turn for each, so others get theirs between."""
         try:
-            return gpu_turn.take("heavy", with_load=True)
+            # Steam comes up for the first game, with windows of its own
+            steam = 0 if steamlog.steam_runs() else gpu_queues.STEAM
+            return gpu_turn.take("heavy", with_load=True, need=gpu_queues.NEED["heavy"] + steam)
         except gpu_turn.NoTurn as e:
             raise Stop(str(e)) from e
 

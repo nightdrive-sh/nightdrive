@@ -64,11 +64,11 @@ class Turns:
     def __init__(self, note):
         self.note, self.turn = note, None
 
-    def take(self, load=True):
+    def take(self, load=True, need=None):
         t0 = time.monotonic()
         while not self.turn:
             try:
-                self.turn = gpu_turn.take("light", with_load=load)
+                self.turn = gpu_turn.take("light", with_load=load, need=need)
             except gpu_turn.NoTurn as e:
                 if guard.gpu_failed():
                     raise guard.Stopped(str(e)) from None
@@ -129,7 +129,7 @@ class Run:
             self.tell(msg)
 
     def one(self, kind, n, seconds):
-        self.turns.take()
+        self.turns.take(need=0)     # frozen, it still has the GPU's queues it drew with
         self.box.thaw()
         self.report.begin(kind, n, seconds)
         try:

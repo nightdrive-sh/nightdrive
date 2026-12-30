@@ -133,9 +133,9 @@ def cores():
     return int(fake("cores") or 1) if os.environ.get(TEST) else os.cpu_count() or 1
 
 
-def no_queues(kind):
-    """Why the GPU hasn't the queues for a turn of this kind, or ""."""
-    return gpu_queues.short(gpu_queues.NEED[kind], gpu_queues.taken(fake("queues")))
+def no_queues(need):
+    """Why the GPU hasn't that many queues to give, or ""."""
+    return gpu_queues.short(need, gpu_queues.taken(fake("queues")))
 
 
 # Who has it
@@ -327,10 +327,10 @@ def give_way(turn, until, tell):
         time.sleep(0.5)
 
 
-def wait_queues(turn, kind, until):
+def wait_queues(turn, need, until):
     """Until the GPU has the queues for it: only the gate's holder waits, so nobody comes before it."""
     told = False
-    while why := no_queues(kind):
+    while why := no_queues(need):
         turn.waited = True
         if not told:
             told = True
@@ -341,15 +341,16 @@ def wait_queues(turn, kind, until):
         time.sleep(1)
 
 
-def take(kind="light", with_load=False):
+def take(kind="light", with_load=False, need=None):
     """A Turn, waiting for it. NoTurn when the GPU has failed or it doesn't come in WAIT s. with_load: and for the load,
-    looked at again once the turn has come, which may take long."""
+    looked at again once the turn has come, which may take long. need: how many of the GPU's queues it will take, if not as
+    its kind does (gpu_queues.NEED): 0 for work in a sandbox that is up, which has its own."""
     if not with_load:
-        return take_now(kind)
+        return take_now(kind, need)
     waited = False
     while True:
         waited = wait_load() or waited
-        turn = take_now(kind)
+        turn = take_now(kind, need)
         if not applies() or load() < cores():
             turn.waited = turn.waited or waited
             return turn
@@ -357,8 +358,8 @@ def take(kind="light", with_load=False):
         waited = True
 
 
-def take_now(kind):
-    turn = Turn()
+def take_now(kind, need=None):
+    turn, need = Turn(), gpu_queues.NEED[kind] if need is None else need
     if not applies():
         return turn
     refuse_failed()
@@ -378,7 +379,7 @@ def take_now(kind):
     try:
         grab(turn, "gate", fcntl.LOCK_EX, until, tell)
         while True:
-            wait_queues(turn, kind, until)
+            wait_queues(turn, need, until)
             if kind == "light":
                 give_way(turn, until, tell)
                 place(turn, until, tell)
@@ -387,7 +388,7 @@ def take_now(kind):
                 grab(turn, "old", op, until, tell)
             except OSError as e:        # another user's file by that name: then nobody here holds it either
                 say(f"(the old GPU lock isn't used: {e})")
-            if not no_queues(kind):
+            if not no_queues(need):
                 break
             for name in [n for n in turn.held if n != "gate"]:      # taken while it waited: not held meanwhile
                 turn.drop(name)
@@ -504,7 +505,7 @@ def status(as_json):
     if as_json:
         print(json.dumps({"applies": True, "turn": [{"pid": p, "kind": k, "what": words(p)} for p, k in have],
                           "waiting": [{"pid": p, "what": words(p)} for p in wait], "load": load(), "cores": cores(),
-                          "failed": failed, "queues": queues and {"taken": queues[0], "sandboxes": queues[1],
+                          "failed": failed, "queues": queues and {"taken": queues[0], "sandboxes": sum(queues[1].values()),
                                                                   "of": gpu_queues.POOL, "spare": gpu_queues.SPARE}},
                          ensure_ascii=False))
         return 0
@@ -516,7 +517,7 @@ def status(as_json):
         print(f"waits: {words(p)}")
     print(f"load {load():.0f} of {cores()}")
     if queues:
-        print(f"queues {queues[0]} of {gpu_queues.POOL}, {queues[1]} of them the sandboxes' ({gpu_queues.SPARE} stay free for the desktop)")
+        print(f"queues {queues[0]} of {gpu_queues.POOL}, {sum(queues[1].values())} of them the sandboxes' ({gpu_queues.SPARE} stay free for the desktop)")
     if failed:
         print(f"The GPU has failed since the start, so nothing gets a turn until a restart: {failed}")
     return 0

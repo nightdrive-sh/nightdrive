@@ -81,8 +81,8 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
 On an Apple Silicon Mac these tools (testwin, sandbox, games check, verify) queue for the GPU by themselves (#5967,
 docs/sandbox.md › The GPU's turn): no `flock` around them, nor inside `gpu run` (it would wait for itself); a wait says whom it is for (`nightdrive gpu`), so give the command
 time rather than starting it again. Close a `--keep` window once done, as it holds its turn. Any other program heavy on the GPU (a game, a
-WebEngine page) runs under `nightdrive gpu run -- CMD`. Three sandboxes at most, fewer on an M5 when its queues run low (#6360:
-remove yours once done); after a GPU timeout nothing starts (exit
+WebEngine page) runs under `nightdrive gpu run -- CMD`. Three sandboxes at most, on an M5 often one (its GPU has
+32 queues for all windows, #6360: remove yours once done); after a GPU timeout nothing starts (exit
 5): stop and tell the user, never work around it.
 
 **Pitfalls**
