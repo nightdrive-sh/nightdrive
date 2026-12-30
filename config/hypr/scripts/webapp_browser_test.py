@@ -34,6 +34,7 @@ class Home(unittest.TestCase):
         self.stub("curl", "exit 1")
         self.stub("notify-send", 'printf "%s\\n" "$@" >> "$HOME/notified"')
         self.stub("xdg-mime", 'cat "$HOME/default"')
+        self.stub("systemd-run", 'printf "%s\\n" "$*" >> "$HOME/units"')
         self.stub("xdg-open", 'echo "$1" >> "$HOME/opened"')
         for app, prog in BROWSERS.items():
             self.stub(prog, "exit 0")

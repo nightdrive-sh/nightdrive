@@ -5,7 +5,9 @@
   webapp-browser profile SLUG PROGRAM   the folder of the web app's profile in that browser, for webapp-add
   webapp-browser config-dir PROGRAM the browser's own folder in ~/.config, for webapp-links
   webapp-browser prepare            each web app's profile made ready for the browser its .desktop file starts:
-                                    see seed_origin() (webapp-add)
+                                    see seed_origin() and webapp_spelling.py (webapp-add)
+  webapp-browser spelling [--wait]  spell checking off in the web apps that aren't open (autostart, at login); --wait
+                                    stays for the open ones to close (its own unit: webapp_spelling.py)
   webapp-browser move [--notify]    every web app's .desktop file rewritten to open in it (default-apps: when the
                                     browser is changed, and refresh, at each update); --notify says so on screen
 
@@ -23,6 +25,9 @@ from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
+sys.dont_write_bytecode = True      # no __pycache__ in the repo
+sys.path.insert(0, SCRIPTS)
+import webapp_spelling
 HOME = os.path.expanduser("~")
 APPS = HOME + "/.local/share/applications"
 PROFILES = HOME + "/.local/share/webapps"
@@ -115,6 +120,29 @@ def config_dir(prog):
 def prepare():
     for _, _, slug, prog, _ in webapps():
         seed_origin(prog, profile(slug, prog))
+    spelling()
+
+
+def spelling(wait=False):
+    left = webapp_spelling.turn_off_all([profile(slug, prog) for _, _, slug, prog, _ in webapps()])
+    if left and wait:
+        webapp_spelling.off_once_closed(left)
+    elif left:
+        webapp_spelling.wait_in_background(SCRIPTS + "/webapp-browser")
+
+
+def drop_dead_switch():
+    """--disable-spell-checking, which web apps made before #6366 have: no browser knows it (webapp_spelling.py)."""
+    for path, text, _, prog, args in list(webapps()):
+        kept = " ".join(a for a in args.split(" ") if a != "--disable-spell-checking")
+        if kept != args:
+            write(path, EXEC.sub(lambda m: f"Exec={prog} {kept}", text, count=1))
+
+
+def write(path, text):
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
 
 
 def move(notify=False):
@@ -126,10 +154,9 @@ def move(notify=False):
             continue
         args = args.replace(f"--user-data-dir={profile(slug, old)}", f"--user-data-dir={profile(slug, new)}")
         text = EXEC.sub(lambda m: f"Exec={new} {args}", text, count=1)
-        with open(path + ".tmp", "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(path + ".tmp", path)
+        write(path, text)
         moved += folder(old) != folder(new)     # /usr/bin/brave-origin-stable for brave-origin is no news
+    drop_dead_switch()
     prepare()
     # At each move, though nothing moved: a run cut short is made whole by the next
     subprocess.run([SCRIPTS + "/webapp-add", "--fix-classes"], stdout=subprocess.DEVNULL)
@@ -152,6 +179,8 @@ def main(args):
         print(config_dir(args[1]))
     elif args == ["prepare"]:
         prepare()
+    elif args[:1] == ["spelling"] and args[1:] in ([], ["--wait"]):
+        spelling("--wait" in args)
     elif args[:1] == ["move"] and args[1:] in ([], ["--notify"]):
         move("--notify" in args)
     else:

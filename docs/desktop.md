@@ -50,6 +50,8 @@ Launcher › System › Install › Webapp makes any site an app window. System 
   moves them if you changed it elsewhere). Each web app has a profile of its own in each browser, so log in once in the
   new one; the old logins are there if you go back.
 - Its notifications have the web app's own name and icon.
+- Spell checking is off, as Chromium has no dictionary for every language (Finnish, for one). Turn it on in the web app:
+  right-click a text field › Spell check; the choice stays.
 - A link to another site opens in your default browser. A window of the app's own site (Slack's sign-in to another
   workspace) stays an app window. Not in Chrome, which doesn't load the extension this takes.
 - A page that tries to open Slack's, Zoom's or Teams' desktop app, which have no Linux version here, gets a notification

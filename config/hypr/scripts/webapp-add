@@ -105,12 +105,13 @@ cat > "$apps/webapp-$slug.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=$name
-Exec=$browser --no-first-run --disable-spell-checking --load-extension=$HOME/.config/hypr/webapp-links --app=$(exec_url "$url") --user-data-dir=$profile
+Exec=$browser --no-first-run --load-extension=$HOME/.config/hypr/webapp-links --app=$(exec_url "$url") --user-data-dir=$profile
 Icon=$icon
 StartupWMClass=$(wmclass "$url" "$browser")
 Categories=Network;
 DESK
 
+# Its profile, before its first start: spell checking off (webapp_spelling.py), Brave Origin's question answered
 "$(dirname "$0")/webapp-browser" prepare || true
 "$(dirname "$0")/webapp-links" setup >/dev/null
 update-desktop-database "$apps" 2>/dev/null || true
