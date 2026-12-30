@@ -154,6 +154,17 @@ class Passwords(base.Home):
         self.assertIn("isn't set up in " + str(self.prof), self.prepare())
         self.assertEqual(self.given(self.profiles / "teams/brave-origin"), [STABLE + ".json"])
 
+    def test_a_profile_that_cant_be_made_doesnt_hold_up_the_others(self):
+        self.add()
+        self.add("Teams", "https://teams.example")
+        self.extension()
+        self.app()
+        (self.own / "Local State").write_text('{"brave":{"origin":{"free_tier_accepted":true}}}')
+        shutil.rmtree(self.prof)
+        self.prof.write_text("in the way")
+        self.assertIn("in " + str(self.prof), self.prepare())
+        self.assertEqual(self.given(self.profiles / "teams/brave-origin"), [STABLE + ".json"])
+
 
 class Welcome(unittest.TestCase):
     """The links extension closes 1Password's welcome page: the first in a profile, no other page or later one."""
@@ -181,6 +192,10 @@ globalThis.chrome = { runtime: { onMessage: none }, webNavigation: { onCreatedNa
             page = f"chrome-extension://{ext}/app/app.html#/page/"
             self.assertEqual(self.closed("https://app.example/", page + "settings", page + "welcome?language=en",
                                          page + "welcome?language=en"), [3])
+
+    def test_the_stable_ones_after_the_betas(self):
+        page = "chrome-extension://%s/app/app.html#/page/welcome"
+        self.assertEqual(self.closed(page % BETA, page % STABLE, page % STABLE, page % BETA), [1, 2])
 
     def test_no_other_extensions_or_sites(self):
         self.assertEqual(self.closed(f"chrome-extension://{'a' * 32}/app/app.html#/page/welcome",

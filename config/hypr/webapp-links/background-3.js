@@ -78,15 +78,18 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async d => {
 
 // 1Password's extension, which the web apps get along with the user's own browser (hypr/scripts/webapp_passwords.py),
 // opens its welcome page as it is installed: a browser window beside each web app, for a sign-in the 1Password app has
-// done already. The first one in this profile is closed; a later one the user asked for, so it stays.
+// done already. Each extension's first one in this profile is closed; a later one the user asked for,
+// so it stays.
 const WELCOME = /^chrome-extension:\/\/(aeblfdkhhhdcdjpifhhbdiojplfjncoa|khgocmkkpikpnmmkgmdnfckapcdkgfaf)\/app\/app\.html[^#]*#\/page\/welcome/;
 let welcome = null;    // the tab being closed: its other events come while the note of it is still being read
 
 async function closeWelcome(tabId, url) {
-  if (!WELCOME.test(url ?? "") || welcome === tabId) return;
+  const ext = WELCOME.exec(url ?? "")?.[1];
+  if (!ext || welcome === tabId) return;
   welcome = tabId;
-  if ((await chrome.storage.local.get("welcomed")).welcomed) return;
-  await chrome.storage.local.set({ welcomed: true });
+  const seen = "welcomed-" + ext;     // each its own: the stable one takes the beta's place when the user changes to it
+  if ((await chrome.storage.local.get(seen))[seen]) return;
+  await chrome.storage.local.set({ [seen]: true });
   await chrome.tabs.remove(tabId).catch(() => {});    // closed already
 }
 chrome.tabs.onCreated.addListener(tab => closeWelcome(tab.id, tab.pendingUrl || tab.url));

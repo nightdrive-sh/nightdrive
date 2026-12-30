@@ -121,7 +121,10 @@ def config_dir(prog):
 def prepare():
     profiles = [(prog, config_dir(prog), profile(slug, prog)) for _, _, slug, prog, _ in webapps()]
     for prog, _, prof in profiles:
-        seed_origin(prog, prof)
+        try:
+            seed_origin(prog, prof)
+        except OSError as e:        # one that can't be written doesn't keep the others from theirs
+            print(f"Brave Origin asks its question in {prof}: {e.strerror}")
     webapp_passwords.follow_all(profiles)
     spelling()
 
