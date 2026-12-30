@@ -35,10 +35,11 @@ Item {
             if (how === "terminal") return launcher.query.trim() === "" ? "" : (launcher.levels.ask.terminal(launcher.query, false), "ok")
             return launcher.levels.ask.submit(launcher.query) ? "ok" : ""
         }
-        // rows: the open level's title, footer, selected index and rows as JSON, primitive fields only (automated testing)
+        // rows: the open level's title, footer, selected index, the row at the top of the view (view: its key, its place)
+        // and the rows as JSON, primitive fields only (automated testing)
         function rows(): string {
             const plain = r => { const o = {}; for (const k in r) if (r[k] === null || typeof r[k] !== "object" && typeof r[k] !== "function") o[k] = r[k]; return o }
-            return JSON.stringify({ level: launcher.level, title: launcher.titles[launcher.level] || "", footer: launcher.footer, sel: launcher.selIndex,
+            return JSON.stringify({ level: launcher.level, title: launcher.titles[launcher.level] || "", footer: launcher.footer, sel: launcher.selIndex, view: launcher.rowsView(),
                                     rows: launcher.results.map(plain) })
         }
         // pick <index>: selects a row like Enter (automated testing)

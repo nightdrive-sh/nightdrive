@@ -62,7 +62,9 @@ ShellRoot {
     }
 
     ShellNotices {}   // a crash and a failed reload say so; a reload or restart doesn't
-    Kit.AppReload {}   // one reload once a landing's or an update's files have all settled, not one on each file of it (#6088)
+    // One reload once a landing's or an update's files have all settled, not one on each file of it (#6088). It waits for
+    // the launcher to close: the reload takes it away, in the middle of what the user was looking for (#6380)
+    Kit.AppReload { hold: root.launcherOpen }
 
     onCurrentChanged: {
         navItem = null

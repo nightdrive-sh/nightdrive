@@ -14,7 +14,7 @@ GridView {
     cellWidth: width / wallGrid.launcher.gridCols
     cellHeight: thumbH + 40
     height: visible ? Math.min(Math.ceil(wallGrid.launcher.results.length / wallGrid.launcher.gridCols) * cellHeight, 2.2 * cellHeight) : 0
-    model: visible ? wallGrid.launcher.results : []
+    model: visible ? wallGrid.launcher.rowModel : []
     currentIndex: wallGrid.launcher.topFocused ? -1 : wallGrid.launcher.selIndex
     highlightMoveDuration: 0
     clip: true

@@ -6,14 +6,19 @@ import qs
 // user did, ⌃Enter in the launcher), which a search still finds. Those whose program is gone are left out.
 Scope {
     id: r
-    // Reference at startup: the app list only loads on first reference.
+    // Read at startup: the app list only loads on first reference.
     // Once per id: Quickshell 0.2.1's ObjectModel.diffUpdate inserts an entry again, without removing its old row, when a
     // rescan reorders the list (several .desktop files written in a row), so Apps showed most apps twice until a restart.
     // Fixed upstream in 055e384 ("make diffUpdate handle reordering"); harmless to keep after that.
-    readonly property var entries: {
+    // Taken once a rescan is done, not as it goes: Quickshell removes an app found in two folders and adds it back as a new
+    // entry, and tells of both, so for a moment the app wasn't there and a list lost its selected row with it (#6380)
+    property var entries: []
+    function take() {
         const seen = {}
-        return DesktopEntries.applications.values.filter(e => seen[e.id] ? false : (seen[e.id] = true))
+        entries = DesktopEntries.applications.values.filter(e => seen[e.id] ? false : (seen[e.id] = true))
     }
+    Component.onCompleted: take()
+    Connections { target: DesktopEntries.applications; function onValuesChanged() { Qt.callLater(r.take) } }
     property var hidden: []                 // sync-apps' and the user's: [{ path, name, icon, startupClass, extra }]
     property var missing: ({})              // ids of entries whose program isn't installed (missing-apps.sh)
     readonly property string dir: Quickshell.env("HOME") + "/.config/quickshell"

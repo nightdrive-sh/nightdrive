@@ -29,6 +29,7 @@ LauncherIpc 1.0 LauncherIpc.qml
 LauncherSearchField 1.0 LauncherSearchField.qml
 LauncherList 1.0 LauncherList.qml
 LauncherRow 1.0 LauncherRow.qml
+LauncherRows 1.0 LauncherRows.qml
 LauncherWallGrid 1.0 LauncherWallGrid.qml
 Osd 1.0 Osd.qml
 CleanToast 1.0 CleanToast.qml

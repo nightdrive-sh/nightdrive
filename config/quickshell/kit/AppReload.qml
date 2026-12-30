@@ -19,6 +19,33 @@ import Quickshell.Io
 Scope {
     id: reload
 
+    // While true a reload waits (the desktop's launcher is open, #6380), at most holdMax: something left open mustn't keep
+    // the old code running for good. After it ends the reload still waits holdAfter, for the last thing done there (a
+    // setting being written) to finish, and for it to be opened again at once
+    property bool hold: false
+    property int holdMax: 5 * 60 * 1000
+    property int holdAfter: 1500
+    property bool held: false
+    function ask() {
+        if (hold) {
+            if (!held) console.info("AppReload: waiting to reload until what is open closes")
+            held = true
+            if (!longest.running) longest.start()
+        } else now()
+    }
+    function now() {
+        held = false
+        longest.stop()
+        after.stop()
+        console.info("AppReload: the app's files changed and settled, reloading")
+        reloading()
+        store.asked = Date.now() / 1000
+        Quickshell.reload(false)
+    }
+    onHoldChanged: if (held) { if (hold) after.stop(); else after.restart() }
+    Timer { id: after; interval: reload.holdAfter; onTriggered: reload.now() }
+    Timer { id: longest; interval: reload.holdMax; onTriggered: reload.now() }
+
     // Right before the reload: an app that doesn't write its AppKeep on each key (Text) does it now
     signal reloading()
 
@@ -48,13 +75,7 @@ Scope {
     Process {
         id: watcher
         stdout: SplitParser {
-            onRead: line => {
-                if (line !== "changed") return
-                console.info("AppReload: the app's files changed and settled, reloading")
-                reload.reloading()
-                store.asked = Date.now() / 1000
-                Quickshell.reload(false)
-            }
+            onRead: line => { if (line === "changed") reload.ask() }
         }
         // The watcher gone (no python3, an error): Quickshell's own watcher again, rather than no reload at all. Not
         // on a reload, which takes this Process away with its generation and so never says it ended

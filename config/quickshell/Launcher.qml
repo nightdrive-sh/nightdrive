@@ -114,6 +114,7 @@ PanelWindow {
     LauncherMenus { id: menusPart; launcher: win }
     LauncherSettings { id: settingsPart; launcher: win }
     LauncherSearch { id: searchPart; launcher: win }
+    LauncherRows { id: rowsPart; launcher: win; list: list }
     LauncherApps { id: appsPart; launcher: win }
     LauncherShortcuts { id: shortcutsPart; launcher: win }
     LauncherIpc { launcher: win }
@@ -135,7 +136,11 @@ PanelWindow {
     readonly property var parents: Object.assign({}, menusPart.parents, settingsPart.parents, ...exts.map(e => e.parents))
     readonly property var statics: Object.assign({}, menusPart.statics, settingsPart.statics)
     readonly property var settingsAliases: settingsPart.settingsAliases
-    readonly property var results: searchPart.items()
+    readonly property var results: rowsPart.rows          // as the list has them; made by freshRows(), kept by LauncherRows
+    readonly property alias rowModel: rowsPart.model      // the same for the list and the wallpapers' grid
+    readonly property alias rowsSettling: rowsPart.settling
+    function rowsView() { return rowsPart.view() }
+    function freshRows() { return searchPart.items() }
     function fold(s) { return searchPart.fold(s) }
     function mirrorRows() { return lv.mirror.mirrorRows() }   // DisplayLevels: Screen Mirroring's rows under Display
 
@@ -315,14 +320,10 @@ PanelWindow {
         noSel = false
         list.currentIndex = index
     }
-    // The current value is part of the rows (✓, "current"), so changing it rebuilds the list and the selection would jump to the top:
-    // restore the selection to the same row after the update
-    // Rebuilding the rows resets both the selection and the scroll position: put both back (a scrolled list jumped to the top)
-    function keepSelection() {
-        const i = list.currentIndex, y = list.contentY
-        // The scroll position only after the list has settled on the new rows (in the same call it was reset again)
-        Qt.callLater(() => { list.currentIndex = i; Qt.callLater(() => { list.contentY = Math.min(y, Math.max(0, list.contentHeight - list.height)) }) })
-    }
+    // Nothing to do any more: LauncherRows keeps the selection and the scroll through every change of the rows (#6380). It
+    // put both back by number, on the wrong row once rows had come or gone. Kept for the level files that call it, the
+    // plugins from elsewhere among them
+    function keepSelection() {}
     // Selects the first row matching pred (e.g. a setting's current value), if any
     function select(i) { noSel = false; list.currentIndex = i }
     // A new search selects its best match; emptied on the first level, nothing again

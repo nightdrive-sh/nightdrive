@@ -35,7 +35,7 @@ DESKTOP_SHELL = os.path.join(HERE, "..", "hypr", "scripts", "desktop-shell")
 LINK = os.path.expanduser("~/.config/quickshell")
 ROUNDS = 10
 SETTLE = 10             # seconds at most for the new version to be there
-RELOAD = "    Kit.AppReload {}"
+RELOAD = "    Kit.AppReload {"
 GONE = (0.002, 0.01, 0.05, 0.15, 0.3)       # seconds a file is missing before it is written again; a round takes one
 GAP = (0, 0.03, 0.3, 0.1)                   # seconds between two files; not as many, so that the pairs of them vary
 # file: what its version is read as in shell.qml's probe

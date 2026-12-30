@@ -26,6 +26,8 @@ ShellRoot {
         QtObject {
             id: fake
             property var results: [{ kind: "nav", name: "One" }, { kind: "nav", name: "Two" }]
+            readonly property var rowModel: results
+            property bool rowsSettling: false
             property bool grid: false
             property var detail: null
             property int maxRows: 8; property int rowHeight: 50; property int rowGap: 2; property int listRoom: 400
