@@ -22,13 +22,13 @@ Item {
     }
     Wallpapers {
         id: walls
-        onDone: first => { if (first || t.launcher.query === "") t.launcher.selectWhere(r => r.path === current) }
+        onDone: first => { if (first || t.launcher.query === "") t.launcher.selectCurrent(r => r.path === current) }
     }
     readonly property alias wallLoaded: walls.loaded       // Launcher.qml and LauncherWallGrid's
     readonly property alias wallCurrent: walls.current
     function selectCurrent(level, value) {
         const l = launcher
-        if (l.level === level && l.query === "") l.selectWhere(r => r.value === value)
+        if (l.level === level && l.query === "") l.selectCurrent(r => r.value === value)
     }
 
     readonly property var levels: ["theme", "themes", "themecolor", "themefont", "background"]

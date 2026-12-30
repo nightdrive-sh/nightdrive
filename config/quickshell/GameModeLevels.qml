@@ -16,7 +16,7 @@ Item {
     // What it is and how it is set: prefs/, which Settings' System page uses too
     GameModePrefs {
         id: game
-        onDone: { const l = g.launcher; if (l && l.level === "gamemode" && l.query === "") l.selectWhere(r => r.value === game.mode) }
+        onDone: { const l = g.launcher; if (l && l.level === "gamemode" && l.query === "") l.selectCurrent(r => r.value === game.mode) }
     }
     readonly property string summary: game.name + (game.onNow ? "  ·  on now" : "")
     readonly property var rows: game.available

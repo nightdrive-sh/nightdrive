@@ -24,7 +24,7 @@ Item {
     // Once read: the selection on the open page's current value
     function selectCurrent(values) {
         const l = launcher
-        if (l.query === "" && values[l.level] !== undefined) l.selectWhere(r => r.value === values[l.level])
+        if (l.query === "" && values[l.level] !== undefined) l.selectCurrent(r => r.value === values[l.level])
     }
 
     readonly property var levels: ["topbar", "baropacity", "baricons", "barhl", "bardate", "baritems", "screensaver", "saverafter", "screenoff", "saverstyle"]

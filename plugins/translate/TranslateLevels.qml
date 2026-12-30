@@ -159,7 +159,7 @@ Item {
             r.key = forKey
             if (!r.error && !r.alternatives) r.alternatives = []
             t.result = r
-            t.launcher.selectFirst()
+            t.launcher.selectBest()
         }
     }
     Sh {

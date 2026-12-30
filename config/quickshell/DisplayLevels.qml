@@ -22,7 +22,7 @@ Item {
         active: p.launcher !== null && p.launcher.open && p.launcher.level === "display"
         onChanging: p.launcher.keepSelection()
         // The rows above the scales appear only now: select the first one (the brightness row)
-        onFound: if (p.launcher.level === "display" && p.launcher.query === "") p.launcher.selectFirst()
+        onFound: if (p.launcher.level === "display" && p.launcher.query === "") p.launcher.selectBest()
     }
     BatteryPrefs {
         id: battery
@@ -163,7 +163,7 @@ Item {
         onResult: text => {
             const first = p.displays === null
             p.displays = Info.list(text)
-            if (first && p.launcher.level === "display" && p.launcher.query === "") p.launcher.selectFirst()   // was the Loading… hint
+            if (first && p.launcher.level === "display" && p.launcher.query === "") p.launcher.selectBest()   // was the Loading… hint
         }
     }
     Sh {

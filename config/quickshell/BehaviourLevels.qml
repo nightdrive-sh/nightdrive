@@ -56,7 +56,7 @@ Item {
     NotifTime { id: notifTime }
     function selectCurrent(values) {
         const l = launcher
-        if (l.query === "" && values[l.level] !== undefined) l.selectWhere(r => r.value === values[l.level])
+        if (l.query === "" && values[l.level] !== undefined) l.selectCurrent(r => r.value === values[l.level])
     }
     function soundName(which, v) { return v === "none" ? "none" : alerts.nameOf(which, v) }
     // Settings › Notifications: how long they show, and the two choices with their current sound

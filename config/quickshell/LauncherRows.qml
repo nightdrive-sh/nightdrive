@@ -11,7 +11,7 @@ import "LauncherRows.js" as Rows
 // - The user typed or went to another level: the list starts over, as it should (Launcher.qml then selects the row).
 // - Anything else: the rows that stayed are kept as they are and only the changed ones are drawn. The selection stays on
 //   its row, wherever that is now, or goes to the nearest one if it is gone, and what is on the screen stays in place.
-//   At the very top with the first row selected it stays there: rows that load bit by bit fill in from the top.
+//   A search whose hits still come in stays on the best one, until the user picks a row (Launcher's `chosen`).
 //
 // So a level's file changes its data and need do nothing about the selection.
 Item {
@@ -43,7 +43,8 @@ Item {
     }
 
     function startOver(now) {
-        if (Rows.sameList(rows, now)) return
+        // The same hits: the list may still be scrolled away from the first, which is about to be selected
+        if (Rows.sameList(rows, now)) { if (launcher.fieldRow === null) list.positionViewAtBeginning(); return }
         const next = Rows.keyed(now)
         list.model = null                     // or each row removed and added would be laid out one by one
         rows = next
@@ -60,7 +61,8 @@ Item {
         if (next.length === old.length && next.every((r, i) => r === old[i])) return
         const i = list.currentIndex, at = Rows.byKey(next)
         const top = list.contentY <= list.originY + 1
-        const first = top && i === firstOf(old)
+        // A search's hits still coming in: on the best one, unless the user has already picked a row themselves
+        const first = top && i === firstOf(old) && !L.chosen && L.query !== "" && L.fieldRow === null
         const field = L.fieldAt >= 0 && old[L.fieldAt] ? at[old[L.fieldAt].rowKey] : undefined
         const anchor = top ? null : anchorRow(old, at)
 

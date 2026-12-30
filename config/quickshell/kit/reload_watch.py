@@ -15,8 +15,9 @@ through a linked file (config/quickshell for Theme.qml) counts only for that fil
 reload the app too. Folders are watched rather than files: a checkout replaces a file (unlink, create), which a watch
 on the file itself loses.
 
-Usage: reload_watch.py SHELL_DIR [SINCE]: SINCE (epoch seconds) is when the window's code was read; a file written
-after it, during that reload, is reported once it settles, as it would have been to the watcher before.
+Usage: reload_watch.py SHELL_DIR [SINCE [pending]]: SINCE (epoch seconds) is when the window's code was read; a file written
+after it, during that reload, is reported once it settles, as it would have been to the watcher before. pending: a change
+is known already (its reload was held back, AppReload's hold), and is reported once the files are settled now.
 It ends with the window:
 SIGTERM when its parent dies, and a closed stdout on the next print.
 """
@@ -143,7 +144,7 @@ def main():
     folderwatch.end_with_parent()
     lock = git_lock(os.path.realpath(shell_dir))
     # Written while the window was reloading, before this watcher was there: as if seen now
-    pending = since > 0 and any(newer(f, since) for f in w.rescan())
+    pending = sys.argv[3:] == ["pending"] or since > 0 and any(newer(f, since) for f in w.rescan())
     last = time.monotonic()
     while True:
         wait = max(0.0, last + QUIET - time.monotonic()) if pending else None

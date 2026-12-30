@@ -103,7 +103,7 @@ Item {
         onChanging: if (!d.fresh) d.launcher.keepSelection()
         onLoaded: {
             const l = d.launcher
-            if (d.fresh && l.level === "appkeyapp" && l.query === "") l.selectWhere(r => r.current === true)
+            if (d.fresh && l.level === "appkeyapp" && l.query === "") l.selectCurrent(r => r.current === true)
             if (d.fresh && l.level === "appkeys" && l.query === "" && d.done !== "") { l.selectWhere(r => r.key === d.done); d.done = "" }
             d.fresh = false
         }

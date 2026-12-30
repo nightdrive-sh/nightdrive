@@ -125,6 +125,24 @@ class KeepsPlace(unittest.TestCase):
         time.sleep(2)
         self.assertEqual(Now().place, was.place)
 
+    def test_a_value_read_again_leaves_the_users_row(self):
+        """A setting's page puts the selection on its current value once read, which is read again on every visit"""
+        launcher("openLevel", "themecolor")
+        self.assertTrue(until(lambda: len(Now().names) > 5))
+        time.sleep(1.5)
+        current = Now().sel
+        launcher("openLevel", "root")
+        launcher("openLevel", "themecolor")         # its rows are there at once, and the reading comes after
+        for _ in range(3):
+            launcher("stepDown")
+        was = Now()
+        self.assertNotEqual(was.sel, current)
+        time.sleep(1.5)
+        self.assertEqual(Now().place, was.place)
+        launcher("openLevel", "root")
+        launcher("openLevel", "themecolor")
+        self.assertTrue(until(lambda: Now().sel == current))        # and untouched it is on the current one, as before
+
     def test_the_shells_own_code_changes(self):
         was = self.middle()
         save(self.desk.path("Theme.qml"), with_version(read(self.desk.path("Theme.qml")), "waits"))

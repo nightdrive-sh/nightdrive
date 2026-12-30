@@ -72,7 +72,7 @@ Item {
         onChanging: if (!d.fresh) d.launcher.keepSelection()
         onLoaded: {
             const l = d.launcher
-            if (d.fresh && l.level === "defaultpick" && l.query === "") l.selectWhere(r => r.current === true)
+            if (d.fresh && l.level === "defaultpick" && l.query === "") l.selectCurrent(r => r.current === true)
             d.fresh = false
         }
         onFailed: why => Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Default apps", "Couldn't change it", why])

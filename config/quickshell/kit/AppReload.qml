@@ -26,15 +26,25 @@ Scope {
     property int holdMax: 5 * 60 * 1000
     property int holdAfter: 1500
     property bool held: false
+    property bool checking: false             // the hold is over: reload once the files are settled now, too
+    property bool overdue: false              // holdMax has passed: whatever is open
     function ask() {
-        if (hold) {
+        if (hold && !overdue) {
             if (!held) console.info("AppReload: waiting to reload until what is open closes")
             held = true
+            checking = false
             if (!longest.running) longest.start()
-        } else now()
+        } else if (!held || checking) now()   // else what was open has just closed, and check() comes after holdAfter
+    }
+    // The files settled when the hold began, but another landing may be writing them now: the watcher, started again, says
+    // when they are settled the same way as ever
+    function check() {
+        checking = true
+        if (watcher.running) { watcher.again = true; watcher.running = false }     // goes on in onExited
+        else watcher.watch(true)
     }
     function now() {
-        held = false
+        held = checking = overdue = false
         longest.stop()
         after.stop()
         console.info("AppReload: the app's files changed and settled, reloading")
@@ -43,8 +53,8 @@ Scope {
         Quickshell.reload(false)
     }
     onHoldChanged: if (held) { if (hold) after.stop(); else after.restart() }
-    Timer { id: after; interval: reload.holdAfter; onTriggered: reload.now() }
-    Timer { id: longest; interval: reload.holdMax; onTriggered: reload.now() }
+    Timer { id: after; interval: reload.holdAfter; onTriggered: reload.check() }
+    Timer { id: longest; interval: reload.holdMax; onTriggered: { reload.overdue = true; after.stop(); reload.check() } }
 
     // Right before the reload: an app that doesn't write its AppKeep on each key (Text) does it now
     signal reloading()
@@ -66,25 +76,31 @@ Scope {
         reloadableId: "appReload"
         property real asked: 0
         onLoaded: {
-            watcher.command = ["python3", "-I", Quickshell.shellDir + "/kit/reload_watch.py", Quickshell.shellDir,
-                               String(store.asked)]
-            watcher.running = true
+            watcher.watch(false)
         }
     }
 
     Process {
         id: watcher
+        property bool again: false
+        function watch(pending) {
+            command = ["python3", "-I", Quickshell.shellDir + "/kit/reload_watch.py", Quickshell.shellDir, String(store.asked)]
+                .concat(pending ? ["pending"] : [])
+            running = true
+        }
         stdout: SplitParser {
             onRead: line => { if (line === "changed") reload.ask() }
         }
         // The watcher gone (no python3, an error): Quickshell's own watcher again, rather than no reload at all. Not
         // on a reload, which takes this Process away with its generation and so never says it ended
         onExited: (code, status) => {
+            if (again) { again = false; Qt.callLater(() => watcher.watch(true)); return }     // check()'s doing
             console.warn("AppReload: reload_watch.py ended (" + code + "), Quickshell watches the files again")
             // false first: a failed reload sets the setting back to true without a word, and true over true would
             // change nothing
             Quickshell.watchFiles = false
             Quickshell.watchFiles = true
+            if (reload.held) reload.now()       // the change held back is known only here
         }
     }
 }

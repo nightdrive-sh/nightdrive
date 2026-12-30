@@ -4,14 +4,17 @@
 // key, whether two rows say the same, and where the selection goes when its row is gone. Plain functions, tested by
 // launcher_rows_test.py.
 
-// What a row is, as text. A row with an id of its own (an app's, a device's, a setting's key) is that whatever its name
-// says now; the others are told apart by where they lead or what they choose and their name, as several may share one.
+// What a row is, as text. A row with an id of its own (an app's, a lamp's, a setting's key) is that whatever its name says
+// now: two lamps named alike are two, and Enter mustn't go to the other one. The rest are told apart by where they lead
+// or what they choose and their name, as several may share one. A new kind of row whose names may be alike needs one of
+// these fields.
 function ident(r) {
-    const id = r.entry ? r.entry.id : r.key !== undefined ? r.key : r.id !== undefined ? r.id : r.address
-    if (id !== undefined && id !== null) return r.kind + ":" + id
-    const at = [r.path, r.target, r.ent, r.value].find(v => v !== undefined && v !== null && typeof v !== "object")
-    return r.kind + ":" + (at === undefined ? "" : at) + ":" + r.name
+    const id = [r.entry && r.entry.id, r.ent && r.ent.id, r.dev && r.dev.mac, r.key, r.id, r.address, r.uri, r.trigger, r.roomId,
+                r.uid && [r.calendar, r.uid, r.day].join("/")].find(has)
+    if (id !== undefined) return r.kind + ":" + id
+    return [r.kind].concat([r.output, r.host, r.ip, r.path, r.target, r.place, r.ssid, r.min, r.value].filter(has), [r.name]).join(":")
 }
+function has(v) { return v !== undefined && v !== null && v !== "" && typeof v !== "object" }
 
 // The rows with a `rowKey` on each, no two alike (ScriptModel's objectProp asks that). It is hidden from a row's own
 // keys, so what lists or copies them (rows() over IPC, a search's Object.assign) doesn't see it. A row object that is

@@ -352,7 +352,9 @@ Rectangle {
             }
             row.launcher.hover(rowArea, mouse, row.index)
         }
-        onReleased: if (sliding) Home.holdBright(false)
+        // Let go beside the row no click comes, and the ring would stay on the dragged value (the row is kept, not made
+        // anew at the next reading, #6380); a click comes before callLater and still sees that it was a drag
+        onReleased: if (sliding) { Home.holdBright(false); Qt.callLater(() => rowArea.sliding = false) }
         onCanceled: if (sliding) { sliding = false; Home.holdBright(false) }
         onClicked: { if (sliding) { sliding = false; return } row.launcher.activate(row.modelData) }
     }

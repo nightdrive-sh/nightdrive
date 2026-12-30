@@ -36,6 +36,7 @@ ShellRoot {
             property string level: "root"
             property string query: ""
             property bool holdIndex: false
+            property bool chosen: false
             property int fieldAt: -1
             readonly property var fieldRow: { const r = results[list.currentIndex]; return r && r.field === true ? r : null }
             property var saved: []
@@ -107,10 +108,25 @@ ShellRoot {
         // Rows loading in: the hint goes, and what comes above a list still at its top is seen
         fake.level = "load"; fake.given = [{ kind: "hint", name: "Loading" }]; list.currentIndex = 0
         fake.given = [{ kind: "header", name: "H" }].concat(many(10, 40)); say("loaded", at())
-        fake.given = [{ kind: "header", name: "G" }].concat(many(0, 5), [{ kind: "header", name: "H" }], many(10, 40)); say("filled", at() + " " + view())
+        fake.given = [{ kind: "header", name: "G" }].concat(many(0, 5), [{ kind: "header", name: "H" }], many(10, 40)); list.forceLayout(); const f = list.currentItem
+        say("filled", at() + (f.y >= list.contentY && f.y + f.height <= list.contentY + list.height ? " in sight" : " out of sight"))
         fake.given = [{ kind: "header", name: "G" }]; say("onlyhead", list.currentIndex)
         fake.given = []; say("empty", list.count + " " + list.currentIndex)
         fake.given = many(0, 3); say("again", at())
+        // The first row, picked or not, is a row like the others
+        fake.level = "firsts"; fake.given = [{ kind: "header", name: "H" }].concat(many(1, 5)); list.currentIndex = 1
+        fake.given = [{ kind: "header", name: "H" }, row(9)].concat(many(1, 5)); say("first", at())
+        // Two of one name are two, wherever they are: a lamp in each room, a scale on each display
+        const lamp = id => ({ kind: "haent", name: "Ceiling", ent: { id: id } })
+        fake.given = [lamp("a"), row(1)]; list.currentIndex = 0; fake.given = [lamp("b"), lamp("a"), row(1)]; say("lamp", fake.results[list.currentIndex].ent.id)
+        const scale = o => ({ kind: "scale", name: "1x", value: 1, output: o })
+        fake.given = [scale("A"), row(1)]; list.currentIndex = 0; fake.given = [scale("B"), scale("A"), row(1)]; say("scale", fake.results[list.currentIndex].output)
+        // A search's late hits: the best one while the user hasn't picked, else the picked one
+        fake.level = "x"; fake.given = many(20, 30); fake.query = "R2"; list.currentIndex = 0; fake.given = [row(200)].concat(many(20, 30)); say("best", at())
+        fake.chosen = true; fake.given = [row(201)].concat(fake.given); say("picked", at()); fake.chosen = false
+        // Typed on with the same hits, scrolled by the wheel: from the top
+        fake.level = "x"; fake.query = ""; fake.given = many(0, 40); list.currentIndex = 0; list.positionViewAtIndex(25, ListView.Beginning)
+        fake.query = "R"; say("samehits", at() + " " + view())
 
         // The user's own: from the top
         middle(); fake.query = "3"; say("typed", at() + " " + list.count + " " + list.currentIndex)
@@ -237,7 +253,13 @@ class LauncherRowsKeep(unittest.TestCase):
         self.says(gone="R21 nav:t18:R18@-7", rest="R19")
 
     def test_rows_that_load_in(self):
-        self.says(loaded="R10", filled="R0 header::G@0", onlyhead="0", empty="0 -1", again="R0")
+        self.says(loaded="R10", filled="R10 in sight", onlyhead="0", empty="0 -1", again="R0")
+
+    def test_the_first_row_and_rows_named_alike(self):
+        self.says(first="R1", lamp="a", scale="A")
+
+    def test_a_searchs_late_hits(self):
+        self.says(best="R200", picked="R200", samehits="R0 nav:t0:R0@0")
 
     def test_typing_and_another_level_start_over(self):
         self.says(typed="R3 13 0", level="R1 0", another="0")

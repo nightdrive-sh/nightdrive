@@ -186,7 +186,7 @@ Item {
             if (both) out.push({ kind: "header", name: "Command-line tools" })
             for (const p of r.tools) out.push(n.pkgRow(p, "terminal"))
             n.results = out
-            n.launcher.selectFirst()
+            n.launcher.selectBest()
         }
     }
     // Software › a category: pkg-search --list (the most installed apps this machine can run)
@@ -198,7 +198,7 @@ Item {
             let r
             try { r = JSON.parse(text) } catch (e) { n.swList = []; return }
             n.swList = r.apps.map(p => n.pkgRow(p, "package-plus"))
-            n.launcher.selectFirst()
+            n.launcher.selectBest()
         }
     }
     // Browse's categories: their names and icons come with the lists (software-catalog writes both), read again when an

@@ -149,6 +149,9 @@ PanelWindow {
     // the best match (Enter opens it), the mouse selects its row. Enter with nothing selected does nothing (#4077).
     // The list keeps its currentIndex underneath; selIndex, which every key and row reads, is -1
     property bool noSel: false
+    // The user has put the selection where it is (a key, the mouse) since the level was opened or the search typed: what
+    // is read meanwhile doesn't move it (selectCurrent, selectBest, LauncherRows; #6380)
+    property bool chosen: false
     function emptyRoot() { return level === "root" && query === "" }
     readonly property int selIndex: noSel ? -1 : list.currentIndex
     function shakeNow() { shake.restart() }
@@ -211,6 +214,7 @@ PanelWindow {
     }
     // Moves the selection, skipping header and note rows
     function step(dir) {
+        chosen = true
         if (noSel) {   // from the field with nothing selected: ↓ selects the first row, ↑ goes to a plugin's row
             if (dir > 0) { noSel = false; list.currentIndex = firstSelectable(); list.positionViewAtBeginning() }
             else topFocused = topExt !== null
@@ -254,6 +258,8 @@ PanelWindow {
         appsPart.rescan()
         if (target === "keys") shortcutsPart.reload()     // re-read SHORTCUTS.md: changes show up immediately
         list.currentIndex = firstSelectable()
+        list.positionViewAtBeginning()   // the row may be the same as before, and the list scrolled away from it
+        chosen = false
         noSel = target === "root" && !nav   // browsing with ← keeps a row selected
         if (target === "settings" || target === "appsettings") lv.behave.entered("settings")   // the computer name and channel on its rows, Firefox's
         if (target === "display" || target === "otherdisplays") lv.mirror.entered("display")   // Screen Mirroring's rows (Other displays)
@@ -318,17 +324,22 @@ PanelWindow {
         lastMouse = Qt.point(p.x, p.y)
         topFocused = false
         noSel = false
+        chosen = true
         list.currentIndex = index
     }
     // Nothing to do any more: LauncherRows keeps the selection and the scroll through every change of the rows (#6380). It
     // put both back by number, on the wrong row once rows had come or gone. Kept for the level files that call it, the
     // plugins from elsewhere among them
     function keepSelection() {}
-    // Selects the first row matching pred (e.g. a setting's current value), if any
-    function select(i) { noSel = false; list.currentIndex = i }
+    function select(i) { noSel = false; chosen = true; list.currentIndex = i }
     // A new search selects its best match; emptied on the first level, nothing again
-    function selectFirst() { list.currentIndex = firstSelectable(); noSel = emptyRoot() && !rowNav }
+    function selectFirst() { chosen = false; list.currentIndex = firstSelectable(); noSel = emptyRoot() && !rowNav }
+    // Selects the first row matching pred, if any
     function selectWhere(pred) { const i = results.findIndex(pred); if (i >= 0) { noSel = false; list.currentIndex = i } }
+    // The same two for a level's file whose rows were just read: only while the user hasn't moved the selection themselves,
+    // as a value is read again on every visit and after every change (a setting's current value, a search's best hit)
+    function selectCurrent(pred) { if (!chosen) selectWhere(pred) }
+    function selectBest() { if (!chosen) selectFirst() }
     function back() {
         if (detail !== null) { details.close(); return }
         if (lv.tools.picker.back()) return      // Clipboard as a text field's picker: back to the field, its text kept
@@ -352,7 +363,7 @@ PanelWindow {
     // Selects the row Esc returns to (by kind and name), if the level still has it
     function reselect(sel) {
         const i = sel ? results.findIndex(r => r.kind === sel.kind && r.name === sel.name) : -1
-        if (i >= 0) { noSel = false; list.currentIndex = i }
+        if (i >= 0) { noSel = false; chosen = true; list.currentIndex = i }
     }
 
     // Closing leaves the details right away (after the Behavior above has seen open = false), so the next open starts narrow

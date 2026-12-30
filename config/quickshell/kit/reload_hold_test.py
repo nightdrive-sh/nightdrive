@@ -17,24 +17,37 @@ HERE = Path(__file__).resolve().parent
 SHELL = r'''
 import QtQuick
 import Quickshell
+import Quickshell.Io
 ShellRoot {
     id: root
     property int reloads: 0
     property int step: 0
     AppReload { id: r; holdAfter: 200; holdMax: 60000; onReloading: root.reloads++ }
     function say(name) { console.warn("SAID " + name + "=" + root.reloads) }
+    // A step is taken once the reload the last one asks for is there; one that asks for none, after a second and a half
+    property int want: 0
+    property int waited: 0
     Timer {
-        running: true; interval: 600; repeat: true
+        running: true; interval: 100; repeat: true
         onTriggered: {
+            if (++root.waited > 200) { console.warn("GAVE UP"); Qt.quit(); return }
+            if (root.want > 0 ? root.reloads < root.want : root.waited < 15) return
+            root.waited = 0; root.want = 0
             const s = root.step++
             if (s === 0) { r.ask(); say("free"); r.hold = true; r.ask(); r.ask() }
             else if (s === 1) { say("held"); r.hold = false; r.hold = true }       // closed and opened again at once
-            else if (s === 2) { say("reopened"); r.hold = false; say("closing") }
+            else if (s === 2) { say("reopened"); r.hold = false; r.ask(); say("closing"); root.want = 2 }   // not before holdAfter
             else if (s === 3) { say("closed"); r.hold = true; r.hold = false }     // nothing asked for meanwhile
-            else if (s === 4) { say("idle"); r.holdMax = 200; r.hold = true; r.ask() }
+            // Closed while another change is being written: git's lock is there, so it waits for that to end
+            else if (s === 4) { say("idle"); lock.running = true; r.hold = true; r.ask() }
+            else if (s === 5) { r.hold = false }
+            else if (s === 6) { say("locked"); unlock.running = true; root.want = 3 }
+            else if (s === 7) { say("unlocked"); r.holdMax = 200; r.hold = true; r.ask(); root.want = 4 }
             else { say("longest"); Qt.quit() }
         }
     }
+    Process { id: lock; command: ["touch", Quickshell.shellDir + "/.git/index.lock"] }
+    Process { id: unlock; command: ["rm", Quickshell.shellDir + "/.git/index.lock"] }
 }
 '''
 
@@ -47,6 +60,7 @@ class Hold(unittest.TestCase):
             self.assertEqual(text.count("Quickshell.reload(false)"), 1)
             (Path(tmp) / "AppReload.qml").write_text(text.replace("Quickshell.reload(false)", ""))
             (Path(tmp) / "shell.qml").write_text(SHELL)
+            (Path(tmp) / ".git").mkdir()
             for name in ("reload_watch.py", "folderwatch.py"):
                 (Path(tmp) / "kit").mkdir(exist_ok=True)
                 (Path(tmp) / "kit" / name).symlink_to(HERE / name)
@@ -54,7 +68,7 @@ class Hold(unittest.TestCase):
             run = subprocess.run(["qs", "-p", tmp], env=env, capture_output=True, text=True, timeout=60)
         said = dict(re.findall(r"SAID (\w+)=(\d+)", run.stdout + run.stderr))
         self.assertEqual(said, {"free": "1", "held": "1", "reopened": "1", "closing": "1", "closed": "2", "idle": "2",
-                                "longest": "3"}, run.stdout + run.stderr)
+                                "locked": "2", "unlocked": "3", "longest": "4"}, run.stdout + run.stderr)
 
 
 if __name__ == "__main__":
