@@ -109,7 +109,9 @@ class BootTest(unittest.TestCase):
     def test_a_stylesheet_failing_once_is_tried_again(self):
         dom, served = self.load({"app.css": 1})
         self.assertEqual(self.html_classes(dom), {"ready"})
-        self.assertEqual(served.count("index.html"), 2)
+        # By a second load of the page; or by Chromium itself, which asks again for one that had failed before the page came
+        # to its link (a slow machine), and then the page is whole as it is
+        self.assertEqual(served.count("app.css"), 2, served)
 
 
 if __name__ == "__main__":
