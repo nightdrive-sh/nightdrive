@@ -78,6 +78,7 @@ Scope {
         property bool keys: false
         property int pane: 0
         property string pmChoice: ""    // the window's null, true, false as "", "on", "off"
+        property string pmKept: "null"  // the window's, as JSON: the manager a narrowed window stayed on (#6339)
         property string sidebarChoice: ""
         property string kindFilter: ""
         property string draft: ""       // a Tasks before #4764's: the field's words alone, whoever's they were
@@ -107,6 +108,7 @@ Scope {
         target: keep.app
         function onVisibleChanged() { if (keep.watching) kept.hidden = !keep.app.visible }
         function onPmChoiceChanged() { if (keep.live) kept.pmChoice = keep.choice(keep.app.pmChoice) }
+        function onPmKeptChanged() { if (keep.live) kept.pmKept = JSON.stringify(keep.app.pmKept) }
         function onSidebarChoiceChanged() { if (keep.live) kept.sidebarChoice = keep.choice(keep.app.sidebarChoice) }
         function onKindFilterChanged() { if (keep.live) kept.kindFilter = keep.app.kindFilter }
         function onCurrentChanged() { if (keep.live) kept.current = keep.app.current }
@@ -142,7 +144,9 @@ Scope {
         const field = parse(kept.field, null), windows = parse(kept.windows, [])
         const places = parse(kept.places, [])
         const p = places[k.at]
+        // A wide window's is null; one narrowed as it started has "" for the list, which wasn't the user's
         app.pmChoice = unchoice(k.pmChoice)
+        app.pmKept = app.pmWide ? null : parse(kept.pmKept, null)
         app.sidebarChoice = unchoice(k.sidebarChoice)
         // Each thread's own (#4764), put back before a task or project is open: opening one brings its own to the field
         const drafts = parse(kept.drafts, null), pmDrafts = parse(kept.pmDrafts, null)
@@ -176,7 +180,7 @@ Scope {
         // What was put back is kept again as it is now
         savePlaces()
         kept.current = app.current; kept.pickedId = app.pickedId; kept.keys = app.keys; kept.pane = page.pane
-        kept.pmChoice = choice(app.pmChoice); kept.sidebarChoice = choice(app.sidebarChoice); kept.kindFilter = app.kindFilter
+        kept.pmChoice = choice(app.pmChoice); kept.pmKept = JSON.stringify(app.pmKept); kept.sidebarChoice = choice(app.sidebarChoice); kept.kindFilter = app.kindFilter
         kept.drafts = JSON.stringify(page.drafts); kept.pmDrafts = JSON.stringify(pm.drafts); kept.draft = ""; kept.pmDraft = ""
         kept.field = JSON.stringify(field); kept.pmTyping = k.pmTyping; kept.pmCursor = k.pmCursor
         return back

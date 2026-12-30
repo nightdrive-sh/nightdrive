@@ -205,25 +205,38 @@ ShellRoot {
         // it (pmChoice; null: as wide); the pane has no ✕ of its own (Jari, #4402)
         // Measured with the sidebar's full width, as its narrowing (sideTight) follows from pmShown
         readonly property int sideFull: sidebarShown ? (width < 900 ? 209 : 249) : 0
-        readonly property bool pmWide: width - sideFull >= 980
+        readonly property bool pmRoom: width - sideFull >= 980
+        property bool pmWide: false             // pmRoom, once pmKept is set for it
         property var pmChoice: null
-        readonly property bool pmShown: view.kind === "list" && !openTask && (pmChoice !== null ? pmChoice : pmWide)
+        // Narrowed, the side in use stays (#6339): the project whose manager was being written to, "" for the list, whatever
+        // pmChoice says, until the window is wide again or the user shows or hides the manager (choosePm). null: not so.
+        // Set before pmWide, so the field never hides in between and loses the keys
+        property var pmKept: null
+        onPmRoomChanged: fitPm()
+        function fitPm() {
+            if (pmWide && !pmRoom) pmKept = pmShown && pmPane.inUse ? view.id : ""
+            pmWide = pmRoom
+            if (pmRoom) pmKept = null
+        }
+        function choosePm(on) { pmChoice = on; pmKept = null }
+        readonly property bool pmShown: view.kind === "list" && !openTask
+                                        && (pmKept !== null ? pmKept === view.id : pmChoice !== null ? pmChoice : pmWide)
         // Half a screen (~1260) left the manager ~440 px: there the sidebar takes its compact width and the manager
         // at least ~520, which the list gives up (#4173)
         readonly property bool sideTight: pmShown && pmWide && width < 1400
-        function togglePm() { pmChoice = !pmShown }
+        function togglePm() { choosePm(!pmShown) }
         // The manager beside the list, not in its place: ↓ past the last task goes on to it (TaskKeys, #5397)
         readonly property bool pmBeside: pmShown && pmWide && !sideOnly
-        function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusForward) }
+        function focusPm() { if (view.kind !== "list") return; choosePm(true); Qt.callLater(pmPane.focusForward) }
         // ⌘J, as in every app with a Claude beside its work (#5131): a toggle (#5509). Shown, the manager hides and the
         // keys go back to the list, wherever they were; hidden, it shows with them in its field. On a task's page, its
         // Note / Claude switch (TaskPage.turnClaude)
         function turnPm() {
             if (openTask) { pane = "list"; if (!covered() && taskPage.visible && taskPage.turnClaude()) keysBack(); return }   // #5591
             if (view.kind !== "list" || covered()) return
-            if (pmShown) { pmChoice = false; keysBack() } else focusPm()
+            if (pmShown) { choosePm(false); keysBack() } else focusPm()
         }
-        function startPm() { if (view.kind !== "list") return; pmChoice = true; pmPane.startKey() }
+        function startPm() { if (view.kind !== "list") return; choosePm(true); pmPane.startKey() }
 
         property string openId: ""
         readonly property var openTask: tasks.find(t => t.id === openId) || null
@@ -354,7 +367,7 @@ ShellRoot {
             onAnswered: win.pollRuns()
         }
 
-        Component.onCompleted: { reads.start(); load(); projectMenu.readFolder(); reads.sessions() }
+        Component.onCompleted: { reads.start(); load(); projectMenu.readFolder(); reads.sessions(); fitPm() }
 
         Item {
             id: keyRoot

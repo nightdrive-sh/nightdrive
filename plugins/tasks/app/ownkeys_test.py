@@ -83,6 +83,7 @@ PROBE = r"""
                 toast.hide(); markSet.clear(); cutTasks.own = {}; kindMenu.filter = ""
                 pmPane.made().endAsking = false     // closed first: the question takes the focus as it shows
                 win.searching = false; win.query = ""; win.sidebarChoice = null; win.pmChoice = s.pm === undefined ? null : s.pm
+                if (win.pmKept !== undefined) win.pmKept = null
                 win.openId = ""; win.sideOpen = false
                 win.source = win.sources.findIndex(x => x.name === (s.view || "Today"))
                 quickData.all = [{ id: "q1", title: "One", kind: "notification", cmd: "true" }, { id: "q2", title: "Two", kind: "notification" },

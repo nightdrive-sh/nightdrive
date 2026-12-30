@@ -44,7 +44,8 @@ ShellRoot {
         property var field: null
         property var touch: null
         property var toEnd: null
-        property var out: ({ lost: [], moved: [], steps: 0 })
+        property var out: ({ lost: [], moved: [], widths: [], steps: 0 })
+        property var was: null
         property int seed: 3
         property int made: 0
         function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n }
@@ -100,11 +101,18 @@ ShellRoot {
             }
             return null
         }
+        // The words in the view's middle, as a part of their row: what a reader keeps as the pane's width changes
+        function middle() {
+            const i = list.indexAt(10, list.contentY + list.height / 2), it = i < 0 ? null : list.itemAtIndex(i)
+            return it ? { n: it.n, part: (list.contentY + list.height / 2 - it.y) / it.height, height: it.height } : null
+        }
         function follows(name, long) {
             return { act: () => name + ": " + op(long), ok: () => gap() === 0, bad: () => "gap " + gap(), to: "lost" }
         }
         function comes() { return { act: () => { add(line()); return "line" }, ok: () => false, bad: () => heldMoved(), to: "moved", wait: 3 } }
         function set(name, f) { return { act: () => { f(); return name }, ok: () => false, wait: 12 } }
+        // Done once the view holds no place any more, which is as soon as it rests
+        function rested(name, f) { return { act: () => { f(); return name }, ok: () => ticks > 3 && !list.follow.place, bad: () => 0, wait: 600 } }
         function say(key, f) { return set(key, () => { out[key] = f() }) }
 
         property var steps: {
@@ -146,6 +154,17 @@ ShellRoot {
             s.push(say("workingShown", () => heldMoved()))
             s.push(set("done", () => { t.working = false; add(line()) }))
             s.push(say("workingGone", () => ({ moved: heldMoved(), on: t.atEnd })))
+            // The pane narrower, in steps as an animation has them, and wide again (#6339): every row wraps anew
+            s.push(set("rest", () => {}))
+            s.push(set("rest", () => {}))
+            s.push(say("read", () => middle()))
+            for (let i = 1; i <= 5; i++) s.push(set("narrower", () => { t.anchors.rightMargin = i * 60 }))
+            s.push(set("rest", () => {}))
+            s.push(say("readNarrow", () => middle()))
+            s.push(set("rest", () => {}))
+            s.push(set("wide", () => { t.anchors.rightMargin = 0 }))
+            s.push(set("rest", () => {}))
+            s.push(say("readWide", () => middle()))
             s.push(set("down", () => { for (let i = 0; i < 40; i++) { touch.scrollBy(-3000); list.forceLayout() } }))
             s.push(say("downGap", () => gap()))
             for (let i = 0; i < 12; i++) s.push(follows("back", true))
@@ -185,6 +204,16 @@ ShellRoot {
             s.push(set("up", () => { for (let i = 0; i < 8; i++) { touch.scrollBy(50); list.forceLayout() } }))
             s.push(say("halfGap", () => { hold(); return gap() }))
             for (let i = 0; i < 6; i++) s.push(comes())
+            // Read anywhere, the pane any width at once: now and then a long row was let go and made again meanwhile
+            for (let i = 0; i < 10; i++) {
+                s.push(rested("somewhere", () => { for (let k = rnd(60); k > 0; k--) { touch.scrollBy(rnd(4) ? 60 : -60); list.forceLayout() } }))
+                s.push(rested("width", () => { was = middle(); t.anchors.rightMargin = rnd(400) }))
+                s.push(rested("compare", () => {
+                    const m = middle()
+                    out.widths.push(t.atEnd || !was || !m ? 0 : m.n !== was.n ? "row " + was.n + " to " + m.n : Math.round((m.part - was.part) * m.height))
+                }))
+            }
+            s.push(set("full", () => { t.anchors.rightMargin = 0 }))
             s.push(set("another", () => { t.where = "b" }))
             s.push(say("another", () => gap()))
             return s
@@ -235,7 +264,8 @@ class ClaudeFollow(unittest.TestCase):
                 (app / name).symlink_to(QUICKSHELL / name)
             (app / "shell.qml").write_text(SHELL)
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
-            run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=100)
+            # A ceiling for a hang: half a minute alone, several times that on CI's one core beside others
+            run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=270)
         log = run.stdout + run.stderr
         found = re.search(r"RESULT (\{.*\})", log)
         if not found:
@@ -252,6 +282,14 @@ class ClaudeFollow(unittest.TestCase):
         self.assertEqual(p["gap"], 0)
         self.assertEqual(self.r["cleared"]["gap"], 0)
         self.assertGreater(self.r["cleared"]["top"], self.r["cleared"]["list"], "the emptied field is at its start")
+
+    def test_a_pane_of_another_width_keeps_what_is_read(self):
+        read, narrow, wide = (self.r[k] for k in ("read", "readNarrow", "readWide"))
+        self.assertGreater(narrow["height"], read["height"], "the row wrapped anew")
+        for now in (narrow, wide):
+            self.assertEqual(now["n"], read["n"], self.r)
+            self.assertAlmostEqual(now["part"], read["part"], delta=0.05)
+        self.assertEqual([w for w in self.r["widths"] if w not in (-1, 0, 1)], [])
 
     def test_reading_back_keeps_its_place(self):
         # None: the newest is so far down that the view hasn't made its row

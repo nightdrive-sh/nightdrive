@@ -120,7 +120,7 @@ things stand. Each run reports back to it when it is done, so you talk to one se
 
 ### Starting it
 
-- Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right, as wide as a task page's Claude pane; in a narrow window, under the project's head).
+- Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right, as wide as a task page's Claude pane; in a narrow window, in the list's place). A window that narrows while you write to it stays on it, and otherwise on the list.
 - Its button at the head's right end (the robot, lit while it shows) or `⇧M` shows or hides it; `⌘J` too, opening it with the keys in its field.
 - **Start** in its empty pane (`⇧S`) starts it with a short review of where the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder.
 - It starts on the project's Claude account, or one picked by its heading before the first line (`tasks pm --account NAME say|start`), and stays on it. It is this computer's, as the folder is.
@@ -248,7 +248,7 @@ How it behaves:
 - Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
 - In every list (a project, Today, Upcoming, the search) a task with open tasks inside has their count (`› 4/15`): a click or Space shows the open ones indented under it, another hides them, and it stays so as you switch views.
 - A task inside another that is in the same view goes under it rather than in a row of its own; the heading's and the sidebar's count, a project's too, is the rows of their own. One whose task isn't there keeps its own row and says which it is in (`In #42 …`).
-- A narrow window hides the sidebar and puts the note and Claude's conversation on a switch.
+- A narrow window hides the sidebar and puts the note and Claude's conversation on a switch. One that narrows stays on the side you were using: the conversation while the keys are in it or a message waits unsent, else the note.
 - A task has a number (`#42`): you and Claude refer to it by that, in commits too.
 - Claude adds and changes tasks with its tools too (Settings › Claude › Access › Tasks).
 

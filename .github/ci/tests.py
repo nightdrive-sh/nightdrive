@@ -46,7 +46,7 @@ NEWS = 60        # seconds between the lines that name the files running now
 # An app's window with its keys pressed waits for what each does, however long that takes on a busy machine: the ceiling is
 # for a hang, under CI's --limit. Reader's takes a minute and a half alone, and several beside five other verifies; a page's
 # slides are watched in six browsers one after another (#5750)
-WINDOWS = ("appkeys_test.py", "ownkeys_test.py", "webviewslide_test.py")
+WINDOWS = ("appkeys_test.py", "ownkeys_test.py", "narrowing_test.py", "webviewslide_test.py")
 WINDOWS_TIMEOUT = 600
 SLOWEST = 15     # files in the list of the slowest at the end
 # The desktop's variables, left out so a test can't reach the user's live session or tell it is on one.

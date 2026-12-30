@@ -139,7 +139,19 @@ Item {
     // The heading says what the session is doing, except Working: that is the thread's last line (#4005)
     // Waiting for #N has a line of its own under the heading, with its chips (#4369)
     readonly property bool headStatus: st.kind !== "" && st.kind !== "working" && st.kind !== "waits"
-    readonly property bool wide: width >= 980
+    // Set, not bound: as the page narrows, the side in use is picked while both still show, so the field never hides in
+    // between and loses the keys (#6339)
+    property bool wide: false
+    onWidthChanged: fit()
+    Component.onCompleted: fit()
+    function fit() {
+        const w = width >= 980
+        if (wide && !w) pane = sideInUse()
+        wide = w
+    }
+    // The side a page that narrows stays on: where the keys are, else Claude's when a message is written and not sent.
+    // By the focus inside the window, not whether it is active: the window that opened beside it has the keyboard
+    function sideInUse() { return thread.inUse ? 1 : noteWrite.typing ? 0 : thread.unsent ? 1 : 0 }
     // Wide: the task's number, title, state and note in the left column, Claude's conversation in the right one
     // The page's sides as the list's (TaskList: its heading at pad + 16, New task as far from the right), so opening a
     // task doesn't shift the edges (Jari, #3881)

@@ -32,9 +32,64 @@ QtObject {
         for (const at of [0.5, 0.4, 0.6]) {             // between two rows there is none
             const i = view.indexAt(1, view.contentY + view.height * at)
             const row = i < 0 ? null : view.itemAtIndex(i)
-            if (row) return { fromOldest: view.count - 1 - i, y: row.y - view.contentY }
+            if (row) return { fromOldest: view.count - 1 - i, y: row.y - view.contentY, at: at,
+                              part: (view.contentY + view.height * at - row.y) / Math.max(1, row.height) }
         }
         return null
+    }
+    // The pane made wider or narrower (#6339): every row wraps anew, so what was read slid away by what the rows changed.
+    // By the time the view hears of its width the rows may have changed, so the place is the last one it stood still at
+    // (read), and what is kept is the part of the row at that height of the view: the row's top alone could leave a long
+    // one, now shorter, out of sight. Held while the width goes on changing (a window's animation)
+    property var read: null
+    function widened() {
+        if (on || !read) return
+        if (!place || !place.wraps) place = Object.assign({ wraps: true }, read)
+        settle.restart()
+        wraps = 0
+        rests = 0
+        hold()
+    }
+    // Moving the view has it make other rows, 0 px high until they are laid out, and guess its height anew, which calls
+    // hold() again: over a hundred times for one width at worst, all before the window's next event, so a slow machine
+    // hung. Only the first few are at once; the rest wait a frame each, by which the rows have their heights, and end
+    property int wraps: 0
+    readonly property int wrapsAtOnce: 3
+    readonly property int wrapsMax: 20
+    // The rows about the one read stay made meanwhile: let go as the others grew, by thousands of px at once, it came
+    // back 0 px high, and so on. Taken back as soon as the width rests
+    property Binding keepRows: Binding {
+        target: follow.view; property: "cacheBuffer"; value: 30000
+        when: !!follow.place && !!follow.place.wraps
+    }
+    // By the view and not by the clock alone: a slow machine lays the rows out later than settle's wait. The place is let
+    // go once nothing has moved in two of its waits, as the first may end before the rows are laid out at all
+    property int rests: 0
+    function settled() {
+        if (!on && place && place.wraps && wraps < wrapsMax) {
+            const y = view.contentY, h = view.contentHeight
+            stick()
+            rests = Math.abs(view.contentY - y) < 1 && view.contentHeight === h ? rests + 1 : 0
+            if (rests < 2) { settle.restart(); return }
+        }
+        rests = 0
+        place = null
+        lookLater()
+    }
+    property Timer nextWrap: Timer { interval: 16; onTriggered: follow.stick() }
+    function stickWrapped() {
+        const i = view.count - 1 - place.fromOldest
+        if (i < 0) return
+        if (!view.itemAtIndex(i)) view.positionViewAtIndex(i, ListView.Center)
+        const row = view.itemAtIndex(i)
+        if (!row || row.height <= 0) { hold(); return }
+        const off = row.y + place.part * row.height - view.contentY - place.at * view.height
+        if (Math.abs(off) > 0.5) view.contentY += off
+        // No space under the newest or over the oldest, as in resized()
+        const newest = view.itemAtIndex(0), oldest = view.itemAtIndex(view.count - 1)
+        const under = newest ? view.contentY + view.height - newest.y - newest.height : 0
+        if (under > 0) view.contentY -= under
+        else if (oldest && oldest.y - view.contentY > 0) view.positionViewAtEnd()
     }
     // Before the lines change: also on when the newest came to the view's end without a scroll (a window made higher)
     function before() {
@@ -77,15 +132,23 @@ QtObject {
         onFinished: { follow.toBottom(); follow.on = true }
     }
     // Once what changes now has changed, and before it is drawn
-    function hold() { if (on || place) Qt.callLater(stick) }
+    function hold() {
+        if (!on && place && place.wraps && wraps >= wrapsAtOnce) { if (wraps < wrapsMax) nextWrap.start() }
+        else if (on || place) Qt.callLater(stick)
+    }
     function stick() {
         if (view.height <= 0 || view.count === 0 || glide.running) return
         if (!on && !place) return
+        if (!on && place.wraps) {
+            if (++wraps > wrapsMax) return
+            settle.restart()
+        }
         view.forceLayout()
         if (on) {
             if (!atNewest()) toBottom()
             return
         }
+        if (place.wraps) { stickWrapped(); return }
         const row = view.itemAtIndex(view.count - 1 - place.fromOldest)
         const off = row ? row.y - view.contentY - place.y : 0
         if (Math.abs(off) > 0.5) view.contentY += off
@@ -115,7 +178,7 @@ QtObject {
 
     // A new row gets its height over a few turns (its reply, then its pictures): the place is held until then, and not
     // longer, as a run of steps you open moves the rows as it does
-    property Timer settle: Timer { interval: 200; onTriggered: follow.place = null }
+    property Timer settle: Timer { interval: 200; onTriggered: follow.settled() }
 
     // Whether a row is in sight: the conversation's rows may come before the view has drawn them, and a pane left blank
     // meanwhile said nothing at all (#5060). Looked for down the view, as a row may fill it or the gap between two be
@@ -125,6 +188,7 @@ QtObject {
         let seen = view.count === 0 || view.height <= 0
         for (let y = 1; !seen && y < view.height; y += 12) seen = !!view.itemAt(1, view.contentY + y)
         drawn = seen
+        if (!on && !place) read = takePlace()
     }
     function lookLater() { Qt.callLater(look) }
 
@@ -136,6 +200,7 @@ QtObject {
         target: follow.view
         function onContentYChanged() { if (follow.view.moving) follow.scrolled(); follow.lookLater() }
         function onMovementEnded() { follow.scrolled() }
+        function onWidthChanged() { follow.widened() }
         function onHeightChanged() { follow.resized(); follow.lookLater() }
         function onContentHeightChanged() { follow.hold(); follow.lookLater() }
         function onCountChanged() { follow.lookLater() }

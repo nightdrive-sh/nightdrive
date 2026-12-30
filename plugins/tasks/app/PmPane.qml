@@ -36,6 +36,7 @@ Item {
     readonly property alias sending: outbox
     readonly property bool typing: thread.typing    // and the keys in its field, with the cursor (#4176)
     property alias cursor: thread.cursor
+    readonly property bool inUse: thread.inUse || thread.unsent     // a window that narrows keeps it in sight (#6339)
     signal changed()                      // a turn started or stopped: the window reads its runs again
     signal undoAdded(var sids)            // Undo on the thread's card of tasks it added (AddedCard, #4481)
 

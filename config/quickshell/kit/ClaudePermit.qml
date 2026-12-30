@@ -67,6 +67,7 @@ Rectangle {
     function actionAt(act) { return keyButtons.findIndex(b => b.act === act) }
     // The keys to its first button; false when there is no card
     // last: its last button, as ↑ from the message field comes back to it (#5392)
+    readonly property bool hasKeys: keyItem.focus     // the keys are here, a button framed or not, in front or not
     function takeKeys(last) {
         if (!visible || !keyButtons.length) return false
         keyAt = last ? keyButtons.length - 1 : 0
@@ -98,7 +99,7 @@ Rectangle {
         else send()
     }
     // Answered, the card goes: the keys go back to the window rather than nowhere
-    onVisibleChanged: if (!visible && keyAt >= 0) { keyAt = -1; leave() }
+    onVisibleChanged: if (!visible && hasKeys) { keyAt = -1; leave() }
     // A key while its buttons have the keys: true when it was one of these; the rest (x, ?, 1–9 …) go on to the window's
     function key(e) {
         const k = e.key, t = e.text
@@ -122,7 +123,9 @@ Rectangle {
     }
     Item {
         id: keyItem
-        onActiveFocusChanged: if (!activeFocus) card.keyAt = -1
+        // focus and not activeFocus: another window in front doesn't take the keys' place here, which the keys come back
+        // to, and by which a window narrowed by that other one keeps the card in sight (Tasks, #6339)
+        onFocusChanged: if (!focus) card.keyAt = -1
         Keys.onPressed: e => { if (card.key(e)) e.accepted = true }
     }
 
@@ -151,7 +154,9 @@ Rectangle {
         view.contentY = 0                   // a new input from its start, the short view too
         touch.stop()
         scroll.contentY = 0
-        if (keyAt >= 0) keyAt = 0           // the next question, with the keys still on the card: its first button
+        // The next question, with the keys still on the card: its first button. None while another window is in front:
+        // a Space meant for the ask before it, on coming back, would allow this one
+        if (keyAt >= 0) keyAt = keyItem.activeFocus ? 0 : -1
         picked = questions.map(() => [])
     }
 

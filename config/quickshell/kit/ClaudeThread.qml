@@ -75,6 +75,10 @@ Rectangle {
     // window that loses the desktop's focus (as the old one does as a reload replaces it) still says so
     readonly property bool typing: field.focus
     property alias cursor: field.cursorPosition
+    // The keys are in the conversation, its field or its card's buttons; and something written or pasted waits to be
+    // sent. An app whose window narrows to one side keeps the conversation in sight by these (Tasks, #6339)
+    readonly property bool inUse: typing || permit.hasKeys
+    readonly property bool unsent: field.length > 0 || pastes.files.length > 0
     function focusField() { field.forceActiveFocus() }
     // ⌘End and the ↓ button (ClaudeToEnd, #4948): back to the newest line, following it again; atEnd: there already
     function toEnd() { list.follow.glideToNewest() }

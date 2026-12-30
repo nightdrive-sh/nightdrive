@@ -26,6 +26,7 @@ Item {
     readonly property var unsent: sending ? sending.unsent : null
     readonly property bool typing: item ? item.typing : false
     readonly property int cursor: item ? item.cursor : 0
+    readonly property bool inUse: item ? item.inUse : false
     function keepDrafts(all) { if (item || Object.keys(all || {}).length) made().keepDrafts(all) }
     function addDrafts(saved) { made().addDrafts(saved) }
     function restoreSending(kept) { if (kept) made().sending.restore(kept) }
