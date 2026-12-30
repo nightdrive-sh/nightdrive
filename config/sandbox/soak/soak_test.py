@@ -80,8 +80,8 @@ class GuardTest(Folder):
         g = guard.Guard(self.dir, until)
         try:
             with mock.patch.object(guard, "why_not", look), mock.patch.object(guard, "LOOK_S", 0.02):
-                g.start()
                 with self.assertRaises(guard.Stopped) as e:
+                    g.start()           # its first look may end it before this returns, on a slow machine
                     time.sleep(5)       # wherever the run is, it ends there
                 return str(e.exception), len(looks)
         finally:
