@@ -16,12 +16,14 @@ import { Kinds, Status } from "./taskstatus.js";
 const MARKS = { ready: ["circle-check", "primary"], land: ["git-merge", "primary"], plan: ["list-checks", "primary"],
                 working: ["loader-circle", "primary"], failed: ["circle-alert", "danger"],
                 permission: ["shield-alert", "caution"], asking: ["message-circle-question", "danger"],
-                uncommitted: ["git-commit-horizontal", "caution"], waits: ["hourglass", "dim"] };
+                uncommitted: ["git-commit-horizontal", "caution"], waits: ["hourglass", "dim"],
+                background: ["hourglass", "dim"] };
 
 // No session, or one with nothing for the user to act on from it: the ring (StatusMark's bare)
 const BARE = ["", "effort", "closed", "stopped"];
 // Why a mark that isn't a tap isn't one, said where a pointer can read it
-const BUSY = { working: "Claude is at work on it", replied: "Your turn: the run waits for you",
+const BUSY = { working: "Claude is at work on it", background: "Claude goes on by itself once what it runs ends",
+               replied: "Your turn: the run waits for you",
                done: "Your turn: the run waits for you", asking: "Your turn: the run waits for you",
                permission: "Your turn: the run waits for you", plan: "Its plan waits for you", failed: "Its run failed" };
 
@@ -106,11 +108,11 @@ function insideText(p) {
 // TaskLine's line of state words: the state, how long it has worked, the count when no chip says it
 function what(t, st, chip, now) {
   const label = st.kind === "effort" && chip ? "" : Status.kindLabel(t, st);
-  const words = [label, st.kind === "working" ? Status.duration(st.since, now) : "",
+  const words = [label, st.kind === "working" || st.kind === "background" ? Status.duration(st.since, now) : "",
                  t.inner?.total && !chip && !Status.saysCount(st) ? `${st.inner.done}/${st.inner.total}` : ""].filter(x => x);
   if (!words.length) return "";
   const tint = st.kind === "asking" ? "danger" : st.kind === "permission" || st.kind === "uncommitted" ? "caution"
-             : st.kind !== "effort" && label ? "primary" : "dim";
+             : st.kind !== "effort" && st.kind !== "background" && label ? "primary" : "dim";
   return `<span class="tk-what ${tint}">${esc(words.join("  ·  "))}</span>`;
 }
 

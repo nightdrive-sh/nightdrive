@@ -64,7 +64,7 @@ class TodayParts(unittest.TestCase):
             files[0].write_text(PROG)
             files[2].write_text(json.dumps(given))
             (Path(tmp) / "package.json").write_text('{"type": "module"}')
-            for name in ("Status.js", "Order.js", "Search.js", "Nest.js", "PlainLine.js"):
+            for name in ("Status.js", "Background.js", "Order.js", "Search.js", "Nest.js", "PlainLine.js"):
                 (Path(tmp) / name).write_bytes(sharedjs.served("shared/" + name))
             out = subprocess.run([NODE, files[0], HERE.parent / "web", *files[1:]], capture_output=True, text=True,
                                  env={"PATH": os.environ.get("PATH", ""), "TZ": "Europe/Helsinki"})

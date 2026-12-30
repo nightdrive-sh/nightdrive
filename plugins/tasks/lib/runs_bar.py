@@ -23,6 +23,8 @@ An idle run whose task's due is ahead (snoozed or put off to a later day, #3950,
 out too: it waits for then, not for you, until its due comes or you write to it (a turn runs). One that asks stays;
 one whose task waits for you or is Ready is held till its due, as Needs you holds it (Status.js held, #4487).
 So is one whose plan you have accepted (plan.py, #4121): the effort waits for its tasks inside, not for you.
+One whose Claude waits for an agent or a command it left in the background is busy, not idle (#6345): it goes on by
+itself as that ends, so its chip doesn't call you, nor session.status say waiting (background_work.goes_on).
 
 A task inside another whose run is running (busy or asking) hides that other's idle row, at any depth (#4499): its
 finished turn's ✓ beside the run still going on inside it read as if the whole were done. The running row carries
@@ -43,6 +45,7 @@ import time
 from datetime import datetime
 
 import account
+import background_work
 import heads
 import look
 import plan
@@ -77,7 +80,9 @@ def account_of(sid):
 
 def row(sid, st, spec, task, project="", list_name="", pm_name="", project_look=None):
     ask = st.get("ask")
-    status = "waiting" if ask else "busy" if st["running"] else "idle"
+    last = (work.last_line(task) if task is not None else pm.last_line(pm.lines(sid)))[:300]
+    goes_on = background_work.goes_on(st, task, last, task is not None and bool(plan.ready(task)))
+    status = "waiting" if ask else "busy" if st["running"] or goes_on else "idle"
     started = int(runs.files(sid)["spec"].stat().st_mtime)
     acc, acc_default = account_of(sid)
     since = int((ask or {}).get("at", 0) / 1000) or int(st.get("at", 0) / 1000) or started
@@ -88,7 +93,7 @@ def row(sid, st, spec, task, project="", list_name="", pm_name="", project_look=
             "since": since, "pm": False, "openerPid": 0, "openerName": spec.get("opener", "") if task is not None else "", "pmName": pm_name,
             "account": acc, "accountDefault": acc_default,
             "transcript": work.transcript(sid),
-            "last": (work.last_line(task) if task is not None else pm.last_line(pm.lines(sid)))[:300],
+            "last": last,
             "task": (numbering.number(task) or 0) if task is not None else 0, "project": project,
             "title": (task.get("SUMMARY") or "") if task is not None else "", "list": list_name or project,
             "ask": shown_ask(ask),

@@ -348,11 +348,11 @@ Item {
             // An effort's state is its count (#4121): the count's chip, where it shows, says it already
             // Waiting for's numbers are chips of their own (waitsFor), after the words
             text: [line.st.kind === "effort" && innerChip.visible || line.st.kind === "waits" ? "" : line.stateWords,
-                   line.st.kind === "working" ? Status.duration(line.st.since, line.now) : "",
+                   line.st.kind === "working" || line.st.kind === "background" ? Status.duration(line.st.since, line.now) : "",
                    line.inner.total && !innerChip.visible && !Status.saysCount(line.st) ? line.inner.done + "/" + line.inner.total : ""].filter(x => x).join("  ·  ")
             font.family: line.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: line.st.kind === "asking" ? line.c.danger : line.st.kind === "permission" ? line.c.warning
-                 : line.st.kind !== "effort" && Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim   // an effort waits for nobody (#4121)
+                 : line.st.kind !== "effort" && line.st.kind !== "background" && Status.kindLabel(line.task, line.st) ? line.c.primary : line.c.dim   // an effort waits for nobody (#4121)
         }
         // The number (a click copies it) and type, before the inner tasks' chip and the note's line (#4292): the
         // three chips the same size, levelled with the line's words, as the Row puts them at its top

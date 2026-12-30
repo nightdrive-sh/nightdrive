@@ -78,6 +78,10 @@ button.tp-pick:active { background: var(--hover); }
 .tp-status .pill { margin-left: 6px; height: 32px; }
 .tp-waits { display: flex; gap: 10px; font-size: var(--fs-body); }
 .tp-waits b { font-weight: 500; color: var(--primary); flex: none; }
+.tp-work { display: flex; gap: 10px; font-size: var(--fs-body); color: var(--dim); }
+.tp-work b { font-weight: 500; flex: none; }
+.tp-work span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-work i { font-style: normal; flex: none; }
 .tp-waits .tp-asks { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .tp-waits span { color: var(--dim); }
 

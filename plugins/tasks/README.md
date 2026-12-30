@@ -61,7 +61,7 @@ ask first, then write the plan into the task's note for you to accept.
 - ↑ in the empty field brings your last queued message back into it (↑ again, the one before): ⏎ puts the changed words in its place in the queue, emptied it goes, Esc leaves it as it was. Esc, or ← in the empty field, takes the keys back to the page.
 - Writing to a done task opens it again and gives the session your message as its next turn. What waited when a turn was stopped goes with your next message, or with Continue.
 - While a terminal shows the session, what you write is typed there and Do task refuses.
-- A command Claude leaves running in the background (a local server) doesn't hold the turn: the session takes your next line at once, and its state says *1 command in the background*. Stop (the project manager's ■, `tasks stop`) ends it, as your Done does; a turn on another account ends it too, and an Ask waits until it ends.
+- A command Claude leaves running in the background (a local server) doesn't hold the turn: the session takes your next line at once, and its state says what runs (*Waiting for a command*, or *1 command in the background* beside *Review* and the like). Stop (the project manager's ■, `tasks stop`) ends it, as your Done does; a turn on another account ends it too, and an Ask waits until it ends.
 
 What shows in it:
 
@@ -231,6 +231,7 @@ How it behaves:
 - **Seen** on its row or page (`⌃⇧D`) takes any of them out and leaves the task as it is, open with its due, with Undo; the next turn brings it back.
 - Needs you lists its tasks in the order they came to it, the oldest first and a new question last. A row keeps its place while you stay there (after *Land in main*, its Done is where the button was).
 - A task moved later (Later, `z`, or a due ahead) stays out of it until then, unless it asks. One in Review or waiting for you too stays out: it says *Needs you at 18:00* meanwhile and comes with its due's notification (a due on today's date without a time hides nothing).
+- A session whose turn ended while an agent or a command it started still runs says *Waiting for an agent · 4 min* and stays out of Needs you (it is in Running), as Claude goes on by itself once that ends; the task's page names what runs. What waits for you in another way (a question, Review, Land, a plan) stays in Needs you. Commands alone hold it for 30 minutes, as a local server never ends: then it is *Your turn* again. A session in a terminal doesn't tell this.
 
 ### Done and Review
 
@@ -243,7 +244,7 @@ How it behaves:
 
 ### The other views
 
-- Under Needs you: *Running* (every project's tasks whose session runs now, done ones too, with its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done.
+- Under Needs you: *Running* (every project's tasks whose session runs now or waits for its own agent or command, done ones too, with its last step and how long it has worked; one that asks you is in Needs you too), Today, Upcoming, your projects (lists) and Done.
 - Today has what is due today and what is late; Upcoming every task with a date, the next 7 days one by one, then Later; a project the same, with its tasks without a due last, under No due.
 - Dues are written the way Settings › Region does (`Fri 6.11. 9:30`; `Fri 11/6 9:30 AM` in the US).
 - In every list (a project, Today, Upcoming, the search) a task with open tasks inside has their count (`› 4/15`): a click or Space shows the open ones indented under it, another hides them, and it stays so as you switch views.

@@ -33,8 +33,8 @@ const WIDE_PX = 860;     // from this the note and the conversation are columns 
 const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks",
                 failed: "circle-alert", permission: "shield-alert", asking: "message-circle-question",
                 replied: "message-circle", done: "circle-check", closed: "circle-dashed", stopped: "circle-stop",
-                uncommitted: "git-commit-horizontal", waits: "hourglass" };
-const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger", uncommitted: "caution", waits: "dim" };
+                uncommitted: "git-commit-horizontal", waits: "hourglass", background: "hourglass" };
+const TINT = { asking: "danger", permission: "caution", closed: "dim", failed: "danger", uncommitted: "caution", waits: "dim", background: "dim" };
 const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
 
 // box: the page's element; on: { back(), tick(task), finish(task): its Done, true once it went through, openNumber(n): a #N tapped, leave(): the page's step back in the
@@ -92,8 +92,10 @@ export function taskPage(box, on) {
     const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle")}<span>${esc(words)}</span>
       ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) && (!box.classList.contains("wide") && pane === 0 || !asksHere(sessionOf(t)) || !thread.on()) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
     const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(PlainLine.line(t.waiting))}</span></div>` : "";
+    // What Claude runs in the background, by name (BackgroundWork.qml, #6345)
+    const works = t.shownDone ? "" : (st.background || []).map(w => `<div class="tp-work"><b>${w.agent ? "Agent" : "Command"}</b><span>${esc(w.text)}</span><i>${esc(Status.duration(w.at, Date.now()))}</i></div>`).join("");
     // the status on the number's line, as the desktop has it where it fits; a phone's line wraps it under
-    return `<h1 class="tp-title">${esc(t.title)}</h1><div class="tp-meta">${parts}${status}</div>${waits}`;
+    return `<h1 class="tp-title">${esc(t.title)}</h1><div class="tp-meta">${parts}${status}</div>${waits}${works}`;
   }
 
   // The desktop page's bar, by what its state allows (TaskPage.qml): Stop while a turn runs; Edit (the title, due and

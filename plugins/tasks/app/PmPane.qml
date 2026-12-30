@@ -358,7 +358,7 @@ Item {
                 : Status.labelWith(pane.st, pane.st.kind === "closed" || pane.st.kind === "working" ? "" : pane.st.kind)
             font.family: pane.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: pane.busy ? pane.c.dim : pane.st.kind === "asking" ? pane.c.danger
-                 : pane.st.kind === "permission" ? pane.c.warning : pane.c.primary
+                 : pane.st.kind === "permission" ? pane.c.warning : pane.st.kind === "background" ? pane.c.dim : pane.c.primary
         }
         AppIconButton {
             c: pane.c

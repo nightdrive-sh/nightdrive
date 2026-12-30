@@ -277,6 +277,7 @@ def main(sid):
     private.folder(RUNS)
     spec_path, ev, pid_path, queue_path, extras_path, hold_path, sent_path, live_path = (
         RUNS / f"{sid}{s}" for s in (".json", ".jsonl", ".pid", ".queue", ".extras", ".hold", ".sent", ".live"))
+    works_path = RUNS / f"{sid}.works"
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     sent = Sent(sent_path)
     claude = None
@@ -315,6 +316,13 @@ def main(sid):
                                           ensure_ascii=False) + "\n")
         pid_path.unlink(missing_ok=True)
 
+    def works(tasks):
+        """What Claude runs in the background, for the page while a turn runs too (background_work.py, #6345)"""
+        if tasks:
+            store_write(works_path, json.dumps(tasks, ensure_ascii=False) + "\n")
+        else:
+            works_path.unlink(missing_ok=True)
+
     # Resumed when Claude Code has the conversation already (a turn ran, here or in a terminal)
     resume = any(any(Path(d).glob(f"projects/*/{sid}.jsonl")) for d in config_dirs(spec))
     prompt = spec["prompt"]
@@ -324,6 +332,7 @@ def main(sid):
             spec["mode"] = current(spec_path, "mode", spec["mode"])     # do once a plan is approved (plan_mode.py)
             # Written with a message the held process took, which had its own: this new one can have them (#5078)
             spec["system"] = current(spec_path, "system", spec.get("system"))
+            works([])       # a new process runs nothing yet, whatever one that was killed left here
             begin(prompt)
             extras = wants_extras(prompt)
             if extras and not spec.get("project") and not extras_path.exists():
@@ -342,7 +351,7 @@ def main(sid):
                 claude.p.terminate()
             claude.send(prompt)
             resume = True
-            prompt = feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, lambda: stopped,
+            prompt = feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, works, lambda: stopped,
                           sent, live_path)
             if not prompt and not stopped:
                 # A message written as the last turn ended (after feed's last look, while the pid file still said
@@ -355,11 +364,12 @@ def main(sid):
         pid_path.unlink(missing_ok=True)
         hold_path.unlink(missing_ok=True)
         live_path.unlink(missing_ok=True)
+        works_path.unlink(missing_ok=True)
         mcp_file(sid).unlink(missing_ok=True)   # Claude read it as it started, and has ended
     turn_task.ended(spec, child_env(spec))
 
 
-def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sent, live_path):
+def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, works, stopped, sent, live_path):
     """Claude's events into SID.jsonl until the process ends; returns what waits for a new process ("" for none).
     While a turn runs, what is written goes to Claude at once (#4308): it reads it in at its next step, in the same
     turn (sent). SID.live says it does, so runs.say can tell the writer "sent" and not "queued". A turn ends at its
@@ -427,6 +437,7 @@ def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sen
             if e.get("type") == "system" and e.get("subtype") == "background_tasks_changed":
                 background = [t for t in e.get("tasks") or [] if isinstance(t, dict)]
                 idle_since = 0 if background else time.monotonic()
+                works(background)
                 if not busy and background:
                     hold(background)
             if e.get("type") != "result" or not busy or stopped():

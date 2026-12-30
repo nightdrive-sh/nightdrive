@@ -89,7 +89,8 @@ Item {
             large: true
             compact: bar.tight
             c: page.c
-            strong: page.st.kind !== "land" && page.st.kind !== "plan"     // then Land, or Accept plan, is what the page leads to (#4066, #4121)
+            // Not when Land or Accept plan is what the page leads to (#4066, #4121), nor while Claude goes on by itself (#6345)
+            strong: ["land", "plan", "background"].indexOf(page.st.kind) < 0
             quiet: !strong
             glyph: bar.turning === "do" ? "loader-circle" : page.st.running ? "square" : page.st.address ? "square-arrow-out-up-right" : "play"
             glyphRotation: bar.turning === "do" ? Spin.angle : 0

@@ -72,7 +72,7 @@ def _run(st):
     return {"running": bool(st.get("running")), "queued": st.get("queued") or 0, "status": st.get("status") or "",
             "message": st.get("message") or "", "at": st.get("at") or 0, "started": st.get("started") or 0,
             "ask": {"tool": ask.get("tool", ""), "at": ask.get("at", 0)} if isinstance(ask, dict) else None,
-            "background": [str(b)[:80] for b in st.get("background") or []]}
+            "background": st.get("background") or [], "waits": bool(st.get("waits")), "waitedOut": st.get("waitedOut") or 0}
 
 
 def _last(sid):

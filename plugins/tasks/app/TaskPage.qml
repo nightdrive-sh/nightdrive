@@ -327,7 +327,7 @@ Item {
                     text: Status.labelWith(page.st)
                     font.family: page.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                     color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
-                         : page.st.kind === "closed" ? page.c.dim : page.c.primary
+                         : page.st.kind === "closed" || page.st.kind === "background" ? page.c.dim : page.c.primary
                 }
             }
         }
@@ -340,7 +340,7 @@ Item {
                 text: Status.labelWith(page.st)
                 font.family: page.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                 color: page.st.kind === "asking" ? page.c.danger : page.st.kind === "permission" ? page.c.warning
-                     : page.st.kind === "closed" ? page.c.dim : page.c.primary
+                     : page.st.kind === "closed" || page.st.kind === "background" ? page.c.dim : page.c.primary
             }
         }
         // One of the line's targets: its own ground under the pointer, so it reads as a thing to click apart from its
@@ -411,6 +411,8 @@ Item {
                 TapHandler { onTapped: page.stopWaiting() }
             }
         }
+        // What Claude runs in the background (#6345), during a turn too: the state above only counts it
+        BackgroundWork { c: page.c; width: parent.width; works: page.task.done ? [] : page.st.background || [] }
         // Note/Claude's line when the number's has no room for it (panes, below)
         Item {
             id: panesLine

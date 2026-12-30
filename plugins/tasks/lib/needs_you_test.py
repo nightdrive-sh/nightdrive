@@ -28,6 +28,46 @@ def task(**kw):
 
 @unittest.skipUnless(NODE, "needs node to run app/Status.js")
 class Rules(unittest.TestCase):
+    AGENT = {"agent": True, "text": "Review", "at": 5000}
+    COMMAND = {"agent": False, "text": "npm test", "at": 9000}
+
+    def ran(self, t, works, waits=True, sessions=(), **run):
+        """(kind, in Needs you, the row's words) of a run whose turn ended with works left running (#6345)"""
+        run = dict({"running": False, "status": "done", "at": 1000, "background": works, "waits": waits, "waitedOut": 0}, **run)
+        st = status([["state", t, list(sessions), {"s1": run}]])[0]
+        return (st["kind"], *status([["needsYou", t, st, NOW], ["kindLabel", t, st]]))
+
+    def test_claude_waiting_for_its_own_work(self):
+        a, c = self.AGENT, self.COMMAND
+        for works, words in (([a], "an agent"), ([a, a], "2 agents"), ([c], "a command"), ([c, c], "2 commands"),
+                             ([a, c, c], "an agent and 2 commands")):
+            self.assertEqual(self.ran(task(), works), ("background", False, "Waiting for " + words))
+        # The bar's row of the same run, at rest or busy, doesn't change it
+        for s in ("idle", "busy"):
+            row = {"id": "s1", "address": "", "status": s, "since": 1, "last": "Done."}
+            self.assertEqual(self.ran(task(), [a], sessions=[row])[:2], ("background", False))
+        # With tasks inside open too: what it waits for, not only their count
+        st = status([["state", task(), [], {"s1": {"status": "done", "background": [a], "waits": True}}, {"u1": {"done": 0, "total": 2}}]])[0]
+        self.assertEqual((st["kind"], st["since"]), ("background", 5000))
+        # In Running meanwhile, and nothing for Seen to take out
+        self.assertEqual(status([["running", task(), st], ["seeable", task(), st, NOW], ["unread", task(), st]]), [True, False, False])
+
+    def test_commands_that_ran_too_long_come_back(self):
+        # runs.py's waits is off after 30 min: in Needs you, still saying what runs, and arrived then, not at its reply
+        self.assertEqual(self.ran(task(), [self.COMMAND], waits=False),
+                         ("replied", True, "Your turn · 1 command in the background"))
+        st = {"kind": "replied", "last": "Done.", "ended": 1000, "waitedOut": 7000}
+        self.assertEqual(status([["entered", task(), st, NOW]])[0], 7000)
+
+    def test_what_waits_for_the_user_does_so_whatever_runs(self):
+        beside = " · 1 agent in the background"
+        for t, kind, words in ((task(ready=True), "ready", "Review"), (task(to_land=2, land_word="Land in dev"), "land", "Land in dev?"),
+                               (task(plan_ready=True), "plan", "Plan ready"), (task(waiting="a choice"), "replied", "Your turn"),
+                               (task(last="✅ Valmis: #1"), "done", "Finished")):
+            self.assertEqual(self.ran(t, [self.AGENT]), (kind, True, words + beside))
+        ask = {"tool": "AskUserQuestion", "at": 1}
+        self.assertEqual(self.ran(task(), [self.AGENT], waits=False, running=True, ask=ask)[:2], ("asking", True))
+
     def needs(self, t, st, now=NOW):
         return status([["needsYou", t, st, now]])[0]
 

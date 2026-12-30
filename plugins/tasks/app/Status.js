@@ -1,4 +1,5 @@
 .pragma library
+.import "Background.js" as Background
 .import "Nest.js" as Nest
 .import "Order.js" as Order
 .import "PlainLine.js" as PlainLine
@@ -23,6 +24,9 @@
 // innerCounts(), st.inner its own {done, total}; a ready one whose tasks inside are all done says All 8 done.
 // waits (#4369, lib/waits_for.py): ready, but its check needs other tasks done first (task.waits_for, the open ones):
 // "Waiting for #N" where Review was, out of Needs you; Ready again once they are done (the row's list empties)
+// background (#6345): its turn ended, but Claude goes on by itself once an agent or a command it left running ends (the
+// run's waits, lib/background_work.py): "Waiting for an agent", out of Needs you. Only in place of replied: what waits
+// for the user in any other way does so whatever runs, its label then saying both
 // now (cli.py's "YYYY-MM-DDTHH:MM", optional): a task whose due is ahead and that would wait for the user gets
 // st.heldUntil, its due's words ("at 18:00", "tomorrow"), which its label says in place of its state (#4487)
 const DONE = /^[*_\s]*✅/      // its ✅, in bold too (#6200)
@@ -37,6 +41,7 @@ function state(task, sessions, runs, counts, now) {
     else if (planReady(task, st) && !(st.kind === "failed" && !seen(task, st))) st.kind = "plan"   // a broken turn first, till seen
     // Only what said its piece (Finished, a closed session, none): a reply or a broken turn still shows as such
     else if (idle && task.accepted && ["done", "closed", ""].indexOf(st.kind) >= 0) st.kind = "effort"
+    else if (idle && !task.waiting && st.kind === "replied" && st.waits) { st.kind = "background"; st.since = Background.since(st) }
     // A run that ended with open tasks inside waits for them as an effort (#4932: review runs' findings sat in Needs you
     // with nothing to do); its reply stays on the page, and the last one's done puts it in Review (inner_done.review)
     else if (idle && innerLeft(st) && ["done", "replied"].indexOf(st.kind) >= 0) st.kind = "effort"
@@ -113,7 +118,7 @@ function sessionState(task, sessions, runs) {
     // A turn running here: working, or waiting for Allow or Deny (run.ask: permit.py's question), or for the
     // answer to a question with choices (AskUserQuestion: asking, as a terminal session's)
     if (run && run.running)
-        return { kind: !run.ask ? "working" : run.ask.tool === "AskUserQuestion" ? "asking" : "permission", address: live ? live.address : "", last: last0,
+        return { background: run.background || [], kind: !run.ask ? "working" : run.ask.tool === "AskUserQuestion" ? "asking" : "permission", address: live ? live.address : "", last: last0,
                  running: true, queued: run.queued, ask: run.ask || null, since: run.started || 0 }
     if (!live) {
         const kind = DONE.test(last0) ? "done" : !run ? "closed" : run.status === "error" ? "failed"
@@ -121,7 +126,8 @@ function sessionState(task, sessions, runs) {
         // ended: when its last turn ended (ms; 0 when not known: a terminal's session that has closed), for seen()
         // background: what Claude, between turns, still runs for it (a local server it started, #4009)
         return { kind: kind, address: "", last: kind === "failed" && run.message ? run.message : last0, running: false,
-                 ended: run && run.at || 0, background: run && run.background || [] }
+                 ended: run && run.at || 0, background: run && run.background || [], waits: !!run && !!run.waits,
+                 waitedOut: run && run.waitedOut || 0 }
     }
     const last = live.last || task.last || ""
     let kind = "replied", since = 0
@@ -131,7 +137,9 @@ function sessionState(task, sessions, runs) {
     else if (DONE.test(last)) kind = "done"
     // A terminal's session ended its turn as its status last changed (claude-sessions' since, s)
     return { kind: kind, address: live.address, last: last, running: false, since: since,
-             ended: kind === "working" ? 0 : (live.since || 0) * 1000 }
+             ended: kind === "working" ? 0 : (live.since || 0) * 1000,
+             // A run at rest has a row too (runs_bar.py), and what it left running (#6345)
+             background: run && run.background || [], waits: !!run && !!run.waits, waitedOut: run && run.waitedOut || 0 }
 }
 
 // A session outside Tasks that works on the task (cli.py's outside: a terminal's that set why it waits, added to its
@@ -157,6 +165,7 @@ function label(kind) { return LABELS[kind] || "" }
 function stateLabel(st, kind) {
     const n = st.inner
     if (st.heldUntil) return "Needs you " + st.heldUntil
+    if (kind === "background") return "Waiting for " + Background.counted(st)
     if (kind === "effort" && n) return n.done + "/" + n.total
     if (kind === "waits" && st.waitsFor) return "Waiting for " + st.waitsFor.map(x => "#" + x).join(", ")
     if (kind === "ready" && n && n.done === n.total) return n.total === 1 ? "Its task done" : "All " + n.total + " done"
@@ -168,9 +177,7 @@ function saysCount(st) { return !!st.inner && (st.kind === "effort" || (st.kind 
 // The label with what its session still runs in the background between turns (#4009): it takes messages as ever,
 // and Stop ends what runs
 function labelWith(st, kind) {
-    const n = (st.background || []).length
-    const base = stateLabel(st, kind === undefined ? st.kind : kind)
-    return n ? (base ? base + " · " : "") + (n === 1 ? "1 command" : n + " commands") + " in the background" : base
+    return Background.beside(st, stateLabel(st, kind === undefined ? st.kind : kind))
 }
 
 // The kinds Seen takes out of Needs you (needsYou, seeable, below)
@@ -220,7 +227,8 @@ function entered(task, st, now) {
         if (st.kind === "uncommitted") at.push(stampMs(task.ready_at) || st.ended)
         if (st.kind === "plan") at.push(stampMs(task.plan_at))
         if (SEEABLE.indexOf(st.kind) >= 0 && !seen(task, st))
-            if (!later(task, now)) at.push(st.ended)
+            // One that commands kept out (#6345) came once they had run too long
+            if (!later(task, now)) at.push(Math.max(st.ended || 0, st.waitedOut || 0))
     }
     // What waited out its due ahead (held, #4487) came as the due did: a reason older than its due arrived then
     const due = dueMs(task)
@@ -282,7 +290,8 @@ function unread(task, st) {
 // Its session runs now (#3899): a turn here or a terminal session, working or asking the user something (#3912),
 // a done task's too (#3904). The asking ones are in Needs you too; the row's state (Asks you, in its colour) tells
 // them from the working
-function running(task, st) { return ["working", "asking", "permission"].indexOf(st.kind) >= 0 }
+// One waiting for its own agent or command is at work as well (#6345)
+function running(task, st) { return ["working", "asking", "permission", "background"].indexOf(st.kind) >= 0 }
 
 // How long it has worked, for Running's rows: "40 s", "12 min", "1 h 5 min"; "" when the start isn't known
 // since and now in ms. Anything else (a cli.py "YYYY-MM-DDTHH:MM" now, an empty or unread start) gives "": the
@@ -298,7 +307,7 @@ function duration(since, now) {
 // The word before the line under a title: the session's state, or for a task waiting with no session here Waits for
 // you, or where its question is when another task's session asks it (waiting_by, #3904)
 function kindLabel(task, st) {
-    if (st.kind && st.kind !== "closed") return stateLabel(st, st.kind)
+    if (st.kind && st.kind !== "closed") return st.kind === "working" ? stateLabel(st, st.kind) : labelWith(st)
     if (!task.waiting || task.done) return ""
     if (st.heldUntil) return "Needs you " + st.heldUntil
     return task.waiting_by ? "Asks in #" + task.waiting_by : "Waits for you"

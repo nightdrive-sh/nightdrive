@@ -188,7 +188,8 @@ while not eof or ends:
         if m.get("type") == "user":
             if bg and ends is None:      # started within the turn, so before its result
                 ends = time.monotonic() + bg
-                say({{"type": "system", "subtype": "background_tasks_changed", "tasks": [{{"task_id": "b1", "description": "Serve"}}]}})
+                say({{"type": "system", "subtype": "background_tasks_changed", "tasks": [{{"task_id": "b1", "description": "Serve",
+                    "task_type": os.environ.get("FAKE_BACKGROUND_TYPE", "local_bash"), "start_time": int(time.time() * 1000)}}]}})
             turn(m["message"]["content"])
         elif m.get("type") == "control_request":
             open({str(log.with_name("controls.jsonl"))!r}, "a").write(json.dumps(m["request"]) + "\\n")

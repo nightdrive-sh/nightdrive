@@ -9,7 +9,8 @@ A short row keeps what shows where a task stands, what waits for the user (Needs
     number, title (cut), list (when the listing has more than one), parent (its number), due, priority, kind, waiting,
     ready, plan_ready, accepted, waits_for, steps (the open steps' texts), land (the Land button's word: its branch
     waits), uncommitted (how many files wait for a commit), run (its session inside Tasks: working, asks, permission,
-    queued; replied when its reply isn't read yet, failed, stopped), last (its last line, cut)
+    queued; background when its turn
+    ended and Claude goes on by itself once an agent or a command ends; replied when its reply isn't read yet, failed, stopped), last (its last line, cut)
 
 Only what is set: false, empty and none are left out, so a task with nothing going on is its number, title and due.
 The number names it to every other tool (tasks_get, tasks_edit, tasks_done …), so the row has no id. Nor overdue: due
@@ -44,6 +45,8 @@ def run_state(st, seen_mark):
         return "failed"
     if status == "cancelled":
         return "stopped"
+    if st.get("waits"):
+        return "background"
     if status == "done":
         read = seen_mark and (seen_mark.get("at") or 0) >= (st.get("at") or 0)
         return "" if read else "replied"

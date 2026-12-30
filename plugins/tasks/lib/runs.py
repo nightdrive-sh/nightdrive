@@ -11,6 +11,7 @@ Per session, in Tasks' state folder (runs/):
 - SID.pid      turn.py's pid while a turn runs; counted only while that pid is turn.py for this session (pid_check)
 - SID.hold     {pid, tasks} while no turn runs but Claude is kept for the commands it left in the background (#4009):
                the next message goes to it (launch), and the page shows what still runs
+- SID.works    what Claude runs in the background while a turn runs here (background_work.py, #6345)
 - SID.queue    what was written, one JSON string a line, until turn.py takes it: at once while a turn runs here
                (#4308, Claude reads it in at its next step), else as the next turn's prompt (message_queue.py)
 - SID.live     while a turn runs here and takes what is written at once (turn.feed): say() tells "sent", not "queued"
@@ -40,6 +41,7 @@ import time
 from pathlib import Path
 
 import background as own_unit
+import background_work
 import message_queue
 import pid_check
 import private
@@ -68,7 +70,7 @@ def files(sid):
     return {k: RUNS / f"{sid}{s}" for k, s in (("spec", ".json"), ("events", ".jsonl"), ("pid", ".pid"),
                                              ("queue", ".queue"), ("ask", ".ask.json"), ("answer", ".answer.json"),
                                              ("settings", ".settings.json"), ("extras", ".extras"), ("hold", ".hold"),
-                                             ("sent", ".sent"), ("live", ".live"), ("added", ".added.jsonl"),
+                                             ("sent", ".sent"), ("live", ".live"), ("works", ".works"), ("added", ".added.jsonl"),
                                              ("allowed", ".allowed.json"))}
 
 
@@ -111,9 +113,9 @@ def held(sid):
 
 
 def background(sid):
-    """What a held session still runs in the background: [description], [] when none"""
-    h = held(sid) or {}
-    return [str(t.get("description") or t.get("task_id") or "") for t in h.get("tasks") or [] if isinstance(t, dict)]
+    """What the session runs in the background, between turns or during one: background_work.shown's, [] when none"""
+    h = held(sid)
+    return background_work.shown(h.get("tasks") if h else background_work.read(files(sid)["works"]) if running(sid) else [])
 
 
 def settings(sid):
@@ -250,7 +252,7 @@ def let_go_for(sid, spec):
     if was is None or was == started_as(spec):
         return False
     if spec.get("mode") == "ask":
-        raise ValueError(f"#{spec.get('number')}'s Claude still runs {', '.join(background(sid)) or 'a command'} in "
+        raise ValueError(f"#{spec.get('number')}'s Claude still runs {', '.join(w['text'] for w in background(sid)) or 'a command'} in "
                          "the background, which a question can't use read-only: Stop it first, or ask once it ends.")
     if not let_go(sid) and running(sid):
         # Its command ended meanwhile and Claude began a turn of its own about it: as it was started, still
@@ -555,15 +557,20 @@ def started(sid):
 
 def state(sid):
     """{running, queued, status (the last turn's: done, error, cancelled, "" before one ended), message, at, started
-    (the running turn's start, ms), background (what a session between turns still runs, held())}"""
+    (the running turn's start, ms), background (what it runs beside that, background()), waits (its turn ended well and
+    Claude goes on by itself once that ends, background_work.waits), waitedOut (when commands alone stopped or stop
+    counting as that, ms; 0 for no limit)}"""
     now = running(sid)
     last = outcome(sid, now)
+    works = background(sid)
     queued = len(message_queue.texts(files(sid)["queue"]))
     if queued and taking(sid):
         queued = 0          # the running turn takes it within a moment (#4308): sent, not waiting
     return {"running": now, "queued": queued, "status": last.get("status", ""),
             "message": last.get("message", ""), "at": last.get("at", 0), "ask": asking(sid),
-            "started": started(sid), "background": background(sid)}
+            "started": started(sid), "background": works,
+            "waits": not now and last.get("status") == "done" and background_work.waits(works),
+            "waitedOut": background_work.limit(works)}
 
 
 # A session with any of these is read whole by every(): a turn runs or was cut off, Claude is kept for its background
@@ -598,7 +605,7 @@ def every():
             continue
         ends[sid] = end
         out[sid] = {"running": False, "queued": 0, "status": end[3], "message": end[4], "at": end[5], "ask": None,
-                    "started": 0, "background": []}
+                    "started": 0, "background": [], "waits": False, "waitedOut": 0}
     if new or len(ends) != len(kept):
         run_ends.write(ends)
     return out

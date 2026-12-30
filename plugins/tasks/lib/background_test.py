@@ -44,14 +44,15 @@ class Background(unittest.TestCase):
         self.sid = self.tasks("start", "--json", "1")["session"]
         began = time.monotonic()
         r = self.held()
-        self.assertEqual((r["status"], r["background"], r["queued"]), ("done", ["Serve"], 0))
+        self.assertEqual((r["status"], [(w["text"], w["agent"]) for w in r["background"]], r["queued"], r["waits"]),
+                         ("done", [("Serve", False)], 0, True))
         # Written now: a turn of its own at once, in the same Claude (the command still runs), not "queued"
         self.assertFalse(self.tasks("say", "--json", "1", "Is it stuck?")["queued"])
         second = self.calls(log, 2)[1]
         self.assertEqual(second["argv"][-1], "Is it stuck?")
         self.ended(self.sid, 2)
         self.assertLess(time.monotonic() - began, 3.5, "the message waited for the background command")
-        self.assertEqual(self.tasks("runs", "--json")[self.sid]["background"], ["Serve"])
+        self.assertEqual([w["text"] for w in self.tasks("runs", "--json")[self.sid]["background"]], ["Serve"])
         # The command ends: Claude's own turn says so, and then it lets go
         self.until(lambda: not (r := self.tasks("runs", "--json")[self.sid])["background"] and not r["running"]
                    and sum(1 for e in self.events(self.sid) if e.get("type") == "nightdrive_end") == 3)
@@ -59,6 +60,21 @@ class Background(unittest.TestCase):
         self.assertEqual([(t["prompt"][:12], t.get("by", "")) for t in turns],
                          [("Do task #1: ", ""), ("Is it stuck?", ""), ("", "background")])
         self.assertEqual(len(self.calls(log, 2)), 2, "a second Claude was started")
+        self.assertFalse(self.tasks("runs", "--json")[self.sid]["waits"])
+        self.assertFalse((Path(self.env["XDG_STATE_HOME"]) / f"nightdrive/tasks/runs/{self.sid}.works").exists())
+
+    def test_the_bar_has_it_at_work_until_the_agent_ends(self):
+        """No "your turn" in the sessions bar, nor its signal, while Claude waits for its own agent (#6345)"""
+        self.project()
+        self.fakes()
+        self.env.update(FAKE_BACKGROUND="60", FAKE_BACKGROUND_TYPE="local_agent")
+        self.sid = self.tasks("start", "--json", "1")["session"]
+        r = self.held()
+        self.assertEqual((r["background"][0]["agent"], r["waits"], r["waitedOut"]), (True, True, 0))
+        row = lambda: next(x for x in self.tasks("runs", "--sessions", "--json") if x["id"] == self.sid)
+        self.assertEqual(row()["status"], "busy")
+        self.tasks("edit", "1", "--waiting", "a choice")
+        self.assertEqual(row()["status"], "idle", "what waits for the user does so whatever runs")
 
     def test_stop_ends_what_runs_in_the_background(self):
         self.project()

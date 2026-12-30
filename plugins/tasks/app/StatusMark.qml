@@ -8,7 +8,8 @@ import qs.kit
 // or stopped session). A done task: a check; one Claude said is done, waiting for your review and Done (ready, #4054):
 // a full ball in the theme colour, the ring filled in, not a check, which read as done already (#4067); one whose
 // branch waits to land (land, #4066): a merge in it; one ready but waiting for other tasks done first (waits, #4369):
-// an hourglass, dimmer, as it isn't yours to check yet (a click still marks it done).
+// an hourglass, dimmer, as it isn't yours to check yet (a click still marks it done); one whose Claude waits for its own
+// agent or command (background, #6345): the same hourglass, but no click, as Claude goes on with it.
 // The type's glyph that stood in for the ring (#4222) is gone: the row's chip says the type, and the ring is a checkbox
 // again, so Tasks works as a plain tasks app without Claude (#4275). Where clickable is set (the list's rows) a click on
 // the ring, a done task's check, Ready's ball or Land's merge is the list's Ctrl D (toggled); a turn running, asking,
@@ -38,6 +39,7 @@ Item {
         : openInner > 0 ? (openInner === 1 ? "1 task inside left" : openInner + " tasks inside left")
         : acts ? "Mark it done"
         : kind === "working" ? "Claude is at work on it"
+        : kind === "background" ? "Claude goes on by itself once what it runs ends"
         : kind === "replied" || kind === "done" ? "Your turn: the run waits for you"
         : kind === "asking" ? "Claude asks you something"
         : kind === "permission" ? "Claude waits for your permission"
@@ -47,9 +49,9 @@ Item {
     implicitWidth: 22
     implicitHeight: 22
 
-    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "land", "plan", "uncommitted", "waits"].indexOf(kind) >= 0
+    readonly property bool glyph: done || ["working", "asking", "permission", "failed", "land", "plan", "uncommitted", "waits", "background"].indexOf(kind) >= 0
     readonly property color tint: kind === "asking" || kind === "failed" ? c.danger : kind === "permission" || kind === "uncommitted" ? c.warning
-                                : kind === "waits" ? c.dim
+                                : kind === "waits" || kind === "background" ? c.dim
                                 : kind === "working" || kind === "replied" || kind === "done" || kind === "ready" || kind === "land" || kind === "plan" ? c.primary : c.faint
     readonly property bool hot: acts && hover.hovered
 
@@ -80,7 +82,7 @@ Item {
         id: icon
         anchors.centerIn: parent
         visible: m.glyph
-        text: Icons.g(m.done ? "check" : m.kind === "land" ? "git-merge" : m.kind === "waits" ? "hourglass" : m.kind === "uncommitted" ? "git-commit-horizontal" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
+        text: Icons.g(m.done ? "check" : m.kind === "land" ? "git-merge" : m.kind === "waits" || m.kind === "background" ? "hourglass" : m.kind === "uncommitted" ? "git-commit-horizontal" : m.kind === "plan" ? "list-checks" : m.kind === "working" ? "loader-circle" : m.kind === "failed" ? "circle-alert"
                       : m.kind === "permission" ? "shield-alert" : "message-circle-question")
         font.family: Icons.familyLight
         font.pixelSize: 17
