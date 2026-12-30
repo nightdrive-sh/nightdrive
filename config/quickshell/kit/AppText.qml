@@ -17,10 +17,10 @@ import "WebAddress.js" as WebAddress
 // right click does nothing, as before, and the selection stays.
 // linkTip (a function of a link, its words or ""): a link the pointer rests on gets the kit's Tip under it, as a button
 // does (Tasks: a task's #N its title, #4170).
-// refDone (id => true or false; off by default): an app's own name (a ref: link, #6353) that is done is dimmer, with a
-// check in place of its first character, the # (RefMarks, #6369). The check is drawn over the text, which stays as it
-// was: the name is copied with its #, and no line moves as it changes. What refDone reads is followed, and a text is
-// drawn anew only when one of its own names changes. refPills: each such name on a small pill, done or not.
+// refDone (id => true or false; off by default): an app's own names (ref: links, #6353) are small pills, their # an icon,
+// and one that is done is dimmer with a check for its # (RefMarks, #6369). They are drawn with the text, which stays as
+// it was: a name is copied with its #, and no line moves as it changes. What refDone reads is followed, and a text is
+// drawn anew only when one of its own names changes, what is selected in it kept.
 TextEdit {
     id: t
     required property var c
@@ -58,11 +58,16 @@ TextEdit {
     // The names in it that are done, as one string: a read of the app's data that changes none of them leaves the text be
     readonly property var refIds: refDone ? RefMark.ids(plainHtml) : []
     readonly property string doneIds: refIds.filter(id => refDone(id)).join("\n")
-    property bool refPills: false
-    readonly property int refPad: refPills ? Math.round(font.pixelSize * 0.25) : 0     // a pill's, at each end
+    property string shownDone: ""         // doneIds as the text has them
+    onDoneIdsChanged: {
+        const from = selectionStart, to = selectionEnd
+        shownDone = doneIds                // the text is set anew here, which lets go of the selection
+        if (to > from) select(from, to)
+    }
+    FontMetrics { id: metrics; font: t.font }
 
     // A string of its own, so that the TextEdit is given one only when it differs: it lays out the same one again
-    readonly property string markedHtml: refIds.length ? RefMark.mark(plainHtml, doneIds.split("\n"), c.dim, refPad) : plainHtml
+    readonly property string markedHtml: refIds.length ? RefMark.mark(plainHtml, shownDone.split("\n"), c.dim, font.pixelSize, metrics.advanceWidth("#")) : plainHtml
     text: markedHtml
     textFormat: TextEdit.RichText
     wrapMode: TextEdit.Wrap
@@ -107,7 +112,7 @@ TextEdit {
 
     Loader {
         z: -1               // a pill goes under the words
-        active: t.doneIds !== "" || (t.refPills && t.refIds.length > 0)
+        active: t.refIds.length > 0
         sourceComponent: RefMarks { area: t; done: t.doneIds.split("\n") }
     }
 

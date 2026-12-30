@@ -22,7 +22,6 @@ Rectangle {
     property var linkMenu: null        // the thread's AppLinkMenu, for a right click on a link
     property var refs: null            // the thread's #N pattern (Thread.refs, #4148)
     property var refDone: null         // and which of them are done (Thread.refDone, #6369)
-    property bool refPills: false
     property var tasks: []             // the window's tasks, for a done card's title (MessageText, #4091)
     property int own: 0                // the thread's own task
     // Where the opened ones are kept (Thread.qml: fromOpen, toggleFrom): the ListView drops a row out of sight and
@@ -136,7 +135,6 @@ Rectangle {
         linkMenu: card.linkMenu
         refs: card.refs
         refDone: card.refDone
-        refPills: card.refPills
         tasks: card.tasks
         own: card.own
         onOpenNumber: n => card.openNumber(n)

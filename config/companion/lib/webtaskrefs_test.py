@@ -138,9 +138,9 @@ await there("pm", ".tk-pm .tt-log");
 // Done long ago, asked from the computer, has a check for its #; open and unknown ones none; the text is as it was (#6369)
 const looks = async () => JSON.parse(await ev(`JSON.stringify([...document.querySelector(".tk-pm .msg.claude:last-of-type")
   ? [...document.querySelectorAll(".tk-pm .msg.claude")].at(-1).querySelectorAll(".tp-ref") : []].map(a => ({ text: a.textContent,
-  check: getComputedStyle(a.firstChild, "::before").content !== "none", clear: getComputedStyle(a.firstChild).color === "rgba(0, 0, 0, 0)",
+  check: getComputedStyle(a.firstChild, "::before").content === '"\\ue06c"', clear: getComputedStyle(a.firstChild).color === "rgba(0, 0, 0, 0)",
   wide: a.getBoundingClientRect().width, tall: a.closest("p, li").offsetHeight })))`));
-const checked = (n, on) => until(`(a => a && (getComputedStyle(a.firstChild, "::before").content !== "none") === ${on})([...document.querySelectorAll('.tk-pm .tp-ref[data-number="${n}"]')].at(-1))`);
+const checked = (n, on) => until(`(a => a && (getComputedStyle(a.firstChild, "::before").content === '"\\ue06c"') === ${on})([...document.querySelectorAll('.tk-pm .tp-ref[data-number="${n}"]')].at(-1))`);
 await checked(3900, true);
 out.marks = { first: await looks() };
 await shot("open");
@@ -153,6 +153,11 @@ await shot("done");
 await tick(false);
 await checked(4103, false);
 out.marks.again = await looks();
+out.marks.copied = JSON.parse(await ev(`(() => { const li = [...document.querySelectorAll('.tk-pm .tp-ref[data-number="3900"]')].at(-1).closest("li");
+  getSelection().selectAllChildren(li);
+  const e = new ClipboardEvent("copy", { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+  li.dispatchEvent(e); getSelection().removeAllRanges();
+  return JSON.stringify([e.clipboardData.getData("text/plain").trim(), e.clipboardData.getData("text/html").trim()]); })()`));
 out.pm.again = await ev(`document.querySelector(".tk-app").className`);
 // with the keyboard up, as the PM's page is fitted to it (keyboardpage.js)
 await ev(`(() => { document.documentElement.classList.add("moved"); document.querySelector(".tk-pm textarea").focus(); })()`);
@@ -385,9 +390,10 @@ class PageTest(unittest.TestCase):
         marks = seen["marks"]
         for step, done in (("first", {"#3900"}), ("done", {"#3900", "#4103"}), ("again", {"#3900"})):
             self.assertEqual({m["text"] for m in marks[step] if m["check"]}, done, step)
-            self.assertTrue(all(m["check"] == m["clear"] for m in marks[step]), step)
+            self.assertTrue(all(m["clear"] for m in marks[step]), "the # is under its icon")
             self.assertEqual([(m["text"], m["wide"], m["tall"]) for m in marks[step]],
                              [(m["text"], m["wide"], m["tall"]) for m in marks["first"]], "no line moves")
+        self.assertEqual(marks["copied"], ["#3900 long ago"] * 2)
         look = seen["look"]
         self.assertEqual(look["h"], look["plain"])
         self.assertTrue(look["web"])

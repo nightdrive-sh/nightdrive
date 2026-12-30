@@ -124,10 +124,14 @@ button.tp-pick:active { background: var(--hover); }
    own; laid over the text, so it moves no line */
 .tp-ref { position: relative; color: var(--primary); text-decoration: none; cursor: pointer; }
 .tp-ref::after { content: ""; position: absolute; inset: -6px -8px; }
-/* The # by itself: a done task's is see-through under a check (taskrefdone.js gives it its content), as wide as it was */
-.tp-ref i { position: relative; font-style: normal; }
-.tp-ref i::before { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 500 .85em/1 "lucide";
-                    color: var(--primary); }
+/* In a conversation a pill, the # an icon of the same room as a done task's check (taskrefdone.js): the # itself is
+   see-through, for what is copied. No line grows: an inline box's padding is outside the line's height */
+.tp-ref:not(.tp-note *) { padding: 1px .5em 1px .45em; border-radius: 99px; white-space: nowrap;
+                          background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.tp-ref i { font-style: normal; }
+.tp-ref:not(.tp-note *) i { position: relative; color: transparent; letter-spacing: .4em; }
+.tp-ref:not(.tp-note *) i::before { content: "\e0ef"; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+                                   font: 500 .85em/1 "lucide"; letter-spacing: 0; color: var(--primary); }
 @media (hover: hover) { .tp-ref:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .tp-nonote { text-align: left; color: var(--dim); font-size: var(--fs-text); padding: 6px 0; border-radius: 8px; }
 .tp-inner .tk-row { margin: 2px 0 2px -8px; }

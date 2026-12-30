@@ -5,7 +5,7 @@ plugins/tasks/app/donerefs_test.py`.
 Tasks' Thread runs in Quickshell offscreen over made-up tasks and lines: Claude's reply, your own line and another
 session's message.
 - Done: the number is dim and has a check in place of its #, drawn over the text; open, Ready and unknown numbers have
-  their #, and a number in code is no link. Each link stands on a pill (refPills).
+  their #, and a number in code is no link. Each link is a pill.
 - Marked done, the check comes to the lines already there; opened again, it goes. Only the texts that name the task are
   laid out again: a read of the tasks that changes none leaves every text be.
 - The text itself has no mark, so what is copied has #N; the tip and the click are as they were.
@@ -32,6 +32,7 @@ ShellRoot {
         implicitWidth: 620; implicitHeight: 700
         color: look.bg !== undefined ? look.bg : "#1e1e2e"
         AppLook { id: look }
+        TextEdit { id: probe; visible: false; textFormat: TextEdit.RichText }
         property var opened: []
         property var laid: []           // the texts laid out again since the last step, by their first words
         property var out: ({})
@@ -42,7 +43,7 @@ ShellRoot {
         }
         readonly property var few: [
             { role: "user", kind: "text", text: "Mine: is #1 or #2 done?" },
-            { role: "assistant", kind: "text", text: "Reply: **#1**:n viimeistely, #2, #3 ja #99.\n\n- Odottaa: #5353, sitten #53.\n- Koodi: `#1` ja `#2`" },
+            { role: "assistant", kind: "text", text: "Reply: **#1**:n viimeistely, #2, #3 ja #99.\n\n- Odottaa: #5353, sitten #53.\n- Koodi: `#1` ja `#2`. [Käsin](ref:#2) ja [x](ref:%)" },
             { role: "assistant", kind: "text", text: "Other: only #3 here" },
             { role: "user", kind: "text", text: "Session: #1 landed", from: { kind: "task", task: 3, title: "Task 3" } }
         ]
@@ -69,7 +70,7 @@ ShellRoot {
                     done: x.doneIds, text: all, height: x.implicitHeight, width: x.implicitWidth,
                     pills: !m ? [] : m.spots.map(s => s.id), checks: !m ? [] : m.spots.filter(s => s.done).map(s => s.id),
                     // Each mark's box is its name's: its # at the start, its last digit before the end
-                    fits: !m || m.spots.every(s => x.positionAt(s.x + 1, s.y + s.h / 2) === s.at && s.first > 4
+                    fits: !m || m.spots.every(s => x.positionAt(s.x + 1, s.y + s.h / 2) === s.at
                         && x.positionToRectangle(s.at + s.id.length - 1).x < s.x + s.w)
                 }
             }
@@ -80,8 +81,12 @@ ShellRoot {
         }
         function list() { return w.all(t, k => k.verticalLayoutDirection === ListView.BottomToTop && k.follow !== undefined, [])[0] }
         function middle() {
-            const l = w.list(), i = l.indexAt(1, l.contentY + l.height / 2)
-            return i
+            const l = w.list()
+            for (const at of [0.5, 0.45, 0.55]) {           // between two rows there is none
+                const i = l.indexAt(1, l.contentY + l.height * at)
+                if (i >= 0) return i
+            }
+            return -1
         }
         function topOf(i) { const l = w.list(), r = l.itemAtIndex(i); return r ? Math.round(r.y - l.contentY) : null }
         // The heights a line has over the texts of the long conversation, each once
@@ -99,16 +104,18 @@ ShellRoot {
             () => { w.laid = []; t.tasks = w.made([2]) },
             () => { w.out.same = w.laid; w.laid = []; t.tasks = w.made([1, 2]) },
             () => { w.out.marked = w.seen(); w.out.laid = w.laid; w.laid = [];
-                    const x = w.textOf("Reply"); x.selectAll(); w.out.picked = x.selectedText; x.deselect()
+                    const x = w.textOf("Reply"); x.selectAll(); w.out.picked = x.selectedText
+                    AppSelection.copy(); probe.paste(); w.out.pasted = { text: probe.getText(0, probe.length), html: probe.text }
+                    x.select(3, 9)
                     w.out.tip = x.linkTip("ref:%231"); x.linkActivated("ref:%231") },
             () => { t.tasks = w.made([]) },
-            () => { w.out.none = w.seen(); w.out.opened = w.opened },
+            () => { w.out.kept = w.textOf("Reply").selectedText; w.textOf("Reply").deselect(); w.out.none = w.seen(); w.out.opened = w.opened },
             () => { t.lines = w.many; t.where = "b" },
             () => { const l = w.list(); l.contentY -= 1500; l.follow.scrolled() },
             () => { w.at = w.middle(); w.out.wasOn = w.list().follow.on; w.out.was = w.topOf(w.at); w.out.height = w.list().itemAtIndex(w.at).height
                     t.tasks = w.made([1, 53]) },
             () => { w.out.now = w.topOf(w.at); w.out.after = w.list().itemAtIndex(w.at).height; w.out.manyDone = w.texts()[0].doneIds
-                    w.lh = w.lineHeights(); t.refPills = false },
+                    w.lh = w.lineHeights(); t.refDone = null },
             () => { w.out.lineHeights = { pills: w.lh, flat: w.lineHeights() } },
         ]
         Timer {
@@ -178,6 +185,12 @@ class DoneRefs(unittest.TestCase):
             for what in ("text", "width", "height"):
                 self.assertEqual(self.r["marked"][words][what], self.r["none"][words][what], (words, what))
         self.assertIn("#1:n viimeistely, #2, #3 ja #99.", self.r["picked"])
+        self.assertEqual(self.r["pasted"]["text"].split(), self.r["picked"].split())
+        self.assertNotRegex(self.r["pasted"]["html"], r"transparent|#00000000|letter-spacing")
+        self.assertEqual(len(self.r["kept"]), 6, "what is selected stays so as a mark goes")
+
+    def test_a_link_written_by_hand_is_no_pill(self):
+        self.assertIn("Käsin ja x", self.r["first"]["Reply"]["text"])
 
     def test_the_tip_and_the_click(self):
         self.assertEqual((self.r["tip"], self.r["opened"]), ("Task 1", [1]))

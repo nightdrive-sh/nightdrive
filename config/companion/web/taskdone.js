@@ -7,6 +7,7 @@ import { ask, esc, get, post, toast } from "./api.js";
 import { busyPill } from "./busypill.js";
 import { acting, begin, drop, went, working } from "./taskbusy.js";
 import { icon } from "./icons.js";
+import { load } from "./taskdata.js";
 
 const known = new Map();     // number → done, as the computer said last (or as we made it)
 const waits = new Map();     // number → what its Done asks about first (#4303): files uncommitted, why it waits
@@ -66,6 +67,7 @@ export function taskDoneClick(e, then) {
     if (done) waits.delete(n);
     toast(done ? `#${n} is done in Tasks` : `#${n} is open again`);
     paint(n);
+    load();            // the tasks read now: its #N in the conversation has its check at once (#6369)
     then?.();
   });
   return true;
