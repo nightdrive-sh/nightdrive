@@ -21,6 +21,8 @@ const EMPTY = { "/api/tasks": { tasks: [], lists: [], today: "", version: "e" },
 await cmd("Page.enable");
 await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
   const real = window.fetch, EMPTY = ${JSON.stringify(EMPTY)}, mode = sessionStorage.getItem("mode");
+  // What was kept goes as the next page begins: a slow answer to the last one wrote it again after it was taken away there
+  if (sessionStorage.getItem("forget")) { sessionStorage.removeItem("forget"); ["nightdrive.home.faces", "nightdrive.home.events", "nightdrive.maps"].forEach(k => localStorage.removeItem(k)); }
   // The phone is the app with a player of its own (podcastsdata.js bridge), whose tile has other looks
   if (${+W < 600}) window.nightdrive = { version: 8, podcasts: new Proxy({}, { get: () => () => {} }) };
   const gate = new Promise(r => { window.letGo = r; });
@@ -79,10 +81,10 @@ for (const mode of ["empty", "fail", "slow"]) {
 }
 // (the last state stays kept, as it says which tiles there are)
 await go("on"); await size("4x3");
-await ev(`["nightdrive.home.faces", "nightdrive.home.events", "nightdrive.maps"].forEach(k => localStorage.removeItem(k))`);
+await ev(`sessionStorage.setItem("forget", 1)`);
 await go("off", false); await sleep(600); out.off = await look(); await shot("off");
 await go("on"); await size("4x6");
-await ev(`["nightdrive.home.faces", "nightdrive.home.events", "nightdrive.maps"].forEach(k => localStorage.removeItem(k))`);
+await ev(`sessionStorage.setItem("forget", 1)`);
 await go("off", false); await sleep(600); out.offLarge = await look(); await shot("off-large");
 console.log(JSON.stringify(out));
 process.exit(0);
