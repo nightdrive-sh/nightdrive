@@ -35,7 +35,7 @@ RISKS = (
      r"|^config/quickshell/ClaudeAccess|^config/hypr/scripts/(ask-claude\.d/|terminal-or-claude$|claude-setup$)"),
     ("passwords",
      ("password", "passwd", "secret", "secrets", "keyring", "credential", "credentials", "signin", "pam"),
-     r"^plugins/1password/"),
+     r"^plugins/1password/|^config/hypr/scripts/webapp_passwords\.py$"),
     ("the lock",
      ("lock", "relock", "hyprlock", "lid", "hypridle", "idle"),
      r"^config/greeter/"),

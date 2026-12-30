@@ -8,7 +8,7 @@ Your passwords without opening the 1Password window: the app and its `op` comman
 
 ## Setting up
 
-The installer gets the app from 1Password's own download (its signature checked) and the CLI from 1Password's repository. Then, in 1Password › Settings › Developer, turn on Integrate with 1Password CLI, which the Passwords level needs, and the SSH agent if you like. For Firefox, add the 1Password extension.
+The installer gets the app from 1Password's own download (its signature checked) and the CLI from 1Password's repository. Then, in 1Password › Settings › Developer, turn on Integrate with 1Password CLI, which the Passwords level needs, and the SSH agent if you like. For Firefox, add the 1Password extension. In Brave or Chromium, your [web apps](../../docs/desktop.md#web-apps) get it too.
 
 ## Updating
 

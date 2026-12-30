@@ -181,7 +181,7 @@ class Spelling(base.Home):
 
     def test_login_does_it_before_a_web_app_starts(self):
         text = (HERE / "autostart").read_text()
-        self.assertLess(text.index("webapp-browser\" spelling"), text.index("hl.dsp.exec_cmd"))
+        self.assertLess(text.index("webapp-browser\" prepare"), text.index("hl.dsp.exec_cmd"))
 
 
 def fds(pid):

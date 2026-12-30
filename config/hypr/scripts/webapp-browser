@@ -5,9 +5,10 @@
   webapp-browser profile SLUG PROGRAM   the folder of the web app's profile in that browser, for webapp-add
   webapp-browser config-dir PROGRAM the browser's own folder in ~/.config, for webapp-links
   webapp-browser prepare            each web app's profile made ready for the browser its .desktop file starts:
-                                    see seed_origin() and webapp_spelling.py (webapp-add)
-  webapp-browser spelling [--wait]  spell checking off in the web apps that aren't open (autostart, at login); --wait
-                                    stays for the open ones to close (its own unit: webapp_spelling.py)
+                                    see seed_origin(), webapp_passwords.py and webapp_spelling.py (webapp-add;
+                                    autostart, at login)
+  webapp-browser spelling [--wait]  spell checking off in the web apps that aren't open; --wait stays for the open ones
+                                    to close (its own unit: webapp_spelling.py)
   webapp-browser move [--notify]    every web app's .desktop file rewritten to open in it (default-apps: when the
                                     browser is changed, and refresh, at each update); --notify says so on screen
 
@@ -27,7 +28,7 @@ from importlib.util import module_from_spec, spec_from_loader
 SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True      # no __pycache__ in the repo
 sys.path.insert(0, SCRIPTS)
-import webapp_spelling
+import webapp_passwords, webapp_spelling
 HOME = os.path.expanduser("~")
 APPS = HOME + "/.local/share/applications"
 PROFILES = HOME + "/.local/share/webapps"
@@ -118,8 +119,10 @@ def config_dir(prog):
 
 
 def prepare():
-    for _, _, slug, prog, _ in webapps():
-        seed_origin(prog, profile(slug, prog))
+    profiles = [(prog, config_dir(prog), profile(slug, prog)) for _, _, slug, prog, _ in webapps()]
+    for prog, _, prof in profiles:
+        seed_origin(prog, prof)
+    webapp_passwords.follow_all(profiles)
     spelling()
 
 

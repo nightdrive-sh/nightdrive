@@ -46,8 +46,9 @@ case $1 in
     for _ in $(seq 20); do hyprctl -j version >/dev/null 2>&1 && break; sleep 0.25; done
     d=$HOME/.config/hypr
     bg=$("$d/scripts/background-apps" 2>/dev/null | sed 's/ *=.*//')
-    # Before a web app among them starts: spell checking off in those that were open at the last update
-    timeout 10 "$d/scripts/webapp-browser" spelling >/dev/null 2>&1
+    # Before a web app among them starts: 1Password's extension in or out as in the user's own browser, and spell
+    # checking off in those that were open at the last update
+    timeout 10 "$d/scripts/webapp-browser" prepare >/dev/null 2>&1
     while read -r id; do
       [[ -n $id ]] || continue
       file=$(desktop_file "$id") || continue

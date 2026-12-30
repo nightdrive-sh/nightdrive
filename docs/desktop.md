@@ -52,6 +52,11 @@ Launcher › System › Install › Webapp makes any site an app window. System 
 - Its notifications have the web app's own name and icon.
 - Spell checking is off, as Chromium has no dictionary for every language (Finnish, for one). Turn it on in the web app:
   right-click a text field › Spell check; the choice stays.
+- 1Password fills logins in them when your own Brave or Chromium has its extension and the 1Password app is installed:
+  each gets the extension at its next start (from the Chrome Web Store, which keeps it up to date) and it uses the app's
+  sign-in. Pick the login from the field itself: an app window has no toolbar, so the extension's button and Ctrl+Shift+X
+  aren't there. It takes about 140 MB of memory for each open web app. Remove it from your own browser and it leaves
+  them too. Not in Chrome, Edge or Vivaldi.
 - A link to another site opens in your default browser. A window of the app's own site (Slack's sign-in to another
   workspace) stays an app window. Not in Chrome, which doesn't load the extension this takes.
 - A page that tries to open Slack's, Zoom's or Teams' desktop app, which have no Linux version here, gets a notification

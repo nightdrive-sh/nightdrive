@@ -111,7 +111,8 @@ StartupWMClass=$(wmclass "$url" "$browser")
 Categories=Network;
 DESK
 
-# Its profile, before its first start: spell checking off (webapp_spelling.py), Brave Origin's question answered
+# Its profile, before its first start: spell checking off (webapp_spelling.py), Brave Origin's question answered,
+# 1Password's extension if the browser has it (webapp_passwords.py)
 "$(dirname "$0")/webapp-browser" prepare || true
 "$(dirname "$0")/webapp-links" setup >/dev/null
 update-desktop-database "$apps" 2>/dev/null || true
