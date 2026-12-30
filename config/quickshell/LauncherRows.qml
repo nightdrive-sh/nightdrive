@@ -75,6 +75,8 @@ Item {
             const item = list.itemAtIndex(anchor.index)
             if (item) list.contentY = item.y - anchor.offset
             list.returnToBounds()
+            // The selected row moved among those in sight (Ctrl+↑ ↓): it stays in sight, as far as it went
+            if (anchor.carried) list.positionViewAtIndex(to, ListView.Contain)
         } else {
             list.positionViewAtBeginning()
             if (!first && to >= 0) list.positionViewAtIndex(to, ListView.Contain)
@@ -85,24 +87,32 @@ Item {
         L.leaveField()
     }
 
-    // The row the view is held by: the selected one while it is in sight, else the first in sight that stays
+    // The row the view is held by: the selected one while it is in sight, else the first in sight that stays. Nor the
+    // selected one when it is what moved past the others: they would seem to move, and it to stand still
     function anchorRow(old, at) {
         const seen = []
+        let own = -1
         for (let k = 0; k < old.length; k++) {
             const item = list.itemAtIndex(k)
             if (!item || at[old[k].rowKey] === undefined) continue
             const offset = item.y - list.contentY
             if (offset + item.height <= 0 || offset >= list.height) continue
-            const row = { index: at[old[k].rowKey], offset: offset }
-            if (k === list.currentIndex) return row
-            seen.push(row)
+            if (k === list.currentIndex) own = seen.length
+            seen.push({ index: at[old[k].rowKey], offset: offset, carried: false })
         }
-        return seen.length ? seen[0] : null
+        if (own < 0) return seen.length ? seen[0] : null
+        const row = seen[own]
+        if (seen.every((r, k) => k === own || (k < own) === (r.index < row.index))) return row
+        const other = seen[own === 0 ? 1 : 0]
+        other.carried = true
+        return other
     }
 
     // Which row is at the top of what is in sight, by its key, and how far down it starts (automated testing: rows() over IPC)
     function view() {
-        const i = list.indexAt(1, list.contentY + 1), item = list.itemAtIndex(i)
+        let i = list.indexAt(1, list.contentY)
+        if (i < 0) i = list.indexAt(1, list.contentY + list.spacing + 1)      // between two rows
+        const item = list.itemAtIndex(i)
         return item ? { top: rows[i].rowKey, offset: Math.round(item.y - list.contentY) } : {}
     }
 

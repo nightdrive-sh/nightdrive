@@ -183,7 +183,7 @@ there and opened with `nightdrive demo NAME` (`docs/demos/README.md`); the PM as
   `MenuRow`, section titles `MenuSection`, hint and error lines `MenuNote`, colours `Theme.*`.
 - *Launcher level:* a page or group of pages goes in its own `quickshell/<Name>Levels.qml` (copy `BehaviourLevels.qml`:
   `levels`, `titles`, `parents`, `items`, `activate`, `footer`, `entered`; optional keys: `extCtrl`, `extDelete`, `extMove` there),
-  listed in `qmldir` and in `exts` in `Launcher.qml`; the row that opens it goes in `rootItems`/`statics` there.
+  listed in `qmldir` and in `exts` in `Launcher.qml`; the row that opens it goes in `rootItems`/`statics` there. Give a row whose name changes an `id` or `key`: `LauncherRows.qml` keeps the selection on it through every change by that, so a level does nothing about the selection itself (#6380).
 - *Settings page* (Settings' window, `config/settings`): its rows (name, icon, search words) in `pages/<id>.json`, what they
   show and change in `<Name>Page.qml` (the kinds of control: `SettingsPage.qml`: a switch, a choice, a slider, a text or
   password to write, a value to copy, a page whose rows act, open further or are removed, a command in a terminal …), listed in `Moved.qml`; a

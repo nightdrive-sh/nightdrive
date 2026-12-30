@@ -91,6 +91,11 @@ ShellRoot {
         middle(); fake.given = many(0, 40).filter(r => r.name !== "R20"); say("gone", at() + " " + view())
         middle(); fake.given = many(0, 20); say("rest", at())
         middle(); fake.given = [row(30)].concat(many(0, 30), many(31, 40)); say("moved", at() + " " + view())
+        const swap = (r, a, b) => { [r[a], r[b]] = [r[b], r[a]]; return r }
+        middle(); fake.given = swap(many(0, 40), 20, 21); say("carried", at() + " " + list.currentIndex + " " + view())
+        for (let n = 21; n < 30; n++) fake.given = swap(fake.given.slice(), n, n + 1)
+        list.forceLayout(); const c = list.itemAtIndex(30)
+        say("carriedfar", at() + " " + list.currentIndex + " in sight " + (c.y >= list.contentY && c.y + c.height <= list.contentY + list.height))
         middle(); list.currentIndex = 2; list.positionViewAtIndex(18, ListView.Beginning); fake.given = many(-3, 40); say("scrolled", at() + " " + view())
         // A renamed row that has an id is the same row
         fake.given = [row(0), { kind: "d", id: 7, name: "off" }, row(1)]; list.currentIndex = 1
@@ -226,7 +231,7 @@ class LauncherRowsKeep(unittest.TestCase):
     def test_the_selection_and_the_view_stay(self):
         self.says(middle="R20 nav:t18:R18@-7", same="R20 nav:t18:R18@-7 made 0", changed="R20 nav:t18:R18@-7 made 0 shows on",
                   above="R20 nav:t18:R18@-7", fewer="R20 nav:t18:R18@-7", moved="R20 nav:t18:R18@-7",
-                  scrolled="R2 nav:t18:R18@0", renamed="on", twins="R2 5")
+                  scrolled="R2 nav:t18:R18@0", renamed="on", carried="R20 21 nav:t18:R18@-7", carriedfar="R20 30 in sight true", twins="R2 5")
 
     def test_a_row_that_is_gone_gives_the_nearest(self):
         self.says(gone="R21 nav:t18:R18@-7", rest="R19")
