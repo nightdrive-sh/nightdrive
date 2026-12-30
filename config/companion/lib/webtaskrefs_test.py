@@ -135,6 +135,24 @@ if (!await ev(`!!document.querySelector(".tk-pmbtn").getClientRects().length`)) 
 await until(`!!document.querySelector(".tk-pmbtn").getClientRects().length`);
 await ev(`document.querySelector(".tk-pmbtn").click()`);
 await there("pm", ".tk-pm .tt-log");
+// Done long ago, asked from the computer, has a check for its #; open and unknown ones none; the text is as it was (#6369)
+const looks = async () => JSON.parse(await ev(`JSON.stringify([...document.querySelector(".tk-pm .msg.claude:last-of-type")
+  ? [...document.querySelectorAll(".tk-pm .msg.claude")].at(-1).querySelectorAll(".tp-ref") : []].map(a => ({ text: a.textContent,
+  check: getComputedStyle(a.firstChild, "::before").content !== "none", clear: getComputedStyle(a.firstChild).color === "rgba(0, 0, 0, 0)",
+  wide: a.getBoundingClientRect().width, tall: a.closest("p, li").offsetHeight })))`));
+const checked = (n, on) => until(`(a => a && (getComputedStyle(a.firstChild, "::before").content !== "none") === ${on})([...document.querySelectorAll('.tk-pm .tp-ref[data-number="${n}"]')].at(-1))`);
+await checked(3900, true);
+out.marks = { first: await looks() };
+await shot("open");
+const uid = await ev(`fetch("/api/tasks/4103").then(r => r.json()).then(t => t.row.uid)`);
+const tick = done => ev(`import("/taskdata.js").then(m => m.edit("${uid}", { done: ${done} }))`);
+await tick(true);
+await checked(4103, true);
+out.marks.done = await looks();
+await shot("done");
+await tick(false);
+await checked(4103, false);
+out.marks.again = await looks();
 out.pm.again = await ev(`document.querySelector(".tk-app").className`);
 // with the keyboard up, as the PM's page is fitted to it (keyboardpage.js)
 await ev(`(() => { document.documentElement.classList.add("moved"); document.querySelector(".tk-pm textarea").focus(); })()`);
@@ -254,7 +272,7 @@ class RuleTest(unittest.TestCase):
                                text=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.html = json.loads(p.stdout)
-        return [[re.findall(r'data-number="(\d+)">#\1</a>', h) for h in both] for both in self.html]
+        return [[re.findall(r'data-number="(\d+)"><i>#</i>\1</a>', h) for h in both] for both in self.html]
 
     def test_what_is_a_link(self):
         for text in ("See #6051.", "(#6051): x", "**#6051**", "- #6051", "\"#6051\"", "| a |\n| --- |\n| #6051 |", "# On #6051"):
@@ -364,6 +382,12 @@ class PageTest(unittest.TestCase):
         self.assertTrue(seen["session"]["home"], seen["session"])
         self.assertEqual(seen["old"], "Nightdrive PM")
         self.assertEqual(seen["none"], {"toast": True, "paged": False})
+        marks = seen["marks"]
+        for step, done in (("first", {"#3900"}), ("done", {"#3900", "#4103"}), ("again", {"#3900"})):
+            self.assertEqual({m["text"] for m in marks[step] if m["check"]}, done, step)
+            self.assertTrue(all(m["check"] == m["clear"] for m in marks[step]), step)
+            self.assertEqual([(m["text"], m["wide"], m["tall"]) for m in marks[step]],
+                             [(m["text"], m["wide"], m["tall"]) for m in marks["first"]], "no line moves")
         look = seen["look"]
         self.assertEqual(look["h"], look["plain"])
         self.assertTrue(look["web"])

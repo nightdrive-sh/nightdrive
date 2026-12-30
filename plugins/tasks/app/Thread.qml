@@ -26,6 +26,25 @@ ClaudeThread {
     refs: TaskNumber.PATTERN
     // and the pointer resting on one shows the task's title (#4170), in your lines; the replies' MessageText its own
     refTip: id => (thread.tasks.find(t => t.number === +id.slice(1)) || {}).title || ""
+    // One marked done by the user is dimmer, a check in place of its # (AppText.refDone, #6369), so nobody opens it to see whether it
+    // is; Ready, which waits for the user's look, isn't done. The window's tasks have every done one, however old; one
+    // not among them (deleted, or not read yet) has no mark
+    property var refDone: id => false
+    property bool refPills: true
+    // A new function only when a task was done or opened again: the rows look at their numbers again then (ClaudeSaid),
+    // not at each read of the tasks
+    property string doneNumbers: ""
+    function readDone() {
+        const now = tasks.filter(t => t.done && t.number).map(t => "#" + t.number)
+        const key = now.slice().sort().join(" ")
+        if (key === doneNumbers) return
+        doneNumbers = key
+        const set = {}
+        for (const id of now) set[id] = true
+        refDone = id => set[id] === true
+    }
+    onTasksChanged: readDone()
+    Component.onCompleted: readDone()
     onOpenRef: id => openNumber(parseInt(id.slice(1)))
     // Another session's messages opened whole (SessionMessage.key, #4415): kept here, as the view makes a row again
     // once it scrolls back into sight
@@ -62,6 +81,8 @@ ClaudeThread {
         MessageText {
             c: thread.c
             refs: thread.refs
+            refDone: thread.refDone
+            refPills: thread.refPills
             tasks: thread.tasks
             own: thread.own
             onOpenNumber: n => thread.openNumber(n)
@@ -95,6 +116,8 @@ ClaudeThread {
             c: thread.c
             keep: thread
             refs: thread.refs
+            refDone: thread.refDone
+            refPills: thread.refPills
             tasks: thread.tasks
             own: thread.own
             onOpenNumber: n => thread.openNumber(n)

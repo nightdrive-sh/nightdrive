@@ -11,7 +11,8 @@ import "CodeBlock.js" as CodeBlock
 // refs (a RegExp with the g flag, its first group the id) makes what it matches a link outside code, and a click on one
 // openRef(id): for an app's own names in a reply (a draft's id in Story, #4118; a task's #N in Tasks, #4148). Not inside
 // code, a link or an address (Markdown.refLinks). A right click on one copies its id (AppLinkMenu). refTip (id => its
-// words) gives one a tip when the pointer rests on it: a task's title in Tasks (#4170).
+// words) gives one a tip when the pointer rests on it: a task's title in Tasks (#4170). refDone (id => true or false)
+// marks one that is done, dimmer and with a check for its # (AppText.refDone, refPills): a task done in Tasks (#6369).
 Column {
     id: root
     required property var c
@@ -20,6 +21,8 @@ Column {
     property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
     property var refs: null
     property var refTip: null
+    property var refDone: null
+    property bool refPills: false
     // Only refs are links: a web or mail address is text, shown whole (Mail's Claude, #5133: Markdown.refsOnly)
     property bool refsOnly: false
     // How a code block's lines wrap: anywhere by default, as code has long words; a command (Tasks' Yours to do,
@@ -81,6 +84,8 @@ Column {
                 font.pixelSize: root.textSize
                 linkMenu: root.linkMenu
                 linkTip: root.refTip ? root.tip : null
+                refDone: root.refDone
+                refPills: root.refPills
                 onLinkActivated: link => root.open(link)
             }
             Rectangle {

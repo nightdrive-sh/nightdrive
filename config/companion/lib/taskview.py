@@ -150,6 +150,9 @@ def shown(tasks, now):
     return out
 
 
+DONE_OF_MAX = 200       # numbers asked at once (web/taskrefdone.js MOST)
+
+
 class Files:
     """Tasks' files, read when they change"""
 
@@ -220,6 +223,14 @@ class Files:
             return None
         inside = [t["done"] for t in tasks if t["parent"] == mine["uid"]]
         return dict(mine, inner={"open": inside.count(False), "done": inside.count(True)})
+
+    def done_of(self, numbers):
+        """{number: whether it is done} of those a task has, however long ago it was done (a #N's check, #6369)"""
+        want = {n for n in numbers[:DONE_OF_MAX] if n.isascii() and n.isdigit()}
+        self.read()
+        with self.lock:
+            tasks = [t for _, t in self.parsed.values() if t]
+        return {str(t["number"]): bool(t["done"]) for t in tasks if t["number"] and str(t["number"]) in want}
 
     def one(self, uid):
         lst, _, task = store.find(uid)

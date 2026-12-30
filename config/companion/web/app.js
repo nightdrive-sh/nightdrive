@@ -11,6 +11,7 @@ import "./dictate.js";
 import "./actions.js";
 import "./mic.js";
 import "./tasks.js";
+import "./taskrefdone.js";
 import "./card.js";
 import { needCount } from "./home.js";
 import "./askfab.js";

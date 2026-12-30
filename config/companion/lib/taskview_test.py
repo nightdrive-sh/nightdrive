@@ -119,6 +119,12 @@ class Read(unittest.TestCase):
         (self.root / "home/icon").write_text("<b>x</b>")
         self.assertEqual(self.files.read(now=self.now)["lists"][0]["icon"], "")
 
+    def test_done_of_numbers(self):
+        """However long ago it was done; a number no task has, and what is no number, are left out (#6369)"""
+        write(self.root / "home/e.ics", "SUMMARY:Long ago", "STATUS:COMPLETED", "COMPLETED:20250101T100000Z",
+              "X-NIGHTDRIVE-NUMBER:3900", uid="e")
+        self.assertEqual(self.files.done_of(["12", "3900", "99", "x", "", "²"]), {"12": False, "3900": True})
+
     def test_same_until_a_file_changes(self):
         first = self.files.read(now=self.now)
         self.assertEqual(self.files.read(first["version"]), {"version": first["version"], "same": True})

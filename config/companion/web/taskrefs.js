@@ -10,6 +10,12 @@ const Rule = await import("./shared/TaskNumber.js").catch(() => null);
 // Tags, an escaped character (&#39; is no number) and an address: left as they are
 const SKIP = /(<[^>]+>|&#?\w+;|https?:\/\/[^\s<]+)/i;
 
+// Each number made a link, for taskrefdone.js, which marks the done ones (#6369); those from before it listened too
+const seen = new Set();
+let tell = null;
+export function onSeen(fn) { tell = fn; for (const n of seen) fn(n); }
+function saw(n) { seen.add(n); tell?.(n); }
+
 // html: text already escaped, or markdown()'s. Its numbers as links, outside code, links and buttons
 export function linked(html) {
   if (!Rule) return html;
@@ -20,8 +26,10 @@ export function linked(html) {
       else if (/^<\/(a|code|pre|button)>/.test(part)) inside = Math.max(0, inside - 1);
       return part;
     }
-    return inside ? part : part.replace(Rule.PATTERN, all =>
-      `<a class="tp-ref" role="link" tabindex="0" data-number="${all.slice(1)}">${all}</a>`);
+    return inside ? part : part.replace(Rule.PATTERN, all => {
+      saw(Number(all.slice(1)));
+      return `<a class="tp-ref" role="link" tabindex="0" data-number="${all.slice(1)}"><i>#</i>${all.slice(1)}</a>`;
+    });
   }).join("");
 }
 

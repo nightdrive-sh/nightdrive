@@ -11,6 +11,8 @@ Column {
     property string text: ""
     property var linkMenu: null        // the thread's AppLinkMenu: a right click on a link opens it (#4085)
     property var refs: null            // the thread's #N pattern (Thread.refs, #4148): a click opens the task
+    property var refDone: null         // id => whether that task is done, marked so (Thread.refDone, #6369)
+    property bool refPills: false      // each #N on a pill
     property var tasks: []             // the window's tasks: the done card's title
     property int own: 0                // the thread's own task: its done card is only Done · #N
     signal openNumber(int n)           // the done card or a #N clicked
@@ -31,6 +33,8 @@ Column {
         refs: root.refs
         // A #N's title under it when the pointer rests on it: a number alone told nothing (#4170)
         refTip: id => (root.tasks.find(t => t.number === +id.slice(1)) || {}).title || ""
+        refDone: root.refDone
+        refPills: root.refPills
         onOpenRef: id => root.openNumber(parseInt(id.slice(1)))
     }
     DoneCard {

@@ -215,6 +215,10 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
                 return self._send(200, dict(got, thread=self.state.named.lines("pm:" + ref, got["thread"])))
             except (ValueError, OSError, subprocess.SubprocessError) as e:
                 return self._send(404, {"error": str(e)})
+        if parts == ["api", "tasks", "done"] and self.state.taskview:
+            # which of the numbers in a conversation are done, those the view's answer leaves out too (#6369)
+            asked = (parse_qs(self.path.partition("?")[2]).get("n") or [""])[0]
+            return self._send(200, {"done": self.state.taskview.done_of(asked.split(","))})
         if len(parts) == 3 and parts[:2] == ["api", "tasks"]:
             # a task's number and whether it is done, for its Done button (a run's view, an Inbox message's #N)
             try:

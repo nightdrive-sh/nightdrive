@@ -66,7 +66,7 @@ ask first, then write the plan into the task's note for you to accept.
 What shows in it:
 
 - A reply whose last line is exactly `✅ Valmis: #N` (how a finished turn ends) shows that line as a card: *Ready to review · #N* (the task's status after Claude's done; Done stays yours), or *Plan ready · #N* for a plan. In another thread (the PM's) the card has the task's title, and a click opens it.
-- A task's number (`#42`) is a link: a click opens the task, a right click copies `#42`, and the pointer resting on it shows the task's title (in the note, ⌘ and a click opens it).
+- A task's number (`#42`) is a link: a click opens the task, a right click copies `#42`, and the pointer resting on it shows the task's title (in the note, ⌘ and a click opens it). In a conversation, here and in Companion, a task you have marked done has a check in place of the `#` and is dimmer; copied, it is `#42` as ever.
 - A right click on a link: Open Link or Copy URL (an email link: New Message or Copy Email Address).
 - Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it. A click shows one big over the screen (← → through the others, Esc closes).
 

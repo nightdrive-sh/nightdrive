@@ -124,6 +124,10 @@ button.tp-pick:active { background: var(--hover); }
    own; laid over the text, so it moves no line */
 .tp-ref { position: relative; color: var(--primary); text-decoration: none; cursor: pointer; }
 .tp-ref::after { content: ""; position: absolute; inset: -6px -8px; }
+/* The # by itself: a done task's is see-through under a check (taskrefdone.js gives it its content), as wide as it was */
+.tp-ref i { position: relative; font-style: normal; }
+.tp-ref i::before { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 500 .85em/1 "lucide";
+                    color: var(--primary); }
 @media (hover: hover) { .tp-ref:hover { text-decoration: underline; text-underline-offset: 3px; } }
 .tp-nonote { text-align: left; color: var(--dim); font-size: var(--fs-text); padding: 6px 0; border-radius: 8px; }
 .tp-inner .tk-row { margin: 2px 0 2px -8px; }

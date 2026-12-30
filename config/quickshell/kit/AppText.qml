@@ -1,5 +1,6 @@
 import QtQuick
 import "LineHeight.js" as LineHeight
+import "RefMark.js" as RefMark
 import "WebAddress.js" as WebAddress
 
 // A read-only text that can be selected with the mouse and copied (⌘C through AppSelection), in place of a Text:
@@ -16,6 +17,10 @@ import "WebAddress.js" as WebAddress
 // right click does nothing, as before, and the selection stays.
 // linkTip (a function of a link, its words or ""): a link the pointer rests on gets the kit's Tip under it, as a button
 // does (Tasks: a task's #N its title, #4170).
+// refDone (id => true or false; off by default): an app's own name (a ref: link, #6353) that is done is dimmer, with a
+// check in place of its first character, the # (RefMarks, #6369). The check is drawn over the text, which stays as it
+// was: the name is copied with its #, and no line moves as it changes. What refDone reads is followed, and a text is
+// drawn anew only when one of its own names changes. refPills: each such name on a small pill, done or not.
 TextEdit {
     id: t
     required property var c
@@ -27,6 +32,8 @@ TextEdit {
     property var linkMenu: null           // an AppLinkMenu for a right click on a link
     property var refs: null               // plain text: a RegExp of an app's own names, made ref: links (ClaudeReply)
     property var linkTip: null            // link => the words of its tip, "" for none
+
+    property var refDone: null            // id => whether the app's own name is done, marked so
 
     readonly property string css: LineHeight.css(lineHeight)
     function escaped(s) {
@@ -47,7 +54,16 @@ TextEdit {
     // Into each paragraph's and item's own style, or a style of its own (LineHeight.js, shared with Mail and Inbox)
     function styled(html) { return LineHeight.styled(html, lineHeight) }
 
-    text: rich ? styled(content) : "<p style=\"white-space:pre-wrap;" + css + "\">" + (links || refs ? linked(content) : escaped(content)).replace(/\n/g, "<br>") + "</p>"
+    readonly property string plainHtml: rich ? styled(content) : "<p style=\"white-space:pre-wrap;" + css + "\">" + (links || refs ? linked(content) : escaped(content)).replace(/\n/g, "<br>") + "</p>"
+    // The names in it that are done, as one string: a read of the app's data that changes none of them leaves the text be
+    readonly property var refIds: refDone ? RefMark.ids(plainHtml) : []
+    readonly property string doneIds: refIds.filter(id => refDone(id)).join("\n")
+    property bool refPills: false
+    readonly property int refPad: refPills ? Math.round(font.pixelSize * 0.25) : 0     // a pill's, at each end
+
+    // A string of its own, so that the TextEdit is given one only when it differs: it lays out the same one again
+    readonly property string markedHtml: refIds.length ? RefMark.mark(plainHtml, doneIds.split("\n"), c.dim, refPad) : plainHtml
+    text: markedHtml
     textFormat: TextEdit.RichText
     wrapMode: TextEdit.Wrap
     readOnly: true
@@ -87,6 +103,12 @@ TextEdit {
         id: tip
         active: t.linkTip !== null
         sourceComponent: Tip { c: t.c; maxWidth: 420; hovered: t.hoveredLink !== "" }
+    }
+
+    Loader {
+        z: -1               // a pill goes under the words
+        active: t.doneIds !== "" || (t.refPills && t.refIds.length > 0)
+        sourceComponent: RefMarks { area: t; done: t.doneIds.split("\n") }
     }
 
     // TextEdit activates a link only when the release finds no selection, and with selectByMouse the press itself
