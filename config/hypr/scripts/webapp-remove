@@ -39,7 +39,8 @@ fi
 icon=$(sed -n 's/^Icon=//p' "$desktop" | head -1)
 [[ $icon == "$icons"/* ]] && rm -f "$icon"   # only the one webapp-add saved, not a theme icon
 rm -f "$desktop"
-rm -rf "$profile"
+# Again if a file came in meanwhile: the browser's end also wakes the one that turns spell checking off (webapp_spelling.py)
+rm -rf "$profile" 2>/dev/null || { sleep 0.5; rm -rf "$profile"; }
 
 # Login apps and Hyper keys that pointed to it
 "$scripts/autostart" remove "webapp-$slug.desktop" || true

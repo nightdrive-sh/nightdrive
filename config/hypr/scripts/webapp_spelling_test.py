@@ -9,11 +9,13 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parents[1] / "quickshell/kit")]
 from waituntil import until  # noqa: E402
 import webapp_browser_test as base  # noqa: E402
+import webapp_spelling  # noqa: E402
 
 DEAD = "--disable-spell-checking"
 
@@ -51,6 +53,8 @@ class Spelling(base.Home):
     def close(self, p):
         if p.stdin and not p.stdin.closed:
             p.stdin.close()
+        if p.stdout:
+            p.stdout.close()
         p.wait()
 
     def value(self, path=None):
@@ -116,6 +120,46 @@ class Spelling(base.Home):
         self.close(p)
         self.assertEqual(waiter.wait(60), 0)
         self.assertEqual(json.loads(path.read_text()), {"a": 2, "browser": {"enable_spellchecking": False}})
+
+    def test_one_that_quits_has_no_lock_but_still_writes(self):
+        path = self.installed({})
+        p = self.browser_open()
+        (self.prof / "SingletonLock").unlink()                  # Chromium's order: the lock, the settings, the end
+        self.run_script("webapp-browser", "spelling")
+        self.assertIsNone(self.value())
+        self.close(p)
+        self.run_script("webapp-browser", "spelling")
+        self.assertIs(self.value(path), False)
+
+    def test_settings_written_meanwhile_are_not_written_over(self):
+        path = self.installed({"a": "old"})
+        looks = []
+
+        def quits_between(prof):
+            looks.append(prof)
+            if len(looks) == 2:
+                new = path.with_name("new")
+                new.write_text('{"a": "new"}')
+                new.replace(path)
+            return 0
+        with mock.patch.object(webapp_spelling, "running", quits_between):
+            self.assertFalse(webapp_spelling.turn_off(str(self.prof)))
+            self.assertEqual(json.loads(path.read_text()), {"a": "new"})
+            self.assertTrue(webapp_spelling.turn_off(str(self.prof)))
+        self.assertEqual(json.loads(path.read_text()), {"a": "new", "browser": {"enable_spellchecking": False}})
+        self.assertEqual([f.name for f in path.parent.iterdir()], ["Preferences"])
+
+    def test_the_command_line_as_brave_and_as_chromium_have_it(self):
+        self.installed({})
+        arg = f"--user-data-dir={self.prof}"
+        for args, open_ in (([arg], True), ([f"--headless {arg} --x"], True), ([arg + "-beta"], False), ([arg + "/x"], False)):
+            with self.subTest(args):
+                p = subprocess.Popen([sys.executable, "-c", "import sys; print(flush=True); sys.stdin.read()", *args],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                self.addCleanup(self.close, p)
+                p.stdout.readline()
+                self.assertEqual(webapp_spelling.running(str(self.prof)), p.pid if open_ else 0)
+                self.close(p)
 
     def test_one_open_doesnt_hold_up_the_others(self):
         other = self.installed({}, "Teams")
