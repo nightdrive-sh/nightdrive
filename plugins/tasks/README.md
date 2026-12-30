@@ -217,7 +217,7 @@ computers, and [Companion](../../docs/companion.md) has it on your phone, where 
 
 ### Needs you
 
-The sidebar has *Needs you*, what needs you now:
+The sidebar has *Needs you*, its count on a coloured pill, what needs you now:
 
 - Claude asking (a done task's session too).
 - A reply, a finish or a turn that broke off you haven't read (opening the task reads a reply).

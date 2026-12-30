@@ -150,6 +150,7 @@ AppSidebar {
                 quiet: entry.modelData.kind === "archived"
                 count: entry.modelData.count === 0 ? "" : entry.modelData.count
                 countColor: entry.modelData.kind === "needs" ? side.c.primary : side.c.faint
+                countPill: entry.modelData.kind === "needs"
                 opacity: entry.index === side.pinFrom ? 0.45 : 1
                 // A project's own colour (#3882), picked or not: it tells the projects apart at a glance
                 glyphColor: entry.modelData.tint ? entry.modelData.tint

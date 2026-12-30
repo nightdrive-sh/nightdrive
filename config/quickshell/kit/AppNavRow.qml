@@ -13,6 +13,10 @@ Rectangle {
     property string label
     property string count: ""
     property color countColor: c.faint
+    // The count on a pill of countColor (Tasks' Needs you, #6353), for the one row that asks for the user; none at 0 or "".
+    // Its figures stay on the other counts' right edge: the pill reaches past them into the row's margin.
+    property bool countPill: false
+    readonly property bool pillShown: countPill && countGlyph === "" && count !== "" && count !== "0"
     property string countGlyph: ""      // an icon in the count's place, in its colour (Studio's mute and solo)
     property real countInset: 0         // room right of the count for a mark of the app's own (Studio's hidden eye)
     // Room after the name for a small mark of the app's own (Notes' robot): a long name is cut before it. The mark's left
@@ -74,11 +78,17 @@ Rectangle {
         id: labelText
         textFormat: Text.PlainText
         anchors.left: glyphText.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
-        anchors.right: countText.left; anchors.rightMargin: (root.count === "" && root.countGlyph === "" ? 0 : 8) + root.labelInset
+        anchors.right: countText.left; anchors.rightMargin: (root.count === "" && root.countGlyph === "" ? 0 : 8) + (root.pillShown ? 7 : 0) + root.labelInset
         elide: Text.ElideRight
         text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.text
         font.weight: root.selected ? Theme.weight.demibold : Theme.weight.normal
         color: root.selected ? root.c.title : root.quiet ? root.c.dim : root.c.text
+    }
+    Rectangle {
+        visible: root.pillShown
+        anchors.centerIn: countText
+        width: Math.max(height, countText.width + 14); height: 20; radius: height / 2
+        color: root.countColor
     }
     Text {
         id: countText
@@ -88,6 +98,7 @@ Rectangle {
         font.family: root.countGlyph !== "" ? Icons.familyLight : root.c.font
         font.pixelSize: root.countGlyph !== "" ? 15 : Theme.size.small
         font.features: { "tnum": 1 }        // figures of one width, so counts line up down the column
-        color: root.countColor
+        font.weight: root.pillShown ? Theme.weight.bold : Font.Normal
+        color: root.pillShown ? root.c.solid : root.countColor
     }
 }
