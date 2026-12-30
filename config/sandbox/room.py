@@ -3,7 +3,9 @@
 
 Each is a Hyprland and a KWin on the GPU, and seven had been left up for hours when it hung (#5958). So at MOST are up at
 once, and one more says which has been idle the longest, for whoever starts it to look at and remove: it may be
-another session's, so none is removed here. A container already up under NAME is replaced, so it isn't counted.
+another session's, so none is removed here. On an M5 one starts only when the GPU has the queues for it and the desktop's
+own besides (gpu_queues.py, #6360), which may be fewer than MOST. A container already up under NAME is replaced, so it
+isn't counted.
 
 CI's container has no GPU (#6359), so it has a limit of its own, TESTS_MOST, for the load, and neither counts in the
 other's: idle sandboxes, up for as long as their sessions work, would keep the tests waiting. It ends by itself with its
@@ -15,6 +17,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "hypr", "scripts"))
+import gpu_queues  # noqa: E402
 import gpu_turn  # noqa: E402
 
 IMAGE = "nightdrive-sandbox"
@@ -85,17 +88,29 @@ def full_of_tests():
 
 def full(name):
     """Why NAME can't start, or ""."""
-    boxes = []
+    boxes, again = [], False
     form = "\t".join(("{{.Names}}", "{{.StartedAt}}", *(f'{{{{.Label "{x}"}}}}' for x in ("nightdrive.repo", "nightdrive.sandbox", TESTS))))
     # A frozen one too (a soak's, between its cycles), which `ps` alone leaves out: it is back on the GPU in a moment
     up = ("-a", "--filter", "status=running", "--filter", "status=paused")
     for line in listed(form, *up, "--filter", f"name=^{IMAGE}"):
         n, started, repo, box, tests = (line.split("\t") + [""] * 4)[:5]
+        again = again or n == name
         if n and n != name and tests != "1":
             boxes.append((used(n, float(started) if started.isdigit() else 0), n, repo, box))
-    if len(boxes) < MOST:
-        return ""
-    said = f"{len(boxes)} sandboxes are up, and this Mac's GPU takes {MOST} at most (docs/sandbox.md › The GPU's turn)."
+    if len(boxes) >= MOST:
+        said = f"{len(boxes)} sandboxes are up, and this Mac's GPU takes {MOST} at most (docs/sandbox.md › The GPU's turn)."
+    else:
+        now = gpu_queues.taken(gpu_turn.fake("queues"))
+        if now and again:       # its own go before it takes new ones
+            own = min(gpu_queues.STARTING, now[1])
+            now = now[0] - own, now[1] - own
+        # Two started in the same second on 30.12.2026: one that is up but hasn't opened its queues yet counts too
+        coming = max(0, len(boxes) * gpu_queues.STARTING - now[1]) if now else 0
+        if not (why := gpu_queues.short(gpu_queues.SANDBOX, now, coming)):
+            return ""
+        said = f"{why} (docs/sandbox.md › The GPU's turn)."
+        if not boxes:
+            return f"{said}\nNo sandbox is up: it is the open programs that have them (nightdrive gpu)"
     for last, n, repo, box in sorted(boxes):
         if time.time() - last < IDLE or tried(repo) or busy(n):
             continue

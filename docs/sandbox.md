@@ -210,6 +210,9 @@ whom they wait for. On other computers nothing changes.
 - `sandbox crash`, `sandbox soak`, `games check` and `verify`'s tests also wait while the load is over the number of cores.
 - After half an hour without a turn they give up. Exit code 5 (`verify` lists it as a finding).
 - Three sandboxes are up at most. A fourth isn't started: `up` names the one idle the longest and how to remove it (exit 2).
+- On an M5 the GPU has 32 queues in all: a window takes one until it is closed, and the one that gets none stays empty.
+  So 6 stay free for the desktop and your own windows: a turn waits, and a sandbox isn't started, when it would leave
+  fewer. With many programs open that may mean two sandboxes, or one. `nightdrive gpu` shows how many are taken.
 - Once the kernel's log has a GPU timeout (Asahi's or Aurora's words for one), none of them starts until the Mac is restarted.
 
 `nightdrive gpu` shows who has the turn and who waits (`--json`). A script of your own takes one with

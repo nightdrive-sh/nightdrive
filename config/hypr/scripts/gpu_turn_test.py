@@ -257,6 +257,47 @@ class Refusals(Case):
             gpu_turn.wait_load()
 
 
+class Queues(Case):
+    """An M5's GPU has 32 queues in all, and the desktop keeps 6 (gpu_queues.py, #6360)."""
+
+    def test_a_turn_leaves_the_desktop_its_own(self):
+        for kind, most in (("light", 25), ("heavy", 24)):
+            self.set(queues=f"{most} 10")
+            with gpu_turn.take(kind) as t:
+                self.assertFalse(t.waited)
+            self.set(queues=f"{most + 1} 10")
+            self.assertIn(f"{most + 1} of the GPU's 32 queues are taken (10 by sandboxes)", self.refused(kind))
+        self.assertIn("Waiting for the GPU", self.lines[0])
+
+    def test_it_starts_once_some_are_free(self):
+        self.set(queues="30 15")
+        p, started = self.run_()
+        self.until(lambda: gpu_turn.everyone() == ([], [p.pid]))
+        time.sleep(0.5)
+        self.assertFalse(started.exists())
+        self.set(queues="20 5")
+        self.until(started.exists)
+
+    def test_those_taken_while_it_waited_for_its_turn_count(self):
+        first, _ = self.holder(name="a")
+        second, started = self.run_(name="b")
+        self.until(lambda: gpu_turn.everyone()[1] == [second.pid])
+        self.set(queues="30 15")
+        first.terminate()
+        self.until(lambda: gpu_turn.everyone() == ([], [second.pid]))
+        # Not held while it waits: Cold Start's own flock gets through
+        self.until(lambda: self.start("flock", "-n", str(self.dir / "old.lock"), "true").wait(10) == 0)
+        self.assertFalse(started.exists())
+        self.set(queues="20 5")
+        self.until(started.exists)
+
+    def test_inside_a_turn_nothing_waits(self):
+        with gpu_turn.take("light"):
+            self.set(queues="32 15")
+            with gpu_turn.take("light") as t:
+                self.assertEqual(t.held, {})
+
+
 class Testwin(Case):
     def test_none_opens_after_a_failed_gpu(self):
         self.set(kernel_log="asahi 1.gpu: ** GPU timeout **")

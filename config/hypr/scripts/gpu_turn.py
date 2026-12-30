@@ -18,6 +18,8 @@ the first in the queue only, or light ones coming one after another would keep a
 OLD is the lock Cold Start's sessions take by hand (`flock /tmp/cold-start-gpu.lock CMD`): every turn takes it too, until
 Cold Start uses `gpu run`. A tool started by something that has a turn already (that flock, verify) doesn't wait for it.
 
+On an M5 a turn also waits until enough of the GPU's queues are free to leave the desktop its own (gpu_queues.py, #6360).
+
 After a GPU timeout in this boot's kernel log no turn is given: the next one may hang the desktop too.
 
 Only on Apple Silicon Macs, where a hang takes the desktop with it: a PC's driver resets the GPU and goes on. Not in a
@@ -39,6 +41,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import gpu_history  # noqa: E402
 import gpu_log  # noqa: E402
+import gpu_queues  # noqa: E402
 import gpu_who  # noqa: E402
 import signal_from  # noqa: E402
 from gpu_who import ancestors, parent, words  # noqa: E402,F401  (parent: the tests')
@@ -128,6 +131,11 @@ def load():
 
 def cores():
     return int(fake("cores") or 1) if os.environ.get(TEST) else os.cpu_count() or 1
+
+
+def no_queues(kind):
+    """Why the GPU hasn't the queues for a turn of this kind, or ""."""
+    return gpu_queues.short(gpu_queues.NEED[kind], gpu_queues.taken(fake("queues")))
 
 
 # Who has it
@@ -319,6 +327,20 @@ def give_way(turn, until, tell):
         time.sleep(0.5)
 
 
+def wait_queues(turn, kind, until):
+    """Until the GPU has the queues for it: only the gate's holder waits, so nobody comes before it."""
+    told = False
+    while why := no_queues(kind):
+        turn.waited = True
+        if not told:
+            told = True
+            say(f"Waiting for the GPU: {why}")
+        if time.monotonic() >= until:
+            raise NoTurn(f"no turn on the GPU in {round(WAIT / 60)} min: {why}. An idle sandbox holds its own until it is "
+                         "removed (nightdrive sandbox list)")
+        time.sleep(1)
+
+
 def take(kind="light", with_load=False):
     """A Turn, waiting for it. NoTurn when the GPU has failed or it doesn't come in WAIT s. with_load: and for the load,
     looked at again once the turn has come, which may take long."""
@@ -355,14 +377,20 @@ def take_now(kind):
     op = fcntl.LOCK_EX if kind == "heavy" else fcntl.LOCK_SH
     try:
         grab(turn, "gate", fcntl.LOCK_EX, until, tell)
-        if kind == "light":
-            give_way(turn, until, tell)
-            place(turn, until, tell)
-        grab(turn, "turn", op, until, tell)
-        try:
-            grab(turn, "old", op, until, tell)
-        except OSError as e:        # another user's file by that name: then nobody here holds it either
-            say(f"(the old GPU lock isn't used: {e})")
+        while True:
+            wait_queues(turn, kind, until)
+            if kind == "light":
+                give_way(turn, until, tell)
+                place(turn, until, tell)
+            grab(turn, "turn", op, until, tell)
+            try:
+                grab(turn, "old", op, until, tell)
+            except OSError as e:        # another user's file by that name: then nobody here holds it either
+                say(f"(the old GPU lock isn't used: {e})")
+            if not no_queues(kind):
+                break
+            for name in [n for n in turn.held if n != "gate"]:      # taken while it waited: not held meanwhile
+                turn.drop(name)
         turn.drop("gate")
         if turn.waited:
             refuse_failed()         # by the one waited for
@@ -472,11 +500,13 @@ def status(as_json):
         print(json.dumps({"applies": False}) if as_json else "No turns on this computer's GPU: only an Apple Silicon Mac needs them")
         return 0
     have, wait = everyone()
-    failed = failure()
+    failed, queues = failure(), gpu_queues.taken(fake("queues"))
     if as_json:
         print(json.dumps({"applies": True, "turn": [{"pid": p, "kind": k, "what": words(p)} for p, k in have],
                           "waiting": [{"pid": p, "what": words(p)} for p in wait], "load": load(), "cores": cores(),
-                          "failed": failed}, ensure_ascii=False))
+                          "failed": failed, "queues": queues and {"taken": queues[0], "sandboxes": queues[1],
+                                                                  "of": gpu_queues.POOL, "spare": gpu_queues.SPARE}},
+                         ensure_ascii=False))
         return 0
     for p, kind in have:
         print(f"{kind}: {words(p)}")
@@ -485,6 +515,8 @@ def status(as_json):
     for p in wait:
         print(f"waits: {words(p)}")
     print(f"load {load():.0f} of {cores()}")
+    if queues:
+        print(f"queues {queues[0]} of {gpu_queues.POOL}, {queues[1]} of them the sandboxes' ({gpu_queues.SPARE} stay free for the desktop)")
     if failed:
         print(f"The GPU has failed since the start, so nothing gets a turn until a restart: {failed}")
     return 0

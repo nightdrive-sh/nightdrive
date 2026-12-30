@@ -146,7 +146,7 @@ class Sandbox(unittest.TestCase):
         """As on an Apple Silicon Mac, with a load and a kernel log of its own (gpu_turn.py), and its scripts there."""
         scripts = self.repo / "config/hypr/scripts"
         scripts.mkdir(parents=True)
-        for f in ("gpu_turn.py", "gpu_log.py", "gpu_history.py", "gpu_who.py", "signal_from.py"):
+        for f in ("gpu_turn.py", "gpu_log.py", "gpu_history.py", "gpu_queues.py", "gpu_who.py", "signal_from.py"):
             shutil.copy(HERE.parent / "hypr/scripts" / f, scripts)
         gpu = self.home / "gpu"
         gpu.mkdir()
@@ -195,6 +195,29 @@ class Sandbox(unittest.TestCase):
         code, said = room("nightdrive-sandbox-new", {**boxes, **ci})
         self.assertEqual(code, 2)
         self.assertIn("3 sandboxes are up", said)
+
+    def test_the_desktop_keeps_queues_of_its_own(self):
+        """An M5's GPU has 32, and a window that gets none stays empty (#6360)"""
+        mac = self.mac()
+
+        def up(queues, *names, name="nightdrive-sandbox-new"):
+            (mac / "queues").write_text(queues)
+            self.run_("help", containers={f"nightdrive-sandbox-{n}": f"/w/{n}" for n in names})
+            p = subprocess.run([sys.executable, "-I", str(self.repo / "config/sandbox/room.py"), name], env=self.env,
+                               capture_output=True, text=True, timeout=60)
+            return p.returncode, p.stderr
+        self.assertEqual(up("14 0"), (0, ""))
+        self.assertEqual(up("19 5", "a"), (0, ""))
+        code, said = up("24 10", "a", "b")
+        self.assertEqual(code, 2)
+        self.assertIn("24 of the GPU's 32 queues are taken (10 by sandboxes), this needs 7, and 6 stay free", said)
+        # One that is just starting has none yet, but will
+        code, said = up("15 0", "a")
+        self.assertEqual(code, 2)
+        self.assertIn("5 more go to what is starting", said)
+        # Started again, its own go first
+        self.assertEqual(up("24 10", "a", "b", name="nightdrive-sandbox-b"), (0, ""))
+        self.assertIn("No sandbox is up", up("28 0")[1])
 
     def test_none_starts_when_podman_cant_say_what_is_up(self):
         self.mac()
