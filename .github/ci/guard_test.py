@@ -79,7 +79,7 @@ class Inside(unittest.TestCase):
         self.assertEqual((r.returncode, r.stderr), (0, ""))
 
     def test_no_bus_and_no_session(self):
-        for path in f"/run/user/{os.getuid()}", "/run/dbus", "/run/udisks2", "/run/systemd/private", "/dev/snd", "/dev/input":
+        for path in f"/run/user/{os.getuid()}", "/run/dbus", "/run/udisks2", "/run/systemd/private", "/dev/snd", "/dev/input", "/dev/dri":
             self.assertFalse(os.path.exists(path), path)
 
     def test_no_process_but_the_tests_own(self):

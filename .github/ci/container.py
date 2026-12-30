@@ -12,7 +12,9 @@ read only. The tests' guard (guard.py) runs in there as in CI, by the same right
 
 Not covered: x86_64, which CI runs on, when this machine is an arm64 one.
 
-It counts as one of the three sandboxes and waits for its turn on the GPU as they do (config/sandbox/room.py, gpu_turn.py).
+It is given no GPU, so it takes no turn on it (#6359): one was held for the whole run, up to 15 minutes, and testwin,
+the sandboxes and games waited for it. It waits for the load (gpu_turn.wait_load), and for a place among CI's containers,
+of which a few run at once (config/sandbox/room.py). inside.sh runs no test should there be a GPU after all.
 """
 import argparse
 import contextlib
@@ -37,7 +39,9 @@ AGE = 7 * 24 * 3600     # s
 ROUNDS = 5
 CPUS = 1
 JOBS = 4                # side by side on that core, as CI has four workers a machine: a test mostly waits
-LIMIT = 900             # s: well within the half hour that others wait for a turn on the GPU
+LIMIT = 900             # s
+FULL = 2                # room.py's exit code when there is no place
+LOOK = 2                # s between looks for one
 # As ci.yml's options for its container. Podman hides parts of /proc besides, without which bwrap makes none (guard.py),
 # and SELinux would keep the container from git's objects
 OPTIONS = ("--init", "--cap-add", "SYS_ADMIN", "--security-opt", "seccomp=unconfined", "--security-opt", "unmask=ALL",
@@ -47,6 +51,10 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.
 
 class NotRun(Exception):
     """The tests weren't run: why, for the user."""
+
+
+def say_now(line):
+    print(line, file=sys.stderr, flush=True)
 
 
 def podman(*args):
@@ -136,13 +144,38 @@ class Rounds:
 
 
 @contextlib.contextmanager
-def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LIMIT, show=False,
-            say=lambda line: print(line, file=sys.stderr, flush=True)):
+def placed(root):
+    """A place among CI's containers, for the start of one: the block is to have it running at its end, when the next one
+    looks. Whether it waited. Who came first starts first, by the lock, and the one before ends in its --timeout."""
+    os.makedirs(CACHE, exist_ok=True)
+    with open(os.path.join(CACHE, "ci-start.lock"), "w") as fh:
+        waited = False
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            waited = True
+            say_now("Waiting for a place for CI's container: another waits or starts before this")
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        told = False
+        while (room := subprocess.run([sys.executable, "-I", os.path.join(root, "config/sandbox/room.py"), "--tests"],
+                                      capture_output=True, text=True)).returncode:
+            if room.returncode != FULL:
+                raise NotRun(room.stderr.strip())
+            if not told:
+                say_now("Waiting for a place for CI's container: " + room.stderr.strip().removeprefix("nightdrive sandbox: "))
+            waited = told = True
+            time.sleep(LOOK)
+        yield waited
+
+
+@contextlib.contextmanager
+def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LIMIT, show=False, load_seen=False,
+            say=say_now):
     """The Rounds of these test files, running beside what the caller does meanwhile; gone with the block, whatever ends
-    it. show: each round's line goes to stderr as it comes."""
+    it. show: each round's line goes to stderr as it comes. load_seen: the caller has just waited for the load."""
     if not shutil.which("podman"):
         raise NotRun("Podman is not installed (sudo dnf install podman)")
-    ref = image(root, say)      # before the turn, which it doesn't need
+    ref = image(root, say)      # before the place, which it doesn't need
     name = f"{NAME}-{os.getpid()}"
 
     def end(number, _frame):
@@ -159,32 +192,29 @@ def started(root, files, gpu_turn, rounds=ROUNDS, jobs=JOBS, cpus=CPUS, limit=LI
                "-e", "CI=true", "-e", "GITHUB_ACTIONS=true",
                "-v", f"{objects}:/opt/nd-objects:ro", "-v", f"{folder}/objects:/opt/nd-change:ro",
                ref, "bash", "-c", script, "inside.sh", sha, str(rounds), str(jobs), str(limit), *files]
-        with gpu_turn.take("light", with_load=True):
-            # One that is ignored (nohup) stays so
-            process, before = None, {n: signal.signal(n, end) for n in (signal.SIGTERM, signal.SIGHUP)
-                                     if signal.getsignal(n) != signal.SIG_IGN}
-            try:
-                with locked("sandbox-up.lock"):     # sandbox's: one start at a time looks for room, until its container counts
-                    room = subprocess.run([sys.executable, "-I", os.path.join(root, "config/sandbox/room.py"), name],
-                                          capture_output=True, text=True)
-                    if room.returncode:
-                        raise NotRun(room.stderr.strip())
-                    process = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
-                                               stderr=None if show else log)
-                    until = time.monotonic() + 30
-                    while process.poll() is None and time.monotonic() < until and \
-                            podman("container", "inspect", "-f", "{{.State.Running}}", name).stdout.strip() != "true":
-                        time.sleep(0.1)
-                yield Rounds(process, log)
-            finally:
-                while process and process.poll() is None:
-                    podman("rm", "-f", "-t", "0", name)
-                    with contextlib.suppress(subprocess.TimeoutExpired):    # again: Podman may not have made it yet
-                        process.wait(1)
-                if process:
-                    process.stdout.close()
-                for n, handler in before.items():
-                    signal.signal(n, handler)
+        # One that is ignored (nohup) stays so
+        process, before = None, {n: signal.signal(n, end) for n in (signal.SIGTERM, signal.SIGHUP)
+                                 if signal.getsignal(n) != signal.SIG_IGN}
+        try:
+            with placed(root) as waited:
+                if waited or not load_seen:
+                    gpu_turn.wait_load()
+                process = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
+                                           stderr=None if show else log)
+                until = time.monotonic() + 30
+                while process.poll() is None and time.monotonic() < until and \
+                        podman("container", "inspect", "-f", "{{.State.Running}}", name).stdout.strip() != "true":
+                    time.sleep(0.1)
+            yield Rounds(process, log)
+        finally:
+            while process and process.poll() is None:
+                podman("rm", "-f", "-t", "0", name)
+                with contextlib.suppress(subprocess.TimeoutExpired):    # again: Podman may not have made it yet
+                    process.wait(1)
+            if process:
+                process.stdout.close()
+            for n, handler in before.items():
+                signal.signal(n, handler)
 
 
 def told(found, seconds, rounds):

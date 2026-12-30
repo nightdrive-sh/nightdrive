@@ -292,7 +292,7 @@ def in_ci(root, files, rounds, container, gpu_turn):
     said = []       # an image made, or an old one used as no new one could be
     with contextlib.ExitStack() as stack:
         try:
-            job, why = stack.enter_context(container.started(root, files, gpu_turn, rounds, say=said.append)), ""
+            job, why = stack.enter_context(container.started(root, files, gpu_turn, rounds, load_seen=True, say=said.append)), ""
         except (container.NotRun, gpu_turn.NoTurn) as e:
             job, why = None, f"tests not run in CI's container: {e}"
 
@@ -463,7 +463,7 @@ def main():
         problems.append(f"no tests, plugin check, sandbox check or app loads: {e}")
         todo, runs, notes = [], [], []
     try:
-        if todo:
+        if todo:        # no turn on the GPU: the guard and CI's container have none (#6359)
             gpu_turn.wait_load()
     except gpu_turn.NoTurn as e:
         problems.append(f"tests not run: {e}")
@@ -474,7 +474,7 @@ def main():
         problems += failed
         if any(f.startswith("plugins/") or f.startswith("config/hypr/scripts/plugin-") for f in runs):
             problems += plugin_check(root, tests)
-        failed, said = rounds()     # before the sandbox: they'd be two of the three
+        failed, said = rounds()     # before the turn on the GPU, not to wait for the tests with it
         problems += failed
         notes += said
     desktop = any(f.startswith(SANDBOX_PATHS) and f.endswith(SANDBOX_SUFFIXES) for f in runs)

@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import container  # noqa: E402
 
-TURN = types.SimpleNamespace(take=lambda *_, **__: contextlib.nullcontext())
+# No take: a turn on the GPU isn't the container's to ask for (#6359)
+TURN = types.SimpleNamespace(wait_load=lambda: False)
 # Its calls go to $CALLS; `run` prints RESULT, or stays until rm when there is none
 PODMAN = r"""#!/bin/bash
 printf '%s\n' "$*" >> "$CALLS"
@@ -152,9 +153,35 @@ class Started(Base):
             pass
         self.assertEqual(len(self.called("rm -f")), 2)
 
-    def test_no_room(self):
-        self.write(self.root, **{"config/sandbox/room.py": "import sys; sys.exit('three are up')"})
-        with self.assertRaisesRegex(container.NotRun, "three are up"), self.start():
+    def test_no_gpu(self):
+        """What it takes no turn for, it isn't given"""
+        with self.start():
+            pass
+        self.assertNotRegex(self.called("run")[0], r"--device|--privileged|--gpus|/dev|--group-add")
+
+    def test_it_waits_for_a_place(self):
+        """The second look finds one, and the load is looked at after the wait, also when the caller had seen it"""
+        room = f"import os, sys\nif not os.path.exists({self.calls + '.room'!r}):\n" \
+               f"    open({self.calls + '.room'!r}, 'w').close(); print('two run already', file=sys.stderr); sys.exit(2)"
+        self.write(self.root, **{"config/sandbox/room.py": room})
+        loads, said = [], []
+        turn = types.SimpleNamespace(wait_load=lambda: loads.append(os.path.exists(self.calls + ".room")))
+        with mock.patch.object(container, "LOOK", 0), mock.patch.object(container, "say_now", said.append), \
+                container.started(self.root, ["a_test.py"], turn, load_seen=True, say=lambda _: None):
+            self.assertEqual(len(self.called("run")), 1)
+        self.assertEqual((loads, said), ([True], ["Waiting for a place for CI's container: two run already"]))
+
+    def test_the_load_is_waited_for_once(self):
+        for seen, times in (True, 0), (False, 1):
+            turn = mock.Mock(spec=["wait_load"])
+            with container.started(self.root, ["a_test.py"], turn, load_seen=seen, say=lambda _: None):
+                pass
+            self.assertEqual(turn.wait_load.call_count, times)
+            os.unlink(self.calls + ".gone")
+
+    def test_not_run_when_the_places_cant_be_told(self):
+        self.write(self.root, **{"config/sandbox/room.py": "import sys; sys.exit('Podman said nothing')"})
+        with self.assertRaisesRegex(container.NotRun, "Podman said nothing"), self.start():
             self.fail("started")
         self.assertEqual(self.called("run"), [])
 
