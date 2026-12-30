@@ -57,6 +57,7 @@ STATE = "~/.local/state/nightdrive/"
 SWITCHES = [
     ("appearance", "bottom-bar-sound", SCRIPTS + "sounds sessions", "on", "off", True),
     ("appearance", "bottom-bar-sessions", "grep -c sessions " + STATE + "bottom-bar.json", "0", "1", True),
+    ("appearance", "bottom-bar-new", "grep -c new " + STATE + "bottom-bar.json", "0", "1", True),
     ("appearance", "bottom-bar-tasks", "grep -c quick " + STATE + "bottom-bar.json", "0", "1", True),
     ("appearance", "bottom-bar-ask", "grep -c ask " + STATE + "bottom-bar.json", "0", "1", True),
     ("appearance", "bottom-bar", "cat " + STATE + "claude-sessions-bar", "on", "off", True),

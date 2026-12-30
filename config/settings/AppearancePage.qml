@@ -32,7 +32,7 @@ SettingsPage {
     // A part that can't show says what is missing
     function part(key) {
         const why = bottom.missing[key]
-        return { kind: "switch", on: why === "" && bottom.chosen(key), set: on => bottom.setPart(key, on), off: why !== "" || !bottom.on, note: why || undefined }
+        return { kind: "switch", on: why === "" && bottom.chosen(key), set: on => bottom.setPart(key, on), off: why !== "" || !bottom.on || !bottom.usable(key), note: why || undefined }
     }
     function named(pairs) { return pairs.map(p => ({ id: p[0], name: p[1] })) }
     function times(list) { return list.map(m => ({ id: m, name: minutes(m) })) }
@@ -61,6 +61,7 @@ SettingsPage {
 
         "bottom-bar": { kind: "switch", on: bottom.on, set: on => bottom.setOn(on), note: bottom.about },
         "bottom-bar-sessions": part("sessions"),
+        "bottom-bar-new": part("new"),
         "bottom-bar-tasks": part("quick"),
         "bottom-bar-ask": part("ask"),
         "bottom-bar-sound": { kind: "switch", on: bottom.sound !== "off", set: on => bottom.setSound(on), off: !bottom.shows("sessions"), note: bottom.soundAbout },

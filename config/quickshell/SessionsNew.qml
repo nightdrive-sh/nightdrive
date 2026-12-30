@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell.Io
 
 // The bottom bar's + (#3792), after its last chip: a click opens today's tasks above it (SessionsNewPanel.qml), to
-// start one, or a new session. It is part of the bar's sessions (Settings › Bottom bar › Claude sessions). With no
+// start one, or a new session. It goes with the bar's sessions, and off alone too (Settings › Bottom bar ›
+// New session button, #6358): a key of the user's on newMenu then still opens the panel, where the + would be. With no
 // sessions this is all they have on the left, so it says what it is: "New session". Quiet (Theme.dim) as Inbox's empty mailbox,
 // in the accent colour while its panel is open. `qs ipc call sessionsbar newMenu` opens or closes it, as a click does.
 // Its + and name are as big as Ask Claude's robot and name at the bar's other end (SessionsAsk.qml), so the bar's two ends
@@ -45,9 +46,14 @@ Rectangle {
         // the bar's (the screen's) coordinates
         onClicked: btn.toggle()
     }
+    // In the bar's coordinates. Hidden, the Row no longer places it: its place is then the row's end
+    function centre() {
+        return btn.visible ? btn.mapToItem(btn.bar.contentItem, btn.width / 2, 0).x
+                           : btn.parent.mapToItem(btn.bar.contentItem, btn.parent.width + btn.width / 2, 0).x
+    }
     function toggle() {
         if (panel.visible) panel.close()
-        else if (btn.bar.visible && BottomBar.sessions) panel.show(btn.mapToItem(btn.bar.contentItem, btn.width / 2, 0).x)
+        else if (btn.bar.visible && BottomBar.sessions) panel.show(btn.centre())
     }
     IpcHandler {
         target: "sessionsbar"

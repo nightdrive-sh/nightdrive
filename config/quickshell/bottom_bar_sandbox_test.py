@@ -102,7 +102,7 @@ class BottomBar(unittest.TestCase):
     def test_new_user_without_claude_has_none_until_it_is_installed(self):
         self.start(claude=False, tasks=False)
         self.assertFalse(bar())
-        self.assertEqual([r["value"] for r in self.rows() if r.get("missing")], ["sessions", "quick", "ask"])
+        self.assertEqual([r["value"] for r in self.rows() if r.get("missing")], ["sessions", "new", "quick", "ask"])
         ipc("launcher", "close")
         write(CLAUDE, "#!/bin/sh\n", 0o755)
         ipc("launcher", "toggle")                  # looks for it, as the half-minute timer does
@@ -126,7 +126,8 @@ class BottomBar(unittest.TestCase):
     def test_each_part_off_alone(self):
         self.start()
         self.assertFalse([r for r in self.rows() if r.get("missing")])
-        for name, shown, ask in (("Claude sessions", "false", "bar"), ("Quick tasks", "true", "bar"),
+        for name, shown, ask in (("Claude sessions", "false", "bar"), ("New session button", "true", "bar"),
+                                 ("Quick tasks", "true", "bar"),
                                  ("Ask Claude", "true", "idle")):
             with self.subTest(name):
                 self.press(name)
@@ -146,6 +147,21 @@ class BottomBar(unittest.TestCase):
         self.until(lambda: ipc("claude", "barShown") == "false", "Quickshell didn't start")
         time.sleep(3)
         self.assertFalse(bar())
+
+    def test_new_session_button_goes_with_the_sessions(self):
+        """#6358: with the sessions off its switch does nothing, and it doesn't hold up an empty bar alone"""
+        self.start(tasks=False, quick=0)
+        self.press("Ask Claude")
+        self.assertTrue(bar())                     # "New session" is there
+        self.press("New session button")
+        self.until(lambda: not bar(), "an empty bar stayed")
+        self.press("New session button")
+        self.until(bar, "the + didn't come back")
+        self.press("Claude sessions")
+        self.until(lambda: not bar(), "the + stayed without the sessions")
+        before = read(PARTS_FILE)
+        self.press("New session button")
+        self.assertEqual(read(PARTS_FILE), before)
 
     def test_search_finds_it_by_its_old_name(self):
         self.start()

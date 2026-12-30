@@ -8,8 +8,9 @@ import "SessionsTime.js" as Times
 
 // The bottom bar (called the sessions bar before #4548): every Claude Code session (Claude.qml, the Claude menu's own
 // list) in a row at the bottom of the main screen, edge to edge like the top bar, with its exclusive zone so tiled windows
-// make room. On by default, and each of its parts apart (the sessions with their +, the quick tasks, Ask Claude):
-// Settings › Bottom bar (BottomBar.qml). There while any part shows, sessions or none (#3792).
+// make room. On by default, and each of its parts apart (the sessions, their +, the quick tasks, Ask Claude):
+// Settings › Bottom bar (BottomBar.qml). There while any part shows, sessions or none (#3792):
+// without its + the sessions' part shows only while there are some.
 // A chip (SessionChip.qml) per session; a click goes to its window. No card on hover: the window shows it all (#4006).
 // A session that opened others (nightdrive ask from it: a project manager) leads a group of them, first and
 // in bold (no lines between them: the bar reads quieter). Groups and lone sessions follow each other, a dot between
@@ -26,7 +27,7 @@ import "SessionsTime.js" as Times
 // At its right end Ask Claude's button (SessionsAsk.qml, #3704), which opens its conversation floating above it, and
 // left of it the quick tasks' icons (SessionsQuick.qml, #4491): notifications put off with Later and steps of your own,
 // each opening its thing. Inbox's mailbox was here too; it is the top bar's alone now (#4486). After the last chip a +
-// (SessionsNew.qml, #3792): today's tasks to start one, or a new session.
+// (SessionsNew.qml, #3792): today's tasks to start one, or a new session; it can be turned off alone (#6358).
 PanelWindow {
     id: sb
     readonly property int barH: Theme.barHeight   // as tall as the top bar
@@ -89,8 +90,8 @@ PanelWindow {
     Binding { target: Claude; property: "barScreen"; value: sb.mainScreen ? sb.mainScreen.name : "" }
 
     screen: mainScreen
-    // The quick tasks alone are nothing to show while there are none: no empty strip
-    visible: (BottomBar.sessions || BottomBar.ask || quick.shows) && mainScreen !== null && !drawerOpen
+    // The quick tasks alone are nothing to show while there are none, nor the sessions without their +: no empty strip
+    visible: (BottomBar.newButton || (BottomBar.sessions && sessions.length > 0) || BottomBar.ask || quick.shows) && mainScreen !== null && !drawerOpen
     anchors { bottom: true; left: true; right: true }
     implicitHeight: barH
     color: TopBar.windowBg
@@ -162,7 +163,7 @@ PanelWindow {
             return Math.min(maxChip, Math.ceil(base + (t ? timeGap + tfm.advanceWidth(t) : 0)))
         }
         const own = items.map(it => it.kind === "dot" ? 0 : it.lead ? leadW(it) : ownW(it))
-        const room = width - 2 * pad - newBtn.width - (quick.shows ? quick.width + gap : 0) - (ask.shows ? ask.width + gap : 0)
+        const room = width - 2 * pad - (BottomBar.newButton ? newBtn.width : 0) - (quick.shows ? quick.width + gap : 0) - (ask.shows ? ask.width + gap : 0)
         const keep = i => {
             const s = items[i].session
             return s.asking ? 2 : s.wants || s.address === Claude.shownAddr ? 1 : 0
@@ -224,6 +225,7 @@ PanelWindow {
         }
         SessionsNew {
             id: newBtn
+            visible: BottomBar.newButton   // a Row leaves no room for it otherwise
             bar: sb
             height: sb.chipH
         }

@@ -12,7 +12,8 @@ import qs.prefs
 Singleton {
     readonly property alias prefs: prefs
     readonly property alias on: prefs.on
-    readonly property bool sessions: prefs.shows("sessions")     // the chips and the + after them
+    readonly property bool sessions: prefs.shows("sessions")     // the chips, and the + after them:
+    readonly property bool newButton: prefs.shows("new")         // off alone, it takes no room (#6358)
     readonly property bool quick: prefs.shows("quick")           // SessionsQuick shows with a quick task only
     readonly property bool ask: prefs.shows("ask")
     BottomBarPrefs {

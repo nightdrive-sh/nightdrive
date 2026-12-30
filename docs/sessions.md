@@ -23,7 +23,7 @@ sign-in, so Claude Code must have been run once.
 ## The bottom bar
 
 Every session in a row at the bottom of the main screen, with your quick tasks and Ask Claude at the right end. Windows
-make room for it, and it stays when there are no sessions.
+make room for it, and it stays when there are no sessions, as long as it has something else to show.
 
 A click on **Ask Claude** opens it at the bottom centre of the screen, or closes it. Files dragged onto it (from Files, Mail, anywhere) open
 it with them attached, ready for your question ([Ask Claude](claude.md#ask-about-a-window-a-picture-or-a-file)).
@@ -31,7 +31,7 @@ Its robot looks about while Claude works with Ask Claude closed, and turns red o
 answer.
 
 Settings › Appearance › Bottom bar (or Launcher › Settings › Bottom bar) turns the bar, each of its parts and its sound on or off. A part whose program isn't
-installed (Claude Code, Tasks) doesn't show.
+installed (Claude Code, Tasks) doesn't show. **New session button** is the + after the sessions: off, new ones start from the Claude menu or the launcher.
 
 ### What a session shows
 
@@ -71,7 +71,7 @@ They work with the bar off too.
 
 - **+** after the last session lists today's tasks in Tasks and **New session**. A click on a task starts it, as its Do
   task does; one already in the bar opens its page. The list takes at most half the screen's height and scrolls.
-  `qs ipc call sessionsbar newMenu` opens it.
+  `qs ipc call sessionsbar newMenu` opens it, with the + turned off too while the bar shows.
 - **Quick tasks** (Tasks › Quick tasks: a notification you put off with Later, a step of yours on a task) have an icon
   each left of Ask Claude, five and then **+N**. Hover shows its whole text, a click opens it, a right
   click clears it.
