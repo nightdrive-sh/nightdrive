@@ -141,13 +141,13 @@ async function load() {
 // The newest step stays in sight while the session works or waits on a permission (steps.js)
 function live() {
   const s = store.state?.sessions?.find(x => x.id === view.id);
-  return s?.state === "working" || s?.state === "permission";
+  return s?.state === "working" && !s.background || s?.state === "permission";
 }
 
 // Whether Working is the log's last line (working.js): not while it asks
 function working() {
   const s = store.state?.sessions?.find(x => x.id === view.id);
-  return s?.state === "working" && !s.question;
+  return s?.state === "working" && !s.question && !s.background;
 }
 
 // first: from its end, or where it was read (view.at); still: a fold opened in place; reading: what shows stays (keptlines.js)
@@ -172,6 +172,7 @@ function toggle(k) {
 function label(s) {
   if (s.state === "permission") return ["Permission", "var(--caution)"];
   if (s.question) return ["Question", "var(--primary)"];
+  if (s.background) return [s.background, "var(--dim)"];     // its turn is over, its agent or command runs (#6345)
   if (s.state === "working") return ["", ""];       // the conversation's last line says it, as on the desktop (#5765)
   if (s.wants && !s.done) return ["Your turn", "var(--primary)"];
   return s.done ? ["Done", "var(--ok)"] : ["Waiting", "var(--dim)"];

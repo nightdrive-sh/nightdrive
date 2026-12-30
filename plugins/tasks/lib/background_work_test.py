@@ -38,6 +38,11 @@ class Works(unittest.TestCase):
         self.assertTrue(bw.waits(works, 10_000 * MIN))
         self.assertEqual(bw.limit(works), 0)
 
+    def test_words(self):
+        a, c = given("local_agent", 1), given("local_bash", 1)
+        self.assertEqual([bw.words(bw.shown(w)) for w in ([a], [c, c], [a, a, c])],
+                         ["Waiting for an agent", "Waiting for 2 commands", "Waiting for 2 agents and a command"])
+
     def test_nothing_or_an_unknown_start_holds_nothing(self):
         self.assertFalse(bw.waits([]))
         self.assertFalse(bw.waits(bw.shown([given("local_bash", None)])))

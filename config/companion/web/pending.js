@@ -100,6 +100,6 @@ export function forget(id, key) {
 // While it works (or waits on a permission) words given mid-turn wait to be read in
 subscribe(state => {
   for (const s of state?.sessions || []) {
-    if (s.state === "working" || s.state === "permission") busyAt.set(s.id, Date.now());
+    if (s.state === "working" && !s.background || s.state === "permission") busyAt.set(s.id, Date.now());
   }
 });

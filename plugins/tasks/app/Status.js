@@ -228,7 +228,7 @@ function entered(task, st, now) {
         if (st.kind === "plan") at.push(stampMs(task.plan_at))
         if (SEEABLE.indexOf(st.kind) >= 0 && !seen(task, st))
             // One that commands kept out (#6345) came once they had run too long
-            if (!later(task, now)) at.push(Math.max(st.ended || 0, st.waitedOut || 0))
+            if (!later(task, now)) at.push(Math.max(st.ended || 0, st.kind === "replied" && st.waitedOut || 0))
     }
     // What waited out its due ahead (held, #4487) came as the due did: a reason older than its due arrived then
     const due = dueMs(task)

@@ -209,7 +209,7 @@ PanelWindow {
                     tagKept: sb.tagKept(cell.it)   // but "in #N" before the name's end (#4499)
                     tagGap: sb.tagGap
                     time: visible ? sb.chipTime(chip.session) : ""
-                    stuck: Times.stuck(chip.working, chip.asking, chip.session.since, sb.now)
+                    stuck: !chip.session.background && Times.stuck(chip.working, chip.asking, chip.session.since, sb.now)
                     urgent: chip.permission && chip.hop && chip.session.since > 0 && sb.now - chip.session.since >= sb.urgentAfter
                     padding: sb.chipPad
                     timeGap: sb.timeGap

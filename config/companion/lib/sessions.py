@@ -197,6 +197,8 @@ class Sessions:
                 "name": topic if run else f.get("name") or topic,
                 # a project manager's: claude-sessions decides it by the name alone, as the PM space does (#3079)
                 "pm": bool(f.get("pm") or (run and not run.task)),
+                # its turn is over, but Claude goes on by itself once its agent or command ends (runs_bar.py, #6345)
+                **({"background": str(f["background"])} if run and state == "working" and f.get("background") else {}),
                 "state": state, "wants": addr in self.wants or state == "permission",
                 # when its status last changed (claude-sessions): how long this turn has worked, or it has waited
                 "since": f.get("since") or f.get("started", 0),

@@ -120,7 +120,11 @@ class Row(unittest.TestCase):
         self.assertEqual(brief.run_state({"status": "cancelled"}, None), "stopped")
         self.assertEqual(brief.run_state({"status": "done", "at": 10}, {"at": 5}), "replied", "read before it ended")
         self.assertEqual(brief.run_state({"status": "done", "at": 10}, {"at": 10}), "", "its reply read")
-        self.assertEqual(brief.run_state({"status": "done", "at": 10, "waits": True}, None), "background")
+        st = {"s": {"running": False, "status": "done", "at": 10, "waits": True}}
+        run = lambda **kw: brief.row(dict({"number": 1, "title": "T", "session": "s", "last": "Reading"}, **kw), {}, st).get("run")
+        self.assertEqual(run(), "background")
+        for kw in ({"last": "✅ Valmis: #1"}, {"waiting": "a choice"}, {"ready": True}, {"plan_ready": True}, {"to_land": 1}):
+            self.assertEqual(run(**kw), "replied", kw)
 
     def test_last_chars_whole_form(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_"))}

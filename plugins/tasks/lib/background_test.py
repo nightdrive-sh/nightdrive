@@ -72,9 +72,9 @@ class Background(unittest.TestCase):
         r = self.held()
         self.assertEqual((r["background"][0]["agent"], r["waits"], r["waitedOut"]), (True, True, 0))
         row = lambda: next(x for x in self.tasks("runs", "--sessions", "--json") if x["id"] == self.sid)
-        self.assertEqual(row()["status"], "busy")
+        self.assertEqual((row()["status"], row()["background"]), ("busy", "Waiting for an agent"))
         self.tasks("edit", "1", "--waiting", "a choice")
-        self.assertEqual(row()["status"], "idle", "what waits for the user does so whatever runs")
+        self.assertEqual((row()["status"], row()["background"]), ("idle", ""), "what waits for the user does so whatever runs")
 
     def test_stop_ends_what_runs_in_the_background(self):
         self.project()

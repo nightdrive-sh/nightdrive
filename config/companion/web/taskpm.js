@@ -61,6 +61,7 @@ export function pmPage(box, on) {
     if (!s) return { kind: "" };
     if (s.state === "permission") return { kind: "permission", words: "Asks to be allowed" };
     if (s.question || s.asks) return { kind: "asking", words: "Asks you something" };
+    if (s.background) return { kind: "background", words: s.background };
     if (s.state === "working") return { kind: "working", words: "" };
     return { kind: "" };
   }
@@ -70,11 +71,11 @@ export function pmPage(box, on) {
     const s = run(), st = state(s);
     backLabel.textContent = pm.project;
     // Not Working: the conversation's last line says it. Answer only where the card over the field can't
-    const status = st.kind && st.kind !== "working" ? `<span class="tp-status ${st.kind === "asking" ? "danger" : "caution"}">
-        ${glyph(st.kind === "asking" ? "message-circle-question" : "shield-alert")}
-        <span>${esc(st.words)}</span>${asksHere(s) && thread.on() ? "" : `<button class="pill tint tp-answer">Answer</button>`}</span>` : "";
+    const status = st.kind && st.kind !== "working" ? `<span class="tp-status ${st.kind === "asking" ? "danger" : st.kind === "background" ? "dim" : "caution"}">
+        ${glyph(st.kind === "asking" ? "message-circle-question" : st.kind === "background" ? "hourglass" : "shield-alert")}
+        <span>${esc(st.words)}</span>${st.kind === "background" || asksHere(s) && thread.on() ? "" : `<button class="pill tint tp-answer">Answer</button>`}</span>` : "";
     const h = `<h1 class="tp-title">${glyph("bot")} ${esc(pm.name)}</h1>${status ? `<div class="tp-meta">${status}</div>` : ""}`;
-    const b = s && st.kind === "working"
+    const b = s && (st.kind === "working" || st.kind === "background")
       ? `<button class="pill quiet tp-stop" aria-label="Stop">${glyph("square")}<span>Stop</span></button>` : "";
     if (h !== shown.head) rewrite(head, h);
     if (b !== shown.btns) btns.innerHTML = b;

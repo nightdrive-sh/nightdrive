@@ -94,6 +94,8 @@ def row(sid, st, spec, task, project="", list_name="", pm_name="", project_look=
             "account": acc, "accountDefault": acc_default,
             "transcript": work.transcript(sid),
             "last": last,
+            # Busy, but no turn runs: what it waits for, so no one takes it for a turn that is stuck (#6345)
+            "background": background_work.words(st["background"]) if goes_on and not st["running"] else "",
             "task": (numbering.number(task) or 0) if task is not None else 0, "project": project,
             "title": (task.get("SUMMARY") or "") if task is not None else "", "list": list_name or project,
             "ask": shown_ask(ask),

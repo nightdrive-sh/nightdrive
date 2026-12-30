@@ -58,6 +58,9 @@ class Rules(unittest.TestCase):
                          ("replied", True, "Your turn · 1 command in the background"))
         st = {"kind": "replied", "last": "Done.", "ended": 1000, "waitedOut": 7000}
         self.assertEqual(status([["entered", task(), st, NOW]])[0], 7000)
+        # Finished or broken off, it was there from its end
+        for kind in ("done", "failed"):
+            self.assertEqual(status([["entered", task(), dict(st, kind=kind), NOW]])[0], 1000)
 
     def test_what_waits_for_the_user_does_so_whatever_runs(self):
         beside = " · 1 agent in the background"

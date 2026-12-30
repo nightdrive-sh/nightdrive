@@ -57,8 +57,18 @@ def waits(works, now=None):
     return not end or (time.time() * 1000 if now is None else now) < end
 
 
+def words(works):
+    """"Waiting for an agent and 2 commands", as the window says it (app/Background.js), for the bar's rows"""
+    agents = sum(1 for w in works if w["agent"])
+    count = lambda n, one, many: [] if not n else [one if n == 1 else f"{n} {many}"]
+    return "Waiting for " + " and ".join(count(agents, "an agent", "agents")
+                                         + count(len(works) - agents, "a command", "commands"))
+
+
 def goes_on(st, task=None, last="", plan_ready=False):
-    """Whether a run at rest is Claude's still, not the user's, for the sessions bar (runs_bar.py): what Status.state
-    calls background. A task that waits for the user, is Ready or has a plan does so whatever runs"""
+    """Whether a run at rest is Claude's still, not the user's, for the sessions bar (runs_bar.py) and a list's short
+    rows (brief.py): Status.state's background. A task that waits for the user, is Ready or has a plan does so whatever
+    runs. A branch with commits to land isn't looked at (git, on each of the bar's polls): Needs you has it with its Land
+    from the first commit on, but the bar calls the user only once Claude has ended"""
     return bool(st.get("waits")) and not st["running"] and not FINISHED.match(last or "") and not plan_ready \
         and (task is None or not (track.waiting(task) or track.ready(task)))

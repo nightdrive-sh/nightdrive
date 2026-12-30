@@ -46,6 +46,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
     "topic": "Companion proto",  // from the window's title
     "name": "Companion proto",   // its own name (/rename), else the topic: the tile's title, the project under it
     "state": "permission",       // permission | waiting | working
+    "background": "Waiting for an agent",   // only a working run whose turn is over: it goes on once that ends
     "wants": true,               // finished or stopped to ask while you were elsewhere
     "done": false,               // its last reply signs off with ✅, as the bottom bar's green check (never a PM's)
     "pm": false,                 // a project manager's session ("Project Manager", "PM"): first, with the robot

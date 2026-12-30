@@ -355,7 +355,10 @@ Item {
             visible: text !== ""
             leftPadding: 2; rightPadding: 6
             text: pane.busy ? "Starting…"
-                : Status.labelWith(pane.st, pane.st.kind === "closed" || pane.st.kind === "working" ? "" : pane.st.kind)
+                : [Status.labelWith(pane.st, pane.st.kind === "closed" || pane.st.kind === "working" ? "" : pane.st.kind),
+                   pane.st.kind === "background" ? Status.duration(pane.st.since, now) : ""].filter(x => x).join(" · ")
+            property double now: Date.now()     // for how long it has waited (#6345)
+            Timer { interval: 10000; repeat: true; triggeredOnStart: true; running: pane.shows && pane.st.kind === "background"; onTriggered: stateLabel.now = Date.now() }
             font.family: pane.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
             color: pane.busy ? pane.c.dim : pane.st.kind === "asking" ? pane.c.danger
                  : pane.st.kind === "permission" ? pane.c.warning : pane.st.kind === "background" ? pane.c.dim : pane.c.primary
