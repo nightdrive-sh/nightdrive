@@ -77,6 +77,8 @@ for (const app of ["inbox", "notes", "deck"]) {
   await until(`!!document.querySelector('body > .detail')`);
   await sleep(600);
   if (app === "deck") { await ev(`document.querySelector('[data-section="search"]').click()`); await sleep(300); }
+  // The view has come to its place, which takes a slow machine longer: its magnifier is there, with nothing over it
+  await until(`(() => { const g = JSON.parse(${geo}); return g.go && g.atGo; })()`);
   const o = out[app] = {};
   o.geo = JSON.parse(await ev(geo));
   await ev(`__vv(innerHeight - ${KB})`); await sleep(200);
@@ -84,14 +86,14 @@ for (const app of ["inbox", "notes", "deck"]) {
   await ev(`__vv(null)`); await sleep(200);
   if (app === "inbox") {
     o.before = await count('.irow');
-    await type("deck"); await sleep(800);
+    await type("deck"); await until(`document.querySelectorAll('.irow').length < ${o.before}`);
     o.found = await count('.irow');
     o.typed = JSON.parse(await ev(geo)).clear;
-    await ev(`document.querySelector('.fs-clear').click()`); await sleep(800);
+    await ev(`document.querySelector('.fs-clear').click()`); await until(`document.querySelectorAll('.irow').length >= ${o.before}`);
     o.cleared = await count('.irow');
-    await type("deck"); await sleep(800);
+    await type("deck"); await until(`document.querySelectorAll('.irow').length < ${o.before}`);
     await ev(`document.querySelector('.af-find input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-    await sleep(800);
+    await until(`document.querySelectorAll('.irow').length >= ${o.before}`);
     o.escaped = await count('.irow');
     o.open = await ev(`!!document.querySelector('body > .inbox')`);
     // words typed, the view closed and opened again before their delay: the new one isn't searched for them
@@ -104,9 +106,9 @@ for (const app of ["inbox", "notes", "deck"]) {
     o.reopened = await count('.irow');
   } else if (app === "notes") {
     o.before = await count('.nrow');
-    await type("pulla"); await sleep(800);
+    await type("pulla"); await until(`document.querySelectorAll('.nrow').length < ${o.before}`);
     o.found = await count('.nrow');
-    await ev(`document.querySelector('.fs-clear').click()`); await sleep(800);
+    await ev(`document.querySelector('.fs-clear').click()`); await until(`document.querySelectorAll('.nrow').length >= ${o.before}`);
     o.cleared = await count('.nrow');
   } else {
     await type("the"); await sleep(600);

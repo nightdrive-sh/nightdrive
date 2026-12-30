@@ -140,9 +140,8 @@ await card("/Stop 1 of 2/");
 await idea("change");
 await until(`document.querySelectorAll(".ms-others .mw-jam").length === 3`);
 await shot("charge-others");
-// Closed before it is known whether the picked one does: it isn't kept
-await idea("pick", 1);
-await idea("close");
+// Closed before it is known whether the picked one does: it isn't kept. Both taps at once, or on a slow machine it is known between them
+await ev(`for (const s of ['[data-idea="pick"][data-i="1"]', '[data-idea="close"]']) document.querySelector(".mv-card " + s).click()`);
 await press("charge");
 await card("/Stop 1 of 2/");
 out.unpicked = await text(".mv-card h3") === out.first;

@@ -22,10 +22,18 @@ const over = () => ev(`(() => { const b = [...document.querySelectorAll("section
   let n = 0; b.forEach((p, i) => b.slice(i + 1).forEach(q => { if (p.x + p.w > q.x + 1 && q.x + q.w > p.x + 1 && p.y + p.h > q.y + 1 && q.y + q.h > p.y + 1) n++; })); return n; })()`);
 const handle = i => ev(`(() => { const e = ${tile(i)}; e.scrollIntoView({ block: "center" }); const r = e.querySelector(".tile-handle").getBoundingClientRect();
   return { x: r.left + 22, y: r.top + 22 }; })()`);
+// Held at an edge a tile takes the next size every 600 ms (homesize.js), and a slow machine looked at it only after one more.
+// So the page's clock stands still while it is pulled, or from when the size it waits for has come
+const stopClock = (i, want) => ev(`(() => { const p = performance, now = p.now.bind(p), e = ${tile(i)}; let at = null;
+  p.now = () => at ?? now();
+  const o = new MutationObserver(() => { if (at === null && e.dataset.at >= "${want}") at = now(); });
+  if (${!!want}) o.observe(e, { attributes: true, attributeFilter: ["data-at"] }); else at = now();
+  window.goOn = () => { o.disconnect(); delete p.now; }; })()`);
 // Its corner taken to where the size's would be, by so many px across and down, as
 // far as the screen goes: held there, the home scrolls the size it has into view
 const pull = async (i, dx, dy, name, want, slow = 12) => {
   const p = await handle(i); await sleep(150);
+  await stopClock(i, want);
   await touch("touchStart", p.x, p.y);
   await glide(p, { x: Math.min(p.x + dx, W - 2), y: Math.min(p.y + dy, H - 12) }, slow);
   // Low on the screen it is held down at its edge until the size comes
@@ -34,7 +42,7 @@ const pull = async (i, dx, dy, name, want, slow = 12) => {
   const got = { ...(await box(i)), over: await over() };
   // (a picture takes as long as the wait for the next size there)
   if (name && p.y + dy < H - 45) await shot(name);
-  await touch("touchEnd"); await sleep(400);
+  await touch("touchEnd"); await ev(`goOn()`); await sleep(400);
   return got;
 };
 const hold = async i => { const p = await mid(i); await sleep(150); await touch("touchStart", p.x, p.y); await sleep(700); await touch("touchEnd"); await sleep(450); };
