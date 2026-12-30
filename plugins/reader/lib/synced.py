@@ -62,7 +62,8 @@ def anew():
     must be merged into them, not written over."""
     try:
         with open(_full(ANEW), encoding="utf-8") as f:
-            return [p for p in json.load(f) if merge.ours(p)]
+            # Not one lost since: forgotten by the sync, it wouldn't be fetched again
+            return [p for p in json.load(f) if merge.ours(p) and os.path.exists(_full(p))]
     except (OSError, ValueError, TypeError):
         return []
 
@@ -71,6 +72,17 @@ def sent():
     """A sync went through."""
     with contextlib.suppress(FileNotFoundError):
         os.unlink(_full(ANEW))
+
+
+def drop_broken():
+    """Files that don't read (cut off by a full disk or a power cut) go, before a sync: one gone is made again from what
+    Reader has, or fetched from the Hub, while one that is there but broken would stay so for good."""
+    for d, _, names in os.walk(root()):
+        for name in names:
+            path = os.path.relpath(os.path.join(d, name), root())
+            if merge.ours(path) and _read(path) is None:
+                with contextlib.suppress(OSError):
+                    os.unlink(_full(path))
 
 
 def listed(kind):
@@ -104,6 +116,14 @@ def unpack_story(d, now):
 
 def web(url):
     return url.startswith(("http://", "https://"))
+
+
+def _filled(path):
+    """There and not left empty by a power cut; whether it reads isn't looked at, as this is asked of each at every sync."""
+    try:
+        return os.path.getsize(path) > 0
+    except OSError:
+        return False
 
 
 def text_here(iid):
@@ -235,7 +255,7 @@ class Exchange:
                 doc = pack_text(data) if data else None
                 if doc and doc["blocks"]:
                     self.put(merge.text_path(iid), None, doc)
-            elif not os.path.exists(store.content_path(iid)) and not os.path.exists(store.saved_path(iid)):
+            elif not _filled(store.content_path(iid)) and not _filled(store.saved_path(iid)):
                 d = _read(merge.text_path(iid))
                 if d:
                     self.texts[iid] = unpack_text(d)

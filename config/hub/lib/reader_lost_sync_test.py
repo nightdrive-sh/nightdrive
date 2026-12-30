@@ -36,6 +36,24 @@ class LostTest(Case):
                     self.assertEqual(x.listed("saved"), ["two"])
                     self.assertIn(ONE[0], x.read(x.state)["read"])
 
+    def test_files_cut_off_come_back(self):
+        """Left empty by a power cut, the sync's own and Reader's: as if lost."""
+        self.start()
+        self.ra("seen", ONE[0])
+        self.ra("save", TWO[0])
+        self.ra.text(TWO[0], "Its text.")
+        self.round()
+        r, saved = self.rb, os.path.join(self.rb.home, ".local/share/reader/saved/%s.json" % TWO[0])
+        folder = [os.path.join(d, n) for d, _, names in os.walk(r.folder) for n in names if n.endswith(".json")]
+        self.assertEqual(len(folder), 5)            # the feeds, two stories' marks, a story and its text
+        for path in folder + [r.feeds, r.state, r.items, saved]:
+            r.write(path, "")
+        self.round()
+        for x in self.both():
+            self.assertEqual((x.names(), x.listed("saved")), (["news", "blog"], ["two"]))
+            self.assertIn(ONE[0], x.read(x.state)["read"])
+        self.assertEqual(r.read(saved)["blocks"], [{"t": "p", "h": "Its text."}])
+
     def test_a_change_after_the_loss_keeps_the_others(self):
         """The lost file made again by a command, before any sync has mended it."""
         self.start()

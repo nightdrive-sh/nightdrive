@@ -56,6 +56,14 @@ refresh() { if running; then ipc refresh; fi; }
 # After a mark, the view alone: a refresh would fetch every feed first
 reload() { if running; then ipc reload; fi; }
 
+# The Hub's sync, from a user service that may not know the session's display: without --any-display qs says no window is open
+synced() {
+  local call=reload
+  [[ $1 == fetch ]] && call=refresh
+  qs list --any-display -p "$QS_DIR" 2>/dev/null | grep -q 'Process ID' || return 0
+  qs ipc --any-display -p "$QS_DIR" call "$APP_IPC" "$call" >/dev/null
+}
+
 # Claude's reader_open (#5548): the window comes forward only once the user pauses their typing, as Claude's other
 # window tools wait (windows --unless-typing): what they type mustn't land in Reader. QUIET_WAIT s at most.
 QUIET_WAIT=20
@@ -110,7 +118,7 @@ case ${1:-open} in
   # Read from elsewhere (Companion's Reader view, #5420): an open window shows it at once. The window runs lib/reader.py itself
   seen|unseen|opened|seen-feed) [ $# -ge 2 ] || { usage >&2; exit 2; }; python3 "$HELPER" "$@" && reload ;;
   # The Hub's sync brought something (config/hub/lib/reader_rule.py): "fetch" when there is something new to fetch for it
-  synced)    if [[ ${2:-} == fetch ]]; then refresh; else reload; fi ;;
+  synced)    synced "${2:-}" ;;
   help|-h|--help) usage ;;
   *)
     app_command "$@"; status=$?        # open (the default), settings, restart, quit, log

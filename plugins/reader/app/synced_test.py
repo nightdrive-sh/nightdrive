@@ -39,11 +39,13 @@ class Synced(unittest.TestCase):
         shown = self.tmp / "shown"
         shutil.copytree(mousenav_test.HERE.parent / "bin", self.tmp / "reader/bin")
         said = []
+        # The live service starts before the desktop and knows another display than the window's (none)
+        service = {**self.env, "WAYLAND_DISPLAY": "wayland-other"}
 
         def sync():
             until(shown.exists)
             subprocess.run(["python3", "-I", "-c", CHANGE, str(mousenav_test.LIB)], env=self.env, check=True, timeout=30)
-            said.append(subprocess.run([str(self.tmp / "reader/bin/reader"), "synced"], env=self.env, capture_output=True,
+            said.append(subprocess.run([str(self.tmp / "reader/bin/reader"), "synced"], env=service, capture_output=True,
                                        text=True, timeout=30))
         other = threading.Thread(target=sync)
         other.start()

@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import readerview  # noqa: E402
 
 # Reader's store.py, for its ids: by another name, as Tasks has a store of its own that the server imports (tasklive.py)
+sys.path.append(str(readerview.REPO / "plugins/reader/lib"))      # the store's own imports; last, as names meet
 _spec = importlib.util.spec_from_file_location("reader_store", readerview.REPO / "plugins/reader/lib/store.py")
 store = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(store)

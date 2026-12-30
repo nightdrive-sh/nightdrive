@@ -63,10 +63,14 @@ def changing():
         have, broken = store.read_feeds()
         if have is None:
             have = rows(state)
-            if broken:          # a hand edit gone wrong: the user's words, kept beside
-                os.replace(store.FEEDS, store.FEEDS + ".broken")
         note(state, have)
         yield have
+        if broken:              # a hand edit gone wrong: the user's words, kept beside
+            aside, n = store.FEEDS + ".broken", 1
+            while os.path.exists(aside):
+                n += 1
+                aside = "%s.broken.%d" % (store.FEEDS, n)
+            os.replace(store.FEEDS, aside)
         for f in have:
             f["id"] = store.feed_id(f["url"])
         store.save_feeds(have)

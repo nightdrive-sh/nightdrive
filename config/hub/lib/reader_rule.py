@@ -100,6 +100,7 @@ class ReaderRule(apps.Rule):
 
     def begin(self):
         self.changed = self.fetch = False
+        synced.drop_broken()
         self.exchange()
         return synced.anew()
 

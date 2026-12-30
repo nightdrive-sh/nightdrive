@@ -161,6 +161,12 @@ class RememberTest(Home):
             rows.append({"url": B, "title": ""})
         self.assertEqual(self.urls(), [A, B])
         self.assertEqual(Path(store.FEEDS + ".broken").read_text(), "{mine")
+        Path(store.FEEDS).write_text("{again")
+        with self.assertRaises(SystemExit):
+            quiet("rename", C, "No such feed")          # nothing changed, so the edit stays where it is
+        self.assertEqual(Path(store.FEEDS).read_text(), "{again")
+        quiet("rename", A, "Name")
+        self.assertEqual([Path(store.FEEDS + x).read_text() for x in (".broken", ".broken.2")], ["{mine", "{again"])
 
     def test_the_last_feed_removed_stays_so(self):
         store.save_feeds([{"url": A}])
