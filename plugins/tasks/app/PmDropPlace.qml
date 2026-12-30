@@ -32,7 +32,7 @@ Rectangle {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: Icons.g("message-circle"); font.family: Icons.family; font.pixelSize: 18
+            text: Icons.g("bot"); font.family: Icons.family; font.pixelSize: 18
             color: root.c.primary
         }
         Text {
