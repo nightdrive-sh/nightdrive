@@ -11,6 +11,8 @@ import os
 import shutil
 import time
 
+import marks
+
 HOME = os.path.expanduser("~")
 CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "reader")
 DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share", "reader")
@@ -18,7 +20,8 @@ CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "
 
 FEEDS = os.path.join(CONFIG_DIR, "feeds.json")      # [{ url, title }]: the user's, by hand too
 ITEMS = os.path.join(DATA_DIR, "items.json")        # { id: article without its text }
-STATE = os.path.join(DATA_DIR, "state.json")        # { read: {id: t}, saved: {id: t}, later: {id: t}, opens: {feed: n}, gone: {id: feed} }
+# { read: {id: t}, saved: {id: t}, later: {id: t}, opens: {feed: n}, gone: {id: feed} }, and when each changed: marks.py, feedlog.py
+STATE = os.path.join(DATA_DIR, "state.json")
 FEED_STATE = os.path.join(DATA_DIR, "feeds-state.json")  # { feed id: { etag, modified, fetched, error, site } }
 # An article's text as blocks, one file each (article.py): in the cache with its pictures, as the backup leaves the cache
 # out and offline.py holds both to the user's limit (#5580); before that in the data folder (OLD_CONTENT, moved once)
@@ -70,15 +73,25 @@ def locked():
             fcntl.flock(f, fcntl.LOCK_UN)
 
 
+def read_feeds():
+    """(feeds.json's rows, False); (None, broken) without one: lost or empty, or broken, something in it that doesn't read."""
+    try:
+        with open(FEEDS, encoding="utf-8") as f:
+            text = f.read()
+    except FileNotFoundError:
+        return None, False
+    except (OSError, ValueError):
+        return None, True
+    try:
+        rows = json.loads(text)["feeds"]
+        rows = [{"url": f} if isinstance(f, str) else f for f in rows]
+        return [{"id": feed_id(f["url"]), "url": f["url"], "title": str(f.get("title") or "")} for f in rows if f.get("url")], False
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None, bool(text.strip())
+
+
 def feeds():
-    data = load(FEEDS, {"feeds": []})
-    out = []
-    for f in data.get("feeds", []):
-        if isinstance(f, str):
-            f = {"url": f}
-        if f.get("url"):
-            out.append({"id": feed_id(f["url"]), "url": f["url"], "title": f.get("title", "")})
-    return out
+    return read_feeds()[0] or []
 
 
 def save_feeds(rows):
@@ -135,7 +148,7 @@ RELEASE_KEEP = 3600     # a story Claude took out of Saved or Read later stays t
 
 def prune(items, state):
     """Drops what is too old or too many, unless saved or in Read later (or taken out of them by Claude within the
-    hour its Undo lasts), with its text and its read mark."""
+    hour its Undo lasts), with its text. Its read mark is kept a while longer (marks.tidy)."""
     now = time.time()
     state["released"] = {k: v for k, v in state.get("released", {}).items() if now - v < RELEASE_KEEP}
     kept = set(state.get("saved", {})) | set(state.get("later", {})) | set(state["released"])
@@ -154,8 +167,26 @@ def prune(items, state):
         gone[iid] = items[iid]["feed"]
         with contextlib.suppress(OSError):
             os.remove(content_path(iid))
-    state["read"] = {k: v for k, v in state.get("read", {}).items() if k in keep}
+    marks.tidy(state, keep, now)
     return keep
+
+
+def drop_feeds(ids, items, state):
+    """Feeds removed, here or on another device: their stories go with their texts, except saved ones and Read later's
+    (prune removes only the texts of what it drops itself), and what was kept of the feeds. Returns the items left; the
+    caller holds the lock, and saves them and the state."""
+    kept = set(state.get("saved", {})) | set(state.get("later", {}))
+    for iid, it in items.items():
+        if it["feed"] in ids and iid not in kept:
+            _remove(content_path(iid))
+    items = {k: v for k, v in items.items() if v["feed"] not in ids or k in kept}
+    items = prune(items, state)
+    state["opens"] = {k: v for k, v in state.get("opens", {}).items() if k not in ids}
+    state["gone"] = {k: v for k, v in state.get("gone", {}).items() if v not in ids}
+    # Its etag goes too: added again (Claude's undo, #5548), the server would answer "not modified" to it, and the
+    # stories dropped above wouldn't come back until the feed posts something new
+    save(FEED_STATE, {k: v for k, v in load(FEED_STATE, {}).items() if k not in ids})
+    return items
 
 
 def sweep(now=None):

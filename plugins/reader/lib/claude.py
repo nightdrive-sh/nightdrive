@@ -17,7 +17,9 @@ import re
 import sys
 import time
 
+import feedlog
 import fetch
+import marks
 import rank
 import store
 
@@ -65,7 +67,7 @@ def items(feed="", within="", since=0.0, unread=False, ranked=False, limit=DEFAU
               if (not feed or x["feed"] == feed) and (bag is None or x["id"] in bag)
               and x.get("published", 0) >= cutoff and not (unread and x["id"] in read)]
     if ranked:
-        scores = rank.score_all(rows, read, state.get("opens", {}))
+        scores = rank.score_all(rows, read, marks.opens(state))
         picked.sort(key=lambda x: (scores.get(x["id"], 0), x.get("published", 0)), reverse=True)
     elif bag is not None:
         picked.sort(key=lambda x: bag[x["id"]], reverse=True)     # the newest put there first, as the window
@@ -132,11 +134,10 @@ def remove_feed(which):
 
 def restore(url, at, title):
     """remove-feed's undo: the feed where it was, with the name it had, its stories fetched again (unread)."""
-    feeds = store.feeds()
     fid = store.feed_id(url)
-    if not any(f["id"] == fid for f in feeds):
-        feeds.insert(max(0, min(int(at), len(feeds))), {"url": url, "title": title})
-        store.save_feeds(feeds)
+    if not any(f["id"] == fid for f in store.feeds()):
+        with feedlog.changing() as feeds:
+            feeds.insert(max(0, min(int(at), len(feeds))), {"url": url, "title": title})
     state = fetch.fetch_all({fid}).get(fid, {})
     out({"id": fid, "url": url, "name": names().get(fid, url), "new": state.get("new", 0),
          "error": state.get("error", "")})
@@ -153,12 +154,9 @@ def put(which, on, iid, at=0):
         if not it:
             raise SystemExit("No such story: %s (reader_items gives the ids)" % iid)
         state = store.load(store.STATE, {})
-        bag = state.setdefault(key, {})
-        was = bag.get(iid, 0)
-        if on == "on":
-            bag.setdefault(iid, int(at) if int(at) > 0 else int(time.time()))
-        elif iid in bag:
-            del bag[iid]
+        was = state.get(key, {}).get(iid, 0)
+        marks.put(state, key, iid, on == "on", since=max(0, int(at)))
+        if was and on == "off":
             state.setdefault("released", {})[iid] = int(time.time())
         store.save(store.STATE, state)
     title = it.get("title", "") or iid

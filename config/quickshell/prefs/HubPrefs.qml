@@ -42,7 +42,7 @@ Scope {
         glyph: glyphs[a] || "folder-sync", said: a === "remind" ? reminders : st.lines[a] }))
     readonly property var names: ({ settings: "Settings sync", "mail-notes": "Mail's notes", remind: "Reminders and rules" })
     readonly property var glyphs: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "audio-lines", deck: "disc-3", snippets: "text-cursor-input",
-                                     "mail-notes": "sticky-note", settings: "sliders-horizontal", remind: "alarm-clock", podcasts: "podcast", maps: "map" })
+                                     "mail-notes": "sticky-note", settings: "sliders-horizontal", remind: "alarm-clock", podcasts: "podcast", maps: "map", reader: "bookmark" })
     // Whether the Hub's machine tells the phone a reminder and runs the rules marked for it while this computer is off
     // (#5733), and has Home Assistant for them (#5735): an app line of its own only says that a sync went, and nothing goes until the service is set up
     readonly property string reminders: (st.reminders || {}).on === true

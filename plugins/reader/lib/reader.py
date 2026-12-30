@@ -21,7 +21,6 @@
   add-books PATH…   EPUBs and PDFs (a folder's too) copied into the library (JSON; addbooks.py)
   items, text, add-new, remove-feed, restore, put, story   Claude's tools' (JSON; claude.py)
 """
-import contextlib
 import json
 import os
 import sys
@@ -30,9 +29,11 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 from xml.sax.saxutils import quoteattr
 
+import feedlog
 import feedname
 import feedparse
 import fetch
+import marks
 import net
 import offline
 import rank
@@ -91,49 +92,35 @@ def add(url, found=None):
     taken = [shown_name(f, states.get(f["id"], {})) for f in feeds]
     title = have["title"] if have else feedname.name_for(parsed["title"], taken)
     if not have:
-        feeds.append({"url": feed_url, "title": title})
-        store.save_feeds(feeds)
+        with feedlog.changing() as rows:
+            if not any(f["id"] == fid for f in rows):
+                rows.append({"url": feed_url, "title": title})
     state = fetch.fetch_all({fid}).get(fid, {})
     out({"id": fid, "url": feed_url, "title": title, "new": state.get("new", 0), "error": state.get("error", "")})
 
 
 def remove(which):
-    feeds = store.feeds()
-    gone = [f for f in feeds if which in (f["id"], f["url"])]
+    gone = [f for f in store.feeds() if which in (f["id"], f["url"])]
     if not gone:
         raise SystemExit("No such feed: " + which)
-    store.save_feeds([f for f in feeds if f not in gone])
     ids = {f["id"] for f in gone}
+    with feedlog.changing() as feeds:
+        feeds[:] = [f for f in feeds if f["id"] not in ids]
     with store.locked():
-        items = store.load(store.ITEMS, {})
         state = store.load(store.STATE, {})
-        saved = set(state.get("saved", {})) | set(state.get("later", {}))
-        # The feed's stories go with their text (prune removes only what it drops itself); saved ones stay, and Read later's
-        for k, v in items.items():
-            if v["feed"] in ids and k not in saved:
-                with contextlib.suppress(OSError):
-                    os.remove(store.content_path(k))
-        items = {k: v for k, v in items.items() if v["feed"] not in ids or k in saved}
-        store.save(store.ITEMS, store.prune(items, state))
-        state["opens"] = {k: v for k, v in state.get("opens", {}).items() if k not in ids}
-        state["gone"] = {k: v for k, v in state.get("gone", {}).items() if v not in ids}
+        store.save(store.ITEMS, store.drop_feeds(ids, store.load(store.ITEMS, {}), state))
         store.save(store.STATE, state)
-        # Its etag goes too: added again (Claude's undo, #5548), the server would answer "not modified" to it, and the
-        # stories dropped above wouldn't come back until the feed posts something new
-        states = store.load(store.FEED_STATE, {})
-        store.save(store.FEED_STATE, {k: v for k, v in states.items() if k not in ids})
     print("Removed " + ", ".join(f["title"] or f["url"] for f in gone))
 
 
 def rename(which, title):
     """The name the window shows for a feed; "" stores none, and the feed's own title shows, tidied (shown_name)."""
-    feeds = store.feeds()
-    hit = [f for f in feeds if which in (f["id"], f["url"])]
-    if not hit:
-        raise SystemExit("No such feed: " + which)
-    for f in hit:
-        f["title"] = " ".join(title.split())
-    store.save_feeds(feeds)
+    with feedlog.changing() as feeds:
+        hit = [f for f in feeds if which in (f["id"], f["url"])]
+        if not hit:
+            raise SystemExit("No such feed: " + which)
+        for f in hit:
+            f["title"] = " ".join(title.split())
     own = store.load(store.FEED_STATE, {})
     print("Renamed: " + shown_name(hit[0], own.get(hit[0]["id"], {})))
 
@@ -173,7 +160,7 @@ def view():
     states = store.load(store.FEED_STATE, {})
     items = store.load(store.ITEMS, {})
     state = store.load(store.STATE, {})
-    read, saved, opens = state.get("read", {}), state.get("saved", {}), state.get("opens", {})
+    read, saved, opens = state.get("read", {}), state.get("saved", {}), marks.opens(state)
     later = state.get("later", {})
     kept = set(saved) | set(later)
     scores = rank.score_all(items, read, opens)
@@ -207,12 +194,8 @@ def view():
 def mark(ids, key, on):
     with store.locked():
         state = store.load(store.STATE, {})
-        bag = state.setdefault(key, {})
         for i in ids:
-            if on:
-                bag.setdefault(i, int(time.time()))
-            else:
-                bag.pop(i, None)
+            marks.put(state, key, i, on)
         store.save(store.STATE, state)
 
 
@@ -232,14 +215,15 @@ def listing(key, as_json):
 
 def seen_feed(fid):
     items = store.load(store.ITEMS, {})
-    mark([k for k, v in items.items() if fid == "all" or v["feed"] == fid], "read", True)
+    read = store.load(store.STATE, {}).get("read", {})
+    mark([k for k, v in items.items() if (fid == "all" or v["feed"] == fid) and k not in read], "read", True)
 
 
 def opened(iid):
     with store.locked():
         items = store.load(store.ITEMS, {})
         state = store.load(store.STATE, {})
-        state.setdefault("read", {}).setdefault(iid, int(time.time()))
+        marks.put(state, "read", iid, True)
         if iid in items:
             opens = state.setdefault("opens", {})
             opens[items[iid]["feed"]] = opens.get(items[iid]["feed"], 0) + 1
@@ -260,16 +244,15 @@ def article_cmd(iid):
 
 def import_opml(path):
     root = ET.parse(path).getroot()
-    feeds = store.feeds()
-    have = {f["url"] for f in feeds}
     n = 0
-    for o in root.iter("outline"):
-        url = o.get("xmlUrl")
-        if url and url not in have:
-            feeds.append({"url": url, "title": o.get("title") or o.get("text") or ""})
-            have.add(url)
-            n += 1
-    store.save_feeds(feeds)
+    with feedlog.changing() as feeds:
+        have = {f["url"] for f in feeds}
+        for o in root.iter("outline"):
+            url = o.get("xmlUrl")
+            if url and url not in have:
+                feeds.append({"url": url, "title": o.get("title") or o.get("text") or ""})
+                have.add(url)
+                n += 1
     print("Added %d feeds. reader fetch fetches them." % n)
 
 

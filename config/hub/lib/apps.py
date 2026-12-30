@@ -40,7 +40,8 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
 - after_sync(): what to do once a sync went through (the phone's recordings that wait to be taken in). The default:
   nothing;
 - watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
-  with the timer's sync;
+  with the timer's sync; waiting(): whether the app has a change that isn't in the collection's folder yet, where the app
+  keeps its files elsewhere and the sync brings them there (Reader). The default: never;
 - flat: the collection's files are in its folder itself, and the folders under it are none of its business (Snippets'
   file among the desktop's own settings): the scan doesn't go into them;
 - refuses(path, data): why a file's content mustn't go to the Hub or come from it (Snippets': a file the app can't
@@ -114,6 +115,9 @@ class Rule:
 
     def watcher(self):
         return None
+
+    def waiting(self):
+        return False
 
     def deletes(self, path):
         """Whether path, gone here, is deleted on the Hub; else it is fetched again (sends_deletions)."""
@@ -249,7 +253,7 @@ def rules():
     """{collection: rule} of the apps this computer has: Tasks (#3395) and Snippets (#4575) always, Notes (#3399), Inbox
     (#3513), Recorder (#3400) with the phone's recordings (#5511) and Deck (#3412) where they are on, the settings'
     bundles once `nightdrive sync join` ran (#3359), Chat's shared files once Chat made their folder (#5164), Studio's songs
-    for listening (#5328), Mail's notes (#5672), Podcasts (#5739) and Maps' favourites (#5932). The reminders for the phone always, though nothing
+    for listening (#5328), Mail's notes (#5672), Podcasts (#5739), Maps' favourites (#5932) and Reader (#6375). The reminders for the phone always, though nothing
     is in them until `hub setup … rules on` (#5733)."""
     import chat_rule
     import deck_rule
@@ -258,6 +262,7 @@ def rules():
     import maps_rule
     import notes_rule
     import podcasts_rule
+    import reader_rule
     import recorder_in_rule
     import recorder_rule
     import remind_rule
@@ -269,7 +274,8 @@ def rules():
     for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
                      (recorder_in_rule, "RecorderInRule"), (deck_rule, "DeckRule"), (settings_rule, "SettingsRule"),
                      (chat_rule, "ChatRule"), (studio_rule, "StudioRule"), (mail_notes_rule, "MailNotesRule"),
-                     (podcasts_rule, "PodcastsRule"), (maps_rule, "MapsRule")):
+                     (podcasts_rule, "PodcastsRule"), (maps_rule, "MapsRule"),
+                     (reader_rule, "ReaderRule")):
         if mod.wanted():
             found.append(getattr(mod, cls)())
     # A copy that isn't a person's computer names the apps it syncs at most (the Hub's Ask: config/hub/ask/turn.py):

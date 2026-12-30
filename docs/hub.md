@@ -5,7 +5,7 @@ paid cloud. Every computer keeps a full copy and works on it, online or not: the
 them and keeps every version.
 
 - **What syncs:** Tasks (with their attachments) and the launcher's Snippets, and Notes (with their pictures), Inbox,
-  Recorder, Deck, Podcasts, Studio's songs, your notes in Mail and Maps' favourites where their plugins are on.
+  Recorder, Deck, Podcasts, Reader's feeds and marks, Studio's songs, your notes in Mail and Maps' favourites where their plugins are on.
 - **Settings:** the Hub carries them too, for [`nightdrive sync`](sync.md).
 - **Companion:** with [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
   when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -243,6 +243,19 @@ each episode and what you have heard (`~/.local/share/nightdrive/podcasts`).
   in it. Up Next changed on two devices keeps what was added on either.
 - Only unsubscribing deletes a podcast on the other devices. Files lost here, or the whole folder, come back from the Hub.
 - Its log: `journalctl --user -u nightdrive-hub-podcasts` on that machine. A feed that fails says so in `podcasts list`.
+
+## Reader
+
+[Reader](../plugins/reader/README.md) has the same feeds, with their names and order, on every computer, and the same
+stories read, in Saved and in Read later. Your computers fetch the stories themselves, each on its own.
+
+- **Changed on two computers** before they synced: each story's mark and each feed goes by its latest change. A story made
+  unread stays so, and a feed removed stays removed.
+- **Saved and Read later** bring the story with its text, also when its feed no longer has it. Its pictures are fetched from
+  their site.
+- **Not synced:** the other stories' texts, your books, where you were in the window, and the settings.
+- **A feed on your local network** (a NAS's) is on every computer, and gives an error on one that can't reach it.
+- **A lost `feeds.json`** comes back at the next sync. To remove a feed, take its line out or remove it in Reader.
 
 ## Task numbers
 

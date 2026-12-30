@@ -190,8 +190,23 @@ def fetch_all(only=None):
     return done
 
 
+def own_picture(it):
+    """The picture of a story that came through the Hub (synced.py), which brings only its address: fetched once here."""
+    if not it.get("picture") or it.get("image"):
+        return
+    try:
+        got = images.fetch(it["picture"], referer=it.get("link", ""), strict=True)
+    except net.Unreachable:
+        return              # no network now: the next time
+    except net.Error:
+        got = None
+    it["image"] = got
+    set_image(it["id"], got)
+
+
 def article_text(it):
     """{ blocks, partial } of an article, read from its page now if the fetch didn't keep its text, with its pictures."""
+    own_picture(it)
     path = store.content_path(it["id"])
     # A saved story's copy in the data folder, which the backup has (offline.keep_saved), where the cache lost it
     data = store.load(path, None) or store.load(store.saved_path(it["id"]), None)
@@ -284,6 +299,7 @@ def set_image(iid, image):
         items = store.load(store.ITEMS, {})
         if iid in items:
             items[iid]["image"] = image
+            items[iid].pop("picture", None)
             store.save(store.ITEMS, items)
 
 

@@ -204,6 +204,8 @@ class Watch:
         """True when an app's files differ from what it last agreed on with the Hub."""
         for name, rule, _ in self.watched:
             try:
+                if rule.waiting():
+                    return True
                 if not os.path.isdir(rule.root()):
                     continue        # the folder isn't there (yet): nothing to send, and the sync guards a lost one
                 changed, gone = mf.Manifest(name).pending(mf.scan(rule.root(), rule.accept, name, rule.flat))

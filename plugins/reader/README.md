@@ -100,6 +100,7 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 
 - **Fetching:** Reader fetches when it opens and every half hour while it is open.
 - **Storage:** the feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days; saved ones, and those in Read later, for good), and their texts and pictures in `~/.cache/reader`, which the backup leaves out.
+- **On several computers:** through the [Hub](../../docs/hub.md#reader) your feeds, what you have read, Saved and Read later are the same on each.
 - **WebP pictures** are kept there as JPEG or PNG, read by GdkPixbuf's glycin loaders in a sandbox: Qt reads no WebP without qt6-qtimageformats, which Nightdrive leaves out of every Qt app.
 - **Offline:** each new story's text and pictures are fetched with it, a few at a time after the list has shown, so the stories open without a network, on a flight too.
 - **Without a network** the header says Offline, and the list, stories and pictures come from the cache. The fetch tries again every minute, with no error, until the network is back.

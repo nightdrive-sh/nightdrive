@@ -109,6 +109,8 @@ case ${1:-open} in
   view|article) python3 "$HELPER" "$@" ;;   # the window's (app/Store.qml) and Companion's Reader view
   # Read from elsewhere (Companion's Reader view, #5420): an open window shows it at once. The window runs lib/reader.py itself
   seen|unseen|opened|seen-feed) [ $# -ge 2 ] || { usage >&2; exit 2; }; python3 "$HELPER" "$@" && reload ;;
+  # The Hub's sync brought something (config/hub/lib/reader_rule.py): "fetch" when there is something new to fetch for it
+  synced)    if [[ ${2:-} == fetch ]]; then refresh; else reload; fi ;;
   help|-h|--help) usage ;;
   *)
     app_command "$@"; status=$?        # open (the default), settings, restart, quit, log

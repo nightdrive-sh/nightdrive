@@ -1,7 +1,7 @@
 # Nightdrive Hub: the client
 
 Nightdrive's side of [Nightdrive Hub](https://github.com/nightdrive-sh/nightdrive-hub), a small server that carries
-apps' files between one person's computers (Tasks and Snippets, and Notes, Inbox, Recorder, Deck, Podcasts and Mail's notes where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
+apps' files between one person's computers (Tasks and Snippets, and Notes, Inbox, Recorder, Deck, Podcasts, Reader and Mail's notes where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
@@ -98,6 +98,13 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   the Hub's own service (`hub/podcasts` in its repo; its `docs/podcasts.md` has the files and the rule), a client of the
   same collection. A sync that brought a feed runs `podcasts announce`, which sends `podcast.episode`
   (`Rule.after_sync`). It has a lock of its own (`Rule.own_lock`), so `hub sync --only podcasts` waits for no upload.
+- Reader (`lib/reader_rule.py`, its merge in `plugins/reader/lib/merge.py`): `~/.local/share/nightdrive/reader`, mode 600, a
+  folder only the sync writes. Reader keeps its `feeds.json` and `state.json`, and `plugins/reader/lib/synced.py` exchanges what
+  differs with the folder, before the pull (`Rule.begin`), after it and at the end, under Reader's lock; `Rule.waiting` tells
+  `hub live` of a change not yet there. Each feed and mark has the time of its last change (`at`), one taken away too, for
+  60 days (a read mark) or a year (Saved, Read later), so files merge without an agreed version. A story in Saved or Read later
+  goes along (`stories/`, its text in `texts/`), deleted once it is in neither. `gone` (the stories a computer dropped) stays
+  its own, as another may keep its stories for another time. The server needs nothing for it.
 - Settings (`lib/settings_rule.py`): `nightdrive sync`'s git bundles, `<machine>.bundle` in
   `~/.local/state/nightdrive/sync/bundles`, once the machine joined it (#3359). Each machine writes only its own, so the
   default rule's caution is all it needs; the merge is in the settings' own repository (`config/hypr/scripts/ndsync.py`).
@@ -156,6 +163,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/remind_rule.py` | reminders for the phone while the computer is off (Reminders on the phone, below) |
 | `lib/studio_rule.py` | Studio's songs for listening, a folder per computer (`studio_sync_test.py`) |
 | `lib/podcasts_sync_test.py`, `lib/podcasts_e2e_test.py` | Podcasts between two devices with made-up feeds: the Hub in memory, and the real one with its fetching service |
+| `lib/reader_sync_test.py`, `lib/reader_lost_sync_test.py`, `lib/reader_e2e_test.py` | Reader between two devices (`lib/readercase.py`): changes on both, files lost or edited by hand, and the real Hub |
 | `lib/maps_sync_test.py` | Maps' favourites between two devices: one place saved, changed and removed on either (e2e_test too) |
 | `lib/mail_notes_sync_test.py` | Mail's notes between two devices: an edit, a deletion, one note edited on both (e2e_test too) |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock, and a collection's own (`Rule.own_lock`) |
