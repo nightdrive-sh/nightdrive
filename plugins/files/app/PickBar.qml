@@ -11,7 +11,7 @@ import "Format.js" as Format
 // preview. A narrow window puts the buttons on a line of their own under the name.
 //
 // Save: the name is picked without its ending, as Rename does; ⏎ in it saves into the folder on show, and a name
-// that is there already asks first. A name with a / in it is a path (from the folder, or ~ and / as they are), and one
+// that is there already asks first (so do several files' names, which the app gives). A name with a / in it is a path (from the folder, or ~ and / as they are), and one
 // that is a folder goes into it. Open: ⏎ on a file (or the button) takes the marked files, else the picked one; for a
 // folder (directory) the picked folder, else the one on show. In the list ⏎ with no row picked is the app's button too
 // when the folder on show is an answer (enter).
@@ -161,42 +161,65 @@ Rectangle {
         if (!req) return
         if (req.mode === "open") return open(app.selection())
         if (!folderOk()) return
-        if (req.mode === "saveFiles") return answer([app.path])
+        if (checker.running) return           // its targets are what the answer is for: not changed under it
+        // Several files into the folder on show, under names the app gave (lib/portal.py results_of puts them together)
+        if (req.mode === "saveFiles")
+            return check(req.files.map(f => Format.join(app.path, f.slice(f.lastIndexOf("/") + 1))), [app.path])
         const name = input.text.trim()
         if (!name) { focusName(); return }
         const p = name.startsWith("/") ? name : name.startsWith("~/") ? app.home + name.slice(1) : Format.join(app.path, name)
-        checker.target = p
+        check([p], [p])
+    }
+    function check(targets, paths) {
+        checker.targets = targets
+        checker.paths = paths
         checker.running = true
     }
-    // What is at the name already: a folder goes in, a file asks first, nothing saves
+    // What is at the names already: a file asks first, nothing saves. A folder at Save's name is gone into; at one of
+    // several files' names it can't be written over, so another folder has to be picked
     Process {
         id: checker
-        property string target
-        // Through unwire.py: a name with a Latin-1 byte (a folder so named) keeps it, which Qt drops from argv (#4900)
+        property var targets: []
+        property var paths: []        // the answer when they may be written
+        // A line for each that is there, by its index, and "end": without it the check itself failed, and nothing is
+        // answered unasked. Through unwire.py: a name with a Latin-1 byte (a folder so named) keeps it, which Qt drops
+        // from argv (#4900)
         command: ["python3", "-I", Quickshell.shellDir + "/kit/unwire.py"].concat(
-            ["sh", "-c", '[ -d "$1" ] && echo dir || { [ -e "$1" ] && echo file; }; true', "-", target].map(Format.wire))
+            ["sh", "-c", 'i=0; for p; do if [ -d "$p" ]; then echo "dir $i"; elif [ -e "$p" ]; then echo "file $i"; fi; i=$((i+1)); done; echo end',
+             "-"].concat(targets).map(Format.wire))
         stdout: StdioCollector {
             onStreamFinished: {
-                const what = text.trim(), p = checker.target
-                if (what === "dir") { bar.app.go(p, ""); input.text = ""; bar.focusName() }
-                else if (what === "file") bar.askReplace(p)
-                else bar.answer([p])
+                const lines = text.trim().split("\n")
+                if (lines.pop() !== "end") return bar.app.say("Couldn't check what is in the folder already", true)
+                const there = kind => lines.filter(l => l.startsWith(kind + " ")).map(l => checker.targets[+l.split(" ")[1]])
+                const dirs = there("dir"), files = there("file")
+                if (dirs.length && bar.naming) { bar.app.go(dirs[0], ""); input.text = ""; bar.focusName() }
+                else if (dirs.length) bar.app.say("A folder named " + Format.base(dirs[0]) + " is here already: pick another folder", true)
+                else if (files.length) bar.askReplace(files, checker.paths)
+                else bar.answer(checker.paths)
             }
         }
     }
-    function askReplace(p) {
-        replace.target = p
-        replace.question = "Replace " + Format.base(p) + "?"
-        replace.detail = "A file of that name is in " + app.tilde(Format.parent(p)) + ". Saving writes over it."
+    function askReplace(files, paths) {
+        const n = files.length, where = app.tilde(Format.parent(files[0]))
+        replace.paths = paths
+        replace.question = "Replace " + (n === 1 ? Format.base(files[0]) : n + " files") + "?"
+        replace.detail = n === 1 ? "A file of that name is in " + where + ". Saving writes over it."
+            : files.slice(0, 3).map(f => Format.base(f)).join(", ") + (n > 3 ? " and " + (n - 3) + " more" : "")
+              + " are in " + where + " already. Saving writes over them."
         replace.visible = true
     }
     AppConfirm {
         id: replace
-        property string target
+        property var paths: []
         parent: bar.app.contentItem
         c: bar.c; behind: bar.behind
         visible: false; action: "Replace"; glyph: "replace"
-        onAnswered: ok => { visible = false; if (ok) bar.answer([target]); else bar.focusName() }
+        onAnswered: ok => {
+            visible = false
+            if (ok) bar.answer(paths)
+            else if (!bar.focusName()) bar.app.toList()       // several files have no name field
+        }
     }
 
     // Open: the files marked, else the one picked; a folder is gone into unless folders are what is asked for

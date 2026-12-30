@@ -99,6 +99,7 @@ It is Files as it is, keys, sidebar and preview, with a bar at the foot: Save's 
 ending; a name that is there asks before replacing it, a folder's name goes into it), the app's file types (⌘T, or the
 button; a new type changes the name's ending), Cancel (Esc) and the app's button (⏎; in the list too, while no row is
 picked: on a picked folder ⏎ goes into it, on a file Save takes its name).
+An app that saves several files at once names them itself and asks only for the folder: names that are there already ask too.
 
 Open takes the marked files, else
 the picked one, or a folder when the app asks for one.

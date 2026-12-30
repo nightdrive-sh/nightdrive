@@ -143,6 +143,36 @@ class PickerSave(unittest.TestCase):
                 self.app.press("Return")
                 self.assertEqual(self.answer(), [str(self.home / "Rest")])
 
+    def several(self, *names):
+        """An app's several files (the portal's SaveFiles), with Play on show."""
+        self.open(name="", mode="saveFiles", directory=True, files=list(names))
+        self.until(lambda s: s["listed"], "Work")
+        self.goes_to("Play")
+        self.app.press("Return")
+
+    def shows(self, start):
+        test = lambda s: any(t.startswith(start) for t in s["texts"])  # noqa: E731
+        s = self.app.until(test)
+        self.assertTrue(test(s), "%s: %s" % (start, s["texts"]))
+        self.assertFalse((self.home / "pick/answer.json").exists())
+
+    def test_several_files_there_are_asked_about(self):
+        """#6346: the app would have written over them."""
+        self.several("new.txt", "draft.txt")
+        self.shows("Replace draft.txt?")
+        self.app.press("Escape")
+        self.until(lambda s: s["pane"] == "list", "No goes back to the list")
+        self.assertFalse((self.home / "pick/answer.json").exists())
+        (self.home / "Play/new.txt").write_text("There by now\n")
+        self.app.press("Return")
+        self.shows("Replace 2 files?")
+        self.app.press("Return")
+        self.assertEqual(self.answer(), [str(self.home / "Play")])
+
+    def test_several_files_and_a_folder_of_the_name(self):
+        self.several("draft.txt", "Alpha")
+        self.shows("A folder named Alpha is here already")
+
     def test_open_takes_a_file(self):
         self.open("Work/Alpha", mode="open", name="")
         self.until(lambda s: s["picked"] == "Inner", "the first row is picked, as in Files")
