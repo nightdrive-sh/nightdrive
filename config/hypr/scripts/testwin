@@ -14,7 +14,7 @@ the desk. The program gets Wayland and no X server. Only a program that hands ov
 browser given a profile that is open, with --real-home a Ghostty) opens its window from that one, on the desk.
 
     nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json]
-                       [--copy PATH]… [--fill DIR] [--real-home] [--heavy] -- CMD [ARG…]
+                       [--copy PATH]… [--fill DIR] [--real-home] [--heavy | --gpu] -- CMD [ARG…]
     nightdrive testwin shot NAME FILE     # another picture of a kept one (after IPC calls to it, say)
     nightdrive testwin keys NAME KEY…     # keys to a kept one: a, Return, ctrl+s, shift+Tab (xkb key names)
     nightdrive testwin ipc NAME call TARGET FUNCTION [ARG…]   # Quickshell IPC to a kept one (or `ipc NAME show`)
@@ -36,6 +36,8 @@ itself (the bar, the launcher) is still the sandbox (docs/sandbox.md).
 
 On an Apple Silicon Mac a window waits for its turn on the GPU and keeps it while it is open (gpu_turn.py, #5967): a game,
 a browser or a map alone (--heavy for one not known as such), an app of ours beside one other. Without one: exit 5.
+On an M5, whose GPU has few queues, an app of ours is drawn on the processor and needs no turn (gpu_software.py, #6370):
+the picture is the same but animations are slow, so record wants a window opened with --gpu.
 
 keys sends a window of Nightdrive's own apps its keys with no focus moved: kit/AppTestKeys.qml keeps its items' focus
 active (it says so in NAME.quiet), so the window the user is in never blinks inactive (#4266). Any other program gets
@@ -74,6 +76,7 @@ from testwin_shot import LOCKED, blank, covering, locked  # noqa: E402
 from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
 from testwin_proc import descendants, send, stat, test_name  # noqa: E402
+import gpu_software  # noqa: E402
 import gpu_turn  # noqa: E402
 import testwin_guard  # noqa: E402
 import testwin_home  # noqa: E402
@@ -444,6 +447,8 @@ def record(argv):
         die(f"no test window {name} (nightdrive testwin list)")
     try:
         if not stopping:
+            if read_slot(name).get("software"):
+                die(f"{name} is drawn without the GPU, and its animations would be slow in a video: open it with --gpu", 2)
             g = geometry(name) or die(f"{name}'s test screen is gone")
             layer_closed(name)
             if locked():
@@ -595,8 +600,17 @@ def _exit_on_signal(sig, _frame):
     raise SystemExit(128 + sig)
 
 
+def no_turn():
+    """For a window the GPU doesn't draw: none is held, but after a GPU timeout nothing starts, as Hyprland still shows it."""
+    if gpu_turn.applies():
+        gpu_turn.refuse_failed()
+    return gpu_turn.Turn()
+
+
 def take_turn(kind):
     try:
+        if not kind:
+            return no_turn()
         return gpu_turn.take(kind)
     except gpu_turn.NoTurn as e:
         die(str(e), gpu_turn.NO_TURN)
@@ -610,17 +624,22 @@ def run(args):
     w, h = parse_size(args.size)
     if args.shot and locked():
         die(LOCKED, 4)      # before the program starts: its picture would be black
-    with take_turn("heavy" if args.heavy else gpu_turn.weight(args.cmd)) as turn:
-        opened(args, w, h, turn)
+    software = not (args.heavy or args.gpu) and gpu_software.fits(args.cmd)
+    with take_turn("" if software else "heavy" if args.heavy else gpu_turn.weight(args.cmd)) as turn:
+        opened(args, w, h, turn, software)
 
 
-def opened(args, w, h, turn):
+def opened(args, w, h, turn, software):
     name = f"{WINDOW}{os.getpid()}"
     # The slot first, so the window has its place as it maps; the program's pid is written over ours once it runs
     screen = place(name, w, h, args.scale)
     kept = False
     try:
-        proc = start(name, args.cmd, make_home(name, args), w, h, args.timeout, turn)
+        env = make_home(name, args)
+        if software:
+            env.update(gpu_software.ENV)
+            write_slot(name, {**read_slot(name), "software": True})
+        proc = start(name, args.cmd, env, w, h, args.timeout, turn)
         time.sleep(args.wait)
         layer_closed(name)
         shot, colour = shoot(name, args.shot) if args.shot else (None, None)
@@ -761,6 +780,8 @@ def main(argv):
     p.add_argument("--fill", metavar="DIR", help="made-up data for its throwaway home: DIR's contents, laid out as a home")
     p.add_argument("--heavy", action="store_true",
                    help="the GPU to this window alone (a game; browsers and maps are known) on an Apple Silicon Mac")
+    p.add_argument("--gpu", action="store_true", help="draw an app of ours on the GPU on an M5 Mac too: for a video, or "
+                   "an animation at its speed")
     p.add_argument("--real-home", action="store_true",
                    help="run it on your real files and session, which it may change or lose")
     p.add_argument("cmd", nargs=argparse.REMAINDER)

@@ -462,23 +462,34 @@ def wait_load():
         return bool(told) or turn.waited
 
 
-def weight(cmd):
-    """Whether a command is heavy on the GPU: a program known to be, or an app of ours with a WebEngine view."""
+def words_of(cmd):
     parts = []
     for a in cmd:       # `sh -c "qs -p app"` too
         try:
             parts += shlex.split(a)
         except ValueError:
             parts.append(a)
-    for p in parts:
-        if HEAVY.fullmatch(os.path.basename(p.rstrip("/"))):
-            return "heavy"
+    return parts
+
+
+def apps_in(cmd):
+    """The folders of the Quickshell apps a command names."""
+    out = []
+    for p in words_of(cmd):
         app = os.path.dirname(p) if p.endswith(".qml") else p
         command = os.path.realpath(shutil.which(p) or p)
         if os.path.basename(os.path.dirname(command)) == "bin":     # an app's own command: plugins/maps/bin/maps
             app = os.path.join(os.path.dirname(os.path.dirname(command)), "app")
-        if not os.path.isfile(os.path.join(app, "shell.qml")):
-            continue
+        if os.path.isfile(os.path.join(app, "shell.qml")):
+            out.append(app)
+    return out
+
+
+def weight(cmd):
+    """Whether a command is heavy on the GPU: a program known to be, or an app of ours with a WebEngine view."""
+    if any(HEAVY.fullmatch(os.path.basename(p.rstrip("/"))) for p in words_of(cmd)):
+        return "heavy"
+    for app in apps_in(cmd):
         for name in os.listdir(app):
             if name.endswith(".qml"):
                 try:

@@ -108,7 +108,7 @@ For a window of an app, not the desktop itself, there is a lighter way on a runn
 
 - It opens what CMD starts on a headless screen far off the desk, at that size and without the keyboard, takes its picture with `--shot` and closes it.
 - The screen is made once and kept, the sessions' windows side by side on it (one waits while it's full), so the desk's screens don't change with each test.
-- `testwin record NAME FILE.mp4` films a kept window (30 pictures a second, no sound) until `testwin record stop NAME`, or for `--seconds N`: a demo video without your desktop in it. FILE is there once the video is whole; closing the window ends it too, and half an hour is the longest.
+- `testwin record NAME FILE.mp4` films a kept window (30 pictures a second, no sound; on an M5 Mac one opened with `--gpu`) until `testwin record stop NAME`, or for `--seconds N`: a demo video without your desktop in it. FILE is there once the video is whole; closing the window ends it too, and half an hour is the longest.
 - `--keep` leaves the window open: then `testwin shot NAME FILE`, `ipc NAME call …`, `close NAME`, `list`.
 - Every window of what CMD starts goes there, a browser's too (`-- brave-origin --user-data-dir=/tmp/profile`). A window or layer that comes or moves to your screen instead (a layer that names no screen, full screen on another one) closes with its program, and the next shot or keys exits 1 saying so.
 - CMD must stay as long as its window (no `setsid -f`): what it started ends with it. It gets Wayland only, no X server.
@@ -204,9 +204,13 @@ On an Apple Silicon Mac a GPU that hangs takes the desktop with it, and many pro
 whom they wait for. On other computers nothing changes.
 
 - **Heavy**, alone: a game, a browser, an app with a web map. `testwin` knows these; `--heavy` says it of another program.
-- **Light**, two at once: an app of ours in a test window, a sandbox starting, `verify`'s sandbox check, app loads and shots.
+- **Light**, two at once: an app of ours in a test window, a sandbox starting, `verify`'s sandbox check and shots.
 - A window left open with `--keep` keeps its turn until it is closed, so close it when done.
-- No turn: `verify`'s tests, on this machine and in CI's container, as neither is given the GPU.
+- No turn: `verify`'s tests, on this machine and in CI's container, as neither is given the GPU, and its app loads offscreen, which don't open it.
+- On an M5 a test window of our own apps takes none either, nor any of the GPU's queues: the processor draws it (Mesa's
+  llvmpipe). The picture is the same but for a curve's edge here and there, a start costs 0–3 s more processor time, and
+  animations run at 6–11 pictures a second. So a video (`testwin record`) needs a window opened with `--gpu`, which takes a
+  light turn. Apps with a web map, other programs, `bench` and `testwin check` stay on the GPU.
 - `sandbox crash`, `sandbox soak`, `games check` and `verify`'s tests also wait while the load is over the number of cores.
 - After half an hour without a turn they give up. Exit code 5 (`verify` lists it as a finding).
 - Three sandboxes are up at most. A fourth isn't started: `up` names the one idle the longest and how to remove it (exit 2).

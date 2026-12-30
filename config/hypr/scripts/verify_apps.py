@@ -138,9 +138,10 @@ def offscreen(root, app, isolated, guarded=lambda home: [], timeout=LOAD_TIMEOUT
 
 
 # Inside the sandbox (its repo is this checkout, read-only, at /home/nd/nightdrive): the same start and wait, in a
-# throwaway home, its window on the sandbox's own Hyprland. $1 the app's folder, $2 the tenths of a second to wait.
+# throwaway home, its window on the sandbox's own Hyprland, drawn without the GPU: six at once would take more of its queues
+# than are kept for a sandbox's apps (gpu_queues.py, #6370). $1 the app's folder, $2 the tenths of a second to wait.
 SANDBOX_SCRIPT = r"""h=$(mktemp -d); cd /home/nd/nightdrive || exit 9
-HOME=$h setsid qs --no-color -p "$1/shell.qml" >"$h/qs.log" 2>&1 &
+HOME=$h LIBGL_ALWAYS_SOFTWARE=1 setsid qs --no-color -p "$1/shell.qml" >"$h/qs.log" 2>&1 &
 pid=$!; i=0; state=exited
 while [ "$i" -lt "$2" ]; do
   grep -q "Configuration Loaded" "$h/qs.log" && { state=loaded; break; }

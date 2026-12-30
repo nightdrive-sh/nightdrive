@@ -13,6 +13,7 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import gpu_software  # noqa: E402
 import gpu_turn  # noqa: E402
 
 SCRIPT = os.path.join(HERE, "gpu_turn.py")
@@ -382,6 +383,13 @@ class Weight(Case):
                           (["flatpak", "run", "com.brave.Browser"], "heavy"), (["/usr/bin/godot", "--path", "."], "heavy"),
                           (["env", "A=1", "brave-origin", "--user-data-dir=/tmp/p"], "heavy"), (["sh", "-c", "echo 'x"], "light")):
             self.assertEqual(gpu_turn.weight(cmd), kind, cmd)
+        # Which of them testwin draws without the GPU (#6370): our apps alone, and only where its queues run out
+        for pool, cmd, fits in ((32, ["qs", "-p", d + "/mail"], True), (32, ["sh", "-c", f"qs -p {d}/mail/shell.qml"], True),
+                                (32, [d + "/p-mail/bin/mail"], True), (0, ["qs", "-p", d + "/mail"], False),
+                                (32, ["qs", "-p", d + "/maps"], False), (32, ["kitty"], False),
+                                (32, ["sh", "-c", f"brave & qs -p {d}/mail"], False)):
+            with mock.patch.object(gpu_software.gpu_queues, "pool", lambda: pool):
+                self.assertEqual(gpu_software.fits(cmd), fits, (pool, cmd))
 
 
 if __name__ == "__main__":

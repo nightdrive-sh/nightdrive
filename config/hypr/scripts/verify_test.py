@@ -19,6 +19,7 @@ _loader = importlib.machinery.SourceFileLoader("verify", SCRIPT)
 verify = importlib.util.module_from_spec(importlib.util.spec_from_loader("verify", _loader))
 _loader.exec_module(verify)
 sys.path.insert(0, os.path.dirname(SCRIPT))   # python3 -I leaves the test's folder out
+import gpu_software   # noqa: E402
 import gpu_turn   # noqa: E402
 import verify_review   # noqa: E402
 
@@ -83,6 +84,21 @@ class OnGpuTest(unittest.TestCase):
         with mock.patch.object(verify, "box_up", lambda *_: True):
             self.on_gpu(lambda kind, need=None: (needs.append(need), gpu_turn.Turn())[1])
         self.assertEqual(needs, [0])
+
+    def test_app_loads_alone_take_no_turn(self):
+        # Offscreen they open no GPU (#6370)
+        self.args.shot = []
+        out = self.on_gpu(lambda kind: self.fail("took a turn"), use_sandbox=False)
+        self.assertEqual((self.ran, out[2]), (["apps"], ["plugins/deck/app"]))
+
+    def test_a_window_drawn_without_the_gpu_takes_no_turn(self):
+        def take(kind):
+            raise gpu_turn.NoTurn("asked for one")
+        turns = types.SimpleNamespace(NoTurn=gpu_turn.NoTurn, take=take, weight=gpu_turn.weight)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(verify, "SHOT_DIR", tmp), \
+                mock.patch.object(gpu_software, "fits", lambda cmd: "app" in cmd[0]), \
+                mock.patch.object(verify.subprocess, "run", lambda *_, **__: mock.Mock(returncode=1, stdout="ran", stderr="")):
+            self.assertEqual(verify.windows("/r", ["a=qs -p app", "b=kitty"], None, [], turns)[0], ["win a: ran", "win b: asked for one"])
 
     def test_whose_sandbox_is_up(self):
         for said, name, up in (("main\t\n", None, True), ("ci-7\t1\n", None, False), ("", None, False),

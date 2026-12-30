@@ -355,6 +355,7 @@ def shots(root, name, wanted):
 
 
 def windows(root, wanted, size, data, gpu_turn):
+    import gpu_software     # noqa: E402  (an app's window drawn without the GPU, #6370)
     out, paths = [], []
     folder = os.path.join(SHOT_DIR, os.path.basename(root))
     os.makedirs(folder, exist_ok=True)
@@ -367,7 +368,7 @@ def windows(root, wanted, size, data, gpu_turn):
         args = [os.path.join(root, "config/hypr/scripts/testwin"), *(["--size", size] if size else []), *data,
                 "--shot", path, "--", "sh", "-c", cmd]
         try:        # testwin's turn, taken here: what it says of its wait isn't shown
-            with gpu_turn.take(gpu_turn.weight([cmd])):
+            with contextlib.nullcontext() if gpu_software.fits([cmd]) else gpu_turn.take(gpu_turn.weight([cmd])):
                 r = subprocess.run(args, cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         except gpu_turn.NoTurn as e:
             out.append(f"win {shot}: {e}")
@@ -391,7 +392,7 @@ def box_up(root, name):
 
 
 def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps, bench_budget, guarded=lambda home: []):
-    """The sandbox check, the app loads, their budget and the shots, in a light turn on the GPU when there are any:
+    """The sandbox check, the app loads, their budget and the shots, in a light turn on the GPU when the sandbox is used:
     (problems, pictures, apps loaded, apps not loaded). Taken here, as what a sandbox says of its wait isn't shown."""
     settings = set(files) & verify_apps.reach(root, "config/settings")[0]       # Settings' window isn't a plugin's
     todo = verify_apps.touched(root, files, verify_apps.deleted_files(root, base) if base else [])
@@ -400,8 +401,9 @@ def on_gpu(root, base, files, args, use_sandbox, isolated, gpu_turn, verify_apps
         return [], [], [], []
     if use_sandbox:     # its image first, which takes ten minutes and no GPU; what fails there the check says
         sandbox(root, args.name, "_image")
-    try:
-        turn = gpu_turn.take("light", need=0) if use_sandbox and box_up(root, args.name) else gpu_turn.take("light")
+    try:        # the app loads and their budget are offscreen, which opens no GPU: the turn is the sandbox's (#6370)
+        turn = contextlib.nullcontext() if not use_sandbox else \
+            gpu_turn.take("light", need=0) if box_up(root, args.name) else gpu_turn.take("light")
     except gpu_turn.NoTurn as e:
         return [f"no sandbox check, app loads or shots: {e}"], [], [], []
     with turn:
