@@ -170,7 +170,8 @@ class Started(Base):
         turn = types.SimpleNamespace(wait_load=lambda: loads.append(os.path.exists(self.calls + ".room")))
         with mock.patch.object(container, "LOOK", 0), mock.patch.object(container, "say_now", said.append), \
                 container.started(self.root, ["a_test.py"], turn, load_seen=True, say=lambda _: None):
-            self.assertEqual(len(self.called("run")), 1)
+            pass
+        self.assertEqual(len(self.called("run")), 1)        # written down by now, as it has ended
         self.assertEqual((loads, said), ([True], ["Waiting for a place for CI's container: two run already"]))
 
     def test_it_gives_up_on_a_place(self):
