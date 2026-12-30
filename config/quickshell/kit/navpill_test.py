@@ -38,7 +38,7 @@ ShellRoot {
             const figures = texts[texts.length - 1], name = texts[1]
             const pill = kids.find(k => k !== figures && k.radius !== undefined)
             return { edge: row.width - figures.x - figures.width, shown: pill.visible, left: pill.x, width: pill.width,
-                     right: row.width - pill.x - pill.width, high: pill.height, row: row.height, nameEnd: name.x + name.width }
+                     right: row.width - pill.x - pill.width, high: pill.height, off: pill.y + pill.height / 2 - figures.y - figures.height / 2, row: row.height, left_pad: figures.x - pill.x, nameEnd: name.x + name.width }
         }
         Timer {
             running: true; interval: 300
@@ -85,7 +85,12 @@ class NavPill(unittest.TestCase):
         for row in (self.one, self.many):
             self.assertGreater(row["right"], 0)
             self.assertLess(row["high"], row["row"])
-            self.assertGreaterEqual(row["width"], row["high"])
+            self.assertGreater(row["width"], row["high"] * 1.25)        # a pill for one figure too, not a circle
+
+    def test_the_figures_are_in_its_middle(self):
+        for row in (self.one, self.many):
+            self.assertAlmostEqual(row["off"], -0.5, delta=0.1)     # the line half a pixel down, its figures in the middle
+            self.assertAlmostEqual(row["edge"] - row["right"], row["left_pad"], delta=0.1)
 
     def test_a_long_name_is_cut_before_it(self):
         self.assertLessEqual(self.one["nameEnd"], self.one["left"])

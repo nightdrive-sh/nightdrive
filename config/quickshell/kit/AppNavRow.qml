@@ -78,7 +78,7 @@ Rectangle {
         id: labelText
         textFormat: Text.PlainText
         anchors.left: glyphText.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
-        anchors.right: countText.left; anchors.rightMargin: (root.count === "" && root.countGlyph === "" ? 0 : 8) + (root.pillShown ? 7 : 0) + root.labelInset
+        anchors.right: countText.left; anchors.rightMargin: (root.count === "" && root.countGlyph === "" ? 0 : 8) + (root.pillShown ? 8 : 0) + root.labelInset
         elide: Text.ElideRight
         text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.text
         font.weight: root.selected ? Theme.weight.demibold : Theme.weight.normal
@@ -86,14 +86,19 @@ Rectangle {
     }
     Rectangle {
         visible: root.pillShown
-        anchors.centerIn: countText
-        width: Math.max(height, countText.width + 14); height: 20; radius: height / 2
+        anchors.horizontalCenter: countText.horizontalCenter; anchors.verticalCenter: parent.verticalCenter
+        anchors.alignWhenCentered: false
+        width: countText.width + 16; height: 18; radius: height / 2
         color: root.countColor
     }
     Text {
         id: countText
         textFormat: Text.PlainText
         anchors.right: parent.right; anchors.rightMargin: 12 + root.countInset; anchors.verticalCenter: parent.verticalCenter
+        // In the pill the figures' own middle is on its middle: they sit half a pixel high in their line, and rounding to a
+        // whole pixel added another half
+        anchors.alignWhenCentered: !root.pillShown
+        anchors.verticalCenterOffset: root.pillShown ? 0.5 : 0
         text: root.countGlyph !== "" ? Icons.g(root.countGlyph) : root.count
         font.family: root.countGlyph !== "" ? Icons.familyLight : root.c.font
         font.pixelSize: root.countGlyph !== "" ? 15 : Theme.size.small
