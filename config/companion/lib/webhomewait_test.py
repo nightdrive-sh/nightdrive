@@ -24,8 +24,9 @@ await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
   // The phone is the app with a player of its own (podcastsdata.js bridge), whose tile has other looks
   if (${+W < 600}) window.nightdrive = { version: 8, podcasts: new Proxy({}, { get: () => () => {} }) };
   const gate = new Promise(r => { window.letGo = r; });
-  if (mode === "slow") { const st = setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 12050 ? 1500 : ms, ...a);
-    const now = Date.now, t0 = now(); Date.now = () => now() + (now() - t0 > 1400 ? 12000 : 0); }
+  // tilewait.js's 12 s in 1.5: the clock goes on by them as its timer ends, however late a tile began to wait
+  if (mode === "slow") { const st = setTimeout, now = Date.now; let ahead = 0; Date.now = () => now() + ahead;
+    window.setTimeout = (f, ms, ...a) => ms === 12050 ? st(() => { ahead += 12000; f(); }, 1500) : st(f, ms, ...a); }
   // The computer off: its stream fails, and nothing answers
   if (mode === "off") window.EventSource = class { constructor() { this.readyState = 1; setTimeout(() => this.onerror?.(), 50); } addEventListener() {} close() {} };
   window.fetch = async (u, o) => {
@@ -72,7 +73,8 @@ await ev(`(() => { for (const k of ["nightdrive.home.faces", "nightdrive.home.ev
   if (j.answer) j.answer.from = "2020-01-01"; else for (const f of Object.values(j)) f.day = "Wed Jan 01 2020"; localStorage.setItem(k, JSON.stringify(j)); } })()`);
 await go("hold", false); await sleep(600); out.old = await look();
 for (const mode of ["empty", "fail", "slow"]) {
-  await go(mode); await size("4x3"); await sleep(mode === "slow" ? 2500 : 900);
+  await go(mode); await size("4x3"); await sleep(900);
+  if (mode === "slow") { await until(`!document.querySelector(".tf-spin")`); await sleep(300); }
   out[mode] = await look(); await shot(mode);
 }
 // (the last state stays kept, as it says which tiles there are)

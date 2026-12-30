@@ -10,7 +10,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import webreturn_drive as base  # noqa: E402
 
-# In the next page: what is asked for at PATH answered MS later; TAP: a finger on the screen before anything has come back
+# In the next page: what is asked for at PATH answered MS later; TAP: a finger on the screen before anything has come back,
+# again and again until returnto.js no longer listens to it: a slow machine took longer to begin than any time given here
 LATE = r"""
 const inNext = async (source, act) => {
   const { result } = await cmd("Page.addScriptToEvaluateOnNewDocument", { source });
@@ -18,7 +19,8 @@ const inNext = async (source, act) => {
   await cmd("Page.removeScriptToEvaluateOnNewDocument", { identifier: result.identifier });
 };
 const late = (path, ms) => `{ const real = window.fetch; window.fetch = async (...a) => { if (${path}.test(a[0])) await new Promise(r => setTimeout(r, ${ms})); return real(...a); }; }`;
-const TAP = `{ const t = setInterval(() => dispatchEvent(new PointerEvent("pointerdown")), 20); setTimeout(() => clearInterval(t), 1200); }`;
+const TAP = `{ const t = setInterval(() => dispatchEvent(new PointerEvent("pointerdown")), 20), real = window.removeEventListener;
+  window.removeEventListener = (type, heard, how) => { if (type === "pointerdown" && how === true) clearInterval(t); real.call(window, type, heard, how); }; }`;
 """
 
 STEPS = LATE + r"""

@@ -71,8 +71,8 @@ jobs:
     strategy:
       fail-fast: false # a failure in one share doesn't hide another's
       matrix:
-        # The tests take 19 shares, dealt out by the time each file takes here (.github/ci/shares.py): 1447 files are 4.3
-        # hours of one worker's time (29.12.2026), 4 workers a machine. When a share nears 8 minutes, look first whether its
+        # The tests take 19 shares, dealt out by the time each file takes here (.github/ci/shares.py): 1447 files are some
+        # 4.7 hours of one worker's time (Chromium's estimated, 30.12.2026), 4 workers a machine. When a share nears 8 minutes, look first whether its
         # machine was only slow (one in ten takes 1.2 times as long or more, #6305), then make those times anew, as shares.py
         # says. GitHub runs 20 jobs at once, so past 19 shares the last ones wait: from here on it is the longest files, the
         # apps' key tests, that have to get shorter (#5053, #5998).
