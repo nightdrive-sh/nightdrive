@@ -87,6 +87,9 @@ QtObject {
 
     // The TextEdit drawn again from the Markdown, the selection put back
     function render(a, cur) {
+        // As the page is made, another property may come before the look: which binding runs first isn't told, and one
+        // more item on the page changed it (#6345). onCChanged draws it once the look is there
+        if (!c) return
         rendering = true
         if (a === cur || cursorLine < 0 || cursorLine >= text.split("\n").length) cursorLine = lineOf(cur)
         let r = Live.render(text, c, { raw: raw, pending: pending, lineHeight: lineHeight, cursorLine: cursorLine,
