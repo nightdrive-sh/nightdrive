@@ -74,8 +74,11 @@ PROBE = r"""
             }
         }
 """
-# What would change a file or start a program: written down
+EDITOR = "config/quickshell/kit/MarkdownEditor.qml"
+# What would change a file or start a program: written down, and what is written is never saved, as it was where a slow machine
+# took longer over a key than the editor waits (800 ms): the note was then the list's first in every place after it
 ASKED = {
+    EDITOR: (("    readonly property int saveDelay: 800 ", "    readonly property int saveDelay: 3600000 "),),
     "NoteActions.qml": (("    function run(args, then, failed, plain) {\n", "    property var asked: []\n    function run(args, then, failed, plain) {\n"
                          '        asked.push(args.filter(a => !a.startsWith("--")).join(" ")); return\n'),),
     "Store.qml": (("    function edit() {", '    property var asked: []\n    function edit() { asked.push("apostrophe"); return\n       '),
@@ -247,11 +250,12 @@ class Window:
     def __init__(self):
         files = {}
         for name, changes in ASKED.items():
-            text = (HERE / APP / name).read_text()
+            path = name if "/" in name else "%s/%s" % (APP, name)
+            text = (HERE / path).read_text()
             for old, new in changes:
                 assert text.count(old) == 1, (name, old)
                 text = text.replace(old, new)
-            files["%s/%s" % (APP, name)] = text
+            files[path] = text
         self.app = appkeys.App(APP, fill, root=HERE, stand_ins=files)
         self.app.until(lambda s: len(s["rows"]) > 5)
 
